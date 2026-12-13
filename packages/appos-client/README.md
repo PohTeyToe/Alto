@@ -1,8 +1,8 @@
-# @assistant-ui/appos (packages/appos-client)
+# @assistant-ui/appos
 
 The app side of appOS: the SDK an app's page imports, and the build tools
 that make the app a bundle. A website that runs apps imports the host side,
-`@assistant-ui/appos-host` (packages/appos-host/README.md).
+[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).
 
 ```ts
 import { appos } from "@assistant-ui/appos";
@@ -37,8 +37,7 @@ appos-pack site --out dist/app.wbn
 # appos: packed site into dist/app.wbn (3 files, 2 KB)
 ```
 
-In the appOS repo, `pnpm appos pack ./assistant --out public/apps/assistant.wbn`
-does the same after running the folder's `build` script (`--no-build` skips it). A content-hashed name gives the app a new identity, and new
+A content-hashed name gives the app a new identity, and new
 storage, on every change; use a stable name if the app keeps data.
 
 A Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`
@@ -102,9 +101,14 @@ export default withAppOS({ reactStrictMode: true }, { out: "../public/apps/nextj
 pnpm add @assistant-ui/appos
 ```
 
-Published on npm by `.github/workflows/npm-publish.yml`, from a version bump
-of this package.json on main. In this repo, apps import the source
-(`exports`); npm gets `dist/` (`publishConfig.exports`, which `pnpm pack`
-puts in their place). `pnpm client:build` writes it, and nothing in git holds
-it. Until 0.0.5, `@assistant-ui/appos` was the host side, now
+Until 0.0.5, `@assistant-ui/appos` was the host side, now
 `@assistant-ui/appos-host`.
+
+## Developing it
+
+In the appOS repo, apps import this package's source (`exports`); npm gets
+`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).
+`pnpm client:build` writes it, and nothing in git holds it. A version bump of
+its package.json on main publishes it (`.github/workflows/npm-publish.yml`).
+`pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app
+there, after running the folder's `build` script (`--no-build` skips it).
