@@ -8,7 +8,7 @@
  */
 import { BOARD_APP, addressOf } from "./address.ts";
 import { Usage } from "./args.ts";
-import { SignedOut, bearer, deviceToken, forgetToken } from "./auth.ts";
+import { SignedOut, bearer, deviceHeaders, forgetToken } from "./auth.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import { join } from "node:path";
 
@@ -59,8 +59,9 @@ export async function lookupFile(raw: string): Promise<{ url: string; app: strin
   }
   const path = addressOf(url);
   if (!path) throw new Usage(NOTHING_THERE);
-  const response = await fetch(`${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`, {
-    headers: { authorization: `Bearer ${await deviceToken(host)}`, accept: "application/json" },
+  const to = `${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`;
+  const response = await fetch(to, {
+    headers: { ...(await deviceHeaders(host, "GET", to)), accept: "application/json" },
   });
   if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
   if (response.status === 404) throw new Usage(NOTHING_THERE);

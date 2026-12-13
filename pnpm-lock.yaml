@@ -450,8 +450,11 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       aui-auth:
-        specifier: 0.3.0
-        version: 0.3.0(react@19.3.1)
+        specifier: 0.5.0
+        version: 0.5.0(react@19.3.1)
+      aui-auth-unbound:
+        specifier: npm:aui-auth@0.3.0
+        version: aui-auth@0.3.0(react@19.3.1)
     devDependencies:
       '@types/node':
         specifier: 26.6.11
