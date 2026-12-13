@@ -1,8 +1,8 @@
 // The CLI's build stamp: the commit time, in seconds, of the checkout it was built from (any newer commit is a newer
 // CLI, so a shallow clone has all it needs). A release keeps the live release's stamp while its package is the same
-// (site.mjs), so a released CLI's stamp is the first commit that shipped its code. It refuses nothing (only the CLI contract does, client-gate.ts): a CLI
-// installed from a checkout behind it says a newer one is out (src/update.ts). The CLI's build writes it to
-// dist/stamp.json, and the site's pack (site.mjs) stamps the same number in.
+// (site.mjs), so a released CLI's stamp is the first commit that shipped its code. It refuses nothing: it orders
+// releases of one version, as self-update.ts newer() compares them. The CLI's build writes it to dist/stamp.json, and
+// the site's pack (site.mjs) stamps the same number in.
 //   node scripts/stamp.mjs   writes dist/stamp.json (the build runs it)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
