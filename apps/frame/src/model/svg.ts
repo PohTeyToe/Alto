@@ -53,7 +53,8 @@ function shapeElement(node: SceneNode, paint: Record<string, string | number | u
       const tspans = textLines(node.content)
         .map((line, i) => `<tspan${attrs({ x, y: textBaseline(i, node.fontSize) })}>${escapeXml(line)}</tspan>`)
         .join("");
-      return `<text${attrs({ "font-family": FONT_STACKS[node.fontFamily], "font-size": node.fontSize, "font-weight": node.fontWeight, "text-anchor": anchor, ...paint })}>${tspans}</text>`;
+      // Spaces as typed, as the text box and its measured width have them: SVG would collapse a run of them to one.
+      return `<text${attrs({ "xml:space": "preserve", style: "white-space:pre", "font-family": FONT_STACKS[node.fontFamily], "font-size": node.fontSize, "font-weight": node.fontWeight, "text-anchor": anchor, ...paint })}>${tspans}</text>`;
     }
     case "group":
       return "";
