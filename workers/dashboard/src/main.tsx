@@ -22,7 +22,6 @@ const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m
 const ConnectionSignIn = lazy(() => import("./pages/Settings").then((m) => ({ default: m.ConnectionSignIn })));
 const Accounts = lazy(() => import("./pages/Accounts").then((m) => ({ default: m.Accounts })));
 const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
-const ShareViewer = lazy(() => import("./share/Viewer").then((m) => ({ default: m.ShareViewer })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 
 // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
@@ -46,8 +45,6 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Suspense fallback={null}>
           <Routes>
-            {/* A shared canvas frame, in any browser: no shell around it. */}
-            <Route path="share/:id" element={<ShareViewer />} />
             {/* appOS's consent page for agents: no shell around it either. */}
             <Route path="oauth/authorize" element={<Authorize />} />
             <Route path="oauth/device" element={<Authorize device />} />

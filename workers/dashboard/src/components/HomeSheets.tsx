@@ -47,8 +47,7 @@ export function Menu({ label, items, x, y, onClose }: { label: string; items: Me
     };
   }, [x, y, onClose]);
 
-  // In <body>: on the canvas layout Home sits in the launcher, which its
-  // open animation transforms, and that would make position: fixed relative to it.
+  // In <body>, so no transformed ancestor makes position: fixed relative to it.
   return createPortal(
     <div ref={ref} className="menu" role="menu" aria-label={label} style={{ left: pos.left, top: pos.top }}>
       {items.map((item) => (
@@ -195,68 +194,6 @@ export function AppGrid({ items, className = "" }: { items: AppsItem[]; classNam
         );
       })}
     </ul>
-  );
-}
-
-/** A built-in desktop app's launcher (Terminal, Browser): its open tabs, with New. */
-export function BuiltinSheet({
-  name,
-  icon,
-  subtitle,
-  ids,
-  numbered,
-  onClose,
-  onOpen,
-  onNew,
-}: {
-  name: string;
-  icon: string;
-  subtitle: string;
-  ids: string[];
-  /** Rows are "Name 1", "Name 2"; otherwise each tab's own name. */
-  numbered?: boolean;
-  onClose: () => void;
-  onOpen: (id: string) => void;
-  onNew: () => void;
-}) {
-  const sheet = useSheet(onClose);
-  return (
-    <dialog {...sheet} className="app-info sheet launcher" aria-labelledby="builtin-title">
-      <div className="app-info-head">
-        <AppIcon name={name} icon={icon} appKey={name.toLowerCase()} />
-        <div>
-          <h2 id="builtin-title">{name}</h2>
-          <p className="app-publisher">{subtitle}</p>
-        </div>
-      </div>
-      {ids.length === 0 ? (
-        <p className="sheet-empty">None open.</p>
-      ) : (
-        <ul className="file-list" aria-label={`Open ${name} windows`}>
-          {ids.map((id, i) => (
-            <BuiltinRow key={id} id={id} label={numbered ? `${name} ${i + 1}` : undefined} fallback={name} onOpen={onOpen} />
-          ))}
-        </ul>
-      )}
-      <form method="dialog" className="app-info-actions">
-        <button className="ghost">Done</button>
-        <button type="button" onClick={onNew}>
-          New
-        </button>
-      </form>
-    </dialog>
-  );
-}
-
-function BuiltinRow({ id, label, fallback, onOpen }: { id: string; label?: string; fallback: string; onOpen: (id: string) => void }) {
-  const info = useTabInfo(id);
-  return (
-    <li>
-      <button className="file-open" onClick={() => onOpen(id)}>
-        <span className="file-title">{label ?? info?.name ?? fallback}</span>
-        <span className="file-meta">Open</span>
-      </button>
-    </li>
   );
 }
 

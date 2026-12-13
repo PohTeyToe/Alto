@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isBuiltinId } from "./tab-ids";
+import { isBuiltinId, isRetiredId } from "./tab-ids";
 import { noteActivity, startWork } from "./work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
@@ -30,7 +30,7 @@ function load(): TabsState {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<TabsState> | null;
     if (raw && Array.isArray(raw.ids) && raw.ids.every((id) => typeof id === "string")) {
-      const ids = raw.ids.slice(0, MAX_TABS);
+      const ids = raw.ids.filter((id) => !isRetiredId(id)).slice(0, MAX_TABS);
       const keep = new Set(ids);
       const used: Record<string, number> = {};
       if (raw.used && typeof raw.used === "object") {

@@ -18,9 +18,7 @@ import { currentPick, onPicks } from "./lib/picker";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
-import { useLayoutMode } from "./canvas/layoutMode";
 
-const Canvas = lazy(() => import("./canvas/Canvas").then((m) => ({ default: m.Canvas })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
@@ -47,14 +45,8 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // Canvas layout (src/canvas): the open apps as windows on one plane, with
-  // Home as its launcher, for Home and app routes. Other pages (Dev, share links) show
-  // over it while it stays mounted, so its frames survive, with the header
-  // back to leave them.
-  const canvas = useLayoutMode() === "canvas";
-  const onCanvas = canvas && (inApp || location.pathname === "/");
   // The windows (src/lib/windows.ts): the route is the main window; on a wide
-  // screen, in the tabs layout, a file an app opened shows beside it.
+  // screen, a file an app opened shows beside it.
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
@@ -65,7 +57,7 @@ export function Layout() {
     return () => window.removeEventListener("resize", resize);
   }, []);
   const kept = sideId(windows);
-  const side = !canvas && wide && active && kept && kept !== active && tabs.includes(kept) ? kept : undefined;
+  const side = wide && active && kept && kept !== active && tabs.includes(kept) ? kept : undefined;
   // A link that names a side window (?side=<id>) opens its file's tab.
   useEffect(() => {
     const linked = new URLSearchParams(window.location.search).get("side");
@@ -90,13 +82,11 @@ export function Layout() {
   // An app opened another file (appos.newLiveFile(), appos.files.openInApp(), a
   // page's new window): beside it on a wide screen, else in its place, where
   // back returns to the app that asked.
-  const canvasNow = useRef(canvas);
-  canvasNow.current = canvas;
   useEffect(() => {
     const open = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
       const from = activeAppId(window.location.pathname);
-      if (!canvasNow.current && openFromApp(id, { wide: isWide(), from })) return void openTab(id);
+      if (openFromApp(id, { wide: isWide(), from })) return void openTab(id);
       openWhenReady(id, () => navigate(`/apps/${id}`));
     };
     window.addEventListener(OPEN_LIVE_FILE, open);
@@ -125,33 +115,16 @@ export function Layout() {
   }, []);
   return (
     <div className="shell">
-      {/* The canvas is full-window: its launcher (Cmd+K) is Home there. */}
-      {!onCanvas && (
-        <header className="header">
-          <HomeTab />
-          <AppTabs />
-        </header>
-      )}
-      {canvas ? (
-        <main className={`main${onCanvas ? " in-app on-canvas" : ""}`}>
-          {/* On "/" the canvas shows Home itself. */}
-          {location.pathname !== "/" && (
-            <Suspense fallback={null}>
-              <Outlet />
-            </Suspense>
-          )}
-          <Suspense fallback={null}>
-            <Canvas hidden={!onCanvas} />
-          </Suspense>
-        </main>
-      ) : (
-        <main className={`main${inApp ? " in-app" : ""}`}>
-          <Suspense fallback={null}>
-            <Outlet />
-          </Suspense>
-          <AppHost side={side} />
-        </main>
-      )}
+      <header className="header">
+        <HomeTab />
+        <AppTabs />
+      </header>
+      <main className={`main${inApp ? " in-app" : ""}`}>
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
+        <AppHost side={side} />
+      </main>
       <DropToInstall />
       <InstallLink />
       <PwaPrompts />

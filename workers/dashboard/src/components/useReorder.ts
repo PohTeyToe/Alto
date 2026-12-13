@@ -39,7 +39,7 @@ interface Gesture {
   scroll0: number;
   /**
    * Screen pixels per CSS pixel of the grid: not 1 inside a scaled
-   * container (a canvas window). Positions are measured on screen; moves
+   * container. Positions are measured on screen; moves
    * are set in the grid's own pixels, so they are divided by this.
    */
   scale: number;

@@ -4,7 +4,6 @@ import { AppIcon } from "../components/AppIcon";
 import { ago } from "appos-ui/ago";
 import {
   AppGrid,
-  BuiltinSheet,
   ConfirmDialog,
   Menu,
   OPEN_URL,
@@ -45,40 +44,17 @@ import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { CLOUD, TRASH_DAYS } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
-import { desktop } from "../terminal/bridge";
-import { BUILTIN_APPS, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../lib/tab-ids";
+import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 
 type Sheet =
   | { kind: "info"; appId: string }
   | { kind: "open-url" }
   | { kind: "trash" }
-  | { kind: "builtin"; app: Builtin["key"] }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
 const sheetKeys = new WeakMap<object, number>();
 let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
-
-/** Built-in desktop apps (appOS Desktop only): shell UI, their tabs are their files. */
-interface Builtin {
-  key: "terminal" | "browser";
-  name: string;
-  icon: string;
-  subtitle: string;
-  numbered: boolean;
-  isOwn: (id: string) => boolean;
-  newId: () => string;
-}
-
-const BUILTINS: Builtin[] = [
-  { key: "browser", name: BUILTIN_APPS.browser.name, icon: BUILTIN_APPS.browser.icon, subtitle: "The web, in appOS", numbered: false, isOwn: isBrowserId, newId: newBrowserId },
-  { key: "terminal", name: BUILTIN_APPS.terminal.name, icon: BUILTIN_APPS.terminal.icon, subtitle: "A shell on this Mac", numbered: true, isOwn: isTerminalId, newId: newTerminalId },
-];
-
-/** The built-in apps: appOS Desktop's. */
-function builtinApps(): Builtin[] {
-  return desktop() ? BUILTINS : [];
-}
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
@@ -88,10 +64,9 @@ let lastView: "apps" | "files" = "apps";
 /**
  * Home: the user's apps, and behind Recent files, their files
  * from every host the shell is signed in to and this device, newest first
- * (src/lib/files.ts). `query` filters both by name (the canvas launcher's
- * search, src/canvas/Launcher.tsx).
+ * (src/lib/files.ts).
  */
-export function Dashboard({ query = "" }: { query?: string } = {}) {
+export function Dashboard() {
   const [view, setViewState] = useState<"apps" | "files">(lastView);
   const setView = (v: "apps" | "files") => {
     lastView = v;
@@ -134,7 +109,6 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       unpress(f.key);
     },
   });
-  const builtins = builtinApps();
   const tabs = useTabs();
   // The App Store: only for its members (workers/dashboard/store.ts).
   const store = useStoreAccess();
@@ -164,7 +138,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   }, []);
 
   const needsLiveWorkersNow =
-    view === "files" || Boolean(query.trim()) || sheet?.kind === "info" || sheet?.kind === "trash";
+    view === "files" || sheet?.kind === "info" || sheet?.kind === "trash";
   const [idleReady, setIdleReady] = useState(needsLiveWorkersNow);
   useEffect(() => {
     if (idleReady) return;
@@ -237,11 +211,6 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     window.addEventListener(OPEN_URL, show);
     return () => window.removeEventListener(OPEN_URL, show);
   }, []);
-
-  function openBuiltin(b: Builtin) {
-    if (!tabs.some(b.isOwn)) navigate(`/apps/${b.newId()}`);
-    else setSheet({ kind: "builtin", app: b.key });
-  }
 
   async function makeNew(appId: string) {
     const app = await getApp(appId);
@@ -351,9 +320,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     ];
   }
 
-  const q = query.trim().toLowerCase();
-  const matches = (...names: (string | undefined)[]) => !q || names.some((n) => n?.toLowerCase().includes(q));
-  const shownFiles = files.filter((f) => matches(f.title, f.app.name));
+  const shownFiles = files;
 
   const appItems: AppsItem[] = [
     ...[...(apps?.values() ?? [])].map(
@@ -371,15 +338,6 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
         menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
       }),
     ),
-    ...builtins.map(
-      (b): AppsItem => ({
-        key: `builtin:${b.key}`,
-        name: b.name,
-        icon: b.icon,
-        appKey: b.key,
-        open: () => openBuiltin(b),
-      }),
-    ),
     ...(store
       ? [
           {
@@ -389,10 +347,10 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
           },
         ]
       : []),
-  ].filter((a) => matches(a.name));
+  ];
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
-  const showFiles = view === "files" || !!q;
+  const showFiles = view === "files";
 
   return (
     <div className="home">
@@ -427,20 +385,18 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
           )}
         </span>
       </div>
-      {/* The apps first; a search (the canvas launcher's "Search apps and files") finds files too.
-          It waits for this device's apps: the built-ins alone would show first and then move
-          when the apps land ahead of them, under the launcher's arrow keys and Enter. */}
-      {(apps || error) && (view === "apps" || q) && appItems.length > 0 && (
-        <AppGrid items={appItems} className={view === "apps" ? "home-grid" : "home-found"} />
+      {/* It waits for this device's apps: the App Store alone would show first and then move when the apps land ahead of it. */}
+      {(apps || error) && view === "apps" && appItems.length > 0 && (
+        <AppGrid items={appItems} className="home-grid" />
       )}
-      {apps && view === "apps" && !q && apps.size === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
-      {apps && showFiles && shownFiles.length === 0 && !(q && appItems.length) && (
+      {apps && view === "apps" && apps.size === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
+      {apps && showFiles && shownFiles.length === 0 && (
         <p className="home-empty">
-          {q ? "Nothing matches." : apps.size === 0 ? "No files yet. Drag an app file here." : "No files yet. Open an app."}
+          {apps.size === 0 ? "No files yet. Drag an app file here." : "No files yet. Open an app."}
         </p>
       )}
       {showFiles && shownFiles.length > 0 && (
-        <ul className="files" aria-label={view === "apps" ? "Files" : "Recent files"}>
+        <ul className="files" aria-label="Recent files">
           {shownFiles.map((f) => (
             <li key={f.key} className="file-row" data-file={f.key} data-host={f.host}>
               <button
@@ -513,28 +469,6 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
           />
         </Suspense>
       )}
-      {sheet?.kind === "builtin" &&
-        (() => {
-          const b = BUILTINS.find((x) => x.key === sheet.app)!;
-          return (
-            <BuiltinSheet
-              name={b.name}
-              icon={b.icon}
-              subtitle={b.subtitle}
-              numbered={b.numbered}
-              ids={tabs.filter(b.isOwn)}
-              onClose={() => setSheet(null)}
-              onOpen={(id) => {
-                setSheet(null);
-                navigate(`/apps/${id}`);
-              }}
-              onNew={() => {
-                setSheet(null);
-                navigate(`/apps/${b.newId()}`);
-              }}
-            />
-          );
-        })()}
       {sheet?.kind === "open-url" && (
         <OpenUrlSheet
           onClose={() => setSheet(null)}

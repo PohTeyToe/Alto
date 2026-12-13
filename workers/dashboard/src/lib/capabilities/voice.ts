@@ -75,8 +75,6 @@ const speechCtor = () =>
   ((globalThis as Record<string, unknown>).SpeechRecognition ??
     (globalThis as Record<string, unknown>).webkitSpeechRecognition) as SpeechRecognitionCtor | undefined;
 
-const isElectron = () => /Electron\//.test(navigator.userAgent);
-
 /** How long the browser gets to say whether a language runs on the device. Past it, its online service serves. */
 const AVAILABLE_TIMEOUT_MS = 1500;
 /** How long a recognizer gets to start listening before the session ends with an error. */
@@ -118,9 +116,6 @@ const device: VoiceProvider = {
   async unavailable() {
     const SR = speechCtor();
     if (!SR) return `This browser has no speech recognition. Pick ElevenLabs in ${VOICE_SETTINGS}.`;
-    // Electron has the API but no speech service behind it, and probing for on-device models can take the
-    // renderer down in builds without them (it does in Chromium's headless shell).
-    if (isElectron()) return `appOS Desktop can't recognize speech on its own yet. Pick ElevenLabs in ${VOICE_SETTINGS}.`;
     return null;
   },
   async start(ctx, { language }) {

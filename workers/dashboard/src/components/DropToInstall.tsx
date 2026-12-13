@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
-import { canvasShowing } from "../canvas/viewport";
 
 const INSTALL_FILES = "appos:install-files";
 
@@ -10,19 +9,6 @@ const INSTALL_FILES = "appos:install-files";
 export function installFiles(files: File[]) {
   window.dispatchEvent(new CustomEvent<File[]>(INSTALL_FILES, { detail: files }));
 }
-
-/** appOS Desktop's canvas is showing: dropped folders become icons there. */
-const canvasTakesFolders = () => !!window.apposDesktop?.files && canvasShowing();
-
-/** Only images are dragged and the canvas shows: they become image notes there, no overlay. */
-const imagesForCanvas = (e: DragEvent) => {
-  const items = [...(e.dataTransfer?.items ?? [])];
-  return (
-    items.length > 0 &&
-    items.every((i) => i.kind === "file" && i.type.startsWith("image/")) &&
-    canvasShowing()
-  );
-};
 
 function hasFiles(e: DragEvent) {
   return [...(e.dataTransfer?.types ?? [])].includes("Files");
@@ -45,7 +31,7 @@ export function DropToInstall() {
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth.current++;
-      if (!imagesForCanvas(e)) setDragging(true);
+      setDragging(true);
     };
     const onOver = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -88,7 +74,6 @@ export function DropToInstall() {
       if (!hasFiles(e)) return;
       depth.current = 0;
       setDragging(false);
-      // Taken already (a folder dropped on the canvas: src/canvas/DesktopIcons.tsx).
       if (e.defaultPrevented) return;
       e.preventDefault();
       void install([...(e.dataTransfer?.files ?? [])]);
@@ -120,7 +105,7 @@ export function DropToInstall() {
     <>
       {dragging && (
         <div className="drop-overlay" aria-hidden>
-          <span>{canvasTakesFolders() ? "Drop a folder to add it, or an app to install it" : "Drop to install"}</span>
+          <span>Drop to install</span>
         </div>
       )}
       {message && (

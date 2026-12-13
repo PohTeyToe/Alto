@@ -89,7 +89,7 @@ export function HomeTab() {
   );
 }
 
-/** appOS's menu, under `anchor` (also the canvas launcher's, src/canvas/Launcher.tsx). */
+/** appOS's menu, under `anchor`. */
 export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
   const { accounts, cloud } = useAccounts();
   const navigate = useNavigate();

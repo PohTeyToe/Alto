@@ -1,4 +1,4 @@
-// The capability keys of shared frames (share/protocol.ts) and live files
+// The capability keys of live files
 // (livefile/protocol.ts): random base64url tokens whose SHA-256 the cloud keeps,
 // offered on a WebSocket in a subprotocol. Pure, so the cloud's rooms and the
 // shell use one copy.

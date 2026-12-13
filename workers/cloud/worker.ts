@@ -21,7 +21,6 @@
 //   Workspace   one per user: the agents connected to their workspace MCP server (<handle>/mcp) and the files
 //               attached to each (workspace.ts)
 //   AiAccount   one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
-//   ShareRoom   one per shared canvas frame: relays the owner's screen to guests (share.ts)
 //   LiveFile    one per live file: no owner, the link is the key; text + live sync (livefile.ts)
 //   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
 import { randomId, timingSafeEqual } from "./b64";
@@ -90,7 +89,6 @@ import {
   type Grants,
   type Role,
 } from "../dashboard/src/lib/live-workers/model";
-import { ShareRoom, shareRoute } from "./share";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { OAuthClients } from "./oauth-clients";
 import { oauthRoute } from "./oauth-routes";
@@ -4625,7 +4623,7 @@ let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 // The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
 // every person's account (wrangler's renamed_classes), which is Simon's to run.
 export { ConnectionsAccount as GithubAccount };
-export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
+export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 
 
 /** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-appos-client-* headers. */
@@ -5074,8 +5072,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (file) return file;
     const person = await this.#person(request);
     const user = person?.sub;
-    const shared = await shareRoute(request, path, user, this.ctx.exports);
-    if (shared) return shared;
     if (path === "/me" && request.method === "GET") {
       // Their handle (workers/cloud/handles.ts), claimed from their email's local part the first time.
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });

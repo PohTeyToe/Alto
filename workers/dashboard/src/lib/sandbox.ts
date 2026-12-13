@@ -30,7 +30,6 @@ import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates";
 import { prioritizeApp } from "./pwa";
-import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, refreshAccountGrants, requestPermission } from "./permissions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
@@ -432,8 +431,6 @@ interface LaunchOptions {
   takeover?: boolean;
   /** The live file (file) this frame runs; the SDK reads it (appos.liveFile()). */
   liveFile?: LiveFile;
-  /** The frame is a canvas window: its pinches zoom the canvas (src/canvas/pinch.ts). */
-  pinchToCanvas?: boolean;
   /** The frame is a page another app shows (src/lib/embeds.ts): who, the selection there, and where its height goes. */
   embed?: EmbedOf;
   /** Keeps the hosting tab awake while background work (AI stream, voice capture, prompts/pickers) runs. */
@@ -502,7 +499,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
-  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early, paints = false, hold }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false, liveFile, embed, early, paints = false, hold }: LaunchOptions = {},
 ): () => void {
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
   const onError = (message: string, code?: string) => {
@@ -881,15 +878,7 @@ export function launch(
       }
       case "appos:location":
         if (typeof data.path === "string") onLocation?.(data.path);
-        // A new document's runtime asks nothing; tell it who owns pinch.
-        post({ type: "appos:pinch-mode", forward: pinchToCanvas });
         break;
-      case "appos:pinch": {
-        if (!pinchToCanvas) break;
-        const p = readInnerPinch(data);
-        if (p) forwardPinch(pinchInPage(iframe, p));
-        break;
-      }
       case "appos:backend": {
         // The backend handle: a port the frame made. Its requests carry the
         // token only from here on (src/lib/backend.ts).
@@ -1197,7 +1186,6 @@ export function launch(
   };
   const handlers: SandboxFrameOptions = {
     colorScheme: "system",
-    pinchBlocked: () => pinchToCanvas,
     onBootReady: () => {
       const gen = ++bootGen;
       void answerReady(gen);

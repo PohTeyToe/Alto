@@ -703,8 +703,7 @@ a.ghost:hover {
 }
 
 /* The Share sheet (src/components/ShareSheet.tsx), like the New and Open dialogs: the file's name, invite, the
-   people with their roles, who the link lets in, then Done. Its menus open inside it. Classes are sharing-*:
-   share-* belongs to the canvas's live share sheet (src/share/share.css). */
+   people with their roles, who the link lets in, then Done. Its menus open inside it. */
 .sharing-sheet {
   width: min(500px, calc(100vw - 32px));
 }
@@ -1425,7 +1424,7 @@ input.sharing-manual {
 }
 
 .app-host:not(.active) .app-embed,
-.app-pane:not(.active):not(.windowed) .app-embed {
+.app-pane:not(.active) .app-embed {
   visibility: hidden !important;
 }
 
@@ -1900,17 +1899,6 @@ button.file-row-open {
 .home-grid {
   margin-top: 16px;
 }
-.home-found {
-  margin-bottom: 24px;
-  --icon: 60px;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 20px 4px;
-}
-@media (max-width: 520px) {
-  .home-found {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
 
 /* App info's Files: the app's files and where each is stored. */
 .app-files-head {
@@ -1958,7 +1946,7 @@ button.file-row-open {
   color: var(--muted);
 }
 
-/* Sheets: the built-ins, Trash, confirm and Open by URL sheets (HomeSheets.tsx), and the canvas's Share sheet. */
+/* Sheets: Trash, confirm and Open by URL (HomeSheets.tsx). */
 .sheet {
   width: min(420px, calc(100vw - 32px));
 }

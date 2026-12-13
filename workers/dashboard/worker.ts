@@ -288,7 +288,7 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
-const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|share|oauth)(?:\/|$)/;
+const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth)(?:\/|$)/;
 
 /**
  * An app's files under /apps/ from the App Store's uploads (workers/dashboard/store-uploads.ts): its feed, its stable bundle
@@ -613,35 +613,6 @@ async function address(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * /api/cloud/share/* (shared canvas frames, workers/cloud/share.ts): like cloud(),
- * plus WebSocket upgrades. Only this origin's page may connect, so another
- * site can't open the owner's socket with their cookies.
- */
-async function share(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  const url = new URL(request.url);
-  if (request.headers.get("origin") !== url.origin) return Response.json({ error: "cross-origin" }, { status: 403 });
-  const { session, setCookies } = await sessionOf(request, env, ctx);
-  const no = env.APPOS_MEMBERS_ONLY ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
-  if (no) return withCookies(no, setCookies);
-  const headers = pickHeaders(request, ["content-type", "content-length", ...SOCKET_HEADERS]);
-  if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
-  const res = await env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: isWrite(request) ? request.body : undefined }));
-  // A socket's handshake may have renewed the sign-in: its answer carries the new cookies too. Dropped, the browser
-  // would keep a refresh token accounts has already spent, and its next use (after accounts' 60-second grace) ends
-  // every appOS sign-in the person has, the CLI's and nomOS's included.
-  if (res.status === 101) return setCookies.length === 0 ? res : withSocketCookies(res, setCookies);
-  return withCookies(res, setCookies);
-}
-
-/** A WebSocket handshake's answer (101) with cookies added: the socket goes along, which `new Response(body, res)` would lose. */
-function withSocketCookies(res: Response, cookies: string[]): Response {
-  const headers = new Headers(res.headers);
-  for (const c of cookies) headers.append("Set-Cookie", c);
-  return new Response(null, { status: 101, headers, webSocket: res.webSocket });
-}
-
-/**
  * /api/cloud/files/* (live files, workers/cloud/livefile.ts): no sign-in and no
  * cookies. The link's key is the credential, so the person's session never
  * goes along. Only this origin's page may write or connect (another site
@@ -778,9 +749,6 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     addressed = true;
   } else if (pathname.startsWith("/api/auth/")) {
     res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
-  } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
-    res = await share(request, env, ctx);
-    if (res.status === 101) return res;
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
     res = appAnswer(await cli(request, env));
     if (res.status === 101) return res;

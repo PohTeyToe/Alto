@@ -7,7 +7,7 @@ import { askToInstallFrom } from "../lib/install-question";
 
 /**
  * /?install=<url> gets an app and opens it (install links), once the person says so: any page can link here. In
- * Layout, so it works in the canvas layout too, where Home isn't mounted on "/". Only on "/": an app's page puts its
+ * Layout. Only on "/": an app's page puts its
  * own address, query and all, in the shell's (/apps/<id>?…, src/lib/app-url.ts), so an app could ask for an install
  * from anywhere else, and lose its own query to this.
  */

@@ -326,7 +326,7 @@ function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonl
 }
 
 /**
- * What opening an app (from Home, Apps, the canvas launcher, the App Store or an install link) does: the tab id to go
+ * What opening an app (from Home, Apps, the App Store or an install link) does: the tab id to go
  * to. A file-based app (appos.extension) goes to its open tab, else its start page (src/start), where the person picks
  * or makes a file. Any other app opens its home file (appos.home), else its last-used file or workspace, else a new one.
  */

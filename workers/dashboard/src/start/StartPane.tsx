@@ -13,7 +13,6 @@ import { markOpenStart } from "../lib/sandbox";
 import { appManifest } from "../lib/hosted";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
-import { moveWindow } from "../canvas/store";
 import { activeAppId } from "../pages/AppView";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
@@ -30,12 +29,12 @@ async function newPlace(app: InstalledApp): Promise<string> {
 }
 
 /**
- * A file-based app's start page (01-spec/01-app-files.md, "Apps and files"): what the app opens on from Home, Apps or
- * the canvas launcher when none of its files is open. The shell draws it, so apps need nothing: the app, New file and
+ * A file-based app's start page (01-spec/01-app-files.md, "Apps and files"): what the app opens on from Home or Apps
+ * when none of its files is open. The shell draws it, so apps need nothing: the app, New file and
  * Open… (the shell's dialogs), the files opened on this device, and every file of the app on every host and here,
  * its home file first. Picking or making one turns this tab into the file, in its place.
  */
-export function StartPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
+export function StartPane({ id, active, side }: { id: string; active: boolean; side?: boolean }) {
   const appId = startAppId(id);
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [own, setOwn] = useState<Own[] | undefined>(undefined);
@@ -105,10 +104,9 @@ export function StartPane({ id, active, windowed, side }: { id: string; active: 
     (pane.current?.querySelector<HTMLElement>(".start-row[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-row"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
-  /** This tab becomes the file, where it is: its tab, its canvas window, the side window, the URL. */
+  /** This tab becomes the file, where it is: its tab, the side window, the URL. */
   const become = (file: string) => {
     markOpenStart();
-    moveWindow(id, file);
     renameScreen(id, file);
     replaceTab(id, file);
     if (activeAppId(window.location.pathname) === id) navigate(`/apps/${file}`, { replace: true });
@@ -158,7 +156,7 @@ export function StartPane({ id, active, windowed, side }: { id: string; active: 
   );
 
   return (
-    <div ref={pane} className={`app-pane start-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active && !windowed} onKeyDown={onKeyDown}>
+    <div ref={pane} className={`app-pane start-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
       {app === null ? (
         <div className="app-message">
           <p>This app is no longer here.</p>

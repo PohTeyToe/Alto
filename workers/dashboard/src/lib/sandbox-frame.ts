@@ -94,8 +94,6 @@ const BOOT_STATES: Record<string, readonly DocState[]> = {
 export interface SandboxFrameOptions {
   /** Initial color scheme preference for the frame's CSS color-scheme. Default "system". */
   colorScheme?: ColorSchemePreference;
-  /** When true, trackpad pinches over the frame aren't forwarded into it (dashboard canvas mode). */
-  pinchBlocked?: () => boolean;
   /** Preserve the iframe's original `allow` attribute and restore it on dispose(). */
   restoreAllow?: boolean;
   /** Boot page has loaded and announced appos:ready; send the open/load command now. */
@@ -277,7 +275,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       if (disposed || next === origin) return;
       origin = next;
       offPinch();
-      offPinch = origin ? forwardFramePinch(iframe, origin, () => options.pinchBlocked?.() ?? false) : () => {};
+      offPinch = origin ? forwardFramePinch(iframe, origin) : () => {};
     },
     setColorScheme(next) {
       if (disposed || next === preference) return;

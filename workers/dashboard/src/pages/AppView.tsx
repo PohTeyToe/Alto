@@ -40,15 +40,13 @@ import { appForOpen } from "../lib/updates";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../lib/tab-ids";
+import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StorePane } from "../store/StorePane";
 
 const StartPane = lazy(() => import("../start/StartPane").then((m) => ({ default: m.StartPane })));
-const TerminalPane = lazy(() => import("../terminal/TerminalPane").then((m) => ({ default: m.TerminalPane })));
-const BrowserPane = lazy(() => import("../browser/BrowserPane").then((m) => ({ default: m.BrowserPane })));
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -107,7 +105,7 @@ export function AppRoute({ tab }: { tab?: string } = {}) {
     openTab(id);
     // Its pane, if it opened behind what showed (src/lib/opening.ts), is the tab's now.
     opened(id);
-    // Built-in terminals and browsers (desktop shell) are not live files.
+    // Built-in tabs (the App Store, start pages) are not live files.
     if (isBuiltinId(id)) return;
     void getLiveFile(id).then((g) => {
       // Selecting its tab uses it too: opening the app comes back to it.
@@ -263,20 +261,18 @@ function SideWindow({ id }: { id: string }) {
   );
 }
 
-/** One open tab's content: an app's frame, or a built-in terminal, browser, the App Store or an app's start page.
- * `active`: shown (tabs), or focused (a canvas window). `windowed`: shown as a canvas window (src/canvas), visible
- * whenever the canvas is (`inView`: the canvas isn't hidden). `side`: shown
- * in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
+/** One open tab's content: an app's frame, the App Store or an app's start page.
+ * `active`: shown. `side`: shown in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
  * pane laid out and painting under what shows. */
-type PaneProps = { id: string; active: boolean; windowed?: boolean; inView?: boolean; side?: boolean; behind?: boolean };
+type PaneProps = { id: string; active: boolean; side?: boolean; behind?: boolean };
 
 /** One tab's pane; one that fails to render says so in its place, and the rest of the shell runs on. */
 export function TabPane(props: PaneProps) {
-  const { id, active, windowed, side } = props;
+  const { id, active, side } = props;
   return (
     <ErrorBoundary
       fallback={(error, reset) => (
-        <div className={`app-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active && !windowed}>
+        <div className={`app-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active}>
           <div className="app-message" role="alert">
             <h2>This tab stopped</h2>
             <p>{errorText(error)}</p>
@@ -295,21 +291,17 @@ export function TabPane(props: PaneProps) {
   );
 }
 
-function Pane({ id, active, windowed, inView, side, behind }: PaneProps) {
-  return isTerminalId(id) ? (
-    <TerminalPane id={id} active={active} windowed={windowed} side={side} />
-  ) : isBrowserId(id) ? (
-    <BrowserPane id={id} active={active} windowed={windowed} side={side} />
-  ) : isStoreId(id) ? (
-    <StorePane id={id} active={active} windowed={windowed} side={side} />
+function Pane({ id, active, side, behind }: PaneProps) {
+  return isStoreId(id) ? (
+    <StorePane id={id} active={active} side={side} />
   ) : isStartId(id) ? (
-    <StartPane id={id} active={active} windowed={windowed} side={side} />
+    <StartPane id={id} active={active} side={side} />
   ) : (
-    <AppPane id={id} active={active} windowed={windowed} inView={inView} side={side} behind={behind} />
+    <AppPane id={id} active={active} side={side} behind={behind} />
   );
 }
 
-function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
+function AppPane({ id, active, side, behind }: PaneProps) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   /** The installed app as the open found it: its name and icon while a queued update activates. */
   const [installed, setInstalled] = useState<InstalledApp | undefined>(undefined);
@@ -327,7 +319,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
   const location = useLocation();
   const frame = useRef<HTMLIFrameElement>(null);
   const slot = useRef<HTMLDivElement>(null);
-  // The pane the route names (the main window, or the canvas's focused one) shows its app's page in the URL, and
+  // The pane the route names (the main window) shows its app's page in the URL, and
   // follows the URL when back, forward or a link moves it (src/lib/app-url.ts). `at`: the page the app last said it
   // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
   const routed = active && !side;
@@ -347,9 +339,9 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
   const grantsRead = grants !== undefined;
   const heldDid = held?.did;
   // The person opened the app, or brought its pane back into view (a recent app's pane stays mounted, hidden; Settings
-  // is a page of its own): an AI notice they closed may show again. In view, not focused: a canvas window is in view
-  // while the canvas shows, whichever window has focus. An app's own restart keeps this pane, and its visibility.
-  const inSight = windowed ? inView !== false : active;
+  // is a page of its own): an AI notice they closed may show again. An app's own restart keeps this pane, and its
+  // visibility.
+  const inSight = active;
   useEffect(() => {
     if (inSight && bundleDid) forgetAiNotNow(bundleDid);
   }, [inSight, bundleDid]);
@@ -488,7 +480,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
             setGeneration((g) => g + 1);
           }),
       },
-      { takeover: run, startPath, liveFile, pinchToCanvas: !!windowed, early, paints: true, hold: () => holdAwake(id) },
+      { takeover: run, startPath, liveFile, early, paints: true, hold: () => holdAwake(id) },
     );
     return () => {
       // Remove the iframe first so its pagehide handler flushes pending writes before launch() drains its data ports.
@@ -561,9 +553,9 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
 
   return (
     <div
-      className={`app-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}${behind ? " behind" : ""}`}
+      className={`app-pane${active ? " active" : ""}${side ? " side" : ""}${behind ? " behind" : ""}`}
       data-app-id={id}
-      inert={!active && !windowed}
+      inert={!active}
     >
       {app === null ? (
         <div className="app-message">

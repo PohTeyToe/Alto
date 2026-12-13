@@ -270,20 +270,12 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
     window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
   });
 
-  // Pinch belongs to the appOS canvas when the app is a canvas window: the
-  // shell says so (appos:pinch-mode, after each appos:location). The canvas
-  // runs only in appOS Desktop (Chromium), where a trackpad pinch is a
-  // ctrl+wheel; it is sent to the shell with where it happened, and the app
-  // never sees it. In the tabs
-  // layout the app keeps its own pinch.
-  let pinch = false;
+  // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):
+  // the app gets it as the ctrl+wheel it would have had, at the same point.
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
-    const d = e.data as { type?: unknown; forward?: unknown; x?: unknown; y?: unknown; deltaY?: unknown; deltaMode?: unknown } | null;
-    if (d && d.type === "appos:pinch-mode") pinch = d.forward === true;
-    // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):
-    // the app gets it as the ctrl+wheel it would have had, at the same point.
-    if (d && d.type === "appos:pinch-in" && !pinch) {
+    const d = e.data as { type?: unknown; x?: unknown; y?: unknown; deltaY?: unknown; deltaMode?: unknown } | null;
+    if (d && d.type === "appos:pinch-in") {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
       const x = n(d.x);
       const y = n(d.y);
@@ -302,17 +294,6 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
       );
     }
   });
-  const opts = { capture: true, passive: false };
-  window.addEventListener(
-    "wheel",
-    (e) => {
-      if (!pinch || !e.ctrlKey || !e.isTrusted) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      post({ type: "appos:pinch", x: e.clientX, y: e.clientY, deltaY: e.deltaY, deltaMode: e.deltaMode });
-    },
-    opts,
-  );
 }
 
 /**

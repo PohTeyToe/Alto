@@ -9,7 +9,6 @@ import { prioritizeApp } from "../lib/pwa";
 import { markOpenStart } from "../lib/sandbox";
 import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
-import { drawNextWindow } from "../canvas/launcherState";
 import { BUILTIN_APPS, isStartId } from "../lib/tab-ids";
 import "./store.css";
 
@@ -28,7 +27,7 @@ function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
  * (catalog.ts storeApp). Its sandbox keeps what it checked, so it opens
  * offline from then on. An app already here opens as Apps opens it.
  */
-export function StorePane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
+export function StorePane({ id, active, side }: { id: string; active: boolean; side?: boolean }) {
   const [catalog, setCatalog] = useState<CatalogApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [apps, setApps] = useState<AppSummary[]>([]);
@@ -80,8 +79,6 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
       if (!here && isStartId(id)) prioritizeApp(false);
       if (app.bundleId !== c.id) cancelBoot?.();
       markOpenStart(started);
-      // On the canvas, the window opens where it is drawn.
-      drawNextWindow();
       navigate(`/apps/${id}`);
     } catch (e) {
       if (!here) prioritizeApp(false);
@@ -94,9 +91,9 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
 
   return (
     <div
-      className={`app-pane store-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`}
+      className={`app-pane store-pane${active ? " active" : ""}${side ? " side" : ""}`}
       data-app-id={id}
-      inert={!active && !windowed}
+      inert={!active}
     >
       <div className="store">
         <h1>App Store</h1>

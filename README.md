@@ -11,7 +11,7 @@ pnpm sandbox    # the app sandbox on :10032, <key>.localhost:10032 per app
 Make an app with `pnpm app:new <name>`, run it with `pnpm app dev <name>`, ship it with `pnpm app publish <name>`.
 
 ```
-apps/       the App Store's apps (and the Desktop prototype)
+apps/       the App Store's apps
 packages/   the libraries: appos-client (@assistant-ui/appos), appos-host (@assistant-ui/appos-host), appos-cli,
             appos-statewire, appos-ui, atif, atif-ui and host-kit (the Node host kit nomOS vendors)
 workers/    the Cloudflare Workers: dashboard (appos, the page and its API), cloud (appos-cloud),
