@@ -1477,7 +1477,7 @@ export const appos = {
   backend,
   /** The app's LiveWorkers: create, open, list, revoke, launched (appos.actors in the manifest). */
   liveWorkers,
-  /** Shares a LiveWorker: appOS's Share sheet for it, as openShare(id). */
+  /** Shares a LiveWorker: opens appOS's Share sheet for it, its people and links. */
   share,
   /**
    * appOS's Share sheet for a LiveWorker.
