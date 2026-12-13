@@ -96,7 +96,7 @@ export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Pro
   try {
     if (res.status === 404 || res.status === 410) throw new Error(`Nothing at ${url.href}.`);
     if (!res.ok) throw new Error(`${url.host} answered ${res.status}.`);
-    const bytes = await readCapped(res, limit.max, limit.timeout).catch(() => {
+    const bytes = await readCapped(res, limit.max).catch(() => {
       throw new Error(`${url.href} timed out or broke off.`);
     });
     if (!bytes) throw new Error(`${type === "manifest" ? "The update manifest" : "The bundle"} is over ${limit.label}.`);

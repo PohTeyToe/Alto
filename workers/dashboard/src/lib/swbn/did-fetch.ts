@@ -23,7 +23,7 @@ function json(body: unknown, status: number): Response {
 
 /**
  * Reads at most `max` bytes of a body; undefined if it is bigger. With `ms`, a body that isn't all there by then rejects;
- * either way the body is cancelled, so the request lets go.
+ * either way the body is cancelled, so the request lets go. Pass `ms` only for a body no fetch signal already guards.
  */
 export async function readCapped(res: Response, max: number, ms?: number): Promise<Uint8Array | undefined> {
   const declared = Number(res.headers.get("content-length"));
