@@ -16,6 +16,7 @@
 // against the label of the host the request arrived on (routing.ts).
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys";
+import { OAUTH } from "./oauth";
 
 export const TOKEN_ISSUER = "appos-cloud";
 const TOKEN_TYPE = "appos-app+jwt";
@@ -151,7 +152,6 @@ interface FileTokenClaims {
   /** The resource the client named: the file's address, or a URL under it. */
   aud: string;
   client_id: string;
-  via: "mcp" | "cli" | "git";
   /** The role it was issued with: the person's role then, capped by their grant. Each request caps it again. */
   role: "owner" | "editor" | "viewer";
   /** The file: its app's DID and its LiveWorker id. */
@@ -222,12 +222,11 @@ export async function verifyPlatformJwt(
   return c as Record<string, unknown> & { iat: number; exp: number };
 }
 
-/** A file token's claims, verified, with every field the right shape; throws TokenError otherwise. */
-export async function verifyFileToken(token: string, keys: VerifyingKey[], maxLifetimeS: number, now = Date.now()): Promise<FileTokenClaims> {
-  const c = await verifyPlatformJwt(token, keys, FILE_TOKEN_TYPE, maxLifetimeS, now);
+/** A file token's claims, verified (an access token's lifetime at most), every field the right shape; throws TokenError otherwise. */
+export async function verifyFileToken(token: string, key: VerifyingKey): Promise<FileTokenClaims> {
+  const c = await verifyPlatformJwt(token, [key], FILE_TOKEN_TYPE, OAUTH.accessS);
   const str = (k: string) => typeof c[k] === "string" && (c[k] as string).length > 0;
   if (!["iss", "sub", "aud", "client_id", "app", "lw", "gid", "jti"].every(str)) throw new TokenError("missing claims");
-  if (c.via !== "mcp" && c.via !== "cli" && c.via !== "git") throw new TokenError("unknown token kind");
   if (c.role !== "owner" && c.role !== "editor" && c.role !== "viewer") throw new TokenError("unknown role");
   return c as unknown as FileTokenClaims;
 }
@@ -247,7 +246,6 @@ interface WorkspaceTokenClaims {
   /** The workspace's resource: <origin>/<handle>, or <origin>/<handle>/mcp. */
   aud: string;
   client_id: string;
-  via: "mcp" | "cli";
   /** The workspace grant it came from (the person's Workspace); revoking that ends it. */
   gid: string;
   iat: number;
@@ -255,12 +253,11 @@ interface WorkspaceTokenClaims {
   jti: string;
 }
 
-/** A workspace token's claims, verified, with every field the right shape; throws TokenError otherwise. */
-export async function verifyWorkspaceToken(token: string, keys: VerifyingKey[], maxLifetimeS: number, now = Date.now()): Promise<WorkspaceTokenClaims> {
-  const c = await verifyPlatformJwt(token, keys, WORKSPACE_TOKEN_TYPE, maxLifetimeS, now);
+/** A workspace token's claims, verified (an access token's lifetime at most), every field the right shape; throws TokenError otherwise. */
+export async function verifyWorkspaceToken(token: string, key: VerifyingKey): Promise<WorkspaceTokenClaims> {
+  const c = await verifyPlatformJwt(token, [key], WORKSPACE_TOKEN_TYPE, OAUTH.accessS);
   const str = (k: string) => typeof c[k] === "string" && (c[k] as string).length > 0;
   if (!["iss", "sub", "aud", "client_id", "gid", "jti"].every(str)) throw new TokenError("missing claims");
-  if (c.via !== "mcp" && c.via !== "cli") throw new TokenError("unknown token kind");
   return c as unknown as WorkspaceTokenClaims;
 }
 

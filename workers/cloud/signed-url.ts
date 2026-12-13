@@ -83,7 +83,7 @@ export async function signPath(key: CryptoKey, t: SignedTarget, grant: number, e
 }
 
 /** The expiry and grant a signature names, and its MAC, or undefined for a value that isn't one. */
-export function parseSig(value: string): { exp: number; grant: number; mac: Uint8Array } | undefined {
+function parseSig(value: string): { exp: number; grant: number; mac: Uint8Array } | undefined {
   const m = /^([1-9][0-9]{0,11})\.([1-9][0-9]{0,14})\.([A-Za-z0-9_-]{43})$/.exec(value);
   const mac = m ? fromB64url(m[3]!) : undefined;
   // One spelling per MAC: unused low bits set in the last character are another spelling of the same bytes.
@@ -93,12 +93,15 @@ export function parseSig(value: string): { exp: number; grant: number; mac: Uint
 /**
  * Whether `value` signs this path of this file now: well formed, not expired, not further off than the longest
  * lifetime (whatever was signed), and the HMAC verifies (WebCrypto's verify, which compares in constant time) over
- * the grant it names. Whether that grant still stands is the file's runner's to check.
+ * the grant it names. Answers the expiry and grant it names; undefined when it doesn't sign it. Whether that grant
+ * still stands is the file's runner's to check.
  */
-export async function checkSig(key: CryptoKey, value: string, t: SignedTarget, now = Date.now()): Promise<boolean> {
+export async function checkSig(key: CryptoKey, value: string, t: SignedTarget): Promise<{ exp: number; grant: number } | undefined> {
+  const now = Date.now();
   const sig = parseSig(value);
-  if (!sig || sig.exp * 1000 <= now || sig.exp * 1000 > now + (SIGNED_URL_MAX_S + SKEW_S) * 1000) return false;
-  return crypto.subtle.verify("HMAC", key, sig.mac as BufferSource, message(t.origin, t.app, t.liveWorker, t.path, sig.grant, sig.exp) as BufferSource);
+  if (!sig || sig.exp * 1000 <= now || sig.exp * 1000 > now + (SIGNED_URL_MAX_S + SKEW_S) * 1000) return undefined;
+  const ok = await crypto.subtle.verify("HMAC", key, sig.mac as BufferSource, message(t.origin, t.app, t.liveWorker, t.path, sig.grant, sig.exp) as BufferSource);
+  return ok ? { exp: sig.exp, grant: sig.grant } : undefined;
 }
 
 /**

@@ -703,7 +703,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
   const { token: access } = await signPlatformJwt(
     signing,
     FILE_TOKEN_TYPE,
-    { iss: origin, sub: answer.user, aud: answer.resource, client_id: client, via: answer.via, role: answer.role, app: secret.app, lw: secret.id, gid: secret.grant },
+    { iss: origin, sub: answer.user, aud: answer.resource, client_id: client, role: answer.role, app: secret.app, lw: secret.id, gid: secret.grant },
     OAUTH.accessS,
   );
   deps.log("oauth-token", { grant: grantType, via: answer.via });
@@ -737,7 +737,7 @@ async function workspaceToken(request: Request, f: URLSearchParams, secret: { ki
   const { token: access } = await signPlatformJwt(
     signing,
     WORKSPACE_TOKEN_TYPE,
-    { iss: deps.origin, sub: answer.user, aud: answer.resource, client_id: client, via: answer.via, gid: secret.grant },
+    { iss: deps.origin, sub: answer.user, aud: answer.resource, client_id: client, gid: secret.grant },
     OAUTH.accessS,
   );
   deps.log("oauth-token", { grant: secret.kind === "ac" ? "authorization_code" : "refresh_token", via: answer.via, workspace: true });
@@ -763,14 +763,14 @@ async function revoke(request: Request, deps: OAuthDeps): Promise<Response> {
   if (rt) target = { app: rt.app, id: rt.id, grant: rt.grant, proof: { secret: rt.secret } };
   else if (peekTokenType(raw) === WORKSPACE_TOKEN_TYPE) {
     try {
-      const c = await verifyWorkspaceToken(raw, [(await deps.keys()).verifying], OAUTH.accessS);
+      const c = await verifyWorkspaceToken(raw, (await deps.keys()).verifying);
       if (c.iss === deps.origin) target = { app: WORKSPACE_SECRET_APP, id: c.sub, grant: c.gid, proof: { verified: true } };
     } catch (e) {
       if (!(e instanceof TokenError)) throw e;
     }
   } else if (peekTokenType(raw) === FILE_TOKEN_TYPE) {
     try {
-      const c = await verifyFileToken(raw, [(await deps.keys()).verifying], OAUTH.accessS);
+      const c = await verifyFileToken(raw, (await deps.keys()).verifying);
       // Only this deployment's own.
       if (c.iss === deps.origin) target = { app: c.app, id: c.lw, grant: c.gid, proof: { verified: true } };
     } catch (e) {

@@ -98,7 +98,7 @@ import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal a
 import { OAuthClients } from "./oauth-clients";
 import { oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
-import { OAUTH, capRole, parseResource, parseResourcePath, resourceMetadataUrl, underResource, type ClientKind, type Via as OAuthVia } from "./oauth";
+import { capRole, parseResource, parseResourcePath, resourceMetadataUrl, underResource, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
@@ -134,7 +134,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, workspacePath, type Attachment } from "./workspace";
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
-import { SIG_PARAM, canonicalPath, checkSig, importUrlKey, parseSig, signPath, signedAnswer, signedUrlLifetime } from "./signed-url";
+import { SIG_PARAM, canonicalPath, checkSig, importUrlKey, signPath, signedAnswer, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { withoutCookies } from "./cookies";
 import {
@@ -4424,9 +4424,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // The path in its one spelling: what was signed, and what the app gets.
     const path = canonicalPath(`/${pathname.split("/").slice(2 + hit.at + 1).join("/")}`);
     const sig = url.searchParams.get(SIG_PARAM)!;
-    if (!origin || !path || !(await checkSig(await urlKey(this.ctx.exports), sig, { origin, app: hit.app, liveWorker: hit.id, path }))) return nothing();
+    if (!origin || !path) return nothing();
+    const signed = await checkSig(await urlKey(this.ctx.exports), sig, { origin, app: hit.app, liveWorker: hit.id, path });
+    if (!signed) return nothing();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path };
-    const { exp, grant } = parseSig(sig)!;
+    const { exp, grant } = signed;
     const call: Call = { app: hit.app, user: "", target, client: {}, signed: { exp, grant } };
     const headers = forwardedHeaders(request);
     headers.set("x-appos-call", JSON.stringify(call));
@@ -4458,7 +4460,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const { verifying } = await platformKeys(this.ctx.exports);
     let claims;
     try {
-      claims = await verifyFileToken(token, [verifying], OAUTH.accessS);
+      claims = await verifyFileToken(token, verifying);
     } catch (e) {
       if (e instanceof TokenError) return refused();
       throw e;
@@ -4539,7 +4541,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const { verifying } = await platformKeys(this.ctx.exports);
     let claims;
     try {
-      claims = await verifyWorkspaceToken(token, [verifying], OAUTH.accessS);
+      claims = await verifyWorkspaceToken(token, verifying);
     } catch (e) {
       if (e instanceof TokenError) return refused();
       throw e;

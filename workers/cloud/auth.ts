@@ -9,8 +9,8 @@
 import { randomId } from "./b64";
 import { createVerifier } from "aui-auth/verify";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
-import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
-import { cleanImage, cleanName } from "./token";
+import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVerifyingKey, signPlatformJwt, verifyPlatformJwt } from "./token";
+import { DEVICE_GRANT, newUserCode, sha256B64 } from "./oauth";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { handleFrom } from "./handles";
 import { readRequestCapped } from "./bodies";
@@ -196,11 +196,7 @@ export interface SingleUserAuth extends AuthAdapter {
 const ACCESS_S = 600;
 const REFRESH_S = 30 * 86400;
 const DEVICE_S = 600;
-const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const LOGIN_ID = /^[A-Za-z0-9_-]{16}$/;
-const enc = new TextEncoder();
-const b64 = (v: unknown) => toBase64Url(enc.encode(JSON.stringify(v)));
-const sha = async (s: string) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))));
 const oauthError = (status: number, error: string) => json({ error, error_description: error }, status);
 
 type Grant = { agent: string; app: string } | { agent: string; scopes: AgentScope[] };
@@ -235,15 +231,12 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
     (keys ??= (async () => {
       let saved = await store.get<{ kid: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }>("auth:key");
       if (!saved) {
-        const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
-        const publicJwk = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey;
-        saved = { kid: (await sha(publicJwk.x!)).slice(0, 16), privateJwk: (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey, publicJwk };
+        saved = await generatePlatformKey();
         await store.put("auth:key", saved);
       }
       return {
-        kid: saved.kid,
-        privateKey: await crypto.subtle.importKey("jwk", saved.privateJwk, { name: "Ed25519" }, false, ["sign"]),
-        publicKey: await crypto.subtle.importKey("jwk", saved.publicJwk, { name: "Ed25519" }, false, ["verify"]),
+        ...(await importSigningKey(saved.kid, saved.privateJwk)),
+        publicKey: (await importVerifyingKey(saved.kid, saved.publicJwk)).publicKey,
         jwk: saved.publicJwk,
       };
     })().catch((e) => {
@@ -256,8 +249,6 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
   const kept = async () => live((await store.get<Record<string, Kept>>("auth:logins")) ?? {});
 
   async function accessToken(login: string, scopes: AgentScope[] = []): Promise<string> {
-    const k = await key();
-    const iat = Math.floor(now() / 1000);
     const u = options.user;
     const payload = {
       iss: issuer,
@@ -269,42 +260,31 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       sid: login,
       ...(cleanName(u.name) ? { name: cleanName(u.name) } : {}),
       ...(cleanImage(u.image) ? { picture: cleanImage(u.image) } : {}),
-      iat,
-      exp: iat + ACCESS_S,
-      jti: randomId(12),
     };
-    const input = `${b64({ alg: "EdDSA", typ: "at+jwt", kid: k.kid })}.${b64(payload)}`;
-    const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, k.privateKey, enc.encode(input)));
-    return `${input}.${toBase64Url(sig)}`;
+    return (await signPlatformJwt(await key(), "at+jwt", payload, ACCESS_S, now())).token;
   }
 
   /** A new refresh token for a login (a new one, or the one a spent refresh token belonged to), and an access token. */
   async function issue(login: Omit<Login, "expiresAt">) {
     const refresh = randomId(32);
     const all = await kept();
-    all[login.id] = { ...login, refresh: await sha(refresh), expiresAt: now() + REFRESH_S * 1000 };
+    all[login.id] = { ...login, refresh: await sha256B64(refresh), expiresAt: now() + REFRESH_S * 1000 };
     await store.put("auth:logins", all);
     return json({ access_token: await accessToken(login.id, login.scopes), refresh_token: refresh, token_type: "Bearer", expires_in: ACCESS_S });
   }
 
   /** The login a refresh token is the current one of, with its id. */
   const byRefresh = async (token: string) => {
-    const hash = await sha(token);
+    const hash = await sha256B64(token);
     return Object.values(await kept()).find((l) => l.refresh === hash);
   };
 
   async function verify(token: string): Promise<(Person & { login: Login }) | null> {
-    const parts = token.split(".");
-    if (parts.length !== 3 || token.length > 4096) return null;
     try {
-      const header = JSON.parse(new TextDecoder().decode(fromBase64(parts[0]!))) as { alg?: string; typ?: string; kid?: string };
-      const k = await key();
-      if (header.alg !== "EdDSA" || header.typ !== "at+jwt" || header.kid !== k.kid) return null;
-      const ok = await crypto.subtle.verify({ name: "Ed25519" }, k.publicKey, fromBase64(parts[2]!) as BufferSource, enc.encode(`${parts[0]}.${parts[1]}`));
-      if (!ok) return null;
-      const c = JSON.parse(new TextDecoder().decode(fromBase64(parts[1]!))) as { iss?: string; aud?: string; sub?: string; exp?: number; sid?: unknown };
-      const t = Math.floor(now() / 1000);
-      if (c.iss !== issuer || c.aud !== origin || c.sub !== options.user.id || typeof c.exp !== "number" || c.exp + 30 < t) return null;
+      const t = now();
+      const c = await verifyPlatformJwt(token, [await key()], "at+jwt", ACCESS_S, t);
+      // 30 seconds' skew past exp, not the platform's 60.
+      if (c.iss !== issuer || c.aud !== origin || c.sub !== options.user.id || c.exp + 30 < Math.floor(t / 1000)) return null;
       // A login that ended (revoked, or its refresh token expired) ends its access tokens too.
       const login = typeof c.sid === "string" && LOGIN_ID.test(c.sid) ? (await kept())[c.sid] : undefined;
       if (!login) return null;
@@ -314,12 +294,6 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       return null;
     }
   }
-
-  const userCode = () => {
-    const letters = "BCDFGHJKLMNPQRSTVWXZ";
-    const pick = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => letters[b % letters.length]).join("");
-    return `${pick(4)}-${pick(4)}`;
-  };
 
   return {
     verify,
@@ -387,7 +361,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         const all = await devices();
         if (Object.keys(all).length >= 20) return oauthError(429, "slow_down");
         const deviceCode = randomId(32);
-        const code = userCode();
+        const code = newUserCode();
         const deviceName = cleanText(form.get("device_name"), 64);
         // The app the CLI signs in for, as RFC 8707 names a token's resource; a CLI from before names the host's origin.
         const resource = form.get("resource") ?? "";
@@ -395,7 +369,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         // Host actions instead of an app (AGENT_SCOPES): one this host doesn't know, or both at once, is refused.
         const scopes = agentScopes(form.get("scope"));
         if (!scopes || (scopes.length && app)) return oauthError(400, "invalid_scope");
-        all[await sha(deviceCode)] = { userCode: code, ...(deviceName ? { deviceName } : {}), ...(app ? { app } : {}), ...(scopes.length ? { scopes } : {}), expiresAt: now() + DEVICE_S * 1000 };
+        all[await sha256B64(deviceCode)] = { userCode: code, ...(deviceName ? { deviceName } : {}), ...(app ? { app } : {}), ...(scopes.length ? { scopes } : {}), expiresAt: now() + DEVICE_S * 1000 };
         await store.put("auth:devices", all);
         const page = options.verificationUri ?? `${origin}/device`;
         return json({ device_code: deviceCode, user_code: code, verification_uri: page, verification_uri_complete: `${page}?user_code=${code}`, expires_in: DEVICE_S, interval: 2 });
@@ -404,7 +378,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         const grant = form.get("grant_type");
         if (grant === DEVICE_GRANT) {
           const all = await devices();
-          const id = await sha(form.get("device_code") ?? "");
+          const id = await sha256B64(form.get("device_code") ?? "");
           const d = all[id];
           if (!d) return oauthError(400, "expired_token");
           if (!d.approved) return oauthError(400, "authorization_pending");
