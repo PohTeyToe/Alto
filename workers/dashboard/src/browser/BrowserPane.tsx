@@ -39,7 +39,7 @@ const saveKey = (id: string) => `appos:browser:${id}`;
 const pending = new Map<string, string>();
 
 // A page opened a window (target=_blank, window.open): a new Browser.
-desktop()?.browser?.onNewWindow((url) => {
+desktop()?.browser.onNewWindow((url) => {
   const id = newBrowserId();
   pending.set(id, url);
   window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
@@ -253,7 +253,7 @@ export function BrowserPane({ id, active, windowed, side }: { id: string; active
       if (!el) return;
       const size = { w: el.offsetWidth, h: el.offsetHeight };
       void desktop()
-        ?.browser?.snapshot(id)
+        ?.browser.snapshot(id)
         .then((src) => src && setStill({ src, ...size }));
     }, 400);
     return () => clearTimeout(t);
@@ -263,18 +263,18 @@ export function BrowserPane({ id, active, windowed, side }: { id: string; active
   // this page's coordinates; src/canvas/pinch.ts).
   useEffect(() => {
     if (!windowed) return;
-    return desktop()?.browser?.onPinch?.((bid, p) => {
+    return desktop()?.browser.onPinch((bid, p) => {
       if (bid !== id || !Number.isFinite(p?.clientX) || !Number.isFinite(p?.clientY) || !Number.isFinite(p?.deltaY)) return;
       forwardPinch({ clientX: p.clientX, clientY: p.clientY, deltaY: p.deltaY, deltaMode: p.deltaMode });
     });
   }, [id, windowed]);
 
-  const go = (action: "back" | "forward" | "reload" | "stop") => desktop()?.browser?.go(id, action);
+  const go = (action: "back" | "forward" | "reload" | "stop") => desktop()?.browser.go(id, action);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const input = typed ?? "";
     if (!input.trim()) return;
-    desktop()?.browser?.navigate(id, input);
+    desktop()?.browser.navigate(id, input);
     setTyped(null);
     address.current?.blur();
   };

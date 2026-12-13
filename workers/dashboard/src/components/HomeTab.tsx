@@ -8,7 +8,6 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { OPEN_URL } from "./HomeSheets";
-import { getLayoutMode, needsMenuSwitch, setLayoutMode } from "../canvas/layoutMode";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
@@ -16,7 +15,7 @@ type Notice = Awaited<ReturnType<typeof notifications>>[number];
  * appOS's own tab, first in the header: Home from anywhere else; on Home, a
  * menu with Manage accounts (the accounts the shell is signed in to), the
  * notifications apps sent, Install appOS (Chromium's install dialog, or the
- * iOS hint), Settings and Dev.
+ * iOS hint), Settings, Dev and Open by URL.
  */
 export function HomeTab() {
   const navigate = useNavigate();
@@ -147,11 +146,6 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
       {item("Settings", () => navigate("/settings"))}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
-      {/* Older appOS Desktop builds have no View menu to switch layouts. */}
-      {needsMenuSwitch() &&
-        item(`Layout: ${getLayoutMode() === "canvas" ? "Canvas" : "Tabs"}`, () =>
-          setLayoutMode(getLayoutMode() === "canvas" ? "tabs" : "canvas"),
-        )}
       <p className="home-menu-version" data-testid="appos-version">
         {PRODUCT_NAME} {PRODUCT_VERSION}
       </p>

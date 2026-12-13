@@ -468,7 +468,7 @@ function clearOnScreen(w: SceneWindow): DOMRect | undefined {
 async function shotOf(w: SceneWindow, prev: Shot | null): Promise<Shot | null> {
   const d = desktop();
   if (w.kind === "browser") {
-    const src = await d?.browser?.snapshot(w.id).catch(() => null);
+    const src = await d?.browser.snapshot(w.id).catch(() => null);
     return src ? { kind: "image", src } : prev;
   }
   const r = d?.shell ? clearOnScreen(w) : undefined;

@@ -73,11 +73,9 @@ const BUILTINS: Builtin[] = [
   { key: "terminal", name: "Terminal", icon: "/icons/terminal.svg", subtitle: "A shell on this Mac", numbered: true, isOwn: isTerminalId, newId: newTerminalId },
 ];
 
-/** The built-in apps this desktop build has. */
+/** The built-in apps: appOS Desktop's. */
 function builtinApps(): Builtin[] {
-  const bridge = desktop();
-  if (!bridge) return [];
-  return BUILTINS.filter((b) => b.key === "terminal" || (b.key === "browser" && !!bridge.browser));
+  return desktop() ? BUILTINS : [];
 }
 
 /**

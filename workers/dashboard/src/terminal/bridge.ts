@@ -49,7 +49,7 @@ export interface BrowserState {
   canGoBack: boolean;
   canGoForward: boolean;
   loading: boolean;
-  /** The page's background colour (CSS), once read; missing in older builds. */
+  /** The page's background colour (CSS), once read. */
   background?: string | null;
 }
 
@@ -70,13 +70,11 @@ interface BrowserPlace {
 }
 
 export interface DesktopBridge {
-  version: 1;
-  platform: string;
   terminal: {
     /**
      * Starts the terminal `id` (login shell, in `cwd` or the home directory),
      * or reattaches to it. `cwd` must be a folder dropped on the canvas
-     * (main checks); older builds ignore it.
+     * (main checks).
      */
     open(id: string, cols: number, rows: number, cwd?: string | null): Promise<TerminalOpen>;
     write(id: string, data: string): void;
@@ -86,11 +84,8 @@ export interface DesktopBridge {
     onData(fn: (id: string, data: string) => void): () => void;
     onExit(fn: (id: string, code: number | null) => void): () => void;
   };
-  /**
-   * Files and folders dropped on the canvas (src/canvas/DesktopIcons.tsx).
-   * Missing in older builds.
-   */
-  files?: {
+  /** Files and folders dropped on the canvas (src/canvas/DesktopIcons.tsx). */
+  files: {
     /** The dropped File's real path, registered with main; null if it has none. */
     dropped(file: File): Promise<DroppedPath | null>;
     /** The icon's native context menu at `at` (CSS px); what was picked. Main reveals in Finder itself. */
@@ -98,24 +93,24 @@ export interface DesktopBridge {
   };
   /**
    * The menu bar's View → Tabs / Canvas (src/canvas/layoutMode.ts). The
-   * canvas layout exists only where this does. Missing in older builds.
+   * canvas layout exists only where this does.
    */
-  view?: {
+  view: {
     /** Reports the current layout, for the menu's checkmark. */
     layout(mode: "tabs" | "canvas"): void;
     /** The menu picked a layout. */
     onLayout(fn: (mode: "tabs" | "canvas") => void): () => void;
   };
-  /**
-   * Browser views (src/browser): native web views main lays over the shell
-   * page, in their own session, with no bridge. Missing in older builds.
-   */
-  /** Desktop builds from before shared frames have none. */
-  shell?: {
+  /** The shell page itself. */
+  shell: {
     /** A JPEG data URL of part of the page (CSS pixels), or null. */
     capture(rect: { x: number; y: number; width: number; height: number }): Promise<string | null>;
   };
-  browser?: {
+  /**
+   * Browser views (src/browser): native web views main lays over the shell
+   * page, in their own session, with no bridge.
+   */
+  browser: {
     /** Creates the view `id` at `url`, or reattaches to it. */
     open(id: string, url?: string | null): Promise<BrowserState & { created: boolean }>;
     /** A URL, a host, or words to search for. */
@@ -128,9 +123,8 @@ export interface DesktopBridge {
     onState(fn: (id: string, state: BrowserState) => void): () => void;
     /** A page opened a window: open it as a new Browser. */
     onNewWindow(fn: (url: string) => void): () => void;
-    /** A pinch over a page placed with `pinch`, in the shell page's CSS px.
-     * Missing in builds from before canvas pinch. */
-    onPinch?(fn: (id: string, pinch: { clientX: number; clientY: number; deltaY: number; deltaMode: number }) => void): () => void;
+    /** A pinch over a page placed with `pinch`, in the shell page's CSS px. */
+    onPinch(fn: (id: string, pinch: { clientX: number; clientY: number; deltaY: number; deltaMode: number }) => void): () => void;
   };
 }
 
