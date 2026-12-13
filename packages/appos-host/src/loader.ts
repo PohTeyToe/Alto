@@ -374,34 +374,21 @@ async function openBundle(
   const url = checkUpdateUrl(new URL(src.url, location.href).href);
   if (typeof url === "string") return loadBundle(src.url, signal, fetcher);
   /** The copy the sandbox verified and stored, opened as it is: the host can't be reached. */
-  const offline = (): RangedBundle | LoadedBundle | undefined =>
-    cached && !signal.aborted && (!src.hash || cached.hash === src.hash)
-      ? cached.stored
-        ? // Sent whole: opened by the hash the sandbox stored it under (appos:open), pinned to its build. No bytes to
-          // send if it no longer holds it.
-          {
-            bytes: new ArrayBuffer(0),
-            hash: cached.stored,
-            build: cached.hash,
-            id: cached.did,
-            signed: true,
-            name: cached.name ?? "This app",
-            icon: cached.icon,
-            permissions: cached.manifest.permissions,
-            release: releaseOf(cached.manifest),
-          }
-        : {
-          url: url.href,
-          build: cached.hash,
-          seed: [],
-          id: cached.did,
-          signed: true,
-          name: cached.name ?? "This app",
-          icon: cached.icon,
-          permissions: cached.manifest.permissions,
-          release: releaseOf(cached.manifest),
-        }
-      : undefined;
+  const offline = (): RangedBundle | LoadedBundle | undefined => {
+    if (!cached || signal.aborted || (src.hash && cached.hash !== src.hash)) return undefined;
+    const app = {
+      build: cached.hash,
+      id: cached.did,
+      signed: true,
+      name: cached.name ?? "This app",
+      icon: cached.icon,
+      permissions: cached.manifest.permissions,
+      release: releaseOf(cached.manifest),
+    };
+    // Sent whole: opened by the hash the sandbox stored it under (appos:open), pinned to its build. No bytes to send if
+    // it no longer holds it.
+    return cached.stored ? { ...app, bytes: new ArrayBuffer(0), hash: cached.stored } : { ...app, url: url.href, seed: [] };
+  };
   if (sandboxCantRead(url.origin)) {
     // Whole, as the sandbox couldn't read it; unreachable, the stored copy all the same.
     try {
