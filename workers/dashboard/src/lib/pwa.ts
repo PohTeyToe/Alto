@@ -97,10 +97,10 @@ async function register() {
     const check = async () => {
       if (sw.state !== "installed" || sw === navigator.serviceWorker.controller) return;
       const runs = await runsThisPage(sw);
-      if (sw.state !== "installed") return;
+      // A late answer about a worker a newer one has since replaced decides nothing.
+      if (sw !== watched || sw.state !== "installed") return;
       if (runs) return current(sw);
-      waiting = sw;
-      set({ updateReady: true });
+      pending(sw);
       // A tab left open keeps no old appOS: the update applies at once when nothing is in use, else when the page is
       // next hidden, with "Update available · Reload" meanwhile. Open apps come back (tabs are kept) and relaunch.
       applyWhenQuiet();
@@ -173,14 +173,10 @@ async function claimed(sw: ServiceWorker) {
   clearTimeout(retry);
   releaseActivation();
   // Already its version (the first install, or a page loaded after the deploy): nothing to move to.
-  if (await runsThisPage(sw)) {
-    waiting = null;
-    return set({ updateReady: false });
-  }
-  waiting = sw;
+  if (await runsThisPage(sw)) return pending(null);
   moved = true;
   if (reload) return location.reload();
-  set({ updateReady: true });
+  pending(sw);
   watchQuiet();
   if (document.visibilityState === "hidden") whenIdle();
 }
@@ -281,6 +277,7 @@ function runsThisPage(sw: ServiceWorker): Promise<boolean> {
  * holds it back (claimed() then finds nothing to move to).
  */
 function current(sw: ServiceWorker) {
+  pending(null);
   shellHeld = false;
   releaseShell();
   void shellGone.then(() =>
@@ -290,6 +287,20 @@ function current(sw: ServiceWorker) {
       return new Promise<void>((resolve) => (releaseActivation = resolve));
     }),
   );
+}
+
+/**
+ * The version this page would move to, and the banner with it: set together, always here. None (null) also drops any
+ * agreement or activation aimed at the one before, which may be a worker a newer one replaced, and lets its lock go.
+ */
+function pending(sw: ServiceWorker | null) {
+  waiting = sw;
+  set({ updateReady: !!sw });
+  if (sw) return;
+  agreed = false;
+  activating = false;
+  clearTimeout(retry);
+  releaseActivation();
 }
 
 function activate() {
