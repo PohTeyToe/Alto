@@ -178,15 +178,15 @@ if (typeof window !== "undefined") window.addEventListener("online", () => void 
 export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Promise<void> {
   if (dids) return queueChanges(dids);
   if (!(await signedIn())) return;
-  const body: Record<string, CloudPolicy> = {};
+  const answers: [string, CloudPolicy][] = [];
   for (const did of new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])) {
     if (known?.[did]?.policy) continue;
     const policy = await localPolicy(did);
-    if (policy) body[did] = policy;
+    if (policy) answers.push([did, policy]);
   }
-  if (!Object.keys(body).length) return;
-  const res = await call("/apps", { method: "PUT", body: JSON.stringify(body) }).catch(() => undefined);
-  if (res?.ok) await loadCloudAi(true);
+  // One send per app, so one the account refuses (an app opened from a URL has no DID) refuses only its own.
+  const sent = await Promise.all(answers.map(([did, policy]) => call("/apps", { method: "PUT", body: JSON.stringify({ [did]: policy }) }).then((r) => r.ok, () => false)));
+  if (sent.includes(true)) await loadCloudAi(true);
 }
 
 /**
