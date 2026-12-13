@@ -1453,10 +1453,12 @@ export class Workspace extends DurableObject<Env> {
    */
   async relayMade(id: string): Promise<boolean> {
     const kv = this.ctx.storage.kv;
-    const counted = () => [...kv.list({ prefix: "relay:" })].map(([k]) => k.slice("relay:".length));
+    const counted = () => [...kv.list<number>({ prefix: "relay:" })].map(([k, at]) => ({ id: k.slice("relay:".length), at }));
     if (counted().length >= RELAY_LIMITS.perAccount) {
-      // Full: only live relays count. One whose relayGone never came (its cleanup failed) gives its place back here.
-      for (const old of counted()) {
+      // Full: only live relays count. One whose relayGone never came (its cleanup failed) gives its place back here. A
+      // place taken in the last minute is a relay still being made (relayRoute takes it before create()): it stays.
+      for (const { id: old, at } of counted()) {
+        if (Date.now() - at < 60_000) continue;
         const live = await (this.ctx.exports.HookRelay.getByName(old) as unknown as { live(): Promise<boolean> }).live().catch(() => true);
         if (!live) kv.delete(`relay:${old}`);
       }

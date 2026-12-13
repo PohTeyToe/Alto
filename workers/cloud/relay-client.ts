@@ -70,6 +70,9 @@ export function relayClient(options: { cloud: string; token: () => Promise<strin
     if (!res.ok) throw new Error(`The cloud refused a relay (${res.status}).`);
     return (await res.json()) as { id: string; url: string; pull: string };
   };
+  const remove = async (relay: { id: string }): Promise<void> => {
+    await call(`${cloud}/api/cloud/cli/relay/${relay.id}`, { method: "DELETE" });
+  };
   return {
     /** A new relay. `url` is public; `pull` and `id` are the host's own. */
     register,
@@ -88,6 +91,8 @@ export function relayClient(options: { cloud: string; token: () => Promise<strin
       onReplaced?: (relay: { id: string; url: string; pull: string }) => void | Promise<void>,
     ): Promise<void> {
       let wait = 1000;
+      /** The relay made for an expired one, until onReplaced has kept it. */
+      let replacing: { id: string; url: string; pull: string } | undefined;
       while (!signal?.aborted) {
         try {
           await once(relay, onDelivery, RELAY_LIMITS.waitS, signal);
@@ -96,12 +101,18 @@ export function relayClient(options: { cloud: string; token: () => Promise<strin
           if (signal?.aborted) return;
           if (e instanceof RelayExpired) {
             if (!onReplaced) return;
-            const made = await register().catch(() => undefined);
+            const made = (replacing ??= await register().catch(() => undefined));
+            // Stopped meanwhile: the new relay is nobody's, so it goes.
+            if (made && signal?.aborted) return void (await remove(made).catch(() => {}));
             if (made) {
-              await onReplaced(made);
-              relay = made;
-              wait = 1000;
-              continue;
+              // A save that fails keeps the new relay, backs off and hands it over again; the old one stays expired.
+              const saved = await Promise.resolve(onReplaced(made)).then(() => true, () => false);
+              if (saved) {
+                replacing = undefined;
+                relay = made;
+                wait = 1000;
+                continue;
+              }
             }
           }
           await new Promise<void>((r) => {
@@ -116,9 +127,9 @@ export function relayClient(options: { cloud: string; token: () => Promise<strin
           wait = Math.min(wait * 2, 60_000);
         }
       }
+      // Stopped before onReplaced kept the new relay: it goes.
+      if (replacing) await remove(replacing).catch(() => {});
     },
-    async remove(relay: { id: string }): Promise<void> {
-      await call(`${cloud}/api/cloud/cli/relay/${relay.id}`, { method: "DELETE" });
-    },
+    remove,
   };
 }
