@@ -9,11 +9,13 @@ export interface Stroke {
   points: number[];
   /** The appOS user who drew it (set by the backend). */
   by?: string;
+  /** When the backend last heard of it, for a stroke in progress (set by the backend). */
+  at?: number;
 }
 
 export interface BoardState {
   strokes: Stroke[];
-  /** Strokes being drawn right now, by stroke id. */
+  /** Strokes being drawn right now: at most one per person, by user id. */
   live: Record<string, Stroke>;
 }
 
@@ -29,7 +31,7 @@ export type BoardCommands = {
 
 export const COLORS = ["#111111", "#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#0090ff", "#8e4ec6"];
 export const SIZES = [0.004, 0.009, 0.018];
-const MAX_POINTS = 4000;
+export const MAX_POINTS = 4000;
 export const MAX_STROKES = 5000;
 
 /** True for a stroke the backend accepts. */

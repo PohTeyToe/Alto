@@ -94,7 +94,7 @@ export function LayersPanel() {
   };
 
   return (
-    <div data-panel className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <h2 className="flex h-10 shrink-0 items-center border-b border-line px-3 text-[12px] font-semibold">Layers</h2>
       {rows.length === 0 ? (
         <p className="px-3 py-3 text-[11px] text-dim">No layers yet</p>

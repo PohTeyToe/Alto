@@ -233,7 +233,7 @@ function withPercent(v: number | "mixed"): number | "mixed" {
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div data-panel className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <h2 className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3 text-[12px] font-semibold">
         <span className="truncate">{title}</span>
         {subtitle && <span className="font-normal text-dim">{subtitle}</span>}

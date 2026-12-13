@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useStatewire } from "statewire";
 import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
-import { COLORS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
+import { COLORS, MAX_POINTS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 
 appos.setName("Draw");
 
@@ -15,15 +15,15 @@ type Phase =
   | { kind: "ready"; board: LiveWorker };
 
 /** The board to show: a share link's, this file's, the last one, or a new one. */
-async function pickBoard(fresh: boolean): Promise<LiveWorker> {
-  const linked = fresh ? undefined : await appos.liveWorkers.launched();
+async function pickBoard(): Promise<LiveWorker> {
+  const linked = await appos.liveWorkers.launched();
   if (linked) return linked;
   // A shared file is one board. A local file remembers the board it last
   // showed, under its own id.
   const liveFile = await appos.liveFile().catch(() => undefined);
   if (liveFile?.actor) return appos.liveWorkers.open(liveFile.actor);
   const key = liveFile && !liveFile.primary ? `${BOARD_KEY}:${liveFile.id}` : BOARD_KEY;
-  const last = fresh ? null : localStorage.getItem(key);
+  const last = localStorage.getItem(key);
   if (last) {
     try {
       return await appos.liveWorkers.open(last);
@@ -37,12 +37,12 @@ async function pickBoard(fresh: boolean): Promise<LiveWorker> {
   return appos.liveWorkers.open(id);
 }
 
-function useBoard(nonce: number): Phase {
+function useBoard(): Phase {
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   useEffect(() => {
     let dead = false;
     (async () => {
-      const board = await pickBoard(nonce > 0);
+      const board = await pickBoard();
       if (!dead) setPhase({ kind: "ready", board });
     })().catch((e: unknown) => {
       if (dead) return;
@@ -54,24 +54,13 @@ function useBoard(nonce: number): Phase {
     return () => {
       dead = true;
     };
-  }, [nonce]);
+  }, []);
   return phase;
 }
 
 export function App() {
-  const [nonce, setNonce] = useState(0);
-  const phase = useBoard(nonce);
-  if (phase.kind === "ready") {
-    return (
-      <Board
-        key={phase.board.id}
-        board={phase.board}
-        // A new board is a new file in appOS (its own tab); older appOS
-        // without files switches this one.
-        onNew={() => void appos.newLiveFile().catch(() => setNonce((n) => n + 1))}
-      />
-    );
-  }
+  const phase = useBoard();
+  if (phase.kind === "ready") return <Board key={phase.board.id} board={phase.board} />;
   return (
     <main className="center">
       {phase.kind === "connecting" && <p className="muted">Connecting…</p>}
@@ -90,13 +79,20 @@ export function App() {
   );
 }
 
-function Board({ board, onNew }: { board: LiveWorker; onNew: () => void }) {
+const canDraw = (roles: readonly string[]) => roles.includes("owner") || roles.includes("editor");
+
+function Board({ board }: { board: LiveWorker }) {
   const { state, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({
     transport: cloudTransport<BoardState, BoardCommands>(board),
   });
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);
   const [toast, setToast] = useState<string | null>(null);
+  /** The link Share made, shown to copy by hand when the clipboard refused it. */
+  const [link, setLink] = useState<string | null>(null);
+  // A viewer watches: only the owner and editors draw (the backend refuses the rest).
+  const [writer, setWriter] = useState(() => canDraw(board.roles));
+  useEffect(() => appos.onAccess(({ actor, role }) => actor === board.id && setWriter(role === "owner" || role === "editor")), [board.id]);
   const [boards, setBoards] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Stroke | null>(null);
@@ -146,7 +142,7 @@ function Board({ board, onNew }: { board: LiveWorker; onNew: () => void }) {
     return [round((e.clientX - r.left) / r.width), round((e.clientY - r.top) / r.width)];
   };
   const onDown = (e: React.PointerEvent) => {
-    if (!state) return;
+    if (!state || !writer) return;
     canvas.current!.setPointerCapture(e.pointerId);
     drawing.current = { id: crypto.randomUUID().slice(0, 18), color, size, points: point(e) };
     paint();
@@ -154,7 +150,7 @@ function Board({ board, onNew }: { board: LiveWorker; onNew: () => void }) {
   const onMove = (e: React.PointerEvent) => {
     const s = drawing.current;
     if (!s) return;
-    if (s.points.length < 3998) s.points.push(...point(e));
+    if (s.points.length + 2 <= MAX_POINTS) s.points.push(...point(e));
     paint();
     if (Date.now() - lastSent.current > 60) {
       lastSent.current = Date.now();
@@ -176,9 +172,10 @@ function Board({ board, onNew }: { board: LiveWorker; onNew: () => void }) {
   const share = async () => {
     try {
       const url = await appos.share(board.id);
+      // App frames can't show window.prompt, so a refused copy shows the link here instead.
       await navigator.clipboard.writeText(url).then(
         () => flash("Share link copied"),
-        () => window.prompt("Copy this link", url),
+        () => setLink(url),
       );
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e));
@@ -212,22 +209,31 @@ function Board({ board, onNew }: { board: LiveWorker; onNew: () => void }) {
           ))}
         </div>
         <span className="spacer" />
-        <span className={`status ${connection.status}`} data-testid="status">
-          {state ? connection.status : "connecting"}
-        </span>
-        <button onClick={() => void commands.undo()}>Undo</button>
-        <button onClick={() => void commands.clear()}>Clear</button>
+        <span className={`status ${connection.status}`}>{state ? connection.status : "connecting"}</span>
+        {writer ? (
+          <>
+            <button onClick={() => void commands.undo().catch((e: Error) => flash(e.message))}>Undo</button>
+            <button onClick={() => void commands.clear().catch((e: Error) => flash(e.message))}>Clear</button>
+          </>
+        ) : (
+          <span className="muted">View only</span>
+        )}
         <button className="primary" onClick={() => void share()}>
           Share
         </button>
       </header>
-      {boards && <Boards onNew={onNew} onOpened={() => setBoards(false)} />}
+      {link && (
+        <div className="link" role="dialog" aria-label="Share link">
+          <span>Copy this link:</span>
+          <input readOnly value={link} autoFocus onFocus={(e) => e.currentTarget.select()} />
+          <button onClick={() => setLink(null)}>Done</button>
+        </div>
+      )}
+      {boards && <Boards onOpened={() => setBoards(false)} />}
       <canvas
         ref={canvas}
         className="canvas"
-        data-testid="canvas"
         hidden={boards}
-        data-strokes={state?.strokes.length ?? -1}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -260,7 +266,7 @@ function ago(ms: number): string {
 }
 
 /** Your boards (each one you own or someone shared with you) and the ones opened here lately. One opens in its own tab. */
-function Boards({ onNew, onOpened }: { onNew: () => void; onOpened: () => void }) {
+function Boards({ onOpened }: { onOpened: () => void }) {
   const [lists, setLists] = useState<{ yours: AppFile[]; recent: AppFile[] } | { error: string } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
@@ -294,7 +300,7 @@ function Boards({ onNew, onOpened }: { onNew: () => void; onOpened: () => void }
       <div className="boards-head">
         <h2>Boards</h2>
         <span className="spacer" />
-        <button className="primary" onClick={onNew}>
+        <button className="primary" onClick={() => void appos.newLiveFile().catch((e: Error) => setNote(e.message))}>
           New board
         </button>
       </div>
