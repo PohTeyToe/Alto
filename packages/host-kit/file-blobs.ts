@@ -4,8 +4,10 @@
 //
 // A key's folder is "_" and the key in lowercase base32: a Mac's disk ignores case, so "Photo" and "photo" as folder
 // names were one folder (base32, not hex: a 128-character key in hex is past a file name's 255 bytes). Blobs kept
-// before are read, and deleted, where they are, under the key itself (a key never starts with "_"); none is moved.
-import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+// before are read where they are, under the key itself (a key never starts with "_"); none is moved. A part's old
+// file goes when it is written again or deleted, and only from a folder named exactly as its key: on a Mac, "photo"
+// would also open an old "Photo".
+import { mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { BlobObjects } from "../../workers/cloud/blobs";
 
@@ -36,7 +38,12 @@ export function fileBlobObjects(dir: string): BlobObjects {
   };
   /** Where a blob kept before the encoded folders is. */
   const before = (name: string) => inside(resolve(root, name));
-  const exists = (file: string) => stat(file).then(() => true, () => false);
+  /** The part's old file, if its folder is named exactly as the key (readdir gives names as stored, case and all). */
+  const legacy = async (name: string) => {
+    const key = name.slice(0, Math.max(0, name.indexOf("/")));
+    const names = await readdir(root).catch(() => [] as string[]);
+    return key && names.includes(key) ? before(name) : undefined;
+  };
   return {
     async put(name, bytes) {
       const file = at(name);
@@ -59,6 +66,12 @@ export function fileBlobObjects(dir: string): BlobObjects {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
         await write();
       }
+      // Written again: the old file of this part, if one, goes (gone with its folder once that is empty).
+      const old = await legacy(name);
+      if (old) {
+        await rm(old, { force: true });
+        await rmdir(dirname(old)).catch(() => {});
+      }
     },
     async get(name) {
       for (const file of [at(name), before(name)]) {
@@ -73,10 +86,12 @@ export function fileBlobObjects(dir: string): BlobObjects {
     async delete(names) {
       const folders = new Set<string>();
       for (const name of names) {
-        // The part where it is: in its encoded folder, else where it was kept before.
-        const file = (await exists(at(name))) ? at(name) : before(name);
-        await rm(file, { force: true });
-        if (dirname(file) !== root) folders.add(dirname(file));
+        // The part in its encoded folder, and its old file if one.
+        for (const file of [at(name), await legacy(name)]) {
+          if (!file) continue;
+          await rm(file, { force: true });
+          if (dirname(file) !== root) folders.add(dirname(file));
+        }
       }
       // A key's folder goes with its last part: rmdir removes only an empty one.
       for (const folder of folders) await rmdir(folder).catch(() => {});
