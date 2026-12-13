@@ -21,7 +21,7 @@ interface WbnExchange extends WbnResponse {
   body: Uint8Array;
 }
 
-interface WbnReader {
+export interface WbnReader {
   primary?: string;
   responses: WbnExchange[];
   byPath: Map<string, WbnExchange>;
