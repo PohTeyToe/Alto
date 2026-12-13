@@ -387,12 +387,11 @@ function makeAppos(state) {
       const info = state.info;
       if (!info) throw new Error("env.appos.identity is ready once the first request arrives.");
       const current = als.getStore();
-      // A request from the open web or at a signed URL, or a WebSocket's event with no person behind it (no user the
-      // platform vouches for): nobody, never the owner.
-      if (current?.web || current?.signed || current?.socket) return Object.freeze({ app: info.app, user: undefined, roles: Object.freeze([]) });
-      const user = current?.user ?? info.owner;
-      const roles = current?.roles ?? (user === info.owner ? ["owner"] : []);
-      return Object.freeze({ app: info.app, user, roles: Object.freeze([...roles]) });
+      // Code run for a caller answers as that caller. One with no user the platform vouches for (the open web, a signed
+      // URL, a WebSocket event with no person behind it, a webhook delivery, an access change) is nobody, never the
+      // owner. Only code no caller started (the constructor, an alarm) runs as the owner.
+      if (current) return Object.freeze({ app: info.app, user: current.user, roles: Object.freeze([...(current.roles ?? [])]) });
+      return Object.freeze({ app: info.app, user: info.owner, roles: Object.freeze(["owner"]) });
     },
     /** { className, name, owner } of this LiveWorker (its key is name). */
     get instance() {
