@@ -106,7 +106,8 @@ export class Harvest extends DurableObject<Env> {
     // Its first status is set before anyone hears of it: `posted` says it.
     if (mark) {
       this.#items.mark(done.id, mark, "agent");
-      if (mark.until !== undefined) void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
+      // Its return to New is scheduled as a mark's is: in-progress after an hour, snoozed or parked at its until.
+      if (mark.state === "in-progress" || mark.state === "snoozed" || mark.state === "park") void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
     }
     this.#tell("posted", done.id, "post", undefined, caller);
     return done;

@@ -147,6 +147,8 @@ const HarvestHost = resource((file: HarvestFile) => {
       if (kind?.mark !== undefined) {
         const m = kind.mark as Record<string, unknown> | null;
         const until = typeof m?.until === "string" ? untilOf(m.until) : m?.until;
+        // An until it can't read never parks an item for good: the post is refused.
+        if (typeof m?.until === "string" && until === undefined) throw new StatewireReject(`mark.until is 30m, 2h, 3d, 1w or a date (2026-12-01), not ${m.until.slice(0, 40)}.`, { code: "bad-mark" });
         const parsed = m && typeof m === "object" ? parseMark({ ...m, ...(until !== undefined && { until }) }) : { error: "mark is { status, note?, links?, until? }." };
         if ("error" in parsed) throw new StatewireReject(`mark: ${parsed.error}`, { code: "bad-mark" });
         start = parsed;
