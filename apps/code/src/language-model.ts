@@ -5,6 +5,7 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { aiCall } from "@assistant-ui/appos";
 import { MAX_OUTPUT_TOKENS } from "../../../workers/dashboard/src/lib/ai-spend";
+import { EXTENSION_ID } from "./options/store-port";
 import { type CallOptions, estimateTokens, fromStreamPart, languageModelError, type Message, type RequestOptions, toCallOptions } from "./chat-request";
 
 /**
@@ -53,7 +54,7 @@ function toLanguageModelError(error: unknown): Error {
 export function languageModelProvider(call: Call) {
   return {
     vendor: "appos",
-    extensionId: "appos.workspace-fs",
+    extensionId: EXTENSION_ID,
     label: "appOS",
     models: [MODEL],
     async sendChatRequest(_modelId: string, messages: readonly unknown[], options: unknown, signal: AbortSignal) {

@@ -6,8 +6,8 @@ import { linuxShells } from "../linux";
 import { serveStore, type StoreChange } from "../store-bridge";
 import { serveTerminals } from "../terminal";
 
-/** The built-in extension (extensions/workspace-fs/package.json), lowercase: how the workbench keys its message ports. */
-const EXTENSION_ID = "appos.workspace-fs";
+/** The built-in extension (extensions/workspace-fs/package.json), lowercase: how the workbench keys its message ports, and the extension that owns the language model (language-model.ts). */
+export const EXTENSION_ID = "appos.workspace-fs";
 
 /** The Extension Development Host's folder: main.ts makes it before the window starts. */
 export const DEV_HOST_FOLDER = "/.devhost";
