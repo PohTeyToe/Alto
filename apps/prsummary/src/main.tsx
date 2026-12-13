@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { createRoot } from "react-dom/client";
 import { APPOS_TOKEN, isUnavailable, routeGithubThroughAppos } from "./github";
 import { loadSummaries, loadToken, saveSummaries, saveToken, type Saved } from "./store";
-import { parsePrRef, type PrRef } from "../vendor/src/github";
+import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
 
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
@@ -144,22 +144,21 @@ function App() {
       setProblem(undefined);
       return;
     }
-    abort.current = new AbortController();
+    const controller = new AbortController();
+    abort.current = controller;
     setBusy(name);
     setProblem(undefined);
     setShown(undefined);
     setLog([]);
-    const opts = { log: (l: string) => setLog((prev) => [...prev, l]), signal: abort.current.signal };
+    const { signal } = controller;
+    const log = (line: string) => setLog((prev) => [...prev, line]);
     // appOS's GitHub first; a pasted token only when appOS has none to offer (it then shows Connect GitHub itself).
     let viaAppos = !needToken || !token;
-    try {
-      // Opening a saved summary needs neither the agent nor its shell (just-bash).
-      const { summarize } = await import("./agent");
-      if (opts.signal.aborted) return;
-      let s;
+    const read = async () => {
       try {
-        s = await summarize(ref, viaAppos ? APPOS_TOKEN : token, opts);
+        return await fetchPr(ref, viaAppos ? APPOS_TOKEN : token, signal);
       } catch (e) {
+        signal.throwIfAborted();
         if (!viaAppos || !isUnavailable(e)) throw e;
         viaAppos = false;
         if (!token) {
@@ -167,14 +166,29 @@ function App() {
           return;
         }
         setNeedToken("appOS has no GitHub connected for PR Summaries, so it uses your pasted token.");
-        s = await summarize(ref, token, opts);
+        return fetchPr(ref, token, signal);
       }
-      const entry: Saved = { key: `${name}@${s.headSha}`, ref: name, title: s.title, url: s.url, headSha: s.headSha, markdown: s.markdown, at: Date.now() };
+    };
+    try {
+      // Start all three on submit. Only the first bash command has to wait for the interpreter.
+      log(`Reading ${name} from GitHub…`);
+      const shell = import("just-bash");
+      // A missing interpreter would turn every command into another failed tool result for the model.
+      void shell.catch(() => controller.abort(new Error("Couldn't load the PR shell. Reconnect and try again.")));
+      const [pr, { runAgent }] = await Promise.all([read(), import("./agent")]);
+      signal.throwIfAborted();
+      if (!pr) return;
+      log(`Read ${Object.keys(pr.files).length} files. Claude is exploring the PR.`);
+      const markdown = await runAgent(pr.files, `Summarize ${name}.`, { shell, log, signal });
+      signal.throwIfAborted();
+      const entry: Saved = { key: `${name}@${pr.meta.headSha}`, ref: name, ...pr.meta, markdown, at: Date.now() };
       setSaved((prev) => [entry, ...prev.filter((p) => p.ref !== name)]);
       setShown(entry.key);
     } catch (e) {
-      if (!abort.current.signal.aborted) setProblem(/^GitHub /.test(message(e)) ? githubProblem(e, ref, viaAppos) : message(e));
+      if (!signal.aborted) setProblem(githubProblem(e, ref, viaAppos));
+      else if (signal.reason?.name !== "AbortError") setProblem(message(signal.reason));
     } finally {
+      controller.abort();
       setBusy(undefined);
     }
   }

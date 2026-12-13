@@ -35,7 +35,7 @@ export function parsePrRef(input: string): PrRef {
   return { owner: m[1]!, repo: m[2]!, pr: Number(m[3]) };
 }
 
-function client(token: string) {
+function client(token: string, signal?: AbortSignal) {
   const headers = {
     authorization: `Bearer ${token}`,
     accept: "application/vnd.github+json",
@@ -43,7 +43,9 @@ function client(token: string) {
     "x-github-api-version": "2022-11-28",
   };
   async function get<T>(path: string, accept?: string): Promise<T> {
-    const res = await fetch(path.startsWith("http") ? path : API + path, { headers: accept ? { ...headers, accept } : headers });
+    // Calls through appOS can finish after Stop. Don't start another page or batch with their result.
+    signal?.throwIfAborted();
+    const res = await fetch(path.startsWith("http") ? path : API + path, { signal, headers: accept ? { ...headers, accept } : headers });
     if (!res.ok) throw new Error(`GitHub ${res.status} for ${path}: ${(await res.text()).slice(0, 200)}`);
     return (accept?.includes("raw") ? await res.text() : await res.json()) as T;
   }
@@ -57,7 +59,8 @@ function client(token: string) {
     return out;
   }
   async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const res = await fetch(`${API}/graphql`, { method: "POST", headers, body: JSON.stringify({ query, variables }) });
+    signal?.throwIfAborted();
+    const res = await fetch(`${API}/graphql`, { method: "POST", signal, headers, body: JSON.stringify({ query, variables }) });
     const body = (await res.json()) as { data?: T; errors?: unknown };
     if (!res.ok || !body.data) throw new Error(`GitHub GraphQL ${res.status}: ${JSON.stringify(body.errors).slice(0, 200)}`);
     return body.data;
@@ -79,8 +82,8 @@ export const clean = (text: string | null | undefined) =>
 
 const who = (u: User) => (u ? `@${u.login}` : "@ghost");
 
-export async function fetchPr(ref: PrRef, token: string): Promise<{ files: PrFiles; meta: PrMeta }> {
-  const gh = client(token);
+export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal): Promise<{ files: PrFiles; meta: PrMeta }> {
+  const gh = client(token, signal);
   const base = `/repos/${ref.owner}/${ref.repo}`;
   const pr = await gh.get<{
     title: string;
@@ -146,6 +149,7 @@ export async function fetchPr(ref: PrRef, token: string): Promise<{ files: PrFil
           if (text.length <= MAX_FILE_BYTES) files[`/pr/after/${f.filename}`] = text;
           else files[`/pr/after/${f.filename}`] = text.slice(0, MAX_FILE_BYTES) + `\n… (truncated at ${MAX_FILE_BYTES} bytes)\n`;
         } catch {
+          signal?.throwIfAborted();
           /* submodules, symlinks: the patch is enough */
         }
       }),
