@@ -9,7 +9,7 @@
 // (src/lib/live-workers/hosts.ts): it picks a new LiveWorker's host and sends requests
 // for LiveWorkers on other hosts there.
 import type { InstalledApp } from "./apps";
-import { CloudError, liveWorkerLink, appToken, ensureUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { CloudError, liveWorkerLink, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
@@ -109,11 +109,17 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     await checkSignedIn();
     const needsUpload =
       !(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnly(url.pathname.slice(BASE.length));
-    const [bearer] = await Promise.all([
+    const [bearer, hash] = await Promise.all([
       token(app.did, false),
       needsUpload ? ensureUploaded(app.did, uploadOf(app)) : Promise.resolve(""),
     ]);
-    const res = await go(bearer);
+    let res = await go(bearer);
+    // The cloud lost the bundle since it was checked (the memo in ensureUploaded): send it again, once.
+    if (res.status === 409 && hash && (await res.clone().json().catch(() => null))?.error === "bundle-unknown") {
+      forgetUploaded(app.did, hash);
+      await ensureUploaded(app.did, uploadOf(app));
+      res = await go(bearer);
+    }
     // An expired or rotated token: once more with a new one.
     return res.status === 401 ? await go(await token(app.did, true)) : res;
   } catch (e) {

@@ -282,6 +282,11 @@ async function uploadBig(base: string, url: string, hash: string): Promise<boole
   return true;
 }
 
+/** Forgets that the cloud holds this bundle: it answered bundle-unknown, so the next ensureUploaded asks it again. */
+export function forgetUploaded(did: string, hash: string): void {
+  uploaded.delete(`${did} ${hash}`);
+}
+
 /** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
 export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle): Promise<string> {
   const hash = swbn instanceof ArrayBuffer ? await bundleHash(swbn) : swbn.hash;
