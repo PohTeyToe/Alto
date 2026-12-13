@@ -32,9 +32,8 @@ import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates
 import { prioritizeApp } from "./pwa";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
-import { allowedScopes, askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
-import { pushPolicies } from "./ai-account";
-import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, refreshAccountGrants, requestPermission } from "./permissions";
+import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
 import { serveAi } from "./capabilities/ai";
 import { identitySummary } from "./swbn/verify";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
@@ -917,7 +916,8 @@ export function launch(
             // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
             async (refused) => {
               const a = await currentApp();
-              if (refused === "ask") void requestPermission(a, "ai").then(() => pushPolicies([a.bundleId]));
+              // The account has no yes for it (a Reset on another device, say): read it again, then ask.
+              if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
               if (refused === "no-key") askToSetUpAi(a);
               if (refused === "over-limit") askToRaiseLimit(a);
             },
@@ -1026,7 +1026,6 @@ export function launch(
           } else if (op === "fetch" && typeof id === "string") {
             if (provider && words) {
               // Nothing to allow until it is connected: Connect first, the app's prompt after.
-              await policiesSettled();
               let p = await loadCloudProvider(provider);
               if (!p?.connected) p = await loadCloudProvider(provider, true);
               if (p && !p.configured) throw new ConnectionError("not-configured", PROVIDER_REFUSALS[provider]["not-configured"]);
@@ -1038,19 +1037,9 @@ export function launch(
               if (!policy?.allowed || !declared![provider]!.scopes.every((s) => policy.scopes.includes(s))) {
                 if (policy && !policy.allowed) throw denied;
                 if (!(await requestPermission(a, provider, !!policy))) throw denied;
-                await policiesSettled();
               }
             }
-            let answer;
-            try {
-              answer = await connectionCall(a.bundleId, declared, id, msg.request);
-            } catch (e) {
-              // Allowed here, not yet in the account (it was offline): send the grant, then once more.
-              if (!(provider && e instanceof ConnectionError && e.code === "ask")) throw e;
-              await pushPolicy(provider, a.bundleId, { allowed: true, scopes: await allowedScopes(a.bundleId, provider) });
-              answer = await connectionCall(a.bundleId, declared, id, msg.request);
-            }
-            reply({ answer });
+            reply({ answer: await connectionCall(a.bundleId, declared, id, msg.request) });
           } else {
             throw new ConnectionError("bad-request", "Unknown connections request.");
           }

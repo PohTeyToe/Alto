@@ -10,7 +10,7 @@
 //   (appos.connections.add), removed in Settings.
 import { shownName } from "./shown-name";
 import { accountResource, signedIn } from "./account-resource";
-import { allowedScopes, onPermissionsChanged, grantsOf, isProvider, type ProviderCapability } from "./permissions";
+import { type ProviderCapability } from "./permissions";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { type ConnectionsInfo } from "./swbn/manifest";
 
@@ -77,11 +77,14 @@ export async function disconnect(provider: ProviderCapability): Promise<void> {
   await loadCloudConnections(true);
 }
 
-/** Sends an app's decision to the account: allowed or not, for the scopes the person allowed. Null forgets it (ask again). */
+/**
+ * Sets an app's decision in the account, its one copy signed in (src/lib/permissions.ts setGrant): allowed or not, for
+ * the scopes the person was shown. Null forgets it (ask again). Throws the account's refusal.
+ */
 export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): Promise<void> {
-  if (!(await signedIn())) return;
-  const res = await call(`/${provider}/apps`, { method: "PUT", body: JSON.stringify({ [did]: policy }) }).catch(() => undefined);
-  if (res?.ok) await loadCloudConnections(true);
+  const res = await call(`/${provider}/apps`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
+  if (!res.ok) throw await failure(res);
+  await loadCloudConnections(true);
 }
 
 /** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when appOS won't make it. */
@@ -230,19 +233,3 @@ export async function finishSignIn(query: URLSearchParams): Promise<{ ok: boolea
     channel.close();
   }
 }
-
-// A provider's grant changed here (the prompt, App info, Settings): the account follows, one change after another,
-// with the scopes the person allowed (allowedScopes: those its prompt named), never the ones the app declares now. A
-// grant copied from the account is already there.
-let following: Promise<void> = Promise.resolve();
-onPermissionsChanged((did, cap, fromAccount) => {
-  if (fromAccount || !isProvider(cap)) return;
-  following = following.then(async () => {
-    const grant = (await grantsOf(did))[cap];
-    if (!grant) return pushPolicy(cap, did, null);
-    await pushPolicy(cap, did, { allowed: grant === "granted", scopes: grant === "granted" ? await allowedScopes(did, cap) : [] });
-  }).catch(() => {});
-});
-
-/** Every grant made here so far has reached the account (or failed to). */
-export const policiesSettled = (): Promise<void> => following;

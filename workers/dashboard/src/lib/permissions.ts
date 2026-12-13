@@ -15,6 +15,7 @@
 import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
 import { onBudgetChanged, setLimit } from "./ai-budget";
+import { signedIn } from "./account-resource";
 import { utcDay, type SpendLimit } from "./ai-spend";
 import { BASE_FRAME_ALLOW, frameAllow, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
@@ -95,14 +96,69 @@ export const isProvider = (v: unknown): v is ProviderCapability => v === "github
 
 const KEY = "permissions";
 
-async function readAll(): Promise<Record<string, Grants>> {
+/**
+ * Signed in, the account is the one copy of each app's AI grant (with its limit, src/lib/ai-account.ts) and provider
+ * grants (src/lib/connections-account.ts): they're read and written there, so a change on one device holds on every
+ * other. This device's copy is used signed out (and read while the account can't be), and goes to the account once
+ * (syncAi), for apps it has no answer for.
+ */
+export const inAccount = (cap: Capability): boolean => cap === "ai" || isProvider(cap);
+
+/** The account's grants, by app; undefined signed out, or when the account can't be read just now. */
+async function accountGrants(): Promise<{ grants: Record<string, Grants>; scopes: GrantedScopes } | undefined> {
+  if (!(await signedIn())) return undefined;
+  const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
+  const [ai, conns] = await Promise.all([loadCloudAi(), loadCloudConnections()]);
+  if (!ai || !conns) return undefined;
+  const grants: Record<string, Grants> = {};
+  const scopes: GrantedScopes = {};
+  for (const [did, a] of Object.entries(ai.apps)) if (a.policy) (grants[did] ??= {}).ai = a.policy.allowed ? "granted" : "denied";
+  for (const cap of ["github", "atproto"] as const) {
+    for (const [did, p] of Object.entries(conns.providers[cap]?.apps ?? {})) {
+      (grants[did] ??= {})[cap] = p.allowed ? "granted" : "denied";
+      if (p.allowed) (scopes[did] ??= {})[cap] = p.scopes;
+    }
+  }
+  return { grants, scopes };
+}
+
+/** This device's grants, as it keeps them (all of them signed out; signed in, the ones the account doesn't hold). */
+export async function deviceGrants(): Promise<Record<string, Grants>> {
   return ((await req((await store("readonly", META)).get(KEY))) as Record<string, Grants> | undefined) ?? {};
 }
 
-const listeners = new Set<(did: string, cap: Capability, fromAccount: boolean) => void>();
-export function onPermissionsChanged(fn: (did: string, cap: Capability, fromAccount: boolean) => void): () => void {
+async function readAll(): Promise<Record<string, Grants>> {
+  const [mine, account] = await Promise.all([deviceGrants(), accountGrants()]);
+  if (!account) return mine;
+  const all: Record<string, Grants> = {};
+  for (const did of new Set([...Object.keys(mine), ...Object.keys(account.grants)])) {
+    const g: Grants = { ...account.grants[did] };
+    for (const [cap, grant] of Object.entries(mine[did] ?? {}) as [Capability, Grant][]) if (!inAccount(cap)) g[cap] = grant;
+    if (Object.keys(g).length) all[did] = g;
+  }
+  return all;
+}
+
+const listeners = new Set<(did: string, cap: Capability) => void>();
+export function onPermissionsChanged(fn: (did: string, cap: Capability) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+/** Reads the account's grants again (another device may have changed them), and tells listeners of every app's. */
+export async function refreshAccountGrants(): Promise<void> {
+  if (!(await signedIn())) return;
+  const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
+  const [ai, conns] = await Promise.all([loadCloudAi(true), loadCloudConnections(true)]);
+  const dids = new Set([...Object.keys(ai?.apps ?? {}), ...Object.values(conns?.providers ?? {}).flatMap((p) => Object.keys(p.apps))]);
+  for (const did of dids) for (const fn of listeners) fn(did, "ai");
+}
+
+// Back in view, the account's answers are read again: a Reset or a new limit on another device holds here too.
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshAccountGrants();
+  });
 }
 
 export async function grantsOf(did: string): Promise<Grants> {
@@ -119,11 +175,16 @@ export async function allGrants(): Promise<Record<string, Grants>> {
  * these reach the account (src/lib/connections-account.ts).
  */
 const SCOPES_KEY = "permission-scopes";
-type GrantedScopes = Record<string, Partial<Record<ProviderCapability, string[]>>>;
+export type GrantedScopes = Record<string, Partial<Record<ProviderCapability, string[]>>>;
+
+/** This device's scopes, by app and provider. */
+export async function deviceScopes(): Promise<GrantedScopes> {
+  return ((await req((await store("readonly", META)).get(SCOPES_KEY))) as GrantedScopes | undefined) ?? {};
+}
 
 /** The scopes the person allowed `cap` for the app: none for a yes given where no scopes were shown. */
 export async function allowedScopes(did: string, cap: ProviderCapability): Promise<string[]> {
-  const all = ((await req((await store("readonly", META)).get(SCOPES_KEY))) as GrantedScopes | undefined) ?? {};
+  const all = (await accountGrants())?.scopes ?? (await deviceScopes());
   return all[did]?.[cap] ?? [];
 }
 
@@ -131,11 +192,24 @@ export async function allowedScopes(did: string, cap: ProviderCapability): Promi
 export const coversScopes = (allowed: readonly string[], wanted: readonly string[]) => wanted.every((s) => allowed.includes(s));
 
 /**
- * Sets or clears (undefined: ask again next time) one grant. `fromAccount`: it is the account's decision, copied to this
- * device. `scopes`, a provider's: what the person was shown as they said yes (allowedScopes). A provider's yes set
- * without them covers no scope.
+ * Sets or clears (undefined: ask again next time) one grant: signed in, an AI or provider grant in the account (inAccount),
+ * anything else on this device. `scopes`, a provider's: what the person was shown as they said yes (allowedScopes); a
+ * provider's yes set without them covers no scope, and only these reach the account. `limit`, AI's: the daily limit
+ * that goes with the grant (the prompt's), else the app's limit now. Throws when the account won't take it.
  */
-export async function setGrant(did: string, cap: Capability, grant: Grant | undefined, fromAccount = false, scopes?: string[]): Promise<void> {
+export async function setGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
+  if (inAccount(cap) && (await signedIn())) {
+    if (cap === "ai") await (await import("./ai-account")).putAiPolicy(did, grant && { allowed: grant === "granted", limit: limit ?? (await (await import("./ai-budget")).limitOf(did)) });
+    else await (await import("./connections-account")).pushPolicy(cap as ProviderCapability, did, grant ? { allowed: grant === "granted", scopes: grant === "granted" ? [...(scopes ?? [])] : [] } : null);
+  } else await setDeviceGrant(did, cap, grant, scopes, limit);
+  // A decision, or "Ask next time": the app may ask again.
+  dismissed.delete(`${did} ${cap}`);
+  if (cap === "ai") forgetAiNotNow(did);
+  for (const fn of listeners) fn(did, cap);
+}
+
+async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
+  if (cap === "ai" && grant === "granted" && limit !== undefined) await setLimit(did, limit);
   const s = await store("readwrite", META);
   const all = ((await req(s.get(KEY))) as Record<string, Grants> | undefined) ?? {};
   const mine = { ...all[did] };
@@ -153,10 +227,6 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
     else delete granted[did];
     await req(s.put(granted, SCOPES_KEY));
   }
-  // A decision, or "Ask next time": the app may ask again.
-  dismissed.delete(`${did} ${cap}`);
-  if (cap === "ai") forgetAiNotNow(did);
-  for (const fn of listeners) fn(did, cap, fromAccount);
 }
 
 // --- Prompts: one at a time, shown by PermissionPrompts.
@@ -215,22 +285,12 @@ export function requestPermission(
     if (grant === "denied") return false;
     if (grant === "granted" && !again && (await covered())) return true;
     if (dismissed.has(k)) return false;
-    // A provider's decisions live in the account (src/lib/connections-account.ts): one made on another device holds
-    // here too, a yes only for the scopes it was given.
-    if (isProvider(cap) && !again) {
-      const known = (await (await import("./connections-account")).loadCloudProvider(cap))?.apps[did];
-      if (known && (!known.allowed || coversScopes(known.scopes, scopes!))) {
-        await setGrant(did, cap, known.allowed ? "granted" : "denied", true, known.scopes);
-        return known.allowed;
-      }
-    }
     const [answer, limit] = await new Promise<[Grant | undefined, SpendLimit | undefined]>((resolve) => {
       queue.push({ id: ++seq, appName: shownName(app.name), icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
       changed();
     });
-    // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), first, so the grant syncs with it.
-    if (answer === "granted" && limit !== undefined) await setLimit(did, limit);
-    if (answer) await setGrant(did, cap, answer, false, scopes);
+    // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), with the grant.
+    if (answer) await setGrant(did, cap, answer, scopes, limit);
     else dismissed.add(k);
     return answer === "granted";
   })().finally(() => pending.delete(k));

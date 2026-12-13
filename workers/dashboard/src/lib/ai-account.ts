@@ -5,9 +5,10 @@
 // one limit per app; signed out, the shell calls the provider with the key
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
-import { accountResource, signedIn } from "./account-resource";
-import { allGrants, grantsOf, onPermissionsChanged } from "./permissions";
-import { allLimits, limitOf, onBudgetChanged } from "./ai-budget";
+import { accountResource } from "./account-resource";
+import { deviceGrants, deviceScopes } from "./permissions";
+import { allLimits } from "./ai-budget";
+import { DEFAULT_LIMIT } from "./ai-spend";
 import { CapabilityError } from "./capabilities/errors";
 import type { ShellModel } from "./capabilities/ai";
 
@@ -40,151 +41,52 @@ export async function removeCloudKey(): Promise<void> {
   await loadCloudAi(true);
 }
 
-/** An app's policy as this shell holds it: its grant and limit; null when it never asked. */
-async function localPolicy(did: string): Promise<CloudPolicy | null> {
-  const grant = (await grantsOf(did)).ai;
-  if (!grant) return null;
-  return { allowed: grant === "granted", limit: await limitOf(did) };
-}
-
-// Changes made here that haven't reached the account yet. Each is the app, an id of its own, and whose account it is
-// for. They're kept in this page and, when it can, on this device (localStorage, so a reload or another tab sends
-// them), and each is sent on its own until the account takes it: one the account refuses for good (a 4xx: not an id it
-// knows) is dropped, and can't hold up the others. A send reads the app's answer as it is then.
-interface Pending {
-  did: string;
-  id: string;
-  /** The account it's for; unset when the sign-in couldn't be read when it was made (the next one read takes it). */
-  user?: string;
-}
-const PENDING = "appos-ai-pending";
-const RETRY_MS = [5_000, 15_000, 60_000, 300_000];
-let queue: Pending[] = [];
-/** Whether the device's copy can be written (reads can work where writes are refused: then it's stale). */
-let stored = true;
-let retries = 0;
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** The queue: the device's copy when there is one (another tab may have changed it), else this page's. */
-function readQueue(): Pending[] {
-  if (!stored) return queue;
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(PENDING) ?? "[]");
-    if (Array.isArray(v)) queue = v.filter((p): p is Pending => !!p && typeof p.did === "string" && typeof p.id === "string");
-  } catch {
-    // No storage here: this page's queue is the queue.
-  }
-  return queue;
-}
-
-function writeQueue(next: Pending[]) {
-  queue = next;
-  try {
-    if (next.length) localStorage.setItem(PENDING, JSON.stringify(next));
-    else localStorage.removeItem(PENDING);
-  } catch {
-    // No storage here: kept in this page from now on.
-    stored = false;
-  }
-}
-
-/** One retry at a time: sends that fail together back off once. */
-function retryLater() {
-  if (retryTimer) return;
-  retryTimer = setTimeout(() => {
-    retryTimer = undefined;
-    void pushPending();
-  }, RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
-}
-
-/** Who the account is now: a user, "signed-out" (no account to send to), or undefined (can't tell just now). */
-async function accountNow(): Promise<string | "signed-out" | undefined> {
-  const a = await loadAccount();
-  if (a.status === "signed-in") return a.user.id;
-  if (a.status === "signed-out" || (a.status === "unavailable" && !a.unreachable)) return "signed-out";
-  return undefined;
-}
-
-/** Queues these apps' changes (each replaces one queued for the same app and account) and sends what's queued. */
-async function queueChanges(dids: string[]): Promise<void> {
-  const user = await accountNow();
-  if (user === "signed-out") return;
-  const fresh = dids.map((did) => ({ did, id: crypto.randomUUID(), ...(user ? { user } : {}) }));
-  writeQueue([...readQueue().filter((p) => !fresh.some((f) => f.did === p.did && f.user === p.user)), ...fresh]);
-  await pushPending();
-}
-
-/** Sends every queued change for the account signed in now, each on its own. */
-async function pushPending(): Promise<void> {
-  const user = await accountNow();
-  if (user === undefined) return retryLater();
-  if (user === "signed-out") return;
-  // Another person's changes are never sent to this account; a change made while the sign-in was unreadable is this one's.
-  writeQueue(readQueue().filter((p) => !p.user || p.user === user).map((p) => ({ ...p, user })));
-  const outcomes = await Promise.all(queue.map((p) => sendOne(p)));
-  if (outcomes.includes("again")) retryLater();
-  else retries = 0;
-  if (outcomes.includes("landed")) await loadCloudAi(true);
-}
-
-async function sendOne(p: Pending): Promise<"landed" | "again" | "dropped"> {
-  const res = await call("/apps", { method: "PUT", body: JSON.stringify({ [p.did]: await localPolicy(p.did) }) }).catch(() => undefined);
-  const permanent = !!res && res.status >= 400 && res.status < 500 && ![401, 403, 408, 429].includes(res.status);
-  if (!res || (!res.ok && !permanent)) return "again";
-  if (permanent) console.warn("[ai] the account refused an app's AI answer for good", p.did, res.status);
-  // Done with it, unless a newer change for the app was queued meanwhile (here or in another tab).
-  writeQueue(readQueue().filter((q) => q.id !== p.id));
-  return permanent ? "dropped" : "landed";
-}
-
-if (typeof window !== "undefined") window.addEventListener("online", () => void pushPending());
-
-/**
- * Sends these apps' grants and limits to the account, as they change here (null: forget, after a Reset): queued, and
- * sent until each lands. With no list (`known`: the account's apps), the page-load sync: only answers this device
- * holds for apps the account has none for. Loading a page changes nothing, so it neither erases (null) nor
- * overwrites what another device decided.
- */
-export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Promise<void> {
-  if (dids) return queueChanges(dids);
-  if (!(await signedIn())) return;
-  const answers: [string, CloudPolicy][] = [];
-  for (const did of new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])) {
-    if (known?.[did]?.policy) continue;
-    const policy = await localPolicy(did);
-    if (policy) answers.push([did, policy]);
-  }
-  // One send per app, so one the account refuses refuses only its own.
-  const sent = await Promise.all(answers.map(([did, policy]) => call("/apps", { method: "PUT", body: JSON.stringify({ [did]: policy }) }).then((r) => r.ok, () => false)));
-  if (sent.includes(true)) await loadCloudAi(true);
+/** Sets (or, null, forgets: ask again) an app's AI grant and limit in the account. Throws the account's refusal. */
+export async function putAiPolicy(did: string, policy: CloudPolicy | null | undefined): Promise<void> {
+  const res = await call("/apps", { method: "PUT", body: JSON.stringify({ [did]: policy ?? null }) });
+  if (!res.ok) throw new Error((await failure(res)).message);
+  await loadCloudAi(true);
 }
 
 /**
- * Once per page, signed in: each app's grant and limit go to the account if it has none for it. The key on this device
- * never goes there unasked: only Settings saves it to the account, so a key removed there stays removed even where
- * another device still holds a copy.
+ * Once per account on this device, signed in: the grants this device kept while signed out (each app's AI grant and
+ * limit, its GitHub and Atmosphere grants with the scopes the person was shown) go to the account where it has none
+ * for the app. After that the account is their one copy (src/lib/permissions.ts inAccount), so a Reset made on another
+ * device is never undone from here. The key on this device never goes there unasked: only Settings saves it.
  */
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
   synced ??= (async () => {
-    // Changes from here that never landed go first, as changes (they may overwrite), whatever else fails below.
-    await pushPending();
-    const cloud = await loadCloudAi(true);
-    if (!cloud) return;
-    // Then the answers the account lacks.
-    await pushPolicies(undefined, cloud.apps);
+    const account = await loadAccount();
+    if (account.status !== "signed-in") return;
+    const done = `appos-grants-uploaded:${account.user.id}`;
+    try {
+      if (localStorage.getItem(done)) return;
+    } catch {
+      return;
+    }
+    const { loadCloudConnections, pushPolicy } = await import("./connections-account");
+    const [cloud, conns, grants, scopes, limits] = await Promise.all([loadCloudAi(true), loadCloudConnections(true), deviceGrants(), deviceScopes(), allLimits()]);
+    if (!cloud || !conns) return;
+    const sends: Promise<unknown>[] = [];
+    for (const [did, g] of Object.entries(grants)) {
+      if (g.ai && !cloud.apps[did]?.policy) sends.push(putAiPolicy(did, { allowed: g.ai === "granted", limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! }));
+      for (const cap of ["github", "atproto"] as const) {
+        const grant = g[cap];
+        if (grant && !conns.providers[cap]?.apps[did]) sends.push(pushPolicy(cap, did, { allowed: grant === "granted", scopes: grant === "granted" ? scopes[did]?.[cap] ?? [] : [] }));
+      }
+    }
+    const results = await Promise.allSettled(sends);
+    if (results.every((r) => r.status === "fulfilled")) {
+      try {
+        localStorage.setItem(done, "1");
+      } catch {
+        // Tried again on the next page.
+      }
+    }
   })().catch(() => {});
   return synced;
 }
-
-// Grant and limit changes reach the account as they happen.
-onPermissionsChanged((did, cap) => {
-  if (cap === "ai") void pushPolicies([did]);
-});
-onBudgetChanged((did, what) => {
-  // A limit set before the grant (the prompt sets both) goes with the grant.
-  if (what === "limit") void grantsOf(did).then((g) => g.ai && pushPolicies([did]));
-});
 
 const CODES: Record<string, CapabilityError["code"]> = {
   "no-key": "not-configured",
@@ -222,8 +124,7 @@ function parseSse(body: ReadableStream<Uint8Array>): ReadableStream<Record<strin
 
 /**
  * A model served by the account: the cloud calls the provider with the
- * user's key, within this app's limit, and meters it. A first refusal that
- * this shell can fix (the grant not synced yet) syncs and retries.
+ * user's key, within this app's grant and limit there, and meters it.
  */
 export function cloudModel(did: string, hint: string | undefined): ShellModel {
   return {
@@ -231,15 +132,10 @@ export function cloudModel(did: string, hint: string | undefined): ShellModel {
       const { abortSignal, ...rest } = options as { abortSignal?: AbortSignal };
       const send = () =>
         call("/call", { method: "POST", body: JSON.stringify({ app: did, model: hint, options: rest }), signal: abortSignal });
-      let res = await send();
+      const res = await send();
       if (!res.ok) {
-        let err = await failure(res);
-        if (err.code === "ask" && (await localPolicy(did))) {
-          await pushPolicies([did]);
-          res = await send();
-          if (!res.ok) err = await failure(res);
-        }
-        if (!res.ok) throw new CapabilityError(CODES[err.code] ?? "provider", err.message);
+        const err = await failure(res);
+        throw new CapabilityError(CODES[err.code] ?? "provider", err.message);
       }
       return { stream: parseSse(res.body!) };
     },

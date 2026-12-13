@@ -14,7 +14,7 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
-import { CAPABILITIES, PROVIDERS, allGrants, grantsOf, isProvider, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
+import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
   finishConnect,
@@ -153,15 +153,6 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
       navigate("/settings", { replace: true });
     })();
   }, [location.pathname, location.search, signedIn, navigate, id, name]);
-  // Decisions made on another device show here too.
-  useEffect(() => {
-    if (!p) return;
-    void (async () => {
-      for (const [did, policy] of Object.entries(p.apps)) {
-        if (!(await grantsOf(did))[id]) await setGrant(did, id, policy.allowed ? "granted" : "denied", true, policy.scopes);
-      }
-    })();
-  }, [p, id]);
   const act = (fn: () => Promise<void>) => {
     setBusy(true);
     fn().then(
