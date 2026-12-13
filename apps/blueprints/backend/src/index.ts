@@ -290,7 +290,7 @@ export class Blueprints extends DurableObject<Env> {
       simon();
       const name = await this.#ownerName(who.user);
       if (action === "acknowledge") {
-        const { proposal, version, constraint } = store.acknowledge(id, b.revision, name);
+        const { proposal, version, constraint } = store.acknowledge(id, b.revision, name, { current: b.current, rule: b.rule });
         return json({ proposal: summary(proposal), ...(version !== undefined && { version }), ...(constraint && { constraint }) });
       }
       if (action === "reject") return json({ proposal: summary(store.reject(id, { revision: b.revision, note: b.note, by: name })) });
@@ -316,7 +316,7 @@ export class Blueprints extends DurableObject<Env> {
       p.version && p.kind !== "constraint"
         ? unified(store.versionText(p.blueprint, p.version - 1) ?? "", store.versionText(p.blueprint, p.version) ?? p.text)
         : !open || landing.merged === null
-          ? unified(p.kind === "constraint" ? "" : landing.baseText, of(p.text))
+          ? unified(p.kind === "constraint" ? ruleText(p.was ?? "") : landing.baseText, of(p.text))
           : unified(landing.currentText, landing.merged);
     const seen = seenOf(notes);
     const before = open && seen > 0 && seen < p.revision ? store.revisionText(p.id, seen) : undefined;

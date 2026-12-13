@@ -27,7 +27,7 @@ import type { Proposal } from "../backend/src/store";
 import { inline, render } from "./markdown";
 import { call, Colophon, errorText, go, Header, keepPlace, Link, liveWorker, onNavigate, Page, plural, post, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Tag, Time } from "./page";
 import { ReviewRow, ReviewScreen, ReviewsScreen } from "./reviews";
-import { blueprintShown, liveRead, load, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Listed, type Shown, type Summary } from "./routes";
+import { blueprintShown, liveRead, load, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Listed, type Shown, type Summary, type View } from "./routes";
 
 
 let shown: Shown | undefined;
@@ -44,11 +44,35 @@ function patchHistory(p: Partial<HistoryShown>) {
 
 /**
  * What changed in the file while it is on screen, read in without moving what you're reading: rows that came in above
- * keep the one you're on in place (keepPlace). Nothing is read in while you write or an action is on its way.
+ * keep the one you're on in place (keepPlace). Nothing is read in while you write or an action is on its way. One read
+ * at a time: a change heard during one reads once more after it, so an older answer never has the last word. Heard
+ * before the first screen is up: read once it is (missed).
  */
+let reading = false;
+let again = false;
+let missed = false;
 async function refresh() {
+  if (reading) {
+    again = true;
+    return;
+  }
+  reading = true;
+  try {
+    do {
+      again = false;
+      await readIn();
+    } while (again);
+  } finally {
+    reading = false;
+  }
+}
+async function readIn() {
   const s = shown;
-  if (!s || s.name === "problem" || (s.name === "blueprint" && (s.busy || s.asking || s.rule)) || (s.name === "history" && (s.busy || s.removing))) return;
+  if (!s) {
+    missed = true;
+    return;
+  }
+  if (s.name === "problem" || (s.name === "blueprint" && (s.busy || s.asking || s.rule)) || (s.name === "history" && (s.busy || s.removing))) return;
   let next: Shown;
   try {
     next = await liveRead(s, routeOf(location));
@@ -199,7 +223,9 @@ async function act(p: Proposal, path: string, body: unknown) {
     }
   }
 }
-const acknowledge = (p: Proposal) => act(p, "acknowledge", { revision: p.revision });
+/** Acknowledged as read: its revision, onto the version (a constraint's: the rule) it was shown landing on. */
+const acknowledge = (p: Proposal, landing?: View["landing"]) =>
+  act(p, "acknowledge", { revision: p.revision, ...(landing && (p.kind === "constraint" ? { rule: landing.currentText } : { current: landing.current })) });
 const comment = (p: Proposal, text: string) => act(p, "comment", { revision: p.revision, text });
 const reject = (p: Proposal, note: string) => act(p, "reject", { revision: p.revision, ...(note && { note }) });
 
@@ -290,7 +316,7 @@ function ReviewBar({ s, lines, nextHunk }: { s: BlueprintShown; lines: readonly 
   const buttons =
     p.status === "pending"
       ? [
-          <Button key="a" size="lg" disabled={busy || conflict || stale} className="max-sm:flex-1" onClick={() => void acknowledge(p)}>
+          <Button key="a" size="lg" disabled={busy || conflict || stale} className="max-sm:flex-1" onClick={() => void acknowledge(p, front.landing)}>
             {busy ? "Acknowledging" : "Acknowledge"}
           </Button>,
           <Button key="c" size="lg" variant="outline" disabled={busy || stale} className="max-sm:flex-1" onClick={() => ask("comment")}>
@@ -302,7 +328,7 @@ function ReviewBar({ s, lines, nextHunk }: { s: BlueprintShown; lines: readonly 
         ]
       : p.edit && p.status === "applied"
         ? [
-            <Button key="a" size="lg" disabled={busy || stale} className="max-sm:flex-1" onClick={() => void acknowledge(p)}>
+            <Button key="a" size="lg" disabled={busy || stale} className="max-sm:flex-1" onClick={() => void acknowledge(p, front.landing)}>
               {busy ? "Saying so" : "Looks good"}
             </Button>,
             <Button key="c" size="lg" variant="outline" disabled={busy || stale} className="max-sm:flex-1" onClick={() => ask("comment")}>
@@ -660,7 +686,12 @@ function App() {
       } catch (e) {
         next = { name: "problem", text: errorText(e), ...(route.name !== "list" && { back: "/" }) };
       }
-      if (n === seq.current) setShown(next);
+      if (n !== seq.current) return;
+      setShown(next);
+      if (missed) {
+        missed = false;
+        void refresh();
+      }
     }
     onNavigate(() => void show());
     reread = () => void show();
@@ -678,7 +709,8 @@ function App() {
     if (head === undefined) return;
     const was = heard.current;
     heard.current = head;
-    if (was !== undefined && head !== was) void refresh();
+    // The first head too: a change between the first read and the stream's start shows without waiting for another.
+    if (head !== was) void refresh();
   }, [head]);
   if (!s) return null;
   switch (s.name) {

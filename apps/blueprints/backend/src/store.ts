@@ -127,6 +127,8 @@ export interface Proposal {
   decided?: number;
   /** The version it made: an edit's newest, a proposal's once acknowledged. */
   version?: number;
+  /** A constraint's change, acknowledged: the rule it changed or removed, as it was then (none from before this was kept). */
+  was?: string;
 }
 
 export interface VersionMeta {
@@ -356,6 +358,12 @@ export class Store {
     )`);
     this.#kinds();
     this.#records();
+    // Files from before an acknowledged constraint change kept the rule it replaced.
+    try {
+      this.#sql(`SELECT was FROM proposals LIMIT 0`);
+    } catch {
+      this.#sql(`ALTER TABLE proposals ADD COLUMN was TEXT`);
+    }
   }
 
   /**
@@ -689,7 +697,7 @@ export class Store {
    * proposal: it takes effect, as the blueprint's next version (merged onto the one there is now, unless they changed
    * the same lines), as the constraint it names, or as the blueprint's removal.
    */
-  acknowledge(id: number, revision: unknown, by: string): { proposal: Proposal; version?: number; constraint?: Constraint } {
+  acknowledge(id: number, revision: unknown, by: string, seen: { current?: unknown; rule?: unknown } = {}): { proposal: Proposal; version?: number; constraint?: Constraint } {
     const now = Date.now();
     const p = this.proposal(id) ?? refuse(404, "not-found", "No such proposal.");
     if (p.edit) {
@@ -703,7 +711,10 @@ export class Store {
     }
     if (p.status !== "pending") refuse(409, "not-pending", p.status === "returned" ? "This one went back to its author: it waits for their answer." : `This proposal is ${p.status} already.`);
     this.#sameRevision(p, revision);
-    const { merged, current } = this.landing(p);
+    const { merged, current, currentText } = this.landing(p);
+    // Read landing on another version (or rule) than there is now: what he saw isn't what it would do.
+    const moved = p.kind === "constraint" ? typeof seen.rule === "string" && seen.rule !== currentText : seen.current !== undefined && seen.current !== null && Number(seen.current) !== current;
+    if (moved) refuse(409, "moved", p.kind === "constraint" ? "The rule it changes changed since you read it: read it again." : `${p.blueprint} is at version ${current} now, newer than the one you read this against: read it again.`);
     if (merged === null)
       refuse(
         409,
@@ -714,6 +725,8 @@ export class Store {
     let done = proposalOf(row!);
     this.#note(id, "owner", by, "acknowledged", undefined, p.revision, now);
     if (p.kind === "constraint") {
+      // The rule it replaces, kept with it: its diff says what changed after the rule is gone.
+      if (p.target !== undefined) done = proposalOf(this.#sql(`UPDATE proposals SET was = ? WHERE id = ? RETURNING *`, this.constraint(p.target)?.text ?? "", id)[0]!);
       const constraint = this.#constrain(p.blueprint, p.target, p.text, now);
       this.#change("acknowledged", done, { title: this.get(p.blueprint)?.title, constraint: constraint?.id ?? p.target, rule: p.text }, now);
       return { proposal: done, ...(constraint && { constraint }) };
@@ -995,6 +1008,7 @@ function proposalOf(r: Record<string, unknown>): Proposal {
     updated: Number(r.updated),
     ...(r.decided != null && { decided: Number(r.decided) }),
     ...(r.version != null && { version: Number(r.version) }),
+    ...(r.was != null && { was: String(r.was) }),
   };
 }
 

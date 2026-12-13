@@ -10,7 +10,7 @@ import { loadReview, loadReviews, type ReviewData, type ReviewsData } from "./re
 
 export type Listed = Omit<Blueprint, "text"> & { waiting: number; back: number; reads: number; summary: string };
 export type Summary = Omit<Proposal, "text"> & { title: string; removal?: true; rule?: string };
-type View = { proposal: Proposal; notes: Note[]; conflict: boolean; diff: string; seen: number; since?: string };
+export type View = { proposal: Proposal; notes: Note[]; conflict: boolean; diff: string; seen: number; since?: string; landing?: { current: number; currentText: string } };
 type Page = {
   blueprint: (Omit<Blueprint, "text" | "garden"> & { text?: undefined }) | null;
   id: string;
@@ -125,7 +125,8 @@ export async function liveRead(s: Shown, route: Route): Promise<Shown> {
 function mergedIn(old: BlueprintShown, fresh: BlueprintShown): BlueprintShown {
   if (old.front) {
     const f = fresh.front;
-    const same = f && f.proposal.revision === old.front.proposal.revision && f.proposal.status === old.front.proposal.status;
+    // The proposal as it was, landing on the blueprint (or rule) as it was: a newer one under it is a change too.
+    const same = f && f.proposal.revision === old.front.proposal.revision && f.proposal.status === old.front.proposal.status && f.landing?.current === old.front.landing?.current && f.landing?.currentText === old.front.landing?.currentText;
     return { ...old, page: { ...old.page, open: fresh.page.open, constraints: fresh.page.constraints }, waiting: fresh.waiting, revised: same ? undefined : f };
   }
   const newer = fresh.page.blueprint?.version;
