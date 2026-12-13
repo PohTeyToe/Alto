@@ -55,8 +55,13 @@ if ((await appos.LanguageModel.availability()) === "available") {
 - `create({ initialPrompts, expectedInputs, expectedOutputs, tools, thinkingEffort, temperature, topK, signal, monitor })`. Inputs are text and images (`expectedInputs: [{ type: "image" }]`, as a Blob or bytes); outputs text.
 - A session: `prompt()` answers the whole text, `promptStreaming()` a ReadableStream of each next piece; `append()`, `clone()`, `destroy()`, `measureContextUsage()`, `contextUsage` and `contextWindow` (and the older `measureInputUsage()`, `inputUsage`, `inputQuota`). Prompts run one at a time. `responseConstraint` (a JSON schema) makes the answer JSON text. A `signal` aborts a prompt with an `AbortError`, and a prompt that doesn't finish adds nothing to the conversation.
 - `tools: [{ name, description, inputSchema, execute }]`: the session runs the loop itself. Each call the model makes runs `execute(args)`, its result (or its error) goes back to the model, until the model answers.
-- The conversation lives in the app's page. Each prompt sends it whole as one `ai` call.
-- appOS's additions, which change none of the standard fields: `model` on `create()`; `session.usage` (`inputTokens`, `outputTokens`, `reasoningTokens`, `costUsd` so far); a `usage` event after each model call (`e.usage`, with the `model` that answered) and a `reasoning` event as the model thinks (`e.delta`).
+- The conversation lives in the app's page. Each prompt sends it whole as one `ai` call. appOS caches each call's prompt (Anthropic's automatic prompt caching), so a later prompt reads the conversation before it from the cache.
+- appOS's additions, which change none of the standard fields:
+  - `model` on `create()`.
+  - `maxOutputTokens` on `create()` and `prompt()`: the most one model call writes, thinking included. 4,096 unless set, up to the model's most.
+  - `stopWhen(step)` on `prompt()`: runs after each step that called tools, with `{ index, text, calls: [{ name, input, output, error? }] }`. True ends the prompt there: it answers the text so far, and the conversation keeps the calls and their results.
+  - `session.usage`: `inputTokens` (cached ones included), `cacheReadTokens`, `cacheWriteTokens`, `outputTokens`, `reasoningTokens` and `costUsd` so far.
+  - A `usage` event after each model call (`e.usage`, with the `model` that answered), and a `reasoning` event as the model thinks (`e.delta`).
 - It never sets the page's global `LanguageModel`.
 
 `appos.LanguageModel` is the one way an app calls a model.
@@ -71,9 +76,9 @@ if ((await appos.LanguageModel.availability()) === "available") {
 - Each app has a daily limit, per UTC day, on every path: the app's page, and its server in the cloud (a Next.js route handler).
 - A finished call costs its token usage (input, cache reads and writes, output) at the model's list price. appOS keeps one price table. A model it doesn't know costs as much as the dearest one.
 - A call that ends before it finishes, because the app stopped it, the client went away or the provider cut it off, still counts: its prompt and what it streamed, estimated from their length. A call the provider refuses before answering costs nothing.
-- A call starts only while the app's spend today, plus what its running calls may cost (their prompt and output limit), is under its limit. Calls started together can't all go over: the last one can go over by what one call costs.
+- A call starts only while the app's spend today, plus what its running calls may cost (their prompt and output limit), is under its limit. A higher `maxOutputTokens` holds more of the limit while the call runs. Calls started together can't all go over: the last one can go over by what one call costs.
 - Signed in, the account meters both paths together. Signed out, appOS meters the app's calls on that device.
-- There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. In the cloud, a call returns at most 4,096 output tokens.
+- There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. A call writes at most 4,096 output tokens unless it asks for more (`maxOutputTokens`), up to the model's most.
 - An app embedded on another site (@assistant-ui/appos-host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's appOS account isn't used: an embed has no appOS sign-in.
 
 ## Voice
