@@ -45,3 +45,24 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
   inverse.reverse();
   return { doc: { ...doc, nodes }, inverse };
 }
+
+/**
+ * `ops` with each set cut to the props it changes on `doc`: a shared file's host applies a batch to the file as it is
+ * by then, where a prop sent unchanged (the height, beside a new width) would undo someone else's change to it.
+ */
+export function changesOnly(doc: Doc, ops: readonly Op[]): Op[] {
+  const nodes: Record<string, SceneNode | undefined> = { ...doc.nodes };
+  return ops.flatMap((op): Op[] => {
+    if (op.type === "create") nodes[op.node.id] = op.node;
+    else if (op.type === "delete") delete nodes[op.id];
+    else {
+      const prev = nodes[op.id] as unknown as Record<string, unknown> | undefined;
+      if (!prev) return [op];
+      const props = Object.fromEntries(Object.entries(op.props).filter(([key, value]) => !Object.is(prev[key], value))) as NodeProps;
+      if (!Object.keys(props).length) return [];
+      nodes[op.id] = { ...prev, ...props } as unknown as SceneNode;
+      return [{ ...op, props }];
+    }
+    return [op];
+  });
+}
