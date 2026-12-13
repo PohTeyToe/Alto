@@ -3540,12 +3540,7 @@ export class AppRunner extends DurableObject<Env> {
     const url = new URL(request.url);
     url.pathname = call.target.path;
     url.search = "";
-    const headers = new Headers();
-    for (const [k, v] of request.headers) {
-      const name = k.toLowerCase();
-      if (name === "cookie" || name === "authorization" || name.startsWith("x-appos-")) continue;
-      headers.set(k, v);
-    }
+    const headers = appHeaders(request.headers);
     headers.set("x-appos-signed", "1");
     const res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" })));
     // An event stream ends when the URL does, as an agent's ends with its token, or when the file is closed to the web.
@@ -3566,12 +3561,8 @@ export class AppRunner extends DurableObject<Env> {
     if (this.#over("hook-rate", 60_000, LIMITS.webhooksPerMinute)) return fail("rate-limited", "Too many webhook deliveries; try again in a minute.", 429, {});
     const body = await readRequestCapped(request, LIMITS.requestBytes);
     if (!body) return fail("too-big", "Webhook bodies are capped at 1 MB.", 413);
-    const headers = new Headers();
-    for (const [k, v] of request.headers) {
-      const name = k.toLowerCase();
-      if (name === "authorization" || name === "cookie" || name.startsWith("x-appos-") || name === "content-length") continue;
-      headers.set(k, v);
-    }
+    const headers = appHeaders(request.headers);
+    headers.delete("content-length");
     headers.set("x-appos-webhook", "1");
     const started = Date.now();
     let res: Response;
@@ -3682,12 +3673,7 @@ export class AppRunner extends DurableObject<Env> {
     await this.#deliverAccess();
     const url = new URL(request.url);
     url.pathname = call.target.path;
-    const headers = new Headers();
-    for (const [k, v] of request.headers) {
-      const name = k.toLowerCase();
-      if (name === "cookie" || name.startsWith("x-appos-")) continue;
-      headers.set(k, v);
-    }
+    const headers = appHeaders(request.headers, { authorization: true });
     let res: Response;
     try {
       res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, body, redirect: "manual" })));
@@ -3711,9 +3697,7 @@ export class AppRunner extends DurableObject<Env> {
    * the file to the web ends it; a stream is refused if the grant it came in under is gone or another by then (#track).
    */
   #webAnswer(res: Response, at: number, until?: number): Response {
-    const out = new Response(res.body, res);
-    out.headers.delete("set-cookie");
-    for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+    const out = withoutPlatformHeaders(res);
     return this.#track(["web"], out, { holds: () => this.#kv.get<{ at: number }>("open-web")?.at === at, refused: signedOut }, until);
   }
 
@@ -4249,12 +4233,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (!hit || !ref || ref.host !== "cloud" || !parseDid(hit.app)) return nothing();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: address.route };
     const call: Call = { app: hit.app, user: "", target, client: {}, open: true };
-    const headers = new Headers();
-    for (const [k, v] of h) {
-      const name = k.toLowerCase();
-      if (name === "cookie" || name.startsWith("x-appos-")) continue;
-      headers.set(k, v);
-    }
+    const headers = appHeaders(h, { authorization: true });
     headers.set("x-appos-call", JSON.stringify(call));
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) streamedOn.add(request);
@@ -4390,9 +4369,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     }
     if (res.status === 101 && res.webSocket) return new Response(null, { status: 101, webSocket: res.webSocket, headers: res.headers });
     // The app answers at appOS's own origin: no cookies for it, nothing of the platform's, and nothing a browser runs.
-    const out = new Response(res.body, res);
-    out.headers.delete("set-cookie");
-    for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+    const out = withoutPlatformHeaders(res);
     out.headers.set("Cache-Control", "no-store");
     out.headers.set("X-Content-Type-Options", "nosniff");
     out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
@@ -4437,9 +4414,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       const { workspaceMcp, openFileServer } = await import("./workspace-mcp");
       res = await workspaceMcp(request, this.#workspaceDeps(claims, aud.url, live.files, openFileServer));
     }
-    const out = new Response(res.body, res);
-    out.headers.delete("set-cookie");
-    for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+    const out = withoutPlatformHeaders(res);
     out.headers.set("Cache-Control", "no-store");
     out.headers.set("X-Content-Type-Options", "nosniff");
     out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
@@ -4506,12 +4481,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
           const body = req.method === "GET" || req.method === "HEAD" ? null : new Uint8Array(await req.arrayBuffer());
           if (body && body.byteLength > LIMITS.requestBytes) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
           // As an agent's own request: no credentials, nothing the platform sets.
-          const headers = new Headers();
-          for (const [k, v] of req.headers) {
-            const name = k.toLowerCase();
-            if (name === "authorization" || name === "cookie" || name.startsWith("x-appos-")) continue;
-            headers.set(k, v);
-          }
+          const headers = appHeaders(req.headers);
           headers.set("x-appos-call", JSON.stringify(call));
           // The agent's cancel (its signal, through the MCP client) reaches the file's request too.
           const res: Response = await toRunner(r.stub, () => new Request("https://appos-cloud.internal/v1/workspace/mcp", { method: req.method, headers, body, redirect: "manual", signal: req.signal }));
@@ -4585,8 +4555,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       res = fail("backend-error", e instanceof Error ? e.message : String(e), 500);
     }
     log("request", { app: claims.aud, kind: "server", status: res.status, ms: Date.now() - started });
-    const out = new Response(res.body, res);
-    for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+    const out = withoutPlatformHeaders(res);
     // A model call this request made was refused: the shell asks, or offers Settings or a higher limit.
     // A streamed body makes its calls later: the shell asks GET /ai/refused?since= once it ends.
     const refused: string | null = await this.ctx.exports.AiAccount.getByName(claims.sub).refusedSince(claims.aud, started);
@@ -4608,18 +4577,38 @@ function isMcpPath(path: string): boolean {
   }
 }
 
-/** Headers from the frame that reach app code: no credentials, nothing the platform sets. */
-function forwardedHeaders(request: Request): Headers {
+/**
+ * A request's headers as app code may see them: no cookie, nothing the platform sets (x-appos-*), and no
+ * Authorization unless `authorization` (the open web's own: a caller's credential for the app, not appOS's).
+ */
+function appHeaders(from: Headers, keep: { authorization?: boolean } = {}): Headers {
   const headers = new Headers();
-  for (const [k, v] of request.headers) {
+  for (const [k, v] of from) {
     const name = k.toLowerCase();
-    if (name === "authorization" || name === "cookie" || name.startsWith("x-appos-")) continue;
-    if (name === "sec-websocket-protocol") {
-      const kept = v.split(",").map((s) => s.trim()).filter((p) => !p.startsWith(BEARER_PROTOCOL));
-      if (kept.length) headers.set(k, kept.join(", "));
-      continue;
-    }
+    if (name === "cookie" || name.startsWith("x-appos-") || (name === "authorization" && !keep.authorization)) continue;
     headers.set(k, v);
+  }
+  return headers;
+}
+
+/**
+ * An app's answer without the platform's headers (x-appos-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
+ * on every answer there.
+ */
+function withoutPlatformHeaders(res: Response): Response {
+  const out = new Response(res.body, res);
+  for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+  return out;
+}
+
+/** Headers from the frame that reach app code: appHeaders, without the bearer subprotocol. */
+function forwardedHeaders(request: Request): Headers {
+  const headers = appHeaders(request.headers);
+  const protocol = headers.get("sec-websocket-protocol");
+  if (protocol !== null) {
+    const kept = protocol.split(",").map((s) => s.trim()).filter((p) => !p.startsWith(BEARER_PROTOCOL));
+    if (kept.length) headers.set("sec-websocket-protocol", kept.join(", "));
+    else headers.delete("sec-websocket-protocol");
   }
   return headers;
 }

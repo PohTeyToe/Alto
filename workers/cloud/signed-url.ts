@@ -102,11 +102,12 @@ export async function checkSig(key: CryptoKey, value: string, t: SignedTarget, n
 }
 
 /**
- * Headers an app's answer at a signed URL never carries: cookies and the platform's own; those a CDN or a proxy would
+ * Headers an app's answer at a signed URL never carries (its cookies go in AppEntry's withoutCookies, as every app answer's
+ * do): the platform's own; those a CDN or a proxy would
  * cache it by past its expiry; those that act on the client beyond this one answer (clearing its site data, a refresh
  * to elsewhere, preloads); and CORS, so no page elsewhere reads it.
  */
-const SIGNED_DROPPED = new Set(["set-cookie", "cdn-cache-control", "cloudflare-cdn-cache-control", "surrogate-control", "expires", "clear-site-data", "refresh", "link"]);
+const SIGNED_DROPPED = new Set(["cdn-cache-control", "cloudflare-cdn-cache-control", "surrogate-control", "expires", "clear-site-data", "refresh", "link"]);
 
 /** The app's answer at a signed URL as it goes out: without SIGNED_DROPPED, x-appos-* or CORS; no-store, nosniff, sandboxed. */
 export function signedAnswer(res: Response): Response {
