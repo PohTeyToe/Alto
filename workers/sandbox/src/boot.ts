@@ -107,12 +107,12 @@ const status = document.getElementById("status")!;
 const label = originLabel(location.hostname);
 
 /**
- * What the parent put in this page's fragment (workers/dashboard/src/lib/fragment.ts): the app's key, and the app's own
- * fragment. The address goes back to the app's own fragment at once. Never the parent's salt: the app runs on this
- * origin, and can read a boot page's address beside it before this line runs.
+ * What the parent put in this page's fragment (workers/dashboard/src/lib/fragment.ts): the app's key. The fragment is
+ * cleared from the address at once. Never the parent's salt: the app runs on this origin, and can read a boot page's
+ * address beside it before this line runs.
  */
 const sent = readFragment(location.hash);
-if (sent) history.replaceState(history.state, "", `${location.pathname}${location.search}${sent.h ?? ""}`);
+if (sent) history.replaceState(history.state, "", `${location.pathname}${location.search}`);
 /** The app's key from the parent's salt (copyKey), when the parent opened this origin as an app's salted copy. */
 const key = sent?.k;
 

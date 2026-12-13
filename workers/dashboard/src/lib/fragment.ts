@@ -1,12 +1,11 @@
 // The fragment appOS opens an app's boot page with (AUI-844): `#appos=<base64url(JSON)>`, one reserved key, versioned.
 //
-//   { v: 1, k?: the app's key, h?: the app's own fragment }
+//   { v: 1, k?: the app's key }
 //
 // `k` is the app's key from the page's salt (copyKey in swbn/identity.ts; appOS's is src/lib/origins.ts's): the boot page
 // checks its origin's label is labelInKeyed(the bundle's id, the parent's origin, k). Never the salt itself: the app, on
 // the same origin, can read a boot page's address before the boot page clears it (AUI-874), and the key tells it only
-// how to compute its own label. The boot page puts its address back to the app's own fragment (`h`) all the same. Later
-// fields (a nonce, a message) fit in the same object.
+// how to compute its own label. Later fields (a nonce, a message) fit in the same object.
 //
 // The opening message itself still goes by postMessage after appos:ready: carried here (with the shell's seed of the
 // bundle's head) it saved nothing measurable, 0 to 3 ms of a 40 to 250 ms open, since that round trip never leaves the
@@ -23,7 +22,6 @@ export const SALT_RE = /^[A-Za-z0-9_-]{43}$/;
 export interface Fragment {
   v: 1;
   k?: string;
-  h?: string;
 }
 
 /** `#appos=…` for `fragment`. */
@@ -46,6 +44,5 @@ export function readFragment(hash: string): Fragment | undefined {
   if (!f || typeof f !== "object" || f.v !== FRAGMENT_VERSION) return undefined;
   const out: Fragment = { v: 1 };
   if (typeof f.k === "string" && SALT_RE.test(f.k)) out.k = f.k;
-  if (typeof f.h === "string" && f.h.startsWith("#") && f.h.length < 4096) out.h = f.h;
   return out;
 }
