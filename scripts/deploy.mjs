@@ -150,6 +150,7 @@ if (step === "build") {
     ["sandbox build", "pnpm", ["sandbox:build"]],
     // The app backends' modules, which live in strings no build reads, load in workerd (check-runtime.mjs).
     ["runtime check", "node", ["--no-warnings", "scripts/check-runtime.mjs"]],
+    ["AI price test", "node", ["--no-warnings", "--test", "workers/dashboard/src/lib/ai-spend.test.ts"]],
   ]);
   finish({ parts: r.parts, errors: r.errors }, r.ok ? 0 : 1);
 }

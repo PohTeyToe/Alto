@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.35
+
+- A model the price table doesn't know (or an id in another form, such as Bedrock's) is held and charged at the
+  dearest known rate on every field: since 0.0.34 that is Opus 4 and 4.1's $15/$75, where it stayed at $10/$50.
+
 ## 0.0.34
 
 - An AI call that Anthropic's server-side fallback served is priced attempt by attempt, each at its own model, and

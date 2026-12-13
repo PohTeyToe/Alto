@@ -47,8 +47,15 @@ export const AI_PRICES: Record<string, ModelPrice> = {
   "claude-haiku-4": price(1, 5),
 };
 
-/** A model the table doesn't know costs as much as the dearest one, so a limit never under-counts. */
-const UNKNOWN_MODEL_PRICE: ModelPrice = price(10, 50);
+/**
+ * A model the table doesn't know (a new one, or an id in another form, like Bedrock's anthropic.claude-…) costs the
+ * dearest known rate on every field, so a limit never under-counts.
+ */
+const UNKNOWN_MODEL_PRICE: ModelPrice = (() => {
+  const all = Object.values(AI_PRICES);
+  const max = (field: keyof ModelPrice) => Math.max(...all.map((p) => p[field]));
+  return { input: max("input"), output: max("output"), cacheRead: max("cacheRead"), cacheWrite: max("cacheWrite") };
+})();
 
 function priceOf(model: string): ModelPrice {
   let best: string | undefined;
@@ -98,15 +105,16 @@ const measured = (u: unknown): u is AiUsage =>
  * One call's meter, for each path that meters calls. `held(model)` is what the call counts against the app's
  * limit while it runs (its prompt and tools, and the output it may write), so calls started at once can't all start
  * under the limit. `cost(model)` is what it spent: its finish part's usage, or, for a call stopped or cut off before
- * that part, its prompt and what it streamed, counted from their characters (the provider bills those either way).
+ * that part, its prompt and what it streamed, estimated from their characters.
  * A stream cut off upstream still ends with a finish part, without counts: that call is cut off too. It is priced at
  * the model that answered once the stream named one, else at `model`, the one called: so what a limit is charged and
  * what the app is told (withCost) are one number. The model that answered is response-metadata's modelId, unless
  * Anthropic's server-side fallback took over (its `anthropic.fallback` part's to.model): a decline mid-answer has
  * already named the model that declined. A finish served by a fallback lists each attempt
  * (providerMetadata.anthropic.iterations), and is priced attempt by attempt, each at its own model: every attempt
- * that reports usage (the fallback's, and each declined or failed one before it), which Anthropic bills though the
- * top-level usage leaves the earlier ones out.
+ * that reports usage (the fallback's, and each declined or failed one before it), though the top-level usage leaves
+ * the earlier ones out. Anthropic bills a decline before any output only in some refusal categories, which the SDK
+ * doesn't pass on, so this counts every attempt: costUsd can be higher than the bill, never lower.
  */
 export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutputTokens?: unknown }) {
   const input = tokensIn(JSON.stringify([options.prompt ?? null, options.tools ?? null]).length);

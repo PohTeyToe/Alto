@@ -114,7 +114,7 @@ async function drain(session: Session, runId: string, result: ReturnType<typeof 
     } else if (part.type === "reasoning-end") {
       session.appendReasoning(runId, "\n\n");
     } else if (part.type === "finish-step") {
-      session.addCall(runId, modelCall(part.response.modelId, part.usage));
+      session.addCall(runId, modelCall(part.response.modelId, part.usage, part.providerMetadata));
     } else if (part.type === "error") {
       throw part.error;
     }
