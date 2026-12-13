@@ -8,9 +8,6 @@ dist-host
 # A backend package's copy that aui-build builds in (apps/static-app.vite.ts), if a build stopped before removing it.
 .aui-build-*
 .next
-# What the site serves of the appOS CLI, written as the Deploy workflow builds it (packages/appos-cli/scripts/site.mjs).
-workers/dashboard/public/appos-cli.tgz
-workers/dashboard/public/appos-cli.json
 next-env.d.ts
 # The Code app's workbench, built from Code-OSS by `node apps/code/workbench/build.ts`.
 apps/code/public/vscode/
