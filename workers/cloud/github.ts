@@ -173,13 +173,22 @@ function checkRequest(req: unknown, scopes: readonly GithubScope[]): { method: s
   if (body !== null && typeof body !== "string") throw refusal("bad-request", "body is a string (JSON for GitHub's API).");
   if (body !== null && new TextEncoder().encode(body).length > MAX_REQUEST_BODY) throw refusal("bad-request", "The request body is over 1 MB.");
   if ((method === "GET" || method === "HEAD") && body !== null) throw refusal("bad-request", `${method} has no body.`);
-  const reads = method === "GET" || method === "HEAD" || (method === "POST" && bare === "/graphql" && !isGraphqlWrite(body));
+  const graphqlRead = method === "POST" && bare === "/graphql" && !isGraphqlWrite(body);
+  const reads = method === "GET" || method === "HEAD" || graphqlRead;
   if (!reads && !scopes.includes("write")) throw refusal("scope");
   if (!scopes.includes("read")) throw refusal("scope");
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(r.headers ?? {})) {
     const name = k.toLowerCase();
     if (REQUEST_HEADERS.has(name) && typeof v === "string" && v.length <= 512 && !/[\r\n]/.test(v)) headers[name] = v;
+  }
+  if (graphqlRead) {
+    // GitHub runs only what was checked: the query we read, as JSON we wrote (a duplicate key, a form body or a query
+    // string could carry another), whatever else the app sent.
+    if (path !== bare) throw refusal("bad-request", "/graphql takes its query in a JSON body, not the URL.");
+    const { query, variables, operationName } = JSON.parse(body!) as { query: string; variables?: unknown; operationName?: unknown };
+    headers["content-type"] = "application/json";
+    return { method, path, headers, body: JSON.stringify({ query, ...(variables !== undefined ? { variables } : {}), ...(typeof operationName === "string" ? { operationName } : {}) }) };
   }
   return { method, path, headers, body };
 }
