@@ -5,6 +5,7 @@
 // __appos* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
 import { AGENT_NAME } from "./auth";
+import { BLOB_LIMITS } from "./blobs";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
 /** The compatibility flags an app backend runs with: appos.js imports node:async_hooks (AsyncLocalStorage). */
@@ -279,7 +280,7 @@ const matches = (re, s) => typeof s === "string" && apply(REGEXP_EXEC, re, [s]) 
 // handle on the person it runs for, valid while that request runs. The app never needs it: env.appos.connections
 // sends it.
 const TICKET_RE = /^[A-Za-z0-9_-]{16,64}$/;
-const BLOB_PART_BYTES = 1024 * 1024;
+const BLOB_PART_BYTES = __BLOB_PART_BYTES__;
 const GITHUB_API = "https://api.github.com";
 const PERMISSIONS = ["admin", "maintain", "push", "triage", "pull"];
 const LEVELS = { push: "write", pull: "read" };
@@ -487,7 +488,7 @@ function makeAppos(state) {
       const bytesOf = (v) => (v instanceof ArrayBuffer ? v : ArrayBuffer.isView(v) ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : null);
       return Object.freeze({
         async put(key, bytes, options) {
-          // The part cap (blobs.ts BLOB_LIMITS.partBytes) before a copy or a send: the platform never receives more.
+          // The part cap (BLOB_LIMITS.partBytes) before a copy or a send: the platform never receives more.
           if ((bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes)) && bytes.byteLength > BLOB_PART_BYTES) {
             throw new Error("too-big: One put is at most 1 MB; append the rest in further parts.");
           }
@@ -967,6 +968,7 @@ export function backendModules(code: string, classes: string[], options: { attac
     "appos.js": {
       js: RUNTIME.replace("__RESERVED__", JSON.stringify(RESERVED_METHODS))
         .replace("__AGENT_NAME__", String(AGENT_NAME))
+        .replace("__BLOB_PART_BYTES__", String(BLOB_LIMITS.partBytes))
         .replace("__ATTACH_FIRST__", JSON.stringify(!!options.attachFirst))
         .replace("__UNATTACHED__", JSON.stringify(FACET_UNATTACHED))
         .replace("__STORAGE_BYTES__", JSON.stringify(options.storageBytes ?? null))
