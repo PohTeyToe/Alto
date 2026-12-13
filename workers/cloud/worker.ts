@@ -3699,8 +3699,9 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The app's answer to an open-web or signed-URL request, without its cookies or x-appos-* headers, tracked so closing
-   * the file to the web ends it; a stream is refused if the grant it came in under is gone or another by then (#track).
+   * The app's answer to an open-web or signed-URL request, without x-appos-* headers (its cookies go in AppEntry's
+   * withoutCookies), tracked so closing the file to the web ends it; a stream is refused if the grant it came in under
+   * is gone or another by then (#track).
    */
   #webAnswer(res: Response, at: number, until?: number): Response {
     const out = withoutPlatformHeaders(res);

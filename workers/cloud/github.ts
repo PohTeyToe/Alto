@@ -8,7 +8,7 @@
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
 import { parseGithub, type GithubScope } from "../dashboard/src/lib/swbn/manifest";
-import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, clientSession, type Bases, type ClientSpec, type OAuthApp, type Provider, type RefusalCode, type Tokens } from "./connections";
+import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, clientSession, type ClientSpec, type OAuthApp, type Provider, type RefusalCode, type Tokens } from "./connections";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_WEB = "https://github.com";
@@ -16,7 +16,6 @@ const GITHUB_WEB = "https://github.com";
 const HOSTS = [new URL(GITHUB_API).hostname];
 
 /** Where GitHub is. */
-const BASES: Bases = { api: GITHUB_API, web: GITHUB_WEB };
 
 /** An app's call as it sends it. */
 interface GithubRequest {
@@ -213,8 +212,8 @@ function outgoingHeaders(app: Record<string, string>): Headers {
 // --- OAuth: the user's sign-in to appOS's GitHub App (user-to-server tokens)
 
 /** GitHub's authorize page for this sign-in. */
-function authorizeUrl(app: Pick<OAuthApp, "clientId" | "bases">, redirectUri: string, state: string): string {
-  const u = new URL(`${app.bases.web}/login/oauth/authorize`);
+function authorizeUrl(app: Pick<OAuthApp, "clientId">, redirectUri: string, state: string): string {
+  const u = new URL(`${GITHUB_WEB}/login/oauth/authorize`);
   u.searchParams.set("client_id", app.clientId);
   u.searchParams.set("redirect_uri", redirectUri);
   u.searchParams.set("state", state);
@@ -240,7 +239,7 @@ function tokensOf(body: unknown, now = Date.now()): Tokens {
 async function tokenCall(app: OAuthApp, form: Record<string, string>): Promise<Tokens> {
   let res: Response;
   try {
-    res = await fetch(`${app.bases.web}/login/oauth/access_token`, {
+    res = await fetch(`${GITHUB_WEB}/login/oauth/access_token`, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "appOS" },
       body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...form }),
@@ -260,7 +259,7 @@ const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant
 /** Ends the user's authorization of appOS's App at GitHub: every token it gave appOS stops working. Best effort. */
 async function revokeGrant(app: OAuthApp, access: string): Promise<boolean> {
   try {
-    const res = await fetch(`${app.bases.api}/applications/${encodeURIComponent(app.clientId)}/grant`, {
+    const res = await fetch(`${GITHUB_API}/applications/${encodeURIComponent(app.clientId)}/grant`, {
       method: "DELETE",
       headers: {
         authorization: `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`,
@@ -277,9 +276,9 @@ async function revokeGrant(app: OAuthApp, access: string): Promise<boolean> {
 }
 
 /** Who the token signs in as: their login, id and avatar (never an email). */
-async function whoIs(app: Pick<OAuthApp, "bases">, access: string): Promise<{ login: string; id: number; avatar?: string }> {
+async function whoIs(_app: OAuthApp, access: string): Promise<{ login: string; id: number; avatar?: string }> {
   const headers = withCredential(new URL(`${GITHUB_API}/user`), HOSTS, outgoingHeaders({}), access);
-  const res = await fetch(`${app.bases.api}/user`, { headers }).catch(() => undefined);
+  const res = await fetch(`${GITHUB_API}/user`, { headers }).catch(() => undefined);
   if (!res?.ok) throw refusal(res?.status === 401 ? "reconnect" : "unavailable");
   const u = (await res.json()) as { login?: unknown; id?: unknown; avatar_url?: unknown };
   if (typeof u.login !== "string" || typeof u.id !== "number") throw refusal("unavailable");
@@ -289,11 +288,11 @@ async function whoIs(app: Pick<OAuthApp, "bases">, access: string): Promise<{ lo
 /** The GitHub App this cloud signs in to (its client id and secret are Worker secrets), or undefined while it has none. */
 function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unknown }): OAuthApp | undefined {
   if (typeof env.GITHUB_CLIENT_ID !== "string" || !env.GITHUB_CLIENT_ID || typeof env.GITHUB_CLIENT_SECRET !== "string" || !env.GITHUB_CLIENT_SECRET) return undefined;
-  return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, bases: BASES };
+  return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET };
 }
 
 /** How appOS signs people in to its GitHub App. */
-const CLIENT: ClientSpec = { label: "GitHub", hosts: HOSTS, refusals: REFUSAL_MESSAGES, app: githubApp, authorizeUrl, exchangeCode, refreshTokens, revoke: revokeGrant, whoIs };
+const CLIENT: ClientSpec = { label: "GitHub", hosts: HOSTS, api: GITHUB_API, refusals: REFUSAL_MESSAGES, app: githubApp, authorizeUrl, exchangeCode, refreshTokens, revoke: revokeGrant, whoIs };
 
 /** GitHub's row of the provider table (workers/cloud/providers.ts). */
 export const github: Provider = {

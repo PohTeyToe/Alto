@@ -236,17 +236,10 @@ export interface Tokens {
 /** Whether access should be refreshed before a call. */
 export const needsRefresh = (t: Tokens, now = Date.now()) => t.expiresAt !== undefined && t.expiresAt - now < REFRESH_EARLY_MS;
 
-/** Where a provider's web and API are. */
-export interface Bases {
-  api: string;
-  web: string;
-}
-
 /** appOS's own OAuth client at a provider: its id and secret are Worker secrets. */
 export interface OAuthApp {
   clientId: string;
   clientSecret: string;
-  bases: Bases;
 }
 
 /** What the provider's Worker secrets are read from. */
@@ -323,6 +316,8 @@ export interface ClientSpec {
   label: string;
   /** Where its token may go: the hosts of its API. Nothing else ever gets it (withCredential). */
   hosts: readonly string[];
+  /** Its API's origin, where a request's path goes. */
+  api: string;
   refusals: Record<RefusalCode, string>;
   /** appOS's OAuth client there, or undefined while this cloud has none. */
   app(env: ProviderEnv): OAuthApp | undefined;
@@ -393,7 +388,7 @@ export function clientSession(c: ClientSpec, store: SessionStore, env: ProviderE
       let res: Response;
       try {
         // The request's own path, at the provider's API.
-        res = await fetch(`${app.bases.api}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
+        res = await fetch(`${c.api}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
       } catch {
         throw refuse("unavailable");
       }
