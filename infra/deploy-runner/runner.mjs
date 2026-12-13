@@ -23,7 +23,7 @@
 // main's head on GitHub (scripts/deploy.mjs asks it).
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
@@ -120,12 +120,19 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
       kill("SIGTERM");
       hard = setTimeout(() => kill("SIGKILL"), 5000);
     }, limit);
-    child.on("error", (e) => (clearTimeout(timer), done({ code: 127, text: e.message })));
-    child.on("close", (code) => {
+    let ended = false;
+    const end = (r) => {
+      if (ended) return;
+      ended = true;
       clearTimeout(timer);
       clearTimeout(hard);
-      done(timedOut ? { code: 124, text: `${text}\ntimed out after ${limit / 1000}s: killed\n` } : { code: code ?? 1, text });
-    });
+      done(r);
+    };
+    child.on("error", (e) => end({ code: 127, text: e.message }));
+    child.on("close", (code) => end(timedOut ? { code: 124, text: `${text}\ntimed out after ${limit / 1000}s: killed\n` } : { code: code ?? 1, text }));
+    // Killed for its time limit, it's done when it exits: its output pipes can stay open in what it handed them to (an
+    // ssh client passes them to the kept master), and "close" would wait for that.
+    child.on("exit", () => timedOut && end({ code: 124, text: `${text}\ntimed out after ${limit / 1000}s: killed\n` }));
   });
 }
 const must = async (label, ...a) => {
@@ -134,11 +141,43 @@ const must = async (label, ...a) => {
   return r.text;
 };
 
-// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.3 s. A
-// connection that died is noticed within 15 s (keepalives, 3 × 5 s unanswered) and its master exits, so the next git
-// makes a new one; and every git has run()'s time limit besides.
-const GIT_SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ControlMaster=auto -o ControlPath=${join(DATA, "ssh", "github-%C")} -o ControlPersist=5m`;
-const rootGit = (args, out) => must(`git ${args[0]}`, "git", ["-C", MIRROR, ...args], { asRoot: true, cwd: DATA, env: { GIT_SSH_COMMAND: GIT_SSH }, out, limit: 60_000 });
+// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.3 s. A dead
+// or stalled one can't hold a fetch up: before each, `ssh -O check` must answer within 2 s or the master is killed and
+// its socket removed; keepalives (3 × 5 s unanswered) end a master whose connection went silent; and a fetch that fails
+// or passes 8 s through it (one takes ~0.4 s) is killed and tried once more on a connection of its own, for 40 s.
+const CONTROL = join(DATA, "ssh", "github.sock");
+const SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3`;
+const SHARED = `${SSH} -o ControlMaster=auto -o ControlPath=${CONTROL} -o ControlPersist=5m`;
+const ALONE = `${SSH} -o ControlMaster=no -o ControlPath=none`;
+
+/** Kills every ssh on the kept connection (the master, and clients stuck on it) and removes its socket. */
+function dropMaster(why) {
+  for (const pid of readdirSync("/proc").filter((d) => /^\d+$/.test(d))) {
+    try {
+      const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8");
+      // The master names itself "ssh: <socket> [mux]"; a client has the socket in its -o ControlPath=.
+      if (cmd.startsWith("ssh") && cmd.includes(CONTROL)) process.kill(Number(pid), "SIGKILL");
+    } catch {}
+  }
+  rmSync(CONTROL, { force: true });
+  log(`ssh: dropped the kept connection to GitHub (${why})`);
+}
+
+/** git on GitHub, as root with the deploy key: through the kept connection, checked first, else on its own. */
+async function rootGit(args, out) {
+  const git = (ssh, limit) => run("git", ["-C", MIRROR, ...args], { asRoot: true, cwd: DATA, env: { GIT_SSH_COMMAND: ssh }, out, limit });
+  if (existsSync(CONTROL)) {
+    const check = await run("ssh", ["-o", `ControlPath=${CONTROL}`, "-O", "check", "git@github.com"], { asRoot: true, cwd: DATA, limit: 2000 });
+    if (check.code !== 0) dropMaster(check.code === 124 ? "it didn't answer a check in 2 s" : "its check failed");
+  }
+  let r = await git(SHARED, 8000);
+  if (r.code !== 0) {
+    dropMaster(r.code === 124 ? `git ${args[0]} through it passed 8 s` : `git ${args[0]} through it failed`);
+    r = await git(ALONE, 40_000);
+  }
+  if (r.code !== 0) throw new Error(`git ${args[0]} failed (exit ${r.code}): ${r.text.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
+  return r.text;
+}
 
 function setup() {
   for (const d of [DATA, LOGS, join(LOGS, "runs"), join(DATA, "ssh")]) mkdirSync(d, { recursive: true });
@@ -158,7 +197,8 @@ function setup() {
 /** main's head on GitHub, without fetching. */
 async function remoteHead() {
   const text = await rootGit(["ls-remote", "origin", `refs/heads/${BRANCH}`]);
-  const sha = /^([0-9a-f]{40})\s/.exec(text)?.[1];
+  // Its line among ssh's (a kept connection that broke says so, and ssh connects anew by itself).
+  const sha = /^([0-9a-f]{40})\s+refs\/heads\//m.exec(text)?.[1];
   if (!sha) throw new Error(`ls-remote said: ${text.trim() || "nothing"}`);
   return sha;
 }
@@ -211,7 +251,7 @@ async function deploy(reasons) {
 
   // 1. The newest main: fetched into root's mirror with the deploy key, then into node's checkout from there.
   await rootGit(["fetch", "-q", "--depth=1", "--no-tags", "origin", `+refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
-  const sha = (await rootGit(["rev-parse", BRANCH])).trim();
+  const sha = (await must("git rev-parse", "git", ["-C", MIRROR, "rev-parse", BRANCH], { asRoot: true, cwd: DATA })).trim();
   // A kick, or a deploy that found an older commit's Worker under a newer dashboard, deploys main even when it's
   // deployed already (each Worker unchanged from what's live is skipped).
   const force = reasons.some((r) => r.force);

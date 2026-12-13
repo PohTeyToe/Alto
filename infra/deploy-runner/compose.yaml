@@ -10,6 +10,8 @@ services:
     image: appos-deploy-runner
     container_name: appos-deploy-runner
     restart: unless-stopped
+    # An init as PID 1 reaps what's orphaned (each kept ssh master daemonizes): node there doesn't.
+    init: true
     environment:
       RELAY_URL: wss://appos-deploy-hook.assistant-ui.workers.dev/runner
     ports:
