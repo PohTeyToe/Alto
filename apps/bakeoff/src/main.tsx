@@ -33,8 +33,6 @@ const Trace = lazy(() => import("./trace").then((m) => ({ default: m.Trace })));
 
 const NAME = manifest.name;
 document.title = NAME;
-appos.setName(NAME);
-
 type Client = ReturnType<typeof useStatewire<State | undefined, Commands>>;
 
 // --- Where the page is: / the runs, /runs/<id> one run (/runs/<id>/output its output), and ?base= the run's files are

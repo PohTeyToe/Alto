@@ -122,6 +122,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
     case "appos:hello":
       return {
         did,
+        name: app.name,
         version: current.version ?? "0",
         ...(current.build !== undefined ? { build: current.build } : {}),
         // The file this frame runs, and local live files deleted since the app last ran.

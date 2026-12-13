@@ -5,8 +5,6 @@ import { cloudTransport } from "appos-statewire/client";
 import { ago } from "appos-ui/ago";
 import { COLORS, MAX_POINTS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 
-appos.setName("Draw");
-
 const BOARD_KEY = "draw:board";
 
 type Phase =

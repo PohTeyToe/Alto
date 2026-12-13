@@ -766,7 +766,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           return;
         case "appos:hello":
           // A site's frame: no file, no shell chrome (markSpace 0), and the app can tell where it runs (appos.onSite).
-          post({ type: "appos:hello:reply", id, did: current.id, version: "0", site: true });
+          post({ type: "appos:hello:reply", id, did: current.id, ...(bundle && bundle.name !== "This app" && { name: bundle.name }), version: "0", site: true });
           return;
         case "appos:restart":
           // No reply: the frame goes, and loads again with what is granted now. Nested, this page can't relaunch it with more.

@@ -124,6 +124,8 @@ function tell(type: string, data: Record<string, unknown>) {
 
 interface Hello {
   did: string;
+  /** The app's name, as appOS shows it: its manifest's (short_name, name), else its page's <title>. */
+  name?: string;
   /** The manifest's display version. */
   version: string;
   /** appos.build, when the app has builds: what orders versions. */
@@ -285,6 +287,7 @@ let hello: Promise<Hello> | undefined;
 const getHello = () =>
   (hello ??= ask<Hello>("appos:hello").then(
     (h) => {
+      if (h.name && !named) appName = h.name;
       if (h.removed?.length) for (const fn of removedListeners) void fn(h.removed);
       removedSeen = h.removed ?? [];
       if (h.embedded) shownBy(h.selection ?? null);
@@ -502,7 +505,10 @@ function showSheet(opts: {
 }
 
 // Read as the module loads, so guarded: a Next.js client component that imports it is evaluated on the server too.
+/** The app's name in the SDK's sheets: appOS's (its manifest's) once a hello answered; until then the page's title. */
 let appName = (typeof document !== "undefined" && document.title) || "this app";
+/** setName() was called: its name stays. */
+let named = false;
 
 /** The LiveWorker a backend path belongs to ("/actor/<id>"), if any. */
 const liveWorkerPathOf = (path: string) => /^\/actor\/[^/?#]+/.exec(path)?.[0];
@@ -1718,9 +1724,13 @@ export const appos = {
     if (removedSeen?.length) void fn(removedSeen);
     else void getHello().catch(() => {});
   },
-  /** Names the app in the SDK's sheets. */
+  /**
+   * Names the app in the SDK's sheets.
+   * @deprecated The sheets use the app's name from its manifest (else its page's <title>); drop the call.
+   */
   setName(name: string) {
     appName = name;
+    named = true;
   },
   /** Names the file this frame runs, as Home and the tab show it. */
   async setTitle(title: string): Promise<void> {

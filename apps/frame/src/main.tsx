@@ -10,8 +10,6 @@ import { App, Problem } from "./App";
 import { SharedFile } from "./SharedFile";
 import { currentFile, fileStorage, keepUnreadable } from "./storage";
 
-appos.setName("Frame");
-
 async function page(): Promise<ReactNode> {
   const { id, actor } = await currentFile();
   try {

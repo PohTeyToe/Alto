@@ -14,8 +14,6 @@ import { decodeDoc } from "./link";
 import { render, titleOf } from "./render";
 import { channel, currentFileId, loadDoc, saveDoc } from "./store";
 
-appos.setName("Markdown");
-
 const SAVE_MS = 400;
 
 let id = "dev";

@@ -85,8 +85,6 @@ import { channel, deleteRepo, getMeta, loadDraft, loadFiles, openFs, putMeta, pu
 import { ago } from "appos-ui/ago";
 import { Avatar, fullDate, plural, When } from "./ui";
 
-appos.setName("CodeStorage");
-
 type View = "code" | "history" | "branches" | "insights" | "clone" | "repos";
 /** Changes not committed yet: a path's new bytes, or null for deleted. */
 type Staged = Map<string, Uint8Array | null>;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The SDK's sheets name the app as appOS does, from its manifest (`short_name`, `name`), else its page's `<title>`.
+  `appos.setName()` is deprecated: drop the call (it still names the sheets while it stays).
 - `appos.share(id)` opens appOS's Share sheet for the file (as `appos.openShare(id)`) and resolves once it shows. It no
   longer makes a link of its own or takes a role, and answers nothing: the person makes and copies links in the sheet.
 - `LiveWorkerInfo.storage`: the room a file's blobs have, `{ bytes, blobs, most }`, as the cloud already sent it (null
