@@ -43,6 +43,7 @@ import { asTrust, PublisherUnavailableError } from "./swbn/identity";
 import { identitySummary, sha512Hex, VerifyError, type VerifiedBundle } from "./swbn/verify";
 import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
+import { DEV_ORIGINS } from "./remote-apps";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
@@ -50,7 +51,6 @@ import {
   UpdateError,
   channelFeed,
   checkUpdateUrl,
-  devUpdateOrigins,
   fetchPublished,
   parseUpdateManifest,
   pickUpdate,
@@ -58,10 +58,6 @@ import {
   type UpdateMode,
 } from "./swbn/updates";
 
-/** Local feeds a dev dashboard also follows (production: none). */
-const DEV_ORIGINS = import.meta.env.DEV
-  ? devUpdateOrigins(import.meta.env.VITE_APPOS_DEV_UPDATE_ORIGINS as string | undefined)
-  : [];
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */

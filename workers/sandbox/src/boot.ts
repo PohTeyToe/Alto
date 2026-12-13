@@ -32,7 +32,7 @@ import { asRelease, ranAfter, ranRefuses, type RanBuilds, type Release } from ".
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
 import { bundleKey, FILES_ATTRIBUTE, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, seedParts, sha256, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
-import { bundleUrl, cacheStorageBytes } from "./range";
+import { bundleUrl, cacheStorageBytes, DEV_ORIGINS } from "./range";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready   to any page around it: it says nothing else. The parent's first message
@@ -118,13 +118,6 @@ if (sent) history.replaceState(history.state, "", `${location.pathname}${locatio
 const key = sent?.k;
 
 const STORE_DB = "appos-sandbox";
-/** Local test servers apps from a URL may come from (set at build time; never in production). */
-const DEV_REMOTE_ORIGINS = location.hostname.endsWith(".localhost")
-  ? ((import.meta.env?.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-  : [];
 const BOOT_CACHE = "appos-boot";
 /** With `ack`, how long the boot page waits for appos:loaded:reply before it navigates anyway. */
 const LOADED_WAIT_MS = 1000;
@@ -435,7 +428,7 @@ async function loadRange(
   forceRecheck: boolean,
   origin: string,
 ): Promise<{ loaded: Loaded; known: OriginBinding; warm?: WarmHandoff }> {
-  const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
+  const url = bundleUrl(raw);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && /^[0-9a-f]{128}$/.test(pinned) ? pinned : undefined;
   // Start registering the service worker in parallel while boot.ts reads and verifies directly (connect-src 'self' https:).
@@ -666,7 +659,7 @@ async function handle(origin: string, message: unknown) {
     workerReady().catch(() => {});
     try {
       const { url, start } = data as { url?: unknown; start?: unknown };
-      const base = normalizeAppUrl(url, DEV_REMOTE_ORIGINS);
+      const base = normalizeAppUrl(url, DEV_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
       // An app from a URL takes no salt.
       const ok = base === url && !!label && label === (await labelIn(base, origin));

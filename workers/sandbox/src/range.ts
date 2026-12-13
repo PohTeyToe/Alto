@@ -1,6 +1,6 @@
 // The sandbox's side of range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): where
 // checked bytes are kept, and which bundle URLs the sandbox may read.
-import { checkUpdateUrl } from "../../dashboard/src/lib/swbn/updates";
+import { checkUpdateUrl, devUpdateOrigins } from "../../dashboard/src/lib/swbn/updates";
 import { type ByteCache } from "../../dashboard/src/lib/swbn/range";
 
 /** Caches of checked bytes are named for one bundle: this, then its hash. */
@@ -56,13 +56,17 @@ export async function pruneRangeCaches(keep: string): Promise<void> {
   }
 }
 
+/** Local feeds and servers a bundle or an app from a URL may come from, on a local sandbox only (*.localhost). */
+export const DEV_ORIGINS: readonly string[] = self.location.hostname.endsWith(".localhost")
+  ? devUpdateOrigins(import.meta.env?.VITE_APPOS_DEV_UPDATE_ORIGINS as string | undefined)
+  : [];
+
 /**
  * A bundle URL the sandbox may read: https on the default port and a public
- * host, as for update feeds (swbn/updates.ts), or one of the local test
- * origins a dev build allows.
+ * host, as for update feeds (swbn/updates.ts), or one of DEV_ORIGINS.
  */
-export function bundleUrl(raw: unknown, devOrigins: readonly string[]): string {
-  const url = checkUpdateUrl(raw, devOrigins);
+export function bundleUrl(raw: unknown): string {
+  const url = checkUpdateUrl(raw, DEV_ORIGINS);
   if (typeof url === "string") throw new Error(`Can't load a bundle from ${String(raw)}: ${url}.`);
   return url.href;
 }

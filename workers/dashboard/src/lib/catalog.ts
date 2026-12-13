@@ -15,7 +15,7 @@ import { fetchBundle, installBundle, type AppSummary } from "./apps";
 import { useAccount } from "./cloud";
 import { installHosted, servedFrom } from "./hosted";
 import { getSalt } from "./origins";
-import { DEV_REMOTE_ORIGINS } from "./remote-apps";
+import { DEV_ORIGINS } from "./remote-apps";
 import { parseDid } from "./swbn/identity";
 import { bundleUrl } from "./bundle-url";
 import { parseSignedBundle } from "./swbn/integrity";
@@ -77,7 +77,7 @@ export function parseCatalog(json: unknown, base: string): CatalogApp[] {
     seen.add(id);
     const icon = url(e.icon, base);
     const feed = url(e.feed, base);
-    const entry = feed && e.latest ? parseUpdateManifest({ versions: [e.latest] }, feed)[0] : undefined;
+    const entry = feed && e.latest ? parseUpdateManifest({ versions: [e.latest] }, feed, DEV_ORIGINS)[0] : undefined;
     out.push({
       id,
       name,
@@ -107,7 +107,7 @@ async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
   try {
     const res = await fetch(c.feed, { cache: "no-cache", credentials: "same-origin" });
     if (!res.ok) return undefined;
-    const entry = pickUpdate(parseUpdateManifest(await res.json(), c.feed, DEV_REMOTE_ORIGINS), undefined);
+    const entry = pickUpdate(parseUpdateManifest(await res.json(), c.feed, DEV_ORIGINS), undefined);
     if (entry) return { feed: c.feed, entry, checked: res.redirected ? 0 : Date.now() };
   } catch {
     return undefined;

@@ -112,9 +112,8 @@ export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Pro
  * special-use names). Returns the URL, or an error message.
  *
  * `devOrigins` are local origins a dev build also accepts, any scheme and
- * port: a dev dashboard's feeds (devUpdateOrigins), or the local sandbox's
- * bundles at a URL (VITE_APPOS_DEV_REMOTE_ORIGINS). Deployed builds pass
- * none.
+ * port: devUpdateOrigins, for a dev dashboard and a local sandbox. Deployed
+ * builds pass none.
  */
 export function checkUpdateUrl(raw: unknown, devOrigins: readonly string[] = []): URL | string {
   if (typeof raw !== "string" || raw.length === 0) return "no URL";

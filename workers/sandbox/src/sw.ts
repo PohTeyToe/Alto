@@ -145,7 +145,7 @@ async function verifiedBundle(database: IDBDatabase, meta: OriginMeta): Promise<
           const range = meta.range;
           if (!range || `range:${hex(await sha256(range.block))}` !== hash) throw new Error("The stored bundle head isn't the one the app sent.");
           const head = parseHead(range.block);
-          const bundle = new RangeBundle(sourceFor(bundleUrl(range.url, DEV_BUNDLE_ORIGINS), range.hash), head, cacheStorageBytes(bundleKey(head)));
+          const bundle = new RangeBundle(sourceFor(bundleUrl(range.url), range.hash), head, cacheStorageBytes(bundleKey(head)));
           return { bundleHash: hash, primaryPath: range.primaryPath, digests: new Map(), companion: await rangeCompanionPages(bundle), range: bundle };
         }
       : async () => {
@@ -273,14 +273,6 @@ const NULL_BODY = new Set([101, 204, 205, 304]);
 // like an install (boot.ts), its signatures are checked again here, and every
 // byte is checked against the signed list before the page gets it.
 
-/** Local test servers a bundle may come from (set at build time; never in production). */
-const DEV_BUNDLE_ORIGINS = self.location.hostname.endsWith(".localhost")
-  ? ((import.meta.env?.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-  : [];
-
 /**
  * One reader per bundle URL and head, so a host without Range support is read whole once. The reader must not
  * outlive its head: it keeps such a host's whole file, and a new version published at the same URL has other bytes.
@@ -386,7 +378,7 @@ async function rangeApp(
     const swbn = meta.url ? undefined : await readSignedBundle(database, meta.bundleHash);
     const head = await verifyStoredHead(meta.block, await labelFor(meta.identity.id, origin), meta.identity, swbn);
     const source = meta.url
-      ? tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash))
+      ? tellingGone(sourceFor(bundleUrl(meta.url), meta.hash))
       : swbn
         ? new KeptSource(undefined, [{ start: 0, bytes: swbn }])
         : localOnlySource(meta.hash);

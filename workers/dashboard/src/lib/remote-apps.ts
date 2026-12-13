@@ -33,7 +33,7 @@ function isBundleUrl(raw: string): boolean {
  * live file.
  */
 async function openBundleUrl(raw: string): Promise<LiveFile> {
-  const url = checkUpdateUrl(raw.trim(), DEV_REMOTE_ORIGINS);
+  const url = checkUpdateUrl(raw.trim(), DEV_ORIGINS);
   if (typeof url === "string") throw new Error(`Can't open ${raw}: ${url}.`);
   const read = await readHosted(url.href);
   const app = await saveHosted(read, { kind: "url", value: url.href }, { followsUrl: true });
@@ -41,11 +41,12 @@ async function openBundleUrl(raw: string): Promise<LiveFile> {
 }
 
 /**
- * Local servers apps from a URL may come from in the dev server, besides public https hosts
- * (VITE_APPOS_DEV_REMOTE_ORIGINS). A production build has none.
+ * Local feeds and servers the dev server also takes apps, bundles and updates from, besides public https hosts
+ * (VITE_APPOS_DEV_UPDATE_ORIGINS, else swbn/updates.ts's defaults). A production build has none.
  */
-export const DEV_REMOTE_ORIGINS: readonly string[] =
-  import.meta.env?.DEV ? devUpdateOrigins((import.meta.env.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "") : [];
+export const DEV_ORIGINS: readonly string[] = import.meta.env?.DEV
+  ? devUpdateOrigins(import.meta.env.VITE_APPOS_DEV_UPDATE_ORIGINS as string | undefined)
+  : [];
 
 /**
  * Opens the app at `raw`: its record (made or refreshed from its manifest)
@@ -53,7 +54,7 @@ export const DEV_REMOTE_ORIGINS: readonly string[] =
  */
 export async function openRemoteApp(raw: string): Promise<LiveFile> {
   if (isBundleUrl(raw)) return openBundleUrl(raw);
-  const base = normalizeAppUrl(raw, DEV_REMOTE_ORIGINS);
+  const base = normalizeAppUrl(raw, DEV_ORIGINS);
   if (typeof base !== "string") throw new Error(base.error);
   const label = await labelForUrl(base);
   const prev = await appWithBundleId(base);

@@ -11,7 +11,7 @@ import { appWithBundleId, notifyAppsChanged, type AppSource, type AppSummary, ty
 import { bundleHash, sha512Hex } from "./cloud";
 import { req, store } from "./db";
 import { isStorePath } from "../../store";
-import { DEV_REMOTE_ORIGINS } from "./remote-apps";
+import { DEV_ORIGINS } from "./remote-apps";
 import { prefetchDid } from "./swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";
@@ -30,7 +30,7 @@ import { bundleUrl } from "./bundle-url";
  * its public address by hash instead).
  */
 export function servedFrom(url: string): boolean {
-  const u = checkUpdateUrl(url, DEV_REMOTE_ORIGINS);
+  const u = checkUpdateUrl(url, DEV_ORIGINS);
   return typeof u !== "string" && !isStorePath(u.pathname);
 }
 
