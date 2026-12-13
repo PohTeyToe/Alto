@@ -69,6 +69,8 @@ export class Harvest extends DurableObject<Env> {
       this.#sql(`DROP TABLE untold`);
     }
     for (const id of this.#items.unkept) this.#tell("marked", id, "return to New", { from: "keep" });
+    // Armed again at every start, so a schedule() that failed after a mark is made up the next time the file wakes.
+    void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
   }
 
   /**
