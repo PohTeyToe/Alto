@@ -183,8 +183,15 @@ const listAll = (query: Record<string, unknown>) =>
       if (page.next === undefined) break;
       before = page.next;
     }
-    // A long one comes cut in a list: its whole text read as show reads it.
-    return Promise.all(items.map(async (i) => ([...i.text].length < i.size ? ((await wholeOf(client, i.id)) ?? i) : i)));
+    // A long one comes cut in a list: its whole text read as show reads it. Only the text: the row stays the one the
+    // query chose (an item parked since is still the row listed as new), and a text replaced since stays cut.
+    return Promise.all(
+      items.map(async (i) => {
+        if ([...i.text].length >= i.size) return i;
+        const whole = await wholeOf(client, i.id);
+        return whole && whole.size === i.size && whole.updated === i.updated ? { ...i, text: whole.text } : i;
+      }),
+    );
   });
 
 /**
