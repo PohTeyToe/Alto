@@ -46,13 +46,34 @@ type Prepared = {
   stale: boolean;
 };
 
+/**
+ * The Cookie header's pairs, names as the browser stored them. A browser trims only spaces and tabs from a name and
+ * checks the __Host- prefix on what is left, so another site of the domain can set a cookie whose name starts or ends
+ * with other whitespace (a vertical tab, a form feed, a 0xA0 byte): not __Host- to the browser, but a trim() (aui-auth's, too) makes it
+ * one. Such a name is no cookie of ours: it is left out, never trimmed.
+ */
 function cookies(header: string | null): [string, string][] {
   const out: [string, string][] = [];
   for (const part of (header ?? "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out.push([part.slice(0, i).trim(), part.slice(i + 1).trim()]);
+    if (i <= 0) continue;
+    const name = part.slice(0, i).replace(/^[ \t]+|[ \t]+$/g, "");
+    if (!name || /\s/.test(name)) continue;
+    out.push([name, part.slice(i + 1).trim()]);
   }
   return out;
+}
+
+/** The request with only the cookies `cookies` reads (the same header when nothing is left out), for aui-auth to read. */
+function withPlainCookies(request: Request): Request {
+  const header = request.headers.get("cookie");
+  if (header === null) return request;
+  const kept = cookies(header);
+  if (kept.length === header.split(";").filter((p) => p.indexOf("=") > 0).length) return request;
+  const headers = new Headers(request.headers);
+  if (kept.length) headers.set("cookie", kept.map(([n, v]) => `${n}=${v}`).join("; "));
+  else headers.delete("cookie");
+  return new Request(request, { headers });
 }
 
 /** The request's token cookies: the first of each name, as aui-auth reads them. */
@@ -239,6 +260,8 @@ export async function renewOnce<T>(
   run: (request: Request) => Promise<T>,
   setCookiesOf: (result: T) => string[],
 ): Promise<{ result: T; setCookies: string[] }> {
+  // Whatever reads the cookies from here on (this file, aui-auth) reads the same ones, none a planted __Host- look-alike.
+  request = withPlainCookies(request);
   const due = await renewalDue(request, names, verify);
   const running = due ? underway.get(due) : undefined;
   if (running) {
