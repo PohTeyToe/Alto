@@ -271,13 +271,13 @@ function addressToUrl(input) {
   const direct = webUrl(text);
   if (direct) return direct;
   if (!/\s/.test(text)) {
-    // A host: a domain (https, with a port or not), or localhost, an IP address (v4, or v6 in brackets) or a
+    // A host: a domain (https, with a port or not), or localhost, *.localhost, *.local, an IP address (v4, or v6 in brackets) or a
     // dotless name with a port, which are dev servers and devices on the network (http). One that doesn't parse as a
     // URL is searched for.
     const m = /^(\[[0-9a-f:.]+\]|[^/?#:\s]+)(:\d{1,5})?([/?#].*)?$/i.exec(text);
     if (m) {
       const [, host, port] = m;
-      const local = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^localhost$/i.test(host) || (!!port && !host.includes("."));
+      const local = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /(^|\.)(localhost|local)$/i.test(host) || (!!port && !host.includes("."));
       const url = local || /\.[a-z]{2,}$/i.test(host) ? webUrl(`${local ? "http" : "https"}://${text}`) : null;
       if (url) return url;
     }
