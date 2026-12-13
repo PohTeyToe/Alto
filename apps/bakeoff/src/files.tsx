@@ -55,7 +55,8 @@ export function Files({ run, runs, detail, base, fallback, baseRun, baseFiles, o
   // Nothing to compare until the run has files: against a base, none would read as all of the base's removed.
   const compared = useMemo(() => (detail.files.length && baseFiles ? compare(detail.files, baseFiles) : undefined), [detail.files, baseFiles]);
   // The boxes in the page's order, and those that start open: changed files only, by appos-ui/diff-counts' rule.
-  const ordered = useMemo(() => (compared ? inOrder(treeOf(compared)) : []), [compared]);
+  const tree = useMemo(() => (compared ? treeOf(compared) : undefined), [compared]);
+  const ordered = useMemo(() => (tree ? inOrder(tree) : []), [tree]);
   const opened = useMemo(() => openAtFirst(ordered.filter((c) => c.change !== "same").map(counted)), [ordered]);
   const running = run.status === "running";
   if (!detail.files.length) {
@@ -66,7 +67,7 @@ export function Files({ run, runs, detail, base, fallback, baseRun, baseFiles, o
     );
   }
   const bar = <BaseBar run={run} runs={runs} base={base} fallback={fallback} baseRun={baseRun} compared={compared} onBase={onBase} />;
-  if (!compared) {
+  if (!compared || !tree) {
     return (
       <>
         {bar}
@@ -94,7 +95,7 @@ export function Files({ run, runs, detail, base, fallback, baseRun, baseFiles, o
       )}
       <div className="grid gap-6 py-4 md:grid-cols-[15rem_minmax(0,1fr)]">
         <nav aria-label="Files" className="flex flex-col gap-4 md:sticky md:top-[calc(var(--bar-h)+1rem)] md:max-h-[calc(100vh-var(--bar-h)-2rem)] md:self-start md:overflow-y-auto">
-          <Tree files={compared} onPick={show} />
+          <Tree tree={tree} onPick={show} />
           {detail.commits.length > 0 && (
             <div>
               <p className="px-2 pb-1.5 text-meta text-muted-foreground">Commits</p>
@@ -210,50 +211,49 @@ function treeOf(files: Compared[]): Folder {
     }
     at.files.push(f);
   }
-  return root;
+  return sorted(root);
 }
-/** A folder's files in the tree's order: its folders' first, by name, then its own. */
-const inOrder = (folder: Folder): Compared[] => [
-  ...[...folder.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).flatMap(inOrder),
-  ...folder.files.sort((a, b) => a.path.localeCompare(b.path)),
-];
+/** The tree's order, in place: a folder's folders by name, then its files by path. */
+function sorted(folder: Folder): Folder {
+  folder.folders = new Map([...folder.folders].sort(([a], [b]) => a.localeCompare(b)).map(([name, sub]) => [name, sorted(sub)]));
+  folder.files.sort((a, b) => a.path.localeCompare(b.path));
+  return folder;
+}
+/** A folder's files in the tree's order: its folders' first, then its own. */
+const inOrder = (folder: Folder): Compared[] => [...[...folder.folders.values()].flatMap(inOrder), ...folder.files];
 const anchor = (path: string) => `file-${encodeURIComponent(path)}`;
 
-function Tree({ files, onPick }: { files: Compared[]; onPick: (file: Compared) => void }) {
+function Tree({ tree, onPick }: { tree: Folder; onPick: (file: Compared) => void }) {
   const indent = (depth: number) => ({ paddingLeft: `calc(${depth} * 0.875rem + 0.5rem)` });
   const show = (folder: Folder, depth: number): ReactNode => (
     <>
-      {[...folder.folders.values()]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((sub) => (
-          <li key={`d:${sub.name}`}>
-            <span className="flex h-7 items-center gap-1.5 truncate text-muted-foreground" style={indent(depth)}>
-              <Folder aria-hidden className="size-3.5 shrink-0" />
-              {sub.name}
-            </span>
-            <ul>{show(sub, depth + 1)}</ul>
-          </li>
-        ))}
-      {folder.files
-        .sort((a, b) => a.path.localeCompare(b.path))
-        .map((c) => (
-          <li key={c.path}>
-            <button
-              type="button"
-              title={`${c.path}: ${CHANGE_WORDS[c.change]}`}
-              className={cn("flex h-7 w-full items-center gap-1.5 rounded-control pr-2 text-left outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07]", c.change === "same" && "text-muted-foreground")}
-              style={indent(depth)}
-              onClick={() => onPick(c)}
-            >
-              <FileCode aria-hidden className={cn("size-3.5 shrink-0", MARK[c.change])} />
-              <span className={cn("min-w-0 flex-1 truncate", c.change === "removed" && "line-through decoration-foreground/40")}>{c.path.slice(c.path.lastIndexOf("/") + 1)}</span>
-              <Counts c={c} className="text-caption" />
-            </button>
-          </li>
-        ))}
+      {[...folder.folders.values()].map((sub) => (
+        <li key={`d:${sub.name}`}>
+          <span className="flex h-7 items-center gap-1.5 truncate text-muted-foreground" style={indent(depth)}>
+            <Folder aria-hidden className="size-3.5 shrink-0" />
+            {sub.name}
+          </span>
+          <ul>{show(sub, depth + 1)}</ul>
+        </li>
+      ))}
+      {folder.files.map((c) => (
+        <li key={c.path}>
+          <button
+            type="button"
+            title={`${c.path}: ${CHANGE_WORDS[c.change]}`}
+            className={cn("flex h-7 w-full items-center gap-1.5 rounded-control pr-2 text-left outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07]", c.change === "same" && "text-muted-foreground")}
+            style={indent(depth)}
+            onClick={() => onPick(c)}
+          >
+            <FileCode aria-hidden className={cn("size-3.5 shrink-0", MARK[c.change])} />
+            <span className={cn("min-w-0 flex-1 truncate", c.change === "removed" && "line-through decoration-foreground/40")}>{c.path.slice(c.path.lastIndexOf("/") + 1)}</span>
+            <Counts c={c} className="text-caption" />
+          </button>
+        </li>
+      ))}
     </>
   );
-  return <ul className="text-meta">{show(treeOf(files), 0)}</ul>;
+  return <ul className="text-meta">{show(tree, 0)}</ul>;
 }
 
 /** A file's icon's color by its change. */
