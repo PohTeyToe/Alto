@@ -26,6 +26,9 @@ put APPOS_DEPLOY_RUNNER_DEPLOY_KEY deploy_key
 put APPOS_DEPLOY_RUNNER_WEBHOOK_SECRET webhook_secret
 put APPOS_CLI_RELEASE_KEY appos_cli_release_key
 put APPOS_DEPLOY_CLOUDFLARE_TOKEN cloudflare_api_token
+# The GitHub App that posts each deploy's check run (assistant-ui-harvest; it needs Checks: write on appOS).
+put HARVEST_APP_ID github_app_id
+put HARVEST_APP_PRIVATE_KEY github_app_key
 
 docker compose -f "$here/compose.yaml" up -d --force-recreate
 # Its pre-push hook, which tells the runner of a push to main (sh scripts/pre-push.sh install, as pnpm install does).
@@ -51,4 +54,24 @@ cat > "$plist" <<PLIST
 PLIST
 launchctl bootout "gui/$(id -u)/com.yonom.appos-deploy-runner" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$plist"
+
+# Every 2 minutes: the watchdog (watch.mjs), which says in runner.log when the runner is down or main isn't live.
+cp "$here/watch.mjs" "$HOME/.appos-deploy-runner/watch.mjs"
+watch="$HOME/Library/LaunchAgents/com.yonom.appos-deploy-watch.plist"
+cat > "$watch" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.yonom.appos-deploy-watch</string>
+  <key>ProgramArguments</key>
+  <array><string>$(command -v node)</string><string>$HOME/.appos-deploy-runner/watch.mjs</string></array>
+  <key>StartInterval</key><integer>120</integer>
+  <key>StandardOutPath</key><string>$HOME/.appos-deploy-runner/logs/watch.log</string>
+  <key>StandardErrorPath</key><string>$HOME/.appos-deploy-runner/logs/watch.log</string>
+</dict>
+</plist>
+PLIST
+launchctl bootout "gui/$(id -u)/com.yonom.appos-deploy-watch" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$watch"
 echo "running: curl -s localhost:47870; logs in ~/.appos-deploy-runner/logs"

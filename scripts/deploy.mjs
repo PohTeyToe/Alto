@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// appOS's deploy, in three steps, the same for the deploy runner (infra/deploy-runner) and the Deploy workflow: each
-// runs them from the commit it deploys, so a step changed here ships with its commit, to both.
+// appOS's deploy, in three steps, as the deploy runner (infra/deploy-runner) runs them from the commit it deploys, so a
+// step changed here ships with its commit.
 //   node scripts/deploy.mjs build <dir>    packs the CLI into <dir>/cli and builds the dashboard and sandbox, side by
 //                                          side, and loads the app backends' runtime modules in workerd (check-runtime.mjs).
 //                                          No secret.
@@ -15,7 +15,7 @@
 // and again right before the dashboard's promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
 // below). When main moved on, or a newer commit is live (the runner and the workflow both deploy, and either can be
 // late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
-// one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs, deploy.yml).
+// one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs).
 //
 // Each step has one deadline, 4 minutes (a hung wrangler or build fails it, its parts' process groups killed, as they
 // are when this is stopped), each part's

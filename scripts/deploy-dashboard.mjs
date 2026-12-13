@@ -8,7 +8,7 @@
 //                                                       CLOUDFLARE_API_TOKEN, two API calls (the deployment and the
 //                                                       non-versioned settings, as wrangler versions deploy does), in
 //                                                       ~0.5 s where wrangler's takes ~2 s; else wrangler's
-// The Deploy workflow builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
+// The deploy (scripts/deploy.mjs) builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
 // both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy.
 // Each version's message is APPOS_DEPLOY_SHA when set, and its tag APPOS_DEPLOY_TIME.

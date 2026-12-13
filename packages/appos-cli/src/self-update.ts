@@ -1,7 +1,7 @@
 /**
  * The appOS CLI keeps itself current from the appOS site. The site serves
  * the package at `/appos-cli.tgz` and which release it is at `/appos-cli.json`: `{ name, version, stamp?, build,
- * sha256, signature }` (scripts/site.mjs writes both as the Deploy workflow builds the site). So a deploy is all
+ * sha256, signature }` (scripts/site.mjs writes both as the deploy builds the site). So a deploy is all
  * it takes to ship a CLI change:
  *   - At most once an hour, and when `appos agent` starts, a command starts `appos update --background` beside itself
  *     (detached: the command never waits for it). That asks the site which CLI it serves and installs it when it is

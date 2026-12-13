@@ -7,7 +7,7 @@
 // reconnect to the relay) catches a push whose event was lost.
 //
 // A deploy: fetch main into a warm checkout, install only when a lockfile or package.json moved (or pnpm did), then
-// the commit's own scripts/deploy.mjs build, sign and deploy, the same steps the Deploy workflow runs. It deploys
+// the commit's own scripts/deploy.mjs build, sign and deploy. It deploys
 // newest-wins: main having moved meanwhile, or a newer commit being live, stops it. Every command has a time limit.
 //
 // A push from this Mac starts sooner: appOS's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
@@ -29,7 +29,7 @@
 // GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already); GET /main is
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
 import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -405,6 +405,7 @@ async function deploy(reasons) {
     confirmed?.stop();
     // A pre-push GitHub didn't confirm, dropped or failed (its fetch, say): what came with it is asked again.
     if (prepush && !record.confirmedAt) requeue(reasons);
+    else void report(record, reasons).catch((e) => log(`check: not posted for ${sha.slice(0, 8)}: ${e.message}`));
     appendFileSync(join(LOGS, "runs.jsonl"), `${JSON.stringify(record)}\n`);
     recent.unshift(record);
     recent.length = Math.min(recent.length, 20);
@@ -412,6 +413,72 @@ async function deploy(reasons) {
 }
 
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
+
+// ---- GitHub: each deploy as a check run named "Deploy" on its commit, from GitHub having the push (its pushed_at, or
+// a pre-push's confirmation) to live, as the workflow's run showed. Posted as a GitHub App (github_app_id and
+// github_app_key in /run/secrets; the App needs Checks: write on appOS), with a token of checks: write alone.
+const GITHUB_REPO = "assistant-ui/appOS";
+const LIVE_URL = "https://appos.assistant-ui.workers.dev";
+const appId = secret("github_app_id");
+const appKey = secret("github_app_key");
+let appToken; // { token, until }
+
+async function github(path, { method = "GET", body, token } = {}) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "appos-deploy-runner", ...(body && { "content-type": "application/json" }) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const answer = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${answer.message ?? ""}`.trim());
+  return answer;
+}
+
+/** An installation token for appOS that can write checks and nothing else, kept until 5 minutes before it ends. */
+async function checksToken() {
+  if (appToken && appToken.until > Date.now()) return appToken.token;
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const head = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iat: now - 60, exp: now + 540, iss: appId })}`;
+  const jwt = `${head}.${createSign("RSA-SHA256").update(head).sign(appKey).toString("base64url")}`;
+  const { id } = await github(`/repos/${GITHUB_REPO}/installation`, { token: jwt });
+  const t = await github(`/app/installations/${id}/access_tokens`, { method: "POST", token: jwt, body: { repositories: [GITHUB_REPO.split("/")[1]], permissions: { checks: "write" } } });
+  appToken = { token: t.token, until: Date.parse(t.expires_at) - 5 * 60_000 };
+  return appToken.token;
+}
+
+/** The run's check, and one for each push it took the place of: a skip, which passes. */
+async function report(record, reasons) {
+  if (!appId || !appKey) return;
+  const token = await checksToken();
+  const at = (sha) => {
+    if (sha === record.sha && record.confirmedAt) return Date.parse(record.confirmedAt);
+    const times = reasons.filter((r) => r.after === sha).map((r) => r.pushedAt ?? r.at);
+    return times.length ? Math.min(...times) : Date.parse(record.startedAt);
+  };
+  const post = (sha, conclusion, title, summary, end = Date.now()) =>
+    github(`/repos/${GITHUB_REPO}/check-runs`, {
+      method: "POST",
+      token,
+      body: { name: "Deploy", head_sha: sha, status: "completed", conclusion, started_at: new Date(Math.min(at(sha), end)).toISOString(), completed_at: new Date(end).toISOString(), details_url: LIVE_URL, output: { title, summary } },
+    });
+  const phases = [
+    "| phase | time |",
+    "| --- | --- |",
+    ...Object.entries(record.times).map(([k, v]) => `| ${k} | ${secs(v)} |`),
+    ...Object.entries(record.parts).map(([k, v]) => `| ${k} | ${v.skipped ? "unchanged, " : ""}${secs(v.ms)} |`),
+  ].join("\n");
+  const short = record.sha.slice(0, 8);
+  if (record.ok) {
+    const end = Date.parse(record.liveAt);
+    await post(record.sha, "success", `Live in ${secs(end - at(record.sha))}`, `${short} is live on ${LIVE_URL}.\n\n${phases}`, end);
+  } else if (record.superseded) await post(record.sha, "success", "Skipped: nothing to deploy", `A newer commit (${String(record.superseded).slice(0, 8)}) deploys in its place.`);
+  else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.appos-deploy-runner/logs/runs/${record.sha}.log on the Mac mini.\n\n${phases}`);
+  // A push deployed already (its pre-push did, say) has its check.
+  const others = new Set(reasons.map((r) => r.after).filter((x) => x && x !== record.sha && x !== state.deployed && !recent.some((r) => r.sha === x && r.ok)));
+  for (const sha of others) await post(sha, "success", "Skipped: nothing to deploy", `${short}, newer, deployed in its place.`);
+}
 /** Each part's time, and whether it was unchanged and skipped (deploy-worker.mjs's own line). */
 const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged " : ""}${secs(v.ms)}`).join(", ");
 
