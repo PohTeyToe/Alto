@@ -12,7 +12,7 @@ import { instanceName } from "./routing";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
-import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
+import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, neverExpiringLive, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
 import { Schedules } from "./schedules";
@@ -164,6 +164,9 @@ interface Pending {
   by: string;
   denied?: boolean;
 }
+
+/** kv: when the file's live links that never expire were rotated (AppRunner #links), once. */
+const OLD_LINKS_ROTATED = "old-links-rotated";
 
 /**
  * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
@@ -1187,7 +1190,13 @@ export class AppRunner extends DurableObject<Env> {
     return s;
   }
 
-  /** The links, with the two keys from before links (kv invite:<role>) made links on first read. */
+  /**
+   * The links, with the two keys from before links (kv invite:<role>) made links on first read. On a file's first read
+   * since, its live links that never expire are rotated, once (Simon, Dec 12): they were handed out before appOS's
+   * access, when an app's own approval (the Board's) still stood between a holder and the file, and now let anyone
+   * holding one straight in. Whoever joined by one keeps their role; the new keys are derived (#linkKeyOf), read only by
+   * the Share sheet (GET _links, the shell's alone). The mark is set first, so two reads never rotate twice.
+   */
   async #links(): Promise<Record<string, Link>> {
     const links = { ...(this.#kv.get<Record<string, Link>>("links") ?? {}) };
     let changed = false;
@@ -1198,6 +1207,15 @@ export class AppRunner extends DurableObject<Env> {
       links[id] = { id, role, keyHash: await keyHash(key), by: this.#meta()!.owner, at: Date.now(), expiresAt: null, legacy: true };
       this.#kv.put(`invite-link:${role}`, id);
       changed = true;
+    }
+    if (this.#kv.get<number>(OLD_LINKS_ROTATED) === undefined) {
+      this.#kv.put(OLD_LINKS_ROTATED, Date.now());
+      const old = neverExpiringLive(links, Date.now());
+      for (const id of old) await this.#revokeLink(links, id, true, this.#meta()!.owner);
+      if (old.length) {
+        changed = true;
+        log("links-rotated-once", { app: this.#meta()?.app, n: old.length });
+      }
     }
     if (changed) this.#kv.put("links", links);
     return links;
