@@ -53,7 +53,8 @@ export function Files({ run, runs, detail, base, fallback, baseRun, baseFiles, o
   /** The files opened or closed by hand; the rest are as openAtFirst says. */
   const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map());
   // Nothing to compare until the run has files: against a base, none would read as all of the base's removed.
-  const compared = useMemo(() => (detail.files.length && baseFiles ? compare(detail.files, baseFiles) : undefined), [detail.files, baseFiles]);
+  const seeded = run.from !== undefined && base === run.from;
+  const compared = useMemo(() => (detail.files.length && baseFiles ? compare(detail.files, baseFiles, seeded) : undefined), [detail.files, baseFiles, seeded]);
   // The boxes in the page's order, and those that start open: changed files only, by appos-ui/diff-counts' rule.
   const tree = useMemo(() => (compared ? treeOf(compared) : undefined), [compared]);
   const ordered = useMemo(() => (tree ? inOrder(tree) : []), [tree]);
@@ -294,7 +295,7 @@ function FileDiff({ c }: { c: Compared }) {
     return () => clearTimeout(task);
   }, [before, after]);
   const [whole, setWhole] = useState(false);
-  if (before === undefined || after === undefined) return <Unshown file={c.file} was={c.before!} />;
+  if (before === undefined || after === undefined) return <Unshown c={c} />;
   if (whole) return <FileBody file={c.file} />;
   // A running run's file that changes keeps its last diff until the new one is made.
   if (!made) return <p className="px-4 py-3 text-meta text-muted-foreground">Loading…</p>;
@@ -314,10 +315,13 @@ function FileDiff({ c }: { c: Compared }) {
   );
 }
 
-/** A changed file whose texts aren't kept on both sides (binary, too large): what is known of the change. */
-function Unshown({ file, was }: { file: File; was: File }) {
-  const what = isBinary(file, was) ? "A binary file" : "Too large to show here";
-  return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${size(was.size)} before, ${size(file.size)} now.`}</p>;
+/** A changed or removed file whose texts aren't kept on both sides (binary, too large): what is known of the change. */
+function Unshown({ c }: { c: Compared }) {
+  const was = c.before!;
+  const what = isBinary(c.file, was) ? "A binary file" : "Too large to show here";
+  if (c.omitted) return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${size(was.size)}. Kept without its text, so this conversion started without it: not a file it removed.`}</p>;
+  const now = c.change === "removed" ? "none now" : `${size(c.file.size)} now`;
+  return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${size(was.size)} before, ${now}.`}</p>;
 }
 
 function FileBody({ file }: { file: File }) {

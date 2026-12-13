@@ -48,13 +48,15 @@ export interface Compared {
    */
   add?: number;
   del?: number;
+  /** A removed file a convert run never had: the run it converts kept it without its text, so seed.mjs left it out. */
+  omitted?: true;
 }
 
 /** Whether a file is binary: on either side, as git counts it, so it has no lines. */
 export const isBinary = (file: File, was?: File) => file.skipped === "binary" || was?.skipped === "binary";
 
-/** The run's files against its base's, every path of either, by path. */
-export function compare(files: readonly File[], base: readonly File[]): Compared[] {
+/** The run's files against its base's, every path of either, by path. `seeded`: the base is the run a convert run started from. */
+export function compare(files: readonly File[], base: readonly File[], seeded = false): Compared[] {
   const before = new Map(base.map((f) => [f.path, f]));
   const out: Compared[] = files.map((file) => {
     const was = before.get(file.path);
@@ -64,15 +66,17 @@ export function compare(files: readonly File[], base: readonly File[]): Compared
       if (file.text === was.text) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
       return { path: file.path, change: "changed", file, before: was, ...lineCounts(was.text, file.text) };
     }
-    // A file kept without its text (binary, too large) on either side: changed if anything known of it did. With a
-    // binary side it's binary, which has no lines. A text one too large to keep has them, but which changed isn't
-    // known: not every one did.
-    const same = file.size === was.size && file.lines === was.lines && file.text === was.text;
+    // A file kept without its text (binary, too large) on either side: the same when both have one blob id, else
+    // changed if anything known of it did (files sent before blob ids were kept have none). With a binary side it's
+    // binary, which has no lines. A text one too large to keep has them, but which changed isn't known: not every one did.
+    const same = file.oid && was.oid ? file.oid === was.oid : file.size === was.size && file.lines === was.lines && file.text === was.text;
     if (same) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
     if (isBinary(file, was)) return { path: file.path, change: "changed", file, before: was, add: 0, del: 0 };
     return { path: file.path, change: "changed", file, before: was };
   });
-  for (const was of before.values()) out.push({ path: was.path, change: "removed", file: was, before: was, add: 0, del: was.lines });
+  for (const was of before.values()) {
+    out.push({ path: was.path, change: "removed", file: was, before: was, add: 0, del: was.lines, ...(seeded && was.text === undefined && { omitted: true as const }) });
+  }
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
