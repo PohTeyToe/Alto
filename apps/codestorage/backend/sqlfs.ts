@@ -17,12 +17,20 @@
 // object and lists the packs), and asking SQLite each time made every call
 // cost as much as the repository has files.
 
-import { checkNewRef } from "../src/refs";
+import { checkNewRef, GITDIR, StoreFull } from "../src/refs";
 
 /** The slice of a Durable Object's SQLite this needs. */
 export interface Sql {
   exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
 }
+
+/**
+ * The files a repository may hold, loose objects and refs: every one is in memory while it's open (Index), and 600,000
+ * tiny blobs left one unopenable in a 128 MB isolate. Every new file is checked here, whichever route makes it. A
+ * push's pack and its index have PACK_ROOM past it, so a full repository can still take a push that repacks it.
+ */
+export const FILES_MAX = 100_000;
+const PACK_ROOM = 1_000;
 
 /** How a file is cut into rows: part `idx` holds its bytes from idx × PART. */
 export const PART = 1024 * 1024;
@@ -128,7 +136,10 @@ export class SqlFs {
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     const index = this.index;
     if (index.files.has(path)) this.sql.exec(`DELETE FROM git_parts WHERE path = ?`, path);
-    else checkNewRef(path, { isFile: (p) => index.files.has(p), hasFilesUnder: (p) => index.dirs.has(p) });
+    else {
+      this.#room(path);
+      checkNewRef(path, { isFile: (p) => index.files.has(p), hasFilesUnder: (p) => index.dirs.has(p) });
+    }
     let idx = 0;
     // Each part a view of `bytes`, not a copy: SQLite takes its bytes as the statement runs.
     for (let at = 0; at < bytes.byteLength || idx === 0; at += PART, idx++) {
@@ -165,6 +176,7 @@ export class SqlFs {
   /** A file written a part at a time, `size` bytes in `parts` parts, made a file. */
   commitSync(p: string, size: number, parts: number) {
     const path = clean(p);
+    if (!this.index.files.has(path)) this.#room(path);
     this.sql.exec(`INSERT OR REPLACE INTO git_files (path, size, parts) VALUES (?, ?, ?)`, path, size, parts);
     this.sql.exec(`DELETE FROM git_unfinished WHERE path = ?`, path);
     this.index.set(path, size);
@@ -182,9 +194,10 @@ export class SqlFs {
     for (const r of this.sql.exec(`SELECT path FROM git_unfinished WHERE at < ?`, before).toArray()) this.dropPartsSync(r.path as string);
   }
 
-  /** How many files there are: each is held in memory (Index), so a repository's count is bounded (index.ts FILES_MAX). */
-  countSync(): number {
-    return this.index.files.size;
+  /** Throws StoreFull when a new file at `path` would pass FILES_MAX (a pack's, FILES_MAX and PACK_ROOM). */
+  #room(path: string) {
+    const max = FILES_MAX + (path.startsWith(`${GITDIR}/objects/pack/`) ? PACK_ROOM : 0);
+    if (this.index.files.size >= max) throw new StoreFull(FILES_MAX);
   }
 
   /** A file's size, or undefined when there's none. */

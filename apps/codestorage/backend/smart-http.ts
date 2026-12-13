@@ -9,7 +9,7 @@
 // compare-and-swap, all in one SQLite transaction, so a push that raced
 // another is refused for the ref that moved. Git checks fast-forward itself
 // and asks for a non-fast-forward update only with --force.
-import { GITDIR, OID, RefClash, ZERO_OID, type Repo } from "../src/git";
+import { GITDIR, OID, RefClash, StoreFull, ZERO_OID, type Repo } from "../src/git";
 import { validRef } from "../src/refs";
 import { objectsToSend, packOf, TooManyObjects } from "./fetch";
 import { PackIntake } from "./intake";
@@ -447,9 +447,6 @@ function writeRef(fs: SqlFs, ref: string, oid: string | null) {
   else fs.deleteSync(`${GITDIR}/${ref}`);
 }
 
-/** The branches and tags a repository may hold (assistant-ui's mirror has some 11,700): each is a file in memory (sqlfs.ts). */
-export const REFS_MAX = PUSH_REFS_MAX;
-
 /** POST git-receive-pack: the commands, the pack (stored as it came), and the report. */
 export async function receivePack(s: Server, body: PushBody): Promise<Response> {
   let parsed: ReturnType<typeof pushCommands>;
@@ -482,11 +479,6 @@ export async function receivePack(s: Server, body: PushBody): Promise<Response> 
       results.set(c.ref, "deleting the default branch is not allowed; make another branch the default first");
     }
   }
-  // New refs past REFS_MAX are refused; moving or deleting one always goes.
-  const making = commands.filter((c) => !results.has(c.ref) && c.old === ZERO_OID && c.new !== ZERO_OID);
-  if (making.length && (await s.repo.refs()).length + making.length > REFS_MAX) {
-    for (const c of making) results.set(c.ref, `this repository holds ${REFS_MAX} branches and tags at most`);
-  }
   const atomic = caps.includes("atomic");
   try {
     s.transaction(() => {
@@ -507,8 +499,8 @@ export async function receivePack(s: Server, body: PushBody): Promise<Response> 
         try {
           writeRef(s.fs, c.ref, c.new === ZERO_OID ? null : c.new);
         } catch (e) {
-          if (!(e instanceof RefClash)) throw e;
-          results.set(c.ref, "conflicts with a ref above or below it");
+          if (!(e instanceof RefClash) && !(e instanceof StoreFull)) throw e;
+          results.set(c.ref, e instanceof StoreFull ? "the repository is full" : "conflicts with a ref above or below it");
           if (atomic) throw new AtomicRefused();
           continue;
         }

@@ -13,6 +13,14 @@ export function validRef(ref: string): boolean {
   return ref !== "@";
 }
 
+/** A new file past what a repository may hold (backend/sqlfs.ts FILES_MAX): loose objects and refs are files. */
+export class StoreFull extends Error {
+  constructor(max: number) {
+    super(`This repository holds ${max.toLocaleString("en-US")} files at most (loose objects and refs). Push the rest with git, as one pack.`);
+    this.name = "StoreFull";
+  }
+}
+
 export class RefClash extends Error {
   constructor(readonly ref: string) {
     super(`${ref.replace(/^refs\/(heads|tags)\//, "")} can't be made: a branch or tag sits above or below it (as a/b beside a).`);
