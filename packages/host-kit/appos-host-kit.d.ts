@@ -167,7 +167,7 @@ export interface ErrorReport {
 export interface LiveWorkerHost {
   readonly id: string;
   readonly alwaysOn?: boolean;
-  create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
+  create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
@@ -244,7 +244,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   alwaysOn: boolean;
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
-  create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
+  create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   files(): Promise<HostFile[]>;
   /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */

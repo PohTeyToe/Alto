@@ -450,8 +450,10 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return ref && liveWorkerId({ host: this.id, ...ref });
   }
 
-  async create(app: HostedApp, name: string, { home = false }: { home?: boolean } = {}): Promise<{ id: string }> {
-    const res = await this.#withBundle(app, "POST", `/actors/${name}${home ? "?home" : ""}`);
+  async create(app: HostedApp, name: string, { home = false }: { home?: boolean | "if-free" } = {}): Promise<{ id: string }> {
+    let res = await this.#withBundle(app, "POST", `/actors/${name}${home ? "?home" : ""}`);
+    // "if-free" (New): a 200 is the home file there already, not a new one; a plain new file then.
+    if (home === "if-free" && res.status === 200) res = await this.#withBundle(app, "POST", `/actors/${name}`);
     if (!res.ok) throw await errorOf(res);
     const id = this.#whole(((await res.json()) as { id?: unknown }).id);
     if (!id) throw new HostError("bad-actor", "The host sent no usable live file id.");

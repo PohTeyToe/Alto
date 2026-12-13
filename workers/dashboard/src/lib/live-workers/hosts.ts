@@ -89,8 +89,11 @@ export interface LiveWorkerHost {
   readonly id: string;
   /** It says it's always on (`appos_always_on` in its sign-in metadata): a server, not a computer that sleeps. */
   readonly alwaysOn?: boolean;
-  /** `home`: the user's home file of this app there, made the first time (POST /actors/<Class>?home). */
-  create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
+  /**
+   * `home`: the user's home file of this app there, made the first time (POST /actors/<Class>?home). "if-free" (New):
+   * a new file always, the home file only while there is none.
+   */
+  create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(): Promise<HostFile[]>;
@@ -211,8 +214,7 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
  * picked in the shell's New); the app has no say.
  * `home` (the shell only, never an app's own create): the user's home file of
  * this app there, the one that exists or a new one. "if-free" (New): a new file
- * always, the home file only while there is none (the cloud; other hosts make a
- * plain file).
+ * always, the home file only while there is none.
  */
 export async function createLiveWorker(
   app: HostedApp,
@@ -233,7 +235,7 @@ export async function createLiveWorker(
   if (host) {
     let id: string;
     try {
-      ({ id } = await host.create(app, name, { home: home === true }));
+      ({ id } = await host.create(app, name, { home }));
     } catch (e) {
       // A host's refusal ({ code, status }) or no answer at all.
       const { code, status } = e as { code?: unknown; status?: unknown };
