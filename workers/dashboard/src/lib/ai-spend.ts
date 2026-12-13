@@ -11,30 +11,35 @@ interface ModelPrice {
   cacheWrite: number;
 }
 
-const price = (input: number, output: number): ModelPrice => ({
+const price = (input: number, output: number, cacheRead = input / 10): ModelPrice => ({
   input,
   output,
-  // Anthropic's cache rates: reads at a tenth of input, 5-minute writes at 1.25x.
-  cacheRead: input / 10,
+  // Anthropic's cache rates: reads at a tenth of input unless the model's own rate is given (0.025x on Fable and
+  // Mythos 5.1 and 5.2, 0.05x on Opus and Sonnet 5.5), 5-minute writes at 1.25x.
+  cacheRead,
   cacheWrite: input * 1.25,
 });
 
 /**
- * Anthropic's list prices (platform.claude.com pricing, November 2026). A
+ * Anthropic's list prices (platform.claude.com/docs/en/about-claude/pricing, read December 13, 2026). A
  * model id matches the longest key it starts with, so dated or suffixed ids
  * price as their family. Haiku 5.5 prompts over 100K tokens cost 5x; calls
  * here are capped well below that in practice, so it is not modeled.
  */
 export const AI_PRICES: Record<string, ModelPrice> = {
-  "claude-fable-5-2": price(8, 40),
-  "claude-fable-5-1": price(10, 50),
+  "claude-fable-5-2": price(8, 40, 0.2),
+  "claude-fable-5-1": price(10, 50, 0.25),
   "claude-fable-5": price(10, 50),
-  "claude-mythos-5-2": price(8, 40),
-  "claude-mythos-5-1": price(10, 50),
-  "claude-opus-5-5": price(4, 20),
+  "claude-mythos-5-2": price(8, 40, 0.2),
+  "claude-mythos-5-1": price(10, 50, 0.25),
+  "claude-mythos-5": price(10, 50),
+  "claude-opus-5-5": price(4, 20, 0.2),
   "claude-opus-5": price(5, 25),
   "claude-opus-4": price(5, 25),
-  "claude-sonnet-5-5": price(2, 10),
+  // Opus 4 and 4.1 (claude-opus-4-20250514, claude-opus-4-1-…): $15 / $75, not the later 4.x's $5 / $25.
+  "claude-opus-4-1": price(15, 75),
+  "claude-opus-4-2025": price(15, 75),
+  "claude-sonnet-5-5": price(2, 10, 0.1),
   "claude-sonnet-5": price(2, 10),
   "claude-sonnet-4-6": price(3, 15),
   "claude-sonnet-4": price(3, 15),
@@ -99,8 +104,9 @@ const measured = (u: unknown): u is AiUsage =>
  * what the app is told (withCost) are one number. The model that answered is response-metadata's modelId, unless
  * Anthropic's server-side fallback took over (its `anthropic.fallback` part's to.model): a decline mid-answer has
  * already named the model that declined. A finish served by a fallback lists each attempt
- * (providerMetadata.anthropic.iterations), and is priced attempt by attempt, each at its own model: the fallback's,
- * and every declined one that wrote output, which Anthropic bills too though the top-level usage leaves it out.
+ * (providerMetadata.anthropic.iterations), and is priced attempt by attempt, each at its own model: every attempt
+ * that reports usage (the fallback's, and each declined or failed one before it), which Anthropic bills though the
+ * top-level usage leaves the earlier ones out.
  */
 export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutputTokens?: unknown }) {
   const input = tokensIn(JSON.stringify([options.prompt ?? null, options.tools ?? null]).length);
@@ -137,7 +143,7 @@ const anthropicOf = (meta: unknown) =>
 
 /**
  * The attempts a finish part's providerMetadata.anthropic.iterations lists, when a fallback served it (a
- * "fallback_message" among them): the fallback's, and each declined "message" that wrote output. Else undefined.
+ * "fallback_message" among them): each one that reports any tokens. Else undefined.
  */
 function fallbackAttempts(meta: unknown): Attempt[] | undefined {
   const list = anthropicOf(meta)?.iterations;
@@ -146,7 +152,7 @@ function fallbackAttempts(meta: unknown): Attempt[] | undefined {
   for (const raw of list) {
     const i = raw as { type?: unknown; model?: unknown; inputTokens?: unknown; outputTokens?: unknown; cacheReadInputTokens?: unknown; cacheCreationInputTokens?: unknown };
     const type = String(i?.type);
-    if (type !== "fallback_message" && !(type === "message" && n(i.outputTokens) > 0)) continue;
+    if (!(n(i.inputTokens) + n(i.outputTokens) + n(i.cacheReadInputTokens) + n(i.cacheCreationInputTokens) > 0)) continue;
     out.push({
       type,
       ...(typeof i.model === "string" && i.model ? { model: i.model } : {}),
