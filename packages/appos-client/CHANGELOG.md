@@ -1,5 +1,19 @@
 # @assistant-ui/appos
 
+## 0.0.30
+
+- An app's manifest lists the appOS APIs it may use in `appos.apis`: `"ai"`, `"microphone"`, `"files"` and
+  `"install"`. It is a ceiling, not a grant. In a manifest that has the field, a call to an API it doesn't list fails
+  at once with code `"not-declared"`, naming the entry to add, and appOS asks nothing: `appos.LanguageModel` and
+  `aiCall` without `"ai"`, `appos.voice` without `"microphone"`, `appos.files`, `newLiveFile`, `openLiveFile` and
+  `shareFile` without `"files"`, `appos.install` without `"install"`; `appos.permissions.query()` and `request()` of
+  `"ai"` or `"microphone"` reject the same way. `"files"` and `"install"` are declared, with no prompt; `"ai"` and
+  `"microphone"` are still asked the first time a feature needs them. A manifest without `appos.apis` keeps every API,
+  as before. What `appos.network`, `appos.actors`, `appos.server`, `appos.connections`, `appos.storage`,
+  `appos.openWeb`, `appos.mcp` and `appos.permissions` declare stays theirs.
+- `appos()` (Vite) and `withAppOS` (Next.js) fill the built manifest's `appos.apis` with the APIs the app's code
+  calls, keep what it lists, and say what they added. A manifest without the field gets one.
+
 ## 0.0.29
 
 - `appos.liveWorkers.revoke(id, user)` takes the person's role away again, as before 0.0.28, from the app's page or

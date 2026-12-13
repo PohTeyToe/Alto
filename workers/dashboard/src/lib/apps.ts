@@ -4,7 +4,7 @@ import { APPS, db, META, req, store } from "./db";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
-import { manifestDid, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
+import { manifestDid, type Api, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
@@ -57,6 +57,8 @@ export interface InstalledApp {
   home?: true;
   /** The signed manifest's appos.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
+  /** The signed manifest's appos.apis: the appOS APIs it may use. Undefined for a manifest from before it: all of them. */
+  apis?: Api[];
   /** The signed manifest's appos.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
   network?: "public" | string[];
   /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
@@ -572,7 +574,7 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
 export function manifestFields(m: ManifestInfo): Pick<
   InstalledApp,
-  "version" | "build" | "updateUrl" | "channels" | "home" | "multiple" | "extension" | "placement" | "permissions" | "network" | "embeddable" | "connections"
+  "version" | "build" | "updateUrl" | "channels" | "home" | "multiple" | "extension" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "connections"
 > {
   return {
     version: m.version,
@@ -584,6 +586,7 @@ export function manifestFields(m: ManifestInfo): Pick<
     extension: m.extension,
     placement: m.placement,
     permissions: m.permissions,
+    apis: m.apis,
     network: m.network,
     embeddable: m.embeddable,
     connections: m.connections,

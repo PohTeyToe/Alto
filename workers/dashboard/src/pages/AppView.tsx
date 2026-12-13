@@ -424,7 +424,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 
   useEffect(() => {
     if (!app || !slot.current || !grantsRead) return;
-    const allow = frameAllowFor(app.permissions, grants);
+    const allow = frameAllowFor(app.permissions, grants, app.apis);
     const early = takeover ? undefined : takeStoreBoot(slot.current, app, allow);
     const iframe = early?.iframe ?? document.createElement("iframe");
     iframe.className = "app-frame";
@@ -513,7 +513,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 
   // A grant change applies on the next navigation without restarting a running app.
   useEffect(() => {
-    if (app && frame.current && grants) frame.current.allow = frameAllowFor(app.permissions, grants);
+    if (app && frame.current && grants) frame.current.allow = frameAllowFor(app.permissions, grants, app.apis);
   }, [app, grants]);
 
   // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back

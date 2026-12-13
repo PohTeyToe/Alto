@@ -16,6 +16,7 @@ import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin } from "vite";
+import { ApiUses } from "../packages/appos-client/src/apis.ts";
 import { startupAssets } from "../packages/appos-client/src/startup.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 
@@ -48,10 +49,22 @@ export function staticApp(root: string, port: number, { backend, startup = [] }:
     return m as { version: string; appos: { did: string } };
   }
 
+  // manifest.json lists every appOS API the app calls (appos.apis): a build whose code calls one it doesn't list fails.
   function manifest(): Plugin {
     const text = () => `${JSON.stringify(readManifest(), null, 2)}\n`;
+    let uses = new ApiUses(root);
     return {
       name: `${name}-manifest`,
+      buildStart() {
+        uses = new ApiUses(root);
+      },
+      transform: {
+        order: "pre",
+        handler(code, id) {
+          uses.scan(code, id);
+          return undefined;
+        },
+      },
       configureServer(server) {
         server.middlewares.use("/manifest.webmanifest", (_req, res) => {
           res.setHeader("content-type", "application/manifest+json");
@@ -59,6 +72,8 @@ export function staticApp(root: string, port: number, { backend, startup = [] }:
         });
       },
       generateBundle() {
+        const missing = uses.missing((readManifest() as { appos: { apis?: string[] } }).appos.apis ?? []);
+        if (missing.length) this.error(`${name}/manifest.json: add ${missing.map((a) => `"${a}"`).join(", ")} to appos.apis (${uses.why(missing)}).`);
         this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: text() });
       },
     };
