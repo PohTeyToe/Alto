@@ -60,6 +60,18 @@ const terminals = new Map();
 /** @type {Electron.BrowserWindow | null} */
 let mainWindow = null;
 const ours = (wc) => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.id === wc.id;
+/** True when the window's page (its main frame) is the shell's. */
+const shellShown = (wc) => {
+  try {
+    return new URL(wc.getURL()).origin === SHELL_ORIGIN;
+  } catch {
+    return false;
+  }
+};
+
+/** When the person last pressed a key or a mouse button in the main window: a link out opens only just after one. */
+let lastInputAt = 0;
+const INPUT_WINDOW_MS = 5_000;
 
 function trusted(event) {
   const frame = event.senderFrame;
@@ -613,9 +625,13 @@ function createWindow() {
   });
   mainWindow = win;
 
-  // New windows and links out: the default browser.
+  // New windows and links out: the default browser, only just after the person's own click or key (an app's page
+  // opening one by itself, no click, gets nothing: Electron has no pop-up blocker).
+  win.webContents.on("input-event", (_e, i) => {
+    if (i.type === "mouseDown" || i.type === "keyDown" || i.type === "rawKeyDown" || i.type === "gestureTap") lastInputAt = Date.now();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    if (/^https?:/.test(url) && Date.now() - lastInputAt < INPUT_WINDOW_MS) void shell.openExternal(url);
     return { action: "deny" };
   });
   win.webContents.on("will-attach-webview", (e) => e.preventDefault());
@@ -727,9 +743,10 @@ app.whenReady().then(() => {
     // The microphone, never the camera: the shell's voice capability, or an
     // app frame the shell delegated it to (allow="microphone", only after
     // the user granted it in appOS's own prompt; workers/dashboard/src/lib/permissions.ts).
+    // Only while the window shows the shell: a page it was sent to (a link, a redirect) is someone else's.
     if (permission === "media") {
       const types = details.mediaTypes ?? [];
-      return cb(ours(wc) && types.length > 0 && types.every((t) => t === "audio"));
+      return cb(ours(wc) && shellShown(wc) && types.length > 0 && types.every((t) => t === "audio"));
     }
     cb(["notifications", "fullscreen"].includes(permission));
   });
