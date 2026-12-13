@@ -210,8 +210,20 @@ function Host({ worker }: { worker: LiveWorker }) {
   const [line, setLine] = useState<string | null>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
-    hostOf(worker).then(setHost, (e) => setProblem(errorText(e)));
-    void setupLine(worker).then(setLine);
+    // Only the latest read answers: an older one landing late changes nothing. One that works clears the last failure.
+    let latest = true;
+    hostOf(worker).then(
+      (h) => {
+        if (!latest) return;
+        setHost(h);
+        setProblem(undefined);
+      },
+      (e) => latest && setProblem(errorText(e)),
+    );
+    void setupLine(worker).then((l) => latest && setLine(l));
+    return () => {
+      latest = false;
+    };
   }, [worker, owner, repo]);
   return (
     <div className="flex h-dvh flex-col text-body">
@@ -237,7 +249,8 @@ function Host({ worker }: { worker: LiveWorker }) {
           </>
         )}
       </header>
-      {problem ? (
+      {/* A failed refresh over a host already read keeps showing it. */}
+      {problem && !host ? (
         <p className="mx-auto max-w-3xl px-gutter py-6 text-destructive">{problem}</p>
       ) : !host ? null : owner && repo && trace ? (
         <main className="min-h-0 flex-1 overflow-auto">
