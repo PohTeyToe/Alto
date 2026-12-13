@@ -29,6 +29,8 @@ import { type Github, mayAccess, NoGithub, refusal } from "./access";
 
 /** Who the platform says is calling: an appOS user with a role in this file. */
 type Caller = { user: string };
+/** How long GitHub's answer on a person's access to a repository is kept: a lost write access stops working within it. */
+const MAY_MS = 60_000;
 
 interface Env {
   appos: {
@@ -158,7 +160,7 @@ export class Host extends DurableObject<Env> {
     if (seg[0] === "repos" && seg.length >= 4) {
       const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
       if (!scope) return error(400, "owner and repository must be GitHub names");
-      if (!(await this.#may(scope))) return error(403, refusal(scope));
+      if (!(await this.#may(scope, caller))) return error(403, refusal(scope));
       if (seg[3] === "traces" && seg[5] === "sessions" && seg.length === 7 && method === "PUT") return this.#upload(request, scope, seg[4]!, seg[6]!, caller);
       if (seg[3] === "traces" && seg.length === 5 && method === "DELETE") return this.#retract(scope, seg[4]!, caller);
       if (seg[3] === "commits" && seg[5] === "traces" && seg.length === 7 && method === "PUT") return this.#link(scope, seg[4]!, seg[6]!, caller);
@@ -171,13 +173,13 @@ export class Host extends DurableObject<Env> {
       const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
       const id = seg[3]!.replace(/\.json$/, "").toLowerCase();
       if (!scope) return error(400, "owner and repository must be GitHub names");
-      if (!(await this.#may(scope))) return error(403, refusal(scope));
+      if (!(await this.#may(scope, caller))) return error(403, refusal(scope));
       if (seg[0] === "t") return this.#tracePage(scope, id);
       if (!SHA.test(id)) return error(400, "a commit is its 40-hex sha");
       return json({ version: 1, owner: scope.owner, repo: scope.repo, sha: id, traces: await this.#commitTraces(scope, id) } satisfies CommitTraces);
     }
     // The page's own reads.
-    if (seg[0] === "api" && method === "GET") return this.#api(seg.slice(1));
+    if (seg[0] === "api" && method === "GET") return this.#api(seg.slice(1), caller);
     return undefined;
   }
 
@@ -187,9 +189,21 @@ export class Host extends DurableObject<Env> {
     return { id: user, login: user, name: me?.name ?? "Someone" };
   }
 
+  /** GitHub's answers, per person and repository, for MAY_MS: a page load asks once per repository, not per request. */
+  #answers = new Map<string, { at: number; may: Promise<boolean> }>();
+
   /** Whether the caller may read and upload the repository's traces (backend/access.ts). */
-  #may(scope: RepoScope): Promise<boolean> {
-    return mayAccess(this.env.appos.github, scope);
+  #may(scope: RepoScope, caller: Caller): Promise<boolean> {
+    const key = `${caller.user} ${scope.owner}/${scope.repo}`;
+    const now = Date.now();
+    const kept = this.#answers.get(key);
+    if (kept && now - kept.at < MAY_MS) return kept.may;
+    for (const [k, a] of this.#answers) if (now - a.at >= MAY_MS) this.#answers.delete(k);
+    const may = mayAccess(this.env.appos.github, scope);
+    this.#answers.set(key, { at: now, may });
+    // A refusal to ask (no GitHub, a sign-in to redo) isn't kept: the next request asks again.
+    may.catch(() => this.#answers.get(key)?.may === may && this.#answers.delete(key));
+    return may;
   }
 
   async #upload(request: Request, scope: RepoScope, traceId: string, name: string, caller: Caller): Promise<Response> {
@@ -243,18 +257,18 @@ export class Host extends DurableObject<Env> {
     return docs.filter((d): d is TraceDocument => !!d && d.sessions.length > 0);
   }
 
-  async #api(seg: string[]): Promise<Response | undefined> {
+  async #api(seg: string[], caller: Caller): Promise<Response | undefined> {
     if (seg.length === 1 && seg[0] === "host") {
       const repos = this.#sql<{ owner: string; repo: string; traces: number; latest: string }>(
         `SELECT owner, repo, COUNT(DISTINCT trace) AS traces, MAX(committed) AS latest FROM sessions WHERE retracted = 0 GROUP BY owner, repo ORDER BY latest DESC`,
       );
-      const may = await Promise.all(repos.map((r) => this.#may(r)));
+      const may = await Promise.all(repos.map((r) => this.#may(r, caller)));
       const people = (await this.env.appos.profiles().catch(() => [])).map(({ id, name, image }) => ({ id, name, image }));
       return json({ repos: repos.filter((_, i) => may[i]) satisfies RepoSummary[], people });
     }
     const scope = seg.length >= 3 && seg[0] === "repos" ? repoScope({ owner: seg[1]!, repo: seg[2]! }) : undefined;
     if (!scope) return undefined;
-    if (!(await this.#may(scope))) return error(403, refusal(scope));
+    if (!(await this.#may(scope, caller))) return error(403, refusal(scope));
     if (seg.length === 4 && seg[3] === "traces") return json(this.#traceList(scope));
     if (seg.length === 5 && seg[3] === "traces" && isTraceId(seg[4]!)) {
       const names = this.#sql<{ name: string }>(`SELECT name FROM sessions WHERE owner = ? AND repo = ? AND trace = ? ORDER BY name`, scope.owner, scope.repo, seg[4]).map((r) => r.name);
