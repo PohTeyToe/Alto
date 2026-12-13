@@ -296,7 +296,7 @@ export class MintStore extends DurableObject<MintEnv> {
     if (file === "updates.json") {
       const current = this.#promotions(row.slug)[0];
       const d = current && this.#deployment(current.deployment);
-      return { versions: d ? [{ version: d.version, build: d.build, src: bundleUrl(urls.did, d.hash) }] : [] };
+      return { versions: d ? [{ version: d.version, build: d.build, src: bundleUrl(urls.did, d.hash), hash: d.hash }] : [] };
     }
     return null;
   }
