@@ -1,6 +1,6 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { reportOpenRefusal } from "../lib/error-filing";
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
@@ -44,9 +44,8 @@ import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
+import { StartPane } from "../start/StartPane";
 import { StorePane } from "../store/StorePane";
-
-const StartPane = lazy(() => import("../start/StartPane").then((m) => ({ default: m.StartPane })));
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -284,9 +283,7 @@ export function TabPane(props: PaneProps) {
         </div>
       )}
     >
-      <Suspense fallback={null}>
-        <Pane {...props} />
-      </Suspense>
+      <Pane {...props} />
     </ErrorBoundary>
   );
 }

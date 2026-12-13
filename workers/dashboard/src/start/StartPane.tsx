@@ -13,7 +13,7 @@ import { markOpenStart } from "../lib/sandbox";
 import { appManifest } from "../lib/hosted";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
-import { activeAppId } from "../pages/AppView";
+import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
 
@@ -109,7 +109,7 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
     markOpenStart();
     renameScreen(id, file);
     replaceTab(id, file);
-    if (activeAppId(window.location.pathname) === id) navigate(`/apps/${file}`, { replace: true });
+    if (tabAt(window.location.pathname)?.id === id) navigate(`/apps/${file}`, { replace: true });
   };
 
   const run = (open: () => Promise<string | null>) => {
