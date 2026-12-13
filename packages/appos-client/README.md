@@ -69,8 +69,11 @@ An app with a server names it, as `withAppOS` finds a Next app's route handlers:
 `routes` are the paths it answers, Next-style. `vite build` bundles it into
 `_appos/server.js`, declares it as the manifest's `appos.server`, and puts a
 small script first in the page. In appOS the app's requests to those paths
-go to its server in the appOS cloud, or, where there is none (signed out, or
-embedded in a site), to the same module run in the app's page. Like every
+go to its server in the appOS cloud, and only there: signed out they answer
+401 `{ "error": "sign-in-required" }` (appOS shows "Sign in to use this app"),
+and with the cloud unreachable 503 `{ "error": "cloud-unavailable" }`. Only
+with no appOS shell (the page in a tab of its own, or embedded in a site with
+appos-host) does the same module run in the app's page. Like every
 file of a bundle, the server's code is public: secrets go in `appos secrets`.
 
 A Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:

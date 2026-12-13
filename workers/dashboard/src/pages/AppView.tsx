@@ -637,9 +637,11 @@ function AccessBar({
   const [text, action, act] =
     problem === "signed-out"
       ? ["You're signed out of appOS.", "Sign in", onSignIn]
+      : problem === "sign-in-required"
+        ? ["Sign in to use this app.", "Sign in", onSignIn]
       : problem === "not-member"
-        ? [`You're signed in as ${who}, who isn't on ${file}.`, "Switch account", onSwitch]
-        : ["appOS can't reach your account right now. It keeps trying.", "Try again", onRetry];
+          ? [`You're signed in as ${who}, who isn't on ${file}.`, "Switch account", onSwitch]
+          : ["appOS can't reach your account right now. It keeps trying.", "Try again", onRetry];
   return (
     <div className="app-access" role="status" data-access={problem}>
       <span>{text}</span>

@@ -2,12 +2,13 @@
 // adapter puts first in every page's <head>. appOS serves the bundle's files
 // (GET only), so this answers what a Next server would:
 // - The sandbox's service worker hands this page every request to a route
-//   handler (the manifest's appos.server.routes). They go to the app's server
-//   Worker in the appOS cloud through the backend handle; with no cloud
-//   (signed out, or embedded by another site) the page runs the same module
-//   itself (/_appos/server.js, `export default { fetch }`). A cloud that is
-//   down is not "no cloud": the request answers 503 cloud-unavailable, and
-//   the page never runs the server instead.
+//   handler (the manifest's appos.server.routes). Inside appOS they go to the
+//   app's server Worker in the appOS cloud through the backend handle, and
+//   only there: signed out they answer 401 sign-in-required (the shell shows
+//   "Sign in to use this app"), and with the cloud down or absent 503
+//   cloud-unavailable. Only with no appOS shell (a tab of its own, or a
+//   site's embed through appos-host) does the page run the same module itself
+//   (/_appos/server.js, `export default { fetch }`).
 // - Requests to the Vercel AI Gateway with appOS's key, from that module
 //   running here, reach this page the same way and go to the shell's AI.
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
@@ -26,45 +27,46 @@ interface Relayed {
 }
 
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
-/** Platform answers that mean "no cloud here"; anything else is the app's own answer. */
-const NO_CLOUD = new Set(["signed-out", "sign-in-not-configured", "no-cloud", "no-shell"]);
-/** Platform answers that mean the cloud is there but can't be reached now: never a reason to run the server here. */
-const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable"]);
+/** Platform answers that mean the cloud can't serve this app now, or here at all. */
+const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable", "no-cloud", "sign-in-not-configured"]);
 const cloudUnavailable = () =>
-  Response.json({ error: "cloud-unavailable", message: "The appOS cloud can't be reached right now. Try again soon." }, { status: 503 });
+  Response.json({ error: "cloud-unavailable", message: "The appOS cloud can't run this app's server right now." }, { status: 503 });
+const signInRequired = () => Response.json({ error: "sign-in-required", message: "Sign in to appOS to use this app." }, { status: 401 });
 
 const SERVER_URL = "/_appos/server.js";
 let server: Promise<Server> | undefined;
 const local = () => (server ??= import(SERVER_URL).then((m: { default: Server }) => m.default));
-/** Set once this page has no cloud at all (outside appOS, or an embed); signed out is checked again each time. */
-let noCloud = false;
 
-/** A route handler request: the app's server Worker in the cloud, else the module in this page. */
+/**
+ * Whether appOS's shell runs this page. None in a tab of its own, or in a site's embed: appos-host says `site` in
+ * its hello (0.0.41 and earlier answer hello "unavailable", which onSite reads as a site). appOS's shell always
+ * answers hello, as itself (one that doesn't answer counts as the shell: its requests then fail as the cloud's).
+ */
+let shell: Promise<boolean> | undefined;
+const inShell = () =>
+  (shell ??= window.parent === window ? Promise.resolve(false) : client().then(async ({ appos }) => !(await appos.onSite())));
+
+/** A route handler request: the app's server Worker in the cloud inside appOS, else the module in this page. */
 async function serverFetch(request: Request, signal: AbortSignal): Promise<Response> {
-  if (!noCloud) {
-    const url = new URL(request.url);
-    const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().arrayBuffer();
-    const { CloudError, backend } = await client();
-    try {
-      const res = await backend.fetch(`/server${url.pathname}${url.search}`, { method: request.method, headers: request.headers, body, signal });
-      const type = res.headers.get("content-type") ?? "";
-      if (res.status < 400 || !type.includes("json")) return res;
-      const code = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
-      if (typeof code === "string" && CLOUD_DOWN.has(code)) return cloudUnavailable();
-      if (typeof code !== "string" || !NO_CLOUD.has(code)) return res;
-    } catch (e) {
-      if (signal.aborted) throw e;
-      if (!(e instanceof CloudError)) throw e;
-      // No shell, a shell with no backend for this app (no-cloud), or a site's embed (it refuses appos:backend
-      // "unavailable", and says it is a site in hello) means no cloud here for good.
-      const embed = e.code === "unavailable" && (await client()).appos.onSite().catch(() => false);
-      if (e.code === "no-shell" || e.code === "no-cloud" || (await embed)) noCloud = true;
-      else if (CLOUD_DOWN.has(e.code)) return cloudUnavailable();
-      // Any other failure (a body too big) is this request's error.
-      else throw e;
-    }
+  const { CloudError, backend } = await client();
+  if (!(await inShell())) return (await local()).fetch(request);
+  const url = new URL(request.url);
+  const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.clone().arrayBuffer();
+  try {
+    const res = await backend.fetch(`/server${url.pathname}${url.search}`, { method: request.method, headers: request.headers, body, signal });
+    const type = res.headers.get("content-type") ?? "";
+    if (res.status < 400 || !type.includes("json")) return res;
+    const code = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
+    if (code === "signed-out") return signInRequired();
+    if (typeof code === "string" && CLOUD_DOWN.has(code)) return cloudUnavailable();
+    return res;
+  } catch (e) {
+    if (signal.aborted || !(e instanceof CloudError)) throw e;
+    if (e.code === "signed-out") return signInRequired();
+    if (CLOUD_DOWN.has(e.code)) return cloudUnavailable();
+    // Any other failure (a body too big) is this request's error.
+    throw e;
   }
-  return (await local()).fetch(request);
 }
 
 function gatewayError(status: number, type: string, message: string): Response {

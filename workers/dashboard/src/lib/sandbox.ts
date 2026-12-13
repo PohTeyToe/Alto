@@ -428,7 +428,8 @@ interface LaunchHandlers {
   onAccess?: (problem: AccessProblem | null) => void;
 }
 
-export type AccessProblem = "signed-out" | "unreachable" | "not-member";
+/** sign-in-required: signed out, and the app's server (its route handlers) answered so: it runs only signed in. */
+export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "not-member";
 
 interface LaunchOptions {
   /**
@@ -932,9 +933,11 @@ export function launch(
               // And the shell says what's wrong over the frame (AppView): signed out, the wrong account, no answer.
               // Only about the file's own LiveWorkers (an app that only lists files signed out says nothing); any
               // answer clears signed out and unreachable, and only one from the file's clears not a member.
-              const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
+              // A call to the app's server counts as the file's own: signed out, the app can't work at all.
+              const own =
+                access.server === true || (!!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker));
               if (access.state !== "ok") {
-                if (own) found(access.state);
+                if (own) found(access.server && access.state === "signed-out" ? "sign-in-required" : access.state);
               } else if (problem !== "not-member" || own) found(null);
             },
           ),

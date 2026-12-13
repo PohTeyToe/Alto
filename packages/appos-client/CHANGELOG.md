@@ -1,5 +1,12 @@
 # @assistant-ui/appos
 
+## 0.0.27
+
+- An app's server (its route handlers, `appos.server`) runs only in the appOS cloud inside appOS. Signed out, its
+  routes answer 401 `{ "error": "sign-in-required" }` and appOS shows "Sign in to use this app" in the app's pane;
+  with the cloud unreachable (or none in that appOS) they answer 503 `{ "error": "cloud-unavailable" }`. The page
+  loads `/_appos/server.js` only with no appOS shell: in a tab of its own, or embedded in a site with appos-host.
+
 ## 0.0.26
 
 - A Next.js app's route handlers no longer run in the page when the appOS cloud can't be reached: the request answers
