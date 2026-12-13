@@ -8,7 +8,8 @@
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
 import { parseGithub, type GithubScope } from "../dashboard/src/lib/swbn/manifest";
-import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, clientSession, type ClientSpec, type OAuthApp, type Provider, type RefusalCode, type Tokens } from "./connections";
+import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, Refusal, needsRefresh, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
+import { randomId } from "./b64";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_WEB = "https://github.com";
@@ -290,8 +291,74 @@ function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unk
   return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET };
 }
 
-/** How appOS signs people in to its GitHub App. */
-const CLIENT: ClientSpec = { label: "GitHub", hosts: HOSTS, api: GITHUB_API, refusals: REFUSAL_MESSAGES, app: githubApp, authorizeUrl, exchangeCode, refreshTokens, revoke: revokeGrant, whoIs };
+/**
+ * A person's sign-in at GitHub, through appOS's own GitHub App: the tokens in the "token" row, renewed
+ * near their end, one renewal at a time, and joined to a request in withCredential alone.
+ */
+function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession | undefined {
+  const app = githubApp(env);
+  if (!app) return undefined;
+  const refuse = (code: RefusalCode) => refusal(code);
+  const pending = async () => {
+    const now = Date.now();
+    const all = JSON.parse((await store.get("states")) ?? "{}") as Record<string, { at: number; redirectUri: string }>;
+    return Object.fromEntries(Object.entries(all).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
+  };
+  let refreshing: Promise<Tokens> | undefined;
+  /** A token to call with now, refreshed first when it is near its end. */
+  const access = async () => {
+    const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
+    if (!t) throw refuse("not-connected");
+    if (!needsRefresh(t)) return t.access;
+    if (!t.refresh || (t.refreshExpiresAt !== undefined && t.refreshExpiresAt < Date.now())) throw refuse("reconnect");
+    refreshing ??= refreshTokens(app, t.refresh)
+      .then(async (next) => {
+        await store.put("token", JSON.stringify(next));
+        return next;
+      })
+      .finally(() => (refreshing = undefined));
+    return (await refreshing).access;
+  };
+  return {
+    async start(redirectUri) {
+      const state = randomId(24);
+      await store.put("states", JSON.stringify({ ...(await pending()), [state]: { at: Date.now(), redirectUri } }));
+      return authorizeUrl(app, redirectUri, state);
+    },
+    async finish(query) {
+      const states = await pending();
+      const s = states[query.get("state") ?? ""];
+      delete states[query.get("state") ?? ""];
+      await store.put("states", JSON.stringify(states));
+      if (!s) throw new Refusal("bad-request", `That GitHub sign-in expired or isn't this account's. Connect again.`);
+      const tokens = await exchangeCode(app, query.get("code") ?? "", s.redirectUri);
+      const who = await whoIs(app, tokens.access);
+      // A sign-in as someone else replaces the last one; its authorization stays at the provider until they revoke it there.
+      await store.put("token", JSON.stringify(tokens));
+      return { login: who.login, id: who.id, ...(who.avatar ? { avatar: who.avatar } : {}) };
+    },
+    async send(req) {
+      const headers = withCredential(req.url, HOSTS, req.headers, await access());
+      let res: Response;
+      try {
+        // The request's own path, at GitHub's API.
+        res = await fetch(`${GITHUB_API}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
+      } catch {
+        throw refuse("unavailable");
+      }
+      // GitHub's 401 means the sign-in is gone: the user connects again.
+      if (res.status === 401) {
+        await res.body?.cancel().catch(() => {});
+        throw refuse("reconnect");
+      }
+      return res;
+    },
+    async end() {
+      const t = JSON.parse((await store.get("token").catch(() => undefined)) ?? "null") as Tokens | null;
+      return t ? revokeGrant(app, t.access) : false;
+    },
+  };
+}
 
 /** GitHub's row of the provider table (workers/cloud/providers.ts). */
 export const github: Provider = {
@@ -307,7 +374,7 @@ export const github: Provider = {
     return { method: c.method, url: new URL(`${GITHUB_API}${c.path}`), headers: outgoingHeaders(c.headers), body: c.body };
   },
   answerHeader: (name) => ANSWER_HEADERS.includes(name),
-  session: (store, env) => clientSession(CLIENT, store, env),
+  session: (store, env) => githubSession(store, env),
   extras(env) {
     const slug = env.GITHUB_APP_SLUG;
     const extras: Record<string, string> = {};

@@ -1,9 +1,8 @@
-import { randomId } from "./b64";
 // Connections (https://appos-examples.assistant-ui.workers.dev/#/connections): a person's accounts at other services, held by appOS
 // and used by apps that never see a credential. There are two kinds:
 //
 // - a provider's (workers/cloud/providers.ts): connected once in Settings, with scopes an app declares and the person allows.
-//   GitHub (workers/cloud/github.ts) is one OAuth client registered appOS-wide (clientSession); an Atmosphere account
+//   GitHub (workers/cloud/github.ts) is one OAuth client registered appOS-wide (githubSession); an Atmosphere account
 //   (workers/cloud/atproto.ts) is on a server of the person's own. The account sees one shape for both: ProviderSession.
 // - a custom one: a server the person chose (an MCP server, an API), with a key they typed into appOS's own dialog or
 //   a sign-in appOS ran there itself (MCP's OAuth: a public PKCE client, so there is no secret to register).
@@ -243,7 +242,7 @@ export interface OAuthApp {
 }
 
 /** What the provider's Worker secrets are read from. */
-type ProviderEnv = Record<string, unknown>;
+export type ProviderEnv = Record<string, unknown>;
 
 /** Who a sign-in is, as the account keeps it for Settings and for each call's check. */
 export interface Who {
@@ -309,96 +308,6 @@ export interface Provider {
   session(store: SessionStore, env: ProviderEnv, f: typeof fetch): ProviderSession | undefined;
   /** More for Settings: a link the person may need (GitHub: where to install the App). */
   extras?(env: ProviderEnv): Record<string, string>;
-}
-
-/** A service where appOS has its own registered OAuth client and keeps bearer tokens: what clientSession signs in with. */
-export interface ClientSpec {
-  label: string;
-  /** Where its token may go: the hosts of its API. Nothing else ever gets it (withCredential). */
-  hosts: readonly string[];
-  /** Its API's origin, where a request's path goes. */
-  api: string;
-  refusals: Record<RefusalCode, string>;
-  /** appOS's OAuth client there, or undefined while this cloud has none. */
-  app(env: ProviderEnv): OAuthApp | undefined;
-  authorizeUrl(app: OAuthApp, redirectUri: string, state: string): string;
-  exchangeCode(app: OAuthApp, code: string, redirectUri: string): Promise<Tokens>;
-  refreshTokens(app: OAuthApp, refresh: string): Promise<Tokens>;
-  /** Ends the person's authorization of appOS's client there. Best effort. */
-  revoke(app: OAuthApp, access: string): Promise<boolean>;
-  /** Who the token signs in as. */
-  whoIs(app: OAuthApp, access: string): Promise<Who>;
-}
-
-
-/**
- * A person's sign-in at a service appOS has its own OAuth client at (GitHub): the tokens in the "token" row, renewed
- * near their end, one renewal at a time, and joined to a request in withCredential alone.
- */
-export function clientSession(c: ClientSpec, store: SessionStore, env: ProviderEnv): ProviderSession | undefined {
-  const app = c.app(env);
-  if (!app) return undefined;
-  const refuse = (code: RefusalCode) => new Refusal(code, c.refusals[code]);
-  const pending = async () => {
-    const now = Date.now();
-    const all = JSON.parse((await store.get("states")) ?? "{}") as Record<string, { at: number; redirectUri: string }>;
-    return Object.fromEntries(Object.entries(all).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
-  };
-  let refreshing: Promise<Tokens> | undefined;
-  /** A token to call with now, refreshed first when it is near its end. */
-  const access = async () => {
-    const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
-    if (!t) throw refuse("not-connected");
-    if (!needsRefresh(t)) return t.access;
-    if (!t.refresh || (t.refreshExpiresAt !== undefined && t.refreshExpiresAt < Date.now())) throw refuse("reconnect");
-    refreshing ??= c
-      .refreshTokens(app, t.refresh)
-      .then(async (next) => {
-        await store.put("token", JSON.stringify(next));
-        return next;
-      })
-      .finally(() => (refreshing = undefined));
-    return (await refreshing).access;
-  };
-  return {
-    async start(redirectUri) {
-      const state = randomId(24);
-      await store.put("states", JSON.stringify({ ...(await pending()), [state]: { at: Date.now(), redirectUri } }));
-      return c.authorizeUrl(app, redirectUri, state);
-    },
-    async finish(query) {
-      const states = await pending();
-      const s = states[query.get("state") ?? ""];
-      delete states[query.get("state") ?? ""];
-      await store.put("states", JSON.stringify(states));
-      if (!s) throw new Refusal("bad-request", `That ${c.label} sign-in expired or isn't this account's. Connect again.`);
-      const tokens = await c.exchangeCode(app, query.get("code") ?? "", s.redirectUri);
-      const who = await c.whoIs(app, tokens.access);
-      // A sign-in as someone else replaces the last one; its authorization stays at the provider until they revoke it there.
-      await store.put("token", JSON.stringify(tokens));
-      return { login: who.login, id: who.id, ...(who.avatar ? { avatar: who.avatar } : {}) };
-    },
-    async send(req) {
-      const headers = withCredential(req.url, c.hosts, req.headers, await access());
-      let res: Response;
-      try {
-        // The request's own path, at the provider's API.
-        res = await fetch(`${c.api}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
-      } catch {
-        throw refuse("unavailable");
-      }
-      // The provider's 401 means the sign-in is gone: the user connects again.
-      if (res.status === 401) {
-        await res.body?.cancel().catch(() => {});
-        throw refuse("reconnect");
-      }
-      return res;
-    },
-    async end() {
-      const t = JSON.parse((await store.get("token").catch(() => undefined)) ?? "null") as Tokens | null;
-      return t ? c.revoke(app, t.access) : false;
-    },
-  };
 }
 
 /** The scopes a call runs with: what the app declares and the person allowed it, both. */
