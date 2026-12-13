@@ -3,4 +3,4 @@
 // aui-build builds), signed into its feed by scripts/app-publish.mjs.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, "baseline", 10064, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10064, { backend: "backend" });

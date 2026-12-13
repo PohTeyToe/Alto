@@ -3,4 +3,4 @@
 // aui-build builds) that shares a cloud file, signed into its feed by scripts/app-publish.mjs (`pnpm app publish frame`).
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, "frame", 10072, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10072, { backend: "backend" });

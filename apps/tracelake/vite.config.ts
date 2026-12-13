@@ -3,4 +3,4 @@
 // aui-build builds), signed into its feed by scripts/app-publish.mjs. The tracelake CLI (cli/) imports into it.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, "tracelake", 10059, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10059, { backend: "backend" });

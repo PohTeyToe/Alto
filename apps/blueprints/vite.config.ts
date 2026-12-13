@@ -4,4 +4,4 @@
 // (scripts/app-publish.mjs).
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, "blueprints", 10071, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10071, { backend: "backend" });

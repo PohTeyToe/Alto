@@ -1,9 +1,7 @@
-// The Vite config the store apps share (apps/blueprints, apps/codestorage, apps/files,
-// apps/harvest, apps/lightbox, apps/markdown): a static bundle whose manifest.webmanifest
-// is the app's manifest.json with the version, build, feed and DID that
-// scripts/app-publish.mjs (or a test) sets in APPOS_<APP>_VERSION, _BUILD,
-// _UPDATE and _DID (and _OUT, another folder than dist/ for a test's own
-// build). `backend`: the app's LiveWorker, built after the UI into
+// The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
+// manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
+// APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
+// the app's folder name. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an appOS
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out).
 // Every app builds with React and Tailwind v4, so one that imports appos-ui (its
@@ -17,7 +15,7 @@
 // bundled; the declarations aui-build writes beside it never reach the app.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin } from "vite";
@@ -84,15 +82,15 @@ export function backendReactShim(): Plugin {
   };
 }
 
-export function staticApp(root: string, name: string, port: number, { backend }: { backend?: string } = {}) {
+export function staticApp(root: string, port: number, { backend }: { backend?: string } = {}) {
+  const name = basename(root);
   const env = (key: string) => process.env[`APPOS_${name.toUpperCase()}_${key}`];
-  const outDir = env("OUT") || resolve(root, "dist");
+  const outDir = resolve(root, "dist");
 
   function readManifest() {
     const m = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));
     m.version = env("VERSION") || "0";
     if (env("BUILD")) m.appos.build = Number(env("BUILD"));
-    if (env("UPDATE")) m.appos.update = env("UPDATE");
     if (env("DID")) m.appos.did = env("DID");
     return m as { version: string; appos: { did: string } };
   }

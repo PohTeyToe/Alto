@@ -5,8 +5,7 @@ import { startupAssets } from "../../packages/appos-client/src/startup.ts";
 import { reactRuntime } from "../../scripts/react-runtime.ts";
 
 const root = import.meta.dirname;
-// APPOS_DRAW_OUT: another folder than dist/, for a test's own build.
-const outDir = process.env.APPOS_DRAW_OUT || resolve(root, "dist");
+const outDir = resolve(root, "dist");
 
 /**
  * Builds the backend (backend/index.ts) into dist/backend.js after the UI:

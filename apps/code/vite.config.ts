@@ -14,7 +14,7 @@ import { staticApp } from "../static-app.vite.ts";
 import { type BuiltinAssets, collectBuiltins, type LocalBuiltin, workbenchBuiltins } from "./builtins.ts";
 import { EXTENSION_HOST_PAGE, extensionHostPage } from "./workbench/extension-host-page.ts";
 
-const config = staticApp(import.meta.dirname, "code", 10063);
+const config = staticApp(import.meta.dirname, 10063);
 const dist = config.build?.outDir ?? resolve(import.meta.dirname, "dist");
 const builtins = collectBuiltins(resolve(import.meta.dirname, "extensions"));
 

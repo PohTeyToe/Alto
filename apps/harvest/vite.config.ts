@@ -4,4 +4,4 @@
 // signed and published with `pnpm app publish harvest` (scripts/app-publish.mjs).
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, "harvest", 10070, { backend: "backend" });
+export default staticApp(import.meta.dirname, 10070, { backend: "backend" });
