@@ -11,6 +11,8 @@ import { CONNECTOR } from "../connector";
 
 const INSTALL_CONNECTOR = "https://appos.assistant-ui.workers.dev/?install=/apps/gcal/gcal.swbn";
 const DAYS = 14;
+/** The most events one read lists (the connector's most): more in the next DAYS days, and the list says it stops short. */
+const MAX_EVENTS = 250;
 
 type Problem = { error: string; message: string };
 
@@ -20,13 +22,15 @@ const startOfToday = () => {
   d.setHours(0, 0, 0, 0);
   return d;
 };
+/** Local midnight `days` days after `d`'s: by calendar date, so a day of 23 or 25 hours (a clock change) counts as one. */
+const daysAfter = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 
 /** The day an event starts on, here: an all-day event's date as written, a timed one's in local time. */
 const eventDay = (e: CalendarEvent) => (e.allDay ? e.start.slice(0, 10) : dayKey(new Date(e.start)));
 
 function dayTitle(key: string): string {
   const today = startOfToday();
-  const tomorrow = new Date(today.getTime() + 86_400_000);
+  const tomorrow = daysAfter(today, 1);
   if (key === dayKey(today)) return "Today";
   if (key === dayKey(tomorrow)) return "Tomorrow";
   const [y, m, d] = key.split("-").map(Number) as [number, number, number];
@@ -60,18 +64,23 @@ function ConnectHere() {
   );
 }
 
-function EventRow({ event }: { event: CalendarEvent }) {
+/** One event; opened, it reads the event again, whole, and `onFresh` puts that in the list in place of the one listed. */
+function EventRow({ event, onFresh }: { event: CalendarEvent; onFresh: (event: CalendarEvent) => void }) {
   const [open, setOpen] = useState(false);
-  const [detail, setDetail] = useState<CalendarEvent | Problem>();
+  const [fetched, setFetched] = useState(false);
+  const [problem, setProblem] = useState<Problem>();
   const toggle = async () => {
     setOpen(!open);
-    if (open || detail) return;
-    // The event again, whole, through the connector's getEvent.
-    const r = await fetch(`/api/event?id=${encodeURIComponent(event.id)}`);
-    const body = await r.json().catch(() => ({ error: "bad-answer", message: "The server's answer wasn't JSON." }));
-    setDetail(r.ok ? body.event : body);
+    // Read once; a failed read is tried again on the next open.
+    if (open || fetched) return;
+    setProblem(undefined);
+    const r = await fetch(`/api/event?id=${encodeURIComponent(event.id)}`).catch(() => undefined);
+    const body = r ? await r.json().catch(() => ({ error: "bad-answer", message: "The server's answer wasn't JSON." })) : { error: "offline", message: "Calendar's server didn't answer." };
+    if (r?.ok && body.event?.id) {
+      setFetched(true);
+      onFresh(body.event);
+    } else setProblem({ error: String(body.error ?? "error"), message: String(body.message ?? `The server answered ${r?.status}.`) });
   };
-  const full = detail && "id" in detail ? detail : event;
   return (
     <div className="border-b py-2.5" data-event={event.id}>
       <button type="button" className="flex w-full items-baseline gap-3 text-left" onClick={() => void toggle()}>
@@ -82,14 +91,14 @@ function EventRow({ event }: { event: CalendarEvent }) {
         <div className="pt-1.5 pl-23 text-meta text-muted-foreground">
           {!event.allDay && (
             <p>
-              {time(full.start)} – {time(full.end)}
+              {time(event.start)} – {time(event.end)}
             </p>
           )}
-          {full.location && <p>{full.location}</p>}
-          {full.description && <p className="whitespace-pre-wrap">{full.description}</p>}
-          {detail && "error" in detail && <p className="text-destructive">{detail.message}</p>}
-          {full.link && (
-            <button type="button" className="underline" onClick={() => void appos.openExternal(full.link!)}>
+          {event.location && <p>{event.location}</p>}
+          {event.description && <p className="whitespace-pre-wrap">{event.description}</p>}
+          {problem && <p className="text-destructive">{problem.message}</p>}
+          {event.link && (
+            <button type="button" className="underline" onClick={() => void appos.openExternal(event.link!)}>
               Open in Google Calendar
             </button>
           )}
@@ -102,9 +111,12 @@ function EventRow({ event }: { event: CalendarEvent }) {
 function Calendar() {
   const [events, setEvents] = useState<CalendarEvent[]>();
   const [problem, setProblem] = useState<Problem>();
+  /** The day the list was read for: past midnight it's read again, so Today is today's. */
+  const loadedDay = useRef<string>(undefined);
   const load = useCallback(async () => {
     const from = startOfToday();
-    const to = new Date(from.getTime() + DAYS * 86_400_000);
+    const to = daysAfter(from, DAYS);
+    loadedDay.current = dayKey(from);
     try {
       const r = await fetch(`/api/events?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })}`);
       const body = await r.json().catch(() => ({ error: "bad-answer", message: `The server answered ${r.status}.` }));
@@ -117,6 +129,32 @@ function Calendar() {
     }
   }, []);
   useEffect(() => void load(), [load]);
+  // At local midnight, and on coming back to a page left open past it, the days move on.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const atMidnight = () => {
+      timer = setTimeout(() => {
+        void load();
+        atMidnight();
+      }, daysAfter(startOfToday(), 1).getTime() - Date.now() + 1000);
+    };
+    atMidnight();
+    const back = () => {
+      if (document.visibilityState === "visible" && loadedDay.current !== dayKey(startOfToday())) void load();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [load]);
+  /** An event read again: in place of the listed one, at its own time (it may have moved). */
+  const fresh = useCallback((event: CalendarEvent) => {
+    const at = (e: CalendarEvent) => `${eventDay(e)} ${e.allDay ? "" : new Date(e.start).toISOString()}`;
+    setEvents((list) => list?.map((e) => (e.id === event.id ? event : e)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0)));
+  }, []);
   // Waiting for the person to connect (in the connector's page shown here): look again now and then.
   const waiting = problem && ["not-connected", "not-set-up"].includes(problem.error);
   useEffect(() => {
@@ -162,10 +200,14 @@ function Calendar() {
       {[...byDay].map(([key, list]) => (
         <section key={key} className="pt-5" data-day={key}>
           <h2 className="pb-1 text-title">{dayTitle(key)}</h2>
-          {list.length ? list.map((e) => <EventRow key={e.id} event={e} />) : <p className="py-2 text-muted-foreground">Nothing on.</p>}
+          {list.length ? list.map((e) => <EventRow key={e.id} event={e} onFresh={fresh} />) : <p className="py-2 text-muted-foreground">Nothing on.</p>}
         </section>
       ))}
-      {byDay.size === 1 && <p className="pt-4 text-meta text-muted-foreground">Nothing else in the next {DAYS} days.</p>}
+      {events.length >= MAX_EVENTS ? (
+        <p className="pt-4 text-meta text-muted-foreground">Calendar lists the first {MAX_EVENTS} events of the next {DAYS} days. Google Calendar has the rest.</p>
+      ) : (
+        byDay.size === 1 && <p className="pt-4 text-meta text-muted-foreground">Nothing else in the next {DAYS} days.</p>
+      )}
     </>
   );
 }

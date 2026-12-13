@@ -22,7 +22,7 @@ export default {
     const url = new URL(request.url);
     const q = url.searchParams;
     if (url.pathname === "/api/events" && request.method === "GET") {
-      return action("listEvents", { timeMin: q.get("from") ?? undefined, timeMax: q.get("to") ?? undefined, maxResults: 100 });
+      return action("listEvents", { timeMin: q.get("from") ?? undefined, timeMax: q.get("to") ?? undefined, maxResults: 250 });
     }
     if (url.pathname === "/api/event" && request.method === "GET") {
       return action("getEvent", { eventId: q.get("id") ?? "" });
