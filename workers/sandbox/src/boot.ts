@@ -43,7 +43,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //   parent -> boot    appos:prepare { did }       optional work during the parent's download, no reply or launch
 //   parent -> boot    appos:open { hash, path?, ack? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
-//   parent -> boot    appos:load { bundle, hash, path?, takeover?, ack? }
+//   parent -> boot    appos:load { bundle, path?, takeover?, ack? }
 //   `path` (optional) is where to land instead of the primary document; dev
 //   reloads use it to stay on the page the app was showing.
 //   `takeover: true` accepts a bundle signed by keys this origin hasn't
@@ -51,12 +51,12 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //   is erased first.
 //   `ack: true` (on appos:open, appos:load, appos:load-url, appos:remote):
 //   the parent answers appos:loaded with appos:loaded:reply.
-//   boot   -> parent  appos:loaded { hash, primaryPath, cached, identity }, then
+//   boot   -> parent  appos:loaded { hash, primaryPath, identity }, then
 //                     navigates; with `ack`, only once the parent answers
 //   parent -> boot    appos:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
 //   boot   -> parent  appos:error { message, code }   code "keys-changed" can be
 //                     retried with takeover
-//   parent -> boot    appos:stage { bundle, hash, apply, current? }  an update
+//   parent -> boot    appos:stage { bundle, apply, current? }  an update
 //                     (workers/dashboard/src/lib/updates.ts): the same checks as appos:load, and
 //                     the build must be higher than the stored one (or
 //                     `current` { version, build } or a version string, if no
@@ -67,7 +67,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //   parent -> boot    appos:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
 //                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
-//   parent -> boot    appos:load-url { bundle, url, hash, path? }  an unsigned
+//   parent -> boot    appos:load-url { bundle, url, path? }  an unsigned
 //                     .wbn (@assistant-ui/appos-host embeds): `url` must be on the parent's
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
@@ -88,7 +88,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //   parent -> boot    appos:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
 //                     whole (erase.ts), what the sandbox kept there too
 //   boot   -> parent  appos:erased
-//   parent -> boot    appos:keep-salt { salt } | appos:recall-salt, on the keep origin (KEEP_LABEL): the salt kept for
+//   parent -> boot    appos:keep-salt { salt? }, on the keep origin (KEEP_LABEL): the salt kept for
 //                     the parent's origin (the first it gave), or `salt` kept now; boot -> parent appos:salt { salt? }
 //
 // `trust` (on appos:open, appos:load, appos:load-range, appos:stage; identity.ts Trust): what the parent keeps for its
@@ -162,7 +162,6 @@ let loadedTaken: (() => void) | undefined;
 interface Loaded {
   hash: string;
   primaryPath: string;
-  cached: boolean;
   identity?: unknown;
   /** A range-loaded bundle's release: the parent's record follows its URL's newest. */
   version?: string;
@@ -475,7 +474,7 @@ async function loadRange(
       const head = await verifyStoredHead(kept.block, await labelFor(previous.id), previous);
       const release = keptBuild(head, ran, pin);
       const identity = await recheck(db, kept, head, previous, forceRecheck);
-      const loaded = { hash: kept.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.wbn) };
+      const loaded = { hash: kept.hash, primaryPath: head.list.primary, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.wbn) };
       return { loaded: { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, known };
     };
     // The build this origin checked already, at the same URL: opened from what it keeps, with no read. One the parent's
@@ -558,7 +557,7 @@ async function loadRange(
       ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
       bindingDelta(origin, known),
     );
-    const loaded = { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
+    const loaded = { hash, primaryPath, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
     return {
       loaded: { ...loaded, ...(trust ? { trust: nextTrust(verified.identity, release) } : {}) },
       known: appliedBinding(origin, known),
@@ -621,13 +620,13 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:keep-salt" || data?.type === "appos:recall-salt") {
+  if (data?.type === "appos:keep-salt") {
     // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/lib/origins.ts). No
     // app runs here.
     try {
       if (label !== KEEP_LABEL) throw new Error("Only the keep origin keeps a salt.");
       const given = (data as { salt?: unknown }).salt;
-      const fresh = data.type === "appos:keep-salt" && typeof given === "string" && SALT_RE.test(given) ? given : undefined;
+      const fresh = typeof given === "string" && SALT_RE.test(given) ? given : undefined;
       const db = await openStore();
       try {
         let kept = await readKeptSalt(db, origin);
@@ -678,7 +677,7 @@ async function handle(origin: string, message: unknown) {
       db.close();
       await navigate(
         event.origin,
-        { hash: `remote:${base}`, primaryPath: startPath, cached: false, bundleHash: `remote:${base}` },
+        { hash: `remote:${base}`, primaryPath: startPath, bundleHash: `remote:${base}` },
         path,
         ack,
         appliedBinding(event.origin),
@@ -732,7 +731,7 @@ async function handle(origin: string, message: unknown) {
       if (stored && kept && previous) {
         const { head, release } = kept;
         const identity = await recheck(db, stored, head, previous, forceRecheck).finally(() => db.close());
-        const loaded = { hash: stored.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), bundleHash: hex(head.list.wbn) };
+        const loaded = { hash: stored.hash, primaryPath: head.list.primary, identity: identitySummary(identity), bundleHash: hex(head.list.wbn) };
         await navigate(event.origin, { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, path, ack, known);
       } else {
         const unsigned = meta.urlBundle;
@@ -740,7 +739,7 @@ async function handle(origin: string, message: unknown) {
         if (unsigned?.hash === data.hash) {
           await urlBundleAllowed(unsigned.url, event.origin);
           const identity = { id: unsigned.url, method: "url" };
-          await navigate(event.origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, cached: true, identity, bundleHash: unsigned.bundleHash }, path, ack, known);
+          await navigate(event.origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, identity, bundleHash: unsigned.bundleHash }, path, ack, known);
           return;
         }
         busy = false;
@@ -830,7 +829,7 @@ async function handle(origin: string, message: unknown) {
       db.close();
       await navigate(
         event.origin,
-        { hash, primaryPath: parsed.primaryPath, cached: false, identity: { id: url, method: "url" }, bundleHash },
+        { hash, primaryPath: parsed.primaryPath, identity: { id: url, method: "url" }, bundleHash },
         path,
         ack,
         appliedBinding(event.origin),
@@ -856,7 +855,6 @@ async function handle(origin: string, message: unknown) {
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);
     db = opened;
     const originMeta = await readOriginMeta(db);
-    const stored = originMeta.range;
     let ran = ranFromMeta(originMeta);
     let known: OriginBinding = { parent: originMeta.parent, bound: originMeta.bound };
     const { previous } = records(trust);
@@ -900,7 +898,6 @@ async function handle(origin: string, message: unknown) {
     const loaded = {
       hash,
       primaryPath: res.head.list.primary,
-      cached: stored?.hash === hash,
       identity: identitySummary(res.verified.identity),
       bundleHash: res.verified.bundleHash,
       ...(trust ? { trust: nextTrust(res.verified.identity, release) } : {}),

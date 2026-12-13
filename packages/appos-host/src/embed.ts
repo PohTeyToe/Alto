@@ -28,7 +28,7 @@
 //                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
 //   host -> boot  appos:open { hash, ack, trust, recheck? }   the origin may hold it already
 //   boot -> host  appos:need-bundle
-//   host -> boot  appos:load { bundle, hash, ack, trust }   (unsigned: appos:load-url { bundle, url, hash, ack })
+//   host -> boot  appos:load { bundle, ack, trust }   (unsigned: appos:load-url { bundle, url, ack })
 //   boot -> host  appos:loaded { identity, trust }   `trust` (a signed app's): what the copy is checked against next,
 //                 kept in this page (TrustStore), never on the app's origin, and sent with every open. `recheck` once
 //                 this page found the app's DID no longer lists its keys (checkKeys): the boot page reads it and refuses
@@ -643,8 +643,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   const sendBundleNow = () => {
     if (!bundle || !("bytes" in bundle)) return;
     const bytes = bundle.bytes.slice(0);
-    if (bundle.signed) frame.post({ type: "appos:load", bundle: bytes, hash: bundle.hash, ack: true, trust, ...(takeover && { takeover }), ...landing() }, [bytes]);
-    else frame.post({ type: "appos:load-url", bundle: bytes, url: bundle.id, hash: bundle.hash, ack: true, ...landing() }, [bytes]);
+    if (bundle.signed) frame.post({ type: "appos:load", bundle: bytes, ack: true, trust, ...(takeover && { takeover }), ...landing() }, [bytes]);
+    else frame.post({ type: "appos:load-url", bundle: bytes, url: bundle.id, ack: true, ...landing() }, [bytes]);
   };
 
   const openInBoot = () => void trustReady().then(openInBootNow);

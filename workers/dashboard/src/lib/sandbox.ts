@@ -698,7 +698,7 @@ export function launch(
     } else if (takeover) {
       path = "boot-transfer";
       const bundle = app.bundle.slice(0);
-      frame.post({ type: "appos:load", bundle, hash, path: startPath, takeover: true, ack: true, trust: sandboxTrust(app) }, [bundle]);
+      frame.post({ type: "appos:load", bundle, path: startPath, takeover: true, ack: true, trust: sandboxTrust(app) }, [bundle]);
     } else {
       frame.post({ type: "appos:open", hash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), ack: true, trust: sandboxTrust(app) });
     }
@@ -1172,7 +1172,7 @@ export function launch(
       path = "boot-transfer";
       // Copy, so the stored bundle is not detached by the transfer.
       const bundle = app.bundle.slice(0);
-      post({ type: "appos:load", bundle, hash, path: startPath, ack: true, trust: sandboxTrust(app) }, [bundle]);
+      post({ type: "appos:load", bundle, path: startPath, ack: true, trust: sandboxTrust(app) }, [bundle]);
     },
     onBootLoaded: handleBootLoaded,
     onBootError: (data) => void handleBootError(data),
