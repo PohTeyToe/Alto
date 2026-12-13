@@ -1,5 +1,12 @@
 # @assistant-ui/appos-host
 
+## 0.0.40
+
+- A bundle's CBOR maps tell keys apart by their encoded bytes: two different array or map keys are no longer refused
+  as duplicates, an array key holding a bigint fails as a CborError, not a TypeError, and text keys that differ only
+  by a leading byte order mark are two keys.
+- Verifying a bundle hashes and reads its .wbn once (it did each twice).
+
 ## 0.0.39
 
 - An image's estimate is Anthropic's own: one token per 28x28-pixel patch (⌈width / 28⌉ × ⌈height / 28⌉), after
