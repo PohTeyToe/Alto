@@ -15,7 +15,7 @@ import { bundleUrl } from "./bundle-url";
 import type { HostFile } from "./live-workers/hosts";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 export const SIGNED_IN_ANSWER_MS = 10_000;
@@ -152,15 +152,16 @@ export function loadAccount(force = false): Promise<Account> {
   return loading;
 }
 
+const subscribeAccount = (fn: () => void) => {
+  listeners.add(fn);
+  void loadAccount();
+  return () => void listeners.delete(fn);
+};
+const accountNow = () => account;
+
+/** The sign-in state, read once; a read that ends before the component subscribes is seen too. */
 export function useAccount(): Account {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    const fn = () => bump((n) => n + 1);
-    listeners.add(fn);
-    void loadAccount();
-    return () => void listeners.delete(fn);
-  }, []);
-  return account;
+  return useSyncExternalStore(subscribeAccount, accountNow);
 }
 
 const RETURN_HASH = "appos:return-hash";
@@ -261,6 +262,7 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
   return body;
 }
 
+// Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.
 const uploaded = new Set<string>();
 // A redial while the bundle is still going up waits on that upload instead of sending it again.
 const uploading = new Map<string, Promise<void>>();
@@ -297,8 +299,8 @@ async function uploadBig(base: string, url: string, hash: string): Promise<boole
 /** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
 export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle): Promise<string> {
   const hash = swbn instanceof ArrayBuffer ? await bundleHash(swbn) : swbn.hash;
-  if (uploaded.has(hash)) return hash;
   const key = `${did} ${hash}`;
+  if (uploaded.has(key)) return hash;
   let pending = uploading.get(key);
   if (!pending) {
     const base = `/bundles/${encodeURIComponent(did)}`;
@@ -314,7 +316,7 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
           await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
         }
       }
-      uploaded.add(hash);
+      uploaded.add(key);
     })().finally(() => {
       uploading.delete(key);
       endWork();
