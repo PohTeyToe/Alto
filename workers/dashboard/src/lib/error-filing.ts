@@ -21,10 +21,10 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
     await hostOf(dest.host)?.errorReports?.({ did: dest.app }, reports);
     return;
   }
-  // The sign-in as last read when there is one, so a page closing calls fetch with no await (WebKit drops a fetch that
-  // starts after an await in pagehide).
+  // Signed in as last read: no await, so a page closing calls fetch at once (WebKit drops a fetch that starts after an
+  // await in pagehide). Any other state reads the sign-in again (loadAccount retries one that failed).
   const known = accountNow();
-  if ((known.status === "loading" ? await loadAccount() : known).status !== "signed-in") return;
+  if ((known.status === "signed-in" ? known : await loadAccount()).status !== "signed-in") return;
   const body = JSON.stringify({ app: dest.app, reports });
   await withKeepalive(body, (keepalive) =>
     signedInFetch("/api/cloud/error-reports", { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive }),
