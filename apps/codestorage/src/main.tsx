@@ -80,7 +80,7 @@ import { highlight } from "appos-ui/highlight";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown } from "./markdown";
-import { bringIn } from "./move";
+import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, loadDraft, loadFiles, openFs, putMeta, putMove, saveDraft, takeMove, type RepoMeta } from "./store";
 import { ago } from "appos-ui/ago";
@@ -2168,7 +2168,8 @@ async function adopt(from: string) {
     const draft = await loadDraft(from);
     if (draft) await saveDraft({ ...draft, id });
   } catch (e) {
-    appos.reportError("move-to-server-failed", e);
+    // Only which step failed goes to appOS: an error's words can name a branch.
+    appos.reportError("move-to-server-failed", e instanceof MoveFailed ? e.step : "finish");
     return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
   }
   // Nothing of it stays on this device; its file says where it went.

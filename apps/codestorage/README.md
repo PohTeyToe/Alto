@@ -60,7 +60,9 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   time it is opened (after that, Move to server): a new file on the server takes
   in its history (a bundle, uploaded in parts), name and draft, reads it back
   (`src/move.ts`), and only then the old file empties; a move that fails keeps
-  it here and reports `move-to-server-failed`. The v1 path goes Jan 12, 2027.
+  it here and reports `move-to-server-failed` with only the step that failed
+  (`send`, `read-back`, `mismatch-branch-count`, `mismatch-commit`,
+  `mismatch-default-branch`, `finish`). The v1 path goes Jan 12, 2027.
 - Install: `https://appos.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
   Release: `pnpm app publish codestorage` signs the next build with
   `~/.config/appos/keys/appos-codestorage.pem` (nomOS secret `APPOS_CODESTORAGE_KEY`)
