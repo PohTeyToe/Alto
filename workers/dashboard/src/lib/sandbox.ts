@@ -773,6 +773,8 @@ export function launch(
       // Couldn't read the app's URL to confirm a move: it runs, and its records stay on the build they pin, which the
       // next open checks again.
       if (check.status === "unconfirmed") {
+        // Watched for revoked keys all the same, by the trust it has.
+        observe(app.trust, expected);
         pushLog(app.id, { level: "warn", text: `${app.name} couldn't be checked against ${url ? new URL(url).host : "its URL"}: it opens as loaded, and is checked again next time.`, time: Date.now() });
         return;
       }

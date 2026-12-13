@@ -1,7 +1,6 @@
 // Which build a boot page's appos:loaded may stand for (src/lib/sandbox.ts). The boot page shares the app's origin,
 // whose code can answer in its place, so the shell checks the answer against what it knows itself: the build it holds,
 // or for a bundle that follows its URL and says it moved, the head the shell reads at that URL.
-import { BundleRangeError } from "./swbn/range";
 
 /** What the boot page said it opened. */
 export interface LoadedClaim {
@@ -23,23 +22,15 @@ export type LoadedCheck<R> =
   | { status: "ok"; hash: string; bundleHash?: string; read?: R }
   /** Another build than the shell holds or reads: a failed boot. */
   | { status: "mismatch" }
-  /** The URL couldn't be read (offline, the host down): nothing is confirmed, nor refused. */
+  /** No head could be read and checked at the URL (offline, the host down, a cut-off read): nothing is confirmed, nor refused. */
   | { status: "unconfirmed"; error: unknown };
-
-/** A read that failed on the way (no answer, a 5xx, a timeout, the publisher's DID unreachable), not a head that was read and didn't check out. */
-export function isNetworkError(error: unknown): boolean {
-  if (error instanceof BundleRangeError) return error.code === "fetch";
-  if ((error as { code?: unknown } | null)?.code === "publisher-unavailable") return true;
-  const name = (error as { name?: unknown } | null)?.name;
-  return error instanceof TypeError || name === "AbortError" || name === "TimeoutError" || name === "NetworkError";
-}
 
 /**
  * Checks a boot page's claim. `held`: the build the shell asked for (its hash and SHA-512). `follows`: the app follows
  * its URL, so a moved build is read there (`read`, which checks the head as an install does: its signatures and a
  * signer among the keys its DID lists now; the pinned keys are confirmTrust's to check, so an accepted key change or
- * the publisher's rotation passes). A read that fails on the way, or takes over `timeoutMs`, is tried once more
- * after `retryMs`.
+ * the publisher's rotation passes). A read that fails, or takes over `timeoutMs`, is tried once more after
+ * `retryMs`.
  */
 export async function checkLoadedBuild<R extends ReadHead>(
   claim: LoadedClaim,
@@ -56,16 +47,16 @@ export async function checkLoadedBuild<R extends ReadHead>(
       follows.read(),
       new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error("The app's URL took too long to answer."), { name: "TimeoutError" })), timeoutMs)),
     ]);
+  // Only a head read whole and checked can say the build is another: a read that fails (the connection dropped
+  // early, a cut-off head, the host or the publisher's DID unreachable) confirms nothing, nor refuses.
   let read: R;
   try {
-    read = await once().catch(async (error: unknown) => {
-      if (!isNetworkError(error)) throw error;
+    read = await once().catch(async () => {
       await new Promise((r) => setTimeout(r, retryMs));
       return once();
     });
   } catch (error) {
-    if (isNetworkError(error)) return { status: "unconfirmed", error };
-    return { status: "mismatch" };
+    return { status: "unconfirmed", error };
   }
   if (read.did !== follows.did || read.rangeHash !== claim.hash || read.hash !== claim.bundleHash) return { status: "mismatch" };
   return { status: "ok", hash: read.rangeHash, bundleHash: read.hash, read };
