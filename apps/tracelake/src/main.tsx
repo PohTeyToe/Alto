@@ -2,7 +2,7 @@
 // trajectory. The list is the file's Statewire state (backend/src/host.ts). Opening a session fetches its raw files
 // (zstd frames, as the file keeps them), decompresses them here and converts them with packages/atif, so what you
 // read is always made by the newest converter from the bytes the agent wrote. Sub-agents' logs load when opened.
-// Drawn with appos-ui. The trajectory view (viewer.tsx) is thin on purpose: atif-ui replaces it.
+// Drawn with appos-ui; a session (viewer.tsx) with atif-ui.
 //
 // Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so appOS's address bar
 // shows them and a reload or a copied link lands on the same session.
