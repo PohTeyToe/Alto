@@ -317,12 +317,20 @@ export class Repo<F extends GitFs = GitFs> {
       const [dir, name] = splitPath(path);
       const folder = this.folders(dir);
       const out: Commit[] = [];
+      // The commits whose history the path's comes from: past a parent it's the same in, only that parent (git's
+      // history simplification), so a merge that kept one side's version never credits the other side's.
+      const live = new Set([head]);
       for await (const c of this.walk(head, PATH_WALK_MAX)) {
         if (out.length >= depth) break;
+        if (!live.delete(c.oid)) continue;
         const mine = (await folder(c.oid))?.entries.get(name);
         const parents = await Promise.all(c.commit.parent.map(async (p) => (await folder(p))?.entries.get(name)));
-        if (mine === undefined && parents.every((p) => p === undefined)) continue;
-        if (parents.some((p) => p === mine)) continue;
+        const same = parents.findIndex((p) => p === mine);
+        if (same >= 0) {
+          live.add(c.commit.parent[same]);
+          continue;
+        }
+        for (const p of c.commit.parent) live.add(p);
         out.push(leanCommit(c));
       }
       return out;
@@ -352,16 +360,37 @@ export class Repo<F extends GitFs = GitFs> {
       }
       const left = new Set((await folder(commit))?.entries.keys());
       const out: Record<string, CommitInfo> = {};
+      // Each commit's names still looked for in it: past a parent an entry is the same in, only that parent (git's
+      // history simplification), so a merge that kept one side's version never credits the other side's.
+      const live = new Map<string, Set<string>>([[commit, new Set(left)]]);
+      const pass = (oid: string, names: Iterable<string>) => {
+        const got = live.get(oid) ?? new Set<string>();
+        for (const n of names) got.add(n);
+        live.set(oid, got);
+      };
       for await (const c of this.walk(commit, PATH_WALK_MAX)) {
         if (!left.size) break;
+        const names = live.get(c.oid);
+        live.delete(c.oid);
+        if (!names) continue;
         const mine = await folder(c.oid);
         if (!mine) continue;
         const parents = await Promise.all(c.commit.parent.map(folder));
         // The folder is as it was in a parent: nothing in it changed here.
-        if (parents.some((p) => p?.oid === mine.oid)) continue;
-        for (const name of [...left]) {
+        const sameFolder = parents.findIndex((p) => p?.oid === mine.oid);
+        if (sameFolder >= 0) {
+          pass(c.commit.parent[sameFolder], names);
+          continue;
+        }
+        for (const name of names) {
+          if (!left.has(name)) continue;
           const e = mine.entries.get(name);
-          if (e === undefined || parents.some((p) => p?.entries.get(name) === e)) continue;
+          if (e === undefined) continue;
+          const same = parents.findIndex((p) => p?.entries.get(name) === e);
+          if (same >= 0) {
+            pass(c.commit.parent[same], [name]);
+            continue;
+          }
           out[name] = infoOf(c);
           left.delete(name);
         }
@@ -594,7 +623,7 @@ export class Repo<F extends GitFs = GitFs> {
       if (!clean) throw new Error(`"${path}" can't be a file name in git.`);
       split.push([clean.split("/"), data]);
     }
-    const tree = (await this.writeTree(base, split)) ?? (await git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [] }));
+    const tree = (await this.writeTree(base, split, "")) ?? (await git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [] }));
     const now = Date.now();
     const who = { name: author.name, email: author.email, timestamp: Math.floor(now / 1000), timezoneOffset: new Date(now).getTimezoneOffset() };
     const oid = await git.writeCommit({
@@ -635,28 +664,38 @@ export class Repo<F extends GitFs = GitFs> {
     }
   }
 
-  /** `base` with the changes under it applied; undefined when nothing is left in it. */
-  private async writeTree(base: string | undefined, changes: [string[], Uint8Array | BlobRef | null][]): Promise<string | undefined> {
+  /**
+   * `base` (the folder `prefix`) with the changes under it applied; undefined when nothing is left in it. A file where a
+   * folder is, or a folder where a file is, throws: the change would drop one silently. Deleting the one first is fine.
+   */
+  private async writeTree(base: string | undefined, changes: [string[], Uint8Array | BlobRef | null][], prefix: string): Promise<string | undefined> {
     const entries = new Map<string, TreeEntry>();
     if (base) for (const e of (await git.readTree({ ...this.o, oid: base })).tree) entries.set(e.path, e);
+    // isomorphic-git reads a name that isn't UTF-8 with U+FFFD in it, and would write it back so: renamed, or two made one.
+    const lossy = [...entries.keys()].find((n) => n.includes("\uFFFD"));
+    if (lossy !== undefined) throw new Error(`${prefix}${lossy} has a name that isn't UTF-8, so a commit here would rename it. Commit to ${prefix || "this folder"} with git instead.`);
     const deeper = new Map<string, [string[], Uint8Array | BlobRef | null][]>();
+    const files: [string, Uint8Array | BlobRef][] = [];
     for (const [[name, ...rest], data] of changes) {
       if (rest.length) deeper.set(name, [...(deeper.get(name) ?? []), [rest, data]]);
       else if (data === null) entries.delete(name);
-      else {
-        const had = entries.get(name);
-        let oid: string;
-        if (data instanceof Uint8Array) oid = await git.writeBlob({ fs: this.fs, gitdir: GITDIR, blob: data });
-        else if ((await this.typeOf(data.oid)) === "blob") oid = data.oid;
-        else throw new Error(`No uploaded file ${data.oid} for ${name}.`);
-        entries.set(name, { mode: had?.type === "blob" ? had.mode : "100644", path: name, oid, type: "blob" });
-      }
+      else files.push([name, data]);
     }
     for (const [name, sub] of deeper) {
       const had = entries.get(name);
-      const oid = await this.writeTree(had?.type === "tree" ? had.oid : undefined, sub);
+      if (had && had.type !== "tree") throw new Error(`${prefix}${name} is a file, so nothing can go in it. Delete it first.`);
+      const oid = await this.writeTree(had?.oid, sub, `${prefix}${name}/`);
       if (oid) entries.set(name, { mode: "040000", path: name, oid, type: "tree" });
       else entries.delete(name);
+    }
+    for (const [name, data] of files) {
+      const had = entries.get(name);
+      if (had?.type === "tree") throw new Error(`${prefix}${name} is a folder, so it can't be a file too. Delete what's in it first.`);
+      let oid: string;
+      if (data instanceof Uint8Array) oid = await git.writeBlob({ fs: this.fs, gitdir: GITDIR, blob: data });
+      else if ((await this.typeOf(data.oid)) === "blob") oid = data.oid;
+      else throw new Error(`No uploaded file ${data.oid} for ${name}.`);
+      entries.set(name, { mode: had?.type === "blob" ? had.mode : "100644", path: name, oid, type: "blob" });
     }
     if (!entries.size) return undefined;
     return git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [...entries.values()] });
@@ -849,7 +888,7 @@ export class Repo<F extends GitFs = GitFs> {
    * server's from where its upload is: backend/index.ts), then the refs are written.
    */
   async fillFromBundle(refs: [string, string][], store: () => Promise<unknown>): Promise<void> {
-    if ((await this.branches()).length) throw new Error("Bundles go into a new, empty repository.");
+    if ((await this.branches()).length || (await git.listTags({ fs: this.fs, gitdir: GITDIR })).length) throw new Error("Bundles go into a new, empty repository.");
     const branches = refs.filter(([, r]) => r.startsWith("refs/heads/")).map(([oid, r]) => [oid, r.slice(11)] as const);
     if (!branches.length) throw new Error("This bundle has no branches.");
     // Every ref checked before any is written, so a bad bundle leaves no refs (a ref git refuses, one above or below

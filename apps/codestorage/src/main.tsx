@@ -286,10 +286,18 @@ async function stage(p: string, data: Uint8Array | null) {
   draftSoon();
 }
 
-async function stageText(p: string, text: string) {
+/**
+ * Stages `text`, typed over `from` (the bytes edited), written as `from` was: a text box gives back LF line endings
+ * and no byte order mark, so a file whose lines all end in CRLF keeps them, and one with a mark keeps it.
+ */
+async function stageText(p: string, text: string, from: Uint8Array) {
+  const was = new TextDecoder().decode(from);
+  const crlf = was.includes("\r\n") && !/(^|[^\r])\n/.test(was);
+  const bom = from[0] === 0xef && from[1] === 0xbb && from[2] === 0xbf;
+  const bytes = enc((bom ? "\uFEFF" : "") + (crlf ? text.replace(/\r?\n/g, "\r\n") : text));
   const base = head && (await isCommitted(p)) ? await repo.read(head, p) : undefined;
-  if (base && asText(base) === text) changes.delete(p);
-  else changes.set(p, enc(text));
+  if (base && base.byteLength === bytes.byteLength && base.every((b, i) => b === bytes[i])) changes.delete(p);
+  else changes.set(p, bytes);
   draftSoon();
 }
 
@@ -1258,7 +1266,8 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
   if (text !== undefined && editing) {
     let area: HTMLTextAreaElement | null = null;
     const done = async (value: string) => {
-      await stageText(p, value);
+      // Untouched (a text box reads CRLF as LF): nothing to stage.
+      if (value !== text.replace(/\r\n?/g, "\n")) await stageText(p, value, data);
       editing = false;
       await render();
     };
