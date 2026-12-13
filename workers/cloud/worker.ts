@@ -4586,10 +4586,6 @@ function appHeaders(from: Headers, keep: { authorization?: boolean } = {}): Head
 }
 
 /**
- * An app's answer without the platform's headers (x-appos-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
- * on every answer there.
- */
-/**
  * The app's own answer as it leaves its facet: no x-appos-* header of its own. Those are the platform's to set (the
  * role, an agent's refusal, a reset the edge retries, the AI prompt), and the runner sets its own after this. A
  * WebSocket's 101 keeps its socket.
@@ -4602,6 +4598,10 @@ function appAnswer(res: Response): Response {
   return new Response(null, { status: 101, headers, webSocket: res.webSocket });
 }
 
+/**
+ * An app's answer without the platform's headers (x-appos-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
+ * on every answer there.
+ */
 function withoutPlatformHeaders(res: Response): Response {
   const out = new Response(res.body, res);
   for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
