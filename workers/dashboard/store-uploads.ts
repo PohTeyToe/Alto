@@ -55,7 +55,7 @@ export function appFileAt(pathname: string): AppFile | undefined {
     did = `did:web:appos.assistant-ui.workers.dev:apps:${own}`;
   }
   if (name === "updates.json") return { did, kind: "feed", own };
-  if (name === `${own}.swbn`) return { did, kind: "bundle", own };
+  if (own && name === `${own}.swbn`) return { did, kind: "bundle", own };
   const build = /-(\d{1,9})\.swbn$/.exec(name);
   if (build) return { did, kind: "build", build: Number(build[1]), own };
   // An app's CLI (manifest appos.cli): in its build, at /<command>.mjs.
