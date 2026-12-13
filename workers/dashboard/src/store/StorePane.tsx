@@ -79,13 +79,12 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
       const app = here ?? (await storeApp(c));
       const id = await openApp(app.id);
       // A file picker is drawn by the dashboard. No sandbox will signal that it is visible.
-      if (!here && (!id || isStartId(id))) prioritizeApp(false);
-      if (!id || app.bundleId !== c.id) cancelBoot?.();
+      if (!here && isStartId(id)) prioritizeApp(false);
+      if (app.bundleId !== c.id) cancelBoot?.();
       markOpenStart(started);
       // On the canvas, the window opens where it is drawn.
       drawNextWindow();
-      // Several files: Home lists them.
-      navigate(id ? `/apps/${id}` : "/");
+      navigate(`/apps/${id}`);
     } catch (e) {
       if (!here) prioritizeApp(false);
       cancelBoot?.();
