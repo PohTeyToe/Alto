@@ -111,11 +111,10 @@ function startupOrder(index: PackFile, hint?: PackFile) {
  * which chunks it needs to start. Other files remain independently readable.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
-  return pack(files, false);
+  return pack(files);
 }
 
-/** Alphabetical order is only for re-signing a .wbn made before startup ordering. */
-function pack(files: PackFile[], alphabetical: boolean): Uint8Array {
+function pack(files: PackFile[]): Uint8Array {
   const sorted = files
     .map((f) => ({ ...f, path: normalizePath(f.path) }))
     .filter((f) => !DECLARATION.test(f.path) || TS_LIB.test(f.path))
@@ -123,7 +122,7 @@ function pack(files: PackFile[], alphabetical: boolean): Uint8Array {
   const index = sorted.find((f) => f.path === "/index.html");
   if (!index) throw new Error("An app needs an index.html at its root");
   const hint = sorted.find((f) => f.path === STARTUP_INPUT);
-  const order = alphabetical ? new Map<string, number>() : startupOrder(index, hint);
+  const order = startupOrder(index, hint);
   // Stable within a group, with the path order above as tie breaker.
   sorted.sort((a, b) => (order.get(a.path) ?? 5) - (order.get(b.path) ?? 5));
   const builder = new BundleBuilder("b2");
@@ -177,12 +176,11 @@ export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) 
     const startup = files.filter((f) => byPath.get(f.path)!.offset < marker.offset).map((f) => f.path.slice(1));
     files.push({ path: STARTUP_INPUT, body: JSON.stringify(startup) });
   }
-  const alphabetical = !sameBytes(packFiles(files), wbn);
-  if (alphabetical && (marker || !sameBytes(pack(files, true), wbn))) return undefined;
+  if (!sameBytes(packFiles(files), wbn)) return undefined;
   const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
   return (build) => {
     const body = `${JSON.stringify({ ...found.manifest, appos: { ...appos, build } }, null, 2)}\n`;
-    return pack(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)), alphabetical);
+    return pack(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
   };
 }
 

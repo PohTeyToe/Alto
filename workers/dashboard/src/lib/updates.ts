@@ -21,7 +21,6 @@
 // Explicit installs and "Update to join" still switch builds immediately.
 //
 // Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
-import { isStorePath } from "../../store";
 import {
   getApp,
   listApps,
@@ -162,33 +161,9 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * appOS's two addresses (AUI-602, AUI-853): the page lived on app-os for a while and is back on appos, where
- * app-os redirects. An App Store app's folder answers only a member's sign-in (workers/dashboard/store.ts), which the page has on
- * its own address only. Riff, Indexical and Board builds name their feed on appos in their signed manifests, Riff 0.0.7+
- * and PR Summaries on app-os, so the shell reads those files (the feed, and the builds it lists there) from itself,
- * signed in (AUI-697). The feed URL the app names is still the one checked and the one its builds resolve against;
- * nothing else is moved: other paths are public (uploaded builds by hash too), and are read straight from their hosts.
- */
-const APPOS_ORIGINS: readonly string[] = ["https://appos.assistant-ui.workers.dev", "https://app-os.assistant-ui.workers.dev"];
-
-/** Where this shell reads an update URL: an App Store app's file on appOS's other address from its own (AUI-697). */
-function updateLocation(url: string): string {
-  let u: URL;
-  try {
-    u = new URL(url);
-  } catch {
-    return url;
-  }
-  if (u.origin === location.origin || !APPOS_ORIGINS.includes(u.origin) || !APPOS_ORIGINS.includes(location.origin) || !isStorePath(u.pathname)) return url;
-  // Swapped as text: resolving "//apps/…" against the origin would read it as another host.
-  return `${location.origin}${u.pathname}${u.search}`;
-}
-
-async function publishedFetch(type: "manifest" | "bundle", raw: string): Promise<Uint8Array> {
+async function publishedFetch(type: "manifest" | "bundle", url: string): Promise<Uint8Array> {
   // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only
   // (workers/dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
-  const url = updateLocation(raw);
   const own = new URL(url).origin === location.origin;
   if (!own) {
     const checked = checkUpdateUrl(url, DEV_ORIGINS);
