@@ -7,8 +7,8 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed without a file list is refused: it is signed
 // again (appos resign).
-import { appWithBundleId, listApps, manifestFields, sandboxTrust, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
-import { bundleHash } from "./swbn/verify";
+import { appWithBundleId, fetchBundle, installBundle, listApps, manifestFields, sandboxTrust, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { bundleHash, verifyRangeHead } from "./swbn/verify";
 import { sha512Hex } from "./swbn/digest";
 import { req, store } from "./db";
 import { isStorePath } from "../../store";
@@ -22,7 +22,6 @@ import { compareReleases, releaseLabel } from "./swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, readIcon, type BundleAt } from "./read-hosted";
-import { verifyRangeHead } from "./swbn/verify";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -328,6 +327,31 @@ export async function installHosted(
     picker?.abort();
     throw e;
   }
+}
+
+/**
+ * The one way an app is got from a URL: read by range where its host serves apps (installHosted), so nothing is
+ * downloaded; else downloaded whole (`download`, fetchBundle by default) and installed. Either way it must be the app
+ * `did` names and the build `hash` names, when they are given (`mismatch`: what a wrong one says, given the DID it is). `fallBack`: a range
+ * read that fails is downloaded whole instead (else its error is the answer).
+ */
+export async function installFrom(
+  url: string,
+  options: { did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; mismatch?: (got: string) => string } = {},
+): Promise<AppSummary> {
+  const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url) } = options;
+  if (servedFrom(url)) {
+    const hosted = installHosted(url, source, did, { followsUrl, expectedHash: hash });
+    const got = await (fallBack ? hosted.catch(() => null) : hosted);
+    if (got) return got;
+  }
+  const bytes = await download();
+  if (did || hash) {
+    const got = isSigned(new Uint8Array(bytes)) ? parseSignedBundle(new Uint8Array(bytes)).webBundleId : "an unsigned bundle";
+    if (did && got !== did) throw new Error(options.mismatch?.(got) ?? `${url} isn't ${did}.`);
+    if (hash && hash !== (await bundleHash(bytes))) throw new Error(options.mismatch?.(got) ?? "The bundle does not match the published hash.");
+  }
+  return installBundle(bytes, source);
 }
 
 /** Hosted builds confirmed to have no icon. A failed download is retried on the next start. */
