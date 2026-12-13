@@ -1,0 +1,17 @@
+/* The built-in Terminal: its pane is an .app-pane (styles.css); xterm fills what the exit line leaves. */
+.terminal-host {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 0 8px;
+}
+
+.terminal-host .xterm {
+  height: 100%;
+}
+
+.terminal-exited {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
