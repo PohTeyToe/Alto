@@ -1,5 +1,11 @@
 # @assistant-ui/appos
 
+## 0.0.26
+
+- A Next.js app's route handlers no longer run in the page when the appOS cloud can't be reached: the request answers
+  503 `{ "error": "cloud-unavailable" }`, and the page doesn't load `/_appos/server.js`. Signed out, outside appOS
+  and in a site's embed, the page still runs it.
+
 ## 0.0.25
 
 - `appos.openSettings()` opens Settings only from the person's click or key press in the app, within a few seconds of
