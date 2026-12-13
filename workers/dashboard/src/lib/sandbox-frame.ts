@@ -259,7 +259,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       const id = typeof data.id === "string" ? data.id : "";
       if (options.mayAct?.() === false) post({ type: "appos:open-external:reply", id, error: "rate-limited", message: options.rateLimited ?? "Too many requests at once." });
       else if (openExternal(data.url)) post({ type: "appos:open-external:reply", id });
-      else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links off appOS's own origin can be opened." });
+      else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links off this page's own origin can be opened." });
       return;
     }
 
