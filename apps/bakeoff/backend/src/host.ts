@@ -242,9 +242,18 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   /**
    * A part of a blob, base64, of at most `max` bytes in all: the first replaces, each next appends. Answers its size so
    * far. Every part but the last is whole (LIMITS.appPart characters), so part n goes on n whole parts: one the blob
-   * holds already (sent again after a lost answer) is skipped, and one with a part missing before it is refused.
+   * holds already (sent again after a lost answer) is skipped, and one with a part missing before it is refused. A key's
+   * puts run one at a time (this file's one instance holds `writing`), so a resend that comes while the first send's
+   * write is still going waits for it, then sees its size: the check and the append are never split by another put.
    */
-  const putBlob = async (key: string, type: string, max: number, part: unknown, data: unknown): Promise<number> => {
+  const writing = new Map<string, Promise<unknown>>();
+  const putBlob = (key: string, type: string, max: number, part: unknown, data: unknown): Promise<number> => {
+    const run = (writing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => putBlobNow(key, type, max, part, data));
+    writing.set(key, run);
+    void run.catch(() => {}).finally(() => writing.get(key) === run && writing.delete(key));
+    return run;
+  };
+  const putBlobNow = async (key: string, type: string, max: number, part: unknown, data: unknown): Promise<number> => {
     if (!Number.isSafeInteger(part) || (part as number) < 0 || (part as number) > max / ((LIMITS.appPart * 3) / 4)) reject("part counts from 0.", "bad-part");
     if (typeof data !== "string" || data.length > LIMITS.appPart || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) reject(`data is base64 of at most ${LIMITS.appPart} characters.`, "bad-part");
     const blobs = file.blobs() ?? reject("This host keeps no files for runs.", "no-blobs");
