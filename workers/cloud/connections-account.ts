@@ -84,6 +84,22 @@ export interface CustomSummary {
   app: string;
   liveWorker?: string;
   at: number;
+  /**
+   * One added for a file: who of its members now has called through it from there, by user id (#noteUse). Only its
+   * adder sees this. Someone who left the file is in it no more: their calls count in `former`, and nothing else of them.
+   */
+  uses?: Record<string, ConnectionUse>;
+  /** The calls through it from people who have since left its file, all together. */
+  former?: number;
+}
+
+/** One person's calls through a connection someone added for a file they write to. */
+export interface ConnectionUse {
+  /** Their name in the file when they last called, if they have one. */
+  name?: string;
+  calls: number;
+  /** Their last call (epoch ms). */
+  last: number;
 }
 
 /**
@@ -107,6 +123,9 @@ const REVOKE_MS = 10_000;
 /** The most connections of other people's an account lists for its files. */
 const MAX_SHARED = 1000;
 
+/** The most people one connection's uses name: a file's member limit. The one whose last call is oldest goes first. */
+const MAX_USERS = 100;
+
 export interface ConnectionsSummary {
   providers: Record<string, ProviderSummary>;
   custom: CustomSummary[];
@@ -121,6 +140,8 @@ interface Caller {
   declared: ConnectionsInfo | undefined;
   /** The file whose LiveWorker calls; absent for the app's page, which uses its own person's connections. */
   liveWorker?: string;
+  /** With liveWorker: the person whose request the call is for, counted on a custom connection's uses (#noteUse). */
+  by?: { id: string; name?: string };
 }
 
 /** A custom connection to add: for an app, and for one of its files when a LiveWorker is to use it. */
@@ -241,10 +262,18 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     };
   }
 
+  /**
+   * Everything here for Settings. A file's custom connection carries its uses as stored: the shell route passes each
+   * through membersOnly with the file's members now, so someone who left shows only in `former`.
+   */
   summary(): ConnectionsSummary {
     return {
       providers: Object.fromEntries(Object.values(PROVIDERS).map((p) => [p.id, this.#providerSummary(p)])),
-      custom: Object.values(this.#custom()).map(({ secret: _s, host: _h, ...shown }) => shown),
+      custom: Object.values(this.#custom()).map(({ secret: _s, host: _h, ...shown }) => {
+        const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${shown.id}`);
+        const former = this.#kv.get<number>(`former:${shown.id}`);
+        return { ...shown, ...(uses ? { uses } : {}), ...(former ? { former } : {}) };
+      }),
       shared: Object.values(this.#shared()),
     };
   }
@@ -517,6 +546,8 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     if (!row || (app !== undefined && row.app !== app) || (liveWorker !== undefined && row.liveWorker !== liveWorker)) return { removed: false };
     delete all[id];
     this.#kv.put("custom", all);
+    this.#kv.delete(`uses:${id}`);
+    this.#kv.delete(`former:${id}`);
     if (row.auth === "oauth" && row.secret) {
       // A refresh under way finishes first, so the tokens it gets are ended too (it finds the row gone).
       const late = await this.#refreshing.get(id)?.catch(() => undefined);
@@ -598,12 +629,41 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     return (await refreshing).access;
   }
 
+  /**
+   * One more call through connection `id` from its file, for `by`: what its adder sees in Settings of who spends their
+   * key. Written before the call goes out, while the row is surely there, so removeCustom never leaves one behind.
+   */
+  #noteUse(id: string, by: { id: string; name?: string }) {
+    const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${id}`) ?? {};
+    const was = uses[by.id];
+    const name = by.name ?? was?.name;
+    uses[by.id] = { ...(name ? { name } : {}), calls: (was?.calls ?? 0) + 1, last: Date.now() };
+    const ids = Object.keys(uses);
+    if (ids.length > MAX_USERS) delete uses[ids.reduce((a, b) => (uses[a]!.last <= uses[b]!.last ? a : b))];
+    this.#kv.put(`uses:${id}`, uses);
+  }
+
+  /**
+   * `user` left the file connection `id` is for (AppRunner #setRole): their entry goes, its calls join `former`, so if
+   * they come back they start from none. membersOnly does the same when Settings reads, for a leave this missed.
+   */
+  memberLeft(id: string, user: string) {
+    const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${id}`);
+    const was = uses?.[user];
+    if (!was || !this.#custom()[id]) return;
+    delete uses[user];
+    if (Object.keys(uses).length) this.#kv.put(`uses:${id}`, uses);
+    else this.#kv.delete(`uses:${id}`);
+    this.#kv.put(`former:${id}`, (this.#kv.get<number>(`former:${id}`) ?? 0) + was.calls);
+  }
+
   async #callCustom(caller: Caller, id: string, request: unknown): Promise<ConnectionResult> {
     if (!caller.declared?.custom) throw customRefusal("not-declared");
     const row = this.#custom()[id];
     // Another app's, another file's, removed, or never there: all the same to the caller.
     if (!row || row.app !== caller.app || (caller.liveWorker !== undefined && row.liveWorker !== caller.liveWorker)) throw customRefusal("not-found");
     const req = checkCustomRequest(request, row.host, row.url);
+    if (caller.liveWorker !== undefined && caller.by) this.#noteUse(id, caller.by);
     const send = async (token: string | undefined) => {
       const headers = withCredential(req.url, [row.host], req.headers, token);
       try {
@@ -694,4 +754,22 @@ export function parseConnectionPolicy(v: unknown): ConnectionPolicy | null | und
   const p = v as { allowed?: unknown; scopes?: unknown } | undefined;
   if (typeof p?.allowed !== "boolean" || !Array.isArray(p.scopes)) return undefined;
   return { allowed: p.allowed, scopes: p.scopes.filter((s): s is string => typeof s === "string").slice(0, 32) };
+}
+
+/**
+ * A file's connection as its adder may see it, given the file's `members` now (owner included): the entries of people
+ * no longer among them leave, their calls added to `former`. Without `members` (the file didn't answer), no one is
+ * named, so a person who left is never shown by mistake.
+ */
+export function membersOnly(c: CustomSummary, members: readonly string[] | undefined): CustomSummary {
+  if (!c.uses) return c;
+  const { uses, former = 0, ...rest } = c;
+  const kept: Record<string, ConnectionUse> = {};
+  let left = 0;
+  for (const [id, u] of Object.entries(uses)) {
+    if (members?.includes(id)) kept[id] = u;
+    else if (members) left += u.calls;
+  }
+  const total = former + left;
+  return { ...rest, ...(Object.keys(kept).length ? { uses: kept } : {}), ...(total ? { former: total } : {}) };
 }
