@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { getApp, installBundle, listApps, type AppSummary } from "../lib/apps";
 import {
+  CloudError,
   cloudBundleInfo,
   dataStartPath,
   fetchCloudBundle,
@@ -96,7 +97,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
     const hosted = best ? await installHosted(bundleUrl(did, best), { kind: "url", value: link }, did).catch(() => null) : null;
     if (hosted) return hosted;
     if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
-    if (hintError?.message.includes("does not match")) throw hintError;
+    if (hintError instanceof CloudError && hintError.code === "bad-hash") throw hintError;
     if (!bytes) {
       const fed = await fromFeed(did, link);
       if (fed && !(fed instanceof ArrayBuffer)) return fed;
@@ -134,11 +135,12 @@ export function ShareOpen() {
     (async () => {
       if (!parseDid(did)) throw new Error("This link does not name an app.");
       if (hint !== undefined && !/^[0-9a-f]{128}$/.test(hint)) throw new Error("This link's build hash is malformed.");
-      if (id && !LINK_ID.test(id)) throw new Error("This link's id is malformed.");
-      const app = await appForLink(did, hint, link);
+      // A file link's id is its name; any other id is a LiveWorker's (a share link, or a link for someone who holds
+      // a role), on the cloud or another host.
       const fileLink = data && id ? id : undefined;
-      // Otherwise the link names a LiveWorker (a share link, or a link for someone who holds a role).
-      if (!fileLink && id && !parseLiveWorkerId(id)) throw new Error("This link doesn't name a shared board.");
+      if (fileLink && !LINK_ID.test(fileLink)) throw new Error("This link's id is malformed.");
+      if (!fileLink && id && !parseLiveWorkerId(id)) throw new Error("This link doesn't name a shared file.");
+      const app = await appForLink(did, hint, link);
       // Found or made in one step: this effect runs twice in development, and two at once made two files of one link.
       const liveFile = fileLink
         ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "local" && g.link === fileLink), { link: fileLink, from: "link" })
@@ -173,9 +175,4 @@ export function ShareOpen() {
       <p>Opening…</p>
     </div>
   );
-}
-
-async function installedHash(id: string): Promise<string | undefined> {
-  const app = await getApp(id);
-  return app ? appHash(app) : undefined;
 }
