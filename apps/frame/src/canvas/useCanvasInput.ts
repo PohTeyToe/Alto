@@ -76,7 +76,9 @@ type Gesture =
   | { kind: "text"; world: Vec; parentId: string | null }
   | { kind: "pen-handle"; anchor: Vec; startScreen: Vec; penBefore: EditorState["pen"] }
   /** On the path's first point: the path closes when the pointer lifts, so a pinch that begins here saves nothing. */
-  | { kind: "pen-close" };
+  | { kind: "pen-close" }
+  /** A press that changed the selection (or opened a text) and moves nothing: it only holds what to put back. */
+  | { kind: "select"; selectionBefore: string[]; openedText: boolean };
 
 interface GestureEvent extends UIEvent {
   scale: number;
@@ -128,7 +130,8 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const g = gesture;
       gesture = null;
       if (g?.kind === "marquee") editor.set({ marquee: null, selection: g.selectionBefore });
-      if (g?.kind === "move") editor.select(g.selectionBefore);
+      if (g?.kind === "move" || g?.kind === "select") editor.select(g.selectionBefore);
+      if (g?.kind === "select" && g.openedText) editor.set({ textEdit: null });
       if (g?.kind === "pen-handle") editor.set({ pen: g.penBefore });
       editor.cancelPreview();
     }
@@ -168,19 +171,24 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
         return;
       }
       const picked = selectionTarget(doc, hit, selection, isDouble);
-      if (isDouble && picked.type === "text") return startTextEdit(editor, picked, false);
+      // Every path below leaves a gesture holding the selection as it was, so a pinch can put it back.
+      const still = (openedText = false) => void (gesture = { kind: "select", selectionBefore: selection, openedText });
+      if (isDouble && picked.type === "text") {
+        startTextEdit(editor, picked, false);
+        return still(true);
+      }
       let next = selection;
       if (e.shiftKey) {
         next = selection.includes(picked.id) ? selection.filter((id) => id !== picked.id) : [...selection, picked.id];
         editor.select(next);
-        if (!next.includes(picked.id)) return;
+        if (!next.includes(picked.id)) return still();
       } else if (!selection.includes(picked.id)) {
         next = [picked.id];
         editor.select(next);
       }
       const ids = topLevelIds(doc, next).filter((id) => !doc.nodes[id]?.locked);
       const bounds = selectionBounds(doc, ids);
-      if (!bounds) return;
+      if (!bounds) return still();
       gesture = { kind: "move", selectionBefore: selection, startScreen: screen, startWorld: world, startDoc: doc, ids, clickedId: picked.id, bounds, targets: snapTargets(doc, ids), moved: false, ops: [], drop: null };
     }
 
@@ -450,6 +458,7 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
           return;
         case "pen-close":
           return finishPen(editor, true);
+        case "select":
         case "pen-handle":
         case "pan":
           return;
