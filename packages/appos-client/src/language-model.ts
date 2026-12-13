@@ -20,10 +20,11 @@
 // "reasoning" event with the model's thinking as it comes. The shell caches the prompt (Anthropic's automatic prompt
 // caching), so each prompt of a session reads the conversation before it from the cache. A failed call rejects with the shell's
 // CloudError and its `code` ("not-configured", "denied", "over-limit", …); an aborted or destroyed one with an
-// "AbortError" DOMException, as in the browser. This never sets the page's global LanguageModel.
+// "AbortError" DOMException, as in the browser. A call the model refused (even after the shell's refusal fallback)
+// rejects with code "refused". This never sets the page's global LanguageModel.
 
 // index.ts and this file import each other: each uses the other's exports only when called, never as it loads.
-import { aiCall, appos, type StreamPart } from "./index.ts";
+import { aiCall, appos, CloudError, type StreamPart } from "./index.ts";
 
 const inShell = () => typeof window !== "undefined" && window.parent !== window;
 
@@ -99,7 +100,8 @@ export interface PromptOptions {
   maxOutputTokens?: number;
   /**
    * appOS: runs after each step that called tools, once their results are in. True ends the prompt there: it answers
-   * the text so far, and the conversation keeps the calls and their results.
+   * the text so far, and the conversation keeps the calls and their results. Without it, a prompt whose model calls
+   * tools 32 times in a row without answering rejects; with it, the loop runs until stopWhen or the model ends it.
    */
   stopWhen?: (step: Step) => boolean;
 }
@@ -136,8 +138,14 @@ const estimate = (text: string) => Math.ceil(text.length / 4);
 const CONTEXT_WINDOW = 200_000;
 /** What a model call writes unless the session or prompt says (maxOutputTokens). */
 const DEFAULT_OUTPUT_TOKENS = 4096;
-/** A runaway tool loop stops here. */
+/** A runaway tool loop stops here, in a prompt without a stopWhen (one with it ends its own loop). */
 const MAX_STEPS = 32;
+
+/** Whether a model call's finish says the model refused to answer (the AI SDK's "content-filter"; Anthropic's "refusal"). */
+function refused(finish: StreamPart | undefined): boolean {
+  const r = finish?.finishReason as { unified?: unknown; raw?: unknown } | string | undefined;
+  return typeof r === "string" ? r === "content-filter" : r?.unified === "content-filter" || r?.raw === "refusal";
+}
 
 const abortError = (reason?: unknown) =>
   reason instanceof DOMException && reason.name === "AbortError" ? reason : new DOMException("The operation was aborted.", "AbortError");
@@ -440,7 +448,7 @@ export class LanguageModel extends EventTarget {
         tools: s.tools.map((t) => ({ type: "function", name: t.name, description: t.description, inputSchema: t.inputSchema })),
       }),
     };
-    for (let step = 0; step < MAX_STEPS; step++) {
+    for (let step = 0; options.stopWhen || step < MAX_STEPS; step++) {
       const calls: { toolCallId: string; toolName: string; input: unknown }[] = [];
       let text = "";
       let finish: StreamPart | undefined;
@@ -477,6 +485,7 @@ export class LanguageModel extends EventTarget {
       for (const k of Object.keys(NO_USAGE) as (keyof Usage)[]) s.usage[k] += used[k];
       const counted = used.inputTokens + used.outputTokens > 0 ? used.inputTokens + used.outputTokens : undefined;
       this.dispatchEvent(Object.assign(new Event("usage"), { usage: used }));
+      if (refused(finish)) throw new CloudError("refused", "The model refused to answer.");
 
       const assistant: unknown[] = text ? [{ type: "text", text }] : [];
       for (const c of calls) assistant.push({ type: "tool-call", ...c });

@@ -13,7 +13,9 @@
   unless set, up to the model's most); `stopWhen` on a prompt, called after each step that called tools, which ends
   the prompt when it returns true; `usage` counts `cacheReadTokens` and `cacheWriteTokens`. The shell now caches every
   call's prompt (Anthropic's automatic prompt caching) unless the call places its own breakpoints, so a session's
-  later prompts read the conversation from the cache.
+  later prompts read the conversation from the cache. A prompt with `stopWhen` has no 32-step limit: it ends its own
+  loop. A call the model refused rejects with code `"refused"`, after the shell's refusal fallback (on every Claude
+  model but Haiku) had its turn.
 - `LiveWorkerInfo.storage`: the room a file's blobs have, `{ bytes, blobs, most }`, as the cloud already sent it (null
   on a host that keeps no blobs).
 - `liveWorkers.open(id)` joins the share link that launched the app on `id` first, so someone new to the file can open
