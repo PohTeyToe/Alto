@@ -28,7 +28,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
-import { isBuildOutput, packWalk } from "../../appos-client/src/pack-walk.ts";
+import { isBuildOutput, packPath, packWalk } from "../../appos-client/src/pack-walk.ts";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
@@ -456,7 +456,7 @@ function counterBuild(did, own) {
 /** Packs a folder into a .wbn with the app's own packer (workers/dashboard/src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
 function pack(root, built) {
   const files = packWalk(root, built).map((f) => ({
-    path: "/" + relative(root, f).split(sep).join("/"),
+    path: packPath(root, f),
     body: readFileSync(f),
   }));
   console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
