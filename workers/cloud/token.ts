@@ -106,8 +106,10 @@ export class TokenError extends Error {
 
 /**
  * Verifies an app token's signature, type, issuer, scope and lifetime.
- * Says nothing about where it may be used from: the caller checks `lbl`
- * against `aud`'s label and the request's origin (routing.ts checkShell).
+ * Says nothing about where it may be used from: the caller checks that `lbl`
+ * is `aud`'s label, and that the request comes from a shell origin or no
+ * browser (routing.ts checkShell). `lbl` is the app's sandbox label, which
+ * #server builds the server's host from.
  */
 export async function verifyAppToken(
   token: string,
