@@ -133,8 +133,8 @@ async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId:
 const markdown = (text: string) => <Markdown text={text} />;
 
 /** One session of a trace: who uploaded it (an appOS person) and when, then its ATIF document. */
-function SessionView({ session, people, title }: { session: TraceSession; people: Person[]; title?: string }) {
-  const document = useMemo(() => fromTracehub(session, title), [session, title]);
+function SessionView({ session, people }: { session: TraceSession; people: Person[] }) {
+  const document = useMemo(() => fromTracehub(session), [session]);
   const person = people.find((p) => p.id === session.uploader.id);
   return (
     <section aria-label={session.title ?? session.name} className="flex min-w-0 flex-col gap-6 pb-8">
@@ -167,7 +167,7 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
   return (
     <div className="mx-auto flex max-w-4xl min-w-0 flex-col px-gutter pt-5">
       {doc.sessions.map((s) => (
-        <SessionView key={s.id} session={s} people={host.people} title={doc.sessions.length === 1 ? s.title : undefined} />
+        <SessionView key={s.id} session={s} people={host.people} />
       ))}
     </div>
   );

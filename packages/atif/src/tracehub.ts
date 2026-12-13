@@ -42,11 +42,8 @@ function content(m: TracehubMessage): ContentPart[] {
   return parts;
 }
 
-/**
- * The session's ATIF document: one finished trajectory for the session and one for each sub-agent under it, all in
- * one ATIF session. `title` names the document (the trace's title, else the session's).
- */
-export function fromTracehub(session: TracehubSession, title = session.title): AtifTrajectoriesDocument {
+/** The session's ATIF document: one finished trajectory for the session and one for each sub-agent under it, all in one ATIF session. */
+export function fromTracehub(session: TracehubSession): AtifTrajectoriesDocument {
   const trajectories: TrajectoryWithSteps[] = [];
 
   /** One trajectory from its turns; `path` is its place in the session ("" for the session, "3.0" for a sub-agent). */
@@ -97,6 +94,6 @@ export function fromTracehub(session: TracehubSession, title = session.title): A
   };
 
   walk(session.id, session.turns, "", session.agent);
-  const doc: AtifTrajectoriesDocument = { meta: documentMeta("tracehub"), sessions: [sessionOf(session.id, title, trajectories)], trajectories };
+  const doc: AtifTrajectoriesDocument = { meta: documentMeta("tracehub"), sessions: [sessionOf(session.id, session.title, trajectories)], trajectories };
   return link(doc);
 }
