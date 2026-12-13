@@ -142,7 +142,6 @@ function FrameBadge({ s, sx, sy }: { s: ShareSession; sx: number; sy: number }) 
       onPointerDown={(e) => e.stopPropagation()}
       onClick={() => openShareSheet(s.frameId)}
       aria-label={`${label}: sharing settings`}
-      data-testid="share-badge"
     >
       <span className="share-dot" aria-hidden />
       {label}
@@ -218,7 +217,6 @@ function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: 
       aria-labelledby="share-title"
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      data-testid="share-sheet"
     >
       <h2 id="share-title">Share frame</h2>
       <p className="sheet-text">People with the link see this frame live in their browser: notes, windows and cursors.</p>

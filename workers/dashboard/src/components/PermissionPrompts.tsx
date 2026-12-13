@@ -105,7 +105,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
     run(() => addWithSignIn(prompt.target, popup));
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="connection-title" data-testid="connection-prompt" onClose={() => answer(undefined)}>
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="connection-title" onClose={() => answer(undefined)}>
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="connection-title">
@@ -169,7 +169,6 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
       ref={ref}
       className="app-info permission-prompt"
       aria-labelledby="ai-setup-title"
-      data-testid="ai-setup-prompt"
       onClose={dismissSetupNotice}
     >
       <div className="app-info-head">
@@ -218,7 +217,6 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       ref={ref}
       className="app-info permission-prompt"
       aria-labelledby="permission-title"
-      data-testid="permission-prompt"
       // Escape: no answer; a no, and not asked again in this page till the person decides (requestPermission).
       onClose={() => answer(undefined)}
     >
@@ -270,7 +268,6 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
       ref={ref}
       className="app-info permission-prompt"
       aria-labelledby="owner-prompt-title"
-      data-testid={room ? "storage-prompt" : "open-web-prompt"}
       onClose={() => answer(false)}
     >
       <div className="app-info-head">
@@ -325,7 +322,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
     answerInstallPrompt(prompt.id, install);
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="install-title" data-testid="install-prompt" onClose={() => answer(false)}>
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="install-title" onClose={() => answer(false)}>
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="install-title">

@@ -86,8 +86,6 @@ export function BrowserPane({ id, active, windowed, side }: { id: string; active
       name: title,
       icon: "/icons/browser.svg",
       appKey: "browser",
-      origin: location.origin,
-      publisher: "appOS",
       title: `${title}\n${state?.url ?? ""}`,
     });
   }, [id, title, state?.url]);
@@ -335,8 +333,6 @@ export function BrowserPane({ id, active, windowed, side }: { id: string; active
       <div
         className="browser-view"
         ref={view}
-        data-live={(live && !moving) || undefined}
-        data-moving={moving || undefined}
         style={state?.background ? { background: state.background } : undefined}
       >
         {error ? (

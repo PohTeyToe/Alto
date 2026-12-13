@@ -329,14 +329,8 @@ export interface TabInfo {
   name: string;
   icon?: string;
   appKey: string;
-  origin: string;
-  publisher: string;
   title: string;
-  openMs?: number;
-  openPath?: string;
   error?: string;
-  /** Opened from a share link, not installed: the tab offers Install. */
-  temporary?: boolean;
 }
 
 /** Where a tab's next launch lands instead of the app's start page (share links). */

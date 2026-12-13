@@ -37,7 +37,7 @@ export function Accounts() {
       )}
       {ready &&
         (accounts.length === 0 ? (
-          <div className="accounts-empty" data-testid="accounts-empty">
+          <div className="accounts-empty">
             <p className="accounts-empty-title">No accounts yet</p>
             <p className="settings-hint">Add one to keep your files on a server and open them on every device.</p>
           </div>
@@ -66,7 +66,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
     <li className="account-row" aria-label={`${a.label} on ${a.hostLabel}`}>
       <Avatar label={a.label} image={a.image} />
       <div className="account-row-who">
-        <p className="account-name" data-testid="account-name">
+        <p className="account-name">
           {a.label}
         </p>
         <p className="account-row-host">
@@ -80,7 +80,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         {a.id && (
           <p className="account-id">
             <span className="account-label">appOS ID</span>
-            <code data-testid="appos-id">{a.id}</code>
+            <code>{a.id}</code>
             <button className="ghost" onClick={() => void navigator.clipboard.writeText(a.id!).then(() => setCopied(true))}>
               {copied ? "Copied" : "Copy"}
             </button>
@@ -115,7 +115,7 @@ function AgentSignIns({ host }: { host: string }) {
   useEffect(() => void load(), [host]);
   if (!logins.length && !error) return null;
   return (
-    <div className="account-agents" data-testid="agent-sign-ins">
+    <div className="account-agents">
       <p className="account-label">Agents signed in here</p>
       {error && <p className="accounts-error">{error}</p>}
       <ul aria-label={`Agents signed in to ${host}`}>
@@ -161,7 +161,7 @@ function CloudAgents() {
   useEffect(() => void load(), []);
   if (!agents.length && !error) return null;
   return (
-    <div className="account-agents" data-testid="file-agents">
+    <div className="account-agents">
       <p className="account-label">Agents in your files</p>
       {error && <p className="accounts-error">{error}</p>}
       <ul aria-label="Agents in your files">
@@ -222,7 +222,7 @@ function HandleRow() {
         </form>
       ) : (
         <>
-          <code data-testid="appos-handle">@{handle}</code>
+          <code>@{handle}</code>
           <button type="button" className="ghost" onClick={() => setEditing(true)}>
             Change
           </button>

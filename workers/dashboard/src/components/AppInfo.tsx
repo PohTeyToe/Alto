@@ -122,7 +122,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
         </div>
       </div>
       {publisher.unsigned && (
-        <p className="notice" data-testid="unsigned-note">
+        <p className="notice">
           No publisher signature. appOS signed it on this device so it can run in its own sandbox.
         </p>
       )}
@@ -158,7 +158,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
         {(app.version || app.build !== undefined) && (
           <>
             <dt>Version</dt>
-            <dd data-testid="app-version">{releaseLabel(app)}</dd>
+            <dd>{releaseLabel(app)}</dd>
           </>
         )}
         <dt>{app.remote ? "URL" : "DID"}</dt>
@@ -236,7 +236,7 @@ function AppPermissions({ did, name, declared, network }: { did: string; name: s
       ) : null}
       {reaches ? (
         <ul className="grant-list" aria-label="Internet">
-          <li data-testid="app-network">
+          <li>
             <span>{network === "public" ? "Any public website" : "Websites"}</span>
             <span className="settings-hint">{networkDetail(network)}</span>
           </li>
@@ -293,12 +293,11 @@ function AppUpdates({ app }: { app: AppSummary }) {
       <p
         className={`app-updates-status${u?.lastError && !u.available && !u.pending ? " error" : ""}`}
         role="status"
-        data-testid="update-status"
       >
         {updateStatus(app)}
       </p>
       {u?.updated && (
-        <p className="app-updates-last" data-testid="update-last">
+        <p className="app-updates-last">
           Updated to {releaseLabel(u.updated)}
           {u.updated.from || u.updated.fromBuild !== undefined
             ? ` from ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}`

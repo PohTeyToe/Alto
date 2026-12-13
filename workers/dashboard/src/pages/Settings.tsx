@@ -180,7 +180,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
         <div className="settings-row">
           <span className="settings-saved">
             {p.connected.avatar && <img src={p.connected.avatar} alt="" width={20} height={20} style={{ borderRadius: "50%" }} />}
-            <span data-testid={`${id}-login`}>@{p.connected.login}</span>
+            <span>@{p.connected.login}</span>
           </span>
           <button type="button" className="ghost" disabled={busy} onClick={() => act(() => disconnect(id))}>
             Disconnect
@@ -260,7 +260,7 @@ function ConnectionsSection() {
       <h2 id="connections">Connections</h2>
       <p className="settings-hint">Servers you connected for an app. appOS keeps each key or sign-in and sends it only to its own server; apps never see one.</p>
       {custom.map((c) => (
-        <div key={c.id} className="settings-row" data-testid="connection">
+        <div key={c.id} className="settings-row">
           <span>
             {c.label} <span className="settings-hint">{new URL(c.url).hostname}, {how[c.auth]}, for {appName(c.app)}</span>
             {(c.uses || c.former) && <span className="settings-hint connection-uses">Used through its file by {usesLine(c, me)}</span>}
@@ -272,7 +272,7 @@ function ConnectionsSection() {
       ))}
       {shared.length > 0 && <p className="settings-hint">Added by people you share a file with, for that file. The key or sign-in is theirs. Remove takes it off your file.</p>}
       {shared.map((c) => (
-        <div key={c.id} className="settings-row" data-testid="shared-connection">
+        <div key={c.id} className="settings-row">
           <span>
             {c.label} <span className="settings-hint">{new URL(c.url).hostname}, for a file of {appName(c.app)}, added by an editor</span>
           </span>

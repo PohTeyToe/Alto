@@ -351,7 +351,7 @@ export function ShareViewer() {
             : undefined;
 
   return (
-    <div className={`share-viewer${canEdit ? " can-edit" : ""}`} data-testid="share-viewer">
+    <div className={`share-viewer${canEdit ? " can-edit" : ""}`}>
       <div
         ref={stage}
         className={`canvas tool-select bg-${shown?.background ?? "plain"}`}
@@ -421,7 +421,7 @@ export function ShareViewer() {
         )}
         {status !== "bad" && status !== "ended" && (
           <div className="share-pill">
-            <span className="muted" data-testid="share-access">
+            <span className="muted">
               {canEdit ? "Can edit" : "View only"}
             </span>
             {me && <span className="share-face" style={{ background: me.color }} aria-hidden />}

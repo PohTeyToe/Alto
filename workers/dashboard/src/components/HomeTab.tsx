@@ -133,7 +133,7 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
         )}
         <span className="home-menu-accounts-text">
           Manage accounts
-          <small data-testid="accounts-summary">
+          <small>
             {accounts.length === 0 ? "Not signed in" : accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
           </small>
         </span>
@@ -146,7 +146,7 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
       {item("Settings", () => navigate("/settings"))}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
-      <p className="home-menu-version" data-testid="appos-version">
+      <p className="home-menu-version">
         {PRODUCT_NAME} {PRODUCT_VERSION}
       </p>
     </div>

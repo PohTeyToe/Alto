@@ -25,7 +25,7 @@ export function LimitPicker({ value, onChange, label = "Spend limit" }: { value:
     else onChange(c);
   };
   return (
-    <fieldset className="limit-picker" data-testid="limit-picker">
+    <fieldset className="limit-picker">
       <legend>{label}</legend>
       <div className="limit-choices" role="radiogroup" aria-label={label}>
         {LIMIT_PRESETS.map((p) => (
@@ -98,7 +98,7 @@ export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
   if (!spend) return null;
   return (
     <>
-      <li className="ai-spend" data-testid="ai-spend">
+      <li className="ai-spend">
         <span>
           Today <strong>{formatMicros(spend.spent)}</strong>
           <span className="settings-hint">{spend.limit === null ? " · No limit" : ` of ${formatLimit(spend.limit)}`}</span>
@@ -155,7 +155,7 @@ export function LimitNoticeBar() {
   return raising ? (
     <RaiseDialog notice={notice} onClose={() => (setRaising(false), dismissLimitNotice())} />
   ) : (
-    <div className="ai-limit-notice" role="status" data-testid="ai-limit-notice">
+    <div className="ai-limit-notice" role="status">
       <span>{notice.appName} reached its AI spend limit for today.</span>
       <button type="button" className="ghost" onClick={dismissLimitNotice}>
         Dismiss
@@ -178,7 +178,7 @@ function RaiseDialog({ notice, onClose }: { notice: LimitNotice; onClose: () => 
   }, [value !== undefined]);
   if (value === undefined) return null;
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="raise-title" data-testid="raise-limit" onClose={onClose}>
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="raise-title" onClose={onClose}>
       <div className="app-info-head">
         <AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />
         <h2 id="raise-title">{notice.appName}'s AI spend limit</h2>

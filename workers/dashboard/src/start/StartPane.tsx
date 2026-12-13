@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Link, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { ago } from "../components/HomeSheets";
-import { getApp, onAppsChanged, publisherLabel, type InstalledApp } from "../lib/apps";
+import { getApp, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, startLists, type Own } from "../lib/app-files";
 import { useAccount } from "../lib/cloud";
 import { DEVICE, hostLabel, liveFileForLiveWorker, newFromDialog, openHomeFile } from "../lib/files";
@@ -61,8 +61,6 @@ export function StartPane({ id, active, windowed, side }: { id: string; active: 
       name: app.name,
       icon: app.icon,
       appKey: app.key,
-      origin: location.origin,
-      publisher: publisherLabel(app).text,
       title: `${app.name}\nPick a file, or make one`,
     });
   }, [id, app]);

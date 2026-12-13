@@ -139,10 +139,6 @@ function tabInfoOf(
     name,
     icon: shown.icon,
     appKey: shown.key,
-    origin,
-    publisher,
-    openMs: timing?.ms,
-    openPath: timing?.path,
     error: extra?.error ?? undefined,
     title: [
       name,
@@ -199,8 +195,7 @@ export function AppHost({ side }: { side?: string }) {
           if (!isAwake(t) || !getTabInfo(t)) {
             const app = byApp.get(g.app);
             if (app) {
-              const prev = getTabInfo(t);
-              setTabInfo(t, { ...tabInfoOf(app, g), openMs: prev?.openMs, openPath: prev?.openPath });
+              setTabInfo(t, tabInfoOf(app, g));
             }
           }
         }
@@ -536,7 +531,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
     else if (wanted !== at.current) frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted }, sandboxOrigin(runsOn(app)));
   }, [routed, app, id, location.pathname, location.search, location.hash, navigate]);
 
-  // What the header tab shows: name, icon, tooltip and test hooks. While a queued update activates, the installed
+  // What the header tab shows: name, icon and tooltip. While a queued update activates, the installed
   // app's.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;

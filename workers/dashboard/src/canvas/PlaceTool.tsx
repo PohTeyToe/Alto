@@ -145,7 +145,6 @@ export function PlaceTool({
     <div
       ref={el}
       className="canvas-place"
-      data-testid="place-tool"
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -172,7 +171,7 @@ export function PlaceTool({
         </button>
       </div>
       {dragging && screen && drawn && (
-        <div className={`canvas-place-preview${big(drawn) ? "" : " small"}`} style={screen} data-testid="place-preview">
+        <div className={`canvas-place-preview${big(drawn) ? "" : " small"}`} style={screen}>
           <AppIcon name={label.name} icon={label.icon} appKey={label.appKey} />
           <span className="canvas-place-name">{label.name}</span>
           <span className="canvas-place-size">

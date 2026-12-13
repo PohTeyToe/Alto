@@ -180,7 +180,7 @@ export function NotesLayer({ zoom, draft, notes: shown }: { zoom: number; draft?
   const { notes, selected, editing } = shown ? { notes: shown, selected: undefined, editing: undefined } : own;
   const sel = notes.find((n) => n.id === selected);
   return (
-    <div className="canvas-notes" data-testid="canvas-notes" style={{ "--z": zoom } as React.CSSProperties}>
+    <div className="canvas-notes" style={{ "--z": zoom } as React.CSSProperties}>
       {/* Big enough to hit-test anywhere (a 1px svg with overflow only
           paints outside its box); only the shapes take pointers. */}
       <svg className="canvas-notes-svg" width={2 * SVG_HALF} height={2 * SVG_HALF} aria-hidden>
@@ -379,7 +379,6 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" | "sticky" }>
     <div
       ref={ref}
       className={note.type === "text" ? "canvas-note note-text canvas-note-editing" : "sticky-text canvas-note-editing"}
-      data-testid="note-editor"
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       role="textbox"
@@ -902,7 +901,7 @@ export function MiniNotes({ toMini }: { toMini: (r: Rect) => Rect }) {
     return `${m.x.toFixed(1)},${m.y.toFixed(1)}`;
   };
   return (
-    <g className="mini-notes" data-testid="mini-notes">
+    <g className="mini-notes">
       {notes.map((n) => {
         if (n.type === "rect") {
           const m = toMini(n);

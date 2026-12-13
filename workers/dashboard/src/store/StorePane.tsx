@@ -41,8 +41,6 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
       name: "App Store",
       icon: "/icons/store.svg",
       appKey: "store",
-      origin: location.origin,
-      publisher: "appOS",
       title: "App Store\nApps for appOS",
     });
   }, [id]);

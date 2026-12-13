@@ -81,8 +81,6 @@ export function TerminalPane({ id, active, windowed, side }: { id: string; activ
       name: "Terminal",
       icon: "/icons/terminal.svg",
       appKey: "terminal",
-      origin: location.origin,
-      publisher: "appOS",
       title: "Terminal\nA shell on this Mac (appOS desktop)",
     });
   }, [id]);

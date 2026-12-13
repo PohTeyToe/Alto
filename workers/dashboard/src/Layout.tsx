@@ -243,7 +243,6 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
       role="tab"
       aria-selected={active}
       data-id={id}
-      data-tab-id={id}
       onPointerMove={(e) => {
         if (e.pointerType === "mouse" && e.buttons === 0 && !active) hover(id, () => id);
       }}
@@ -262,10 +261,6 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         // A touch hold lifts the tab for dragging; no native menu.
         if (reorder.touchActive()) e.preventDefault();
       }}
-      data-sandbox-origin={info?.origin}
-      data-publisher={info?.publisher}
-      data-open-ms={info?.openMs}
-      data-open-path={info?.openPath}
       title={info?.title}
     >
       <NavLink

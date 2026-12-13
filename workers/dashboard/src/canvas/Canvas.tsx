@@ -486,7 +486,6 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     >
       <div
         className={`canvas-world${flying ? " flying" : ""}`}
-        data-testid="canvas-world"
         style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}
       >
         <NotesLayer zoom={camera.z} draft={draft} />
@@ -673,7 +672,7 @@ function CanvasWindow({
       </header>
       <div className="canvas-window-body">
         {children}
-        {!interactive && <div className="canvas-window-shield" data-testid="window-shield" />}
+        {!interactive && <div className="canvas-window-shield" />}
       </div>
       {(["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
         <div
@@ -704,7 +703,7 @@ function Toolbar({
       <button aria-label="Zoom out" onClick={() => onZoom(0.8)}>
         −
       </button>
-      <span className="canvas-zoom" data-testid="canvas-zoom">
+      <span className="canvas-zoom">
         {Math.round(clampZoom(zoom) * 100)}%
       </span>
       <button aria-label="Zoom in" onClick={() => onZoom(1.25)}>
