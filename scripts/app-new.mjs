@@ -27,8 +27,10 @@ const NAME = /^[a-z][a-z0-9]{0,15}$/;
 const SKIP = new Set(["node_modules", "dist"]);
 
 /** apps/<name> in `repo`, from its apps/baseline; its key at `key`. Answers what it made. */
-export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(1), key = join(homedir(), `.config/appos/keys/appos-${name}.pem`), single = false, description = "" }) {
+export function newApp({ repo, name, title, key, single = false, description = "" }) {
   if (!NAME.test(name ?? "")) throw new Error(`app:new: a name is 1 to 16 lowercase letters or digits, starting with a letter (notes, todo2), not ${JSON.stringify(name)}.`);
+  title ??= name[0].toUpperCase() + name.slice(1);
+  key ??= join(homedir(), `.config/appos/keys/appos-${name}.pem`);
   if (!/^[A-Z][A-Za-z0-9 ]{0,39}$/.test(title)) throw new Error(`app:new: a title is up to 40 letters, digits or spaces, starting with a capital (Notes, Todo List), not ${JSON.stringify(title)}.`);
   const app = join(repo, "apps", name);
   const feed = join(repo, "workers/dashboard/public/apps", name);
