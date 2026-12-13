@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { runningApps } from "../lib/logs";
-import { connectRelay, type RelayStatus } from "../lib/relay-client";
+import { connectRelay } from "../lib/relay-client";
 import { callTool, createTools, toolList } from "../lib/tools";
 import { registerWebMcpTools } from "../lib/webmcp";
 
@@ -26,7 +26,6 @@ export function AgentBridge() {
   const nav = useRef(navigate);
   nav.current = navigate;
   const [toast, setToast] = useState<string | null>(null);
-  const [relay, setRelay] = useState<RelayStatus>("off");
 
   useEffect(() => {
     const host = { navigate: (p: string) => nav.current(p), runningApps };
@@ -37,9 +36,7 @@ export function AgentBridge() {
       call: (name, args = {}) => callTool(impls, name, args),
       webmcp: webmcp.mode,
     };
-    document.documentElement.dataset.webmcp = webmcp.mode;
     const disconnect = connectRelay(impls, {
-      onStatus: setRelay,
       onInstalled: (name, updated) => setToast(`${updated ? "Updated" : "Installed"} ${name}`),
     });
     return () => {
@@ -48,10 +45,6 @@ export function AgentBridge() {
       delete window.appos;
     };
   }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.relay = relay;
-  }, [relay]);
 
   useEffect(() => {
     if (!toast) return;
