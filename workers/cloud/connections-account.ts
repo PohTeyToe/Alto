@@ -14,9 +14,9 @@
 //
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
-// "custom-row:<id>" (they were one value, "custom", moved on the next write: a value has a size limit, and a
+// "custom-row:<id>" (they were one value, "custom", which the constructor moves: a value has a size limit, and a
 // refresh rewrote them all); their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { keysKey, openKey, sealKey } from "./ai-keys";
 import {
   CONNECT_TTL_MS,
@@ -193,6 +193,17 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   /** Each provider's sign-in (workers/cloud/connections.ts ProviderSession), over this account's rows. */
   #sessions = new Map<string, ProviderSession>();
 
+  constructor(ctx: DurableObjectState, env: ConnectionsEnv) {
+    super(ctx, env);
+    // Custom connections were one value, "custom", until Dec 13, 2026: an account holding it moves it to rows when it
+    // starts. Delete this once no account can hold it.
+    const old = ctx.storage.kv.get<Record<string, CustomRow>>("custom");
+    if (old) {
+      for (const r of Object.values(old)) ctx.storage.kv.put(CUSTOM_ROW + r.id, r);
+      ctx.storage.kv.delete("custom");
+    }
+  }
+
   get #kv() {
     return this.ctx.storage.kv;
   }
@@ -272,7 +283,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   summary(): ConnectionsSummary {
     return {
       providers: Object.fromEntries(Object.values(PROVIDERS).map((p) => [p.id, this.#providerSummary(p)])),
-      custom: Object.values(this.#custom()).map(({ secret: _s, host: _h, ...shown }) => {
+      custom: this.#custom().map(({ secret: _s, host: _h, ...shown }) => {
         const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${shown.id}`);
         const former = this.#kv.get<number>(`former:${shown.id}`);
         return { ...shown, ...(uses ? { uses } : {}), ...(former ? { former } : {}) };
@@ -372,21 +383,15 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   // --- Custom connections
 
-  #custom(): Record<string, CustomRow> {
-    const all = { ...(this.#kv.get<Record<string, CustomRow>>("custom") ?? {}) };
-    for (const [, row] of this.#kv.list<CustomRow>({ prefix: CUSTOM_ROW })) all[row.id] = row;
-    return all;
+  /** Every custom connection, in the order they were added (their `at`): Settings and connections.list() show it so. */
+  #custom(): CustomRow[] {
+    return [...this.#kv.list<CustomRow>({ prefix: CUSTOM_ROW })].map(([, row]) => row).sort((a, b) => a.at - b.at);
   }
   #customRow(id: string): CustomRow | undefined {
-    return this.#kv.get<CustomRow>(CUSTOM_ROW + id) ?? this.#kv.get<Record<string, CustomRow>>("custom")?.[id];
+    return this.#kv.get<CustomRow>(CUSTOM_ROW + id);
   }
-  /** Writes one custom connection (undefined: removes it), first moving the old single value's rows to their own. */
+  /** Writes one custom connection; undefined removes it. */
   #putCustom(id: string, row: CustomRow | undefined) {
-    const old = this.#kv.get<Record<string, CustomRow>>("custom");
-    if (old) {
-      for (const r of Object.values(old)) this.#kv.put(CUSTOM_ROW + r.id, r);
-      this.#kv.delete("custom");
-    }
     if (row) this.#kv.put(CUSTOM_ROW + id, row);
     else this.#kv.delete(CUSTOM_ROW + id);
   }
@@ -410,7 +415,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     if (!this.env.APPOS_AI_KEYS_SECRET) throw customRefusal("not-configured");
     const url = parseCustomUrl(input.url);
     if (!url) throw customRefusal("bad-request", "A connection's address is an https URL, such as https://mcp.example.com/mcp.");
-    if (Object.keys(this.#custom()).length >= MAX_CUSTOM) throw customRefusal("bad-request", `An account keeps at most ${MAX_CUSTOM} connections. Remove one in Settings.`);
+    if (this.#custom().length >= MAX_CUSTOM) throw customRefusal("bad-request", `An account keeps at most ${MAX_CUSTOM} connections. Remove one in Settings.`);
     return { url };
   }
 
@@ -744,7 +749,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       }
     }
     if (only !== "providers" && caller.declared?.custom) {
-      for (const row of Object.values(this.#custom())) {
+      for (const row of this.#custom()) {
         if (row.app !== caller.app || (caller.liveWorker !== undefined && row.liveWorker !== caller.liveWorker)) continue;
         out.push({ id: row.id, provider: CUSTOM, label: row.label, scopes: [], url: row.url });
       }
