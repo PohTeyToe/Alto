@@ -2912,15 +2912,16 @@ export class AppRunner extends DurableObject<Env> {
       return json(view());
     }
     let rotated: { id: string; key: string; role: GrantRole } | undefined;
-    if (role === null) {
-      // The links they could rejoin by go with them: the one they came by, and the standing ones every member of their
-      // role reads (#invite). A live one is replaced, so there is still a link of that role to hand out (the old URL stops
-      // working for everyone).
+    const lowered = role === "viewer" && g.grants[who] === "editor";
+    if (role === null || lowered) {
+      // The links that gave them what they lose go with it: the one they came by, and the standing ones every member of
+      // their role reads (#invite); lowered, only the editor links, since a link raises whoever opens it (#join). A live
+      // one is replaced, so there is still a link of that role to hand out (the old URL stops working for everyone).
       const links = await this.#links();
       const via = this.#vias()[who]?.via;
       const known = new Set<string>();
-      if (via && via !== "direct") known.add(via);
-      for (const r of g.grants[who] === "viewer" ? ["viewer"] : ["viewer", "editor"]) {
+      if (via && via !== "direct" && (!lowered || links[via]?.role === "editor")) known.add(via);
+      for (const r of lowered ? ["editor"] : g.grants[who] === "viewer" ? ["viewer"] : ["viewer", "editor"]) {
         const standing = this.#kv.get<string>(`invite-link:${r}`);
         if (standing) known.add(standing);
       }
@@ -3018,12 +3019,24 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   async #join(request: Request, user: string, isMember: boolean): Promise<Response> {
-    if (isMember) return json({ joined: true });
+    if (isMember && request.method !== "POST") return json({ joined: true });
     if (request.method !== "POST") return fail("method", "POST { key }.", 405);
     const body = (await jsonBody(request)) as { key?: unknown } | null;
     const given = typeof body?.key === "string" ? body.key : "";
     const link = await linkForKey(await this.#links(), given);
     const state = link && linkState(link, Date.now());
+    if (isMember) {
+      // A member who opens a link of a higher role is raised to it, as leaving and joining again would; a link never
+      // lowers anyone, and what the owner took away (#joinCaps) stays away.
+      const meta = this.#meta()!;
+      const now = this.#grants().grants[user];
+      if (link && state === "live" && link.role === "editor" && now === "viewer" && this.#joinCaps()[user] === undefined) {
+        await this.#setRole(meta, user, "editor", { via: link.id });
+        log("joined", { app: meta.app, role: "editor", raised: true });
+        return json({ joined: true, role: "editor" });
+      }
+      return json({ joined: true, ...(now ? { role: now } : {}) });
+    }
     if (!link || state === "revoked") return fail("bad-key", "This share link is not valid (it may have been replaced).", 403);
     if (state === "expired") return fail("link-expired", "This share link has expired. Ask for a new one.", 403);
     const cap = this.#joinCaps()[user];
