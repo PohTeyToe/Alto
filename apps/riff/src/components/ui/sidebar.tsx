@@ -14,11 +14,8 @@ import {
 } from "@/components/ui/sheet"
 import { PanelLeftIcon } from "lucide-react"
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = 256
 const SIDEBAR_WIDTH_MOBILE = "18rem"
-const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 /** How far the rail must be dragged before it resizes instead of toggling. */
 const RAIL_DRAG_THRESHOLD = 3
 
@@ -58,28 +55,18 @@ function useSidebar(name?: string) {
   return context
 }
 
-const readStoredWidth = (key: string) => {
-  try {
-    const stored = Number(localStorage.getItem(key))
-    return Number.isFinite(stored) && stored > 0 ? stored : undefined
-  } catch {
-    return undefined
-  }
-}
-
 /**
- * State for one sidebar. Providers can be nested (one per side): each sidebar keeps its own open state (remembered in
- * `cookieName`), width (remembered in localStorage), keyboard shortcut, and mobile sheet.
+ * State for one sidebar, on the right, controlled by its owner (open and width). Providers can be nested: each sidebar
+ * has its own keyboard shortcut and mobile sheet, and remembers its open state (in `cookieName`) and width (in
+ * localStorage, `${cookieName}_width`).
  */
 function SidebarProvider({
   name = "sidebar",
-  defaultOpen = true,
-  open: openProp,
-  onOpenChange: setOpenProp,
-  cookieName = SIDEBAR_COOKIE_NAME,
-  keyboardShortcut = SIDEBAR_KEYBOARD_SHORTCUT,
-  defaultWidth = SIDEBAR_WIDTH,
-  width: widthProp,
+  open,
+  onOpenChange,
+  cookieName,
+  keyboardShortcut = null,
+  width,
   onWidthChange,
   minWidth = 200,
   maxWidth = 480,
@@ -89,15 +76,13 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   name?: string
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
-  cookieName?: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  cookieName: string
   /** Toggles with Ctrl/Cmd and this key; null for none. */
   keyboardShortcut?: string | null
-  defaultWidth?: number
-  width?: number
-  onWidthChange?: (width: number) => void
+  width: number
+  onWidthChange: (width: number) => void
   minWidth?: number
   /** Pixels, or a function for a limit that depends on the window. */
   maxWidth?: number | (() => number)
@@ -105,32 +90,20 @@ function SidebarProvider({
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
 
-  // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value
-      if (setOpenProp) {
-        setOpenProp(openState)
-      } else {
-        _setOpen(openState)
-      }
-
-      // This sets the cookie to keep the sidebar state.
+      onOpenChange(openState)
+      // Remembers the sidebar's state.
       document.cookie = `${cookieName}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     },
-    [setOpenProp, open, cookieName]
+    [onOpenChange, open, cookieName]
   )
 
   const widthKey = `${cookieName}_width`
-  const [_width, _setWidth] = React.useState(() => readStoredWidth(widthKey) ?? defaultWidth)
-  const width = widthProp ?? _width
   const setWidth = React.useCallback(
     (next: number) => {
-      if (onWidthChange) onWidthChange(next)
-      else _setWidth(next)
+      onWidthChange(next)
       try {
         localStorage.setItem(widthKey, String(Math.round(next)))
       } catch {
@@ -204,7 +177,7 @@ function SidebarProvider({
             } as React.CSSProperties
           }
           className={cn(
-            "group/sidebar-wrapper flex min-h-svh w-full",
+            "flex min-h-svh w-full",
             className
           )}
           {...props}
@@ -216,15 +189,7 @@ function SidebarProvider({
   )
 }
 
-function Sidebar({
-  side = "left",
-  className,
-  children,
-  dir,
-  ...props
-}: React.ComponentProps<"div"> & {
-  side?: "left" | "right"
-}) {
+function Sidebar({ className, children, dir, ...props }: React.ComponentProps<"div">) {
   const { isMobile, state, openMobile, setOpenMobile, resizing } = useSidebar()
 
   if (isMobile) {
@@ -241,7 +206,7 @@ function Sidebar({
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
-          side={side}
+          side="right"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>
@@ -255,10 +220,9 @@ function Sidebar({
 
   return (
     <div
-      className="group peer hidden text-sidebar-foreground md:block"
+      className="group hidden text-sidebar-foreground md:block"
       data-state={state}
       data-collapsible={state === "collapsed" ? "offcanvas" : ""}
-      data-side={side}
       data-resizing={resizing || undefined}
       data-slot="sidebar"
     >
@@ -268,15 +232,13 @@ function Sidebar({
         className={cn(
           "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-out group-data-resizing:transition-none",
           "group-data-[collapsible=offcanvas]:w-0",
-          "group-data-[side=right]:rotate-180"
+          "rotate-180"
         )}
       />
       <div
         data-slot="sidebar-container"
-        data-side={side}
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-out group-data-resizing:transition-none data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
-          "group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          "fixed inset-y-0 right-0 z-10 hidden h-svh w-(--sidebar-width) border-l transition-[right,width] duration-200 ease-out group-data-resizing:transition-none group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
           className
         )}
         {...props}
@@ -341,8 +303,8 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       onPointerDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget.setPointerCapture(event.pointerId)
-        const side = event.currentTarget.closest("[data-side]")?.getAttribute("data-side")
-        drag.current = { x: event.clientX, width, dir: side === "right" ? -1 : 1, moved: false }
+        // On the right: dragging left widens it.
+        drag.current = { x: event.clientX, width, dir: -1, moved: false }
       }}
       onPointerMove={(event) => {
         const current = drag.current
@@ -367,12 +329,11 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       onClick={(event) => event.detail === 0 && toggleSidebar()}
       title="Toggle Sidebar"
       className={cn(
-        "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
+        "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "in-data-[state=expanded]:cursor-col-resize",
-        "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
+        "[[data-state=collapsed]_&]:cursor-w-resize",
         "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar",
-        "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
-        "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
+        "[[data-collapsible=offcanvas]_&]:-left-2",
         className
       )}
       {...props}

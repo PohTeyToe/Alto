@@ -239,7 +239,7 @@ function SessionView({ recording }: { recording: Recording }) {
               }}
             />
           </div>
-          <Sidebar side="right" className="[&>[data-sidebar=sidebar]]:bg-background">
+          <Sidebar className="[&>[data-sidebar=sidebar]]:bg-background">
             <TranscriptPanel
               transcript={transcript}
               partial={partial}

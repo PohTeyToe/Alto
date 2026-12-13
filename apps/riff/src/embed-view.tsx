@@ -112,7 +112,7 @@ function EmbedView({ session }: { session: EmbeddedSession }) {
               </div>
             </ScrollArea>
           </div>
-          <Sidebar side="right" className="[&>[data-sidebar=sidebar]]:bg-background">
+          <Sidebar className="[&>[data-sidebar=sidebar]]:bg-background">
             <TranscriptPanel
               transcript={transcript}
               partial={null}
