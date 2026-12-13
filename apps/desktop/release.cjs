@@ -11,7 +11,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { RELEASE_KEYS, signFeed, verifyFeed } = require("./release-key.cjs");
+const { RELEASE_KEYS, signFeed } = require("./release-key.cjs");
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const out = path.resolve(arg("out") ?? process.env.APPOS_DESKTOP_DL ?? path.join(os.homedir(), ".appos/desktop-dl"));
@@ -28,13 +28,13 @@ function feedBuild() {
 const build = arg("build") ? Number(arg("build")) : feedBuild() + 1;
 if (!Number.isInteger(build) || build < 1) throw new Error(`bad build ${build}`);
 const notes = arg("notes") ?? `appOS Desktop ${version} (build ${build})`;
-// The feed is signed (release-key.cjs), with the private half of a pinned key: checked before anything is built.
-const keyFile = process.env.APPOS_DESKTOP_RELEASE_KEY;
-if (!keyFile) throw new Error("Set APPOS_DESKTOP_RELEASE_KEY to the release key's PEM file: the updater installs only a signed feed.");
-const releaseKey = crypto.createPrivateKey(fs.readFileSync(keyFile, "utf8"));
-if (!verifyFeed({ version: "", build: 0, url: "", sha256: "", notes: "", signature: signFeed({ version: "", build: 0, url: "", sha256: "", notes: "" }, releaseKey) })) {
-  throw new Error(`${keyFile} isn't one of release-key.cjs's RELEASE_KEYS (${RELEASE_KEYS.length} pinned): pin its public half there first.`);
-}
+// The feed is signed (release-key.cjs) with the private half of a pinned key, checked before anything is built:
+// APPOS_DESKTOP_RELEASE_KEY is the key's PEM (`nomos secret run APPOS_DESKTOP_RELEASE_KEY -- pnpm -C apps/desktop release`).
+const pem = process.env.APPOS_DESKTOP_RELEASE_KEY;
+if (!pem) throw new Error("Set APPOS_DESKTOP_RELEASE_KEY to the release key (PEM): the updater installs only a signed feed.");
+const releaseKey = crypto.createPrivateKey(pem);
+const publicKey = crypto.createPublicKey(releaseKey).export({ type: "spki", format: "der" }).toString("base64");
+if (!RELEASE_KEYS.includes(publicKey)) throw new Error(`APPOS_DESKTOP_RELEASE_KEY isn't pinned in release-key.cjs's RELEASE_KEYS (${RELEASE_KEYS.length} pinned).`);
 
 const sh = (cmd, args) => execFileSync(cmd, args, { cwd: __dirname, stdio: "inherit" });
 

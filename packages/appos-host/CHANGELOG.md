@@ -3,8 +3,7 @@
 ## 0.0.33
 
 - An AI call's finish part carries the cost its limit is charged (providerMetadata.appos.costUsd): a call cut off
-  upstream reported $0 though it was charged, and one a fallback model answered was charged at the model called and
-  reported at the one that answered. Both are now the one price, at the model that answered.
+  upstream reported $0 though it was charged.
 
 ## 0.0.32
 
