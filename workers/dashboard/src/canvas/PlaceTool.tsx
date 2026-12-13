@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { AppIcon } from "../components/AppIcon";
 import { getApp } from "../lib/apps";
 import { getLiveFile, liveFileTitle } from "../lib/live-files";
-import { isBrowserId, isStartId, isStoreId, isTerminalId, startAppId } from "../terminal/bridge";
+import { builtinAppOf, isStartId, startAppId } from "../terminal/bridge";
 import type { Camera, Rect } from "./geometry";
 
 // Placing a new window: the app picked in the launcher (or the App Store)
@@ -21,20 +21,12 @@ interface Label {
   appKey: string;
 }
 
-const BUILTIN = (id: string): Label | undefined =>
-  isTerminalId(id)
-    ? { name: "Terminal", icon: "/icons/terminal.svg", appKey: "terminal" }
-    : isBrowserId(id)
-      ? { name: "Browser", icon: "/icons/browser.svg", appKey: "browser" }
-      : isStoreId(id)
-        ? { name: "App Store", icon: "/icons/store.svg", appKey: "store" }
-        : undefined;
 
 /** The name and icon of what `id` opens, before it runs. */
 function useLabel(id: string): Label {
-  const [label, setLabel] = useState<Label>(() => BUILTIN(id) ?? { name: "the app", appKey: id });
+  const [label, setLabel] = useState<Label>(() => builtinAppOf(id) ?? { name: "the app", appKey: id });
   useEffect(() => {
-    const builtin = BUILTIN(id);
+    const builtin = builtinAppOf(id);
     if (builtin) return setLabel(builtin);
     let live = true;
     void (async () => {

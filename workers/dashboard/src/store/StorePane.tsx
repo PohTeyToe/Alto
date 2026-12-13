@@ -10,7 +10,7 @@ import { markOpenStart } from "../lib/sandbox";
 import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
 import { drawNextWindow } from "../canvas/launcherState";
-import { isStartId } from "../terminal/bridge";
+import { BUILTIN_APPS, isStartId } from "../terminal/bridge";
 import "./store.css";
 
 
@@ -38,9 +38,7 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
 
   useEffect(() => {
     setTabInfo(id, {
-      name: "App Store",
-      icon: "/icons/store.svg",
-      appKey: "store",
+      ...BUILTIN_APPS.store,
       title: "App Store\nApps for appOS",
     });
   }, [id]);

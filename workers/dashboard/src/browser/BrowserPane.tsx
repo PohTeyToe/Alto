@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getTabs, setTabInfo } from "../lib/tabs";
 import { OPEN_LIVE_FILE } from "../lib/sandbox";
 import { forwardPinch } from "../canvas/pinch";
-import { desktop, newBrowserId, type BrowserState } from "../terminal/bridge";
+import { BUILTIN_APPS, desktop, newBrowserId, type BrowserState } from "../terminal/bridge";
 import "./browser.css";
 
 /**
@@ -83,9 +83,8 @@ export function BrowserPane({ id, active, windowed, side }: { id: string; active
   const title = state?.title || hostOf(state?.url) || "Browser";
   useEffect(() => {
     setTabInfo(id, {
+      ...BUILTIN_APPS.browser,
       name: title,
-      icon: "/icons/browser.svg",
-      appKey: "browser",
       title: `${title}\n${state?.url ?? ""}`,
     });
   }, [id, title, state?.url]);

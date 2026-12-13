@@ -166,6 +166,17 @@ export const startAppId = (id: string) => id.slice(START_PREFIX.length);
 /** Built-in tabs (terminals, browsers, the App Store, start pages): shell UI, not live files. */
 export const isBuiltinId = (id: string) => isTerminalId(id) || isBrowserId(id) || isStoreId(id) || isStartId(id);
 
+/** The built-in apps' name, icon and app key: their tabs, tiles and windows. */
+export const BUILTIN_APPS = {
+  terminal: { name: "Terminal", icon: "/icons/terminal.svg", appKey: "terminal" },
+  browser: { name: "Browser", icon: "/icons/browser.svg", appKey: "browser" },
+  store: { name: "App Store", icon: "/icons/store.svg", appKey: "store" },
+} as const;
+
+/** The built-in app a tab id is, if it is one (not a start page, which is its app's). */
+export const builtinAppOf = (id: string) =>
+  isTerminalId(id) ? BUILTIN_APPS.terminal : isBrowserId(id) ? BUILTIN_APPS.browser : isStoreId(id) ? BUILTIN_APPS.store : undefined;
+
 const randomHex = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 export function newTerminalId(): string {

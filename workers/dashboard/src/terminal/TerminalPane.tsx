@@ -4,7 +4,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import { getTabs, setTabInfo } from "../lib/tabs";
-import { desktop, terminalCwd } from "./bridge";
+import { BUILTIN_APPS, desktop, terminalCwd } from "./bridge";
 
 const LIGHT = {
   background: "#ffffff",
@@ -78,9 +78,7 @@ export function TerminalPane({ id, active, windowed, side }: { id: string; activ
 
   useEffect(() => {
     setTabInfo(id, {
-      name: "Terminal",
-      icon: "/icons/terminal.svg",
-      appKey: "terminal",
+      ...BUILTIN_APPS.terminal,
       title: "Terminal\nA shell on this Mac (appOS desktop)",
     });
   }, [id]);

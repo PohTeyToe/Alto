@@ -44,7 +44,7 @@ import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { CLOUD, TRASH_DAYS } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
-import { desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../terminal/bridge";
+import { BUILTIN_APPS, desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../terminal/bridge";
 
 type Sheet =
   | { kind: "info"; appId: string }
@@ -69,8 +69,8 @@ interface Builtin {
 }
 
 const BUILTINS: Builtin[] = [
-  { key: "browser", name: "Browser", icon: "/icons/browser.svg", subtitle: "The web, in appOS", numbered: false, isOwn: isBrowserId, newId: newBrowserId },
-  { key: "terminal", name: "Terminal", icon: "/icons/terminal.svg", subtitle: "A shell on this Mac", numbered: true, isOwn: isTerminalId, newId: newTerminalId },
+  { key: "browser", name: BUILTIN_APPS.browser.name, icon: BUILTIN_APPS.browser.icon, subtitle: "The web, in appOS", numbered: false, isOwn: isBrowserId, newId: newBrowserId },
+  { key: "terminal", name: BUILTIN_APPS.terminal.name, icon: BUILTIN_APPS.terminal.icon, subtitle: "A shell on this Mac", numbered: true, isOwn: isTerminalId, newId: newTerminalId },
 ];
 
 /** The built-in apps: appOS Desktop's. */
@@ -400,9 +400,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       ? [
           {
             key: "store",
-            name: "App Store",
-            icon: "/icons/store.svg",
-            appKey: "store",
+            ...BUILTIN_APPS.store,
             open: () => navigate(`/apps/${STORE_ID}`),
           },
         ]
