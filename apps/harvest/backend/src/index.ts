@@ -35,6 +35,8 @@ type Caller = StatewireHost.Caller;
 
 interface Env {
   appos: {
+    /** The verified caller (the runtime reads the platform's x-appos-* stamp): undefined for nobody. */
+    caller(): { user?: string; roles: string[]; via?: string } | undefined;
     /** Runs onSchedule later; a pending one with the same key is replaced. */
     schedule(when: Date, data: unknown, options: { key: string }): Promise<unknown>;
   };
@@ -144,9 +146,10 @@ export class Harvest extends DurableObject<Env> {
     const url = new URL(request.url);
     const path = url.pathname;
     // The platform names the caller; nothing else reaches fetch() (agents' MCP comes through onMcp).
-    if (!request.headers.get("x-appos-user")) return error(401, "signed-out", "Sign in through appOS.");
+    const caller = this.env.appos.caller();
+    if (!caller?.user) return error(401, "signed-out", "Sign in through appOS.");
     if (path.startsWith("/sw/")) return this.#serve(request);
-    const roles = (request.headers.get("x-appos-roles") ?? "").split(",");
+    const roles = caller.roles;
     if (path === "/items" && request.method === "GET") {
       const state = url.searchParams.get("state");
       const before = url.searchParams.get("before");
@@ -167,7 +170,7 @@ export class Harvest extends DurableObject<Env> {
         const mark = parseMark({ status: body.state, note: body.note, links: body.links, until: body.until });
         if ("error" in mark) return error(400, "bad-mark", mark.error);
         // The page's requests carry no via; a CLI's or an agent's token does.
-        const by: By = request.headers.get("x-appos-via") ? "agent" : "page";
+        const by: By = caller.via ? "agent" : "page";
         return this.#mark(id, mark, by) ? json({ id, state: mark.state }) : error(404, "not-found", "No such item.");
       }
     }
