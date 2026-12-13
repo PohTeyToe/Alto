@@ -250,7 +250,7 @@ function App() {
         )}
         {!busy && !current && saved.length === 0 && (
           <p className="mx-auto mt-6 max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
-            Paste a pull request. Claude reads it (the diff, the files after it, comments and linked issues) and writes one page: what changed, how, and the API
+            Paste a pull request. Claude reads it (the diff, the files after it and linked issues) and writes one page: what changed, how, and the API
             changes. It runs on your Anthropic key from appOS Settings → AI & voice.
           </p>
         )}

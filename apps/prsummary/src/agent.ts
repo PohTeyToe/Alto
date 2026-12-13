@@ -17,7 +17,7 @@ const MAX_STEPS = 40;
 const NUDGES = 2;
 
 export type Progress = (line: string) => void;
-export type Summary = { markdown: string; title: string; url: string; headSha: string; steps: number };
+export type Summary = { markdown: string; title: string; url: string; headSha: string };
 
 function truncate(s: string): string {
   return s.length <= MAX_TOOL_OUTPUT ? s : `${s.slice(0, MAX_TOOL_OUTPUT)}\n… (${s.length - MAX_TOOL_OUTPUT} more bytes cut; narrow the command with head, sed -n or grep)`;
@@ -29,7 +29,7 @@ export async function runAgent(
   files: Record<string, string>,
   task: string,
   { log = () => {}, signal }: { log?: Progress; signal?: AbortSignal } = {},
-): Promise<{ markdown: string; steps: number }> {
+): Promise<string> {
   const bash = new Bash({ files: { ...files, "/docs/blocks.md": BLOCKS_DOC }, cwd: "/pr" });
   let done: string | undefined;
   let steps = 0;
@@ -90,7 +90,7 @@ export async function runAgent(
     if (steps >= MAX_STEPS) break;
   }
   if (!done) throw new Error(`No summary after ${steps} steps.`);
-  return { markdown: `${done}\n`, steps };
+  return `${done}\n`;
 }
 
 /** Fetches the PR as the person (through appOS's GitHub, or their pasted token: src/github.ts) and summarizes it. */
@@ -99,6 +99,6 @@ export async function summarize(ref: PrRef, githubToken: string, model: Language
   log(`Reading ${ref.owner}/${ref.repo}#${ref.pr} from GitHub…`);
   const { files, meta } = await fetchPr(ref, githubToken);
   log(`Read ${Object.keys(files).length} files. Claude is exploring the PR.`);
-  const { markdown, steps } = await runAgent(model, files, `Summarize ${ref.owner}/${ref.repo}#${ref.pr}.`, opts);
-  return { markdown, title: meta.title, url: meta.url, headSha: meta.headSha, steps };
+  const markdown = await runAgent(model, files, `Summarize ${ref.owner}/${ref.repo}#${ref.pr}.`, opts);
+  return { markdown, title: meta.title, url: meta.url, headSha: meta.headSha };
 }

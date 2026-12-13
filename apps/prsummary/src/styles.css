@@ -35,7 +35,6 @@
   --border: oklch(0.92 0 0);
   --ring: oklch(0.708 0 0);
 
-  --code-fg: var(--foreground);
   --code-keyword: oklch(54.1% 0.281 293.009);
   --code-type: oklch(51.1% 0.096 186.391);
   --code-fn: oklch(54.6% 0.245 262.881);
@@ -79,7 +78,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Markdown: GitHub's rendered PR body on the left, the summary on the right. */
+/* Markdown: the summary. */
 .md {
   font-size: 14px;
   line-height: 1.6;
@@ -211,27 +210,3 @@ body {
   margin-bottom: 0.5em;
 }
 
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
-}
-.skeleton {
-  border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--foreground) 5%, transparent) 25%,
-    color-mix(in oklab, var(--foreground) 10%, transparent) 50%,
-    color-mix(in oklab, var(--foreground) 5%, transparent) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-}
