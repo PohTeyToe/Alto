@@ -2256,21 +2256,6 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Workspace agents went (Workspace.dropWorkspaceAgents): the grant one linked here, for workspace grant `workspace`,
-   * goes, with what it has open. No token was ever issued for such a grant.
-   */
-  async platformAgentUnlink(input: { app: string; className: string; grant: string; workspace: string }): Promise<boolean> {
-    // In Trash too: its agents go all the same.
-    const meta = this.#meta();
-    if (!meta || meta.app !== input.app || meta.className !== input.className) return false;
-    const g = this.#agents().get(input.grant) as (AgentGrant & { workspace?: string }) | undefined;
-    if (!g || g.workspace !== input.workspace) return false;
-    this.#agents().revoke(g.id);
-    await this.#agentGone(g);
-    return true;
-  }
-
-  /**
    * One of a person's own agents here, for their Accounts page (ShellEntry /oauth/agents): the grant as the Share
    * sheet shows it, and the file's name. Null when it no longer lets its agent in (revoked, expired, the file gone or
    * in Trash), or isn't theirs.
