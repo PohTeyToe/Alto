@@ -72,7 +72,7 @@ function readItem(bytes: Uint8Array, at: number, depth: number): CborItem {
       const len = length(arg, bytes, next);
       let text: string;
       try {
-        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(next, next + len));
+        text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(next, next + len));
       } catch {
         throw new CborError("CBOR: text is not valid UTF-8");
       }
