@@ -7,8 +7,6 @@ dist
 dist-host
 # A backend package's copy that aui-build builds in (apps/static-app.vite.ts), if a build stopped before removing it.
 .aui-build-*
-.next
-next-env.d.ts
 # The Code app's workbench, built from Code-OSS by `node apps/code/workbench/build.ts`.
 apps/code/public/vscode/
 # The terminal's Linux source, assembled by `node packages/appos-client/src/linux/source.ts apps/code/linux.json` to publish beside the bundle.
