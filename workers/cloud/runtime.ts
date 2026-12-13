@@ -37,7 +37,7 @@ export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : St
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, pin, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, made, ownKeys, pin, setPrototypeOf, stamped } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -201,8 +201,9 @@ function sealCtx(ctx) {
 }
 
 /**
- * Under a sealed ctx, the parent of the app's class in place of DurableObject, whose constructor takes only the
- * runtime's own ctx. The app's constructor passes the sealed one up; this gives DurableObject the real one, held in
+ * The parent of the app's class in place of DurableObject, which makes the backend's object itself (made: the
+ * wrapper takes no other) and whose constructor takes only the runtime's own ctx. The app's constructor passes the
+ * sealed one up (the real one on a host without a quota); this gives DurableObject the real one, held in
  * unsealing while the wrapped class is being made, and taken once. DurableObject stores it with an assignment
  * (this.ctx = ctx), which a setter the app put on its prototypes would see, so it makes the object on a prototype with
  * none (Bare), and the object then takes the app's prototype and the sealed ctx.
@@ -216,6 +217,7 @@ class SealedBase extends DurableObject {
     unsealing = null;
     if (pair === null) throw new ERROR("appos: a LiveWorker's class is made by the platform only.");
     const self = construct(DurableObject, [pair.real, env], Bare);
+    made(self);
     setPrototypeOf(self, new.target.prototype);
     defineProperty(self, "ctx", { __proto__: null, value: pair.sealed, writable: true, configurable: true, enumerable: true });
     return self;
@@ -570,7 +572,7 @@ function wrap(Base, name) {
   if (typeof Base !== "function") {
     throw new Error("The backend's main module does not export class " + name + ".");
   }
-  if (STORAGE_BYTES !== null) reparent(Base);
+  reparent(Base);
   const Wrapped = class extends Base {
     // The runtime's own ctx: the platform's methods use it, the app has a sealed one (sealCtx).
     #ctx;
@@ -590,7 +592,7 @@ function wrap(Base, name) {
         // A state that can't be wrapped: its sockets end when the app ends them.
       }
       const sealed = STORAGE_BYTES !== null ? sealCtx(ctx) : ctx;
-      unsealing = sealed === ctx ? null : { real: ctx, sealed };
+      unsealing = { real: ctx, sealed };
       try {
         super(sealed, { ...env, appos: makeAppos(state) });
       } finally {
@@ -598,7 +600,9 @@ function wrap(Base, name) {
       }
       // The app's constructor may have handed back another object, or given this one another prototype: the
       // supervisor's calls would then reach its code. From here on the prototype stays (appos-prims.js pin).
-      if (getPrototypeOf(this) !== Wrapped.prototype) throw new ERROR("appos: the backend's constructor changed what it makes.");
+      // Its identity, too: a Proxy of it (or anything else) answers getPrototypeOf as it likes, and workerd would call
+      // the supervisor's methods through it. Only the object SealedBase made is the backend.
+      if (!stamped(this) || getPrototypeOf(this) !== Wrapped.prototype) throw new ERROR("appos: the backend's constructor changed what it makes.");
       pin(this);
       this.#ctx = ctx;
       if (!defineProperty(this, "__apposState", { __proto__: null, value: state })) throw new ERROR("appos: the backend's constructor sealed what it makes.");
@@ -745,6 +749,10 @@ const PINNED = new WeakSet();
 const ADD = WeakSet.prototype.add;
 const HAS = WeakSet.prototype.has;
 export const pin = (o) => apply(ADD, PINNED, [o]);
+// The objects the platform itself made for a backend (SealedBase), before any app code saw them.
+const MADE = new WeakSet();
+export const made = (o) => apply(ADD, MADE, [o]);
+export const stamped = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, MADE, [o]);
 const pinned = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, PINNED, [o]);
 const NOT_YOURS = "appos: a LiveWorker's prototype is the platform's.";
 const objectSet = Object.setPrototypeOf;
