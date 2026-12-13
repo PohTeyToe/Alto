@@ -270,7 +270,6 @@ export const LIMITS = {
   cpuMs: 5000,
   /** Per request of an app's server. A LiveWorker's facet has FACET_BUDGET (workers/cloud/facet-budget.ts). */
   subRequests: 50,
-  /** Pending schedules per instance (workers/cloud/schedules.ts has the rest of their rules). */
   /** Notifications per instance per hour. */
   notifyPerHour: 30,
   membersPerLiveWorker: 100,
