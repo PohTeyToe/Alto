@@ -342,19 +342,13 @@ async function owns(id: unknown): Promise<boolean> {
 
 
 /**
- * The builds this copy ran (release.ts RanBuilds), from this origin's storage.
- *
- * Who is trusted with it: the app is, with its own copy's storage (it could only hurt itself); the page around it (the
- * parent, the host) is not. So the floor lives here, out of the parent's reach: a parent that sends no record, or an
- * old one, still can't put a lower build in, nor another bundle under the highest build that ran or the one stored last
- * (release.ts RanBuilds). Erasing the copy (or a
- * takeover, which erases it) takes the floor with it, as it takes the data the floor protects.
+ * Refuses a build this copy may not run: below its floor, another bundle as a build that ran, or no build. `ran` is
+ * the origin's own record (OriginMeta.ran, release.ts RanBuilds). Who is trusted with it: the app is, with its own
+ * copy's storage (it could only hurt itself); the page around it (the parent, the host) is not. So the floor lives
+ * here, out of the parent's reach: a parent that sends no record, or an old one, still can't put a lower build in,
+ * nor another bundle under a build that ran. Erasing the copy (or a takeover, which erases it) takes the floor with
+ * it, as it takes the data the floor protects.
  */
-function ranFromMeta(meta: Pick<OriginMeta, "ran">): RanBuilds | undefined {
-  return meta.ran;
-}
-
-/** Refuses a build this copy may not run (ranHere): below its floor, another bundle as a build that ran, or no build. */
 function checkRan(ran: RanBuilds | undefined, release: Release, bundleHash: string) {
   const refused = ranRefuses(ran, release, bundleHash);
   if (refused) throw new VerifyError(refused.message, refused.code);
@@ -445,7 +439,7 @@ async function loadRange(
   try {
     const meta = await readOriginMeta(db);
     const stored = meta.range;
-    let ran = ranFromMeta(meta);
+    let ran = meta.ran;
     let known: OriginBinding = { parent: meta.parent, bound: meta.bound };
     // What this origin holds from the same URL, if `previous` (the parent's, when it sent its own) signs it.
     const kept = stored?.url === url && previous ? stored : undefined;
@@ -690,7 +684,7 @@ async function handle(origin: string, message: unknown) {
       const db = await openStore();
       const meta = await readOriginMeta(db);
       const stored = meta.range;
-      const ran = ranFromMeta(meta);
+      const ran = meta.ran;
       const known: OriginBinding = { parent: meta.parent, bound: meta.bound };
       const previous = trust?.identity;
       // The build the parent runs: `hash` is only the label this origin stored it under, which the app's code can
@@ -749,7 +743,7 @@ async function handle(origin: string, message: unknown) {
         verifyWholeSigned(bytes, { previous, newerThan: current }),
         readOriginMeta(db),
       ]);
-      const ran = ranFromMeta(originMeta);
+      const ran = originMeta.ran;
       const release = verified.release;
       checkRan(ran, release, verified.bundleHash);
       if (data.apply === true) {
@@ -833,7 +827,7 @@ async function handle(origin: string, message: unknown) {
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);
     db = opened;
     const originMeta = await readOriginMeta(db);
-    let ran = ranFromMeta(originMeta);
+    let ran = originMeta.ran;
     let known: OriginBinding = { parent: originMeta.parent, bound: originMeta.bound };
     const previous = trust?.identity;
     // Verified every time, even when the bytes match what is stored: the
