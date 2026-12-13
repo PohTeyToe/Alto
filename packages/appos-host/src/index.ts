@@ -5,7 +5,7 @@
 //   embedApp(iframe, { src: "/apps/assistant.swbn", services: { ai: aiGateway({ url: "/api/ai" }) }, permissions: { ai: "granted" } });
 //
 // No React here: <AppOSApp> is appos-host/react. The backend end of aiGateway
-// is appos-host/server. GUIDE.md has the design and the security model.
+// is appos-host/server. README.md has the design and the security model.
 export {
   DEFAULT_SANDBOX,
   EmbedError,

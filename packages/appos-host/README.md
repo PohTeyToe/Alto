@@ -98,13 +98,12 @@ send **`Access-Control-Allow-Origin: *`** on every file (the readers are the app
 opens it). Redirects must stay on your server. Without the header the app doesn't load.
 
 Make the bundle with the app side's build tools, `@assistant-ui/appos`:
-`appos()` for Vite, its Next.js adapter, or `pack()` (packages/appos-client/GUIDE.md).
+`appos()` for Vite, its Next.js adapter, or `pack()` (packages/appos-client/README.md).
 
 ## Install
 
 The host side of appOS, `@assistant-ui/appos-host` (until 0.0.5, part of
-`@assistant-ui/appos`, which is now the app side). Not on npm yet under this
-name:
+`@assistant-ui/appos`, which is now the app side), on npm:
 
 ```sh
 pnpm add @assistant-ui/appos-host

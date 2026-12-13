@@ -9,10 +9,10 @@ import { dirname, join, resolve, sep } from "node:path";
 /** The runner's folder on this machine: kits, docs.json, runs/ and secrets/ (runner.ts). */
 export const HOME = join(homedir(), ".bakeoff");
 
-/** The kit's sources, keyed by their paths in the repository ("./packages/appos-client/GUIDE.md"). */
+/** The kit's sources, keyed by their paths in the repository ("./packages/appos-client/README.md"). */
 const KIT_FILES = import.meta.glob(
   [
-    "./packages/appos-client/GUIDE.md",
+    "./packages/appos-client/README.md",
     "./packages/appos-client/package.json",
     "./packages/appos-client/src/**/*",
     // The SDK only: the build tools (appos(), the Next.js adapter, pack() and its bin, the startup plugin) import appOS's

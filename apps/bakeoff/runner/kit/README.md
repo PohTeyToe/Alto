@@ -27,7 +27,7 @@ class, one instance per file of the app). There is no other server.
 | | |
 |---|---|
 | `docs/` | appOS's docs for app authors: `01-spec/` (app files, signing, updates, cloud backends, LiveWorkers, AI, connections, hosting, agents) and the guides beside it (`01-what-is-appos.md`, `03-embed-an-app.md`) |
-| `packages/appos-client/` | the SDK the page uses (`appos`, `LiveWorker`, `backend`), TypeScript source; `GUIDE.md` says how an app uses it. Its build tools are left out: skip GUIDE.md's "Making the bundle" and the package's `./vite`, `./next`, `./pack` and `./linux` exports, and pack with `scripts/appos.mjs` below |
+| `packages/appos-client/` | the SDK the page uses (`appos`, `LiveWorker`, `backend`), TypeScript source; `README.md` says how an app uses it. Its build tools are left out: skip its README's "Making the bundle" and the package's `./vite`, `./next`, `./pack` and `./linux` exports, and pack with `scripts/appos.mjs` below |
 | `packages/appos-statewire/` | Statewire for appOS: `./server` (`statewireFile`, `fileEvents`) and `./client` (`cloudTransport`), TypeScript source |
 | `examples/baseline/` | an appOS app built in appOS's own repository: a Statewire host on a LiveWorker (`backend/src/`) and its page (`src/main.tsx`). Its build (`apps/static-app.vite.ts`) and its `workspace:` dependencies are that repository's |
 | `examples/draw/` | an appOS app whose LiveWorker is one entry file: `backend/index.ts`, bundled into `dist/backend.js` after the page by `apps/static-app.vite.ts` |

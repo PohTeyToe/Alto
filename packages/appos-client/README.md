@@ -2,7 +2,7 @@
 
 The app side of appOS: the SDK an app's page imports, and the build tools
 that make the app a bundle. A website that runs apps imports the host side,
-`@assistant-ui/appos-host` (packages/appos-host/GUIDE.md).
+`@assistant-ui/appos-host` (packages/appos-host/README.md).
 
 ```ts
 import { appos } from "@assistant-ui/appos";
