@@ -16,10 +16,6 @@ function once(text: string, part: string) {
   return at >= 0 && text.indexOf(part, at + 1) < 0 ? at : -1;
 }
 
-/**
- * Where `start`–`end` of `was` begins in `now`: the stretch with up to CONTEXT characters on each side, once in both
- * texts. Undefined when it isn't (it changed, or the text around it did).
- */
 /** Where one text differs from another, as one stretch: from `from` in both, to `to` in the first and `toB` in the second. */
 export type Stretch = { from: number; to: number; toB: number };
 
@@ -41,6 +37,10 @@ export function beginAt(was: string, now: string, d: Stretch, at: number): Stret
   return { from, to, toB };
 }
 
+/**
+ * Where `start`–`end` of `was` begins in `now`: the stretch with up to CONTEXT characters on each side, once in both
+ * texts. Undefined when it isn't (it changed, or the text around it did).
+ */
 export function findAgain(was: string, now: string, start: number, end: number): number | undefined {
   for (const k of CONTEXT) {
     const before = was.slice(Math.max(0, start - k), start);
