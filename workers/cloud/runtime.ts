@@ -497,7 +497,7 @@ function makeAppos(state) {
     /**
      * The host's own services for this app, by name: host.call(name, payload) answers the host's JSON. For what
      * only one host has (the personal host's own records). Undefined where the host offers none (the cloud
-     * offers none), so an app checks for it. A host that offers calls attaches with info.hostCalls: true and
+     * offers Mint's, to the Mint app alone), so an app checks for it. A host that offers calls attaches with info.hostCalls: true and
      * answers platform.hostCall(name, payload).
      */
     get host() {
