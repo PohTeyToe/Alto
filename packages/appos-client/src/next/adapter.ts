@@ -69,7 +69,9 @@ interface Output {
   filePath?: string;
   sourcePage?: string;
   parentOutputId?: string;
-  fallback?: { filePath?: string };
+  /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */
+  parentFallbackMode?: unknown;
+  fallback?: { filePath?: string; initialStatus?: number };
 }
 
 interface BuildContext {
@@ -308,15 +310,28 @@ async function writeApp(
     if (!f.filePath || f.pathname === "/500") continue;
     putBuilt(f.pathname, f.filePath);
   }
+  const extensions = ctx.config.pageExtensions ?? ["tsx", "ts", "jsx", "js"];
   /** The bundle paths of route handlers' prerendered bodies. */
   const routeBodies = new Set<string>();
+  /** Route handlers that still run for some path: a response a file can't carry, or params Next builds on request. */
+  const stillRun = new Set<string>();
   for (const p of outputs.prerenders) {
     const file = p.fallback?.filePath;
     if (!file || p.pathname.startsWith("/_global-error")) continue;
+    const route = outputs.appRoutes.find((r) => r.id === p.parentOutputId);
+    // A handler with a source runs for the params Next didn't build ahead (dynamicParams), and for a response a file
+    // can't carry: a bundle file answers 200 (with the type its name gives; the bundle keeps no other headers).
+    const runnable = !!route?.sourcePage && !!routeSource(projectDir, route.sourcePage, extensions);
+    if (runnable && /\[/.test(route!.pathname) && p.parentFallbackMode !== false) stillRun.add(route!.id);
+    if (runnable && (p.fallback!.initialStatus ?? 200) !== 200) {
+      stillRun.add(route!.id);
+      continue;
+    }
     const path = putBuilt(p.pathname, file);
-    if (outputs.appRoutes.some((r) => r.id === p.parentOutputId)) routeBodies.add(path);
+    if (route) routeBodies.add(path);
     if (p.parentOutputId) served.add(p.parentOutputId);
   }
+  for (const id of stillRun) served.delete(id);
   /** The bundle paths copied from public/. */
   const fromPublic = new Set<string>();
   for (const path of publicFiles) {
@@ -332,7 +347,6 @@ async function writeApp(
   const isServed = (o: Output) => served.has(o.pathname) || served.has(o.id) || fromPublic.has(o.pathname);
 
   // Route handlers with no static answer run in the app's server module.
-  const extensions = ctx.config.pageExtensions ?? ["tsx", "ts", "jsx", "js"];
   const routes: { pathname: string; file: string }[] = [];
   for (const r of outputs.appRoutes) {
     if (r.pathname.endsWith(".rsc") || isServed(r) || routes.some((x) => x.pathname === r.pathname)) continue;
