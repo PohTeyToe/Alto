@@ -39,10 +39,17 @@ export function invocationLine(e: TracedInvocation, cpuLimitMs: number) {
 export function logText(message: unknown): string {
   const one = (v: unknown): string => {
     if (typeof v === "string") return v;
-    if (v instanceof Error) return `${v.name}: ${v.message}`;
     if (v && typeof v === "object" && typeof (v as { message?: unknown }).message === "string") {
-      const e = v as { name?: unknown; message: string };
-      return typeof e.name === "string" ? `${e.name}: ${e.message}` : e.message;
+      // Its name and message first, then its other fields (a status, a request id) as JSON; the stack stays out.
+      const { name, message, stack: _, ...rest } = v as { name?: unknown; message: string; stack?: unknown };
+      const head = typeof name === "string" ? `${name}: ${message}` : message;
+      let more = "";
+      try {
+        more = Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : "";
+      } catch {
+        // Not JSON: the words alone.
+      }
+      return head + more;
     }
     try {
       return JSON.stringify(v) ?? String(v);
