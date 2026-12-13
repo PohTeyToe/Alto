@@ -1,8 +1,8 @@
 /**
  * The developer commands: `appos push`, `appos dev`, `appos publish` and the rest
  * are appOS's scripts/appos.mjs, so one `appos` does both. This runs that script with the same arguments: the one in
- * the appOS checkout the command runs in (its own build of the tools, as `node scripts/appos.mjs` there), else the copy
- * this package ships (dev-tool/appos.mjs: the same script built into one file with no dependencies at pack time, as
+ * the appOS checkout this CLI itself runs from (its own build of the tools, as `node scripts/appos.mjs` there), else
+ * the copy this package ships (dev-tool/appos.mjs: the same script built into one file with no dependencies at pack time, as
  * /__appos/cli.mjs serves it), which works anywhere.
  */
 import { spawn } from "node:child_process";
@@ -18,9 +18,13 @@ export const DEV_HELP = `appos ${LISTED.join(" | ")} …`;
 
 const SHIPPED = resolve(dirname(fileURLToPath(import.meta.url)), "../dev-tool/appos.mjs");
 
-/** The script to run from `cwd`: the enclosing appOS checkout's, else the shipped copy; undefined when there is neither. */
+/**
+ * The script to run: the appOS checkout's own when this CLI runs from that checkout (its source, or a link to it), else
+ * the shipped copy; undefined when there is neither. Never a script found from the folder it runs in: any folder can
+ * hold a scripts/appos.mjs and a package.json named "appos", and running the CLI there would run that folder's code.
+ */
 function devTool(): string | undefined {
-  for (let dir = resolve(process.cwd()); ; dir = dirname(dir)) {
+  for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     const script = join(dir, "scripts/appos.mjs");
     if (existsSync(script)) {
       try {
