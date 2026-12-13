@@ -11,6 +11,8 @@
 //     stream, so Statewire's /sw/stream works. <url>/__appos/h is its webhook URL (env.appos.webhookUrl()).
 //   - Its blobs (env.appos.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
 //     cloud's do ("<code>: <message>"); they are gone when the stub stops.
+//   - <url>/__appos/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
+//     method, with the same caller.
 //   - Its schedules never come due, and signUrl() has no address to sign at.
 //
 // An app with no LiveWorker in its manifest gets its page alone, on a local file (appos.liveFile() has no actor).
@@ -62,6 +64,20 @@ export async function startStub(app) {
       headers.set("x-appos-roles", "owner");
     }
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(await Array.fromAsync(req));
+    // A LiveWorker's call (liveWorker.call), as the runner makes it: the class's method, with the caller, for { result }.
+    if (!webhook && req.url === "/_rpc" && req.method === "POST") {
+      const { method, args } = JSON.parse(body.toString("utf8") || "{}");
+      const caller = { user: headers.get("x-appos-user"), roles: (headers.get("x-appos-roles") ?? "").split(",").filter(Boolean) };
+      try {
+        const result = await worker.__apposRpc(method, Array.isArray(args) ? args : [], caller);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ result: result === undefined ? null : result }));
+      } catch (e) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "rpc-error", message: e instanceof Error ? e.message : String(e) }));
+      }
+      return;
+    }
     const gone = new AbortController();
     res.on("close", () => gone.abort());
     const answer = await worker.fetch(new Request(url + req.url, { method: req.method, headers, body, signal: gone.signal }));
