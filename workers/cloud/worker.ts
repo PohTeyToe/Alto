@@ -62,7 +62,9 @@ import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_HEADER } from "../dashboard/src/lib/cloud-headers";
-import { partsProof, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
+import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
+import { wholeHead } from "../dashboard/src/lib/swbn/range";
+import { hex } from "../dashboard/src/lib/swbn/digest";
 import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import {
   APP_PROTOCOL,
@@ -986,7 +988,7 @@ export class AppStore extends DurableObject<Env> {
     const checked = await verifyPartsHead(
       { read: async (start, end) => head.subarray(start, end) },
       didFetcher(this.env, this.ctx.exports),
-      by ? undefined : { text: partsProof(did, size, proof!.at), signature: proof!.signature },
+      by ? undefined : { texts: (hash) => partsProofs(did, size, hash, proof!.at), signature: proof!.signature },
     );
     if (checked.did !== did) throw new DeployError(`This bundle is ${checked.did}, not ${did}.`, "wrong-app");
     if (this.get(checked.hash)) return { hash: checked.hash, partBytes: BUNDLE_PART_BYTES };
@@ -1266,18 +1268,31 @@ export class AppStore extends DurableObject<Env> {
         /* no proof */
       }
       const proof = signature?.length ? { at: Number(q.get("at")), signature } : undefined;
-      // Into the App Store, the sender holds a key the DID lists now (partsProof over the bundle's size, within PROOF_MS).
-      const proven = async (size: number) =>
-        !!proof && Math.abs(Date.now() - proof.at) <= PROOF_MS && (await signedByDid(did, partsProof(did, size, proof.at), proof.signature, didFetcher(this.env, this.ctx.exports)));
+      // Into the App Store, the sender holds a key the DID lists now (partsProof over the bundle's size and hash, within PROOF_MS).
+      const proven = async (size: number, hash: string) => {
+        if (!proof || Math.abs(Date.now() - proof.at) > PROOF_MS) return false;
+        for (const text of partsProofs(did, size, hash, proof.at)) {
+          if (await signedByDid(did, text, proof.signature, didFetcher(this.env, this.ctx.exports))) return true;
+        }
+        return false;
+      };
+      // A bundle sent whole: its hash as its signed list names it (no list: the put refuses it anyway).
+      const wholeHash = async (bytes: Uint8Array) => {
+        try {
+          return hex((await wholeHead(bytes)).list.wbn);
+        } catch {
+          return "";
+        }
+      };
       try {
         if (parts && !hash) return json(await this.beginParts(body!, Number(q.get("size")), did, publish ? "" : (q.get("by") ?? ""), proof));
         let record: Deployed;
         if (parts) {
           const etags = (await jsonBody(request)) as unknown;
           if (!HASH.test(hash!) || !Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
-          record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size"))), by: publish ? "" : (q.get("by") ?? "") });
+          record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size")), hash!), by: publish ? "" : (q.get("by") ?? "") });
         } else {
-          if (publish && !(await proven(body!.length))) return fail("no-proof", "Sign the upload with the app's key, now (pnpm app publish does).", 403);
+          if (publish && !(await proven(body!.length, await wholeHash(body!)))) return fail("no-proof", "Sign the upload with the app's key, now (pnpm app publish does).", 403);
           record = await this.put(body!, did, { frontendOnly: publish, list: publish });
         }
         if (publish) return json(this.#list(record, did));

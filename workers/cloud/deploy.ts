@@ -209,7 +209,7 @@ async function deployHead(source: RangeSource): Promise<{ head: RangeHead; did: 
 export async function verifyPartsHead(
   source: RangeSource,
   fetcher?: (url: string) => Promise<Response>,
-  proof?: { text: string; signature: Uint8Array },
+  proof?: { texts: (hash: string) => string[]; signature: Uint8Array },
 ): Promise<{ did: string; hash: string; build?: number }> {
   const { head, did } = await deployHead(source);
   let keys: string[];
@@ -219,11 +219,14 @@ export async function verifyPartsHead(
     throw new DeployError(e instanceof Error ? e.message : String(e), (e as { code?: string }).code ?? "verify");
   }
   if (proof) {
-    const data = new TextEncoder().encode(proof.text);
     let held = false;
-    for (const k of keys) {
-      const key = parseKey(k);
-      if (key && (await verifyOne(key, proof.signature, data))) held = true;
+    for (const text of proof.texts(hex(head.list.wbn))) {
+      const data = new TextEncoder().encode(text);
+      for (const k of keys) {
+        const key = parseKey(k);
+        if (key && (await verifyOne(key, proof.signature, data))) held = true;
+      }
+      if (held) break;
     }
     if (!held) throw new DeployError(`Sign the upload with a key ${did} lists (pnpm app publish does).`, "no-proof", 403);
   }
