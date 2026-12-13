@@ -154,7 +154,8 @@ async function promotePlan(plan) {
   if (plan.action === "unchanged") return console.log(`${rawConfig.name} is unchanged (${plan.fingerprint}); not deploying.`);
   if (plan.action === "version") {
     try {
-      return await promote(configPath, plan.versionId);
+      // Its config is the live version's (upload checked), so are the non-versioned settings: only the deployment.
+      return await promote(configPath, plan.versionId, { settings: false });
     } catch (e) {
       console.log(`::warning::${rawConfig.name}: putting version ${plan.versionId} live failed (${e.message}); deploying it whole.`);
     }

@@ -16,7 +16,8 @@ export function uploadedVersion(file) {
   throw new Error(`No version id in ${file}`);
 }
 
-export async function promote(configPath, versionId, token = process.env.CLOUDFLARE_API_TOKEN) {
+/** `settings` false skips the settings' call, for a version whose config is the live one's (deploy-worker.mjs). */
+export async function promote(configPath, versionId, { token = process.env.CLOUDFLARE_API_TOKEN, settings: sync = true } = {}) {
   const config = readJsonc(readFileSync(configPath, "utf8"), configPath);
   const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id;
   const sha = process.env.APPOS_DEPLOY_SHA;
@@ -33,6 +34,6 @@ export async function promote(configPath, versionId, token = process.env.CLOUDFL
   };
   const settings = Object.fromEntries(["logpush", "tail_consumers", "streaming_tail_consumers", "observability"].filter((k) => config[k] !== undefined).map((k) => [k, config[k]]));
   await api("deployments", "POST", { strategy: "percentage", versions: [{ version_id: versionId, percentage: 100 }], ...(sha && { annotations: { "workers/message": sha } }) });
-  if (Object.keys(settings).length) await api("script-settings", "PATCH", settings);
+  if (sync && Object.keys(settings).length) await api("script-settings", "PATCH", settings);
   console.log(`${config.name}: version ${versionId} is live.`);
 }

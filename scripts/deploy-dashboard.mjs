@@ -37,7 +37,7 @@ const wrangler = (args, env) => run("wrangler", [...args, "-c", "workers/dashboa
 
 if (mode === "promote") {
   const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (token) await promote("workers/dashboard/wrangler.jsonc", uploadedVersion(versionFile), token);
+  if (token) await promote("workers/dashboard/wrangler.jsonc", uploadedVersion(versionFile), { token });
   else wrangler(["versions", "deploy", `${uploadedVersion(versionFile)}@100`, "-y", ...message]);
 } else {
   if (cliDir) for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));

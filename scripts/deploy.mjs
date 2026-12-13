@@ -167,7 +167,7 @@ if (step === "sign") {
 const uploads = () => [
   ["cloud upload", "node", ["scripts/deploy-worker.mjs", "workers/cloud/wrangler.jsonc", "upload", plan("cloud")]],
   ["sandbox upload", "node", ["scripts/deploy-worker.mjs", "workers/sandbox/wrangler.jsonc", "upload", plan("sandbox")]],
-  ["dashboard upload", "pnpm", ["dashboard:upload", versions, "--cli", cli]],
+  ["dashboard upload", "node", ["scripts/deploy-dashboard.mjs", "upload", versions, "--cli", cli]],
 ];
 
 if (step === "upload" || step === "deploy") {
@@ -218,6 +218,6 @@ async function promoteAll(uploaded) {
     console.log(`${newer}: this commit's dashboard isn't put live${changed.length ? `, but its ${changed.join(" and ")} deployed: main deploys again` : ""}.`);
     finish({ parts: all, superseded: true, live: after?.sha, main: movedSince, ...(changed.length && { errors: [`${changed.join(", ")} of an older commit may be live under a newer dashboard`] }) }, changed.length ? 3 : 0);
   }
-  const p = await parts([["dashboard promote", "pnpm", ["dashboard:promote", versions]]]);
+  const p = await parts([["dashboard promote", "node", ["scripts/deploy-dashboard.mjs", "promote", versions]]]);
   finish({ parts: { ...all, ...p.parts }, errors: p.errors }, p.ok ? 0 : 1);
 }
