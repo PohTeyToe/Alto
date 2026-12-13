@@ -12,7 +12,7 @@ import { fileUrl, homeFiles, hostLabel, type HomeFile, type HostFolder, type Hos
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
 import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
-import { base64url } from "../share/protocol";
+import { base64url } from "./room-keys";
 
 /** One of the app's files, as appos.files.list() and recent() answer: what it is and where, never its data. */
 export interface AppFile {

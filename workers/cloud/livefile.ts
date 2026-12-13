@@ -21,7 +21,6 @@ import { readJson, readRequestCapped } from "./bodies";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import {
   FILE_ID_BYTES,
-  FILE_ID_RE,
   FILE_KEY_BYTES,
   FILE_KEY_HEADER,
   FILE_PROTOCOL,
@@ -30,15 +29,14 @@ import {
   MAX_PEERS,
   allowCreate,
   byteLength,
+  FILE_ID_RE,
+  FILE_KEY_PROTOCOL,
   gcDecision,
-  hashKey,
   ipBucket,
-  keyFromProtocols,
   parseClientMessage,
-  randomToken,
-  sameHash,
   type FileMessage,
 } from "../dashboard/src/livefile/protocol";
+import { hashKey, keyFromProtocols, randomToken, sameHash } from "../dashboard/src/lib/room-keys";
 
 interface Meta {
   app: string;
@@ -91,7 +89,7 @@ export class LiveFile extends DurableObject {
 
   async fetch(request: Request): Promise<Response> {
     const upgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
-    const meta = await this.#check(upgrade ? keyFromProtocols(request.headers.get("sec-websocket-protocol")) : request.headers.get(FILE_KEY_HEADER));
+    const meta = await this.#check(upgrade ? keyFromProtocols(request.headers.get("sec-websocket-protocol"), FILE_KEY_PROTOCOL) : request.headers.get(FILE_KEY_HEADER));
     if (meta instanceof Response) return meta;
     if (request.method === "DELETE") {
       for (const ws of this.ctx.getWebSockets()) {

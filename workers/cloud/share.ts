@@ -13,19 +13,20 @@ import { DurableObject } from "cloudflare:workers";
 import { readJson } from "./bodies";
 import {
   COLORS,
+  KEY_PROTOCOL,
   MAX_GUESTS,
+  SHARE_ID_BYTES,
+  SHARE_ID_RE,
+  SHARE_KEY_BYTES,
   SHARE_PROTOCOL,
-  guestPolicy,
-  hashKey,
   isAccess,
-  keyFromProtocols,
   parseGuestMessage,
   parseOwnerMessage,
-  randomToken,
   type Access,
   type Peer,
   type RoomMessage,
 } from "../dashboard/src/share/protocol";
+import { hashKey, keyFromProtocols, randomToken, sameHash } from "../dashboard/src/lib/room-keys";
 
 interface Meta {
   owner: string;
@@ -75,8 +76,8 @@ export class ShareRoom extends DurableObject {
     const meta = this.#meta();
     if (!meta) return text("not-found", 404);
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return text("upgrade", 426);
-    const key = keyFromProtocols(request.headers.get("sec-websocket-protocol"));
-    if (!key || (await hashKey(key)) !== meta.keyHash) return text("bad-key", 403);
+    const key = keyFromProtocols(request.headers.get("sec-websocket-protocol"), KEY_PROTOCOL);
+    if (!key || !sameHash(await hashKey(key), meta.keyHash)) return text("bad-key", 403);
     const role = new URL(request.url).searchParams.get("role") === "owner" ? "owner" : "guest";
     const user = request.headers.get(SHARE_USER_HEADER) || undefined;
     if (role === "owner" && user !== meta.owner) return text("not-owner", 403);
@@ -132,23 +133,16 @@ export class ShareRoom extends DurableObject {
 
     const msg = parseGuestMessage(data);
     if (!msg) return this.#send(ws, { t: "error", code: "bad-message", message: "Not understood." });
-    switch (guestPolicy(meta.access, msg)) {
-      case "broadcast":
-        if (msg.t === "cursor") {
-          this.#broadcast({ t: "cursor", from: peer.id, name: peer.name, color: peer.color, x: msg.x, y: msg.y, ...(msg.click ? { click: true } : {}) }, ws);
-        }
-        return;
-      case "rename":
-        if (msg.t === "name") {
-          (ws as any).serializeAttachment({ ...peer, name: msg.name });
-          this.#broadcast({ t: "peers", peers: this.#peers() });
-        }
-        return;
-      case "to-owner":
-        if (msg.t === "op") this.#toOwner({ t: "op", from: peer.id, op: msg.op });
-        return;
-      case "refuse":
-        return this.#send(ws, { t: "error", code: "read-only", message: "This share is view only." });
+    // Cursors and names go to everyone; edits go to the owner only with write access.
+    switch (msg.t) {
+      case "cursor":
+        return this.#broadcast({ t: "cursor", from: peer.id, name: peer.name, color: peer.color, x: msg.x, y: msg.y, ...(msg.click ? { click: true } : {}) }, ws);
+      case "name":
+        (ws as any).serializeAttachment({ ...peer, name: msg.name });
+        return this.#broadcast({ t: "peers", peers: this.#peers() });
+      case "op":
+        if (meta.access !== "write") return this.#send(ws, { t: "error", code: "read-only", message: "This share is view only." });
+        return this.#toOwner({ t: "op", from: peer.id, op: msg.op });
     }
   }
 
@@ -178,8 +172,6 @@ export class ShareRoom extends DurableObject {
         meta.access = msg.access;
         this.ctx.storage.kv.put("meta", meta);
         return this.#broadcast({ t: "access", access: msg.access });
-      case "stop":
-        return this.#end();
     }
   }
 
@@ -210,12 +202,12 @@ export async function shareRoute(request: Request, path: string, user: string | 
     if (!user) return text("signed-out", 401);
     const body = (await readJson(request, 1024)) as { access?: unknown } | null | undefined;
     const access: Access = isAccess(body?.access) ? body.access : "read";
-    const id = randomToken(16);
-    const key = randomToken(32);
+    const id = randomToken(SHARE_ID_BYTES);
+    const key = randomToken(SHARE_KEY_BYTES);
     await exports.ShareRoom.getByName(id).create(user, await hashKey(key), access);
     return new Response(JSON.stringify({ id, key, access }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  const m = /^\/share\/([A-Za-z0-9_-]{22})(\/connect)?$/.exec(path);
+  const m = new RegExp(`^/share/(${SHARE_ID_RE.source.slice(1, -1)})(/connect)?$`).exec(path);
   if (!m) return undefined;
   const room = exports.ShareRoom.getByName(m[1]);
   if (m[2] && request.method === "GET") {

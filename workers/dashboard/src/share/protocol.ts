@@ -12,8 +12,10 @@ export type Access = "read" | "write";
 export const isAccess = (a: unknown): a is Access => a === "read" || a === "write";
 
 /** A share's public name: 16 random bytes, base64url. */
+export const SHARE_ID_BYTES = 16;
 export const SHARE_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 /** The link's secret (in the #fragment, never the path): 32 random bytes, base64url. */
+export const SHARE_KEY_BYTES = 32;
 export const SHARE_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
 /** The WebSocket subprotocol a room answers with. */
 export const SHARE_PROTOCOL = "appos-share";
@@ -28,26 +30,6 @@ const OWNER_MESSAGE_BYTES = 4 * 1024 * 1024;
 
 /** Cursor colours, in join order. */
 export const COLORS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f", "#12a594", "#ffb224"];
-
-export function base64url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export const randomToken = (n: number) => base64url(crypto.getRandomValues(new Uint8Array(n)));
-
-export async function hashKey(key: string): Promise<string> {
-  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))));
-}
-
-/** The key a WebSocket request offers in its subprotocols. */
-export function keyFromProtocols(header: string | null): string | undefined {
-  for (const p of (header ?? "").split(",").map((s) => s.trim())) {
-    if (p.startsWith(KEY_PROTOCOL)) return p.slice(KEY_PROTOCOL.length);
-  }
-  return undefined;
-}
 
 export interface Peer {
   id: string;
@@ -87,6 +69,7 @@ export type Shot = { kind: "image"; src: string } | { kind: "text"; text: string
 
 /** What a guest with write access may change on the owner's canvas. */
 export type GuestOp =
+  /** Guests add text notes only. */
   | { k: "note.add"; note: Note }
   | { k: "note.move"; id: string; dx: number; dy: number }
   | { k: "window.focus"; id: string }
@@ -107,8 +90,7 @@ export type OwnerMessage =
   | { t: "cursor"; x: number | null; y: number | null; click?: boolean; ghost?: { id: string; name: string; color: string } }
   | { t: "ghost-leave"; id: string }
   | { t: "name"; name: string }
-  | { t: "access"; access: Access }
-  | { t: "stop" };
+  | { t: "access"; access: Access };
 
 /** Room → owner and guests. */
 export type RoomMessage =
@@ -133,39 +115,15 @@ const num = (v: unknown, lo = -LIMIT, hi = LIMIT): v is number => typeof v === "
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const isId = (v: unknown): v is string => typeof v === "string" && ID_RE.test(v);
 const MAX_TEXT = 2000;
-const MAX_POINTS = 2000;
 
-/** A note from a peer, or undefined. Copies only known fields. */
-export function parseNote(v: unknown): Note | undefined {
+/** A guest's new note, or undefined: guests add text only. Copies only known fields. */
+function parseNote(v: unknown): Note | undefined {
   if (!v || typeof v !== "object") return undefined;
   const n = v as Record<string, unknown>;
-  if (!isId(n.id)) return undefined;
-  const sw = n.sw === undefined ? undefined : num(n.sw, 0.5, 60) ? n.sw : null;
-  if (sw === null) return undefined;
-  const withSw = <T extends object>(o: T) => (sw === undefined ? o : { ...o, sw });
-  switch (n.type) {
-    case "text":
-      if (!num(n.x) || !num(n.y) || !num(n.size, 8, 400) || typeof n.text !== "string") return undefined;
-      if (!n.text.trim() || n.text.length > MAX_TEXT) return undefined;
-      return { id: n.id, type: "text", x: n.x, y: n.y, text: n.text, size: n.size };
-    case "rect":
-      if (!num(n.x) || !num(n.y) || !num(n.w, 0) || !num(n.h, 0)) return undefined;
-      return withSw({ id: n.id, type: "rect" as const, x: n.x, y: n.y, w: n.w, h: n.h });
-    case "arrow":
-      if (![n.x1, n.y1, n.x2, n.y2].every((c) => num(c))) return undefined;
-      return withSw({ id: n.id, type: "arrow" as const, x1: n.x1 as number, y1: n.y1 as number, x2: n.x2 as number, y2: n.y2 as number });
-    case "pen": {
-      if (!Array.isArray(n.points) || n.points.length === 0 || n.points.length > MAX_POINTS) return undefined;
-      const points: number[][] = [];
-      for (const p of n.points) {
-        if (!Array.isArray(p) || p.length < 2 || p.length > 3 || !num(p[0]) || !num(p[1])) return undefined;
-        if (p.length === 3 && !num(p[2], 0, 1)) return undefined;
-        points.push(p.slice() as number[]);
-      }
-      return withSw({ id: n.id, type: "pen" as const, points });
-    }
-  }
-  return undefined;
+  if (!isId(n.id) || n.type !== "text") return undefined;
+  if (!num(n.x) || !num(n.y) || !num(n.size, 8, 400) || typeof n.text !== "string") return undefined;
+  if (!n.text.trim() || n.text.length > MAX_TEXT) return undefined;
+  return { id: n.id, type: "text", x: n.x, y: n.y, text: n.text, size: n.size };
 }
 
 export function parseGuestOp(v: unknown): GuestOp | undefined {
@@ -220,17 +178,6 @@ export function parseGuestMessage(raw: string): GuestMessage | undefined {
   return undefined;
 }
 
-/**
- * What the room does with a guest's message: cursors and names go to
- * everyone; edits go to the owner only with write access, and are refused
- * otherwise.
- */
-export function guestPolicy(access: Access, msg: GuestMessage): "broadcast" | "rename" | "to-owner" | "refuse" {
-  if (msg.t === "cursor") return "broadcast";
-  if (msg.t === "name") return "rename";
-  return access === "write" ? "to-owner" : "refuse";
-}
-
 /** The owner's message, checked loosely (the owner is trusted, but bounded). */
 export function parseOwnerMessage(raw: string): OwnerMessage | undefined {
   if (raw.length > OWNER_MESSAGE_BYTES) return undefined;
@@ -268,8 +215,6 @@ export function parseOwnerMessage(raw: string): OwnerMessage | undefined {
     }
     case "access":
       return isAccess(m.access) ? { t: "access", access: m.access } : undefined;
-    case "stop":
-      return { t: "stop" };
   }
   return undefined;
 }
