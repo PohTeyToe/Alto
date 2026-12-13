@@ -319,18 +319,28 @@ export class Repo<F extends GitFs = GitFs> {
       const out: Commit[] = [];
       // The commits whose history the path's comes from: past a parent it's the same in, only that parent (git's
       // history simplification), so a merge that kept one side's version never credits the other side's.
-      const live = new Set([head]);
-      for await (const c of this.walk(head, PATH_WALK_MAX)) {
-        if (out.length >= depth) break;
-        if (!live.delete(c.oid)) continue;
+      // Only commits passed on to are queued, so no clock skew between commits can skip one.
+      const queue = this.queue();
+      const seen = new Set<string>();
+      await queue.push(head);
+      for (let n = 0; n < PATH_WALK_MAX && out.length < depth; n++) {
+        const c = queue.pop();
+        if (!c) break;
+        if (seen.has(c.oid)) continue;
+        seen.add(c.oid);
         const mine = (await folder(c.oid))?.entries.get(name);
         const parents = await Promise.all(c.commit.parent.map(async (p) => (await folder(p))?.entries.get(name)));
-        const same = parents.findIndex((p) => p === mine);
-        if (same >= 0) {
-          live.add(c.commit.parent[same]);
+        // Not there, nor in any parent (a first commit without it): nothing to go on to.
+        if (mine === undefined && parents.every((p) => p === undefined)) {
+          if (c.commit.parent.length) await queue.push(c.commit.parent[0]);
           continue;
         }
-        for (const p of c.commit.parent) live.add(p);
+        const same = parents.findIndex((p) => p === mine);
+        if (same >= 0) {
+          await queue.push(c.commit.parent[same]);
+          continue;
+        }
+        for (const p of c.commit.parent) await queue.push(p);
         out.push(leanCommit(c));
       }
       return out;
@@ -362,14 +372,21 @@ export class Repo<F extends GitFs = GitFs> {
       const out: Record<string, CommitInfo> = {};
       // Each commit's names still looked for in it: past a parent an entry is the same in, only that parent (git's
       // history simplification), so a merge that kept one side's version never credits the other side's.
-      const live = new Map<string, Set<string>>([[commit, new Set(left)]]);
-      const pass = (oid: string, names: Iterable<string>) => {
+      // Only commits passed on to are queued, each with its names (again, if more come after it was looked at: clock
+      // skew between commits), so none is skipped.
+      const live = new Map<string, Set<string>>();
+      const queue = this.queue();
+      const pass = async (oid: string, names: Iterable<string>) => {
         const got = live.get(oid) ?? new Set<string>();
-        for (const n of names) got.add(n);
+        for (const n of names) if (left.has(n)) got.add(n);
+        if (!got.size) return;
         live.set(oid, got);
+        await queue.push(oid);
       };
-      for await (const c of this.walk(commit, PATH_WALK_MAX)) {
-        if (!left.size) break;
+      await pass(commit, left);
+      for (let n = 0; n < PATH_WALK_MAX && left.size; n++) {
+        const c = queue.pop();
+        if (!c) break;
         const names = live.get(c.oid);
         live.delete(c.oid);
         if (!names) continue;
@@ -379,7 +396,7 @@ export class Repo<F extends GitFs = GitFs> {
         // The folder is as it was in a parent: nothing in it changed here.
         const sameFolder = parents.findIndex((p) => p?.oid === mine.oid);
         if (sameFolder >= 0) {
-          pass(c.commit.parent[sameFolder], names);
+          await pass(c.commit.parent[sameFolder], names);
           continue;
         }
         for (const name of names) {
@@ -388,7 +405,7 @@ export class Repo<F extends GitFs = GitFs> {
           if (e === undefined) continue;
           const same = parents.findIndex((p) => p?.entries.get(name) === e);
           if (same >= 0) {
-            pass(c.commit.parent[same], [name]);
+            await pass(c.commit.parent[same], [name]);
             continue;
           }
           out[name] = infoOf(c);
@@ -518,6 +535,35 @@ export class Repo<F extends GitFs = GitFs> {
         await add(p);
       }
     }
+  }
+
+  /**
+   * Commits to look at, the newest by commit time first: one queued already isn't queued twice, and one the repository
+   * lacks (a shallow clone's edge) isn't queued.
+   */
+  private queue() {
+    const items: Commit[] = [];
+    const queued = new Set<string>();
+    return {
+      push: async (oid: string) => {
+        if (queued.has(oid)) return;
+        queued.add(oid);
+        try {
+          items.push(await this.readCommit(oid));
+        } catch (e) {
+          queued.delete(oid);
+          unlessFatal(e, undefined);
+        }
+      },
+      pop: (): Commit | undefined => {
+        if (!items.length) return undefined;
+        let i = 0;
+        for (let j = 1; j < items.length; j++) if (items[j].commit.committer.timestamp > items[i].commit.committer.timestamp) i = j;
+        const [c] = items.splice(i, 1);
+        queued.delete(c.oid);
+        return c;
+      },
+    };
   }
 
   /** `dir` in any commit's tree, read once per commit for one walk. */
