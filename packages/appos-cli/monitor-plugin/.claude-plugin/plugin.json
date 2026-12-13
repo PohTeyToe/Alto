@@ -1,16 +1,7 @@
 {
   "name": "appos-monitor",
   "version": "0.1.0",
-  "description": "The appOS files' events from the session's start, for appos agent's run (the appos plugin's own monitor does the same once installed)",
+  "description": "Empty in the appOS CLI: appos agent loads the appos plugin (plugin/) too, whose own monitor follows the files from the session's start. The Board module's agent.ts still loads this folder, so it stays.",
   "author": { "name": "appOS" },
-  "repository": "https://github.com/assistant-ui/appOS",
-  "experimental": {
-    "monitors": [
-      {
-        "name": "appos-events",
-        "command": "command -v appos >/dev/null && exec appos stream || exit 0",
-        "description": "Events from the appOS files this session follows, one JSON array per line."
-      }
-    ]
-  }
+  "repository": "https://github.com/assistant-ui/appOS"
 }
