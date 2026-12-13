@@ -128,7 +128,6 @@ export const bundleKey = (did: string, hash: string) => `bundles/${did}/${hash}`
  */
 export const BUNDLE_HTTP = { contentType: "application/octet-stream", contentDisposition: "attachment", cacheControl: "public, max-age=31536000, immutable" };
 
-
 export const shellOrigins = (env: Env) => (env.APPOS_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
 export const storeOrigins = (env: Env) => (env.APPOS_STORE_ORIGIN ?? "").split(/\s+/).filter(Boolean);
 
@@ -170,11 +169,8 @@ export const LIMITS = {
   // MAX_OUTPUT_TOKENS a call, DEFAULT_OUTPUT_TOKENS unless it asks (workers/cloud/ai.ts).
 } as const;
 
-
-
 /** What every request without the platform's sign-in gets, unless it reaches a file its owner opened to the web. */
 export const signedOut = () => fail("signed-out", "Sign in to appOS to use this app's cloud.", 401);
-
 
 /** Set by the runner on its own refusal of an agent's token (the edge answers it as nothing at the address). */
 export const AGENT_REFUSED = "x-appos-agent-refused";
@@ -182,7 +178,6 @@ export const AGENT_REFUSED = "x-appos-agent-refused";
 export function log(event: string, fields: Record<string, unknown>) {
   console.log(JSON.stringify({ src: "appos-cloud", event, ...fields }));
 }
-
 
 /**
  * The DID resolver the shared verification code uses (/__appos/did?id=…). Mint's own DID documents (workers/cloud/mint.ts)
@@ -199,8 +194,6 @@ export function didFetcher(env: Env, exports: any) {
   };
   return (u: string) => fetchDidDocument(new URL(u, "https://cloud.invalid"), fetcher);
 }
-
-
 
 /**
  * A JSON body, capped at LIMITS.requestBytes as it arrives (a chunked request declares no Content-Length for AppEntry to
@@ -273,19 +266,12 @@ async function readKept(env: Env, key: string, url: URL, max: number): Promise<{
 
 // --- Following the feeds
 
-
-
 export async function readFeed(env: Env, feed: string): Promise<UpdateEntry[]> {
   return parseUpdateManifest(JSON.parse(new TextDecoder().decode(await getPublic(env, feed, MANIFEST_MAX_BYTES, 10_000))), feed);
 }
 
 /** One feed entry: its build, version and bundle. */
 export const listedKey = (e: UpdateEntry) => `${e.build ?? ""}:${e.version}:${e.hash ?? e.src}`;
-
-
-
-
-
 
 // --- Platform key
 
@@ -332,10 +318,6 @@ export async function platformKeys(exports: any): Promise<{ signing: SigningKey;
   const k = await exports.KeyStore.getByName("platform").key();
   return (keyCache = { signing: await importSigningKey(k.kid, k.privateJwk), verifying: await importVerifyingKey(k.kid, k.publicJwk) });
 }
-
-// --- AppStore: verified bundles of one app, by hash
-
-
 
 // --- Inbox: notifications for one user (Web Push is a follow-up)
 
@@ -761,7 +743,6 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
 
 // --- AppRunner: the supervisor of one instance
 
-
 /** What AppEntry tells the supervisor about a request it verified. */
 export interface Call {
   app: string;
@@ -789,17 +770,9 @@ export interface Call {
   agent?: { grant: string; client: string; role: Role; resource: string; exp: number; gitPush?: true };
 }
 
-
-
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)
 
 export const HASH = /^[0-9a-f]{128}$/;
-
-
-
-
-
-
 
 export function safeDecode(s: string): string {
   try {
@@ -808,8 +781,6 @@ export function safeDecode(s: string): string {
     return s;
   }
 }
-
-
 
 /**
  * A request's headers as app code may see them: no cookie, nothing the platform sets (x-appos-*), and no
@@ -825,7 +796,6 @@ export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}
   return headers;
 }
 
-
 /**
  * An app's answer without the platform's headers (x-appos-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
  * on every answer there.
@@ -836,17 +806,11 @@ export function withoutPlatformHeaders(res: Response): Response {
   return out;
 }
 
-
-// --- ShellEntry: the dashboard (through the dashboard worker)
-
-
 // The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
 // every person's account (wrangler's renamed_classes), which is Simon's to run.
 export { ConnectionsAccount as GithubAccount };
 export { AppRunner } from "./app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
-
-
 
 /**
  * `search` without the parameters `names` holds (by name as URLSearchParams reads it), the rest byte for byte and in
@@ -869,16 +833,6 @@ export function withoutParams(search: string, names: Set<string>): string {
     });
   return kept.length ? `?${kept.join("&")}` : "";
 }
-
-
-
-
-
-
-
-
-
-
 
 export { AppStore } from "./app-store";
 
