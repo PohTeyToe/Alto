@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 53289787b4df64ef03173fbb84999087494d6fbe: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at fc616300a7b22cd4df3ba3d0eb7963abe5ae3954: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
@@ -29,7 +29,7 @@ import type { Message } from "./protocol.ts";
 import { stream, type Lanes } from "./stream.ts";
 import { clip, INBOX, type Brief } from "./text.ts";
 import { WorkspaceClient } from "./workspace.ts";
-import { notePosted } from "./trust.ts";
+import { checking, notePosted, verifyAnswer } from "./trust.ts";
 import { DELIVERY_WAIT_MS, noteStatus, transcriptHasChannel } from "./channel-check.ts";
 
 type Request = { jsonrpc: "2.0"; id?: number | string; method: string; params?: Record<string, any> };
@@ -182,6 +182,15 @@ function relayOf(options: { identity: () => Identity | undefined; lastTask: () =
           continue;
         }
         const behavior = s.outcome.kind === "done" ? "allow" : "deny";
+        // With devices paired here, a yes counts only signed by one of them on this step, as every answer the board
+        // relays does (stream.ts): a board that says the owner allowed it must show it. A no needs no proof.
+        if (behavior === "allow" && checking()) {
+          const { verdict } = await verifyAnswer(s, p.key, p.board.prefix, { live: Date.now() }).catch(() => ({ verdict: { ok: false as const } }));
+          if (!verdict.ok) {
+            await close(p, "No paired device signed this yes: the terminal answers it.");
+            continue;
+          }
+        }
         options.send({ jsonrpc: "2.0", method: PERMISSION, params: { request_id: p.request, behavior } });
         options.log({ kind: "relay.verdict", request: p.request, behavior });
         await close(p, `Sent to Claude Code: ${behavior} (it applies it unless the terminal answered first).`);
