@@ -936,9 +936,16 @@ export function launch(
                 if (own) found(access.state);
               } else if (problem !== "not-member" || own) found(null);
             },
-            // The app asked to change who a file is shared with: the Share sheet opens for the person instead.
+            // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
+            // appos.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
             (liveWorker) => {
-              if (parseLiveWorkerId(liveWorker)?.host === "cloud") window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker } }));
+              if (!clickedIn(iframe)) {
+                pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
+                return;
+              }
+              void cloudRequest(app, liveFile, { type: "appos:share-sheet", actor: liveWorker }, embed, currentApp).catch((e: unknown) =>
+                pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
+              );
             },
           ),
         );
