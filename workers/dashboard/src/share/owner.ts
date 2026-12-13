@@ -570,7 +570,7 @@ function end(frameId: string) {
 let restored = false;
 /** Reconnects the shares this browser made (once per page). */
 export function restoreShares() {
-  if (restored || typeof localStorage === "undefined") return;
+  if (restored) return;
   restored = true;
   for (const [frameId, s] of Object.entries(loadSaved())) {
     if (!frameOf(frameId)) continue;

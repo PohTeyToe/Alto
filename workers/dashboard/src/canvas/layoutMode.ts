@@ -24,7 +24,7 @@ function load(): LayoutMode {
   }
 }
 
-let saved: LayoutMode = typeof localStorage === "undefined" ? "tabs" : load();
+let saved: LayoutMode = load();
 const listeners = new Set<() => void>();
 
 export function getLayoutMode(): LayoutMode {

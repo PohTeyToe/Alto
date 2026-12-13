@@ -24,7 +24,7 @@ function load(): CanvasState | undefined {
   return undefined;
 }
 
-const saved = typeof localStorage === "undefined" ? undefined : load();
+const saved = load();
 /** True when there was no saved layout. */
 export const freshCanvas = !saved;
 

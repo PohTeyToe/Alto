@@ -40,7 +40,7 @@ function load(): DesktopIcon[] {
   return [];
 }
 
-let icons: DesktopIcon[] = typeof localStorage === "undefined" ? [] : load();
+let icons: DesktopIcon[] = load();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 

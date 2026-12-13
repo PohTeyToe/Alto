@@ -48,7 +48,7 @@ function load(): TabsState {
   return { ids: [], used: {}, paths: {} };
 }
 
-let state: TabsState = typeof localStorage === "undefined" ? { ids: [], used: {}, paths: {} } : load();
+let state: TabsState = load();
 const listeners = new Set<() => void>();
 
 function save(next: TabsState, notifyTabs = true) {

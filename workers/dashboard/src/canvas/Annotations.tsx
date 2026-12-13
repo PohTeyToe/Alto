@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { getStroke } from "perfect-freehand";
 import { bounds, type Camera, type Rect } from "./geometry";
 import { importImage, isImageFile, putImage, useImageUrl } from "./images";
@@ -641,7 +641,7 @@ export function useNoteInput(deps: NoteInputDeps) {
     return true;
   };
 
-  return { down, move, up, dblclick, active: () => drag.current !== null };
+  return { down, move, up, dblclick };
 }
 
 const point = (p: { x: number; y: number }, e: ReactPointerEvent): number[] =>
@@ -763,8 +763,6 @@ function typingSomewhere(): boolean {
   return !!a.closest(".canvas-window") || a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
 }
 
-const TOOL_KEYS: Record<string, Tool> = { v: "select", t: "text", s: "sticky", p: "pen", r: "rect", a: "arrow", e: "eraser" };
-
 /** Tool keys (V T S P R A E), Escape, Delete and undo; only on the canvas itself. */
 export function useNoteKeys(hidden: boolean) {
   useEffect(() => {
@@ -778,7 +776,7 @@ export function useNoteKeys(hidden: boolean) {
         if (key === "z") (e.shiftKey ? redo : undo)();
         else if (key === "y") redo();
         else return;
-      } else if (TOOL_KEYS[key] && !e.shiftKey) setTool(TOOL_KEYS[key]);
+      } else if (TOOL_BY_KEY[key] && !e.shiftKey) setTool(TOOL_BY_KEY[key]);
       else if (e.key === "Escape") {
         const s = getNotes();
         if (s.tool !== "select") setTool("select");
@@ -822,10 +820,13 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: "arrow", label: "Arrow", key: "A" },
   { id: "eraser", label: "Eraser", key: "E" },
 ];
+/** The tools by their shortcut key (lower case), for useNoteKeys. */
+const TOOL_BY_KEY: Record<string, Tool> = Object.fromEntries(TOOLS.map((t) => [t.key.toLowerCase(), t.id]));
 
 /** The tools, bottom centre, and the background picker. */
-export function NoteTools({ bgOpen, onBgOpen }: { bgOpen: boolean; onBgOpen: (open: boolean) => void }) {
+export function NoteTools() {
   const { tool, background } = useNotes();
+  const [bgOpen, onBgOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!bgOpen) return;

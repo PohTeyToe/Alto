@@ -31,7 +31,7 @@ function load(): wm.Wm {
   }
 }
 
-let state: wm.Wm = typeof localStorage === "undefined" ? wm.start("/") : load();
+let state: wm.Wm = load();
 const listeners = new Set<() => void>();
 
 function set(next: wm.Wm) {

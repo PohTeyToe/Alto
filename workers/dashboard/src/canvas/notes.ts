@@ -56,7 +56,7 @@ function load(): Pick<NotesState, "notes" | "background"> {
   return { notes: [], background: "plain" };
 }
 
-let state: NotesState = { ...(typeof localStorage === "undefined" ? { notes: [], background: "plain" } : load()), tool: "select" };
+let state: NotesState = { ...load(), tool: "select" };
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 

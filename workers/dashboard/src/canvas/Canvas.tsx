@@ -320,30 +320,13 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       setCamera({ ...cam, x: cam.x - e.deltaX * line, y: cam.y - e.deltaY * line });
     };
     const onInnerPinch = (e: Event) => zoomTo((e as CustomEvent<CanvasPinch>).detail);
-    // Safari's trackpad pinch.
-    let gestureScale = 1;
-    const onGestureStart = (e: Event) => {
-      e.preventDefault();
-      gestureScale = 1;
-    };
-    const onGestureChange = (e: Event) => {
-      e.preventDefault();
-      const g = e as Event & { scale: number; clientX: number; clientY: number };
-      const box = el.getBoundingClientRect();
-      setCamera(zoomAt(getCanvas().camera, g.scale / gestureScale, g.clientX - box.left, g.clientY - box.top));
-      gestureScale = g.scale;
-    };
     el.addEventListener("wheel", onZoomWheel, { passive: false, capture: true });
     el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("gesturestart", onGestureStart);
-    el.addEventListener("gesturechange", onGestureChange);
     window.addEventListener(CANVAS_PINCH, onInnerPinch);
     return () => {
       window.removeEventListener(CANVAS_PINCH, onInnerPinch);
       el.removeEventListener("wheel", onZoomWheel, { capture: true });
       el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("gesturestart", onGestureStart);
-      el.removeEventListener("gesturechange", onGestureChange);
     };
   }, [hidden]);
 
@@ -394,7 +377,6 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   useImageInput(hidden, getViewport, getCamera);
   useFolderDrop(hidden, getViewport, getCamera);
   const { tool, background } = useNotes();
-  const [bgOpen, setBgOpen] = useState(false);
 
   const onBgPointerDown = (e: ReactPointerEvent) => {
     const t = e.target as Element;
@@ -526,7 +508,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         <kbd>⌘K</kbd>
       </button>
       <Toolbar zoom={camera.z} onZoom={zoomBy} onFitAll={fitAll} />
-      <NoteTools bgOpen={bgOpen} onBgOpen={setBgOpen} />
+      <NoteTools />
       {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
       {!hidden && placing && (
         <PlaceTool
