@@ -12,10 +12,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
 
 /** The stamp of the checkout at `root`, or undefined where git isn't there (a tarball). */
-export function cliStamp(at = root) {
+export function cliStamp() {
   try {
     const out = execFileSync("git", ["log", "-1", "--format=%ct"], {
-      cwd: at,
+      cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();

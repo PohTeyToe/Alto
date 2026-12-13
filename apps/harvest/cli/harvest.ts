@@ -134,7 +134,8 @@ function repoName(): string | undefined {
 }
 
 /** Where this post comes from, as far as it can tell. */
-function provenance(env = process.env) {
+function provenance() {
+  const env = process.env;
   const run = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || env.CODEX_THREAD_ID || env.BOARD_SESSION;
   const inGit = git(["rev-parse", "--is-inside-work-tree"]) === "true";
   return { run, repo: inGit ? repoName() : undefined, commit: inGit ? git(["rev-parse", "HEAD"]) : undefined, cwd: process.cwd() };

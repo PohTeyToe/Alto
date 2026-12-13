@@ -36,7 +36,7 @@ export const saveFiles = (all: Record<string, FileEntry>) => writeJson(filesFile
 const NOTHING_THERE = "No file at that address you can open.";
 
 /** A file's app and CLI URL, from its CLI URL, the page's URL appOS opened it at, or its address (looked up as you). */
-export async function lookupFile(raw: string, fetcher: typeof fetch = fetch): Promise<{ url: string; app: string; id: string }> {
+export async function lookupFile(raw: string): Promise<{ url: string; app: string; id: string }> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -61,8 +61,8 @@ export async function lookupFile(raw: string, fetcher: typeof fetch = fetch): Pr
   }
   const path = addressOf(url);
   if (!path) throw new Usage(NOTHING_THERE);
-  const response = await fetcher(`${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`, {
-    headers: { authorization: `Bearer ${await deviceToken(host, fetcher)}`, accept: "application/json" },
+  const response = await fetch(`${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`, {
+    headers: { authorization: `Bearer ${await deviceToken(host)}`, accept: "application/json" },
   });
   if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
   if (response.status === 404) throw new Usage(NOTHING_THERE);

@@ -177,7 +177,8 @@ const alive = (pid: unknown) => {
 };
 
 /** Takes the update lock: its release, or undefined while another process holds it (one that died gives it up). */
-export function takeLock(now = Date.now(), file = lockFile()): (() => void) | undefined {
+export function takeLock(now = Date.now()): (() => void) | undefined {
+  const file = lockFile();
   for (let tries = 0; tries < 2; tries++) {
     try {
       mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -247,7 +248,8 @@ export function autoUpdate(options: { force?: boolean; now?: number; env?: NodeJ
 }
 
 /** What the background update left to say, said once by the next command to read it: one line, or undefined. */
-export function newsLine(file = newsFile()): string | undefined {
+export function newsLine(): string | undefined {
+  const file = newsFile();
   const mine = `${file}.${process.pid}`;
   try {
     renameSync(file, mine);

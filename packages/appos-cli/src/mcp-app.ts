@@ -97,11 +97,11 @@ function toolsText(command: string, tools: readonly Tool[]): string {
 }
 
 /** Runs `appos <command> …` on the file's MCP server; its exit code. */
-export async function runMcp(file: FileEntry, argv: readonly string[], io: Out, caller: McpCaller, fetcher: typeof fetch = fetch): Promise<number> {
+export async function runMcp(file: FileEntry, argv: readonly string[], io: Out, caller: McpCaller): Promise<number> {
   const json = argv.includes("--json");
   const rest = argv.filter((a) => a !== "--json");
   const help = rest.length === 0 || rest[0] === "--help" || rest[0] === "-h" || rest[0] === "help";
-  const client = await connect(file, caller, fetcher);
+  const client = await connect(file, caller);
   try {
     const { tools } = (await client.listTools()) as { tools: Tool[] };
     if (help) {
