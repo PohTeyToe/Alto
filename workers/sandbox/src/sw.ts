@@ -359,7 +359,7 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
   waitUntil(job);
 }
 
-let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
+let ranged: { hash: string; url: string; bundle: RangeBundle } | null | undefined;
 /**
  * The signed bundle this origin holds (URL-hosted or installed whole), its stored head checked again
  * (signatures, label, identity). Read again on every navigation, so a new
@@ -379,7 +379,8 @@ async function rangeApp(
   }
   // The deadline gates opens. A page already running can still read its verified files after this worker restarts.
   if (navigate && !canOpenCached(meta.identity.id, meta.identity)) return undefined;
-  if (ranged?.hash === meta.hash && ranged.bundle.head.signed.webBundleId === meta.identity.id) {
+  // The same build opened from another address (or installed whole since) reads from where it is now.
+  if (ranged?.hash === meta.hash && ranged.url === meta.url && ranged.bundle.head.signed.webBundleId === meta.identity.id) {
     if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
     return ranged.bundle;
   }
@@ -396,7 +397,7 @@ async function rangeApp(
     // Before it is served: a build installed whole has its files only in the cache (localOnlySource).
     await migrateRangeCache(head).catch(() => {});
     const bundle = new RangeBundle(source, head, cacheStorageBytes(), meta.url ? bundleBatch(checkedBundleUrl(meta.url)) : undefined);
-    ranged = { hash: meta.hash, bundle };
+    ranged = { hash: meta.hash, url: meta.url, bundle };
     void keepOnly(head).catch(() => {});
     if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
   } catch (error) {
