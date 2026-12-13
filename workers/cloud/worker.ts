@@ -709,10 +709,11 @@ export class Tail extends WorkerEntrypoint<Env> {
         if (l.level === "error") log("app-error", { app, message: logText(l.message), ...(route && { route }) });
         else log("app-log", { app, level: l.level, message: logText(l.message) });
       }
-      // A stream its client left is no error of the app's (invocation-log.ts readerGone).
-      const gone = readerGone(e);
-      for (const x of gone ? [] : (e.exceptions ?? [])) log("app-exception", { app, message: x.message, ...(route && { route }) });
-      const invocation = invocationLine(gone ? { ...e, outcome: "ok" } : e, LIMITS.cpuMs);
+      // A stream that lost its connection (its client left, or the app's upstream dropped) is its own non-error line
+      // (invocation-log.ts readerGone).
+      if (readerGone(e)) log("app-stream-closed", { app, wallMs: e.wallTime, ...(route && { route }) });
+      else for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message, ...(route && { route }) });
+      const invocation = invocationLine(e, LIMITS.cpuMs);
       if (invocation) log("app-invocation", { app, ...invocation });
     }
   }

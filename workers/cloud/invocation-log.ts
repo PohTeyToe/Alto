@@ -16,14 +16,17 @@ const LOGGED_OUTCOMES = new Set(["exceededCpu", "exceededMemory", "exception"]);
  * What the runtime throws in an invocation whose answer's reader went away: an event stream's client left (a page closed,
  * a CLI stopped, a deploy or restart cut the connection). Workers fails the invocation with it in production: the
  * body's pump meets a write to a reader that disconnected, and fails with that after cancelling the app's stream. In
- * wrangler dev the pump is dropped instead, and the invocation ends fine (ER-3342).
+ * wrangler dev the pump is dropped instead, and the invocation ends fine (ER-3342). Workers throws the same message when
+ * one of the app's own subrequests loses its connection (an upstream stream it pipes, say an LLM's through the gateway),
+ * and the two can't be told apart here.
  */
 export const READER_GONE = "Network connection lost.";
 
 /**
- * Whether `e` is an event stream (the request asked for text/event-stream) that ended only because its reader went
- * away: no error of the app's, so the Tail logs no app-exception for it, and its app-invocation line only for its CPU.
- * Any other exception, or this one on any other request, stays an error.
+ * Whether `e` is an event stream (the request asked for text/event-stream) that ended only with READER_GONE: most often
+ * its client left, so the Tail logs it as an `app-stream-closed` line (info in error reports, counted per app) instead
+ * of an app-exception, which keeps an upstream that keeps dropping in sight. Any other exception, or this one on any
+ * other request, stays an error.
  */
 export function readerGone(e: TracedInvocation & { exceptions?: { message?: string }[] }): boolean {
   const headers = (e.event as { request?: { headers?: Record<string, unknown> } } | null | undefined)?.request?.headers;
