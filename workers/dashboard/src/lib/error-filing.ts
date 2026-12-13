@@ -2,7 +2,7 @@
 // open (POST /appos-host/v1/error-reports through host-client.ts), or to the appOS cloud's log when that's the cloud
 // or there is no file; the shell's own go to the cloud as app "appos-shell". Nothing is sent signed out of the cloud
 // or to a host the shell isn't signed in to; a host without the path (404) or no connection drops the batch.
-import { loadAccount, signedInFetch } from "./cloud";
+import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
@@ -13,15 +13,18 @@ const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
 
 /**
  * Sends a batch as a keepalive request, which outlives the page, while the page's keepalive budget has room, and as a
- * plain one otherwise (keepalive.ts): one that's closing gets it out. To a host, fetch is called with no await before it
- * (prepareErrorReports signed a proof for each batch held).
+ * plain one otherwise (keepalive.ts): one that's closing gets it out. fetch is called with no await before it: to a host,
+ * prepareErrorReports signed a proof for each batch held; to the cloud, the sign-in is the one already read.
  */
 async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
   if (dest.host !== CLOUD) {
     await hostOf(dest.host)?.errorReports?.({ did: dest.app }, reports);
     return;
   }
-  if ((await loadAccount()).status !== "signed-in") return;
+  // The sign-in as last read when there is one, so a page closing calls fetch with no await (WebKit drops a fetch that
+  // starts after an await in pagehide).
+  const known = accountNow();
+  if ((known.status === "loading" ? await loadAccount() : known).status !== "signed-in") return;
   const body = JSON.stringify({ app: dest.app, reports });
   await withKeepalive(body, (keepalive) =>
     signedInFetch("/api/cloud/error-reports", { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive }),

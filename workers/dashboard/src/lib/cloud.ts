@@ -157,7 +157,8 @@ const subscribeAccount = (fn: () => void) => {
   void loadAccount();
   return () => void listeners.delete(fn);
 };
-const accountNow = () => account;
+/** The sign-in state as last read, with no wait (a page that is closing can't await before its fetch). */
+export const accountNow = () => account;
 
 /** The sign-in state, read once; a read that ends before the component subscribes is seen too. */
 export function useAccount(): Account {

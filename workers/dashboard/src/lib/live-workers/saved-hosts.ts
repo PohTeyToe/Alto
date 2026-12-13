@@ -91,9 +91,14 @@ function register({ hosts, default: def }: SavedHosts) {
   setDefaultLiveWorkerHost(unregister.has(def) ? def : CLOUD);
 }
 
-/** Registers the saved hosts (the shell calls this at start). */
+/**
+ * Registers the saved hosts (the shell calls this at start), and tells the listeners when there are any: Home's first
+ * listing may have run before IndexedDB answered, with the cloud alone.
+ */
 export async function startHosts(): Promise<void> {
-  register(await loadHosts());
+  const saved = await loadHosts();
+  register(saved);
+  if (saved.hosts.length) for (const fn of listeners) fn();
 }
 
 /**
