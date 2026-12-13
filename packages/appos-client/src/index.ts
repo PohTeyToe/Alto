@@ -968,8 +968,12 @@ const liveWorkers = {
   create(name: string) {
     return liveWorkerJson<LiveWorkerEntry & { url: string; host: string }>(`/actors/${encodeURIComponent(name)}`, { method: "POST" });
   },
-  /** A connection to a LiveWorker the user holds a role in. Rejects with "not-member" otherwise. */
+  /**
+   * A connection to a LiveWorker the user holds a role in. Rejects with "not-member" otherwise. A share link that
+   * launched this app on `id` is joined first, so opening the file's actor works for someone new to it.
+   */
   async open(id: string): Promise<LiveWorker> {
+    if (launchLink?.actor === id) return (await liveWorkers.launched())!;
     const a = new LiveWorker(id);
     await a.info();
     return a;
