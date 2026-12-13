@@ -165,7 +165,6 @@ interface Pending {
   denied?: boolean;
 }
 
-/** Why a CLI's or an agent's call to change who a file is shared with is refused. */
 /**
  * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
  * removal (DELETE) from the app itself, its page or its server; never a CLI's or an agent's.
@@ -175,7 +174,8 @@ export function ownerMayChangeMembers(method: string, call: Pick<Call, "shell" |
   return !!call.shell || method === "DELETE";
 }
 
-const SHELL_SHARES = "Only appOS's Share sheet changes who a file is shared with: an app, a CLI or an agent can't.";
+/** Why a call to share a file (add someone, change a role, make or read links) is refused: the Share sheet's alone. */
+const SHELL_SHARES = "Only appOS's Share sheet adds people to a file, changes their roles and makes its links. An app may take someone off it; a CLI or an agent can't change it.";
 
 export class AppRunner extends DurableObject<Env> {
   /**
