@@ -46,7 +46,7 @@ export const isUnattached = (answer: unknown): boolean =>
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -752,8 +752,20 @@ function wrap(Base, name) {
       if (typeof app.onAccess === "function") await run({ user: undefined, roles: [], access: true }, () => app.onAccess(event));
       return true;
     }
-    #close(tag, reason) {
-      const list = call("getWebSockets", this.#ctx, "getWebSockets", [tag]);
+    /**
+     * Closes (4403) the hibernatable WebSockets tagged appos.<name>:<value>, and the ones the app accepted itself
+     * (server.accept()) in a call whose caller's <name> is <value>.
+     */
+    #close(name, value, reason) {
+      const tagged = call("getWebSockets", this.#ctx, "getWebSockets", ["appos." + name + ":" + value]);
+      const list = [];
+      for (let i = 0; i < tagged.length; i++) push(list, tagged[i]);
+      const accepted = acceptedSockets();
+      for (let i = 0; i < accepted.length; i++) {
+        const ws = own(accepted[i], 0);
+        const inAccept = own(accepted[i], 1);
+        if (own(inAccept(current), name) === value) push(list, ws);
+      }
       let n = 0;
       for (let i = 0; i < list.length; i++) {
         try {
@@ -766,12 +778,12 @@ function wrap(Base, name) {
     /** Someone lost access or their role changed: the WebSockets they opened close (4403), each let in under the old one. */
     __apposCloseUser(user) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
-      return typeof user === "string" && user ? this.#close("appos.user:" + user, "access changed") : 0;
+      return typeof user === "string" && user ? this.#close("user", user, "access changed") : 0;
     }
     /** An agent's grant was revoked: the WebSockets it opened close (4403). Its person's others stay. */
     __apposCloseGrant(grant) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
-      return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("appos.grant:" + grant, "access revoked") : 0;
+      return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("grant", grant, "access revoked") : 0;
     }
     // A hibernated WebSocket's events run as the person who opened it, never as nobody's default (the owner).
     webSocketMessage(ws, message) {
@@ -949,6 +961,86 @@ export const HEADERS_GET = Headers.prototype.get;
 export const REQUEST_HEADERS = Object.getOwnPropertyDescriptor(Request.prototype, "headers").get;
 export const STRING_SPLIT = String.prototype.split;
 export const REGEXP_EXEC = RegExp.prototype.exec;
+
+// WebSockets the app accepts itself (server.accept(), not ctx.acceptWebSocket), each with the context it was accepted
+// in: its listeners run in that context, so env.appos answers as the person whose request accepted it, and the
+// platform finds it by that person (appos.js #close). Set up before app.js runs, with the built-ins as they were then.
+// What it exports is the app's own sockets and the contexts they were accepted in: nothing the app didn't have.
+const WM = WeakMap;
+const WM_GET = WeakMap.prototype.get;
+const WM_SET = WeakMap.prototype.set;
+const ACCEPT = WebSocket.prototype.accept;
+const ADD = WebSocket.prototype.addEventListener;
+const REMOVE = WebSocket.prototype.removeEventListener;
+const SNAPSHOT = AsyncLocalStorage.snapshot;
+const { apply: APPLY, defineProperty: DEFINE, ownKeys: KEYS } = Reflect;
+const contexts = new WM();
+const wrappers = new WM();
+const open = Object.create(null);
+let opened = 0;
+/** The sockets the app accepted and hasn't seen close: [socket, run in its accept's context] each. */
+export function acceptedSockets() {
+  const out = [];
+  const keys = KEYS(open);
+  for (let i = 0; i < keys.length; i++) DEFINE(out, i, { __proto__: null, value: open[keys[i]], enumerable: true });
+  return out;
+}
+const method = (name, value) => DEFINE(WebSocket.prototype, name, { __proto__: null, value, writable: true, configurable: true });
+method("accept", function accept(...args) {
+  const out = APPLY(ACCEPT, this, args);
+  const run = APPLY(SNAPSHOT, AsyncLocalStorage, []);
+  APPLY(WM_SET, contexts, [this, run]);
+  const id = "s" + opened++;
+  open[id] = [this, run];
+  APPLY(ADD, this, ["close", () => delete open[id]]);
+  return out;
+});
+/** A listener that runs in its socket's accept context, once accepted: one per socket and listener, so a remove finds it. */
+function inContext(ws, listener) {
+  if (typeof listener !== "function" && (listener === null || typeof listener !== "object")) return listener;
+  let mine = APPLY(WM_GET, wrappers, [ws]);
+  if (!mine) APPLY(WM_SET, wrappers, [ws, (mine = new WM())]);
+  let w = APPLY(WM_GET, mine, [listener]);
+  if (!w) {
+    w = function (...args) {
+      const fn = typeof listener === "function" ? listener : listener.handleEvent;
+      const self = typeof listener === "function" ? this : listener;
+      const run = APPLY(WM_GET, contexts, [ws]);
+      return run ? run(() => APPLY(fn, self, args)) : APPLY(fn, self, args);
+    };
+    APPLY(WM_SET, mine, [listener, w]);
+  }
+  return w;
+}
+method("addEventListener", function addEventListener(type, listener, ...rest) {
+  return APPLY(ADD, this, [type, inContext(this, listener), ...rest]);
+});
+method("removeEventListener", function removeEventListener(type, listener, ...rest) {
+  return APPLY(REMOVE, this, [type, inContext(this, listener), ...rest]);
+});
+// onmessage and the rest: set as the listener in context, read back as the app set it.
+const handlers = new WM();
+const ON = ["onopen", "onmessage", "onclose", "onerror"];
+for (let i = 0; i < ON.length; i++) {
+  const name = ON[i];
+  const d = Reflect.getOwnPropertyDescriptor(WebSocket.prototype, name);
+  if (!d || typeof d.set !== "function") continue;
+  const { get, set } = d;
+  DEFINE(WebSocket.prototype, name, {
+    __proto__: null,
+    configurable: true,
+    get() {
+      const mine = APPLY(WM_GET, handlers, [this]);
+      return mine && hasOwn(mine, name) ? mine[name] : APPLY(get, this, []);
+    },
+    set(v) {
+      let mine = APPLY(WM_GET, handlers, [this]);
+      if (!mine) APPLY(WM_SET, handlers, [this, (mine = create(null))]);
+      mine[name] = v;
+      APPLY(set, this, [typeof v === "function" ? inContext(this, v) : v]);
+    },
+  });
+}
 `;
 
 /**
