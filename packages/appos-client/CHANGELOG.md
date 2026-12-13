@@ -1,5 +1,11 @@
 # @assistant-ui/appos
 
+## 0.0.29
+
+- `appos.liveWorkers.revoke(id, user)` takes the person's role away again, as before 0.0.28, from the app's page or
+  its server: removing access is the app's to do. 0.0.28 opened the Share sheet instead, which an app's server, with
+  no one to click, could not use. Adding someone, changing a role and making links stay the Share sheet's.
+
 ## 0.0.28
 
 - Who a file is shared with is the person's choice in appOS's Share sheet, never an app's call.

@@ -166,6 +166,15 @@ interface Pending {
 }
 
 /** Why a CLI's or an agent's call to change who a file is shared with is refused. */
+/**
+ * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
+ * removal (DELETE) from the app itself, its page or its server; never a CLI's or an agent's.
+ */
+export function ownerMayChangeMembers(method: string, call: Pick<Call, "shell" | "via" | "agent">): boolean {
+  if (call.via || call.agent) return false;
+  return !!call.shell || method === "DELETE";
+}
+
 const SHELL_SHARES = "Only appOS's Share sheet changes who a file is shared with: an app, a CLI or an agent can't.";
 
 export class AppRunner extends DurableObject<Env> {
@@ -1393,9 +1402,10 @@ export class AppRunner extends DurableObject<Env> {
       return json({ left: true });
     }
     if (!isOwner) return fail("forbidden", "Only the live file's owner can change members.", 403);
-    // Who a file is shared with changes in appOS's Share sheet alone (Simon, Dec 12): never an app frame's call, a
-    // CLI's or an agent's.
-    if (!call.shell) return fail("shell-only", SHELL_SHARES, 403);
+    // Who a file is shared with grows in appOS's Share sheet alone (Simon, Dec 12): an app adds no one and changes no
+    // role. Taking a role away is the safe direction, so the owner's app may (its page or its server: liveWorkers.revoke),
+    // never a CLI or an agent.
+    if (!ownerMayChangeMembers(request.method, call)) return fail("shell-only", SHELL_SHARES, 403);
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;
@@ -1447,7 +1457,8 @@ export class AppRunner extends DurableObject<Env> {
     else if (role === null || g.grants[who] === "editor" || who in caps) caps[who] = role;
     this.#kv.put("join-cap", caps);
     await this.#setRole(meta, who, role);
-    return json({ ...view(), ...(rotated ? { rotated } : {}) });
+    // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
+    return json({ ...view(), ...(rotated && call.shell ? { rotated } : {}) });
   }
 
   /**

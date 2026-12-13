@@ -103,7 +103,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.
     await checkSignedIn();
     const needsUpload =
-      !(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnly(url.pathname.slice(BASE.length));
+      !(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnly(url.pathname.slice(BASE.length), method);
     const [bearer, hash] = await Promise.all([
       token(app.did, false),
       needsUpload ? ensureUploaded(app.did, uploadOf(app)) : Promise.resolve(""),
@@ -317,12 +317,16 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
  * prompt, App info, Files; src/lib/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
  */
 export type ShellCall = "_delete" | "_restore" | "_purge";
-const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|storage|members|links|invite|join)(?:[/?]|$)/.test(path);
+const shellOnly = (path: string, method: string) =>
+  /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|storage|links|invite|join)(?:[/?]|$)/.test(path) ||
+  // Who is on a file the app may read, and the owner's app may take someone off it (liveWorkers.revoke): only adding
+  // someone or changing a role is the Share sheet's.
+  (/^\/actor\/[^/?]+\/_members(?:[/?]|$)/.test(path) && method !== "GET" && method !== "DELETE");
 /**
- * Who a file is shared with is the person's choice in appOS's Share sheet, never an app's (Simon, Dec 12): an app
- * frame's call to change members or make links (`_members`, `_links`, `_invite`) is refused and opens the Share sheet
- * instead, so an app built on an older SDK (appos.share() through _invite, liveWorkers.revoke()) still gets the person
- * there. Its LiveWorker id, else undefined.
+ * Who a file is shared with grows by the person's choice in appOS's Share sheet, never an app's (Simon, Dec 12): an
+ * app frame's call to add members or make links (`_members` POST, `_links`, `_invite`) is refused and opens the Share
+ * sheet instead, so an app built on an older SDK (appos.share() through _invite) still gets the person there. Its
+ * LiveWorker id, else undefined.
  */
 const shareCallOf = (path: string) => /^\/actor\/([^/?]+)\/_(?:members|links|invite)(?:[/?]|$)/.exec(path)?.[1];
 
@@ -502,7 +506,7 @@ export function serveBackend(
       if (!url) res = jsonError(400, "bad-path", "Not a backend path.");
       else if (!METHODS.has(method)) res = jsonError(405, "method", `${m.method} is not allowed.`);
       else if (await joinedByShell(await current(), path.split("?")[0]!, method, m.body instanceof ArrayBuffer ? m.body : undefined)) res = Response.json({ joined: true });
-      else if (shellOnly(path)) {
+      else if (shellOnly(path, method)) {
         const sharing = shareCallOf(path);
         if (sharing) {
           onShareCall?.(decodeURIComponent(sharing));

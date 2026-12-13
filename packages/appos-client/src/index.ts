@@ -970,11 +970,12 @@ const liveWorkers = {
     return (await liveWorkerJson<{ actors: LiveWorkerEntry[] }>("/actors")).actors;
   },
   /**
-   * Opens appOS's Share sheet for LiveWorker `id`, where its owner takes someone's role away: who a file is shared
-   * with is the person's choice there, never an app's call (`user` names whom it's about; the sheet lists everyone).
+   * Owner only: takes `user`'s role in LiveWorker `id` away (a pending invite of theirs is withdrawn). A share link
+   * doesn't let them back in. Works from the app's page and its server alike: taking access away is the app's to do;
+   * adding someone is the person's, in appOS's Share sheet (`appos.share(id)`).
    */
-  async revoke(id: string, _user: string): Promise<void> {
-    await share(id);
+  async revoke(id: string, user: string): Promise<void> {
+    await liveWorkerJson(`${new LiveWorker(id).path}/_members`, { method: "DELETE", json: { user } });
   },
   /**
    * The LiveWorker a share link opened this app on, once joined (the person said yes to the link in appOS, which
