@@ -14,6 +14,7 @@ import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
 import { dialLimit } from "./dial";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_HEADER } from "./cloud-headers";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
 
@@ -347,7 +348,7 @@ async function accessOf(res: Response, path: string): Promise<Access | undefined
   const liveWorker = liveWorkerOf(path);
   const at = (state: Access["state"]): Access => ({ state, ...(liveWorker && { liveWorker }) });
   if (res.ok || res.status === 101) {
-    const role = res.headers.get("x-appos-role");
+    const role = res.headers.get(ROLE_HEADER);
     return isRole(role) && liveWorker ? { ...at("ok"), role } : at("ok");
   }
   if (res.status !== 401 && res.status !== 403 && res.status !== 503) return undefined;
@@ -405,9 +406,9 @@ export function serveBackend(
           dropLiveWorkersCache(app.did);
         }
       }
-      // workers/cloud/worker.ts AI_REFUSED_HEADER and AI_SINCE_HEADER: for the shell, not the app.
-      const refused = res.headers.get("x-appos-ai-refused");
-      const since = res.headers.get("x-appos-ai-since");
+      // For the shell, not the app.
+      const refused = res.headers.get(AI_REFUSED_HEADER);
+      const since = res.headers.get(AI_SINCE_HEADER);
       if (refused) onAiRefused?.(refused);
       const access = await accessOf(res, path);
       if (access) onAccess?.(access);

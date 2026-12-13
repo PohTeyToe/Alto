@@ -19,6 +19,18 @@ export function isProgramFile(pathname: string): boolean {
   return p.startsWith("/apps/") || p === "/appos-cli.tgz" || p === "/appos-cli.json" || p === "/manifest.webmanifest" || p.startsWith("/icons/");
 }
 
+/**
+ * The refusal page's one script (script-src 'self'): Sign in keeps the #fragment (a link's key, #k=…) where the shell's
+ * own signIn() does, since the sign-in redirect drops it; the shell's restoreReturnHash puts it back (src/lib/cloud.ts).
+ */
+export const SIGN_IN_SCRIPT = "/members-only.js";
+export const SIGN_IN_JS = `document.getElementById("sign-in")?.addEventListener("click", () => {
+  try {
+    if (location.hash) sessionStorage.setItem("appos:return-hash", JSON.stringify({ path: location.pathname + location.search, hash: location.hash }));
+  } catch {}
+});
+`;
+
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function page(status: number, body: string): Response {
@@ -62,5 +74,5 @@ export function refusal(request: Request, session: Session | null | undefined, e
   }
   const url = new URL(request.url);
   const back = encodeURIComponent(url.pathname + url.search);
-  return page(401, `<p>appOS is private for now. Sign in with an account that has access.</p>\n<a href="/api/auth/login?return=${back}">Sign in</a>`);
+  return page(401, `<p>appOS is private for now. Sign in with an account that has access.</p>\n<a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a>\n<script src="${SIGN_IN_SCRIPT}"></script>`);
 }

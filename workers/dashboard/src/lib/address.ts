@@ -1,5 +1,5 @@
 // A file's address: its owner's handle, then its folders and its name, on its
-// host's origin. Pure; the cloud (workers/cloud/worker.ts), the dashboard worker (git at an address) and the shell share it.
+// host's origin. Pure; the cloud (workers/cloud/worker.ts) and the dashboard worker (git at an address) share it.
 import { cleanHandle } from "./handles";
 
 /** The most folders deep an address goes, plus the name. */

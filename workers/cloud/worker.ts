@@ -57,7 +57,8 @@ import {
 } from "./deploy";
 import { normalizeAppUrl } from "../dashboard/src/lib/remote";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
-import { BUNDLES_ORIGIN, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
+import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { partsProof, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
 import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import {
@@ -446,7 +447,7 @@ function keptBundle(env: Env, url: URL): string | undefined {
     url.origin === BUNDLES_ORIGIN
       ? /^\/([^/]+)\/([0-9a-f]{128})$/.exec(url.pathname)
       : storeOrigins(env).includes(url.origin)
-        ? /^\/api\/cloud\/bundles\/([^/]+)\/([0-9a-f]{128})$/.exec(url.pathname)
+        ? BUNDLE_BY_HASH.exec(url.pathname)
         : null;
   if (!m) return undefined;
   try {
@@ -4606,8 +4607,6 @@ let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 export { ConnectionsAccount as GithubAccount };
 export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 
-/** On the answer to a person's call to a LiveWorker: their role in it now (owner, editor or viewer), none when they hold none. */
-const ROLE_HEADER = "x-appos-role";
 
 /** `res` with ROLE_HEADER saying `role`, never what the app set. A WebSocket's 101 passes as it is: a page can't read it. */
 function withRole(res: Response, role: Role | null): Response {
@@ -4618,10 +4617,6 @@ function withRole(res: Response, role: Role | null): Response {
   return out;
 }
 
-/** On an app server's response: a model call it made was refused ("ask", "denied", "no-key", "over-limit"). */
-const AI_REFUSED_HEADER = "x-appos-ai-refused";
-/** On an app server's response: when the request started (ms, the cloud's clock), for GET /ai/refused. */
-const AI_SINCE_HEADER = "x-appos-ai-since";
 
 export class ShellEntry extends WorkerEntrypoint<Env> {
   /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/renewals.ts). */

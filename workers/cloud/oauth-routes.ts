@@ -51,6 +51,7 @@ import {
 } from "./oauth";
 import { readJson } from "./bodies";
 import { instanceName } from "./routing";
+import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { WORKSPACE_SECRET_APP, parseWorkspaceResource } from "./workspace";
 import {
   AUTHZ_REQUEST_TYPE,
@@ -133,7 +134,7 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
   }
   // Registration, tokens and revocation come only through the public route, past its rate limit: never through
   // /api/cloud/oauth/* with a session (or an Origin a script set), which would skip it.
-  const front = request.headers.get(OAUTH_FRONT) === "1" && request.headers.get("x-appos-client-ip") !== null;
+  const front = request.headers.get(OAUTH_FRONT) === "1" && request.headers.get(CLIENT_IP_HEADER) !== null;
   if ((path === "/oauth/register" || path === "/oauth/token" || path === "/oauth/revoke" || path === "/oauth/device_authorization") && !front) {
     return oauthError("invalid_request", "Use the OAuth endpoints in /.well-known/oauth-authorization-server.", 404);
   }
@@ -154,7 +155,7 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
       if (e instanceof OAuthError) return oauthError(e.error, e.message);
       throw e;
     }
-    const ip = ipKey(request.headers.get("x-appos-client-ip") ?? "unknown");
+    const ip = ipKey(request.headers.get(CLIENT_IP_HEADER) ?? "unknown");
     if (!(await exports.OAuthClients.getByName("dcr").register(info, ip))) return oauthError("too_many_requests", "Too many registrations from here; try again in an hour.", 429);
     deps.log("oauth-register", {});
     return ok(
@@ -381,7 +382,7 @@ async function deviceAuthorization(request: Request, deps: OAuthDeps): Promise<R
   const started: { userCode: string } | null = await exports.OAuthClients.getByName("device").startDevice(
     await sha256B64(deviceCode),
     { client: client.client_id, resource: resource.url, ...(deviceName ? { deviceName } : {}) },
-    ipKey(request.headers.get("x-appos-client-ip") ?? "unknown"),
+    ipKey(request.headers.get(CLIENT_IP_HEADER) ?? "unknown"),
   );
   if (!started) return oauthError("too_many_requests", "Too many sign-ins started from here; try again in an hour.", 429);
   deps.log("oauth-device-start", { client: client.client_id });

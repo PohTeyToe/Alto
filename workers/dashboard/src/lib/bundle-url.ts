@@ -14,3 +14,6 @@ export const bundleObject = (did: string, hash: string) => `${did}/${hash}`;
 
 /** A build's public address: its object's key, the DID as one path segment. */
 export const bundleUrl = (did: string, hash: string) => `${BUNDLES_ORIGIN}/${encodeURIComponent(did)}/${hash}`;
+
+/** A build's old address on the dashboard, /api/cloud/bundles/<DID>/<hash>: it redirects to bundleUrl. */
+export const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/([^/]+)\/([0-9a-f]{128})$/;
