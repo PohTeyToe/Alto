@@ -516,7 +516,9 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     let p = asking.get(cap);
     if (!p) {
       const ask = live.onPermissionRequest;
-      p = Promise.resolve(ask ? ask({ capability: cap, app }) : false)
+      // A host's answer that throws or rejects is a no: the app's ask is answered either way.
+      p = new Promise<boolean>((resolve) => resolve(ask ? ask({ capability: cap, app }) : false))
+        .catch(() => false)
         .then((yes) => {
           answered.set(cap, yes === true);
           return yes === true;
@@ -598,7 +600,10 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     app = next;
     bootPermissions = permissions;
     // Not a limit (missing, NaN, over MAX_LIMIT): the default, never none.
-    const limit = () => parseLimit(live.spendLimit) ?? DEFAULT_LIMIT;
+    const limit = () => {
+      const l = parseLimit(live.spendLimit);
+      return l === undefined ? DEFAULT_LIMIT : l;
+    };
     budget = aiBudget(next.id, limit, options.spendStore ?? browserSpendStore());
     if (next.signed) void trustFor(next.origin);
     const key = `${next.id}@${next.origin}`;
@@ -690,10 +695,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           observe();
         });
       }
-      if (cachedUrl && data.primaryPath && bundle && !("bytes" in bundle) && !("remote" in bundle)) {
-        directTarget = { bundleHash: data.bundleHash ?? bundle.build, primaryPath: data.primaryPath };
-        setEmbedPrimaryPath(cachedUrl, data.primaryPath);
-      }
+      if (cachedUrl && data.primaryPath && bundle && !("bytes" in bundle) && !("remote" in bundle)) setEmbedPrimaryPath(cachedUrl, data.primaryPath);
     },
     onBootError: (d) => {
       clearTimeout(silent);
@@ -938,6 +940,9 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     async erase() {
       if (!copy) throw new EmbedError("not-ready", "The app hasn't checked out yet: there is no copy to erase.");
       if (cachedUrl) setEmbedPrimaryPath(cachedUrl, undefined);
+      // The app is gone: its running AI calls end, and a later key change opens nothing in the blank frame.
+      stopChecking?.();
+      for (const c of cleanups.splice(0)) c();
       frame.clear(null);
       await eraseCopy(copy.id, options.sandbox, copy.salt);
     },

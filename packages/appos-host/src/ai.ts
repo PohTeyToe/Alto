@@ -104,19 +104,21 @@ export interface SpendStore {
 
 const SPEND_KEY = "appos-host:ai-spend";
 
+// One per page, shared by every store object: an embed that mounts again keeps today's spend.
+let spendMemory: string | null = null;
+
 /** localStorage, or memory for this page load when the browser refuses it. */
 export function browserSpendStore(): SpendStore {
-  let memory: string | null = null;
   return {
     get() {
       try {
         return localStorage.getItem(SPEND_KEY);
       } catch {
-        return memory;
+        return spendMemory;
       }
     },
     set(value) {
-      memory = value;
+      spendMemory = value;
       try {
         localStorage.setItem(SPEND_KEY, value);
       } catch {

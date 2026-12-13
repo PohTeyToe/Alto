@@ -58,7 +58,8 @@ export async function aiResponse(body: unknown, { model, signal, headers }: AiRe
   const encoder = new TextEncoder();
   const line = (m: unknown) => encoder.encode(`${JSON.stringify(m)}\n`);
   const abort = new AbortController();
-  signal?.addEventListener("abort", () => abort.abort(), { once: true });
+  if (signal?.aborted) abort.abort();
+  else signal?.addEventListener("abort", () => abort.abort(), { once: true });
   let reader: ReadableStreamDefaultReader<unknown> | undefined;
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {

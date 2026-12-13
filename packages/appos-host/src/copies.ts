@@ -85,9 +85,12 @@ export interface TrustStore {
 
 const TRUST_KEY = "appos-host:trust:";
 
+// One per page, shared by every store object: stageApp and each embed see the same records.
+const trustMemory = new Map<string, string>();
+
 /** localStorage, or memory for this page load when the browser refuses it. */
 export function browserTrustStore(): TrustStore {
-  const memory = new Map<string, string>();
+  const memory = trustMemory;
   return {
     get(copy) {
       try {
