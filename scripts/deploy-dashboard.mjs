@@ -15,7 +15,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { readJsonc } from "./jsonc.mjs";
+import { promote, uploadedVersion } from "./promote.mjs";
 
 const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);
 if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
@@ -35,44 +35,10 @@ const run = (cmd, args, env = {}) => {
 };
 const wrangler = (args, env) => run("wrangler", [...args, "-c", "workers/dashboard/wrangler.jsonc", "--env="], env);
 
-/** The version id `wrangler versions upload` wrote to its output file. */
-function uploadedVersion() {
-  for (const line of readFileSync(versionFile, "utf8").split("\n")) {
-    if (!line.trim()) continue;
-    const entry = JSON.parse(line);
-    if (entry.type === "version-upload" && entry.version_id) return entry.version_id;
-  }
-  console.error(`No version id in ${versionFile}`);
-  process.exit(1);
-}
-
-/** The version live at 100%, and the config's non-versioned settings synced, over Cloudflare's API. */
-async function promote(token) {
-  const configPath = "workers/dashboard/wrangler.jsonc";
-  const config = readJsonc(readFileSync(configPath, "utf8"), configPath);
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id;
-  const api = async (path, method, body) => {
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${config.name}/${path}`, {
-      method,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const answer = await res.json().catch(() => ({}));
-    if (!answer.success) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(answer.errors ?? answer)}`);
-    return answer.result;
-  };
-  const id = uploadedVersion();
-  const settings = Object.fromEntries(["logpush", "tail_consumers", "streaming_tail_consumers", "observability"].filter((k) => config[k] !== undefined).map((k) => [k, config[k]]));
-  await api("deployments", "POST", { strategy: "percentage", versions: [{ version_id: id, percentage: 100 }], ...(sha && { annotations: { "workers/message": sha } }) });
-  if (Object.keys(settings).length) await api("script-settings", "PATCH", settings);
-  console.log(`${config.name}: version ${id} is live.`);
-}
-
 if (mode === "promote") {
   const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (token) await promote(token);
-  else wrangler(["versions", "deploy", `${uploadedVersion()}@100`, "-y", ...message]);
+  if (token) await promote("workers/dashboard/wrangler.jsonc", uploadedVersion(versionFile), token);
+  else wrangler(["versions", "deploy", `${uploadedVersion(versionFile)}@100`, "-y", ...message]);
 } else {
   if (cliDir) for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
   else run("pnpm", ["dashboard:build"]);
