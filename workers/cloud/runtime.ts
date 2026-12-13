@@ -414,7 +414,8 @@ function makeAppos(state) {
     /**
      * The shell origins whose pages reach this file: a browser's request or WebSocket that gets here carries one of
      * them as its Origin (a CLI or an agent sends none). For an origin check such as Statewire's allowedOrigins.
-     * Undefined on a host that doesn't say (one older than this field).
+     * Undefined on a host that doesn't pass them, such as nomOS's, which checks a request's Origin itself (against the
+     * shell's token) before the actor sees it: there an origin check has nothing to compare and should let it through.
      */
     get origins() {
       const o = state.info?.origins;

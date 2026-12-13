@@ -40,7 +40,7 @@ export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean =>
 
 /**
  * The part of env.appos this package reads. Every host's runtime has passport (appOS's platform module, which the cloud
- * and nomOS's host both load); origins is undefined where the host doesn't name its shell origins (nomOS's host).
+ * and nomOS's host both load); origins is undefined where the host doesn't pass them (see allowedOrigins below).
  */
 interface AppOSEnv {
   appos?: {
@@ -76,8 +76,7 @@ export function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, 
       if (!principal) throw refused();
       return credential(principal.sub, { claims: { roles: principal.scopes as AppOSClaims["roles"] } satisfies AppOSClaims });
     },
-    // A host that doesn't name its origins (nomOS's host: it sets the Origin to the shell's itself) lets every
-    // attach through, as statewire's default did: the platform strips cookies, and authorize still needs a user.
+    // No origins: the host checked the Origin itself (env.appos.origins' doc, workers/cloud/runtime.ts).
     allowedOrigins: (origin) => {
       const origins = appos()?.origins;
       return origins === undefined || origins.includes(origin);
