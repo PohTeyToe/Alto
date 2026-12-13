@@ -110,6 +110,8 @@ function EventRow({ event, onFresh }: { event: CalendarEvent; onFresh: (event: C
 
 function Calendar() {
   const [events, setEvents] = useState<CalendarEvent[]>();
+  /** Google has events past the ones listed (the read stopped at MAX_EVENTS). */
+  const [more, setMore] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   /** The day the list was read for: past midnight it's read again, so Today is today's. */
   const loadedDay = useRef<string>(undefined);
@@ -122,6 +124,8 @@ function Calendar() {
       const body = await r.json().catch(() => ({ error: "bad-answer", message: `The server answered ${r.status}.` }));
       if (r.ok && Array.isArray(body.events)) {
         setEvents(body.events);
+        // The connector says when Google has more; one from before it did: a full read is taken as cut short.
+        setMore(typeof body.more === "boolean" ? body.more : body.events.length >= MAX_EVENTS);
         setProblem(undefined);
       } else setProblem({ error: String(body.error ?? "error"), message: String(body.message ?? `The server answered ${r.status}.`) });
     } catch (e) {
@@ -203,8 +207,8 @@ function Calendar() {
           {list.length ? list.map((e) => <EventRow key={e.id} event={e} onFresh={fresh} />) : <p className="py-2 text-muted-foreground">Nothing on.</p>}
         </section>
       ))}
-      {events.length >= MAX_EVENTS ? (
-        <p className="pt-4 text-meta text-muted-foreground">Calendar lists the first {MAX_EVENTS} events of the next {DAYS} days. Google Calendar has the rest.</p>
+      {more ? (
+        <p className="pt-4 text-meta text-muted-foreground">Calendar lists the first {events.length} events of the next {DAYS} days. Google Calendar has the rest.</p>
       ) : (
         byDay.size === 1 && <p className="pt-4 text-meta text-muted-foreground">Nothing else in the next {DAYS} days.</p>
       )}

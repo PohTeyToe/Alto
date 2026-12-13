@@ -227,8 +227,11 @@ export class Connector extends DurableObject {
     }
   }
 
-  /** listEvents { calendarId?, timeMin?, timeMax?, maxResults? }: the events in that time, in order, recurring ones one by one. */
-  async #listEvents(args: Record<string, unknown>): Promise<{ events: CalendarEvent[] }> {
+  /**
+   * listEvents { calendarId?, timeMin?, timeMax?, maxResults? }: the events in that time, in order, recurring ones one by
+   * one; `more`: Google has more after them (its next page), which a count can't tell.
+   */
+  async #listEvents(args: Record<string, unknown>): Promise<{ events: CalendarEvent[]; more: boolean }> {
     const calendar = args.calendarId === undefined ? "primary" : str(args.calendarId);
     if (!calendar || !ID.test(calendar)) throw new ActionError("bad-request", "calendarId is a calendar's id, or leave it out for the primary one.");
     const q = new URLSearchParams({ singleEvents: "true", orderBy: "startTime" });
@@ -243,7 +246,7 @@ export class Connector extends DurableObject {
     q.set("maxResults", String(max));
     const page = await this.#call(`/calendars/${encodeURIComponent(calendar)}/events?${q}`);
     const items = Array.isArray(page.items) ? (page.items as Record<string, any>[]) : [];
-    return { events: items.filter((e) => e && e.status !== "cancelled").map(toEvent) };
+    return { events: items.filter((e) => e && e.status !== "cancelled").map(toEvent), more: typeof page.nextPageToken === "string" && !!page.nextPageToken };
   }
 
   /** getEvent { calendarId?, eventId }: one event. */
