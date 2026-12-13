@@ -410,10 +410,17 @@ export class AppStore extends DurableObject<Env> {
     const record = this.get(hash);
     const code = record?.server && this.#read(hash, "server");
     if (!record || !code) return null;
-    let floor = 0;
+    // The highest floor ever stored (server-floor), kept past the build that set it: a Store removal or a prune deletes
+    // builds, and an old one stored again must not run. Rows from before it was kept count too.
+    let floor = this.ctx.storage.kv.get<number>("server-floor") ?? 0;
     for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) floor = Math.max(floor, (JSON.parse(row.record as string) as Deployed).minimumBuild ?? 0);
     if (floor && !((record.build ?? 0) >= floor)) return { retired: floor };
     return { record, code: new TextDecoder().decode(code) };
+  }
+
+  /** Keeps `minimumBuild` as the server floor when it is higher than the one kept. */
+  #raiseServerFloor(minimumBuild: number | undefined) {
+    if (typeof minimumBuild === "number" && minimumBuild > (this.ctx.storage.kv.get<number>("server-floor") ?? 0)) this.ctx.storage.kv.put("server-floor", minimumBuild);
   }
 
   /** The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. */
@@ -470,6 +477,7 @@ export class AppStore extends DurableObject<Env> {
       record.bundleHash,
       JSON.stringify(record),
     );
+    this.#raiseServerFloor(record.minimumBuild);
     log("bundle-stored", { app: did, hash: record.bundleHash.slice(0, 16), version: record.version });
     return record;
   }
@@ -717,6 +725,8 @@ export class AppStore extends DurableObject<Env> {
     if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
     const head = this.published()[0];
     if (head?.build !== undefined) this.ctx.storage.kv.put("store-floor", Math.max(head.build, this.ctx.storage.kv.get<number>("store-floor") ?? 0));
+    // The builds go, their server floor stays (serverCode): rows stored before it was kept, too.
+    for (const r of records) this.#raiseServerFloor(r.minimumBuild);
     this.ctx.storage.kv.delete("store-feed");
     this.#feedChanged(did);
     for (const { bundleHash: hash } of records) {
@@ -761,11 +771,15 @@ export class AppStore extends DurableObject<Env> {
     const bundles = sql
       .exec(`SELECT hash, record FROM bundles`)
       .toArray()
-      .map((r) => ({ hash: r.hash as string, release: releaseOf(JSON.parse(r.record as string) as Deployed) }))
+      .map((r) => {
+        const record = JSON.parse(r.record as string) as Deployed;
+        return { hash: r.hash as string, release: releaseOf(record), minimumBuild: record.minimumBuild };
+      })
       .sort((a, b) => compareReleases(a.release, b.release));
     const old = bundles.slice(0, Math.max(0, bundles.length - BUNDLES_KEPT_NEWEST)).filter((b) => !inUse.has(b.hash));
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
+      this.#raiseServerFloor(b.minimumBuild);
       await this.env.BUNDLES.delete(bundleObject(did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
