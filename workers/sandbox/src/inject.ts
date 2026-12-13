@@ -173,30 +173,47 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
   }
   window.addEventListener("popstate", where);
   window.addEventListener("hashchange", where);
-  // The page's first contentful paint: the shell shows the frame then rather than at its load, when a page that builds
-  // itself in script is still blank (workers/dashboard/src/lib/sandbox.ts launch).
-  const painted = () => post({ type: "appos:painted" });
+  // The page's first contentful paint: the shell shows the frame then rather than waiting on slow subresources at
+  // window.load. Sent only once DOMContentLoaded has run so startup module scripts calling appos.delayShow() queue
+  // their appos:hold message first (workers/dashboard/src/lib/sandbox.ts launch).
+  const afterDomReady = (fn: () => void) => {
+    if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", fn, { once: true });
+    else fn();
+  };
+  let paintSent = false;
+  const painted = () => {
+    if (paintSent) return;
+    paintSent = true;
+    post({ type: "appos:painted" });
+  };
   if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes("paint")) {
     try {
       const paints = new PerformanceObserver((list) => {
         if (!list.getEntries().some((e) => e.name === "first-contentful-paint")) return;
         paints.disconnect();
-        painted();
+        afterDomReady(painted);
       });
       paints.observe({ type: "paint", buffered: true });
     } catch {
       // The shell has a timeout if observation fails.
     }
   } else if (typeof Element.prototype.checkVisibility === "function") {
-    // WebKit exposes paint timing on the top page but not in the app frame. After load, let visible text or a
-    // loaded image go through a rendering frame. Empty pages still get the shell's timeout and holds still apply.
-    window.addEventListener("load", () => {
+    // WebKit exposes paint timing on the top page but not in the app frame. Once DOMContentLoaded runs, let visible
+    // text or a loaded image go through a rendering frame without waiting on window.load. Empty pages still get the
+    // shell's timeout and holds still apply.
+    afterDomReady(() => {
       let frame: number | undefined;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       const schedule = () => { frame ??= requestAnimationFrame(check); };
       const changes = new MutationObserver(schedule);
+      const onWindowLoad = () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(stop, 1500);
+      };
       const stop = () => {
         changes.disconnect();
         document.removeEventListener("load", schedule, true);
+        window.removeEventListener("load", onWindowLoad);
         clearTimeout(timeout);
         if (frame !== undefined) cancelAnimationFrame(frame);
       };
@@ -216,11 +233,13 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
           }
         }
       };
-      const timeout = setTimeout(stop, 1500);
+      timeout = setTimeout(stop, 5000);
+      if (document.readyState === "complete") onWindowLoad();
+      else window.addEventListener("load", onWindowLoad, { once: true });
       changes.observe(document, { subtree: true, childList: true, characterData: true, attributeFilter: ["class", "style", "hidden"] });
       document.addEventListener("load", schedule, true);
       schedule();
-    }, { once: true });
+    });
   }
   // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
   navigator.serviceWorker?.addEventListener("message", (e) => {

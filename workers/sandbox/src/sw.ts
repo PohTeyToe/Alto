@@ -787,6 +787,11 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
         const now = Date.now();
         for (const [id, q] of quickOpened) if (now - q.at >= QUICK_OPEN_MS) quickOpened.delete(id);
         if (event.resultingClientId) quickOpened.set(event.resultingClientId, { targetPath: target.pathname, at: now, meta });
+        served = meta;
+        const waitUntil: WaitUntil = (p) => event.waitUntil(p);
+        const entry = ranged?.bundle.find(target.pathname, true);
+        if (entry && !entry.table) waitUntil(ranged!.bundle.file(entry, waitUntil).catch(() => {}));
+        waitUntil(routesOf(database).catch(() => {}));
         return Response.redirect(target.href, 302);
       }
     }

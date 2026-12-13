@@ -368,6 +368,13 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
   if (app.extension) return fileAppTab(app.id, await liveFilesOf(app.id), getTabs());
+  if (!app.home) {
+    const [localFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
+    const local = homeFiles([app], localFiles, new Map(), hidden);
+    // Every local live file has `at > 0` and sorts ahead of remote-only entries (`at` undefined), so it wins without a network read.
+    if (local.length) return make ? openHomeFile(local[0]) : local[0].liveFile?.id;
+    if (!make) return undefined;
+  }
   const b = backendApp(app);
   const liveWorkers = app.remote ? [] : await listLiveWorkers(b);
   if (app.home) {

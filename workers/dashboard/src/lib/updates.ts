@@ -676,13 +676,19 @@ export function startUpdateChecks(): () => void {
 
 /** A recent feed read also covers a second pane or a quick reopen. */
 const OPEN_FRESH_MS = UPDATE_NOW_MIN_MS;
+/** Let the opening app finish its initial boot and first paint before fetching feeds or staging a background build. */
+const OPEN_CHECK_DELAY_MS = 1500;
 
 /** Launch the installed build without waiting for the feed. A concurrent check only queues a future update. */
 export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
   const app = await appForLaunch(id, preloaded);
   if (!app) return app;
   const age = Date.now() - (app.updates?.lastCheck ?? 0);
-  if (navigator.onLine && (age < 0 || age >= OPEN_FRESH_MS)) void checkForUpdate(id, { opening: true }).catch(() => {});
+  if (navigator.onLine && (age < 0 || age >= OPEN_FRESH_MS)) {
+    const run = () => void checkForUpdate(id, { opening: true }).catch(() => {});
+    if (storeChecks.has(id)) run();
+    else setTimeout(run, OPEN_CHECK_DELAY_MS);
+  }
   return bootTarget(app).then((t) => t.app, () => app);
 }
 

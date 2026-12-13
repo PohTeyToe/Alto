@@ -12,7 +12,7 @@ import type { InstalledApp } from "./apps";
 import { CloudError, liveWorkerLink, appToken, bundleHash, ensureUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { createLiveWorker, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
+import { createLiveWorker, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
 import { dialLimit } from "./dial";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
@@ -180,11 +180,43 @@ export function warmBackend(app: BackendApp): void {
   });
 }
 
+const LIVE_WORKERS_TTL_MS = 5_000;
+const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry[] }>();
+const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[]>>();
+
+function dropLiveWorkersCache(did?: string) {
+  if (!did) {
+    cachedLiveWorkers.clear();
+    return;
+  }
+  for (const key of cachedLiveWorkers.keys()) {
+    if (key.endsWith(`\0${did}`)) cachedLiveWorkers.delete(key);
+  }
+}
+
 /** The user's LiveWorkers of this app on every host, as the app's appos.liveWorkers.list() sees them; [] when none answers. */
 export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[]> {
-  const res = await routeLiveWorker(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app)).catch(() => undefined);
-  if (!res?.ok) return [];
-  return ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
+  const hosts = liveWorkerHosts();
+  if (!declares(app) && hosts.length === 0) return [];
+  const acct = declares(app) ? await loadAccount() : undefined;
+  const userKey = acct?.status === "signed-in" ? acct.user.id : "";
+  const cacheKey = `${userKey}\0${hosts.map((h) => h.id).join(",")}\0${app.did}`;
+  const hit = cachedLiveWorkers.get(cacheKey);
+  if (hit && Date.now() - hit.at < LIVE_WORKERS_TTL_MS) return hit.entries.slice();
+  const inflight = pendingLiveWorkers.get(cacheKey);
+  if (inflight) return (await inflight).slice();
+  let run: Promise<LiveWorkerEntry[]> | undefined;
+  run = (async () => {
+    const res = await routeLiveWorker(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app)).catch(() => undefined);
+    if (!res?.ok) return [];
+    const entries = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
+    cachedLiveWorkers.set(cacheKey, { at: Date.now(), entries });
+    return entries;
+  })().finally(() => {
+    if (pendingLiveWorkers.get(cacheKey) === run) pendingLiveWorkers.delete(cacheKey);
+  });
+  pendingLiveWorkers.set(cacheKey, run);
+  return (await run).slice();
 }
 
 /**
@@ -205,7 +237,10 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
   };
   const side = cloudSide(app);
   const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
-  if (res.ok) return;
+  if (res.ok) {
+    dropLiveWorkersCache(app.did);
+    return;
+  }
   const err = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   throw new CloudError(err?.error ?? "error", err?.message ?? `The host answered ${res.status}.`);
 }
@@ -278,6 +313,7 @@ export async function newLiveWorker(
   const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder });
   const body = (await res.json().catch(() => null)) as (LiveWorkerEntry & { host: string; error?: string; message?: string }) | null;
   if (!res.ok || !body) throw new CloudError(body?.error ?? "error", body?.message ?? `The host answered ${res.status}.`);
+  dropLiveWorkersCache(app.did);
   return body;
 }
 
@@ -362,6 +398,9 @@ export function serveBackend(
         res =
           (await routeLiveWorker(app, { method, path, headers, body, signal: abort.signal }, cloudSide(app))) ??
           (await sendToCloud(app, url, method, headers, body, abort.signal));
+        if (res.ok && method !== "GET" && method !== "HEAD" && /^\/actors(?:\/|$)/.test(path)) {
+          dropLiveWorkersCache(app.did);
+        }
       }
       // workers/cloud/worker.ts AI_REFUSED_HEADER and AI_SINCE_HEADER: for the shell, not the app.
       const refused = res.headers.get("x-appos-ai-refused");

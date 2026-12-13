@@ -211,12 +211,13 @@ export function AppHost({ side }: { side?: string }) {
   }, [tabs]);
 
   // Keep mounted panes in stable DOM insertion order so waking a middle tab from `openings` into `awake` (or dragging
-  // tabs to reorder them) never moves a connected <iframe> in the DOM, which would reload it.
+  // tabs to reorder them) never moves a connected <iframe> in the DOM, which would reload it. Include `rawOpenings`
+  // until AppRoute's layout effect moves an opening file into `tabs` and clears `opened(id)`.
   const wanted = new Set<string>();
   for (const id of tabs) {
     if (isBuiltinId(id) || id === active || id === side || awakeSet.has(id) || openingSet.has(id)) wanted.add(id);
   }
-  for (const id of openings) wanted.add(id);
+  for (const id of rawOpenings) wanted.add(id);
   const orderRef = useRef<string[]>([]);
   const mounted = orderRef.current.filter((id) => wanted.has(id));
   for (const id of wanted) if (!mounted.includes(id)) mounted.push(id);

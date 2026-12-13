@@ -575,9 +575,9 @@ export function launch(
     onAppLoaded({ ms, path });
   };
   let timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-  // With `paints`, the app's page shows once it has loaded and painted (appos:painted, inject.ts) and every hold it
-  // took (appos.delayShow()) is released: at its load a page that builds itself in script is still blank. A page with
-  // no paint to report shows PAINT_WAIT_MS after its load; holds last HOLD_MAX_MS from it. A frame out of sight (an
+  // With `paints`, the app's page shows once it has painted after DOMContentLoaded (appos:painted, inject.ts) and every
+  // hold it took (appos.delayShow()) is released, without waiting on slow subresources at window.load. A page with no
+  // paint to report shows PAINT_WAIT_MS after its load; holds last HOLD_MAX_MS from it. A frame out of sight (an
   // inactive tab) doesn't paint, and shows by those waits.
   let appLoaded = false;
   let painted = false;
@@ -585,7 +585,11 @@ export function launch(
   const holds = new Set<string>();
   let wait: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
-    if (appLoaded && (!paints || (!holds.size && (painted || held)))) reveal();
+    if (!paints) {
+      if (appLoaded) reveal();
+      return;
+    }
+    if (!holds.size && (painted || (appLoaded && held))) reveal();
   };
   /** The frame goes back to loading (a reboot): hidden again if it showed, and the next page's paint and holds count. */
   const hide = () => {
@@ -609,26 +613,41 @@ export function launch(
     }, PAINT_WAIT_MS);
   };
 
+  const COLD_SEED_WAIT_MS = 2500;
+  interface ColdSeed {
+    done?: { start: number; bytes: ArrayBuffer }[] | null;
+    promise: Promise<{ start: number; bytes: ArrayBuffer }[] | undefined>;
+    abort: AbortController;
+  }
   let verifyKeys = false;
-  let coldSeed: { done?: { start: number; bytes: ArrayBuffer }[]; abort: AbortController } | undefined;
+  let coldSeed: ColdSeed | undefined;
   // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
   // that showed.
-  const boot = (recheck = false) => {
+  const boot = (recheck = false, bootUrl?: string) => {
     hide();
     verifyKeys = recheck;
     coldSeed?.abort.abort();
     coldSeed = undefined;
     frame.clear();
     path = "boot-cached";
-    // On a cold hosted open with no existing Store seed, stream the bundle's startup bytes in parallel with boot.html.
-    // Used on appos:ready only if already settled; otherwise aborted so boot.html starts sw.js immediately in parallel.
+    // On a cold hosted open with no existing Store seed, stream the bundle's startup bytes (and inject local React via
+    // supplyReact) on the shell's preconnected CDN socket in parallel with boot.html.
     if (app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)) {
       const seedAbort = new AbortController();
-      const entry: { done?: { start: number; bytes: ArrayBuffer }[]; abort: AbortController } = { abort: seedAbort };
-      coldSeed = entry;
-      void prefetchColdSeed(app.bundleUrl, seedAbort.signal).then((parts) => {
-        if (!seedAbort.signal.aborted && coldSeed === entry) entry.done = parts;
+      const entry: ColdSeed = {
+        abort: seedAbort,
+        promise: Promise.resolve(undefined),
+      };
+      entry.promise = prefetchColdSeed(app.bundleUrl, seedAbort.signal).then((parts) => {
+        if (seedAbort.signal.aborted) return undefined;
+        entry.done = parts ?? null;
+        return parts;
       });
+      coldSeed = entry;
+    }
+    if (bootUrl) {
+      frame.openBoot(bootUrl);
+      return;
     }
     // With the app's key from the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
     void bootTarget(app).then(
@@ -663,9 +682,24 @@ export function launch(
       let seed = takeSeed(app.bundleHash);
       if (coldSeed) {
         const current = coldSeed;
-        coldSeed = undefined;
-        if (!seed && current.done) seed = current.done;
-        else current.abort.abort();
+        if (seed) {
+          coldSeed = undefined;
+          current.abort.abort();
+        } else if (current.done !== undefined) {
+          coldSeed = undefined;
+          seed = current.done ?? undefined;
+        } else {
+          // boot.html is ready before the shell's preconnected stream finished: let boot.html register sw.js and fetch
+          // did.json in parallel while the stream finishes (preserving the 223 kB local supplyReact injection).
+          frame.post({ type: "appos:prepare", did: app.bundleId, worker: true });
+          seed = await Promise.race([
+            current.promise,
+            new Promise<undefined>((r) => setTimeout(r, COLD_SEED_WAIT_MS)),
+          ]);
+          if (coldSeed === current) coldSeed = undefined;
+          if (seed === undefined) current.abort.abort();
+          if (disposed || gen !== bootGen) return;
+        }
       }
       frame.post(
         {
@@ -1176,7 +1210,7 @@ export function launch(
   };
   const frame = early?.frame ?? createSandboxFrame(iframe, handlers);
 
-  const open = (placed: InstalledApp) => {
+  const open = (placed: InstalledApp, initialBootUrl?: string) => {
     if (disposed) return;
     app = placed;
     origin = sandboxOrigin(runsOn(app));
@@ -1212,13 +1246,13 @@ export function launch(
         });
       }
     } else if (!early?.attach(handlers, sameOrigin)) {
-      boot();
+      boot(false, initialBootUrl);
     }
   };
   // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
   // opens on its new origin.
   void bootTarget(app).then(
-    ({ app: placed }) => open(placed),
+    ({ app: placed, url }) => open(placed, url),
     (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
   );
 
