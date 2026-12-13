@@ -103,10 +103,61 @@ const HELD_OUTPUT_TOKENS = 4096;
 /** Text as tokens, a token per 3 characters: more than most text has, so an estimate rarely under-counts. */
 const tokensIn = (chars: number) => Math.ceil(chars / 3);
 /**
- * An image's tokens at most: Anthropic's high-resolution tier (Claude 4.7 and later) downscales any image to 4,784
- * visual tokens or fewer, the standard tier to 1,568 (platform.claude.com/docs/en/build-with-claude/vision).
+ * Anthropic's image limits by resolution tier (platform.claude.com/docs/en/build-with-claude/vision, "Resolution and
+ * token cost", read December 13, 2026): the long edge and the visual tokens an image is downscaled to fit. Claude 4.7
+ * and later are high-resolution; every other model is standard.
  */
-const IMAGE_TOKENS = 4784;
+const IMAGE_TIERS = { high: { maxEdge: 2576, maxTokens: 4784 }, standard: { maxEdge: 1568, maxTokens: 1568 } };
+
+/**
+ * A model's image tier. An id that isn't a known Claude (or none, as a hold priced at the dearest) is high-resolution,
+ * the tier that counts an image as more tokens or the same.
+ */
+function imageTier(model: string) {
+  const m = /^claude-(?:(opus|sonnet|haiku)-(\d+)(?:-(\d)(?!\d))?|\d)/.exec(model);
+  if (!m || /fable|mythos/.test(model)) return IMAGE_TIERS.high;
+  if (!m[1]) return IMAGE_TIERS.standard; // claude-3-5-sonnet and the like
+  const major = Number(m[2]);
+  return major > 4 || (major === 4 && Number(m[3] ?? 0) >= 7) ? IMAGE_TIERS.high : IMAGE_TIERS.standard;
+}
+
+/** Visual tokens: one per 28x28-pixel patch. */
+const patches = (width: number, height: number) => Math.ceil(width / 28) * Math.ceil(height / 28);
+
+/** Round half to even, as the API resolves .5 ties (the vision-coordinates page's reference implementation). */
+function roundTiesToEven(v: number): number {
+  const floor = Math.floor(v);
+  return v - floor !== 0.5 ? Math.round(v) : floor % 2 === 0 ? floor : floor + 1;
+}
+
+/**
+ * The size Claude downscales an image to, as the vision-coordinates page's reference resizedSize: the largest
+ * aspect-preserving size whose padded edges fit maxEdge and whose patches fit maxTokens.
+ */
+function resizedSize(width: number, height: number, maxEdge: number, maxTokens: number): [number, number] {
+  const fits = (w: number, h: number) => Math.ceil(w / 28) * 28 <= maxEdge && Math.ceil(h / 28) * 28 <= maxEdge && patches(w, h) <= maxTokens;
+  if (fits(width, height)) return [width, height];
+  if (height > width) {
+    const [h, w] = resizedSize(height, width, maxEdge, maxTokens);
+    return [w, h];
+  }
+  const aspect = width / height;
+  let lo = 1;
+  let hi = width;
+  while (lo + 1 < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (fits(mid, Math.max(roundTiesToEven(mid / aspect), 1))) lo = mid;
+    else hi = mid;
+  }
+  return [lo, Math.max(roundTiesToEven(lo / aspect), 1)];
+}
+
+/** An image's visual tokens on a model: its patches once downscaled to the model's tier. */
+function imageTokensOn(model: string, size: { width: number; height: number }): number {
+  const tier = imageTier(model);
+  const [w, h] = resizedSize(size.width, size.height, tier.maxEdge, tier.maxTokens);
+  return patches(w, h);
+}
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
@@ -162,29 +213,28 @@ function imageSize(b: Uint8Array): { width: number; height: number } | undefined
 }
 
 /**
- * An image file part's tokens: its width times height over 750 (Anthropic's vision formula), at most IMAGE_TOKENS.
- * Nothing when it isn't an inline image whose size its header gives: then it counts by its length, as text does.
+ * An image file part's width and height, read from its header. Nothing when it isn't an inline image whose header
+ * gives one: then it counts by its length, as text does.
  */
-function imageTokens(part: Record<string, unknown>): number | undefined {
+function imageOf(part: Record<string, unknown>): { width: number; height: number } | undefined {
   if (part.type !== "file" || typeof part.mediaType !== "string" || !/^image(\/|$)/.test(part.mediaType)) return undefined;
   if (!isRecord(part.data) || part.data.type !== "data") return undefined;
   const bytes = bytesOf(part.data.data);
-  const size = bytes && imageSize(bytes);
-  return size ? Math.min(IMAGE_TOKENS, Math.ceil((size.width * size.height) / 750)) : undefined;
+  return bytes && imageSize(bytes);
 }
 
 /**
- * A prompt and its tools as tokens: text by its characters (tokensIn), and each image where the provider reads one
- * (a file part of a message, or a file item of a tool result's content output) by imageTokens, not by its base64,
- * which would count a photo as a long prompt. Anything else that looks like an image (an app's own JSON with
- * type "image", a file whose bytes aren't an image) counts by its length.
+ * A prompt and its tools as tokens on a model: text by its characters (tokensIn), and each image where the provider
+ * reads one (a file part of a message, or a file item of a tool result's content output) by imageTokensOn, not by
+ * its base64, which would count a photo as a long prompt. Anything else that looks like an image (an app's own JSON
+ * with type "image", a file whose bytes aren't an image) counts by its length.
  */
-function promptTokens(prompt: unknown, tools: unknown): number {
-  let images = 0;
+function promptTokens(prompt: unknown, tools: unknown): (model: string) => number {
+  const images: { width: number; height: number }[] = [];
   const counted = (part: unknown) => {
-    const tokens = isRecord(part) ? imageTokens(part) : undefined;
-    if (tokens === undefined) return part;
-    images += tokens;
+    const size = isRecord(part) ? imageOf(part) : undefined;
+    if (!size) return part;
+    images.push(size);
     return null;
   };
   const messages = Array.isArray(prompt)
@@ -198,7 +248,8 @@ function promptTokens(prompt: unknown, tools: unknown): number {
         return { ...m, content };
       })
     : prompt;
-  return tokensIn(JSON.stringify([messages ?? null, tools ?? null]).length) + images;
+  const text = tokensIn(JSON.stringify([messages ?? null, tools ?? null]).length);
+  return (model) => images.reduce((sum, size) => sum + imageTokensOn(model, size), text);
 }
 /** A token count, plain or as the AI SDK's { total }. */
 const total = (v: unknown) => (typeof v === "object" && v ? (v as { total?: unknown }).total : v);
@@ -230,7 +281,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutpu
   let fallbackTo: string | undefined;
   let attempts: Attempt[] | undefined;
   return {
-    held: (model: string) => costMicros(model, { inputTokens: input, outputTokens: n(options.maxOutputTokens) || HELD_OUTPUT_TOKENS }),
+    held: (model: string) => costMicros(model, { inputTokens: input(model), outputTokens: n(options.maxOutputTokens) || HELD_OUTPUT_TOKENS }),
     part(part: { type: string; usage?: unknown; delta?: unknown; modelId?: unknown; kind?: unknown; providerMetadata?: unknown }) {
       if (part.type === "response-metadata" && typeof part.modelId === "string" && part.modelId) answeredBy = part.modelId;
       else if (part.type === "custom" && part.kind === "anthropic.fallback") fallbackTo = anthropicOf(part.providerMetadata)?.to?.model ?? fallbackTo;
@@ -242,7 +293,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutpu
     cost(model: string) {
       const answered = fallbackTo ?? answeredBy ?? model;
       if (attempts) return attempts.reduce((sum, a) => sum + costMicros(a.model ?? (a.type === "fallback_message" ? answered : answeredBy ?? model), a.usage), 0);
-      return costMicros(answered, usage ?? { inputTokens: input, outputTokens: tokensIn(output) });
+      return costMicros(answered, usage ?? { inputTokens: input(answered), outputTokens: tokensIn(output) });
     },
     /** The model that answered, once the stream named one. */
     answeredBy: () => fallbackTo ?? answeredBy,

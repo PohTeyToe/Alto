@@ -1,8 +1,15 @@
 # @assistant-ui/appos-host
 
+## 0.0.39
+
+- An image's estimate is Anthropic's own: one token per 28x28-pixel patch (⌈width / 28⌉ × ⌈height / 28⌉), after
+  the downscale to the model's tier (Claude 4.7 and later: 2,576 px long edge and 4,784 tokens; other models: 1,568
+  and 1,568), as platform.claude.com's vision pages give it. 0.0.38's width × height / 750 under-counted small and
+  thin images (an 8x2576 image: 28 tokens, not 92). A model the meter doesn't know is counted at the high tier.
+
 ## 0.0.38
 
-- An image is estimated by its size, width times height over 750 (Anthropic's formula), at most 4,784 tokens, and
+- An image is estimated by its size (width times height over 750, which isn't Anthropic's formula: 0.0.39 corrects it), and
   only where the provider reads one: an inline image file part of a message, or a file item of a tool result's
   content. Anything else counts by its length, so text labeled as an image (type "image" in a tool result's JSON, or
   a file whose bytes aren't a PNG, JPEG, GIF or WebP) no longer gets past the limit when the app stops the call
