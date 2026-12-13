@@ -90,25 +90,6 @@ function freeName(base: string, taken: ReadonlySet<string>): string {
 
 const newId = () => randomId(9);
 
-/** One existing file the migration names: its app, id, the name to start from and when it was made. */
-export interface Unnamed {
-  id: string;
-  app: string;
-  base: string;
-  /** Older first keeps the plain name. */
-  order: number;
-  trashed?: number;
-}
-
-export interface Assignment {
-  id: string;
-  app: string;
-  /** The name it would have had without the rule (its base). */
-  from: string;
-  name: string;
-  trashed?: true;
-}
-
 export class Tree {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS folders (id TEXT PRIMARY KEY, parent TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL)`);
@@ -318,27 +299,6 @@ export class Tree {
       return { app: r.app as string, id: r.id as string, name: r.name as string, at: i, rest: segments.slice(i + 1) };
     }
     return undefined;
-  }
-
-  /**
-   * The names the migration gives files this Drive doesn't know yet, at the top: the oldest of each name keeps
-   * it, the rest take " (2)", " (3)", … after the names already here. Files in Trash keep their base (Trash
-   * holds no names; restoring dedupes). Nothing is written unless `write`.
-   */
-  migrate(files: Unnamed[], now: number, write: boolean): Assignment[] {
-    const taken = this.#taken(ROOT);
-    const out: Assignment[] = [];
-    const todo = files.filter((f) => !this.get(f.app, f.id)).sort((a, b) => a.order - b.order);
-    for (const f of todo) {
-      const base = baseName(f.base);
-      const name = f.trashed !== undefined ? base : freeName(base, taken);
-      if (f.trashed === undefined) taken.add(key(name));
-      out.push({ id: f.id, app: f.app, from: base, name, ...(f.trashed !== undefined ? { trashed: true as const } : {}) });
-      if (write) {
-        this.sql.exec(`INSERT INTO files (app, id, folder, name, trashed, created) VALUES (?, ?, ?, ?, ?, ?)`, f.app, f.id, ROOT, name, f.trashed ?? null, now);
-      }
-    }
-    return out;
   }
 }
 

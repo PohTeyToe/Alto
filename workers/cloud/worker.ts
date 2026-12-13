@@ -126,7 +126,7 @@ import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, overLimitMessage, type AppPolicy } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
-import { DriveError, ROOT, Tree, baseName, fileAt, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
+import { DriveError, ROOT, Tree, baseName, fileAt, type DriveFile, type Folder } from "./drive";
 import { Directory as HandleDirectory } from "./handles";
 import { HandleError, cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
@@ -827,20 +827,6 @@ export class AppStore extends DurableObject<Env> {
     return g ? (g.role as Role) : null;
   }
 
-  /** Every LiveWorker a user owns, Trash too, oldest first: what the Drive migration names. */
-  ownedBy(user: string): { id: string; title?: string; deleted?: number; order: number; updated?: number }[] {
-    return this.ctx.storage.sql
-      .exec(`SELECT rowid, class, name, title, deleted, updated FROM rooms WHERE owner = ? ORDER BY rowid`, user)
-      .toArray()
-      .map((r) => ({
-        id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }),
-        ...(r.title ? { title: r.title as string } : {}),
-        ...(typeof r.deleted === "number" ? { deleted: r.deleted } : {}),
-        order: r.rowid as number,
-        ...(typeof r.updated === "number" ? { updated: r.updated } : {}),
-      }));
-  }
-
   #write(hash: string, kind: string, bytes: Uint8Array) {
     for (let i = 0; i * CHUNK < bytes.length || i === 0; i++) {
       this.ctx.storage.sql.exec(
@@ -1428,9 +1414,6 @@ export class Drive extends DurableObject<Env> {
   }
   forget(app: string, id: string) {
     this.#tree.forget(app, id);
-  }
-  migrate(files: Unnamed[], write: boolean): Assignment[] {
-    return this.#tree.migrate(files, Date.now(), write);
   }
   /** One change a person (or their app) asked for; a DriveError comes back as { error } so it crosses RPC whole. */
   change(op: DriveOp): { file?: DriveFile; folder?: Folder; error?: { code: string; message: string; status: number } } {
@@ -4945,53 +4928,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
-   * rename, move, mkdir, folder (rename or move one), rmdir. POST /drive/migrate { dry?, names? }: names the files
-   * they owned before the Drive (names: an app's name by DID, else the class), dry by default. It runs only by hand:
-   * nothing tells a file from before the Drive apart from one being created (its room is written before Drive.add, and
-   * rooms keep no creation time), so running it on its own could rename a new file. A dry run on Simon's account on
-   * Dec 12, 2026 found 0 of his 54 files unnamed; other accounts can't be counted from outside. No removal date.
+   * rename, move, mkdir, folder (rename or move one), rmdir.
    */
-  /**
-   * The Drive migration for `user`: names each file they own that their Drive doesn't know yet (written when `write`).
-   * `settled`: leaves out files changed after it, so one still being created isn't named.
-   */
-  async #migrateDrive(user: string, names: Record<string, unknown>, write: boolean, settled = Infinity): Promise<Assignment[]> {
-    const apps = (await this.ctx.exports.Inbox.getByName(user).apps()) as string[];
-    const files: Unnamed[] = [];
-    for (const did of apps) {
-      const owned: ReturnType<AppStore["ownedBy"]> = await this.ctx.exports.AppStore.getByName(did).ownedBy(user);
-      for (const f of owned) {
-        if (f.updated !== undefined && f.updated > settled) continue;
-        files.push({ id: f.id, app: did, base: f.title ?? baseName(names[did], parseLiveWorkerId(f.id)!.name), order: f.order, ...(f.deleted !== undefined ? { trashed: f.deleted } : {}) });
-      }
-    }
-    if (!files.length) return [];
-    const assigned: Assignment[] = await this.ctx.exports.Drive.getByName(user).migrate(files, write);
-    log("drive-migrate", { write, n: assigned.length, renamed: assigned.filter((a) => a.name !== a.from).length });
-    return assigned;
-  }
-
-  /** `user`'s files their Drive doesn't know, when each was trashed and last changed (a dry run; their Drive is opened only when they own a file). */
-  async #unnamed(user: string): Promise<{ trashed?: number; updated?: number }[] | null> {
-    try {
-      const apps = (await this.ctx.exports.Inbox.getByName(user).apps()) as string[];
-      const files: Unnamed[] = [];
-      const seen = new Map<string, { trashed?: number; updated?: number }>();
-      for (const did of apps) {
-        const owned: ReturnType<AppStore["ownedBy"]> = await this.ctx.exports.AppStore.getByName(did).ownedBy(user);
-        for (const f of owned) {
-          files.push({ id: f.id, app: did, base: "", order: f.order });
-          seen.set(`${did} ${f.id}`, { ...(f.deleted !== undefined ? { trashed: f.deleted } : {}), ...(f.updated !== undefined ? { updated: f.updated } : {}) });
-        }
-      }
-      if (!files.length) return [];
-      const assigned: Assignment[] = await this.ctx.exports.Drive.getByName(user).migrate(files, false);
-      return assigned.map((a) => seen.get(`${a.app} ${a.id}`) ?? {});
-    } catch {
-      return null;
-    }
-  }
-
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
     if (path === "/drive" && request.method === "GET") return json(await drive.list());
@@ -5001,53 +4939,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!op) return fail("bad-request", "Send { op: rename | move | mkdir | folder | rmdir, … }.", 400);
       const r: ReturnType<Drive["change"]> = await drive.change(op);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json(r);
-    }
-    // One-off, staff only: how many files each user owns that their Drive doesn't know, as a dry run (counts only).
-    if (path === "/drive/migrate/count" && request.method === "GET") {
-      const users: { user: string; staff: boolean }[] = await this.ctx.exports.Directory.getByName("all").users();
-      if (!users.some((u) => u.user === user && u.staff)) return fail("forbidden", "Staff only.", 403);
-      const per: ({ trashed?: number; updated?: number }[] | null)[] = [];
-      for (const u of users) per.push(await this.#unnamed(u.user));
-      const ok = per.filter((f) => f !== null);
-      const all = ok.flat();
-      const now = Date.now();
-      const age = { underHour: 0, underDay: 0, under30Days: 0, older: 0, unknown: 0 };
-      for (const f of all) {
-        const ms = f.updated === undefined ? undefined : now - f.updated;
-        if (ms === undefined) age.unknown++;
-        else if (ms < 3_600_000) age.underHour++;
-        else if (ms < 86_400_000) age.underDay++;
-        else if (ms < 30 * 86_400_000) age.under30Days++;
-        else age.older++;
-      }
-      return json({
-        users: users.length, failed: per.length - ok.length, total: all.length, withAny: ok.filter((f) => f.length).length,
-        counts: ok.map((f) => f.length).filter((n) => n > 0), trashed: all.filter((f) => f.trashed !== undefined).length, lastUpdated: age,
-      });
-    }
-    // One-off, staff only: the migration for every user, leaving out files changed in the last hour (counts only).
-    if (path === "/drive/migrate/all" && request.method === "POST") {
-      const users: { user: string; staff: boolean }[] = await this.ctx.exports.Directory.getByName("all").users();
-      if (!users.some((u) => u.user === user && u.staff)) return fail("forbidden", "Staff only.", 403);
-      const write = body?.dry === false;
-      const settled = Date.now() - 3_600_000;
-      const counts: number[] = [];
-      let failed = 0;
-      for (const u of users) {
-        try {
-          const n = (await this.#migrateDrive(u.user, {}, write, settled)).length;
-          if (n) counts.push(n);
-        } catch {
-          failed++;
-        }
-      }
-      log("drive-migrate-all", { write, users: users.length, failed, withAny: counts.length, total: counts.reduce((a, b) => a + b, 0) });
-      return json({ dry: !write, users: users.length, failed, withAny: counts.length, total: counts.reduce((a, b) => a + b, 0), counts });
-    }
-    if (path === "/drive/migrate" && request.method === "POST") {
-      const names = (body?.names && typeof body.names === "object" ? body.names : {}) as Record<string, unknown>;
-      const write = body?.dry === false;
-      return json({ dry: !write, assigned: await this.#migrateDrive(user, names, write) });
     }
     return fail("not-found", "Not found", 404);
   }
