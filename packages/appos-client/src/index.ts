@@ -1735,15 +1735,15 @@ export const appos = {
   setSelection,
   /** In a page another app shows: what is selected in that app, now and as it changes. */
   onSelection,
-  /**
-   * How many CSS px of the shell's own chrome (a host page's mark, say) cover the start of the app's header, from
-   * the shell's hello: pad the header's start by it. 0 when the shell says nothing (appOS itself) or outside a shell.
-   */
   /** Whether a site runs this page (appos-host's embed) rather than appOS. False in a tab of its own. */
   async onSite(): Promise<boolean> {
     if (window.parent === window) return false;
     return (await getHello().catch(() => undefined))?.site === true;
   },
+  /**
+   * How many CSS px of the shell's own chrome (a host page's mark, say) cover the start of the app's header, from
+   * the shell's hello: pad the header's start by it. 0 when the shell says nothing (appOS itself) or outside a shell.
+   */
   async markSpace(): Promise<number> {
     if (window.parent === window) return 0;
     const m = (await getHello()).markSpace;

@@ -111,10 +111,6 @@ function startupOrder(index: PackFile, hint?: PackFile) {
  * which chunks it needs to start. Other files remain independently readable.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
-  return pack(files);
-}
-
-function pack(files: PackFile[]): Uint8Array {
   const sorted = files
     .map((f) => ({ ...f, path: normalizePath(f.path) }))
     .filter((f) => !DECLARATION.test(f.path) || TS_LIB.test(f.path))
@@ -180,7 +176,7 @@ export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) 
   const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
   return (build) => {
     const body = `${JSON.stringify({ ...found.manifest, appos: { ...appos, build } }, null, 2)}\n`;
-    return pack(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
+    return packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
   };
 }
 
