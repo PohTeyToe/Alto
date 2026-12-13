@@ -158,6 +158,11 @@ function pack(files: PackFile[], alphabetical: boolean): Uint8Array {
  * other, or one without a manifest.
  */
 export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefined {
+  return buildRewriter(wbn)?.(build);
+}
+
+/** withBuild's check done once: a function that packs `wbn` again under any build, or undefined when it can't. */
+export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) | undefined {
   const { primary, responses, byPath } = readWbn(wbn);
   const read = (path: string) => {
     const res = byPath.get(path);
@@ -178,8 +183,10 @@ export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefine
   const alphabetical = !sameBytes(packFiles(files), wbn);
   if (alphabetical && (marker || !sameBytes(pack(files, true), wbn))) return undefined;
   const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
-  const body = `${JSON.stringify({ ...found.manifest, appos: { ...appos, build } }, null, 2)}\n`;
-  return pack(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)), alphabetical);
+  return (build) => {
+    const body = `${JSON.stringify({ ...found.manifest, appos: { ...appos, build } }, null, 2)}\n`;
+    return pack(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)), alphabetical);
+  };
 }
 
 /** The manifest's appos.build in a .wbn, when it has a manifest with one. */
