@@ -99,6 +99,11 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
         LANG: "C.UTF-8",
         WRANGLER_SEND_METRICS: "false",
         CI: "1",
+        // No git run from here runs a hook, whatever a build left in a checkout: given as -c is, this outranks the
+        // repository's own .git/config (which a build can write), not only the system config.
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "core.hooksPath",
+        GIT_CONFIG_VALUE_0: "/dev/null",
         ...(asRoot
           ? { HOME: "/root" }
           : // pnpm's metadata cache beside its store.
@@ -300,6 +305,7 @@ async function deploy(reasons) {
   if (sha === state.deployed && !force) {
     confirmed?.stop();
     log(`main ${sha.slice(0, 8)} is deployed already (${reasons.map((r) => r.why).join(", ")})`);
+    if (prepush) requeue(reasons);
     return;
   }
   // A commit that failed is tried again only when asked (its push, or POST /kick), not on every poll or reconnect.
@@ -320,7 +326,6 @@ async function deploy(reasons) {
       if (!c.ok) {
         log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}`);
         Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
-        requeue(reasons);
         return;
       }
       record.confirmedBy = c.by;
@@ -329,7 +334,8 @@ async function deploy(reasons) {
     await must("git checkout", "git", ["checkout", "-qf", "--detach", sha], { out });
     // Everything the last run built or left goes; the installed node_modules (and the caches in them) stay.
     await must("git clean", "git", ["clean", "-qffdx", "-e", "node_modules"], { out });
-    lap("fetch");
+    // A pre-push's fetch was timed before the confirmation: this part is its checkout.
+    lap(prepush ? "checkout" : "fetch");
 
     // 2. Install only when the lockfile or a package.json moved since the last install.
     current.phase = "install";
@@ -401,6 +407,8 @@ async function deploy(reasons) {
     log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/runs/${sha}.log)`);
   } finally {
     confirmed?.stop();
+    // A pre-push GitHub didn't confirm, dropped or failed (its fetch, say): what came with it is asked again.
+    if (prepush && !record.confirmedAt) requeue(reasons);
     appendFileSync(join(LOGS, "runs.jsonl"), `${JSON.stringify(record)}\n`);
     recent.unshift(record);
     recent.length = Math.min(recent.length, 20);
