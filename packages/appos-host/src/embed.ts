@@ -30,7 +30,7 @@
 //   host -> boot  appos:remote { url, start, ack }   an app from a URL (`src: { remote }`)
 //   host -> boot  appos:load-range { url, did, hash, seed, ack, trust, recheck?, takeover?, path? }   a signed bundle at a URL, read by range
 //                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
-//   host -> boot  appos:open { hash, ack, trust, recheck? }   the origin may hold it already
+//   host -> boot  appos:open { hash, bundleHash, ack, trust, recheck? }   the origin may hold it already (that build)
 //   boot -> host  appos:need-bundle
 //   host -> boot  appos:load { bundle, ack, trust }   (unsigned: appos:load-url { bundle, url, ack })
 //   boot -> host  appos:loaded { identity, trust }   `trust` (a signed app's): what the copy is checked against next,
@@ -47,9 +47,9 @@
 import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, ownSandbox, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { innerBundle, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
-import { sha256Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
+import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
 import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
 import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
@@ -202,6 +202,8 @@ export interface LoadedBundle {
   bytes: ArrayBuffer;
   /** SHA-256 of the bytes, hex: what the sandbox stores it under. */
   hash: string;
+  /** SHA-512, hex, of its .wbn (a signed bundle's inner one): the build the sandbox's stored copy must be to open. */
+  build: string;
   /** The DID (signed) or the URL (unsigned). */
   id: string;
   signed: boolean;
@@ -241,7 +243,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
     if (new URL(id).origin !== location.origin) {
       throw new EmbedError("unsigned", `An unsigned bundle must come from this site (${location.origin}). Sign it (appos sign) to embed it from ${new URL(id).origin}.`);
     }
-    return { bytes, hash, id, signed: false, key: await labelForUrl(id), ...nameOf(view) };
+    return { bytes, hash, build: await sha512Hex(view), id, signed: false, key: await labelForUrl(id), ...nameOf(view) };
   }
   let signed;
   try {
@@ -253,7 +255,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
   if (!parseDid(signed.webBundleId)) {
     throw new EmbedError("bad-identity", `"${signed.webBundleId}" is not a DID appOS runs (did:key, did:web, did:plc).`);
   }
-  return { bytes, hash, id: signed.webBundleId, signed: true, key: await labelForId(signed.webBundleId), ...nameOf(signed.bundle) };
+  return { bytes, hash, build: await sha512Hex(innerBundle(view)), id: signed.webBundleId, signed: true, key: await labelForId(signed.webBundleId), ...nameOf(signed.bundle) };
 }
 
 const isRemote = (src: EmbedOptions["src"]): src is RemoteSrc => typeof src === "object" && src !== null && "remote" in src;
@@ -653,7 +655,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     }
     if ("bytes" in bundle) {
       if (takeover) sendBundleNow();
-      else frame.post({ type: "appos:open", hash: bundle.hash, ack: true, ...trusted(), ...rechecked(), ...landing() });
+      // `bundleHash` pins the build: `hash` is only the label the copy keeps it under, which the app's code can write.
+      else frame.post({ type: "appos:open", hash: bundle.hash, bundleHash: bundle.build, ack: true, ...trusted(), ...rechecked(), ...landing() });
       return;
     }
     // As appOS opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.

@@ -492,10 +492,13 @@ export async function confirmTrust(did: string, kept: Trust | undefined, answere
   const said = answered?.identity;
   const known = kept?.identity;
   if (!answered || !said || said.id !== did) return kept;
-  if (known && !takeover && sameKeys(known, said)) return { ...answered, identity: known };
+  // Only the identity, read here: nothing else the answer says is kept (its `highest` is the app's word; the parent's
+  // own stays).
+  const highest = kept?.highest ? { highest: kept.highest } : {};
+  if (known && !takeover && sameKeys(known, said)) return { ...highest, identity: known };
   try {
     const own = await checkIdentity(did, said.signers, { previous: known, takeover });
-    return own.offline ? kept : { ...answered, identity: own };
+    return own.offline ? kept : { ...highest, identity: own };
   } catch {
     return kept;
   }

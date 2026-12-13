@@ -1,8 +1,8 @@
 import { getApp, listApps, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, warmBackend } from "./backend";
-import { sha256Hex } from "./swbn/digest";
-import { appHash, hasSeed, isHosted, prefetchColdSeed, takeSeed } from "./hosted";
+import { appHash, hasSeed, isHosted, prefetchColdSeed, readHosted, saveHosted, takeSeed } from "./hosted";
+import { hex, sha256, sha256Hex } from "./swbn/digest";
 import {
   CloudError,
   createLiveText,
@@ -446,6 +446,8 @@ const REVEAL_TIMEOUT_MS = 8000;
 const PAINT_WAIT_MS = 1500;
 /** After its page's load, how long holds the page took (appos.delayShow()) keep the frame from showing at most. */
 const HOLD_MAX_MS = 5000;
+/** The hold on a frame while the shell checks the build its boot page says it opened (handleBootLoaded). */
+const BOOT_CHECK = "appos:boot-check";
 /** Grace window after iframe removal so cross-process `pagehide` writes (`appos:backend`, `appos:live-file`) finish before ports close. */
 const PAGEHIDE_FLUSH_MS = 1500;
 
@@ -697,7 +699,10 @@ export function launch(
       const bundle = app.bundle.slice(0);
       frame.post({ type: "appos:load", bundle, path: startPath, takeover: true, ack: true, trust: sandboxTrust(app) }, [bundle]);
     } else {
-      frame.post({ type: "appos:open", hash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), ack: true, trust: sandboxTrust(app) });
+      // `bundleHash` pins the build: `hash` is only the label the origin keeps it under, which the app's code can write.
+      const bundleHash = await appHash(app);
+      if (disposed || gen !== bootGen) return;
+      frame.post({ type: "appos:open", hash, bundleHash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), ack: true, trust: sandboxTrust(app) });
     }
   };
 
@@ -720,9 +725,11 @@ export function launch(
   };
 
   /**
-   * The boot page's appos:loaded. Its origin is the app's, whose code can answer in its place (AUI-888), so the shell
-   * keeps only what it confirms itself: the identity its own read of the DID gives (confirmTrust), and the build only
-   * when it is the one the shell holds (a bundle that follows its URL excepted: the shell doesn't know its newest).
+   * The boot page's appos:loaded. Its origin is the app's, whose code can answer in its place (AUI-888): another window
+   * of the app's origin can script a fresh boot page, and the origin's records are the app's to write. So the shell
+   * keeps nothing the answer says: the build must be the one the shell holds (or, for a bundle that follows its URL,
+   * the one the shell reads there itself), and the identity is the shell's own read of the DID (confirmTrust). An
+   * answer naming another build is a failed boot: the frame goes.
    */
   const handleBootLoaded = (data: BootLoadedData) => {
     bootGen++;
@@ -731,35 +738,64 @@ export function launch(
     const kept = app.trust;
     // The build the shell asked for: its own hash of what it holds (answerReady), or the one its host was read as.
     const expected = hash ?? app.hash;
+    // Not shown until the build checks out. A boot begun since answers for itself.
+    const gen = bootGen;
+    holds.add(BOOT_CHECK);
     void (async () => {
+      const own = await ownBuild(loadedApp, expected, data).catch(() => undefined);
+      if (disposed || gen !== bootGen) return;
+      if (!own) return refuseBuild();
+      holds.delete(BOOT_CHECK);
+      settle();
       const trust = await confirmTrust(loadedApp.bundleId, (await getApp(loadedApp.id))?.trust ?? kept, asTrust(data.trust), takeover);
       if (disposed) return;
       const identity = trust?.identity ? (identitySummary(trust.identity) as VerifiedSummary) : undefined;
       if (identity) onIdentity?.(identity);
       if (trust) app = { ...app, trust };
-      observe(trust, data.hash);
-      if (!persist || !data.hash || !data.primaryPath) return;
-      const follows = !!loadedApp.followsUrl;
-      if (!follows && data.hash !== expected) return;
-      const bundleHash = follows ? data.bundleHash : loadedApp.remote ? loadedApp.hash : await appHash(loadedApp).catch(() => undefined);
-      if (!follows && typeof data.bundleHash === "string" && data.bundleHash !== bundleHash) return;
+      observe(trust, own.hash);
+      if (!persist || !data.primaryPath) return;
       await updateApp(loadedApp.id, {
-        hash: data.hash,
+        hash: own.hash,
         problem: undefined,
-        // A bundle that follows its URL may have moved to a newer version there.
-        ...(follows && typeof data.version === "string"
-          ? { version: data.version, build: typeof data.build === "number" ? data.build : undefined }
-          : {}),
         sandbox: {
           origin,
-          hash: data.hash,
+          hash: own.hash,
           primaryPath: data.primaryPath,
           identity,
-          ...(typeof bundleHash === "string" ? { bundleHash } : {}),
+          ...(own.bundleHash ? { bundleHash: own.bundleHash } : {}),
         },
         ...(trust ? { trust } : {}),
       });
     })();
+  };
+
+  /**
+   * The build the boot page says it opened, as the shell knows it itself: the one it holds, or for a bundle that
+   * follows its URL and says it moved, the head the shell reads at that URL, checked as an install and kept as the
+   * app's record (its version, build and manifest). Undefined: another build than the shell can confirm.
+   */
+  const ownBuild = async (loadedApp: InstalledApp, expected: string | undefined, data: BootLoadedData): Promise<{ hash: string; bundleHash?: string } | undefined> => {
+    const bundleHash = loadedApp.remote ? loadedApp.hash : await appHash(loadedApp);
+    if (expected && data.hash === expected && data.bundleHash === bundleHash) return { hash: expected, bundleHash };
+    if (!loadedApp.followsUrl || !loadedApp.bundleUrl || typeof data.hash !== "string" || typeof data.bundleHash !== "string") return undefined;
+    const read = await readHosted(loadedApp.bundleUrl, loadedApp.bundleId, { trust: loadedApp.trust });
+    const readHash = `range:${hex(await sha256(read.head.block))}`;
+    if (read.did !== loadedApp.bundleId || readHash !== data.hash || read.hash !== data.bundleHash) return undefined;
+    if (persist) await saveHosted(read, loadedApp.source ?? { kind: "url", value: loadedApp.bundleUrl }, { followsUrl: true });
+    return { hash: readHash, bundleHash: read.hash };
+  };
+
+  /** The boot page opened another build than the shell runs: the frame goes, as for a boot that failed. */
+  const refuseBuild = () => {
+    holds.delete(BOOT_CHECK);
+    frame.clear("about:blank");
+    stopCapPorts();
+    for (const close of dataPorts.splice(0)) close();
+    const problem = `${app.name}'s sandbox opened another build than the one installed. Open it again to reinstall it.`;
+    pushLog(app.id, { level: "error", text: problem, time: Date.now() });
+    if (persist) void updateApp(app.id, { problem, sandbox: undefined });
+    onError(problem, "mismatch");
+    reveal();
   };
 
   const handleBootError = async (data: BootErrorData) => {

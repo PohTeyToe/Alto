@@ -40,8 +40,10 @@ import { cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS } from "./range";
 //   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
 //   labelInKeyed(id, parent's origin, key) with the app's key from the parent's salt in this page's fragment (labelFor).
 //   parent -> boot    appos:prepare { did }       optional work during the parent's download, no reply or launch
-//   parent -> boot    appos:open { hash, path?, ack? }  (or appos:load { bundle })
-//   boot   -> parent  appos:need-bundle           if the stored hash differs
+//   parent -> boot    appos:open { hash, bundleHash?, path?, ack? }  (or appos:load { bundle })
+//                     `bundleHash` pins the build (SHA-512 of its .wbn, as its signed list says): the stored head
+//                     must be that build, whatever label the origin keeps it under (the app's code writes those).
+//   boot   -> parent  appos:need-bundle           if the stored hash or build differs
 //   parent -> boot    appos:load { bundle, path?, takeover?, ack? }
 //   `path` (optional) is where to land instead of the primary document; dev
 //   reloads use it to stay on the page the app was showing.
@@ -703,15 +705,19 @@ async function handle(origin: string, message: unknown) {
       const ran = ranFromMeta(meta);
       const known: OriginBinding = { parent: meta.parent, bound: meta.bound };
       const previous = trust?.identity;
-      // Checked again from storage: signatures, label, identity, and its build against those that ran (checkRan). One
-      // that doesn't open (its keys changed, a lower build) is asked for whole, and checked as an install, which says
-      // why, and which a takeover can answer.
+      // The build the parent runs: `hash` is only the label this origin stored it under, which the app's code can
+      // write, so the stored head itself must be this build (keptBuild).
+      const raw = (data as { bundleHash?: unknown }).bundleHash;
+      const pin = typeof raw === "string" && /^[0-9a-f]{128}$/.test(raw) ? raw : undefined;
+      // Checked again from storage: signatures, label, identity, the pinned build, and its build against those that
+      // ran (checkRan). One that doesn't open (its keys changed, a lower build, another build) is asked for whole, and
+      // checked as an install, which says why, and which a takeover can answer.
       const kept =
         stored?.hash === data.hash && previous
           ? await (async () => {
               await labelFor(previous.id);
               const head = await verifyStoredHead(stored.block, previous, await readBundleBytes(db, stored.bundleHash));
-              return { head, release: keptBuild(head, ran) };
+              return { head, release: keptBuild(head, ran, pin) };
             })().catch(() => undefined)
           : undefined;
       if (stored && kept && previous) {
@@ -722,7 +728,7 @@ async function handle(origin: string, message: unknown) {
       } else {
         const unsigned = meta.urlBundle;
         db.close();
-        if (unsigned?.hash === data.hash) {
+        if (unsigned?.hash === data.hash && (!pin || unsigned.bundleHash === pin)) {
           await urlBundleAllowed(unsigned.url, origin);
           const identity = { id: unsigned.url, method: "url" };
           await navigate(origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, identity, bundleHash: unsigned.bundleHash }, path, ack, known);

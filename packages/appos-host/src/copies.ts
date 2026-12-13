@@ -4,7 +4,9 @@
 // made for this page's origin, and its salt when it brings one.
 import { asTrust, copyKey, labelIn, labelInKeyed, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
-import { hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
 
 /** The hosted sandbox: one origin per app and page. */
@@ -192,12 +194,16 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   // An update: newer than the build the copy last ran, as its record says. (Whether the copy may run it at all is the
   // sandbox's own record of the builds it ran.)
   const current = trust.highest;
+  // The release is read here, from the bytes this page sends: the hidden page shares the app's origin, whose code can
+  // answer in its place, so its word on the version, the build or the keys is never kept.
+  const manifest = readManifest(innerBundle(new Uint8Array(bundle)));
+  const release = { version: manifest.version ?? "0", ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
   const answer = await hiddenBoot(boot, (post) => post({ type: "appos:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["appos:staged"]).done;
-  // Only an update stored moves the record on: a build checked but not stored hasn't run.
-  if (apply && answer.applied === true) await keepTrust(store, origin, answer.trust);
-  return {
-    version: String(answer.version ?? ""),
-    ...(typeof answer.build === "number" ? { build: answer.build } : {}),
-    applied: answer.applied === true,
-  };
+  // Only an update stored moves the record on: a build checked but not stored hasn't run. Its identity only as this
+  // page's own read of the DID confirms it (confirmTrust).
+  if (apply && answer.applied === true) {
+    const confirmed = await confirmTrust(id, trust, asTrust(answer.trust), false);
+    await keepTrust(store, origin, { ...confirmed, highest: release });
+  }
+  return { ...release, applied: answer.applied === true };
 }
