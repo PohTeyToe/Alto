@@ -34,7 +34,7 @@
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
-import { chmodSync, chownSync, closeSync, constants, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 
@@ -95,8 +95,9 @@ let state = readState();
 // The logs folder is a bind mount, and OrbStack lets every user in the container write one (compose.yaml), builder
 // included: a symlink the build planted at a log's path would have root's appends land in any file it names (this
 // script, deployer's tree). So the folder is held open, and each log is opened by name inside it, as openat would
-// (/proc/self/fd/<fd>/<name>), with O_NOFOLLOW: a symlink, at the file or at runs/, is refused, never followed.
-const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, O_TRUNC, O_WRONLY } = constants;
+// (/proc/self/fd/<fd>/<name>), with O_NOFOLLOW: a symlink, at the file or at runs/, is refused, never followed. And
+// O_NONBLOCK, then only a regular file is written: a FIFO or a device planted there would hold root's open or write.
+const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY, O_WRONLY } = constants;
 let logsFd;
 /** Appends `text` to the log at `rel` under LOGS ("runner.log", "runs/<sha>.log"); `fresh` empties it first. */
 function writeLog(rel, text, fresh = false) {
@@ -104,8 +105,10 @@ function writeLog(rel, text, fresh = false) {
   const at = rel.lastIndexOf("/");
   const folder = at < 0 ? undefined : openSync(`/proc/self/fd/${logsFd}/${rel.slice(0, at)}`, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
   try {
-    const fd = openSync(`/proc/self/fd/${folder ?? logsFd}/${rel.slice(at + 1)}`, O_WRONLY | O_CREAT | O_NOFOLLOW | (fresh ? O_TRUNC : O_APPEND), 0o644);
+    const fd = openSync(`/proc/self/fd/${folder ?? logsFd}/${rel.slice(at + 1)}`, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_APPEND, 0o644);
     try {
+      if (!fstatSync(fd).isFile()) throw Object.assign(new Error(`logs/${rel} isn't a file`), { code: "ENOTFILE" });
+      if (fresh) ftruncateSync(fd, 0);
       writeSync(fd, text);
     } finally {
       closeSync(fd);
