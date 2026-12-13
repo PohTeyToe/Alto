@@ -42,7 +42,7 @@ import { can } from "../lib/wm";
 import { appForOpen } from "../lib/updates";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
-import { getLiveFile, liveFilesOf, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppWithFiles, updateLiveFile, type LiveFile } from "../lib/live-files";
+import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppWithFiles, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { loadRoles } from "../lib/roles-account";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
@@ -50,6 +50,7 @@ import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { StorePane } from "../store/StorePane";
+import { ConfirmDialog } from "../components/HomeSheets";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -652,15 +653,10 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       live = false;
     };
   }, []);
+  const [asking, setAsking] = useState<{ title: string; text: string; action: string }>();
+  const ask = () => removeAppConfirm(app).then(setAsking, (e: Error) => setFailed(e.message));
   const remove = async () => {
-    const files = await liveFilesOf(app.id);
-    const here = files.filter((f) => f.kind === "local").length;
-    const text = [
-      `Remove ${app.name}?`,
-      here ? (here === 1 ? "Its file on this device and its data will be deleted." : `Its ${here} files on this device and their data will be deleted.`) : "",
-      files.length > here ? "Its files on your hosts stay there." : "",
-    ];
-    if (!confirm(text.filter(Boolean).join(" "))) return;
+    setAsking(undefined);
     setFailed(undefined);
     await removeAppWithFiles(app.id, eraseAppData).catch((e: Error) => setFailed(e.message));
   };
@@ -670,9 +666,10 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       <p>Its publisher retired it, or this copy can't be checked anymore. You can remove it from this device.</p>
       {dev && <p>{detail}</p>}
       {failed && <p role="alert">{failed}</p>}
-      <button className="danger" onClick={() => void remove()}>
+      <button className="danger" onClick={() => void ask()}>
         Remove {app.name}
       </button>
+      {asking && <ConfirmDialog {...asking} onClose={() => setAsking(undefined)} onConfirm={() => void remove()} />}
     </div>
   );
 }
