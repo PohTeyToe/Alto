@@ -482,6 +482,9 @@ class IdentityOffline extends Error {}
 /** The running build's onUpgrade threw: nothing reaches that build until it succeeds (AppRunner #upgraded). */
 class UpgradeFailed extends Error {}
 
+/** The facet answered __apposUpgrade with nothing attached (runtime.ts FACET_UNATTACHED): #withFacet attaches it and calls again. */
+class FacetUnattached extends Error {}
+
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
 type Ran = { bundleHash: string; version: string; build?: number };
 
@@ -2634,15 +2637,10 @@ export class AppRunner extends DurableObject<Env> {
       this.#endFacet(FACET_RESTARTED);
     }
     this.#facetBuild = build;
-    const start = async () => {
-      // The runtime starts the facet: on its own too (its isolate evicted, an abort), under a supervisor that attached
-      // the one before. This one has nothing attached yet: it is attached now, as it starts, so a call that woke it
-      // waits for that inside the facet (runtime.ts #attached) instead of failing before the app's code ran.
+    const facet = this.ctx.facets.get("app", async () => {
+      // The runtime starts the facet: on its own too, under a supervisor that attached the one before. This one has
+      // nothing attached yet. (It can also start again without asking here: runtime.ts FACET_UNATTACHED.)
       this.#attached = false;
-      this.#facetStarts++;
-      queueMicrotask(() => {
-        if (!this.#attached) this.#attach(this.ctx.facets.get("app", start)).catch(() => {});
-      });
       const worker = this.env.LOADER.get(`appos:${build}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
@@ -2656,21 +2654,17 @@ export class AppRunner extends DurableObject<Env> {
         };
       });
       return { class: worker.getDurableObjectClass(meta.className) };
-    };
-    const facet = this.ctx.facets.get("app", start);
+    });
     if (!this.#attached) await this.#attach(facet);
     return facet;
   }
 
-  /** The attach in flight (#attach), for the facet start it began on: one per start, whoever asked first. */
-  #attaching?: { run: Promise<void>; start: number };
-  /** Facet starts so far (#facet's start): an attach counts only for the start it began on. */
-  #facetStarts = 0;
+  /** The attach in flight (#attach): one at a time, whoever asked first. */
+  #attaching?: Promise<void>;
 
   /** Attaches the facet: the platform its env.appos calls, and what it is (__apposAttach). */
   #attach(facet: FacetStub): Promise<void> {
-    const start = this.#facetStarts;
-    if (this.#attaching?.start !== start) {
+    if (!this.#attaching) {
       const running = this.#running()!;
       const meta = this.#meta()!;
       const run = (async () => {
@@ -2684,19 +2678,16 @@ export class AppRunner extends DurableObject<Env> {
           // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
         });
-        // A facet started again meanwhile is not this one: its own attach marks it.
-        if (this.#facetStarts === start) {
-          this.#attached = true;
-          this.#budget.reset();
-        }
+        this.#attached = true;
+        this.#budget.reset();
       })();
       const done = () => {
-        if (this.#attaching?.run === run) this.#attaching = undefined;
+        if (this.#attaching === run) this.#attaching = undefined;
       };
       run.then(done, done);
-      this.#attaching = { run, start };
+      this.#attaching = run;
     }
-    return this.#attaching!.run;
+    return this.#attaching;
   }
 
   /**
@@ -2724,15 +2715,16 @@ export class AppRunner extends DurableObject<Env> {
     const ran = this.#kv.get<Ran>("ran");
     if (ran?.bundleHash === running.bundleHash) return;
     if (ran && releaseLess(releaseOf(ran), releaseOf(running))) {
+      let answer: unknown;
       try {
-        await facet.__apposUpgrade(ran.version, running.version);
+        answer = await facet.__apposUpgrade(ran.version, running.version);
       } catch (e) {
-        // A facet the runtime started again refused it before any app code ran: #withFacet attaches it and calls again.
-        if (isUnattached(e)) throw e;
         const message = e instanceof Error ? e.message : String(e);
         log("upgrade-hook-failed", { app: running.did, from: ran.version, to: running.version, message });
         throw new UpgradeFailed(`The app's onUpgrade(${ran.version}, ${running.version}) failed: ${message}`);
       }
+      // A facet the runtime started again answered before any app code ran: #withFacet attaches it and calls again.
+      if (isUnattached(answer)) throw new FacetUnattached();
     }
     this.#kv.put("ran", { bundleHash: running.bundleHash, version: running.version, ...(running.build !== undefined && { build: running.build }) } satisfies Ran);
   }
@@ -2748,20 +2740,22 @@ export class AppRunner extends DurableObject<Env> {
       this.#busy++;
       try {
         await this.#upgraded(facet);
-        return await fn(facet);
+        const answer = await fn(facet);
+        if (!isUnattached(answer)) return answer;
+        if (answer instanceof Response) await answer.body?.cancel().catch(() => {});
       } catch (e) {
-        // A facet the runtime started again under this supervisor refuses the call before any app code runs
-        // (runtime.ts FACET_UNATTACHED): it is attached, and the call made once more.
-        if (!again && isUnattached(e)) {
-          this.#attached = false;
-          this.#cutStreams();
-          continue;
+        if (!(e instanceof FacetUnattached)) {
+          this.#budget.failed(e, which);
+          throw e;
         }
-        this.#budget.failed(e, which);
-        throw e;
       } finally {
         this.#busy--;
       }
+      // A facet the runtime started again under this supervisor answers before any app code runs (runtime.ts
+      // FACET_UNATTACHED): it is attached, and the call made once more. Its streams went with the facet before it.
+      this.#attached = false;
+      this.#cutStreams();
+      if (again) throw new Error(FACET_RESTARTED);
     }
   }
 

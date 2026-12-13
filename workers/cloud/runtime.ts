@@ -28,17 +28,25 @@ export const RESERVED_METHODS = [
 
 /**
  * What a facet answers, before any app code runs, when a call reaches it with nothing attached (`attachFirst`): the
- * runtime started it again on its own (its isolate evicted, an abort) under a supervisor that attached the one before.
- * The supervisor then attaches this one and makes the call once more (worker.ts #withFacet).
+ * runtime started it again on its own under a supervisor that attached the one before. That happens with no word to
+ * the supervisor: on Cloudflare a facet left idle about 15 s while its supervisor stayed up started again on the next
+ * call without the supervisor's startup callback (facet-repro, Dec 13), so no attach was on its way. The supervisor
+ * attaches this one and makes the call once more (worker.ts #withFacet). It is an answer, not a throw: a throw is
+ * the app's exception in its Tail, and nothing of the app's ran. A fetch() answers 503 with FACET_UNATTACHED_HEADER;
+ * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again once.
  */
 const FACET_UNATTACHED = "appos: this LiveWorker's facet started again with nothing attached yet.";
-export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : String(e)).includes(FACET_UNATTACHED);
+const FACET_UNATTACHED_HEADER = "x-appos-unattached";
+export const isUnattached = (answer: unknown): boolean =>
+  answer instanceof Response
+    ? answer.headers.get(FACET_UNATTACHED_HEADER) === "1"
+    : typeof answer === "object" && answer !== null && (answer as Record<string, unknown>)[FACET_UNATTACHED] === true;
 
 /** Source of appos.js. Kept as plain JS: it runs as is in the app's isolate. */
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, SET_TIMEOUT, CLEAR_TIMEOUT, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -46,12 +54,12 @@ const als = new AsyncLocalStorage();
 // The caller the platform says a call runs for, with AsyncLocalStorage's own methods as they were before app.js ran.
 const current = () => apply(ALS_GET, als, []);
 const run = (store, fn) => apply(ALS_RUN, als, [store, fn]);
-// A host that attaches before every call into the facet (the cloud) has a call with nothing attached refused.
+// A host that attaches before every call into the facet (the cloud) has a call with nothing attached answered
+// UNATTACHED at once, before any app code runs, and attaches and calls again (FACET_UNATTACHED in runtime.ts).
 const ATTACH_FIRST = __ATTACH_FIRST__;
 const UNATTACHED = __UNATTACHED__;
-// How long a call that reached a facet started again with nothing attached waits for the host's attach (worker.ts
-// #facet attaches each one as it starts) before it is refused with UNATTACHED, which the host answers by attaching.
-const ATTACH_WAIT_MS = 10_000;
+const UNATTACHED_HEADER = __UNATTACHED_HEADER__;
+const UNATTACHED_ANSWER = freeze({ [UNATTACHED]: true });
 
 // The storage quota, or null on a host without one. Over it, a unit of writing
 // that leaves the SQLite file bigger is rolled back and throws storage-full; one that keeps or shrinks it (a delete, a
@@ -371,15 +379,14 @@ function makeAppos(state) {
     return state.platform;
   };
   // In a backend's constructor: every env.appos call that answers with a promise (schedule, cancelSchedule, notify,
-  // members, webhookUrl, signUrl, profiles, people) waits there until the platform attaches, which the host does as
-  // it starts the backend, right after the constructor (worker.ts), and then goes on as anywhere. The rest (identity,
+  // members, webhookUrl, signUrl, profiles, people) waits there until the platform attaches, which the host does
+  // before its first call into the backend (worker.ts #withFacet), and then goes on as anywhere. The rest (identity,
   // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
   // Harvest arms its schedule, but must not hold the object for it: awaited inside ctx.blockConcurrencyWhile, it never
   // answers, since the attach is itself a call into the object and waits for the block to end.
   let attach;
   const attached = new PROMISE((ok) => (attach = ok));
   state.attached = (p) => attach(p);
-  state.ready = attached;
   const later = (f) => (state.platform ? f(state.platform) : attached.then(f));
   const passport = Object.freeze({
     async validate(request) {
@@ -730,26 +737,9 @@ function wrap(Base, name) {
         unsealing = null;
       }
     }
-    /**
-     * Undefined once the platform is attached (or on a host that doesn't attach first); else a promise of the attach:
-     * a facet the runtime started again on its own (an eviction, a deploy) is attached by its host as it starts, and a
-     * call that got here first waits for it, rather than failing before the app's code ran. Past ATTACH_WAIT_MS it
-     * is refused with UNATTACHED, and the host attaches and calls again.
-     */
-    #attached() {
-      if (!ATTACH_FIRST || this.#state.platform) return undefined;
-      return new PROMISE((ok, no) => {
-        const timer = SET_TIMEOUT(() => no(new Error(UNATTACHED)), ATTACH_WAIT_MS);
-        this.#state.ready.then(() => {
-          CLEAR_TIMEOUT(timer);
-          ok();
-        });
-      });
-    }
-    /** f(), once the platform is attached (#attached). */
-    #whenAttached(f) {
-      const wait = this.#attached();
-      return wait ? wait.then(f) : f();
+    /** Whether a call here is answered UNATTACHED: the host attaches first and hasn't attached this one. */
+    #unattached() {
+      return ATTACH_FIRST && !this.#state.platform;
     }
     /**
      * Someone's access changed ({ type: "granted" | "role" | "revoked" | "left", user, role?, was?, rev, at }): the
@@ -757,7 +747,7 @@ function wrap(Base, name) {
      * next request. Their WebSockets were closed already (__apposCloseUser), whatever onAccess does.
      */
     async __apposAccess(event) {
-      await this.#attached();
+      if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onAccess === "function") await run({ user: undefined, roles: [], access: true }, () => app.onAccess(event));
       return true;
@@ -775,11 +765,13 @@ function wrap(Base, name) {
     }
     /** Someone lost access or their role changed: the WebSockets they opened close (4403), each let in under the old one. */
     __apposCloseUser(user) {
-      return this.#whenAttached(() => (typeof user === "string" && user ? this.#close("appos.user:" + user, "access changed") : 0));
+      if (this.#unattached()) return UNATTACHED_ANSWER;
+      return typeof user === "string" && user ? this.#close("appos.user:" + user, "access changed") : 0;
     }
     /** An agent's grant was revoked: the WebSockets it opened close (4403). Its person's others stay. */
     __apposCloseGrant(grant) {
-      return this.#whenAttached(() => (typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("appos.grant:" + grant, "access revoked") : 0));
+      if (this.#unattached()) return UNATTACHED_ANSWER;
+      return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("appos.grant:" + grant, "access revoked") : 0;
     }
     // A hibernated WebSocket's events run as the person who opened it, never as nobody's default (the owner).
     webSocketMessage(ws, message) {
@@ -831,9 +823,7 @@ function wrap(Base, name) {
       return true;
     }
     fetch(request) {
-      return this.#whenAttached(() => this.#fetch(request));
-    }
-    #fetch(request) {
+      if (this.#unattached()) return new Response(UNATTACHED, { status: 503, headers: { [UNATTACHED_HEADER]: "1" } });
       const app = this.#app;
       // A webhook delivery (the supervisor's own header; it strips x-appos-* from everything else): no user
       // stands behind it, so onWebhook runs with no caller and no roles, and checks the sender itself.
@@ -873,7 +863,7 @@ function wrap(Base, name) {
       return run(stamp ?? { user: undefined, roles: [], web: true }, () => apply(handler, app, [request]));
     }
     async __apposRpc(method, args, caller) {
-      await this.#attached();
+      if (this.#unattached()) return UNATTACHED_ANSWER;
       const { user, roles, via, agent, ticket } = caller ?? {};
       if (typeof method !== "string" || method.startsWith("_") || RESERVED.has(method)) {
         throw new Error("Method " + method + " can't be called.");
@@ -893,7 +883,7 @@ function wrap(Base, name) {
       );
     }
     async __apposScheduled(id, data, info) {
-      await this.#attached();
+      if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onSchedule !== "function") return false;
       const attempt = info?.attempt ?? 1;
@@ -901,7 +891,7 @@ function wrap(Base, name) {
       return true;
     }
     async __apposUpgrade(from, to) {
-      await this.#attached();
+      if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onUpgrade === "function") await app.onUpgrade(from, to);
       return true;
@@ -956,8 +946,6 @@ export const HEADERS_GET = Headers.prototype.get;
 export const REQUEST_HEADERS = Object.getOwnPropertyDescriptor(Request.prototype, "headers").get;
 export const STRING_SPLIT = String.prototype.split;
 export const REGEXP_EXEC = RegExp.prototype.exec;
-export const SET_TIMEOUT = setTimeout;
-export const CLEAR_TIMEOUT = clearTimeout;
 `;
 
 /**
@@ -995,6 +983,7 @@ export function backendModules(code: string, classes: string[], options: { attac
         .replace("__BLOB_PART_BYTES__", String(BLOB_LIMITS.partBytes))
         .replace("__ATTACH_FIRST__", JSON.stringify(!!options.attachFirst))
         .replace("__UNATTACHED__", JSON.stringify(FACET_UNATTACHED))
+        .replace("__UNATTACHED_HEADER__", JSON.stringify(FACET_UNATTACHED_HEADER))
         .replace("__STORAGE_BYTES__", JSON.stringify(options.storageBytes ?? null))
         .replace("__EXPORTS__", exports),
     },
