@@ -29,6 +29,11 @@ export interface Person {
    * sign-ins say; the email stays in here.
    */
   member?(extraMembers: string): boolean;
+  /**
+   * A browser's sign-in: accounts' token names its web session (sid). A device login's (a CLI's) names none. Only
+   * accounts' sign-ins say.
+   */
+  web?: boolean;
 }
 
 /** On a CLI's request while appOS is for members only: the extra members' emails (the dashboard's STORE_EXTRA_MEMBERS). */
@@ -59,6 +64,7 @@ export function accountsAuth(config: { issuer: string; audience: string | string
         ...(cleanName(p.name) ? { name: cleanName(p.name) } : {}),
         ...(cleanImage(p.picture) ? { image: cleanImage(p.picture) } : {}),
         ...(p.email ? { handle: handleFrom(p.email) } : {}),
+        web: !!p.sessionId,
         member: (extraMembers) => isMember({ staff: p.staff, email: p.email, emailVerified: p.claims.email_verified === true }, extraMembers),
       };
     },

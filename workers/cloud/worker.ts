@@ -4630,6 +4630,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(auth.slice(7), (promise) => this.ctx.waitUntil(promise));
+    // A CLI's device login (no web session) reaches /cli/* only, where what it gets is marked as a CLI's: put in the
+    // shell's cookie, it would be a whole browser session.
+    if (p && !p.web && !/^\/api\/cloud\/cli(\/|$)/.test(new URL(request.url).pathname)) return undefined;
     // Members only (workers/dashboard/members-only.ts): the dashboard names the extra members on a CLI's requests, whose
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);

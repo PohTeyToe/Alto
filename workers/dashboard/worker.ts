@@ -137,7 +137,12 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
  * settles. waitUntil keeps this request alive until its part is done, so a load it started always finishes.
  */
 function sessionOf(request: Request, env: Env, ctx: Ctx) {
-  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({ ...result, setCookies }));
+  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({
+    ...result,
+    // Only a browser's sign-in names a web session: a CLI's device login token, put in the cookie, signs nobody in.
+    session: result.session?.principal.sessionId ? result.session : null,
+    setCookies,
+  }));
   ctx.waitUntil(resolving.catch(() => {}));
   return resolving;
 }
