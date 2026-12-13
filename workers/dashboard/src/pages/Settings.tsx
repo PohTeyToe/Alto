@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AiSpendRow } from "../components/SpendLimit";
+import { useArmed } from "../components/useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -424,6 +425,8 @@ const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 
 /** Every app's grants, revocable. Shared with App info. */
 export function GrantList({ did, appName, grants }: { did: string; appName: string; grants: Grants }) {
+  // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
+  const armed = useArmed();
   const caps = Object.keys(grants) as Capability[];
   if (caps.length === 0) return <p className="settings-hint">Nothing asked for yet.</p>;
   return (
@@ -439,6 +442,7 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
               <button
                 type="button"
                 className="ghost"
+                disabled={grants[cap] !== "granted" && !armed}
                 onClick={() => {
                   if (cap === "microphone") stopVoice(did);
                   // GitHub's Allow here grants what its prompt does without the "may write" line: reading. Writing is

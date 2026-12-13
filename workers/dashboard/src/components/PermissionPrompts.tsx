@@ -20,20 +20,7 @@ import { addWithKey, addWithSignIn, answerConnectionPrompt, currentConnectionPro
 import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
-
-
-/** How long a question's yes waits after it shows, so a click or key meant for the app can't answer it. */
-const YES_DELAY_MS = 600;
-
-/** False until YES_DELAY_MS after the dialog shows. */
-function useArmed(): boolean {
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setArmed(true), YES_DELAY_MS);
-    return () => clearTimeout(t);
-  }, []);
-  return armed;
-}
+import { useArmed } from "./useArmed";
 
 /**
  * The shell's own permission prompt: "Riff wants to use your microphone". One
