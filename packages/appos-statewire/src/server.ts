@@ -186,10 +186,13 @@ export function fileEvents(sql: Sql): FileEvents {
     },
     attach(next) {
       emitters = next;
-      // One at a time, so a tell() that throws leaves the rest for the next attach.
-      while (waiting.length) {
-        const [name, data, by] = waiting.shift()!;
-        tell(name, data, by);
+      // Each queued event goes out; one whose tell() throws fails alone (later events go straight out, so none waits).
+      for (const [name, data, by] of waiting.splice(0)) {
+        try {
+          tell(name, data, by);
+        } catch (e) {
+          console.error(`statewire: the queued event ${name} failed to send`, e instanceof Error ? e.message : String(e));
+        }
       }
       return () => {
         if (emitters === next) emitters = undefined;
