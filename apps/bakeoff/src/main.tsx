@@ -32,6 +32,7 @@ const Trace = lazy(() => import("./trace").then((m) => ({ default: m.Trace })));
 
 const NAME = manifest.name;
 document.title = NAME;
+appos.setName(NAME);
 
 type Client = ReturnType<typeof useStatewire<State | undefined, Commands>>;
 
