@@ -144,17 +144,31 @@ export function isTokenCookie(setCookie: string, names: TokenNames): boolean {
   return isTokenName(pair.slice(0, pair.indexOf("=")).trim(), names);
 }
 
+/** Whether an access token verifies (aui-auth's verifier): its signature, issuer and audience. */
+export type Verify = (accessToken: string) => Promise<boolean>;
+
+/**
+ * Whether a request's access token is fresh: not due by its expiry, and it verifies. aui-auth renews whenever it
+ * doesn't verify, whatever `exp` says (a key accounts no longer lists, another audience), so an unverified expiry
+ * would let a renewal spend the refresh token unrecorded.
+ */
+async function fresh(at: { value: string } | undefined, verify: Verify, now: number): Promise<boolean> {
+  const exp = at ? expiresAt(at.value) : undefined;
+  if (exp === undefined || exp - now <= REFRESH_MARGIN_MS) return false;
+  return verify(at!.value).catch(() => false);
+}
+
 /**
  * Readies a request for aui-auth: unchanged unless it would renew with a refresh token this Worker already
  * exchanged. `now` is the clock the access token's expiry is read against.
  */
-export async function prepare(request: Request, store: RenewalStore, names: TokenNames, now = Date.now()): Promise<Prepared> {
+export async function prepare(request: Request, store: RenewalStore, names: TokenNames, verify: Verify, now = Date.now()): Promise<Prepared> {
   const header = request.headers.get("cookie");
   const { at, rt } = tokenCookies(header, names);
   const plain: Prepared = { request, setCookies: [], stale: false };
   if (!rt) return plain;
+  if (await fresh(at, verify, now)) return plain;
   const exp = at ? expiresAt(at.value) : undefined;
-  if (exp !== undefined && exp - now > REFRESH_MARGIN_MS) return plain;
   const record = await store.get(await renewalId(rt.value)).catch(() => null);
   const opened = record ? await open(rt.value, record) : undefined;
   if (!opened) return { ...plain, spends: rt.value };
@@ -189,12 +203,11 @@ export function answerCookies(prepared: Prepared, setCookies: string[], names: T
   return [...prepared.setCookies, ...setCookies];
 }
 
-/** The refresh token a request would renew with now (its access token is missing or due), else undefined. */
-export function renewalDue(request: Request, names: TokenNames, now = Date.now()): string | undefined {
+/** The refresh token a request would renew with now (its access token is missing, due or doesn't verify), else undefined. */
+export async function renewalDue(request: Request, names: TokenNames, verify: Verify, now = Date.now()): Promise<string | undefined> {
   const { at, rt } = tokenCookies(request.headers.get("cookie"), names);
   if (!rt) return undefined;
-  const exp = at ? expiresAt(at.value) : undefined;
-  return exp !== undefined && exp - now > REFRESH_MARGIN_MS ? undefined : rt.value;
+  return (await fresh(at, verify, now)) ? undefined : rt.value;
 }
 
 /** The token cookies a Set-Cookie list hands the browser, as `name=value` pairs. */
@@ -221,11 +234,12 @@ export async function renewOnce<T>(
   request: Request,
   store: RenewalStore,
   names: TokenNames,
+  verify: Verify,
   run: (request: Request) => Promise<T>,
   setCookiesOf: (result: T) => string[],
   now = () => Date.now(),
 ): Promise<{ result: T; setCookies: string[] }> {
-  const due = renewalDue(request, names, now());
+  const due = await renewalDue(request, names, verify, now());
   const running = due ? underway.get(due) : undefined;
   if (running) {
     const set = await running.catch(() => [] as string[]);
@@ -241,7 +255,7 @@ export async function renewOnce<T>(
   let finish: ((set: string[]) => void) | undefined;
   if (due && !underway.has(due)) underway.set(due, new Promise<string[]>((done) => (finish = done)));
   try {
-    const prepared = await prepare(request, store, names, now());
+    const prepared = await prepare(request, store, names, verify, now());
     const result = await run(prepared.request);
     const set = setCookiesOf(result);
     await record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
