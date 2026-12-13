@@ -224,8 +224,8 @@ export class AppRunner extends DurableObject<Env> {
   #callerTickets = new Map<string, { user: string; role: Role; exp: number }>();
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
-  /** The running build's onUpgrade while it runs: every call into the facet waits for it (#upgraded). */
-  #upgrading?: Promise<void>;
+  /** The running build's onUpgrade while it runs, and that build: every call into the facet waits for it (#upgraded). */
+  #upgrading?: { bundleHash: string; run: Promise<void> };
   /** The rows the running facet had written at the last call that may write; a change AppStore hasn't heard yet, and when it last did (#noteChange). */
   #changes?: number;
   #changedAt?: number;
@@ -1084,23 +1084,28 @@ export class AppRunner extends DurableObject<Env> {
    * far stay: it should be safe to run again), and the next call runs it again; until it succeeds, nothing reaches
    * that build. No "ran" (a new LiveWorker, or one from before it was kept): the running build is recorded, no hook.
    */
-  #upgraded(facet: FacetStub): Promise<void> {
-    if (this.#kv.get<Ran>("ran")?.bundleHash === this.#running()!.bundleHash) return Promise.resolve();
+  async #upgraded(facet: FacetStub, running: Deployed): Promise<void> {
+    // Another build's hook (an older facet's call that began first) finishes before this one starts.
+    while (this.#upgrading && this.#upgrading.bundleHash !== running.bundleHash) await this.#upgrading.run.catch(() => {});
+    if (this.#kv.get<Ran>("ran")?.bundleHash === running.bundleHash) return;
     if (!this.#upgrading) {
-      const run = this.#upgrade(facet);
-      this.#upgrading = run;
+      const run = this.#upgrade(facet, running);
+      const upgrading = { bundleHash: running.bundleHash, run };
+      this.#upgrading = upgrading;
       const done = () => {
-        if (this.#upgrading === run) this.#upgrading = undefined;
+        if (this.#upgrading === upgrading) this.#upgrading = undefined;
       };
       run.then(done, done);
     }
-    return this.#upgrading;
+    return this.#upgrading.run;
   }
 
-  async #upgrade(facet: FacetStub): Promise<void> {
-    const running = this.#running()!;
+  /** `running`: the build `facet` runs, which may be older than the running one by now; its hook and "ran" are that build's. */
+  async #upgrade(facet: FacetStub, running: Deployed): Promise<void> {
     const ran = this.#kv.get<Ran>("ran");
     if (ran?.bundleHash === running.bundleHash) return;
+    // A newer build's hook ran first: "ran" never goes back.
+    if (ran && releaseLess(releaseOf(running), releaseOf(ran))) return;
     if (ran && releaseLess(releaseOf(ran), releaseOf(running))) {
       let answer: unknown;
       try {
@@ -1122,11 +1127,18 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #withFacet<T>(fn: (facet: FacetStub) => Promise<T>): Promise<T> {
     for (let again = false; ; again = true) {
-      const facet = await this.#facet();
+      // The build #facet starts or keeps. One switched to while it started (#upgradeTo) gets a facet of its own on the
+      // next turn: the new build's onUpgrade must run on its code, never on the facet of the build before it.
+      let running: Deployed;
+      let facet: FacetStub;
+      do {
+        running = this.#running()!;
+        facet = await this.#facet();
+      } while (this.#running()!.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
       this.#busy++;
       try {
-        await this.#upgraded(facet);
+        await this.#upgraded(facet, running);
         const answer = await fn(facet);
         if (!isUnattached(answer)) return answer;
         if (answer instanceof Response) await answer.body?.cancel().catch(() => {});
