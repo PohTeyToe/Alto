@@ -6,9 +6,10 @@ import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
-import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
+import { SHELL_APP, errorFiler, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
 import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
 import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
+import { watchPageReports } from "../../../sandbox/src/page-reports";
 import { withKeepalive } from "./keepalive";
 import { isStaleChunk, watchStaleChunks } from "./stale-chunks";
 
@@ -103,55 +104,10 @@ export function fileShellError(code: string, message: string): void {
  * closing it within the wait loses none.
  */
 export function watchShellErrors(): void {
-  const file = fileShellError;
-  const foreign = (u: unknown) => {
-    if (typeof u !== "string" || !/^[a-z][\w+.-]*:/i.test(u)) return false;
-    try {
-      return new URL(u).origin !== location.origin;
-    } catch {
-      return false;
-    }
-  };
-  const firstFrame = (e: unknown) => (e instanceof Error ? /(?:\(|@|at\s)((?:https?|[a-z]+-extension):\/\/[^\s)/]+)/.exec(e.stack ?? "")?.[1] : undefined);
-  // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network.
-  watchStaleChunks((message) => file("chunk", message));
-  window.addEventListener("error", (e) => !isStaleChunk(e.error ?? e.message) && !foreign(e.filename) && !foreign(firstFrame(e.error)) && file("uncaught", errorMessage(e.error ?? e.message)));
-  window.addEventListener("unhandledrejection", (e) => !isStaleChunk(e.reason) && !foreign(firstFrame(e.reason)) && file("rejection", errorMessage(e.reason)));
-  // A script, style, image or font that didn't load (only the capture phase hears it): its address without query.
-  window.addEventListener(
-    "error",
-    (e) => {
-      const el = e.target as (Element & { src?: unknown; href?: unknown }) | null;
-      if (!el || (el as unknown) === window || !("tagName" in el)) return;
-      const url = [el.src, el.href].find((u): u is string => typeof u === "string" && !!u) ?? "";
-      if (/-extension:/i.test(url) || isStaleChunk(url)) return;
-      file("resource", `${el.tagName.toLowerCase()} ${/^(data|blob):/i.test(url) ? `${url.split(":", 1)[0]}:` : url.split(/[?#]/, 1)[0]}`.trim());
-    },
-    true,
-  );
-  window.addEventListener("securitypolicyviolation", (e) => {
-    const blocked = e.blockedURI || "inline";
-    if (/-extension/i.test(blocked) || /-extension/i.test(e.sourceFile || "")) return;
-    file("csp", `${e.disposition === "report" ? "would block" : "blocked"} ${e.effectiveDirective || e.violatedDirective}: ${blocked.split(/[?#]/, 1)[0]}`);
-  });
-  // console.error and .warn, still printed: the first argument's text and the others' types, never their values.
-  let inside = false;
-  for (const level of ["error", "warn"] as const) {
-    const original = console[level].bind(console);
-    console[level] = (...args: unknown[]) => {
-      original(...args);
-      if (inside) return;
-      inside = true;
-      try {
-        if (!foreign(firstFrame(args.find((a) => a instanceof Error))))
-          file(`console-${level}`, args.map((a, i) => (a instanceof Error ? errorMessage(a) : i === 0 && typeof a === "string" ? a : `[${a === null ? "null" : Array.isArray(a) ? "array" : typeof a}]`)).join(" "));
-      } catch {
-        // A line that can't be read is let go.
-      } finally {
-        inside = false;
-      }
-    };
-  }
+  // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network. The rest
+  // by the rule an app's page follows too (page-reports.ts).
+  watchStaleChunks((message) => fileShellError("chunk", message));
+  watchPageReports(fileShellError, isStaleChunk);
   // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts).
   watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report));
   const flushAll = () => {
