@@ -8,18 +8,13 @@
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
 import { keyHint, keysKey, openKey, sealKey } from "./ai-keys";
-import { DEFAULT_LIMIT, limitMicros, parseLimit, utcDay, type SpendLimit } from "../dashboard/src/lib/ai-spend";
+import { DEFAULT_LIMIT, limitMicros, parseLimit, utcDay, type AiSummary, type AppPolicy, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
   APPOS_AI_KEYS_SECRET?: string;
 }
 
-/** What a user decided for one app: allowed or not, and its daily limit. */
-export interface AppPolicy {
-  allowed: boolean;
-  limit: SpendLimit;
-}
 
 /** The longest a call's hold counts without its end(): past any call the gateway serves. */
 const HOLD_MS = 30 * 60_000;
@@ -32,11 +27,6 @@ interface StoredKey {
   hint: string;
 }
 
-interface AiSummary {
-  key: { saved: boolean; hint?: string };
-  /** Per app DID: the policy (null: never asked) and today's spend in micro-dollars. */
-  apps: Record<string, { policy: AppPolicy | null; spent: number }>;
-}
 
 export class AiAccount extends DurableObject<AiKeyEnv> {
   #user(): string {

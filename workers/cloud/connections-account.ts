@@ -44,6 +44,12 @@ import {
   type SessionStore,
   type Tokens,
   type Who,
+  type ConnectionPolicy,
+  type ConnectionsSummary,
+  type ConnectionUse,
+  type CustomSummary,
+  type ProviderSummary,
+  type SharedSummary,
 } from "./connections";
 import { checkEgress } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
@@ -55,67 +61,6 @@ interface ConnectionsEnv {
   [name: string]: unknown;
 }
 
-/** What a user decided for one app at one provider: allowed or not, and the scopes they allowed. */
-export interface ConnectionPolicy {
-  allowed: boolean;
-  scopes: string[];
-}
-
-interface ProviderSummary {
-  /** appOS can sign people in there: it has its OAuth client, or the provider needs none. */
-  configured: boolean;
-  /** Who the user is connected as; null when not connected. */
-  connected: (Who & { at: number }) | null;
-  /** Per app DID: the user's decision. */
-  apps: Record<string, ConnectionPolicy>;
-  /** GitHub: where to install appOS's GitHub App on an account or organization, for its private repositories. */
-  install?: string;
-}
-
-/** A custom connection as Settings shows it: never its key or tokens. */
-export interface CustomSummary {
-  id: string;
-  label: string;
-  url: string;
-  /** How it signs in: a key the person typed, a sign-in at the server (MCP's OAuth), or nothing. */
-  auth: "none" | "key" | "oauth";
-  /** The app it was added for, and the file whose LiveWorker may use it, if one. */
-  app: string;
-  liveWorker?: string;
-  at: number;
-  /**
-   * One added for a file: who of its members now has called through it from there, by user id (#noteUse). Only its
-   * adder sees this. Someone who left the file is in it no more: their calls count in `former`, and nothing else of them.
-   */
-  uses?: Record<string, ConnectionUse>;
-  /** The calls through it from people who have since left its file, all together. */
-  former?: number;
-}
-
-/** One person's calls through a connection someone added for a file they write to. */
-export interface ConnectionUse {
-  /** Their name in the file when they last called, if they have one. */
-  name?: string;
-  calls: number;
-  /** Their last call (epoch ms). */
-  last: number;
-}
-
-/**
- * A custom connection someone else added for a file of this person's: the file's owner sees it in Settings and can
- * take it off the file. The credential is the other person's, in their account.
- */
-interface SharedSummary {
-  id: string;
-  label: string;
-  url: string;
-  app: string;
-  liveWorker: string;
-  /** Who added it (a user id). */
-  by: string;
-  at: number;
-}
-
 /** How long a server gets to answer one token's revocation. */
 const REVOKE_MS = 10_000;
 
@@ -124,13 +69,6 @@ const MAX_SHARED = 1000;
 
 /** The most people one connection's uses name: a file's member limit. The one whose last call is oldest goes first. */
 const MAX_USERS = 100;
-
-export interface ConnectionsSummary {
-  providers: Record<string, ProviderSummary>;
-  custom: CustomSummary[];
-  /** Connections other people added for files this person owns. */
-  shared: SharedSummary[];
-}
 
 /** What one call of an app's carries besides the request. */
 interface Caller {

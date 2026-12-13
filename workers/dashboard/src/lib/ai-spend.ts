@@ -3,6 +3,19 @@
 // (src/lib/ai-budget.ts) and the cloud (workers/cloud/ai-account.ts) both meter
 // with it. No imports, so the cloud worker and the page share it as is.
 
+/** What a user decided for one app: allowed or not, and its daily limit (the account's, workers/cloud/ai-account.ts). */
+export interface AppPolicy {
+  allowed: boolean;
+  limit: SpendLimit;
+}
+
+/** The account's AI as it answers the shell. */
+export interface AiSummary {
+  key: { saved: boolean; hint?: string };
+  /** Per app DID: the policy (null: never asked) and today's spend in micro-dollars. */
+  apps: Record<string, { policy: AppPolicy | null; spent: number }>;
+}
+
 /** The model a call gets when the app names none, or one that isn't a Claude model id. */
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 

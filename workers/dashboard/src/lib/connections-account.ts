@@ -15,51 +15,15 @@ import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../.
 import { type ConnectionsInfo } from "./swbn/manifest";
 
 
-export interface ConnectionPolicy {
-  allowed: boolean;
-  scopes: string[];
-}
-
-/** One provider in the account: set up?, connected as whom, each app's decision. */
-export interface CloudProvider {
-  configured: boolean;
-  connected: { login: string; avatar?: string; at: number } | null;
-  apps: Record<string, ConnectionPolicy>;
-  /** GitHub: where to install appOS's GitHub App on an account or organization, for its private repositories. */
-  install?: string;
-}
-
-/** A custom connection as Settings shows it: never its key. */
-export interface CustomConnection {
-  id: string;
-  label: string;
-  url: string;
-  auth: "none" | "key" | "oauth";
-  app: string;
-  liveWorker?: string;
-  at: number;
-  /** One added for a file: who of its members now has called through it from there, by user id. */
-  uses?: Record<string, { name?: string; calls: number; last: number }>;
-  /** The calls through it from people who have since left the file, all together. */
-  former?: number;
-}
-
-/** A connection somebody else added for a file of this person's: theirs to take off the file, never to use elsewhere. */
-export interface SharedConnection {
-  id: string;
-  label: string;
-  url: string;
-  app: string;
-  liveWorker: string;
-  by: string;
-  at: number;
-}
-
-export interface CloudConnections {
-  providers: Record<string, CloudProvider>;
-  custom: CustomConnection[];
-  shared: SharedConnection[];
-}
+// The account's answer, as the cloud types it.
+export type {
+  ConnectionPolicy,
+  ProviderSummary as CloudProvider,
+  CustomSummary as CustomConnection,
+  SharedSummary as SharedConnection,
+  ConnectionsSummary as CloudConnections,
+} from "../../../cloud/connections";
+import type { ConnectionPolicy, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../cloud/connections";
 
 export class ConnectionError extends Error {
   constructor(

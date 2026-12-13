@@ -9,19 +9,10 @@ import { accountResource, signedIn } from "./account-resource";
 import { allGrants, grantsOf, onPermissionsChanged } from "./permissions";
 import { allLimits, limitOf, onBudgetChanged } from "./ai-budget";
 import { CapabilityError } from "./capabilities/errors";
-import type { SpendLimit } from "./ai-spend";
 import type { ShellModel } from "./capabilities/ai";
 
-export interface CloudPolicy {
-  allowed: boolean;
-  limit: SpendLimit;
-}
-
-export interface CloudAi {
-  key: { saved: boolean; hint?: string };
-  /** Per app DID: its policy there (null: never asked) and today's spend in micro-dollars. */
-  apps: Record<string, { policy: CloudPolicy | null; spent: number }>;
-}
+export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
+import type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
 
 const ai = accountResource<CloudAi>("ai");
 const call = ai.call;
