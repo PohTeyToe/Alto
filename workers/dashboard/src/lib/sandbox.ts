@@ -254,7 +254,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       return { url: shareLink(did, liveWorker, await appHash(current), key) };
     }
     case "appos:share-sheet": {
-      // appos.openShare(id): the shell's one Share sheet for the file, the same for every app.
+      // appos.share(id): the shell's one Share sheet for the file, the same for every app.
       const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
       if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the appOS cloud are shared here.");
       window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker } }));

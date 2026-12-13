@@ -1025,19 +1025,11 @@ const liveWorkers = {
 };
 
 /**
- * Shares LiveWorker `id`: opens appOS's Share sheet for it (openShare), where the person invites people and makes,
- * copies and revokes its links. Resolves once the sheet shows.
+ * Shares LiveWorker `id`: opens appOS's Share sheet for it, the people on it with their role and the link each joined
+ * by, and, for its owner, inviting people and the share links (new, copy, revoke). The same sheet for every app;
+ * resolves once it is shown.
  */
 async function share(id: string): Promise<void> {
-  await openShare(id);
-}
-
-/**
- * Opens appOS's Share sheet for LiveWorker `id`: the people on it with their role
- * and the link each joined by, and, for its owner, the share links (new,
- * copy, revoke). The same sheet for every app; resolves once it is shown.
- */
-async function openShare(id: string): Promise<void> {
   await ask("appos:share-sheet", { actor: id });
 }
 
@@ -1487,8 +1479,11 @@ export const appos = {
   liveWorkers,
   /** Shares a LiveWorker: appOS's Share sheet for it, as openShare(id). */
   share,
-  /** appOS's Share sheet for a LiveWorker: openShare(id). */
-  openShare,
+  /**
+   * appOS's Share sheet for a LiveWorker.
+   * @deprecated The same call as appos.share(id), which stays; openShare goes in a later release.
+   */
+  openShare: share,
   /** Hears when the person's role in a LiveWorker changed, null once they lost access: onAccess(({ actor, role }) => …). */
   onAccess,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */

@@ -8,6 +8,7 @@
   `appos.setName()` is deprecated: drop the call (it still names the sheets while it stays).
 - `appos.share(id)` opens appOS's Share sheet for the file (as `appos.openShare(id)`) and resolves once it shows. It no
   longer makes a link of its own or takes a role, and answers nothing: the person makes and copies links in the sheet.
+- `appos.openShare(id)` is deprecated: it is the same call as `appos.share(id)`, an alias for now.
 - `appos.LanguageModel`: `maxOutputTokens` on `create()` and `prompt()`, how much one model call may write (4,096
   unless set, up to the model's most); `stopWhen` on a prompt, called after each step that called tools, which ends
   the prompt when it returns true; `usage` counts `cacheReadTokens` and `cacheWriteTokens`. The shell now caches every

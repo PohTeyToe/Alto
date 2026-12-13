@@ -1,5 +1,5 @@
 // The Share sheet: one for every app's cloud files (Home's file menu, the Files
-// app's Share, or the app's appos.openShare(id)). Everyone on the file sees who
+// app's Share, or the app's appos.share(id)). Everyone on the file sees who
 // is on it; its owner also invites people by handle or appOS ID, changes their
 // role or removes them, and picks who the file's link lets in. Sharing is per
 // file: there are no shared folders. It also lists the agents (MCP clients,
@@ -96,7 +96,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => []) : Promise.resolve([]),
     ]);
     const links = info.isOwner ? (await shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links")).links : [];
-    // Opened by an app (appos.openShare): the file's name as this device knows it.
+    // Opened by an app (appos.share): the file's name as this device knows it.
     if (!given) setTitle(liveFileTitle((await liveFilesOf(appId)).find((g) => g.actor === liveWorker) ?? {}, app));
     setState({
       isOwner: info.isOwner,

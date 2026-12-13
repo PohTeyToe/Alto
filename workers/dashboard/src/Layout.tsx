@@ -93,7 +93,7 @@ export function Layout() {
     // The shell's "Set up AI" prompt, or an app's appos.openSettings().
     const settings = () => navigate("/settings");
     window.addEventListener(OPEN_SETTINGS, settings);
-    // Home's or the Files app's "Share…" (with the file's title), or an app's appos.openShare(id).
+    // Home's or the Files app's "Share…" (with the file's title), or an app's appos.share(id).
     const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
     window.addEventListener(OPEN_SHARE, share);
     return () => {
