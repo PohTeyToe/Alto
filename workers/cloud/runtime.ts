@@ -37,17 +37,17 @@ export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : St
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ADD, HAS, WEAK_SET, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, pin, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
 const als = new AsyncLocalStorage();
+// The caller the platform says a call runs for, with AsyncLocalStorage's own methods as they were before app.js ran.
+const current = () => apply(ALS_GET, als, []);
+const run = (store, fn) => apply(ALS_RUN, als, [store, fn]);
 // A host that attaches before every call into the facet (the cloud) has a call with nothing attached refused.
 const ATTACH_FIRST = __ATTACH_FIRST__;
 const UNATTACHED = __UNATTACHED__;
-const attached = (self) => {
-  if (ATTACH_FIRST && !self.__apposState.platform) throw new Error(UNATTACHED);
-};
 
 // The storage quota, or null on a host without one. Over it, a unit of writing
 // that leaves the SQLite file bigger is rolled back and throws storage-full; one that keeps or shrinks it (a delete, a
@@ -143,7 +143,7 @@ function readCursor(cursor) {
  * storage, and so can't write around the quota. ctx.facets is left out: a facet's own facets would be storage of their
  * own, outside it.
  */
-function sealCtx(ctx) {
+function sealCtx(ctx, acceptWebSocket) {
   const storage = ctx.storage;
   const sql = storage.sql;
   const size = sizeReader(sql);
@@ -197,22 +197,17 @@ function sealCtx(ctx) {
     },
     (fn, real, name) => capped(name !== "transactionSync")(fn, real),
   );
-  return seal(ctx, { __proto__: null, storage: { get: () => sealedStorage }, facets: null }, forward);
+  return seal(ctx, { __proto__: null, storage: { get: () => sealedStorage }, facets: null, acceptWebSocket }, forward);
 }
 
 /**
- * The parent of the app's class in place of DurableObject, which makes the backend's object itself (made: the
- * wrapper takes no other) and whose constructor takes only the runtime's own ctx. The app's constructor passes the
- * sealed one up (the real one on a host without a quota); this gives DurableObject the real one, held in
+ * The parent of the app's class in place of DurableObject, whose constructor takes only the runtime's own ctx. The
+ * app's constructor passes the sealed one up; this gives DurableObject the real one, held in
  * unsealing while the wrapped class is being made, and taken once. DurableObject stores it with an assignment
  * (this.ctx = ctx), which a setter the app put on its prototypes would see, so it makes the object on a prototype with
  * none (Bare), and the object then takes the app's prototype and the sealed ctx.
  */
 let unsealing = null;
-// The objects SealedBase made, before any app code saw them. Here, not in appos-prims.js: app.js may import that
-// module, and nothing this module exports reaches these.
-const MADE = construct(WEAK_SET, []);
-const stamped = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, MADE, [o]);
 function Bare() {}
 Bare.prototype = create(null);
 class SealedBase extends DurableObject {
@@ -221,7 +216,6 @@ class SealedBase extends DurableObject {
     unsealing = null;
     if (pair === null) throw new ERROR("appos: a LiveWorker's class is made by the platform only.");
     const self = construct(DurableObject, [pair.real, env], Bare);
-    apply(ADD, MADE, [self]);
     setPrototypeOf(self, new.target.prototype);
     defineProperty(self, "ctx", { __proto__: null, value: pair.sealed, writable: true, configurable: true, enumerable: true });
     return self;
@@ -289,7 +283,7 @@ function makeConnections(platform) {
   const ask = async (op, input) => {
     const p = platform();
     if (typeof p.connections !== "function") throw codedError("not-configured", "This host offers no connections.");
-    const r = await p.connections(als.getStore()?.ticket ?? null, op, input);
+    const r = await p.connections(current()?.ticket ?? null, op, input);
     if (r.refused) throw codedError(r.refused, r.message);
     return r;
   };
@@ -386,11 +380,11 @@ function makeAppos(state) {
     get identity() {
       const info = state.info;
       if (!info) throw new Error("env.appos.identity is ready once the first request arrives.");
-      const current = als.getStore();
+      const now = current();
       // Code run for a caller answers as that caller. One with no user the platform vouches for (the open web, a signed
       // URL, a WebSocket event with no person behind it, a webhook delivery, an access change) is nobody, never the
       // owner. Only code no caller started (the constructor, an alarm) runs as the owner.
-      if (current) return Object.freeze({ app: info.app, user: current.user, roles: Object.freeze([...(current.roles ?? [])]) });
+      if (now) return Object.freeze({ app: info.app, user: now.user, roles: Object.freeze([...(now.roles ?? [])]) });
       return Object.freeze({ app: info.app, user: info.owner, roles: Object.freeze(["owner"]) });
     },
     /** { className, name, owner } of this LiveWorker (its key is name). */
@@ -411,7 +405,7 @@ function makeAppos(state) {
      * URL this LiveWorker signed (signUrl) has { roles: [], signed: true }: nobody signed in, only the URL's holder.
      */
     caller() {
-      const c = als.getStore();
+      const c = current();
       if (!c || !c.user) return c;
       // The grant and the connections ticket are the platform's own handles, not the app's to know.
       const { grant: _g, ticket: _t, ...rest } = c;
@@ -511,7 +505,7 @@ function makeAppos(state) {
       return Object.freeze({
         call: (name, payload) => {
           if (typeof name !== "string" || !name) throw new Error("host.call(name, payload): name is a string.");
-          const r = p.hostCall(name, payload === undefined ? null : payload, als.getStore()?.ticket ?? null);
+          const r = p.hostCall(name, payload === undefined ? null : payload, current()?.ticket ?? null);
           if (!answers) return r;
           return Promise.resolve(r).then((a) => {
             if (a && a.refused) throw codedError(a.refused.code, a.refused.message);
@@ -572,46 +566,91 @@ function makeAppos(state) {
   });
 }
 
+/**
+ * What the platform's own methods call on the runtime's objects, read from their prototypes the first time a backend
+ * starts, before any app code held a ctx to change them with.
+ */
+let REAL = null;
+function method(o, name) {
+  for (let p = o; p !== null; p = getPrototypeOf(p)) {
+    const d = getOwnPropertyDescriptor(p, name);
+    if (d) {
+      if (hasOwn(d, "get") && typeof d.get === "function") return { get: d.get };
+      return { value: d.value };
+    }
+  }
+  return { value: undefined };
+}
+const read = (m, o) => (m.get ? apply(m.get, o, []) : m.value);
+const starts = (s, p) => typeof s === "string" && apply(STARTS_WITH, s, [p]);
+const after = (s, p) => apply(SLICE, s, [p.length]);
+function realOf(ctx) {
+  if (REAL) return REAL;
+  const storage = method(ctx, "storage");
+  const s = read(storage, ctx);
+  const sql = method(s, "sql");
+  const q = read(sql, s);
+  const exec = read(method(q, "exec"), q);
+  REAL = {
+    storage,
+    sql,
+    size: method(q, "databaseSize"),
+    exec,
+    one: read(method(apply(exec, q, ["SELECT 1"]), "one"), null),
+    getWebSockets: read(method(ctx, "getWebSockets"), ctx),
+    getTags: read(method(ctx, "getTags"), ctx),
+    accept: read(method(ctx, "acceptWebSocket"), ctx),
+  };
+  return REAL;
+}
+
+// A socket's person, as the platform tagged it at accept: who opened it, their roles, how (via) and which agent.
+const CALLER_TAG = "appos.caller:";
+
+/**
+ * The class the runtime makes a backend's object of. That object is the platform's: app code never holds it, so the
+ * supervisor's calls (__apposSize, __apposCloseUser, …) reach the platform's code with the platform's state, whatever
+ * app code does to its own object or prototypes. The app's class is made apart (#app), with a sealed ctx, and each of
+ * its handlers is called on it.
+ */
 function wrap(Base, name) {
   if (typeof Base !== "function") {
     throw new Error("The backend's main module does not export class " + name + ".");
   }
   reparent(Base);
-  const Wrapped = class extends Base {
-    // The runtime's own ctx: the platform's methods use it, the app has a sealed one (sealCtx).
+  const Platform = class extends DurableObject {
     #ctx;
+    #real;
+    #state = { platform: null, info: null };
+    #app;
     constructor(ctx, env) {
-      const state = { platform: null, info: null };
-      // Hibernatable WebSockets carry their person, so __apposCloseUser can close them when access ends.
-      try {
-        const accept = ctx.acceptWebSocket;
-        if (typeof accept === "function") {
-          ctx.acceptWebSocket = (ws, tags) => {
-            const store = als.getStore();
-            // Its roles too: a role change closes it (__apposCloseUser), so they hold while it is open, and its messages
-            // run as that person (#socket).
-            const mine = [...(store?.user ? ["appos.user:" + store.user, "appos.roles:" + (store.roles ?? []).join(",")] : []), ...(store?.grant ? ["appos.grant:" + store.grant] : [])];
-            return apply(accept, ctx, [ws, mine.length ? [...(tags ?? []), ...mine] : tags]);
-          };
+      super(ctx, env);
+      this.#ctx = ctx;
+      const real = (this.#real = realOf(ctx));
+      const state = this.#state;
+      // Hibernatable WebSockets carry their person, in tags only the platform writes (an app's own appos.* tags are
+      // dropped), so __apposCloseUser and __apposCloseGrant find them and their events run as that person (#socket).
+      const accept = (ws, tags) => {
+        const store = current();
+        const all = [];
+        if (IS_ARRAY(tags)) for (let i = 0; i < tags.length; i++) if (!starts(tags[i], "appos.")) all[all.length] = tags[i];
+        if (store?.user) {
+          all[all.length] = "appos.user:" + store.user;
+          all[all.length] = CALLER_TAG + JSON_STRINGIFY({ user: store.user, roles: store.roles ?? [], ...(store.via ? { via: store.via } : {}), ...(store.agent ? { agent: store.agent } : {}) });
         }
-      } catch {
-        // A state that can't be wrapped: its sockets end when the app ends them.
-      }
-      const sealed = STORAGE_BYTES !== null ? sealCtx(ctx) : ctx;
+        if (store?.grant) all[all.length] = "appos.grant:" + store.grant;
+        return apply(real.accept, ctx, [ws, all]);
+      };
+      const sealed = STORAGE_BYTES !== null ? sealCtx(ctx, accept) : seal(ctx, { __proto__: null, acceptWebSocket: accept }, forward);
       unsealing = { real: ctx, sealed };
       try {
-        super(sealed, { ...env, appos: makeAppos(state) });
+        this.#app = construct(Base, [sealed, { ...env, appos: makeAppos(state) }]);
       } finally {
         unsealing = null;
       }
-      // The app's constructor may have handed back another object, or given this one another prototype: the
-      // supervisor's calls would then reach its code. From here on the prototype stays (appos-prims.js pin).
-      // Its identity, too: a Proxy of it (or anything else) answers getPrototypeOf as it likes, and workerd would call
-      // the supervisor's methods through it. Only the object SealedBase made is the backend.
-      if (!stamped(this) || getPrototypeOf(this) !== Wrapped.prototype) throw new ERROR("appos: the backend's constructor changed what it makes.");
-      pin(this);
-      this.#ctx = ctx;
-      if (!defineProperty(this, "__apposState", { __proto__: null, value: state })) throw new ERROR("appos: the backend's constructor sealed what it makes.");
+    }
+    #attached() {
+      if (ATTACH_FIRST && !this.#state.platform) throw new Error(UNATTACHED);
     }
     /**
      * Someone's access changed ({ type: "granted" | "role" | "revoked" | "left", user, role?, was?, rev, at }): the
@@ -619,78 +658,95 @@ function wrap(Base, name) {
      * next request. Their WebSockets were closed already (__apposCloseUser), whatever onAccess does.
      */
     async __apposAccess(event) {
-      attached(this);
-      if (typeof this.onAccess === "function") await als.run({ user: undefined, roles: [], access: true }, () => this.onAccess(event));
+      this.#attached();
+      const app = this.#app;
+      if (typeof app.onAccess === "function") await run({ user: undefined, roles: [], access: true }, () => app.onAccess(event));
       return true;
+    }
+    #close(tag, reason) {
+      if (typeof this.#real.getWebSockets !== "function") return 0;
+      const list = apply(this.#real.getWebSockets, this.#ctx, [tag]);
+      let n = 0;
+      for (let i = 0; i < list.length; i++) {
+        try {
+          apply(WS_CLOSE, list[i], [4403, reason]);
+          n++;
+        } catch {}
+      }
+      return n;
     }
     /** Someone lost access or their role changed: the WebSockets they opened close (4403), each let in under the old one. */
     __apposCloseUser(user) {
-      attached(this);
-      if (typeof user !== "string" || !user || typeof this.#ctx.getWebSockets !== "function") return 0;
-      let n = 0;
-      for (const ws of this.#ctx.getWebSockets("appos.user:" + user)) {
-        try { ws.close(4403, "access changed"); n++; } catch {}
-      }
-      return n;
+      this.#attached();
+      return typeof user === "string" && user ? this.#close("appos.user:" + user, "access changed") : 0;
     }
     /** An agent's grant was revoked: the WebSockets it opened close (4403). Its person's others stay. */
     __apposCloseGrant(grant) {
-      attached(this);
-      if (typeof grant !== "string" || !GRANT_RE.test(grant) || typeof this.#ctx.getWebSockets !== "function") return 0;
-      let n = 0;
-      for (const ws of this.#ctx.getWebSockets("appos.grant:" + grant)) {
-        try { ws.close(4403, "access revoked"); n++; } catch {}
-      }
-      return n;
+      this.#attached();
+      return typeof grant === "string" && GRANT_RE.test(grant) ? this.#close("appos.grant:" + grant, "access revoked") : 0;
     }
-    // A hibernated WebSocket's events run as the person who opened it (its tags, set at accept), never as nobody's
-    // default (the owner).
+    // A hibernated WebSocket's events run as the person who opened it, never as nobody's default (the owner).
     webSocketMessage(ws, message) {
-      return this.#socket(super.webSocketMessage, ws, [ws, message]);
+      return this.#socket("webSocketMessage", ws, [ws, message]);
     }
     webSocketClose(ws, code, reason, wasClean) {
-      return this.#socket(super.webSocketClose, ws, [ws, code, reason, wasClean]);
+      return this.#socket("webSocketClose", ws, [ws, code, reason, wasClean]);
     }
     webSocketError(ws, error) {
-      return this.#socket(super.webSocketError, ws, [ws, error]);
+      return this.#socket("webSocketError", ws, [ws, error]);
     }
-    #socket(fn, ws, args) {
+    #socket(name, ws, args) {
+      const app = this.#app;
+      const fn = app[name];
       if (typeof fn !== "function") return undefined;
       let tags = [];
       try {
-        if (typeof this.#ctx.getTags === "function") tags = this.#ctx.getTags(ws) ?? [];
+        if (typeof this.#real.getTags === "function") tags = apply(this.#real.getTags, this.#ctx, [ws]) ?? [];
       } catch {}
-      const tag = (p) => {
-        for (let i = 0; i < tags.length; i++) if (typeof tags[i] === "string" && tags[i].startsWith(p)) return tags[i].slice(p.length);
-        return undefined;
-      };
-      const user = tag("appos.user:");
-      const grant = tag("appos.grant:");
-      const store = user
-        ? { user, roles: (tag("appos.roles:") ?? "").split(",").filter(Boolean), ...(grant && GRANT_RE.test(grant) ? { grant } : {}) }
-        : { user: undefined, roles: [], socket: true };
-      return als.run(store, () => apply(fn, this, args));
+      let who;
+      let grant;
+      for (let i = 0; i < tags.length; i++) {
+        if (starts(tags[i], CALLER_TAG)) {
+          try {
+            who = JSON_PARSE(after(tags[i], CALLER_TAG));
+          } catch {}
+        } else if (starts(tags[i], "appos.grant:")) grant = after(tags[i], "appos.grant:");
+      }
+      const store =
+        who && typeof who.user === "string" && who.user
+          ? {
+              user: who.user,
+              roles: IS_ARRAY(who.roles) ? who.roles : [],
+              ...(VIAS.has(who.via) ? { via: who.via } : {}),
+              ...agentOf(who.agent),
+              ...(grant && GRANT_RE.test(grant) ? { grant } : {}),
+            }
+          : { user: undefined, roles: [], socket: true };
+      return run(store, () => apply(fn, app, args));
+    }
+    alarm(info) {
+      const app = this.#app;
+      return typeof app.alarm === "function" ? app.alarm(info) : undefined;
     }
     __apposAttach(platform, info) {
-      this.__apposState.platform = platform;
-      this.__apposState.info = info;
+      this.#state.platform = platform;
+      this.#state.info = info;
       return true;
     }
     fetch(request) {
-      attached(this);
+      this.#attached();
+      const app = this.#app;
       // A webhook delivery (the supervisor's own header; it strips x-appos-* from everything else): no user
       // stands behind it, so onWebhook runs with no caller and no roles, and checks the sender itself.
       if (request.headers.get("x-appos-webhook") === "1") {
-        if (typeof this.onWebhook !== "function") return new Response("This backend takes no webhooks.", { status: 404 });
+        if (typeof app.onWebhook !== "function") return new Response("This backend takes no webhooks.", { status: 404 });
         const headers = new Headers(request.headers);
         headers.delete("x-appos-webhook");
         const clean = new Request(request, { headers });
-        return als.run({ user: undefined, roles: [], webhook: true }, () => this.onWebhook(clean));
+        return run({ user: undefined, roles: [], webhook: true }, () => app.onWebhook(clean));
       }
       const stamp = stampOf(request.headers);
-      // The connections ticket is taken off the request handed to the app (env.appos.connections sends it). That
-      // doesn't keep it from app code that replaces these methods, and needn't: the supervisor takes it only while
-      // its request is in flight (worker.ts #callerTickets), when the app acts for that person anyway.
+      // The connections ticket is taken off the request handed to the app (env.appos.connections sends it).
       if (request.headers.has("x-appos-ticket")) {
         const headers = new Headers(request.headers);
         headers.delete("x-appos-ticket");
@@ -700,65 +756,73 @@ function wrap(Base, name) {
       // fetch(), and only with a caller the platform verified. The supervisor refuses it for a build that doesn't
       // declare appos.mcp, and every other spelling of the segment (/MCP, /mcp/x) before it gets here.
       if (new URL(request.url).pathname === "/mcp") {
-        if (typeof this.onMcp !== "function") return Response.json({ error: "no-mcp", message: "This backend has no onMcp(request)." }, { status: 404 });
+        if (typeof app.onMcp !== "function") return Response.json({ error: "no-mcp", message: "This backend has no onMcp(request)." }, { status: 404 });
         if (!stamp) return Response.json({ error: "signed-out", message: "Sign in through appOS." }, { status: 401 });
-        return als.run(stamp, () => this.onMcp(request));
+        return run(stamp, () => app.onMcp(request));
       }
-      const handler = super.fetch;
+      const handler = app.fetch;
       if (typeof handler !== "function") return new Response("This backend has no fetch handler.", { status: 501 });
       // A GET or HEAD at a URL this LiveWorker signed (the supervisor's own header): no user.
       if (request.headers.get("x-appos-signed") === "1" && !stamp) {
         const headers = new Headers(request.headers);
         headers.delete("x-appos-signed");
-        return als.run({ user: undefined, roles: [], signed: true }, () => handler.call(this, new Request(request, { headers })));
+        return run({ user: undefined, roles: [], signed: true }, () => apply(handler, app, [new Request(request, { headers })]));
       }
       // No x-appos-user (the supervisor strips every x-appos-* a client sent): a request from the open web, to a file
       // its owner opened. Nobody the platform vouches for: the app checks it.
-      return als.run(stamp ?? { user: undefined, roles: [], web: true }, () => handler.call(this, request));
+      return run(stamp ?? { user: undefined, roles: [], web: true }, () => apply(handler, app, [request]));
     }
     async __apposRpc(method, args, caller) {
-      attached(this);
+      this.#attached();
       const { user, roles, via, agent, ticket } = caller ?? {};
       if (typeof method !== "string" || method.startsWith("_") || RESERVED.has(method)) {
         throw new Error("Method " + method + " can't be called.");
       }
-      let proto = Object.getPrototypeOf(this);
+      const app = this.#app;
+      let proto = getPrototypeOf(app);
       let fn;
-      while (proto && proto !== Object.prototype && !fn) {
-        const d = Object.getOwnPropertyDescriptor(proto, method);
+      while (proto && proto !== OBJECT_PROTO && !fn) {
+        const d = getOwnPropertyDescriptor(proto, method);
         if (d && typeof d.value === "function") fn = d.value;
-        proto = Object.getPrototypeOf(proto);
+        proto = getPrototypeOf(proto);
       }
       if (!fn) throw new Error("No method " + method + ".");
-      return als.run(
+      return run(
         { user, roles: Array.isArray(roles) ? roles : [], ...(VIAS.has(via) ? { via } : {}), ...agentOf(agent), ...(typeof ticket === "string" && TICKET_RE.test(ticket) ? { ticket } : {}) },
-        () => fn.apply(this, Array.isArray(args) ? args : []),
+        () => apply(fn, app, Array.isArray(args) ? args : []),
       );
     }
     async __apposScheduled(id, data, info) {
-      attached(this);
-      if (typeof this.onSchedule !== "function") return false;
+      this.#attached();
+      const app = this.#app;
+      if (typeof app.onSchedule !== "function") return false;
       const attempt = info?.attempt ?? 1;
-      await als.run({ user: this.__apposState.info?.owner, roles: ["owner"], scheduled: id }, () => this.onSchedule(data, { id, attempt }));
+      await run({ user: this.#state.info?.owner, roles: ["owner"], scheduled: id }, () => app.onSchedule(data, { id, attempt }));
       return true;
     }
     async __apposUpgrade(from, to) {
-      attached(this);
-      if (typeof this.onUpgrade === "function") await this.onUpgrade(from, to);
+      this.#attached();
+      const app = this.#app;
+      if (typeof app.onUpgrade === "function") await app.onUpgrade(from, to);
       return true;
     }
+    #sql() {
+      const r = this.#real;
+      return read(r.sql, read(r.storage, this.#ctx));
+    }
     __apposSize() {
-      return this.#ctx.storage.sql.databaseSize;
+      return read(this.#real.size, this.#sql());
     }
     // The rows written since this facet started (SQLite's total_changes(), the KV API's too): when it goes up, the
     // file changed. Reads leave it.
     __apposWrites() {
-      return this.#ctx.storage.sql.exec("SELECT total_changes() AS n").one().n;
+      return apply(this.#real.one, apply(this.#real.exec, this.#sql(), ["SELECT total_changes() AS n"]), []).n;
     }
   };
-  // The platform's methods stay its own: app code can't replace them on this prototype, and pin keeps an instance on it.
-  freeze(Wrapped.prototype);
-  return Wrapped;
+  // The platform's methods stay its own: app code that imports appos.js gets this class, not a way to change it.
+  freeze(Platform.prototype);
+  freeze(Platform);
+  return Platform;
 }
 
 __EXPORTS__
@@ -767,50 +831,24 @@ __EXPORTS__
 /**
  * Source of appos-prims.js: the built-ins the platform's code calls with the runtime's own objects, as they are before
  * app.js runs (appos.js imports it first). App code may replace a global, but never sees what the platform hands these.
- * app.js can import this module too, so nothing it exports is a capability: built-ins any code has, the guarded
- * setPrototypeOf, and pin, which only ever takes a way away.
+ * app.js can import this module too, so nothing it exports is a capability: only built-ins any code has.
  */
 const PRIMS = String.raw`
-export const { apply, construct, getPrototypeOf, ownKeys, getOwnPropertyDescriptor, defineProperty } = Reflect;
-const rawSetPrototypeOf = Reflect.setPrototypeOf;
+import { AsyncLocalStorage } from "node:async_hooks";
+export const { apply, construct, getPrototypeOf, setPrototypeOf, ownKeys, getOwnPropertyDescriptor, defineProperty } = Reflect;
 export const { hasOwn, freeze, create } = Object;
 export const OBJECT_PROTO = Object.prototype;
 export const PROMISE = Promise;
 export const REJECT = Promise.reject;
 export const ERROR = Error;
-const TYPE_ERROR = TypeError;
-// The backends the platform made (wrap): workerd finds a call's method on the object's prototype chain, never on the
-// object itself, so the supervisor's calls (__apposSize, __apposCloseUser) reach the platform's code only while that
-// chain is the one it made. Every way to change an object's prototype refuses for these; the platform keeps its own.
-const PINNED = new WeakSet();
-export const WEAK_SET = WeakSet;
-export const ADD = WeakSet.prototype.add;
-export const HAS = WeakSet.prototype.has;
-export const pin = (o) => apply(ADD, PINNED, [o]);
-const pinned = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, PINNED, [o]);
-const NOT_YOURS = "appos: a LiveWorker's prototype is the platform's.";
-const objectSet = Object.setPrototypeOf;
-const protoDesc = getOwnPropertyDescriptor(OBJECT_PROTO, "__proto__");
-export const setPrototypeOf = (o, p) => (pinned(o) ? false : rawSetPrototypeOf(o, p));
-defineProperty(Reflect, "setPrototypeOf", { __proto__: null, value: setPrototypeOf, writable: true, configurable: true });
-defineProperty(Object, "setPrototypeOf", {
-  __proto__: null,
-  value: (o, p) => {
-    if (pinned(o)) throw new TYPE_ERROR(NOT_YOURS);
-    return apply(objectSet, Object, [o, p]);
-  },
-  writable: true,
-  configurable: true,
-});
-defineProperty(OBJECT_PROTO, "__proto__", {
-  __proto__: null,
-  get: protoDesc.get,
-  set(p) {
-    if (pinned(this)) throw new TYPE_ERROR(NOT_YOURS);
-    apply(protoDesc.set, this, [p]);
-  },
-  configurable: true,
-});
+export const IS_ARRAY = Array.isArray;
+export const JSON_PARSE = JSON.parse;
+export const JSON_STRINGIFY = JSON.stringify;
+export const STARTS_WITH = String.prototype.startsWith;
+export const SLICE = String.prototype.slice;
+export const WS_CLOSE = WebSocket.prototype.close;
+export const ALS_GET = AsyncLocalStorage.prototype.getStore;
+export const ALS_RUN = AsyncLocalStorage.prototype.run;
 `;
 
 /**
