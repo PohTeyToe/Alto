@@ -67,7 +67,7 @@ export const OPEN_SHARE = "appos:open-share";
 const PROVIDER_WORDS = {
   github: {
     name: "GitHub",
-    undeclared: "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it.",
+    undeclared: "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
     unset: "GitHub isn't set up on this appOS yet.",
     off: "GitHub is turned off for this app. Turn it on in appOS Settings.",
   },

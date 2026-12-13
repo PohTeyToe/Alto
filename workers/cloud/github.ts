@@ -29,7 +29,7 @@ const REFUSAL_MESSAGES: Record<RefusalCode, string> = {
   "bad-request": "That isn't a GitHub API request appOS sends.",
   "not-configured": "GitHub isn't set up on this appOS yet.",
   "not-connected": "Connect GitHub in appOS Settings first.",
-  "not-declared": "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it.",
+  "not-declared": "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
   ask: "The user hasn't allowed this app to use their GitHub yet. Ask with appos.permissions.request(\"github\"), or they allow it in appOS Settings.",
   denied: "GitHub is turned off for this app. The user can turn it on in appOS Settings.",
   scope: "This app may only read from GitHub: the user allowed it read access, or it declares only \"read\".",
