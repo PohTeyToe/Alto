@@ -1,6 +1,7 @@
 #!/bin/sh
-# Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), or
-# whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify).
+# Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
+# appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify), or whose
+# checkout fails `pnpm typecheck` (the whole repo, a few seconds; it reads the working tree, not the pushed commit).
 # A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
 #   sh scripts/pre-push.sh install   writes the git hook (pnpm install runs it)
@@ -36,6 +37,7 @@ while read -r _ local_sha remote_ref _; do
   fi
   node scripts/check-exports.mjs "$local_sha" || status=1
   node packages/appos-cli/scripts/sync-board.mjs --verify "$local_sha" || status=1
+  pnpm -s typecheck || status=1
   main_sha=$local_sha
 done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
