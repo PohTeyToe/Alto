@@ -411,11 +411,22 @@ export class AppStore extends DurableObject<Env> {
     const code = record?.server && this.#read(hash, "server");
     if (!record || !code) return null;
     // The highest floor ever stored (server-floor), kept past the build that set it: a Store removal or a prune deletes
-    // builds, and an old one stored again must not run. Rows from before it was kept count too.
-    let floor = this.ctx.storage.kv.get<number>("server-floor") ?? 0;
-    for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) floor = Math.max(floor, (JSON.parse(row.record as string) as Deployed).minimumBuild ?? 0);
+    // builds, and an old one stored again must not run.
+    const floor = this.#serverFloor();
     if (floor && !((record.build ?? 0) >= floor)) return { retired: floor };
     return { record, code: new TextDecoder().decode(code) };
+  }
+
+  /**
+   * The kept server floor. Rows stored before it was kept are read for it once (server-floor-read), not on each call.
+   */
+  #serverFloor(): number {
+    const kv = this.ctx.storage.kv;
+    if (!kv.get<boolean>("server-floor-read")) {
+      for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) this.#raiseServerFloor((JSON.parse(row.record as string) as Deployed).minimumBuild);
+      kv.put("server-floor-read", true);
+    }
+    return kv.get<number>("server-floor") ?? 0;
   }
 
   /** Keeps `minimumBuild` as the server floor when it is higher than the one kept. */
