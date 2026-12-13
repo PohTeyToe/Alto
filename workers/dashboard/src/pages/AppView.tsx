@@ -443,9 +443,10 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
     setTakeover(false);
     // A share link's landing, else the page the URL names (a reload, a copied link), else the page this tab was last on
     // before hibernating or reloading. After appos.restart(), the page the app was on.
+    const linked = restartAt.current === undefined ? takeStartPath(id) : undefined;
     const startPath =
       restartAt.current ??
-      takeStartPath(id) ??
+      linked ??
       (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined) ??
       getTabPath(id);
     restartAt.current = undefined;
@@ -487,8 +488,9 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
       iframe.remove();
       frame.current = null;
       stop();
-      // Closed before the app ran (a share link reopening its tab): the next launch lands on the link instead.
-      if (startPath && !ran) returnStartPath(id, startPath);
+      // Closed before the app ran (a share link reopening its tab): the next launch lands on the link instead. Only a
+      // link's path goes back; one from the URL or the tab's memory is read again by the next launch.
+      if (linked && !ran) returnStartPath(id, linked);
     };
     // `takeover` is read once per launch; a generation bump starts it. A changed grant waits for the next launch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
