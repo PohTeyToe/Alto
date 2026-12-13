@@ -64,6 +64,9 @@ let pins: PinState[] = [];
 let pending: { frame: Placed; x: number; y: number; sent?: { comment: string; id: string } } | undefined;
 /** Pins this page sent: a read of the source's pins that started before one is older than what shows. */
 let pinsSent = 0;
+/** Reads of the source's pins started, and the one whose list shows: an older read that finishes later doesn't. */
+let pinsRead = 0;
+let pinsShown = 0;
 /** Pages loading now, and how each one gives its slot back. */
 let loading = 0;
 const pendingLoad = new WeakMap<HTMLIFrameElement, () => void>();
@@ -302,9 +305,16 @@ function setSchemes(next: Scheme[]) {
 async function refreshPins() {
   if (!registry?.pins) return;
   const sentBefore = pinsSent;
+  const read = ++pinsRead;
   try {
     const res = await sourceFetch(registry.pins);
-    if (res.ok && pinsSent === sentBefore) pins = parsePins(await res.json());
+    const list = res.ok ? parsePins(await res.json()) : undefined;
+    // Checked once its body is in, which can come long after its headers: by then this page may have sent a pin, or a
+    // newer read may show already.
+    if (list && pinsSent === sentBefore && read > pinsShown) {
+      pins = list;
+      pinsShown = read;
+    }
   } catch {
     /* keep what we have */
   }
