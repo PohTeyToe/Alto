@@ -1737,7 +1737,11 @@ async function branchesView(): Promise<ReactNode> {
               variant="ghost"
               size="sm"
               onClick={async () => {
-                await repo.setDefaultBranch(b).catch(fail);
+                try {
+                  await repo.setDefaultBranch(b);
+                } catch (e) {
+                  return fail(e);
+                }
                 say(`${b} is the default branch: clones check it out.`);
                 await render();
               }}
