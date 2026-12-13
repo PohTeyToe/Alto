@@ -40,7 +40,7 @@ export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean =>
 
 /**
  * The part of env.appos this package reads. Every host's runtime has passport (appOS's platform module, which the cloud
- * and nomOS's host both load); origins is undefined where the host doesn't pass them (see allowedOrigins below).
+ * and nomOS's host both load), and origins, the shell origins whose pages reach the file (both hosts pass them).
  */
 interface AppOSEnv {
   appos?: {
@@ -58,7 +58,8 @@ const refused = () => new Response(null, { status: 403 });
  *     open web) is refused with 403. Identity is read from httpHeaders only (statewire 0.28.3 split them: those are
  *     the request's own, what the supervisor set; clientHeaders are the client's first frame), so a client can never
  *     name a user.
- *   - allowedOrigins: an attach that carries an Origin must come from one of the shell's (env.appos.origins).
+ *   - allowedOrigins: an attach that carries an Origin must come from one of the shell's (env.appos.origins); with no
+ *     list, none is let in (a CLI or an agent sends no Origin, so it isn't asked).
  */
 export function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, "authorize" | "allowedOrigins"> {
   const appos = () => (env as AppOSEnv | undefined)?.appos;
@@ -76,11 +77,7 @@ export function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, 
       if (!principal) throw refused();
       return credential(principal.sub, { claims: { roles: principal.scopes as AppOSClaims["roles"] } satisfies AppOSClaims });
     },
-    // No origins: the host checked the Origin itself (env.appos.origins' doc, workers/cloud/runtime.ts).
-    allowedOrigins: (origin) => {
-      const origins = appos()?.origins;
-      return origins === undefined || origins.includes(origin);
-    },
+    allowedOrigins: (origin) => appos()?.origins?.includes(origin) ?? false,
   };
 }
 
