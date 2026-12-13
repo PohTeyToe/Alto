@@ -153,7 +153,8 @@ export const BLOB_MAX = 100 * 1024 * 1024;
 /**
  * Where a repository keeps its answers about commits (rows' last commits, activity, languages) across restarts: the
  * server's SQLite, so a LiveWorker that starts again doesn't walk the history again. A commit never changes, so an
- * answer never goes stale.
+ * answer never goes stale, until the way it's worked out changes: then its key's version goes up, and answers kept
+ * under the old key are never read again.
  */
 export interface Answers {
   get(key: string): unknown;
@@ -313,7 +314,7 @@ export class Repo<F extends GitFs = GitFs> {
     const head = await this.head(branch);
     if (!head) return [];
     if (!path) return git.log({ ...this.o, ref: `refs/heads/${branch}`, depth });
-    return this.remember(`log:${head}:${depth}:${path}`, async () => {
+    return this.remember(`log2:${head}:${depth}:${path}`, async () => {
       const [dir, name] = splitPath(path);
       const folder = this.folders(dir);
       const out: Commit[] = [];
@@ -353,7 +354,7 @@ export class Repo<F extends GitFs = GitFs> {
    * reach have none.
    */
   lastCommits(commit: string, dir = ""): Promise<Record<string, CommitInfo>> {
-    const key = (oid: string) => `last:${oid}:${dir}`;
+    const key = (oid: string) => `last2:${oid}:${dir}`;
     return this.remember(key(commit), async () => {
       const folder = this.folders(dir);
       // From an earlier commit's answer: what each newer commit changed in the folder, oldest first, the newest winning.
@@ -514,25 +515,16 @@ export class Repo<F extends GitFs = GitFs> {
   /** Commits reachable from `start`, newest first by commit time, at most `max`. A parent the repository lacks (a shallow clone's edge) ends that line. */
   private async *walk(start: string, max: number): AsyncGenerator<Commit> {
     const seen = new Set([start]);
-    const queue: Commit[] = [];
-    const add = async (oid: string) => {
-      try {
-        queue.push(await this.readCommit(oid));
-      } catch (e) {
-        /* not in this repository */
-        unlessFatal(e, undefined);
-      }
-    };
-    await add(start);
-    for (let n = 0; queue.length && n < max; n++) {
-      let i = 0;
-      for (let j = 1; j < queue.length; j++) if (queue[j].commit.committer.timestamp > queue[i].commit.committer.timestamp) i = j;
-      const [c] = queue.splice(i, 1);
+    const queue = this.queue();
+    await queue.push(start);
+    for (let n = 0; n < max; n++) {
+      const c = queue.pop();
+      if (!c) return;
       yield c;
       for (const p of c.commit.parent) {
         if (seen.has(p)) continue;
         seen.add(p);
-        await add(p);
+        await queue.push(p);
       }
     }
   }
