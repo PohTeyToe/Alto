@@ -240,7 +240,6 @@ export async function saveHosted(
     ...manifestFields(m),
     // An Open by URL follows the URL, not a feed.
     ...(followsUrl && { updateUrl: undefined, channels: undefined }),
-    github: undefined,
     ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
   };
   if (!prev) Object.assign(app, await (await import("./origins")).newPlacement(app));

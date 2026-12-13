@@ -6,7 +6,7 @@ import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
-import { manifestInfo, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
+import { manifestInfo, type BackendInfo, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import { BundleRangeError, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, parseVersion, type Release } from "../dashboard/src/lib/swbn/release";
@@ -63,8 +63,6 @@ export interface Deployed {
   embeddable?: string[];
   /** appos.connections: what the build uses through env.appos.connections (workers/cloud/connections.ts, 01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
-  /** A build deployed before appos.connections kept its GitHub declaration here; read both with connectionsOf. */
-  github?: GithubInfo;
   /** SHA-256 of the LiveWorkers' module text, hex; checked again before it runs ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;

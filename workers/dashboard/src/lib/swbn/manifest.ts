@@ -122,7 +122,7 @@ function parsePermissions(v: unknown): FramePermission[] | undefined {
   return out.length ? out : undefined;
 }
 
-/** What appos.github may ask for: "read" (GET, HEAD and GraphQL queries) and "write" (every other call). */
+/** What appos.connections.github may ask for: "read" (GET, HEAD and GraphQL queries) and "write" (every other call). */
 const GITHUB_SCOPES = ["read", "write"] as const;
 export type GithubScope = (typeof GITHUB_SCOPES)[number];
 export interface GithubInfo {
@@ -130,7 +130,7 @@ export interface GithubInfo {
 }
 
 /**
- * appos.github: { "scopes": ["read"] } (or true, the same). "write" implies "read". Unknown scopes are ignored (a
+ * appos.connections.github: { "scopes": ["read"] } (or true, the same). "write" implies "read". Unknown scopes are ignored (a
  * newer appOS may know them); a declaration with none it knows, or of another shape, is no declaration.
  */
 export function parseGithub(v: unknown): GithubInfo | undefined {
@@ -174,23 +174,14 @@ export interface ConnectionsInfo {
 /**
  * appos.connections: { "github": { "scopes": ["read"] }, "atproto": { "scopes": ["repo:app.bsky.feed.post"] },
  * "custom": true }. Each name is a provider appOS knows, or
- * "custom"; unknown names are ignored (a newer appOS may know them). `github` is appos.github, how a manifest
- * declared GitHub before appos.connections: read when connections names no github.
+ * "custom"; unknown names are ignored (a newer appOS may know them).
  */
-export function parseConnections(v: unknown, github?: unknown): ConnectionsInfo | undefined {
+export function parseConnections(v: unknown): ConnectionsInfo | undefined {
   const c = v && typeof v === "object" && !Array.isArray(v) ? (v as { github?: unknown; atproto?: unknown; custom?: unknown }) : {};
-  const gh = parseGithub(c.github) ?? parseGithub(github);
+  const gh = parseGithub(c.github);
   const at = parseAtproto(c.atproto);
   const out: ConnectionsInfo = { ...(gh ? { github: gh } : {}), ...(at ? { atproto: at } : {}), ...(c.custom === true || (!!c.custom && typeof c.custom === "object" && !Array.isArray(c.custom)) ? { custom: true as const } : {}) };
   return out.github || out.atproto || out.custom ? out : undefined;
-}
-
-/**
- * What a build declares, from a record kept before appos.connections (a deployed build, an installed app) as well:
- * those have `github` alone.
- */
-export function connectionsOf(kept: { connections?: ConnectionsInfo; github?: GithubInfo } | undefined): ConnectionsInfo | undefined {
-  return kept?.connections ?? (kept?.github ? { github: kept.github } : undefined);
 }
 
 /** A page's path as appos.embeddable lists it: on the app's origin, never the sandbox's own (/__appos/). */
@@ -395,7 +386,7 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
     if (permissions) out.permissions = permissions;
     const embeddable = parseEmbeddable(appos.embeddable);
     if (embeddable) out.embeddable = embeddable;
-    const connections = parseConnections(appos.connections, appos.github);
+    const connections = parseConnections(appos.connections);
     if (connections) out.connections = connections;
   }
   const description = typeof m.description === "string" ? m.description.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX) : "";

@@ -34,7 +34,6 @@ import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { allowedScopes, askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
-import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { identitySummary } from "./swbn/verify";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
@@ -965,7 +964,6 @@ export function launch(
         capPort((ended) => serveVoice(port, a.bundleId, () => requestPermission(a, "microphone"), hold, ended));
         break;
       }
-      case "appos:github":
       case "appos:connections": {
         // Connections (01-spec/10-connections.md): the cloud makes each call with the person's token or key, under
         // what the app's signed manifest declares; the frame never sees one. { op, ... } in, the answer or
@@ -975,13 +973,11 @@ export function launch(
         //   list                    { connections }: what fetch takes now
         //   add { url, label?, liveWorker? }   appOS's own dialog; { connection: { id } }, or "denied"
         //   remove { id }           one this app added; { removed }
-        // "appos:github" { request } is fetch for "github", as apps built before connections send it.
         const msg = event.data as { id?: unknown; op?: unknown; connection?: unknown; request?: unknown; url?: unknown; label?: unknown; liveWorker?: unknown };
         const reply = (body: Record<string, unknown>) => post({ type: `${data.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
         const a = await currentApp();
-        const declared = a.remote ? undefined : connectionsOf(a);
-        const op = data.type === "appos:github" ? "fetch" : msg.op;
-        const id = data.type === "appos:github" ? "github" : msg.connection;
+        const declared = a.remote ? undefined : a.connections;
+        const { op, connection: id } = msg;
         const provider = op === "fetch" && isProvider(id) ? id : undefined;
         const words = provider && PROVIDERS[provider];
         const releaseHold = hold?.();
@@ -1055,7 +1051,7 @@ export function launch(
         }
         const a = await currentApp();
         // A provider only for an app whose signed manifest declares it, signed in to appOS.
-        const noProvider = isProvider(msg.cap) && (!connectionsOf(a)?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
+        const noProvider = isProvider(msg.cap) && (!a.connections?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
         // The clipboard only for an app whose manifest declares it, in a frame appOS can relaunch for it.
         const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
         // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).

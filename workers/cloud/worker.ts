@@ -117,7 +117,7 @@ import { isAiKey } from "./ai-keys";
 import { ConnectionsAccount, membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
 import { CUSTOM_ID, CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, type ConnectionInfo, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
-import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
+import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, overLimitMessage, type AppPolicy } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
@@ -3280,7 +3280,7 @@ export class AppRunner extends DurableObject<Env> {
   /** A ticket for env.appos.connections in a request `user` makes as `role`, when the running build declares appos.connections. */
   #callerTicket(user: string, role: Role): string | undefined {
     const running = this.#running();
-    if (!connectionsOf(running) && !(running && this.#isMint(running.did))) return undefined;
+    if (!running?.connections && !(running && this.#isMint(running.did))) return undefined;
     const now = Date.now();
     for (const [t, v] of this.#callerTickets) if (v.exp < now) this.#callerTickets.delete(t);
     const ticket = randomId(24);
@@ -3416,7 +3416,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#budget.charge();
     const refused = (code: RefusalCode, message = CUSTOM_REFUSALS[code]) => ({ refused: code, message });
     const meta = this.#meta();
-    const declared = connectionsOf(this.#running());
+    const declared = this.#running()?.connections;
     if (!meta || !declared) return refused("not-declared", "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
     const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
     if (!held || held.exp < Date.now()) return refused("no-caller");

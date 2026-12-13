@@ -16,7 +16,7 @@ import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
 import { onBudgetChanged, setLimit } from "./ai-budget";
 import { utcDay, type SpendLimit } from "./ai-spend";
-import { BASE_FRAME_ALLOW, connectionsOf, frameAllow, type ConnectionsInfo, type FramePermission, type GithubInfo } from "./swbn/manifest";
+import { BASE_FRAME_ALLOW, frameAllow, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
 export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
@@ -83,7 +83,7 @@ export const PROVIDERS: Record<ProviderCapability, { name: string; title: string
 /** The Atmosphere prompt's words, naming the kinds of records the app declares ("repo:<collection>" each): all it may publish. */
 export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.replace("of the kinds it names", `of these kinds: ${scopes.map((s) => s.replace(/^repo:/, "")).join(", ")}`);
 
-/** The prompt's words for an app that may also change things on GitHub (appos.github scopes include "write"). */
+/** The prompt's words for an app that may also change things on GitHub (appos.connections.github scopes include "write"). */
 export const GITHUB_WRITE_DETAIL =
   "appOS makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as appOS's GitHub App allows. It never sees your GitHub sign-in.";
 
@@ -197,7 +197,7 @@ const dismissed = new Set<string>();
  * (the app now declares more than the person saw).
  */
 export function requestPermission(
-  app: { bundleId: string; name: string; icon?: string; key: string; connections?: ConnectionsInfo; github?: GithubInfo },
+  app: { bundleId: string; name: string; icon?: string; key: string; connections?: ConnectionsInfo },
   cap: Capability,
   again = false,
 ): Promise<boolean> {
@@ -208,7 +208,7 @@ export function requestPermission(
   const p = (async () => {
     const grant = (await grantsOf(did))[cap];
     // A provider's yes covers the scopes its prompt named: one the app declares now beyond them is asked about.
-    const scopes = isProvider(cap) ? connectionsOf(app)?.[cap]?.scopes ?? [] : undefined;
+    const scopes = isProvider(cap) ? app.connections?.[cap]?.scopes ?? [] : undefined;
     const covered = async () => !scopes || !isProvider(cap) || coversScopes(await allowedScopes(did, cap), scopes);
     if (grant === "denied") return false;
     if (grant === "granted" && !again && (await covered())) return true;

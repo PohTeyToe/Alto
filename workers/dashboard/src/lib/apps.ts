@@ -4,7 +4,7 @@ import { APPS, db, META, req, store } from "./db";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
-import { manifestDid, type ConnectionsInfo, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
+import { manifestDid, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
@@ -58,8 +58,6 @@ export interface InstalledApp {
   embeddable?: string[];
   /** The signed manifest's appos.connections: what the app uses through appOS (01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
-  /** An app installed before appos.connections kept its GitHub declaration here; read both with connectionsOf. */
-  github?: GithubInfo;
   /** The signed manifest's appos.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
   multiple?: true;
   /** The signed manifest's appos.extension: shown after its files' names, never part of them. */
@@ -442,7 +440,6 @@ export async function replaceBundle(
     sandbox: undefined,
     problem: undefined,
     ...manifestFields(ready.manifest),
-    github: undefined,
     // A re-push or a newer install supersedes what updates had found.
     updates: (existing.updates || followChannel(existing, ready.manifest)) && {
       ...existing.updates,
