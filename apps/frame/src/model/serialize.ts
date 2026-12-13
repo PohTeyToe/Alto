@@ -117,10 +117,6 @@ function zodError(error: z.ZodError): string {
   return issue ? `${issue.path.join(".") || "document"}: ${issue.message}` : "invalid document";
 }
 
-export function serialize(doc: Doc): string {
-  return JSON.stringify(doc);
-}
-
 /** Parses and validates a saved document. Never throws. */
 export function parseDoc(json: string): ParseResult<Doc> {
   let raw: unknown;

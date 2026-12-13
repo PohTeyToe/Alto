@@ -9,7 +9,6 @@ const STORE = "docs";
 interface DocRecord {
   id: string;
   json: string;
-  updatedAt: number;
 }
 
 /** Where the page reads and writes its document. */
@@ -42,7 +41,7 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 export function fileStorage(id: string): Storage {
   return {
     load: async () => (await tx<DocRecord | undefined>("readonly", (s) => s.get(id)))?.json,
-    save: async (json) => void (await tx("readwrite", (s) => s.put({ id, json, updatedAt: Date.now() } satisfies DocRecord))),
+    save: async (json) => void (await tx("readwrite", (s) => s.put({ id, json } satisfies DocRecord))),
   };
 }
 

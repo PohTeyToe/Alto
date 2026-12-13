@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
 import { download } from "./canvas/export";
 import { useKeyboard } from "./canvas/useKeyboard";
-import { emptyDoc, parseDoc, serialize } from "./model";
+import { emptyDoc, parseDoc } from "./model";
 import { deleteSelection } from "./state/actions";
 import { Editor, EditorContext, useEditor, useEditorState, type EditorState } from "./state/editor";
 import { IconButton } from "./ui/controls";
@@ -199,7 +199,7 @@ export function App({ storage, backup }: { storage: Storage; backup: (json: stri
   const startFresh = async () => {
     if (status.raw) await backup(status.raw);
     const doc = emptyDoc();
-    await storage.save(serialize(doc));
+    await storage.save(JSON.stringify(doc));
     setStatus({ kind: "ready", editor: new Editor(doc) });
   };
 
