@@ -16,7 +16,11 @@ import { appBytes, installHosted, servedFrom, type StoredRanges } from "./hosted
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
   id: string;
-  /** The app's origin label, from its DID (see swbn/identity.ts). */
+  /**
+   * labelForId of its DID (labelForUrl of its URL for an app from a URL). No app runs on it since AUI-856 (that is
+   * runsOn, labelIn the parent's origin): it seeds the icon's colour, names it in error reports, and is runsOn()'s
+   * fallback for an app not placed yet.
+   */
   key: string;
   /** The app's DID, the signed bundle's webBundleId. */
   bundleId: string;
