@@ -20,17 +20,25 @@ const bundled = (
     logLevel: "error",
   })
 ).outputFiles[0].text;
-const { backendModules, COMPATIBILITY_DATE } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
+const { backendModules, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
 
 // An app as a deploy stores it: one Durable Object class, which appos.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
 const sources = backendModules(app, ["App"], { attachFirst: true, storageBytes: 1 });
-// The check's own entry: it loads appos.js and answers what it exports.
+// Each name appos.js takes from appos-prims.js: an export that is there but undefined links and still breaks it.
+const prims = [...sources["appos.js"].js.matchAll(/import\s*\{([^}]*)\}\s*from\s*"\.\/appos-prims\.js"/g)].flatMap((m) => m[1].split(",").map((s) => s.trim().split(/\s+as\s+/)[0]).filter(Boolean));
+if (!prims.length) {
+  console.error("appos.js imports nothing from appos-prims.js: check-runtime.mjs no longer matches the runtime.");
+  process.exit(1);
+}
+// The check's own entry: it loads appos.js and answers what it exports, and whether each primitive is defined.
 const entry = `import * as appos from "./appos.js";
 import * as app from "./app.js";
+import * as prims from "./appos-prims.js";
 export default {
   fetch() {
     const failures = [];
+    for (const name of ${JSON.stringify(prims)}) if (prims[name] === undefined) failures.push("appos-prims.js's " + name + " is undefined");
     if (typeof appos.App !== "function") failures.push("appos.js doesn't export the app's class App");
     else if (appos.App === app.App) failures.push("appos.js exports the app's class App unwrapped");
     return Response.json({ failures, exports: Object.keys(appos) });
@@ -44,7 +52,7 @@ const mf = new Miniflare({
       config: {
         name: "runtime-check",
         compatibilityDate: COMPATIBILITY_DATE,
-        compatibilityFlags: ["nodejs_als"],
+        compatibilityFlags: [...COMPATIBILITY_FLAGS],
         manifest: {
           mainModule: "check.js",
           modules: Object.fromEntries([["check.js", entry], ...Object.entries(sources).map(([path, { js }]) => [path, js])].map(([path, contents]) => [path, { type: "esm", contents }])),

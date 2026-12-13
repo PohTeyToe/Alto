@@ -98,7 +98,7 @@ import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLin
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
 import { SignInRenewals } from "./renewals";
-import { COMPATIBILITY_DATE, backendModules, configVersion, isUnattached } from "./runtime";
+import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
 import { SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
@@ -2550,7 +2550,7 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta()!;
     const config = (code: string) => ({
       compatibilityDate: COMPATIBILITY_DATE,
-      compatibilityFlags: ["nodejs_als"],
+      compatibilityFlags: [...COMPATIBILITY_FLAGS],
       mainModule: "appos.js",
       modules: backendModules(code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
       limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },

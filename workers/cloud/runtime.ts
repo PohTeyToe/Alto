@@ -7,6 +7,8 @@
 import { AGENT_NAME } from "./auth";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
+/** The compatibility flags an app backend runs with: appos.js imports node:async_hooks (AsyncLocalStorage). */
+export const COMPATIBILITY_FLAGS: readonly string[] = ["nodejs_als"];
 
 /** Lifecycle and platform names a client may never call over _rpc. */
 export const RESERVED_METHODS = [
