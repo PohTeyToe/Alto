@@ -1106,7 +1106,7 @@ async function secrets(target, opts) {
   const did = resolveDid(opts.did, key, built ? declaredDid(wbnManifest(pack(built, true))) : undefined);
   const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), secrets: values }));
   const b64 = (b) => Buffer.from(b).toString("base64url");
-  const cloud = (opts.cloud ?? process.env.APPOS_SITE ?? "https://appos.assistant-ui.workers.dev").replace(/\/+$/, "");
+  const cloud = (opts.cloud ?? siteOf()).replace(/\/+$/, "");
   const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -1126,9 +1126,11 @@ async function secrets(target, opts) {
 // ~/.config/appos/git/ (0600), refreshes them before they run out, and hands git the access token as the password
 // (git sends Basic; appOS reads a file token there). It never prints a token or puts one in a URL. It is pinned to
 // one appOS (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
-// it register or ask for consent anywhere else. `appos git-setup` points git at it for that origin.
+// it sign in or ask for consent anywhere else. `appos git-setup` points git at it for that origin.
 
 const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
+/** appOS's site: APPOS_SITE when set and not empty, as the CLI reads it (packages/appos-cli/src/self-update.ts siteOf). */
+const siteOf = () => process.env.APPOS_SITE || DEFAULT_CLOUD;
 /** The user name git sends with the token; appOS reads only the password. */
 const GIT_USERNAME = "appos";
 /** A token with less than this left is refreshed first, so a clone or push that starts on it finishes on it. */
@@ -1193,8 +1195,8 @@ function pinnedOrigin(raw) {
 
 /**
  * The repository git asks about, as appOS names the resource: the origin and the file's path plus `.git`, each
- * segment encoded as the cloud encodes it. Undefined for any origin but the pinned one: the helper never fetches,
- * registers or opens a page anywhere else. git decodes the path before it sends it; it sends one only with
+ * segment encoded as the cloud encodes it. Undefined for any origin but the pinned one: the helper never fetches
+ * or opens a page anywhere else. git decodes the path before it sends it; it sends one only with
  * credential.useHttpPath, which `appos git-setup` sets.
  */
 function gitTarget(cred, pinned) {
@@ -1361,7 +1363,7 @@ async function gitAuthServer(origin) {
     }
   };
   for (const k of ["authorization_endpoint", "token_endpoint"]) if (!on(meta[k])) throw new GitError(`${origin}'s ${k} is not on ${origin}.`);
-  for (const k of ["registration_endpoint", "revocation_endpoint"]) if (meta[k] !== undefined && !on(meta[k])) throw new GitError(`${origin}'s ${k} is not on ${origin}.`);
+  if (meta.revocation_endpoint !== undefined && !on(meta.revocation_endpoint)) throw new GitError(`${origin}'s revocation_endpoint is not on ${origin}.`);
   if (!Array.isArray(meta.code_challenge_methods_supported) || !meta.code_challenge_methods_supported.includes("S256")) {
     throw new GitError(`${origin} doesn't take PKCE S256.`);
   }
@@ -1688,7 +1690,7 @@ function helpersFor(origin) {
  * config, or in a repository's) still gets git's `store`, with the token: it says which.
  */
 function gitSetup(target) {
-  const raw = (target ?? process.env.APPOS_SITE ?? DEFAULT_CLOUD).replace(/\/+$/, "");
+  const raw = (target ?? siteOf()).replace(/\/+$/, "");
   let u;
   try {
     u = new URL(raw);
