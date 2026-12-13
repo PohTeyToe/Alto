@@ -20,8 +20,30 @@ export interface BundleAt {
   manifest: ManifestInfo;
   name?: string;
   icon?: string;
+  /**
+   * The picker's read only, before `icon` is: where the icon is in the bundle, so a caller whose startup stream is cut
+   * off can read it alone (readIcon).
+   */
+  iconFile?: IconFile;
   /** Every byte read: what the sandbox starts from. */
   parts: KeptPart[];
+}
+
+type IconFile = { type: string; file: Parameters<RangeBundle["file"]>[0] };
+
+/**
+ * The icon at `iconFile` in the bundle at `url` whose head is `head`, read alone (one range) and checked against the
+ * signed file list, as a data URL; undefined when it can't be read.
+ */
+export async function readIcon(url: string, head: RangeHead, { type, file }: IconFile): Promise<string | undefined> {
+  const http = new HttpRangeSource(url);
+  try {
+    return iconDataUrl(type, await new RangeBundle(new KeptSource(http), head).file(file));
+  } catch {
+    return undefined;
+  } finally {
+    http.stop();
+  }
 }
 
 export interface CachedBundleMeta {
@@ -97,7 +119,7 @@ async function readFrom(url: string, source: KeptSource, { cached, onHead, onPic
   const meta = bundleMeta((path) => texts.get(path), files, primary);
   const info = { url, head, did, hash, manifest: manifestInfo(meta.manifest), name: meta.name };
   if (picker) {
-    if (info.manifest.extension) picker({ ...info, parts: source.parts });
+    if (info.manifest.extension) picker({ ...info, ...(meta.icon && { iconFile: meta.icon }), parts: source.parts });
     await startup;
   }
   const icon = meta.icon && iconDataUrl(meta.icon.type, await bundle.file(meta.icon.file));

@@ -7,7 +7,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed without a file list is refused: it is signed
 // again (appos resign).
-import { appWithBundleId, manifestFields, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { appWithBundleId, listApps, manifestFields, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash } from "./swbn/verify";
 import { sha512Hex } from "./swbn/digest";
 import { req, store } from "./db";
@@ -21,7 +21,7 @@ import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
 import { supplyReact } from "./react-runtime";
-import { readBundleAt, type BundleAt } from "./read-hosted";
+import { readBundleAt, readIcon, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
 
 /**
@@ -166,7 +166,11 @@ function finishPicker(app: AppSummary, read: HostedRead, abort: AbortController)
       notify: true, when: (current) => current.bundleHash === read.hash && current.bundleId === read.did,
     }).catch(() => {});
   }, () => {
-    // Keep the head. The sandbox reads and verifies missing files on demand.
+    // Keep the head. The sandbox reads and verifies missing files on demand. The icon rode on the stream that was cut
+    // off: it is read alone, without holding up the seed.
+    if (read.iconFile) void readIcon(read.url, read.head, read.iconFile).then((icon) => icon ? updateApp(app.id, { icon }, {
+      notify: true, when: (current) => !current.icon && current.bundleHash === read.hash && current.bundleId === read.did,
+    }) : undefined).catch(() => {});
   }).finally(() => {
     clearTimeout(timer);
     if (seed) seed.loading = undefined;
@@ -318,3 +322,36 @@ export async function installHosted(
   }
 }
 
+
+/**
+ * On start: an app its host serves that has no icon (its first read was cut off before the icon arrived, and the read
+ * of the icon alone failed too) gets it now, from the build it runs. One at a time. A build read once that has no icon
+ * isn't read again (ICON_CHECKED, this device's); one whose host didn't answer is tried at the next start.
+ */
+const ICON_CHECKED = "appos:icon-checked";
+export async function fillMissingIcons(): Promise<void> {
+  let checked: string[] = [];
+  try {
+    checked = JSON.parse(localStorage.getItem(ICON_CHECKED) ?? "[]") as string[];
+  } catch {
+    // Unreadable: read again.
+  }
+  for (const app of await listApps()) {
+    if (app.icon || !app.bundleUrl || !app.bundleHash || checked.includes(app.bundleHash) || !navigator.onLine) continue;
+    try {
+      const read = await readBundleAt(app.bundleUrl);
+      if (read.hash !== app.bundleHash || read.did !== app.bundleId) continue;
+      if (read.icon) await updateApp(app.id, { icon: read.icon }, { notify: true, when: (current) => !current.icon && current.bundleHash === read.hash });
+      else {
+        checked = [...checked, read.hash].slice(-50);
+        try {
+          localStorage.setItem(ICON_CHECKED, JSON.stringify(checked));
+        } catch {
+          // Not kept: read again next start.
+        }
+      }
+    } catch {
+      // The host is away: the next start tries again.
+    }
+  }
+}

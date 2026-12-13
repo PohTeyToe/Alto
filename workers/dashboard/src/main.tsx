@@ -5,6 +5,7 @@ import { Layout } from "./Layout";
 import { AppRoute } from "./pages/AppView";
 import { Dashboard } from "./pages/Dashboard";
 import { startUpdateChecks } from "./lib/updates";
+import { fillMissingIcons } from "./lib/hosted";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import { startHosts } from "./lib/live-workers/saved-hosts";
@@ -100,6 +101,7 @@ function start() {
   requestAnimationFrame(() => {
     startUpdateChecks();
     void startHosts();
+    void fillMissingIcons();
     // Signed in: this device's AI key and each app's AI grant and limit reach the account.
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
