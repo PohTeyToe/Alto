@@ -80,12 +80,25 @@ export async function disconnect(provider: ProviderCapability): Promise<void> {
 
 /**
  * Sets an app's decision in the account, its one copy signed in (src/lib/permissions.ts setGrant): allowed or not, for
- * the scopes the person was shown. Null forgets it (ask again). Throws the account's refusal.
+ * the scopes the person was shown. Null forgets it (ask again). `as`: the user id it was made under (the cloud refuses
+ * it, "other-user", when someone else is signed in). Throws the account's refusal.
  */
-export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): Promise<void> {
-  const res = await call(`/${provider}/apps`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
+export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null, as?: string): Promise<void> {
+  const res = await call(`/${provider}/apps${as ? `?as=${encodeURIComponent(as)}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
   if (!res.ok) throw await failure(res);
-  await loadCloudConnections(true);
+  // The kept answer takes the change first: a failed read after it must not show it undone.
+  takePolicy(provider, did, policy);
+  void loadCloudConnections(true);
+}
+
+/** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
+export function takePolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): void {
+  connections.patch((s) => {
+    const apps = s.providers[provider]?.apps;
+    if (!apps) return;
+    if (policy) apps[did] = policy;
+    else delete apps[did];
+  });
 }
 
 /** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when appOS won't make it. */

@@ -40,11 +40,26 @@ export async function removeCloudKey(): Promise<void> {
   await loadCloudAi(true);
 }
 
-/** Sets (or, null, forgets: ask again) an app's AI grant and limit in the account. Throws the account's refusal. */
-export async function putAiPolicy(did: string, policy: CloudPolicy | null | undefined): Promise<void> {
-  const res = await call("/apps", { method: "PUT", body: JSON.stringify({ [did]: policy ?? null }) });
-  if (!res.ok) throw new Error((await failure(res)).message);
-  await loadCloudAi(true);
+/**
+ * Sets (or, null, forgets: ask again) an app's AI grant and limit in the account, as `as` (the user id it was made
+ * under: the cloud refuses it, "other-user", when someone else is signed in). The kept answer takes the change before
+ * this resolves. Throws the account's refusal, with its code.
+ */
+export async function putAiPolicy(did: string, policy: CloudPolicy | null | undefined, as?: string): Promise<void> {
+  const res = await call(`/apps${as ? `?as=${encodeURIComponent(as)}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy ?? null }) });
+  if (!res.ok) {
+    const f = await failure(res);
+    throw Object.assign(new Error(f.message), { code: f.code });
+  }
+  takeAiPolicy(did, policy ?? null);
+  void loadCloudAi(true);
+}
+
+/** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
+export function takeAiPolicy(did: string, policy: CloudPolicy | null): void {
+  ai.patch((s) => {
+    s.apps[did] = { spent: s.apps[did]?.spent ?? 0, policy };
+  });
 }
 
 /**

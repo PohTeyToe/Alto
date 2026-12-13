@@ -3,8 +3,9 @@
 // the account it was made under, and sent in order until the account takes it. What the shell reads is the account's
 // answer with that account's waiting ops on top, so a change holds from the moment it's made: a Reset made while an
 // earlier upload waits replaces that upload, a limit set before the grant reaches the account goes after it, and No
-// limit is a value like any other. An op is sent only to its own account: one made under another person's account
-// waits for them to sign in here again.
+// limit is a value like any other. An op is sent only to its own account (the cloud checks it, ?as=): one made under
+// another person's account waits for them to sign in here again. Every tab shares the list (IndexedDB), one tab sends
+// at a time (a Web Lock), and a change in one tab is heard in the others (a BroadcastChannel).
 import { META, req, store } from "./db";
 import { loadAccount } from "./cloud";
 import type { SpendLimit } from "./ai-spend";
@@ -45,7 +46,26 @@ export function onOutboxChanged(fn: (did: string, cap: AccountCap) => void): () 
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-const changed = (did: string, cap: AccountCap) => listeners.forEach((fn) => fn(did, cap));
+const tell = (did: string, cap: AccountCap) => listeners.forEach((fn) => fn(did, cap));
+const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("appos-grant-outbox") : undefined;
+/** Here and in every other tab: the list changed, read it again. */
+/** What the account took for an op, if it wrote anything: every tab's kept answer takes it before the op goes. */
+type Taken = { policy: AppPolicy | ConnectionPolicy | null } | undefined;
+const changed = (did: string, cap: AccountCap, added = false, taken?: Taken) => {
+  tell(did, cap);
+  channel?.postMessage({ did, cap, added, taken });
+};
+const take = async (did: string, cap: AccountCap, taken: Taken) => {
+  if (!taken) return;
+  if (cap === "ai") (await import("./ai-account")).takeAiPolicy(did, taken.policy as AppPolicy | null);
+  else (await import("./connections-account")).takePolicy(cap, did, taken.policy as ConnectionPolicy | null);
+};
+channel?.addEventListener("message", async (e: MessageEvent<{ did: string; cap: AccountCap; added: boolean; taken?: Taken }>) => {
+  await take(e.data.did, e.data.cap, e.data.taken);
+  tell(e.data.did, e.data.cap);
+  // Another tab added one: it sends it itself, but a tab that holds the lock for a while sends it sooner from here.
+  if (e.data.added) void flush();
+});
 
 /**
  * Adds an op for the signed-in account and starts sending. A whole decision (set, reset) replaces the app's waiting
@@ -57,7 +77,7 @@ export async function enqueue(account: string, op: NewOp): Promise<void> {
     ...ops.filter((o) => !(o.account === account && o.did === op.did && o.cap === op.cap && (op.kind !== "limit" || o.kind === "limit"))),
     full,
   ]);
-  changed(op.did, op.cap);
+  changed(op.did, op.cap, true);
   void flush();
 }
 
@@ -95,11 +115,13 @@ export async function accountView(force = false): Promise<AccountView | undefine
   return view;
 }
 
-/** Sends one op; resolves once the account has it (or it no longer applies), throws the account's refusal. */
-async function send(op: Op): Promise<void> {
+/** Sends one op; resolves, with what the account took, once it has it (or it no longer applies). Throws its refusal. */
+async function send(op: Op): Promise<Taken> {
   const [{ loadCloudAi, putAiPolicy }, { loadCloudConnections, pushPolicy }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
-  const put = (policy: AppPolicy | ConnectionPolicy | null) =>
-    op.cap === "ai" ? putAiPolicy(op.did, policy as AppPolicy | null) : pushPolicy(op.cap, op.did, policy as ConnectionPolicy | null);
+  const put = async (policy: AppPolicy | ConnectionPolicy | null): Promise<Taken> => {
+    await (op.cap === "ai" ? putAiPolicy(op.did, policy as AppPolicy | null, op.account) : pushPolicy(op.cap, op.did, policy as ConnectionPolicy | null, op.account));
+    return { policy };
+  };
   const held = async () => {
     const summary = op.cap === "ai" ? await loadCloudAi(true) : await loadCloudConnections(true);
     if (!summary) throw new Error("Couldn't reach your account.");
@@ -107,14 +129,11 @@ async function send(op: Op): Promise<void> {
   };
   if (op.kind === "set") return put(op.policy);
   if (op.kind === "reset") return put(null);
-  if (op.kind === "upload") {
-    if (!(await held())) await put(op.policy);
-    return;
-  }
+  if (op.kind === "upload") return (await held()) ? undefined : put(op.policy);
   // A limit with no grant in the account: the grant was Reset (here, its op went first, or on another device), so
   // there's nothing for it to limit.
   const policy = (await held()) as AppPolicy | undefined;
-  if (policy) await put({ ...policy, limit: op.limit });
+  return policy ? put({ ...policy, limit: op.limit }) : undefined;
 }
 
 const RETRY_MS = [2_000, 10_000, 30_000, 120_000];
@@ -122,36 +141,63 @@ let tries = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
 
-/** Sends the signed-in account's ops in order; at the first refusal, keeps it with why and tries again later. */
+/** Runs fn as the one tab sending (navigator.locks); where there are no locks, as this tab alone. */
+const alone = (fn: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request("appos-grant-outbox", fn) : fn());
+
+/**
+ * Sends the signed-in account's ops, oldest first. Order holds within one app and capability: a refused op holds back
+ * the later ops of its app and capability only, and is kept with why and tried again later. A refusal that another
+ * person is signed in now keeps it, and reads the sign-in again.
+ */
+let again = false;
 export function flush(): Promise<void> {
-  running ??= (async () => {
-    try {
-      const account = await loadAccount();
-      if (account.status !== "signed-in") return;
-      for (;;) {
-        const op = (await read()).find((o) => o.account === account.user.id);
-        if (!op) break;
-        try {
-          await send(op);
-        } catch (e) {
-          const error = e instanceof Error ? e.message : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : String(e);
-          await update((ops) => ops.map((o) => (o.id === op.id ? { ...o, error } : o)));
-          changed(op.did, op.cap);
-          clearTimeout(timer);
-          timer = setTimeout(() => void flush(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
-          return;
-        }
-        tries = 0;
-        await update((ops) => ops.filter((o) => o.id !== op.id));
+  // Asked while a pass runs: one more pass after it, so an op added just as it ended isn't left waiting.
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = alone(async () => {
+    const account = await loadAccount();
+    if (account.status !== "signed-in") return;
+    const held = new Set<string>();
+    let failed = false;
+    for (;;) {
+      // Read again each time: another tab may have added, replaced or sent ops meanwhile.
+      const op = (await read()).find((o) => o.account === account.user.id && !held.has(`${o.did} ${o.cap}`));
+      if (!op) break;
+      let taken: Taken;
+      try {
+        taken = await send(op);
+      } catch (e) {
+        const error = e instanceof Error ? e.message : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : String(e);
+        await update((ops) => ops.map((o) => (o.id === op.id ? { ...o, error } : o)));
         changed(op.did, op.cap);
+        held.add(`${op.did} ${op.cap}`);
+        failed = true;
+        if ((e as { code?: unknown }).code === "other-user") {
+          void loadAccount(true);
+          break;
+        }
+        continue;
       }
-    } finally {
-      running = undefined;
+      // This tab's kept answer already has it (putAiPolicy, pushPolicy); the other tabs' take it from the message, sent
+      // before the op goes, so no tab shows it undone.
+      channel?.postMessage({ did: op.did, cap: op.cap, added: false, taken });
+      await update((ops) => ops.filter((o) => o.id !== op.id));
+      changed(op.did, op.cap);
     }
-  })();
+    clearTimeout(timer);
+    if (failed) timer = setTimeout(() => void flush(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+    else tries = 0;
+  }).finally(() => {
+    running = undefined;
+    if (again) {
+      again = false;
+      void flush();
+    }
+  });
   return running;
 }
-
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => void flush());
   document.addEventListener("visibilitychange", () => {

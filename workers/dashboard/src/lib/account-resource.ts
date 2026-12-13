@@ -24,15 +24,23 @@ export function accountResource<T>(prefix: string) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    /** Changes the kept answer to match a write the account took, so it shows before (or without) the next read. */
+    patch(fn: (t: T) => void): void {
+      if (!cached) return;
+      fn(cached);
+      listeners.forEach((f) => f());
+    },
     async load(force = false): Promise<T | null> {
       if (cached !== undefined && !force) return cached;
       if (!(await signedIn())) return (cached = null);
       if (!force && Date.now() - failedAt < RETRY_MS) return null;
       const res = await call("").catch(() => undefined);
       const body = res?.ok ? ((await res.json().catch(() => undefined)) as T | undefined) : undefined;
-      // Failed: not kept, and no listener told (each would read again, and again).
+      // Failed: not kept, and no listener told (each would read again, and again). A forced read's old answer is
+      // dropped too: it was forced because it may be stale.
       if (body === undefined) {
         failedAt = Date.now();
+        if (force) cached = undefined;
         return null;
       }
       cached = body;

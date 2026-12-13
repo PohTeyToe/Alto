@@ -5216,6 +5216,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         }),
       });
     }
+    // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
+    const as = new URL(request.url).searchParams.get("as");
+    if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);
     if (path === "/ai" || path.startsWith("/ai/")) return aiRoute(request, path, user, this.env, this.ctx.exports, (p) => this.ctx.waitUntil(p));
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
