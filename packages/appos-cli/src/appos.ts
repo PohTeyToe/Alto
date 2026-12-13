@@ -1,5 +1,5 @@
 /**
- * `appos`: the appOS CLI's front door (docs/appos-cli.md). The commands every app shares are the CLI's own; an app's
+ * `appos`: the appOS CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
  * commands go by the app's command name: `appos board …` is the Board's, its built-in module (cli.ts, the Board CLI's
  * commands as they were), which the `board` shim also runs (setup.ts); `appos <command> …` of a file attached here on
  * MCP calls its tools (surface.ts, mcp-app.ts).
@@ -23,8 +23,8 @@ type Out = { out: (text: string) => void; err: (text: string) => void };
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
 
 /**
- * The CLI's own commands, the same for every app: each runs as the Board module runs it today, since the Board is the
- * one app with events, hooks and a sign-in of its own here (docs/appos-cli.md, section 10, steps 5 to 8 move them out).
+ * The CLI's own commands, the same for every app: each runs in the Board module (cli.ts, the Board CLI's copy), since
+ * the Board is the one app with events, hooks and a sign-in of its own here; edition.ts says which CLI it runs in.
  */
 export const OWN = new Set([
   "login",
@@ -90,7 +90,7 @@ ${DRIVE_HELP}
 Config: ~/.config/appos (APPOS_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
 
 /**
- * `--re <item>` on any command (docs/appos-cli.md, "Handled"): the agent inbox's item the command handles, sent as the
+ * `--re <item>` on any command: the agent inbox's item the command handles, sent as the
  * `appos-re` header on its writes (client.ts). Taken out here, so no command sees it as its own flag.
  */
 export function takeRe(argv: string[]): { argv: string[]; re?: string } {
@@ -191,7 +191,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
   return code;
 }
 
-/** Names the CLI keeps for itself: never a file's command (docs/appos-cli.md, "Names"). */
+/** Names the CLI keeps for itself: never a file's command. */
 const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair"]);
 
 /**

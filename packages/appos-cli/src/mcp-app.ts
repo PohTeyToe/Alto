@@ -1,5 +1,5 @@
 /**
- * `appos <command> <tool> --<arg> <value>`: a tool of an attached file's MCP server (docs/appos-cli.md, "`mcp`"), with
+ * `appos <command> <tool> --<arg> <value>`: a tool of an attached file's MCP server, with
  * MCP's own client over streamable HTTP and this CLI's sign-in. `appos <command>` or `--help` lists the tools, each
  * with its arguments. A value is read as its argument's schema types it: a number, a boolean, or JSON for an object or
  * a list; any other is the text as typed.

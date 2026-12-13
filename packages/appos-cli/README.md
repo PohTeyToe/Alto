@@ -6,8 +6,8 @@ so permission prompts on the Board and the agent inbox's Stop hold, are Claude C
 
 Its Board module is the Board CLI (assistant-ui/board `packages/cli`): its commands are `appos board <command>`, and
 the `board` shim runs the same. That code is the Board's, copied here (below, "The Board module"). The commands every app shares (sign-in, attach, the
-stream, the hooks, pairing, presence, names, updates) are `appos <command>`; for now each runs as the Board module
-runs it, since the Board is the one app with events and hooks here. The spec's section 10 moves them out step by step.
+stream, the hooks, pairing, presence, names, updates) are `appos <command>`, and each runs in the Board module, since
+the Board is the one app with events and hooks here (`src/edition.ts` says which CLI the code runs in).
 
 ## Install
 

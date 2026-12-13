@@ -1,5 +1,5 @@
 /**
- * The developer commands (docs/appos-cli.md, section 10, step 10): `appos push`, `appos dev`, `appos publish` and the rest
+ * The developer commands: `appos push`, `appos dev`, `appos publish` and the rest
  * are appOS's scripts/appos.mjs, so one `appos` does both. This runs that script with the same arguments: the one in
  * the appOS checkout the command runs in (its own build of the tools, as `node scripts/appos.mjs` there), else the copy
  * this package ships (dev-tool/appos.mjs: the same script built into one file with no dependencies at pack time, as

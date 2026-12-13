@@ -1,5 +1,5 @@
 /**
- * How the CLI reaches a file of any app (docs/appos-cli.md, "What moves, what stays the app's"): `GET <file>/agent`.
+ * How the CLI reaches a file of any app: `GET <file>/agent`.
  *   - `mcp`: the platform answers for a build that declares `appos.mcp` (docs/backend.md, "MCP"): the file's MCP
  *     server, which this CLI calls at `<file>/mcp` with its sign-in (the file's CLI URL, which its app token covers).
  *   - `cli`: the app answers itself: its commands at `cli` (a URL relative to the file's, or one on its origin), run as
@@ -24,7 +24,7 @@ export type FileEntry = {
   surface: Surface["surface"];
   /** Where its MCP server or its commands are. */
   endpoint: string;
-  /** Every session follows it, or only after `appos connect <command>` (docs/appos-cli.md, "Always or on demand"). */
+  /** Every session follows it, or only after `appos connect <command>`. */
   follow: "always" | "on-demand";
   attachedAt: number;
 };

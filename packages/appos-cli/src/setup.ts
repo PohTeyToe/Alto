@@ -1,12 +1,12 @@
 /**
- * `appos setup`, which `appos attach` runs the first time (docs/appos-cli.md, "What a person does"): the appos plugin in
+ * `appos setup`, which `appos attach` runs the first time: the appos plugin in
  * Claude Code for every session, and the `board` shim.
  *   - The plugin: this package is its own marketplace (`.claude-plugin/marketplace.json`, the plugin in `plugin/`), so
  *     `claude plugin marketplace add <this package>` then `claude plugin install appos@appos --scope user`. It updates
  *     with the package: hooks at /reload-plugins, the monitor at the next session.
  *   - The shim: a `board` command beside `appos` that runs `appos board …`, so `board …` and the Board's texts keep
  *     working. Only when no `board` is on the PATH (the Board CLI installed, say): a taken name is never replaced.
- *   - The board plugin (board@agentbase), once `board` is this shim (docs/appos-cli.md, section 10, step 4): its hooks
+ *   - The board plugin (board@agentbase), once `board` is this shim: its hooks
  *     run `board hook`, which would then be appos a second time in every session, so setup takes it out of Claude Code.
  *     While the Board CLI is the `board` on the PATH (a named agent's, a checkout's) the plugin is that CLI's and stays:
  *     it is dormant in a session that hasn't joined it, and a session it runs is one appos leaves alone (join.ts
@@ -31,10 +31,11 @@ const configHome = (env: NodeJS.ProcessEnv) => env.XDG_CONFIG_HOME ?? join(homed
 const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "update-news.json", "update-nudge.json"]);
 
 /**
- * The first appos command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own (migration
- * step 2, docs/appos-cli.md): the boards attached, the sign-in's app tokens, the devices paired, the sessions. The old
+ * The first appos command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own: the
+ * boards attached, the sign-in's app tokens, the devices paired, the sessions. The old
  * folder stays as it was. Only for the default folder (APPOS_CONFIG_DIR unset), and only while appos has none of its
- * own yet; never again after. Undefined when nothing was copied, else the folder copied from.
+ * own yet; never again after. Undefined when nothing was copied, else the folder copied from. It stays while people
+ * switch from the Board CLI installed with npm (README.md, Install): it has no end date.
  */
 export function migrateConfig(env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (env.APPOS_CONFIG_DIR) return undefined;
