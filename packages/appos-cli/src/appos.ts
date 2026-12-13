@@ -45,7 +45,6 @@ export const OWN = new Set([
   "agent",
   "channel",
   "update",
-  "dev-server",
 ]);
 
 /** The apps' commands this CLI has built in. */

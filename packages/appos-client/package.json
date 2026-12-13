@@ -12,9 +12,7 @@
   "bin": {
     "appos-pack": "./dist/appos-pack.js"
   },
-  "files": [
-    "dist"
-  ],
+  "files": ["dist", "CHANGELOG.md"],
   "exports": {
     ".": "./src/index.ts",
     "./vite": "./src/vite.ts",

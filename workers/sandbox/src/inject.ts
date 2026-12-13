@@ -114,7 +114,11 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
   }
   const fmt = (a: unknown): string => {
     if (typeof a === "string") return a;
-    if (a instanceof Error) return a.stack || `${a.name}: ${a.message}`;
+    if (a instanceof Error) {
+      // WebKit's stack is only the frames: the error's own line goes first when the stack doesn't carry it.
+      const head = `${a.name}: ${a.message}`;
+      return !a.stack ? head : a.stack.startsWith(head) ? a.stack : `${head}\n${a.stack}`;
+    }
     try {
       const s = JSON.stringify(a);
       return s === undefined ? String(a) : s;

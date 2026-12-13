@@ -9,9 +9,7 @@
     "directory": "packages/appos-host"
   },
   "type": "module",
-  "files": [
-    "dist"
-  ],
+  "files": ["dist", "CHANGELOG.md"],
   "exports": {
     ".": {
       "types": "./dist/types/packages/appos-host/src/index.d.ts",
