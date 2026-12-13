@@ -102,4 +102,4 @@ An unsigned bundle's identity is its URL. Move or rename the file and it becomes
 
 ## Next
 
-`<AppOSApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's guide](https://github.com/assistant-ui/appOS/blob/main/packages/appos-host/GUIDE.md) has every option.
+`<AppOSApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's README](https://www.npmjs.com/package/@assistant-ui/appos-host) has every option.
