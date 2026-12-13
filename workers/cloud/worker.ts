@@ -33,6 +33,7 @@ import {
   KeysChangedError,
   isPublicHost,
   labelForId,
+  labelForUrl,
   parseDid,
   updateFeedsFromDidDocument,
 } from "../dashboard/src/lib/swbn/identity";
@@ -120,7 +121,7 @@ import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
-import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports } from "../dashboard/src/lib/error-reports";
+import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, workspacePath, type Attachment } from "./workspace";
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
@@ -5178,12 +5179,6 @@ async function objectBody(request: Request, max: number): Promise<Record<string,
 }
 
 /**
- * Settings' AI (the user's own): GET /ai (key saved?, each app's policy and
- * spend today), PUT|DELETE /ai/key, PUT /ai/apps (policies by DID), GET
- * /ai/refused (an app server's call refused since a time), and POST
- * /ai/call, the shell's own model calls for an app.
- */
-/**
  * Whether `app` names an app the shell's AI serves: by its DID, or, an app opened from a URL (decision 17), by its
  * normalized URL, the identity its grant and limit are kept under on the device too. Such an app has no cloud backend,
  * so only the shell's own calls name it.
@@ -5192,6 +5187,12 @@ function aiApp(app: string): boolean {
   return !!parseDid(app) || normalizeAppUrl(app) === app;
 }
 
+/**
+ * Settings' AI (the user's own): GET /ai (key saved?, each app's policy and
+ * spend today), PUT|DELETE /ai/key, PUT /ai/apps (policies by app), GET
+ * /ai/refused (an app server's call refused since a time), and POST
+ * /ai/call, the shell's own model calls for an app.
+ */
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, 4 * 1024 * 1024);
@@ -5235,7 +5236,8 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
         { modelId: typeof model === "string" ? `anthropic/${model}` : null, streaming: true, options, signal: request.signal },
         aiBudget(exports, user, app, waitUntil),
       );
-      log("ai", { app, status: res.status, model, via: "shell" });
+      // An app from a URL by its origin and label, as error reports name it: never the URL's path.
+      log("ai", { app: parseDid(app) ? app : urlAppReportId(app, await labelForUrl(app)), status: res.status, model, via: "shell" });
       return res;
     }
   } catch (e) {

@@ -79,8 +79,8 @@ async function localPolicy(did: string): Promise<CloudPolicy | null> {
 
 // Changes made here that haven't reached the account yet. Each is the app, an id of its own, and whose account it is
 // for. They're kept in this page and, when it can, on this device (localStorage, so a reload or another tab sends
-// them), and each is sent on its own until the account takes it: one the account can never take (an app opened from
-// a URL has no DID) is dropped, and can't hold up the others. A send reads the app's answer as it is then.
+// them), and each is sent on its own until the account takes it: one the account refuses for good (a 4xx: not an id it
+// knows) is dropped, and can't hold up the others. A send reads the app's answer as it is then.
 interface Pending {
   did: string;
   id: string;
@@ -184,7 +184,7 @@ export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Pr
     const policy = await localPolicy(did);
     if (policy) answers.push([did, policy]);
   }
-  // One send per app, so one the account refuses (an app opened from a URL has no DID) refuses only its own.
+  // One send per app, so one the account refuses refuses only its own.
   const sent = await Promise.all(answers.map(([did, policy]) => call("/apps", { method: "PUT", body: JSON.stringify({ [did]: policy }) }).then((r) => r.ok, () => false)));
   if (sent.includes(true)) await loadCloudAi(true);
 }
