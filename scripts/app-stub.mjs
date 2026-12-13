@@ -18,7 +18,8 @@
 // An app with no LiveWorker in its manifest gets its page alone, on a local file (appos.liveFile() has no actor).
 //
 // It listens on the app's dev port, or the next free one, and prints the page's URL. A check script can import
-// startStub(app) instead, which answers { url, close }.
+// startStub(app, { env }) instead, which answers { url, close }: env is the LiveWorker's, as `appos secrets` sets it in
+// the cloud.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -30,7 +31,7 @@ import { backendReactShim } from "../apps/static-app.vite.ts";
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";
 
-export async function startStub(app) {
+export async function startStub(app, { env = {} } = {}) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
   // An app with no LiveWorker (appos.actors) is its page alone, on a local file of its own.
@@ -116,7 +117,7 @@ export async function startStub(app) {
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
   const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
-  worker = new LiveWorker({ storage: durableStorage(new DatabaseSync(":memory:")) }, {});
+  worker = new LiveWorker({ storage: durableStorage(new DatabaseSync(":memory:")) }, { ...env });
 
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}`;
