@@ -44,22 +44,6 @@ claude mcp add --transport http appos https://appos.assistant-ui.workers.dev/<ha
 - Each tool's description starts with the file it comes from (`[friction] From the file "Friction" (Harvest) in your workspace.`). A file writes the rest, so attach only files whose tools you'd let your agent read.
 - `GET https://…/<handle>/agent` tells a CLI where the server is: `{ "surface": "mcp", "mcp": "…/<handle>/mcp" }`.
 
-## Documents
-
-Markdown documents you and an agent both edit, such as specs. Each is a live file of the Markdown app in the appOS cloud: its link opens it in any appOS, and an open copy shows every write at once. The dev server runs these tools itself, so no appOS tab needs to be open: `list_documents`, `read_document`, `write_document`, `create_document`, `add_document`. The same calls are plain JSON at `$APPOS_URL/__appos/api/documents` with the same token.
-
-```sh
-H="Authorization: Bearer $APPOS_TOKEN"
-curl -s -H "$H" $APPOS_URL/__appos/api/documents                       # list
-curl -s -H "$H" -X POST $APPOS_URL/__appos/api/documents \
-  -d '{"title":"Spec","markdown":"- first rule"}'                       # create
-curl -s -H "$H" $APPOS_URL/__appos/api/documents/<id>                  # { markdown, rev }
-curl -s -H "$H" -X PUT $APPOS_URL/__appos/api/documents/<id> \
-  -d '{"markdown":"# Spec\n- two rules","baseRev":3}'                   # 409 if it changed
-```
-
-Write with the `rev` you read as `baseRev`. If someone changed the document since, the write is refused with 409 and the current text, so you merge instead of overwriting. To give an agent a document you made, use Copy link in Markdown and pass the link to `add_document` (or POST `{"link": …}`).
-
 ## Push a folder or bundle
 
 ```sh
@@ -126,8 +110,3 @@ on the home screen. The appOS page must be open in a browser for tools to run.
 - `get_app_logs` Console output, uncaught errors and failed loads from an app running in this tab, oldest first. Pass `since` (the last seq you saw) to get only new entries.
 - `promote_dev_app` Bundles a dev app into a Web Bundle (.wbn) and installs it on the home screen. Promoting again updates the same installed app.
 - `install_app_from_url` Downloads a Web Bundle (.wbn) and installs it. The URL must allow cross-origin requests.
-- `list_documents` Lists the Markdown documents agents can edit: id, title, rev and the link that opens each in appOS.
-- `read_document` Reads a document's Markdown and its rev. Pass the rev back to write_document as baseRev.
-- `write_document` Replaces a document's Markdown; anyone who has it open sees it at once. With baseRev, the write only lands if nobody changed the document since that rev; otherwise it returns conflict with the current markdown and rev, to merge and retry.
-- `create_document` Makes a Markdown document and returns its id and link (open the link in appOS to see it). The first # heading is its title; a title is added as one when the Markdown has none.
-- `add_document` Adds an existing document by its link (/f/<id>#k=<key>, from Copy link in Markdown) so agents can edit it.
