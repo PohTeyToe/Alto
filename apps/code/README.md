@@ -41,11 +41,6 @@ none builds on another's lines:
   writes into it (`workbench/extension-host-page.ts`); its CSP lets it fetch
   data URLs. A local build (`APPOS_CODE_LOCAL=1`) also lets it reach the
   app's `http://<label>.localhost` origin.
-- `host-color-scheme.patch`: `hostColorScheme` in the workbench's
-  options, so the theme follows appOS's light or dark (with
-  `window.autoDetectColorScheme`), read from the page's
-  prefers-color-scheme (`src/scheme.ts`). appOS now sets that itself, so the
-  workbench's own detection would do, and the next build can drop the patch.
 - `rpc-error-code.patch`: an error that answers a call between the
   workbench and the extension host keeps its `code`, so a refused or failed
   model request reaches the extension as the LanguageModelError it was

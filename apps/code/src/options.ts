@@ -9,9 +9,6 @@ export interface Uri {
   readonly scheme: string;
   readonly path: string;
 }
-export interface Listenable<T> {
-  (listener: (e: T) => unknown): { dispose(): void };
-}
 export interface WorkbenchApi {
   create(element: HTMLElement, options: Options): { dispose(): void };
   URI: {
@@ -19,7 +16,6 @@ export interface WorkbenchApi {
     parse(value: string): Uri;
     joinPath(base: Uri, ...paths: string[]): Uri;
   };
-  Emitter: new <T>() => { readonly event: Listenable<T>; fire(value: T): void };
   commands: { executeCommand(id: string, ...args: unknown[]): Promise<unknown> };
 }
 
