@@ -3,7 +3,7 @@
 // says why: Park, Kill and putting an item back in New ask for a reason
 // first. The last reason (a person's, or an agent's from harvest mark,
 // with its links) shows under the item. Everything is read from and written to
-// the file's LiveWorker (backend/index.ts); nothing is kept here. The page is
+// the file's LiveWorker (backend/src/index.ts); nothing is kept here. The page is
 // live: the file's head moves with every change (Statewire, as the baseline
 // app's page syncs), and the page reads what it shows again. Drawn with
 // appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
@@ -96,9 +96,9 @@ function MarkLink({ link }: { link: string }) {
   return <span>{link}</span>;
 }
 
-/** The last reason under an item; a snoozed one says until when. */
+/** The last reason under an item; a snoozed one (`until`, given only while the item is snoozed) says until when. */
 function MarkLine({ mark, until }: { mark: Mark; until?: number }) {
-  const label = mark.state === "snoozed" && until ? `Snoozed until ${new Date(until).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : MARKED[mark.state];
+  const label = until ? `Snoozed until ${new Date(until).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : MARKED[mark.state];
   return (
     <p className="mt-1 ml-5.5 text-meta text-muted-foreground [overflow-wrap:anywhere]" title={`Marked ${new Date(mark.at).toLocaleString()}`}>
       <span className="font-medium text-foreground">{`${label}:`}</span>
@@ -149,6 +149,8 @@ function Harvest({ startProblem }: { startProblem?: string }) {
   /** The item whose reason field is open, the state it would go to, and what's typed so far. */
   const [asking, setAsking] = useState<Asking>();
   const shown = useRef(filter);
+  /** How many pages of the tab are on screen: a reload reads as many, so Older's items stay. */
+  const pages = useRef(1);
 
   const counts = page?.counts;
   const failedAs = (id: string, text?: string) =>
@@ -160,13 +162,18 @@ function Harvest({ startProblem }: { startProblem?: string }) {
     });
 
   async function load(state: State) {
-    const p = await call<Page>(`/items?state=${state}`);
+    let p = await call<Page>(`/items?state=${state}`);
+    for (let n = 1; n < pages.current && p.next !== undefined; n++) {
+      const more = await call<Page>(`/items?state=${state}&before=${p.next}`);
+      p = { items: [...p.items, ...more.items], next: more.next, counts: more.counts };
+    }
     if (shown.current !== state) return;
     setPage(p);
     setProblem(undefined);
   }
 
   async function show(state: State) {
+    if (state !== shown.current) pages.current = 1;
     shown.current = state;
     setFilter(state);
     try {
@@ -182,8 +189,11 @@ function Harvest({ startProblem }: { startProblem?: string }) {
 
   async function older() {
     if (page?.next === undefined) return;
+    const state = shown.current;
     try {
-      const more = await call<Page>(`/items?state=${filter}&before=${page.next}`);
+      const more = await call<Page>(`/items?state=${state}&before=${page.next}`);
+      if (shown.current !== state) return;
+      pages.current++;
       setPage({ items: [...page.items, ...more.items], next: more.next, counts: more.counts });
     } catch (e) {
       setProblem(errorText(e));
@@ -256,7 +266,7 @@ function Harvest({ startProblem }: { startProblem?: string }) {
           </time>
         </button>
         {from && <p className="mt-0.5 ml-5.5 text-caption text-muted-foreground [overflow-wrap:anywhere]">{from}</p>}
-        {item.mark && <MarkLine mark={item.mark} until={item.until} />}
+        {item.mark && <MarkLine mark={item.mark} until={item.state === "snoozed" ? item.until : undefined} />}
         {isOpen && rest && <pre className="mt-2 ml-5.5 max-h-[60vh] overflow-auto rounded-surface bg-muted px-3 py-2.5 font-mono text-meta whitespace-pre-wrap [overflow-wrap:anywhere]">{rest}</pre>}
         {isOpen && cut && (
           <Button variant="link" size="xs" className="mt-1 ml-5.5 px-0" onClick={() => void loadWhole(item.id)}>
