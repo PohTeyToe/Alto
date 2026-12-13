@@ -1472,6 +1472,9 @@ export class Directory extends DurableObject<Env> {
   userOf(handle: string): string | null {
     return this.#dir.userOf(handle);
   }
+  users(): { user: string; staff: boolean }[] {
+    return this.#dir.users();
+  }
   noteMembership(user: string, m: Membership): void {
     this.#dir.noteMembership(user, m, Date.now());
   }
@@ -4993,6 +4996,23 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return assigned;
   }
 
+  /** How many of `user`'s files their Drive doesn't know (a dry run; their Drive is opened only when they own a file). */
+  async #unnamedCount(user: string): Promise<number | null> {
+    try {
+      const apps = (await this.ctx.exports.Inbox.getByName(user).apps()) as string[];
+      const files: Unnamed[] = [];
+      for (const did of apps) {
+        const owned: ReturnType<AppStore["ownedBy"]> = await this.ctx.exports.AppStore.getByName(did).ownedBy(user);
+        for (const f of owned) files.push({ id: f.id, app: did, base: "", order: f.order });
+      }
+      if (!files.length) return 0;
+      const assigned: Assignment[] = await this.ctx.exports.Drive.getByName(user).migrate(files, false);
+      return assigned.length;
+    } catch {
+      return null;
+    }
+  }
+
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
     if (path === "/drive" && request.method === "GET") return json(await drive.list());
@@ -5002,6 +5022,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!op) return fail("bad-request", "Send { op: rename | move | mkdir | folder | rmdir, … }.", 400);
       const r: ReturnType<Drive["change"]> = await drive.change(op);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json(r);
+    }
+    // One-off, staff only: how many files each user owns that their Drive doesn't know, as a dry run (counts only).
+    if (path === "/drive/migrate/count" && request.method === "GET") {
+      const users: { user: string; staff: boolean }[] = await this.ctx.exports.Directory.getByName("all").users();
+      if (!users.some((u) => u.user === user && u.staff)) return fail("forbidden", "Staff only.", 403);
+      const counts: number[] = [];
+      for (const u of users) counts.push((await this.#unnamedCount(u.user)) ?? -1);
+      const failed = counts.filter((n) => n < 0).length;
+      const ok = counts.filter((n) => n >= 0);
+      return json({ users: users.length, failed, total: ok.reduce((a, b) => a + b, 0), withAny: ok.filter((n) => n > 0).length, counts: ok.filter((n) => n > 0) });
     }
     if (path === "/drive/migrate" && request.method === "POST") {
       const names = (body?.names && typeof body.names === "object" ? body.names : {}) as Record<string, unknown>;
