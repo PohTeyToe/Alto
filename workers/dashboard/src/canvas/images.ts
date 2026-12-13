@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 // Image blobs for image notes, in IndexedDB keyed by the note's `blob` id
 // (localStorage is too small for pictures). Imports are downscaled to at
@@ -52,18 +52,33 @@ export async function pruneImages(used: Set<string>) {
   }
 }
 
-// Object URLs, one per blob for the page's life.
+// Object URLs, one per blob for the page's life. Mounted notes hear when one is ready.
 const urls = new Map<string, Promise<string | undefined>>();
 const ready = new Map<string, string>();
+const readyListeners = new Set<() => void>();
+function setReady(id: string, url: string) {
+  ready.set(id, url);
+  for (const l of readyListeners) l();
+}
+const subscribeReady = (fn: () => void) => {
+  readyListeners.add(fn);
+  return () => readyListeners.delete(fn);
+};
+/** A shared frame's viewer: pictures come only from provideImageUrl, never this browser's IndexedDB. */
+let remoteOnly = false;
+export const imagesFromOwnerOnly = () => {
+  remoteOnly = true;
+};
 
 function urlFor(id: string): Promise<string | undefined> {
+  if (remoteOnly) return Promise.resolve(ready.get(id));
   let p = urls.get(id);
   if (!p) {
     p = getImage(id)
       .then((b) => {
         if (!b) return undefined;
         const u = URL.createObjectURL(b);
-        ready.set(id, u);
+        setReady(id, u);
         return u;
       })
       .catch(() => undefined);
@@ -72,16 +87,11 @@ function urlFor(id: string): Promise<string | undefined> {
   return p;
 }
 
-/** The image's URL once its blob is read (undefined while loading or when missing). */
+/** The image's URL once its blob is read or provided (undefined while loading or when missing). */
 export function useImageUrl(id: string): string | undefined {
-  const [url, setUrl] = useState(() => ready.get(id));
+  const url = useSyncExternalStore(subscribeReady, () => ready.get(id));
   useEffect(() => {
-    if (ready.has(id)) return setUrl(ready.get(id));
-    let live = true;
-    void urlFor(id).then((u) => live && setUrl(u));
-    return () => {
-      live = false;
-    };
+    if (!ready.has(id)) void urlFor(id);
   }, [id]);
   return url;
 }
@@ -131,8 +141,8 @@ export async function importImage(file: File): Promise<{ blob: Blob; w: number; 
 
 /** Someone else's image (a shared frame's viewer): its URL comes from them, not IndexedDB. */
 export function provideImageUrl(id: string, url: string) {
-  ready.set(id, url);
   urls.set(id, Promise.resolve(url));
+  setReady(id, url);
 }
 
 /**

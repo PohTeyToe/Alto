@@ -118,6 +118,16 @@ export function redo() {
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
+/**
+ * A new text note at world point `p` (its first line centred on it), sized
+ * for the zoom it's made at (30 screen px, in world units), so it reads well
+ * on screen and scales with the windows. The canvas and a share's guests use it.
+ */
+export function textNoteAt(p: { x: number; y: number }, zoom: number, text: string): Extract<Note, { type: "text" }> {
+  const size = Math.round(Math.min(240, Math.max(14, 30 / zoom)));
+  return { id: newId(), type: "text", x: p.x, y: p.y - size * 0.65, text, size };
+}
+
 /** Adds a note (one undo step). */
 export function addNote(note: Note) {
   checkpoint();
@@ -163,12 +173,12 @@ function flushNotes() {
 
 if (typeof window !== "undefined") window.addEventListener("pagehide", flushNotes);
 
-// Image blobs no note uses any more go a while after load (undo history
-// doesn't survive a reload, so nothing can bring them back).
+// Image blobs no note uses any more go a while after load: none saved, shown,
+// or in this page's undo and redo history (which doesn't survive a reload).
 if (typeof indexedDB !== "undefined") {
   setTimeout(() => {
-    const used = new Set(load().notes.flatMap((n) => (n.type === "image" ? [n.blob] : [])));
-    for (const n of state.notes) if (n.type === "image") used.add(n.blob);
+    const used = new Set<string>();
+    for (const notes of [load().notes, state.notes, ...past, ...future]) for (const n of notes) if (n.type === "image") used.add(n.blob);
     void pruneImages(used);
   }, 10_000);
 }

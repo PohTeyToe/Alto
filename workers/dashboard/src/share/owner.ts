@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getCanvas, HOME_ID, raiseWindow, setWindowRect } from "../canvas/store";
-import { addNote, checkpoint, getNotes, moveNote, newId, noteBounds, updateNotes, type Note } from "../canvas/notes";
+import { addNote, checkpoint, getNotes, moveNote, newId, noteBounds, textNoteAt, updateNotes, type Note } from "../canvas/notes";
 import type { Rect } from "../canvas/geometry";
 import { getTabInfo, getTabs } from "../lib/tabs";
 import { desktop, isBrowserId, isStoreId, isTerminalId } from "../terminal/bridge";
@@ -39,7 +39,7 @@ interface SavedShare {
 }
 
 /** "local": not shared, only simulated guests (demo mode). */
-export type ShareStatus = "local" | "connecting" | "live" | "offline" | "ended";
+type ShareStatus = "local" | "connecting" | "live" | "offline";
 
 export interface ShareSession {
   frameId: string;
@@ -50,7 +50,6 @@ export interface ShareSession {
   peers: Peer[];
   /** Simulated guests (demo mode), local to this page. */
   ghosts: Peer[];
-  error?: string;
 }
 
 export interface Cursor {
@@ -60,7 +59,6 @@ export interface Cursor {
   color: string;
   /** When it last clicked (a ripple). */
   clickAt?: number;
-  at: number;
 }
 
 // --- Stores
@@ -112,7 +110,6 @@ function setCursor(key: string, c: { x: number | null; y: number | null; name?: 
       x: c.x,
       y: c.y,
       clickAt: click ? Date.now() : prev?.clickAt,
-      at: Date.now(),
     });
   }
   emitCursors();
@@ -141,7 +138,7 @@ function loadSaved(): Record<string, SavedShare> {
 
 function save() {
   const out: Record<string, SavedShare> = {};
-  for (const s of Object.values(sessions)) if (s.id && s.status !== "ended") out[s.frameId] = { id: s.id, key: s.key, access: s.access };
+  for (const s of Object.values(sessions)) if (s.id) out[s.frameId] = { id: s.id, key: s.key, access: s.access };
   try {
     localStorage.setItem(KEY, JSON.stringify(out));
   } catch {
@@ -152,7 +149,15 @@ function save() {
 // --- Hooks the canvas fills in
 
 /** Set by the canvas: focus a window, and who's focused now. */
-export const canvasHooks: { focus?: (id: string) => void; focused?: string; ownerName?: string } = {};
+export const canvasHooks: { focus?: (id: string) => void; focused?: string } = {};
+
+/** The signed-in owner's name, sent to every share's room when it opens and whenever it changes. */
+let ownerName: string | undefined;
+export function setOwnerName(name: string | undefined) {
+  if (name === ownerName) return;
+  ownerName = name;
+  if (name) for (const frameId of live.keys()) sendTo(frameId, { t: "name", name });
+}
 
 // --- The frame and what's in it
 
@@ -296,7 +301,7 @@ const hasGuests = (s: ShareSession) => s.peers.some((p) => p.role === "guest");
 
 function connect(frameId: string) {
   const s = sessions[frameId];
-  if (!s || !s.id || s.status === "ended" || s.status === "local") return;
+  if (!s || !s.id || s.status === "local") return;
   let l = live.get(frameId);
   if (!l) {
     l = { tries: 0, shots: new Map(), images: new Set(), closed: false };
@@ -307,8 +312,8 @@ function connect(frameId: string) {
   L.ws = ws;
   ws.onopen = () => {
     L.tries = 0;
-    patch(frameId, { status: "live", error: undefined });
-    if (canvasHooks.ownerName) sendTo(frameId, { t: "name", name: canvasHooks.ownerName });
+    patch(frameId, { status: "live" });
+    if (ownerName) sendTo(frameId, { t: "name", name: ownerName });
     resend(frameId);
   };
   ws.onmessage = (e) => {
@@ -331,8 +336,8 @@ function connect(frameId: string) {
     }
     patch(frameId, { status: "offline", peers: [] });
     // A refused socket (unknown share, not the owner) closes before opening.
+    // Offline or not, it keeps trying at the 30 s cap: nothing else reconnects it.
     L.tries++;
-    if (L.tries > 6 && !navigator.onLine) return;
     L.retry = setTimeout(() => connect(frameId), Math.min(30_000, 1000 * 2 ** Math.min(L.tries, 5)));
   };
 }
@@ -534,7 +539,6 @@ export function setAccess(frameId: string, access: Access) {
 export async function stopShare(frameId: string) {
   const s = sessions[frameId];
   if (!s) return;
-  sendTo(frameId, { t: "stop" });
   void fetch(`/api/cloud/share/${s.id}`, { method: "DELETE" }).catch(() => {});
   end(frameId);
 }
@@ -702,8 +706,7 @@ async function ghostScript(frameId: string, ghost: Peer, run: { stop: boolean })
     show(spot, true);
     if (access === "write") {
       const z = getCanvas().camera.z || 1;
-      const size = Math.round(Math.min(240, Math.max(14, 28 / z)));
-      applyOp(frameId, { k: "note.add", note: { id: newId(), type: "text", x: spot.x + 6 / z, y: spot.y - size * 0.65, text: "hi 👋", size } }, `ghost-${ghost.id}`);
+      applyOp(frameId, { k: "note.add", note: textNoteAt({ x: spot.x + 6 / z, y: spot.y }, z, "hi 👋") }, `ghost-${ghost.id}`);
     }
   }
   // Then hangs around, drifting now and then, like someone watching.

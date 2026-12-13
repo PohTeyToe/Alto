@@ -20,6 +20,7 @@ import {
   setBackground,
   setEditing,
   setTool,
+  textNoteAt,
   undo,
   updateNotes,
   useNotes,
@@ -36,11 +37,9 @@ import {
  * New notes are sized for the zoom they're made at (this many screen px),
  * in world units, so they read well on screen and scale with the windows.
  */
-const TEXT_SCREEN = 30;
 const STROKE_SCREEN = 4;
 const PEN_SCREEN = 6;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const textSize = (z: number) => Math.round(clamp(TEXT_SCREEN / z, 14, 240));
 const strokeFor = (base: number, z: number) => Math.round(clamp(base / z, 1.5, 40) * 10) / 10;
 const DEFAULT_SW = 4;
 /** A new Post-it's side, and its text, in screen px. */
@@ -405,8 +404,7 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" | "sticky" }>
 
 /** A new text note at world point `p` (its first line centred on it), open for typing. */
 export function startText(p: { x: number; y: number }, zoom: number) {
-  const size = textSize(zoom);
-  const note: Note = { id: newId(), type: "text", x: p.x, y: p.y - size * 0.65, text: "", size };
+  const note = textNoteAt(p, zoom, "");
   addNote(note);
   setEditing(note.id);
 }

@@ -3,8 +3,8 @@ import { useParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { NotesLayer } from "../canvas/Annotations";
 import { fitRect, type Camera } from "../canvas/geometry";
-import { moveNote, newId, type Note } from "../canvas/notes";
-import { provideImageUrl } from "../canvas/images";
+import { moveNote, textNoteAt, type Note } from "../canvas/notes";
+import { imagesFromOwnerOnly, provideImageUrl } from "../canvas/images";
 import { useAccount } from "../lib/cloud";
 import { PRODUCT_NAME } from "../name";
 import { CursorMark } from "./OwnerUI";
@@ -55,6 +55,9 @@ type Drag =
   | { kind: "note"; id: string; start: { x: number; y: number }; sent: { x: number; y: number }; moved: boolean; note: Note }
   | { kind: "window"; id: string; start: { x: number; y: number }; sent: { x: number; y: number }; moved: boolean; win: SceneWindow };
 
+// This page is lazy: loaded only for /share/<id>, where pictures come from the owner.
+imagesFromOwnerOnly();
+
 export function ShareViewer() {
   const { id = "" } = useParams();
   const key = useMemo(() => new URLSearchParams(location.hash.slice(1)).get("k") ?? "", []);
@@ -69,8 +72,6 @@ export function ShareViewer() {
   const [access, setAccess] = useState<Access>("read");
   const [cursors, setCursors] = useState<Record<string, RemoteCursor>>({});
   const [toast, setToast] = useState<string>();
-  /** Bumps when an image note's picture arrives (its notes redraw). */
-  const [images, setImages] = useState(0);
   const [name, setName] = useState(savedName() ?? "");
   const ws = useRef<WebSocket>(undefined);
 
@@ -109,10 +110,23 @@ export function ShareViewer() {
             setPeers(m.peers);
             setStatus((s) => (s === "live" ? s : "waiting"));
             return;
-          case "peers":
+          case "peers": {
             setPeers(m.peers);
-            if (!m.peers.some((p) => p.role === "owner")) setStatus("waiting");
+            // The room says goodbye only for guests: drop everyone else's
+            // cursor that left too (the owner's, and its simulated guests'
+            // when the owner is gone).
+            const here = new Set(m.peers.map((p) => p.id));
+            const ownerHere = m.peers.some((p) => p.role === "owner");
+            if (!ownerHere) setStatus("waiting");
+            setCursors((c) => {
+              const gone = Object.keys(c).filter((k) => !here.has(k) && !(ownerHere && k.startsWith("ghost-")));
+              if (!gone.length) return c;
+              const next = { ...c };
+              for (const k of gone) delete next[k];
+              return next;
+            });
             return;
+          }
           case "scene":
             setScene(m.scene);
             setStatus("live");
@@ -122,7 +136,6 @@ export function ShareViewer() {
             return;
           case "image":
             provideImageUrl(m.blob, m.src);
-            setImages((n) => n + 1);
             return;
           case "cursor":
             setCursors((c) => {
@@ -171,7 +184,7 @@ export function ShareViewer() {
   }, [id, key, valid]);
 
   // Your name: what you typed before, else your account's, else Guest.
-  const shownName = name || (account.status === "signed-in" ? (account.user.name ?? "") : "") || "";
+  const shownName = name || (account.status === "signed-in" ? (account.user.name ?? "") : "");
   const nameRef = useRef(shownName);
   nameRef.current = shownName;
   useEffect(() => {
@@ -307,8 +320,7 @@ export function ShareViewer() {
     const p = typing;
     setTyping(undefined);
     if (!p || !text.trim()) return;
-    const size = Math.round(Math.min(240, Math.max(14, 28 / camRef.current.z)));
-    op({ k: "note.add", note: { id: newId(), type: "text", x: p.x, y: p.y - size * 0.65, text: text.slice(0, 2000), size } });
+    op({ k: "note.add", note: textNoteAt(p, camRef.current.z, text.slice(0, 2000)) });
   };
 
   // What's drawn: the owner's scene, with your drag in progress on top.
@@ -323,25 +335,19 @@ export function ShareViewer() {
   }, [scene, override]);
 
   const owner = peers.find((p) => p.role === "owner");
-  const ownerName = owner && owner.name !== "Owner" ? owner.name : "the owner";
+  /** The owner's name, once their page sent one (the room calls them "Owner" until then). */
+  const ownerName = owner && owner.name !== "Owner" ? owner.name : undefined;
   const others = peers.filter((p) => p.id !== me?.id && p.role === "guest");
-
-  // Ripples end.
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 500);
-    return () => clearInterval(t);
-  }, []);
 
   const message =
     status === "bad"
       ? { title: "This link doesn't work", text: "It may have been stopped, or it's incomplete. Ask for a new one." }
       : status === "ended"
-        ? { title: "Sharing ended", text: `${owner?.name && owner.name !== "Owner" ? owner.name : "The owner"} stopped sharing this frame.` }
+        ? { title: "Sharing ended", text: `${ownerName ?? "The owner"} stopped sharing this frame.` }
         : status === "connecting"
           ? { title: "Connecting…", text: "" }
           : status === "waiting" || !shown
-            ? { title: `Waiting for ${ownerName}`, text: "Their screen shows up here as soon as their appOS is online." }
+            ? { title: `Waiting for ${ownerName ?? "the owner"}`, text: "Their screen shows up here as soon as their appOS is online." }
             : undefined;
 
   return (
@@ -359,7 +365,7 @@ export function ShareViewer() {
       >
         {shown && !message && (
           <div className="canvas-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}>
-            <NotesLayer key={images} zoom={camera.z} notes={shown.notes} />
+            <NotesLayer zoom={camera.z} notes={shown.notes} />
             {shown.windows.map((w) => (
               <ViewerWindow key={w.id} w={w} shot={shots[w.id]} zoom={camera.z} ownerName={ownerName} />
             ))}
@@ -392,7 +398,7 @@ export function ShareViewer() {
         <div className="share-pill">
           <AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />
           <span>
-            <strong>{owner && owner.name !== "Owner" ? `${owner.name}'s frame` : "Shared frame"}</strong>
+            <strong>{ownerName ? `${ownerName}'s frame` : "Shared frame"}</strong>
           </span>
           {status === "live" && (
             <span className="share-hide-narrow muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -451,7 +457,7 @@ export function ShareViewer() {
   );
 }
 
-function ViewerWindow({ w, shot, zoom, ownerName }: { w: SceneWindow; shot: Shot | null | undefined; zoom: number; ownerName: string }) {
+function ViewerWindow({ w, shot, zoom, ownerName }: { w: SceneWindow; shot: Shot | null | undefined; zoom: number; ownerName?: string }) {
   const chrome = Math.min(3, Math.max(1, 0.6 / zoom));
   return (
     <section
@@ -474,7 +480,7 @@ function ViewerWindow({ w, shot, zoom, ownerName }: { w: SceneWindow; shot: Shot
           <div className="share-placeholder">
             <AppIcon name={w.name} icon={w.icon} appKey={w.appKey} />
             <span>
-              {w.name} is open on {ownerName === "the owner" ? "their" : `${ownerName}'s`} screen
+              {w.name} is open on {ownerName ? `${ownerName}'s` : "their"} screen
             </span>
           </div>
         )}

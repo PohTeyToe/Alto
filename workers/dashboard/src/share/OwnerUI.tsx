@@ -13,6 +13,7 @@ import {
   publishAll,
   restoreShares,
   setAccess,
+  setOwnerName,
   simulateGuest,
   startShare,
   stopGhost,
@@ -73,19 +74,12 @@ export function ShareLayer({
   const infoVersion = useTabInfoVersion();
   const account = useAccount();
   canvasHooks.focused = focused;
-  canvasHooks.ownerName = account.status === "signed-in" ? (account.user.name ?? account.user.email ?? undefined) : undefined;
+  const name = ownerNameOf(account);
+  useEffect(() => setOwnerName(name), [name]);
 
   useEffect(() => restoreShares(), []);
   // Any change to the canvas: the frames' scenes (sent only when they differ).
   useEffect(() => publishAll(), [windows, notes, infoVersion, focused, sessions]);
-
-  // Fade cursors that went quiet; ripples end.
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!cursors.size) return;
-    const t = setInterval(() => tick((n) => n + 1), 400);
-    return () => clearInterval(t);
-  }, [cursors.size]);
 
   // The owner's pointer, for guests.
   const anyGuests = Object.values(sessions).some((s) => s.peers.some((p) => p.role === "guest"));
@@ -133,6 +127,9 @@ export function ShareLayer({
   );
 }
 
+const ownerNameOf = (account: ReturnType<typeof useAccount>) =>
+  account.status === "signed-in" ? (account.user.name ?? account.user.email ?? undefined) : undefined;
+
 const guestsOf = (s: ShareSession): Peer[] => [...s.peers.filter((p) => p.role === "guest"), ...s.ghosts];
 
 function FrameBadge({ s, sx, sy }: { s: ShareSession; sx: number; sy: number }) {
@@ -165,6 +162,7 @@ function FrameBadge({ s, sx, sy }: { s: ShareSession; sx: number; sy: number }) 
 function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: ShareSession; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const account = useAccount();
+  const ownerName = ownerNameOf(account);
   const shared = !!session?.id;
   const [access, setLocalAccess] = useState<Access>(session?.access ?? "read");
   const [busy, setBusy] = useState(false);
@@ -266,8 +264,8 @@ function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: 
       <h3 className="share-people-title">People</h3>
       <ul className="share-people">
         <li>
-          <span className="share-face owner">{(canvasHooks.ownerName ?? "Y").slice(0, 1).toUpperCase()}</span>
-          <span className="share-person">{canvasHooks.ownerName ?? "You"}</span>
+          <span className="share-face owner">{(ownerName ?? "Y").slice(0, 1).toUpperCase()}</span>
+          <span className="share-person">{ownerName ?? "You"}</span>
           <span className="share-person-role">You</span>
         </li>
         {people.map((p) => (
