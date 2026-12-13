@@ -27,13 +27,9 @@
 // appOS (the "clipboard" permission); the browser still asks the user on the
 // first such request.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
-import { bootManifestInfo, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
-import { pathOfUrl, readWbn } from "./wbn.ts";
+import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
-
-/** appos.actors: { Name: { main } }, the app's LiveWorkers (01-spec/08-live-workers.md). */
-type LiveWorkersInfo = Record<string, { main: string }>;
 
 /** The code a host runs for this app's LiveWorkers: their one module and its classes. */
 export interface BackendInfo {
@@ -55,24 +51,14 @@ export interface ServerInfo {
   routes: string[];
 }
 
-export interface ManifestInfo {
-  /** appos.did; non-strings are stringified so they never match a DID. */
-  did?: string;
+export interface ManifestInfo extends BootManifestInfo {
   /**
    * appos.companion: the pages (paths in the bundle) the app opens on its companion origin, for code it runs but doesn't
    * trust (workers/sandbox/src/config.ts). That origin's service worker opens no other page.
    */
   companion?: string[];
-  /** "version", if present (validated by verifyBundle, see release.ts). */
-  version?: string;
   /** "description": what the app is, in a line (its start page shows it), at most DESCRIPTION_MAX characters. */
   description?: string;
-  /** appos.build, if present and a positive integer. */
-  build?: number;
-  /** appos.minimumBuild: the lowest build that may replace this one in a copy that ran it (release.ts). */
-  minimumBuild?: number;
-  /** Why appos.build or appos.minimumBuild was refused, when present but malformed. */
-  buildError?: string;
   /** appos.channels: more update feeds by name (the default is appos.update). */
   channels?: Record<string, string>;
   /** appos.update: the update manifest URL, if it is a string. */
@@ -104,8 +90,6 @@ export interface ManifestInfo {
   connections?: ConnectionsInfo;
   /** appos.actors as the code to run (module and classes), when well formed. */
   backend?: BackendInfo;
-  /** appos.actors. */
-  actors?: LiveWorkersInfo;
   /** appos.server, when well formed. */
   server?: ServerInfo;
   /**
@@ -263,16 +247,16 @@ const cleanMain = (m: unknown) => {
 };
 
 /**
- * appos.actors: { Name: { main } }. v1 runs one bundled module per app, so
- * every LiveWorker names the same main. Returns the normalized LiveWorkers or an error.
+ * appos.actors: { Name: { main } }, the app's LiveWorkers. v1 runs one bundled module per app, so every LiveWorker
+ * names the same main. Returns it and the class names, in manifest order, or an error.
  */
-function parseLiveWorkers(v: unknown): { actors: LiveWorkersInfo; main: string } | { error: string } {
+function parseLiveWorkers(v: unknown): BackendInfo | { error: string } {
   if (!v || typeof v !== "object" || Array.isArray(v)) return { error: 'appos.actors must be { "Name": { "main": "worker.js" } }.' };
   const entries = Object.entries(v as Record<string, unknown>);
   if (entries.length === 0 || entries.length > MAX_BACKEND_CLASSES) {
     return { error: `appos.actors must list 1 to ${MAX_BACKEND_CLASSES} LiveWorker classes.` };
   }
-  const liveWorkers: LiveWorkersInfo = {};
+  const classes: string[] = [];
   let main: string | undefined;
   for (const [name, a] of entries) {
     if (!CLASS_NAME.test(name)) return { error: `appos.actors: "${name}" is not a class name, like Board.` };
@@ -280,9 +264,9 @@ function parseLiveWorkers(v: unknown): { actors: LiveWorkersInfo; main: string }
     if (!m) return { error: `appos.actors.${name}.main must be a .js path inside the bundle, like worker.js.` };
     if (main !== undefined && m !== main) return { error: "appos.actors: every LiveWorker class must name the same main module for now." };
     main = m;
-    liveWorkers[name] = { main: m };
+    classes.push(name);
   }
-  return { actors: liveWorkers, main: main! };
+  return { main: main!, classes };
 }
 
 const MAX_SERVER_ROUTES = 256;
@@ -318,7 +302,7 @@ function parseOpenWeb(v: unknown): OpenWebInfo | { error: string } {
   return { maxBody: Math.min(max as number, OPEN_WEB_MAX_BODY) };
 }
 
-type BackendFields = "backend" | "backendError" | "network" | "actors" | "server" | "openWeb" | "mcp" | "storage";
+type BackendFields = "backend" | "backendError" | "network" | "server" | "openWeb" | "mcp" | "storage";
 
 /** Validates appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp and appos.storage; never throws. */
 function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
@@ -349,10 +333,7 @@ function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, Backen
     out.backendError = r.error;
     return out;
   }
-  if (!out.backendError) {
-    out.backend = { main: r.main, classes: Object.keys(r.actors) };
-    out.actors = r.actors;
-  }
+  if (!out.backendError) out.backend = r;
   // Only LiveWorkers are opened to the web, one file at a time.
   if ("openWeb" in appos && !out.backendError) {
     const open = parseOpenWeb(appos.openWeb);
@@ -435,12 +416,6 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
 /** Reads the app's manifest from a .wbn (findManifest). */
 export function readManifest(wbn: Uint8Array): ManifestInfo {
   return manifestInfo(findWbnManifest(wbn));
-}
-
-/** One file of a .wbn by path ("/backend.js"), or undefined if it has none. */
-export function readBundleFile(wbn: Uint8Array, path: string): Uint8Array | undefined {
-  const res = readWbn(wbn).byPath.get(pathOfUrl(path));
-  return res?.status === 200 ? res.body : undefined;
 }
 
 /** The manifest's appos.did, read from a .wbn. */

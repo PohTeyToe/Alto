@@ -79,7 +79,7 @@ export function newHosts(): string[] {
 /** The app's declared LiveWorker classes, in manifest order. */
 export function classesOf(app: InstalledApp): string[] {
   try {
-    return Object.keys(appManifest(app).actors ?? {});
+    return appManifest(app).backend?.classes ?? [];
   } catch {
     return [];
   }

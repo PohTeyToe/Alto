@@ -329,7 +329,7 @@ export async function homeFile(deps: HomeDeps): Promise<string> {
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
 function firstClass(app: InstalledApp): string | undefined {
   try {
-    return Object.keys(appManifest(app).actors ?? {})[0];
+    return appManifest(app).backend?.classes[0];
   } catch {
     return undefined;
   }
