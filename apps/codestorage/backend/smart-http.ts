@@ -351,8 +351,9 @@ async function peeled(s: Server, oid: string): Promise<string> {
 }
 
 async function fetchPack(s: Server, args: string[]): Promise<Response> {
-  const wants = args.filter((a) => a.startsWith("want ")).map((a) => a.slice(5));
-  const haves = args.filter((a) => a.startsWith("have ")).map((a) => a.slice(5));
+  // Each once: a fetch naming one commit 99,000 times would look it up, and walk from it, as often.
+  const wants = [...new Set(args.filter((a) => a.startsWith("want ")).map((a) => a.slice(5)))];
+  const haves = [...new Set(args.filter((a) => a.startsWith("have ")).map((a) => a.slice(5)))];
   const done = args.includes("done");
   const answer = (parts: Uint8Array[]) => result("upload-pack", parts);
   const refused = (e: unknown) => {
@@ -446,6 +447,9 @@ function writeRef(fs: SqlFs, ref: string, oid: string | null) {
   else fs.deleteSync(`${GITDIR}/${ref}`);
 }
 
+/** The branches and tags a repository may hold (assistant-ui's mirror has some 11,700): each is a file in memory (sqlfs.ts). */
+export const REFS_MAX = PUSH_REFS_MAX;
+
 /** POST git-receive-pack: the commands, the pack (stored as it came), and the report. */
 export async function receivePack(s: Server, body: PushBody): Promise<Response> {
   let parsed: ReturnType<typeof pushCommands>;
@@ -477,6 +481,11 @@ export async function receivePack(s: Server, body: PushBody): Promise<Response> 
     } else if (c.ref === defaultRef && commands.every((o) => o.ref !== c.ref || o.new === ZERO_OID)) {
       results.set(c.ref, "deleting the default branch is not allowed; make another branch the default first");
     }
+  }
+  // New refs past REFS_MAX are refused; moving or deleting one always goes.
+  const making = commands.filter((c) => !results.has(c.ref) && c.old === ZERO_OID && c.new !== ZERO_OID);
+  if (making.length && (await s.repo.refs()).length + making.length > REFS_MAX) {
+    for (const c of making) results.set(c.ref, `this repository holds ${REFS_MAX} branches and tags at most`);
   }
   const atomic = caps.includes("atomic");
   try {

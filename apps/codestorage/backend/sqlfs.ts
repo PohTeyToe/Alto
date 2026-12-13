@@ -183,6 +183,11 @@ export class SqlFs {
   }
 
   /** A file's size, or undefined when there's none. */
+  /** How many files there are: each is held in memory (Index), so a repository's count is bounded (index.ts FILES_MAX). */
+  countSync(): number {
+    return this.index.files.size;
+  }
+
   sizeSync(p: string): number | undefined {
     return this.index.files.get(clean(p));
   }

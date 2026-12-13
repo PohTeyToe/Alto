@@ -35,7 +35,7 @@ import { BUSY, HEAVY, heavy, inTurn, negotiations, NoTurn, pushes, sending, type
 import { objectsToSend, packOf } from "./fetch";
 import { Reach, StillWalking } from "./reach";
 import { Budget, PackObjects, READ_BUDGET, ReadTooMuch, TooBigToRead, withBudget } from "./objects";
-import { advertise, asksForPack, concat, hasCommands, PushBody, receivePack, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
+import { advertise, asksForPack, concat, hasCommands, PushBody, receivePack, REFS_MAX, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
 import { SqlFs } from "./sqlfs";
 import { PackIntake, UNFINISHED_MS } from "./intake";
 import { parseBundleHead } from "../src/bundle";
@@ -58,6 +58,11 @@ interface Env {
 }
 
 const TOKEN_PREFIX = "csg_";
+/**
+ * The files a repository may hold, loose objects mostly: every one is in memory while it's open (sqlfs.ts Index), and
+ * 600,000 tiny blobs left it unopenable in a 128 MB isolate. A push's objects come as one pack, a file.
+ */
+const FILES_MAX = 100_000;
 const CANT_PUSH = "You can fetch from this repository, not push to it.";
 const MB = 1024 * 1024;
 const UPLOAD_PART = MB;
@@ -493,10 +498,14 @@ export class Repo extends DurableObject<Env> {
     // Everything below changes the repository.
     const denied = needWrite();
     if (denied) return denied;
-    if (method === "POST" && path === "/blobs") return json({ oid: await repo.writeBlob(await readBody(request, CALL_MAX)) });
+    const full = (n: number) => (this.#fs.countSync() + n > FILES_MAX ? error(507, "full", `This repository holds ${FILES_MAX.toLocaleString("en-US")} files at most. Push the rest with git, as one pack.`) : undefined);
+    if (method === "POST" && path === "/blobs") return full(1) ?? json({ oid: await repo.writeBlob(await readBody(request, CALL_MAX)) });
     if (method === "POST" && path === "/blobs/batch") {
+      const files = unframeFiles(await readBody(request, CALL_MAX));
+      const over = full(files.length);
+      if (over) return over;
       const oids: string[] = [];
-      for (const file of unframeFiles(await readBody(request, CALL_MAX))) oids.push(await repo.writeBlob(file));
+      for (const file of files) oids.push(await repo.writeBlob(file));
       return json({ oids });
     }
     if (method === "POST" && parts[0] === "upload" && parts.length === 3) return this.#upload(request, repo, parts[1], parts[2], caller.user);
@@ -519,6 +528,7 @@ export class Repo extends DurableObject<Env> {
       if (typeof name !== "string" || typeof from !== "string" || !OID.test(from)) return error(400, "bad-request", "Send { name, from }.");
       // From a commit a ref reaches: a deleted branch isn't made again by its id.
       if (!(await this.#reach.reached(repo, from, turn))) return error(404, "not-found", "No such commit on any branch or tag.");
+      if ((await repo.refs()).length >= REFS_MAX) return error(507, "full", `This repository holds ${REFS_MAX} branches and tags at most. Delete one first.`);
       await repo.createBranch(name, from);
       return json({ ok: true }, 201);
     }
