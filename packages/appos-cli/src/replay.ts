@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/replay.ts at f856775aee0aeeee891f686faa1ef9e619878834: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/replay.ts at f85ca26badfa5406a4c0d611ad46c78113f1e6a6: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Restarts and catch-up (appOS docs/appos-cli.md, "Restarts and catch-up"; the appOS CLI only, edition.ts). A restart is a session's stream starting again
  * after it stopped (a resumed session, the CLI or Claude Code crashing, the machine sleeping), and every restart

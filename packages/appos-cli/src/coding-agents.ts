@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at f856775aee0aeeee891f686faa1ef9e619878834: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at f85ca26badfa5406a4c0d611ad46c78113f1e6a6: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts), Codex (as
  * `board codex` runs it, codex-wake.ts) or Antigravity's CLI (as `board antigravity` runs it, antigravity-wake.ts). In

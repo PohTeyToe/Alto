@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at f856775aee0aeeee891f686faa1ef9e619878834: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at f85ca26badfa5406a4c0d611ad46c78113f1e6a6: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -162,17 +162,18 @@ export class BoardClient {
    * One request. A write (anything but GET) carries one `Idempotency-Key` for all its tries and is sent until the board
    * answers it (#untilAnswered); a read is sent once.
    */
-  protected async request<T>(method: string, path: string, body?: unknown, retried = false, key: string | undefined = method === "GET" ? undefined : crypto.randomUUID()): Promise<T> {
+  protected async request<T>(method: string, path: string, body?: unknown, retried = false, key: string | undefined = method === "GET" ? undefined : crypto.randomUUID(), signal?: AbortSignal): Promise<T> {
     const send = async () =>
       this.fetcher(this.url(path), {
         method,
+        ...(signal && { signal }),
         headers: await this.headers({ ...(body !== undefined && { "content-type": "application/json" }), ...(key && { "idempotency-key": key }) }),
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     const response = key ? await this.#untilAnswered(send) : await send();
     if (response.status === 401 && !retried && this.entry.dev === undefined) {
       forgetToken(this.entry);
-      return this.request(method, path, body, true, key);
+      return this.request(method, path, body, true, key, signal);
     }
     // Which CLI the board was built beside: a newer one is said once a day (update.ts).
     hearLatest(response.headers);
@@ -335,7 +336,8 @@ export class BoardClient {
     }
   }
 
-  document = () => this.request<DocumentResponse>("GET", "document");
+  /** `signal` ends the read (its fetch; a token renewal it waits on is not cut). */
+  document = (signal?: AbortSignal) => this.request<DocumentResponse>("GET", "document", undefined, false, undefined, signal);
   /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox); a board from before it: 404 (Refused). */
   agentInbox = () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox");
   /** An item that needs nothing, with why; or the items this agent stopped with (the Stop hook let go). */
