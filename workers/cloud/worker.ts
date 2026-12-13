@@ -2857,12 +2857,14 @@ export class AppRunner extends DurableObject<Env> {
     if (changed) {
       // Out: the agents they let in go with them.
       if (role === null) this.#agents().revokeUser(user);
-      // Out: the adders of the file's connections keep only a count of their calls, under former members.
-      if (role === null && was) await this.#forgetUses(user);
       // Out or a new role: their open connections end now, since each was let in under the old one. The page's next
       // request, a stream's redial too, finds the new role (x-appos-role), and the shell tells the page (appos.onAccess).
       if (was) await this.#closeConnections(user);
       this.#queueAccess({ type, user, ...(role ? { role } : {}), ...(was ? { was } : {}), rev, at: Date.now() });
+      // Out, whether they left or were removed: each adder of the file's connections now keeps only a count of their
+      // calls, under former members. Bookkeeping in other accounts, so nothing here waits on it; one it misses,
+      // GET /connections hides all the same (membersOnly).
+      if (role === null && was) this.ctx.waitUntil(this.#forgetUses(user));
     }
     await this.#store(meta.app).setGrant(meta.className, meta.name, user, role);
     // No longer an editor: the connections they added for the file come off it now (#connectionsNow checks again
