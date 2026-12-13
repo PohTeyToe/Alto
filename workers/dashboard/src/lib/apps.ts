@@ -626,14 +626,15 @@ export async function updateApp(
 
 /**
  * Removes the app's record. A key this device signed it with goes too (an unsigned install's), unless a dev app
- * still holds it as its release key: that dev app's next promotion is the same app.
+ * still holds it as its release key: that dev app's next promotion is the same app. Everything that can fail (reading
+ * the dev apps, deleting the key) comes before the record goes, so a failure leaves the app there to remove again.
  */
 export async function removeApp(id: string): Promise<void> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
-  await req((await store("readwrite")).delete(id));
   const key = app?.signedHere;
   // Loaded here only: dev-apps.ts brings the packer, which the home screen's startup has no use for.
   if (key && !(await (await import("./dev-apps")).listDevApps()).some((d) => d.releaseKey === key)) await deleteKey(key);
+  await req((await store("readwrite")).delete(id));
   notifyAppsChanged();
 }
 
