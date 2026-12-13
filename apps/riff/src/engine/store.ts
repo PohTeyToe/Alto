@@ -95,7 +95,7 @@ export class Recording {
     restored: SessionState | undefined,
     readonly readOnly = false,
   ) {
-    const raw = restoreSessionState(restored);
+    const raw = restoreSessionState(restored, readOnly);
     this.snapshot = plain(raw);
     this.state = watch(raw, () => this.changed());
     this.session = new Session(this.state, {
@@ -111,7 +111,7 @@ export class Recording {
 
   /** A read-only tab: shows the state the running tab saved. */
   follow(state: SessionState) {
-    this.snapshot = restoreSessionState(state);
+    this.snapshot = restoreSessionState(state, true);
     this.listeners.forEach((fn) => fn());
   }
 

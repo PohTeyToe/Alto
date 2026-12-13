@@ -50,8 +50,11 @@ const initialSessionState = (): SessionState => ({
   failing: null,
 });
 
-/** Picks up a stored snapshot, or starts empty when there is none. */
-export function restoreSessionState(restored: unknown): SessionState {
+/**
+ * Picks up a stored snapshot, or starts empty when there is none. `live`: another tab is running the recording, so a
+ * run it shows as running still is.
+ */
+export function restoreSessionState(restored: unknown, live = false): SessionState {
   const initial = initialSessionState();
   if (typeof restored !== "object" || restored === null || Array.isArray(restored)) return initial;
   const stored = restored as Partial<SessionState>;
@@ -70,6 +73,7 @@ export function restoreSessionState(restored: unknown): SessionState {
     state.subjectsText = serialize(file);
   }
   // A run cut off by the page closing will never finish; mark it failed instead of leaving it spinning.
+  if (live) return state;
   state.runs = state.runs.map((run) =>
     run.status === "running" ? { ...run, status: "error", endedAt: run.endedAt ?? Date.now(), error: "Interrupted when Riff closed." } : run,
   );
