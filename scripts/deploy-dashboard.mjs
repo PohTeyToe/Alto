@@ -10,10 +10,11 @@
 //                                                       ~0.5 s where wrangler's takes ~2 s; else wrangler's
 // The deploy (scripts/deploy.mjs) builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
 // both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
-// goes out with a plain deploy.
+// goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
+// packs one), so the install line and installed CLIs keep finding it.
 // Each version's message is APPOS_DEPLOY_SHA when set, and its tag APPOS_DEPLOY_TIME.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 
@@ -22,6 +23,8 @@ if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !di
   console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>] | promote <dir>]");
   process.exit(2);
 }
+/** The live site, whose CLI release a plain deploy keeps. */
+const LIVE = "https://appos.assistant-ui.workers.dev";
 const versionFile = dirArg && join(resolve(dirArg), "appos.json");
 const sha = process.env.APPOS_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
@@ -41,7 +44,16 @@ if (mode === "promote") {
   else wrangler(["versions", "deploy", `${uploadedVersion(versionFile)}@100`, "-y", ...message]);
 } else {
   if (cliDir) for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
-  else run("pnpm", ["dashboard:build"]);
+  else {
+    run("pnpm", ["dashboard:build"]);
+    if (mode === "deploy") {
+      for (const f of ["appos-cli.json", "appos-cli.tgz"]) {
+        const res = await fetch(`${LIVE}/${f}`, { redirect: "error" });
+        if (!res.ok) throw new Error(`deploy-dashboard: ${LIVE}/${f} answered ${res.status}; the deploy would leave the site without the CLI.`);
+        writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
+      }
+    }
+  }
   if (mode === "deploy") wrangler(["deploy", ...message, ...tag]);
   else {
     mkdirSync(resolve(dirArg), { recursive: true });
