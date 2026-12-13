@@ -263,8 +263,6 @@ export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] 
 
 interface PublisherKeys {
   keys: string[];
-  /** Where the keys came from, e.g. the did.json URL. */
-  sources: string[];
   /** False when the publisher could not be asked (offline, down). */
   reached: boolean;
 }
@@ -275,16 +273,15 @@ interface PublisherKeys {
  * (did-fetch.ts browserDidFetch), so no server of appOS's learns which app runs; the cloud passes its own.
  */
 export async function allowedKeys(identity: AppIdentity, fetcher: (url: string) => Promise<Response> = browserDidFetch): Promise<PublisherKeys> {
-  if (identity.method === "key") return { keys: [formatKey(identity.key)], sources: [], reached: true };
+  if (identity.method === "key") return { keys: [formatKey(identity.key)], reached: true };
   try {
     const res = await fetcher(`/__appos/did?id=${encodeURIComponent(identity.id)}`);
     // 5xx: the publisher could not be asked. 4xx (no document) is an answer.
-    if (res.status >= 500) return { keys: [], sources: [], reached: false };
-    if (!res.ok) return { keys: [], sources: [], reached: true };
-    const keys = keysFromDidDocument(await res.json(), identity.id);
-    return { keys, sources: keys.length ? [identity.url] : [], reached: true };
+    if (res.status >= 500) return { keys: [], reached: false };
+    if (!res.ok) return { keys: [], reached: true };
+    return { keys: keysFromDidDocument(await res.json(), identity.id), reached: true };
   } catch {
-    return { keys: [], sources: [], reached: false };
+    return { keys: [], reached: false };
   }
 }
 
@@ -302,12 +299,7 @@ export interface VerifiedIdentity {
   pinnedKeys: string[];
   /** The current key list differs from the pinned one. */
   keysChanged: boolean;
-  sources: string[];
   verifiedAt: number;
-  /** Verified from the cached key list because the publisher was unreachable. */
-  offline?: boolean;
-  /** did:plc: the handle the document claims, unverified. */
-  handle?: string;
 }
 
 /** How long a read of an app's DID holds before it is read again: an open's (sandbox-frame.ts), the sandbox's service worker's. */
@@ -342,7 +334,11 @@ export function publisherUnreachable(id: string): string {
  */
 export interface Trust {
   identity?: VerifiedIdentity;
-  /** The build that last ran in the copy. It gates nothing now; boot pages still answer with it for pages that keep it, and it goes in a later release. */
+  /**
+   * The build that last ran in the copy. It gates nothing now; boot pages still answer with it for pages that keep it
+   * (appos-host's copies.ts sends it back as appos:stage's `current`). Dec 12 2026: remove it, nextTrust's copy and
+   * asTrust's branch on or after Dec 19, a week after the release that stopped gating on it, once installed pages moved.
+   */
   highest?: Release;
 }
 
@@ -354,7 +350,7 @@ export function asTrust(raw: unknown): Trust | undefined {
   const { identity: i, highest } = raw as { identity?: Partial<VerifiedIdentity> | null; highest?: unknown };
   const did = typeof i?.id === "string" ? parseDid(i.id) : undefined;
   const identity: VerifiedIdentity | undefined =
-    i && did && did.method === i.method && strings(i.signers) && strings(i.keys) && strings(i.pinnedKeys) && strings(i.sources) && typeof i.verifiedAt === "number"
+    i && did && did.method === i.method && strings(i.signers) && strings(i.keys) && strings(i.pinnedKeys) && typeof i.verifiedAt === "number"
       ? {
           id: did.id,
           method: did.method,
@@ -362,10 +358,7 @@ export function asTrust(raw: unknown): Trust | undefined {
           keys: i.keys,
           pinnedKeys: i.pinnedKeys,
           keysChanged: i.keysChanged === true,
-          sources: i.sources,
           verifiedAt: i.verifiedAt >= 0 && i.verifiedAt <= Date.now() ? i.verifiedAt : 0,
-          ...(i.offline === true ? { offline: true } : {}),
-          ...(typeof i.handle === "string" ? { handle: i.handle } : {}),
         }
       : undefined;
   return {
@@ -397,7 +390,8 @@ function sameSet(a: string[], b: string[]) {
 
 /**
  * Decides whether `signers` may run as the DID `id`. The caller has checked that `id` runs on its origin.
- * `previous` is what the origin stored last time, for pinning and offline use.
+ * `previous` is what the origin stored last time, for pinning. A publisher that can't be reached throws
+ * PublisherUnavailableError: only an already verified copy reopens without it (canOpenCached).
  */
 export async function checkIdentity(
   id: string,
@@ -420,15 +414,9 @@ export async function checkIdentity(
   const prev = previous?.id === id ? previous : undefined;
 
   const found = await allowedKeys(did, fetcher);
-  let { keys, sources } = found;
-  let offline = false;
-  if (!found.reached) {
-    // A signer the cached list lacks (a key rotated in since) can't be judged without the publisher: that's an outage,
-    // not a removed key.
-    if (!prev || !signers.some((s) => prev.keys.includes(s))) throw new PublisherUnavailableError(id);
-    ({ keys, sources } = prev);
-    offline = true;
-  }
+  // An outage, not a removed key: nothing is decided without the publisher.
+  if (!found.reached) throw new PublisherUnavailableError(id);
+  const { keys } = found;
   if (!signers.some((s) => keys.includes(s))) {
     throw new IdentityError(
       did.method === "key"
@@ -464,9 +452,7 @@ export async function checkIdentity(
     keys,
     pinnedKeys,
     keysChanged,
-    sources,
-    verifiedAt: offline && prev ? prev.verifiedAt : now,
-    ...(offline ? { offline } : {}),
+    verifiedAt: now,
   };
 }
 

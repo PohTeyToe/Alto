@@ -290,7 +290,6 @@ async function recheck(db: IDBDatabase, stored: RangeMeta, head: RangeHead, prev
   try {
     await labelFor(id);
     const next = await checkIdentity(id, signers, { previous });
-    if (next.offline) throw new VerifyError(PUBLISHER_REQUIRED, "publisher-unavailable");
     await writeIdentity(db, stored, next);
     return next;
   } catch (error) {
@@ -366,7 +365,9 @@ function keptBuild(head: RangeHead, ran: RanBuilds | undefined, pin?: string) {
 }
 
 /** The Trust to answer with: the identity checked now, and (for pages that still keep it) the build that runs. */
-const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ identity, highest: release });
+// `sources: []` is for appos-host 0.0.41 and earlier, whose asTrust refuses an identity without it (0.0.42 reads none):
+// it goes with `highest`, after Dec 19 2026.
+const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ identity: Object.assign({ sources: [] as string[] }, identity), highest: release });
 
 /** The app id this origin's label matched with the key, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
@@ -459,7 +460,7 @@ async function loadRange(
     // records don't open (its keys changed, an older release) is read and checked whole below, which says why, and
     // which a takeover can answer.
     const reopened = () => reopen().catch((error) => {
-      if (error instanceof IdentityError || (error instanceof VerifyError && error.code === "publisher-unavailable")) throw error;
+      if (error instanceof IdentityError || error instanceof PublisherUnavailableError) throw error;
       return undefined;
     });
     if (pin && kept?.bundleHash === pin) {

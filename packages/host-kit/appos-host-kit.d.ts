@@ -19,10 +19,7 @@ export interface VerifiedIdentity {
   keys: string[];
   pinnedKeys: string[];
   keysChanged: boolean;
-  sources: string[];
   verifiedAt: number;
-  offline?: boolean;
-  handle?: string;
 }
 export interface OpenWebInfo {
   maxBody: number;

@@ -155,8 +155,6 @@ export interface VerifiedSummary {
   id: string;
   method: "key" | "web" | "plc";
   keysChanged: boolean;
-  sources: string[];
-  offline: boolean;
   verifiedAt: number;
   signers: string[];
 }

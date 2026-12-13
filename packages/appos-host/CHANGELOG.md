@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## Unreleased
+
+- `VerifiedIdentity` drops `offline`, `handle` and `sources`, which nothing read: a publisher that can't be reached is
+  always a `publisher-unavailable` error (before, with a kept identity, an answer marked offline that every caller
+  turned away), `handle` was never set, and `sources` was never read. An identity without `sources` is accepted.
+
 ## 0.0.42
 
 - The embed sends the sandbox the build it means to run (`bundleHash` with `appos:open`): the sandbox opens its stored

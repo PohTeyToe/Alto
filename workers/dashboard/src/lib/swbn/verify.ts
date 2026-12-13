@@ -14,7 +14,7 @@
 // Shared by the sandbox (boot page, service worker) and the cloud worker
 // (cloud/), which runs these same checks before it stores or runs an app's
 // backend. WebCrypto only, no IndexedDB.
-import { checkIdentity, publisherUnreachable, type VerifiedIdentity } from "./identity.ts";
+import { checkIdentity, type VerifiedIdentity } from "./identity.ts";
 import { innerBundle, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
@@ -122,8 +122,6 @@ async function checkRelease<M extends BootManifestInfo>(
   }
   // Every update resolves the DID again, so removed keys stop working.
   const identity = await checkIdentity(signed.webBundleId, signers, { previous, takeover, fetcher });
-  // A pinned key might have been revoked. Only the exact stored copy (verifyStoredHead) can reopen offline.
-  if (identity.offline) throw new VerifyError(publisherUnreachable(signed.webBundleId), "publisher-unavailable");
   return {
     identity,
     release,
@@ -179,6 +177,6 @@ export async function verifyStoredHead(
 
 /** What the parent is told about a verified app. */
 export function identitySummary(identity: VerifiedIdentity) {
-  const { id, method, keysChanged, sources, offline, verifiedAt, signers } = identity;
-  return { id, method, keysChanged, sources, offline: offline ?? false, verifiedAt, signers };
+  const { id, method, keysChanged, verifiedAt, signers } = identity;
+  return { id, method, keysChanged, verifiedAt, signers };
 }

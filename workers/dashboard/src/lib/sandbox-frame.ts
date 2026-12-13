@@ -440,7 +440,7 @@ export async function checkKeys(trust: Trust | undefined): Promise<KeysCheck> {
   if (age >= 0 && age < KEYS_RECHECK_MS) return { revoked: false };
   try {
     const next = await checkIdentity(identity.id, identity.signers, { previous: identity });
-    return { revoked: false, ...(next.offline ? {} : { identity: next }) };
+    return { revoked: false, identity: next };
   } catch (error) {
     return error instanceof IdentityError ? { revoked: true, message: error.message } : { revoked: false };
   }
@@ -497,7 +497,7 @@ export async function confirmTrust(did: string, kept: Trust | undefined, answere
   if (known && !takeover && sameKeys(known, said)) return { ...highest, identity: known };
   try {
     const own = await checkIdentity(did, said.signers, { previous: known, takeover });
-    return own.offline ? kept : { ...highest, identity: own };
+    return { ...highest, identity: own };
   } catch {
     return kept;
   }

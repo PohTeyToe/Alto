@@ -320,7 +320,7 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
     if (!(await labelFor(identity.id, await readOriginMeta(database)))) return;
     try {
       const next = await checkIdentity(identity.id, identity.signers, { previous: identity });
-      if (!next.offline) await writeIdentity(database, checked, next);
+      await writeIdentity(database, checked, next);
     } catch (error) {
       if (error instanceof IdentityError && await clearBundle(database, checked)) {
         ranged = null;

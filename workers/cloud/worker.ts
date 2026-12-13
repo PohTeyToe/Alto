@@ -34,6 +34,7 @@ import {
   labelForId,
   labelForUrl,
   parseDid,
+  PublisherUnavailableError,
   updateFeedsFromDidDocument,
 } from "../dashboard/src/lib/swbn/identity";
 import { isStorePath } from "../dashboard/store";
@@ -2505,8 +2506,8 @@ export class AppRunner extends DurableObject<Env> {
         previous: running.identity,
         fetcher: didFetcher(this.env, this.ctx.exports),
       });
-      if (identity.offline) throw new IdentityOffline(`The DID document of ${record.did} could not be read.`);
     } catch (e) {
+      if (e instanceof PublisherUnavailableError) throw new IdentityOffline(e.message);
       if (e instanceof KeysChangedError || e instanceof IdentityError) {
         log("upgrade-refused", { app: record.did, version: record.version, message: e.message });
         return false;
