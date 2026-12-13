@@ -2,7 +2,7 @@
 // facts), built as React elements, never HTML strings, so nothing in a blueprint runs.
 import type { ReactNode } from "react";
 
-const INLINE = /(```[^\n]+?```|``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|(\b_[^_\s][^_\n]*_\b)|(\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))|(https?:\/\/[^\s)<>]+[^\s)<>.,;:!?'"])/g;
+const INLINE = /(```[^\n]+?```|``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|(\b_[^_\s][^_\n]*_\b)|(\[[^\]\n]+\]\(https?:\/\/(?:[^()\s]|\([^()\s]*\))+\))|(https?:\/\/[^\s)<>]+[^\s)<>.,;:!?'"])/g;
 
 /**
  * A line's inline Markdown: code, bold, italic, links (https only, opened outside). Drawn with appos-ui's inline-code
@@ -31,9 +31,14 @@ export function inline(text: string): ReactNode[] {
   return out;
 }
 
-const FENCE = /^\s*(```|~~~)/;
+const FENCE = /^\s*(`{3,}|~{3,})/;
 /** A line that opens a code block: a fence whose words after it have no backtick (```npm run build``` is inline code). */
 const opens = (line: string) => FENCE.test(line) && !/`/.test(/^\s*`*(.*)$/.exec(line)![1]!);
+/** Whether `line` closes the block its opening fence `mark` began: the same character, at least as many, nothing after. */
+const closes = (mark: string, line: string) => {
+  const m = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+  return !!m && m[1]![0] === mark[0] && m[1]!.length >= mark.length;
+};
 const ITEM = /^(\s*)([-*+]|\d{1,3}[.)])\s+/;
 const HEADING = /^#{1,6}\s/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
@@ -70,7 +75,7 @@ function blocks(text: string): Block[] {
       flush();
       const mark = FENCE.exec(line)![1]!;
       const at = i;
-      while (++i < lines.length) if (lines[i]!.trim().startsWith(mark)) break;
+      while (++i < lines.length) if (closes(mark, lines[i]!)) break;
       whole(at, Math.min(i, lines.length - 1));
       continue;
     }
@@ -139,7 +144,8 @@ function blockElement({ text: block, first, last }: Block, k: number): { list?: 
   const kind = blockKind(block);
   if (kind === "code") {
     const lines = block.split("\n");
-    const code = lines.slice(1, lines[lines.length - 1]!.trim().match(/^(```|~~~)/) ? -1 : undefined).join("\n");
+    const closed = lines.length > 1 && closes(FENCE.exec(lines[0]!)![1]!, lines[lines.length - 1]!);
+    const code = lines.slice(1, closed ? -1 : undefined).join("\n");
     return { node: <pre key={k} {...at}><code>{code}</code></pre> };
   }
   if (kind === "rule") return { node: <hr key={k} {...at} /> };
