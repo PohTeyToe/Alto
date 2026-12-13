@@ -14,7 +14,19 @@ export default defineConfig({
     "import.meta.env.APPOS_BUNDLES_ORIGIN": JSON.stringify(BUNDLES_ORIGIN),
     "import.meta.env.APPOS_STARTUP": JSON.stringify(STARTUP),
   },
-  plugins: [react(), reactRuntime(), apposRelay(), apposPwa(), apposAppIcons(), reactTemplate()],
+  plugins: [
+    react(),
+    reactRuntime(),
+    apposRelay(),
+    apposPwa(),
+    apposAppIcons(),
+    reactTemplate(),
+    // The deployed commit, for error reports (src/lib/error-filing.ts): in index.html, so no hashed chunk changes with it.
+    {
+      name: "appos-build",
+      transformIndexHtml: () => [{ tag: "meta", attrs: { name: "appos-build", content: (process.env.APPOS_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
+    },
+  ],
   server: {
     host: "0.0.0.0",
     port: 10031,

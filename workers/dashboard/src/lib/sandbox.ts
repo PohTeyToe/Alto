@@ -14,7 +14,7 @@ import {
   signIn,
 } from "./cloud";
 import { parseLiveWorkerId, type Role } from "./live-workers/model";
-import { fileAppErrorReport } from "./error-filing";
+import { fileAppErrorReport, reportOpenRefusal } from "./error-filing";
 import { getLiveFile, liveFilesOf, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
@@ -502,9 +502,14 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
   { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early, paints = false, hold }: LaunchOptions = {},
 ): () => void {
+  // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
+  const onError = (message: string, code?: string) => {
+    reportOpenRefusal(app, code, message, liveFile?.actor);
+    shown(message, code);
+  };
   // Set once the app is placed (src/lib/origins.ts): an app still on an old label is put on its origin first, where it
   // starts fresh. Until then no message is the app's.
   let origin = "";

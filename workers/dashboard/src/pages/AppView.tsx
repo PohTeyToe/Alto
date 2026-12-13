@@ -1,3 +1,4 @@
+import { reportOpenRefusal } from "../lib/error-filing";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
@@ -405,7 +406,12 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
         opened = true;
         if (changed) reread();
       })
-      .catch((e: Error) => !cancelled && setError(e.message));
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setError(e.message);
+        // Read or update failed before the frame launched: a refusal too (launch files its own).
+        if (appId) void getApp(appId).then((a) => a && reportOpenRefusal(a, (e as { code?: string }).code, e.message, id));
+      });
     // A push or promote can replace the bundle while the app is open: reload.
     const offApps = onAppsChanged(() => {
       if (opened) reread();

@@ -48,6 +48,25 @@ export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "key" | 
   fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, app: app.remote ? urlAppReportId(app.bundleId, app.key) : app.bundleId }, report);
 }
 
+/** The deployed shell's commit, from index.html (vite.config.ts), or "dev". */
+const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="appos-build"]')?.content || "dev";
+
+/**
+ * An app this shell refused to open, filed under the app as code "open-refused/<reason>" (the boot page's or the
+ * shell's code, "unknown" without one), so one broken release is one case with a count. The message names the shell's
+ * build and what the person saw, in parentheses, which error grouping leaves out; nothing from the bundle's files.
+ * Only refusals: a prompt the person declined never gets here. Offline, nothing is filed (the network, not the app).
+ */
+export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "name">, code: string | undefined, shown: string, actor?: string): void {
+  if (!navigator.onLine) return;
+  const reason = (code || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40);
+  fileAppErrorReport(app, actor, {
+    code: `open-refused/${reason}`,
+    message: `${app.name} can't open: ${reason} (shell ${shellBuild()}; ${shown})`,
+    route: location.pathname,
+  });
+}
+
 /**
  * The shell's own uncaught errors and rejections, filed as app "appos-shell"; and every report still held, sent when
  * the page hides (another tab, the app in the background) or goes away, so closing it within the wait loses none.
