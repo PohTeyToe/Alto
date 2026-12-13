@@ -99,11 +99,6 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
         LANG: "C.UTF-8",
         WRANGLER_SEND_METRICS: "false",
         CI: "1",
-        // No git run from here runs a hook, whatever a build left in a checkout: given as -c is, this outranks the
-        // repository's own .git/config (which a build can write), not only the system config.
-        GIT_CONFIG_COUNT: "1",
-        GIT_CONFIG_KEY_0: "core.hooksPath",
-        GIT_CONFIG_VALUE_0: "/dev/null",
         ...(asRoot
           ? { HOME: "/root" }
           : // pnpm's metadata cache beside its store.
@@ -330,6 +325,7 @@ async function deploy(reasons) {
       }
       record.confirmedBy = c.by;
       record.confirmedAt = new Date(c.at).toISOString();
+      current.phase = "checkout";
     } else await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`], { out });
     await must("git checkout", "git", ["checkout", "-qf", "--detach", sha], { out });
     // Everything the last run built or left goes; the installed node_modules (and the caches in them) stay.
