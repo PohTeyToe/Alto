@@ -1,7 +1,7 @@
 // What the Next adapter (adapter.ts) reads of next.config, to warn about: the
 // transforms the server bundle doesn't apply, and the values Next writes into
 // compiled code. Internal to @assistant-ui/appos: no entry of package.json's exports
-// re-exports this module, so its names aren't public API; tests import it here.
+// re-exports this module, so its names aren't public API.
 
 /** The parts of next.config the adapter reads. */
 export interface NextConfig {

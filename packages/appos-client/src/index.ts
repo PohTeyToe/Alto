@@ -130,7 +130,7 @@ interface Hello {
   build?: number;
   /** SHA-512 of the app's inner .wbn, hex: the build this frame runs. */
   hash: string;
-  /** The live file this frame runs (the wire name is still `grain`). Missing in appOS before live files. */
+  /** The live file this frame runs (the wire name is still `grain`). Missing when this frame was opened without a file. */
   grain?: LiveFile;
   /** Local live files of this app deleted since it last ran. */
   removed?: string[];
@@ -414,9 +414,19 @@ let current:
   | { version: string; build?: number; previousVersion?: string; upgrade?: { from: string; to: string } }
   | undefined;
 const upgradeListeners: ((from: string, to: string) => void | Promise<void>)[] = [];
+// One read per frame: two calls at once (onUpgrade calls ready() too) would read the label the first just wrote and
+// lose previousVersion. A failed read is tried again on the next call.
+let readying: Promise<NonNullable<typeof current>> | undefined;
 
-async function ready() {
-  if (current) return current;
+function ready() {
+  readying ??= readVersion().catch((e: unknown) => {
+    readying = undefined;
+    throw e;
+  });
+  return readying;
+}
+
+async function readVersion() {
   const h = await getHello();
   // Kept as a label, so a new build with the same display version still counts.
   const label = labelOf(h);
@@ -1466,7 +1476,11 @@ export const appos = {
    * Answers when there was nothing to apply ("none"), or the check failed.
    */
   checkForUpdate(): Promise<{ status: string; version?: string; build?: number; error?: string }> {
-    return ask("appos:check-update", {}, 120_000);
+    // The shell answers a failed check with its `error` field, which ask() rejects on: here it is an answer.
+    return ask<{ status: string; version?: string; build?: number; error?: string }>("appos:check-update", {}, 120_000).catch((e: unknown) => {
+      if (e instanceof CloudError && e.details.status === "failed") return { status: "failed", error: e.code };
+      throw e;
+    });
   },
   /**
    * What this origin ran before, on the first launch after an update (after
@@ -1509,7 +1523,7 @@ export const appos = {
   liveText,
   /** Moves this frame's file to the cloud as a live file; resolves to its link. */
   shareFile,
-  /** The live file this frame runs; undefined in appOS from before live files. */
+  /** The live file this frame runs; undefined when this frame was opened without a file. */
   async liveFile(): Promise<LiveFile | undefined> {
     return (await getHello()).grain;
   },

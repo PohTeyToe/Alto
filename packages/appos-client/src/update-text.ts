@@ -1,4 +1,4 @@
-// The "Update to join" sheet's words. No DOM, so the tests import it.
+// The "Update to join" sheet's words.
 
 /** "0.0.1 (3)", "build 3", "1.0.0", or undefined when nothing usable came. */
 export function releaseText(details: Record<string, unknown>): string | undefined {
