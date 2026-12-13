@@ -42,11 +42,21 @@ function kept(was: string, now: string, start: number, end: number): [number, nu
   for (const k of CONTEXT) {
     const before = was.slice(Math.max(0, start - k), start);
     const around = before + was.slice(start, end) + was.slice(end, end + k);
-    const at = now.indexOf(around);
-    if (at >= 0 && now.indexOf(around, at + 1) < 0) return [at + before.length, at + before.length + end - start];
+    const at = once(now, around);
+    if (at >= 0 && once(was, around) >= 0) return [at + before.length, at + before.length + end - start];
   }
   const at = Math.min(start, d.toB);
   return [at, at];
+}
+
+/**
+ * Where `part` is in `text`, when it is there exactly once; else -1. A stretch found again has to be once in the deck
+ * it came from too: text that was twice there (two rows alike) and is once now only because the other one changed is
+ * the other row, not this one.
+ */
+function once(text: string, part: string) {
+  const at = text.indexOf(part);
+  return at >= 0 && text.indexOf(part, at + 1) < 0 ? at : -1;
 }
 
 /** How much unchanged text on each side of the person's typing finds it again in a deck changed around it: the most that is still there. */
@@ -73,8 +83,8 @@ function rebase(base: string, mine: string, theirs: string): { text: string; mov
     const before = base.slice(Math.max(0, m.from - k), m.from);
     const after = base.slice(m.to, m.to + k);
     const was = before + base.slice(m.from, m.to) + after;
-    const at = theirs.indexOf(was);
-    if (at >= 0 && theirs.indexOf(was, at + 1) < 0) {
+    const at = once(theirs, was);
+    if (at >= 0 && once(base, was) >= 0) {
       return merged(theirs.slice(0, at + before.length) + mine.slice(m.from, m.toB) + theirs.slice(at + was.length - after.length), at + before.length);
     }
   }
@@ -325,10 +335,16 @@ function Deck({ worker }: { worker: LiveWorker }) {
     const move = moveCaret.current;
     moveCaret.current = undefined;
     const t = editor.current;
-    if (!t || document.activeElement !== t) return;
     const [start, end] = selection.current;
-    if (!move && t.selectionStart === start && t.selectionEnd === end) return;
+    if (was === text && !move) return;
     const [from, to] = move ? [move(start), move(end)] : kept(was, text, start, end);
+    // Not in the text box (the deck shows, or the focus is elsewhere): the remembered selection moves with its text,
+    // for Edit to put back.
+    if (!t || document.activeElement !== t) {
+      selection.current = [from, to];
+      return;
+    }
+    if (!move && t.selectionStart === start && t.selectionEnd === end) return;
     t.setSelectionRange(from, to);
     // The slide shown follows the caret.
     track();
