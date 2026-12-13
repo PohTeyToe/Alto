@@ -825,15 +825,16 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /** Every LiveWorker a user owns, Trash too, oldest first: what the Drive migration names. */
-  ownedBy(user: string): { id: string; title?: string; deleted?: number; order: number }[] {
+  ownedBy(user: string): { id: string; title?: string; deleted?: number; order: number; updated?: number }[] {
     return this.ctx.storage.sql
-      .exec(`SELECT rowid, class, name, title, deleted FROM rooms WHERE owner = ? ORDER BY rowid`, user)
+      .exec(`SELECT rowid, class, name, title, deleted, updated FROM rooms WHERE owner = ? ORDER BY rowid`, user)
       .toArray()
       .map((r) => ({
         id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }),
         ...(r.title ? { title: r.title as string } : {}),
         ...(typeof r.deleted === "number" ? { deleted: r.deleted } : {}),
         order: r.rowid as number,
+        ...(typeof r.updated === "number" ? { updated: r.updated } : {}),
       }));
   }
 
@@ -4996,18 +4997,22 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return assigned;
   }
 
-  /** How many of `user`'s files their Drive doesn't know (a dry run; their Drive is opened only when they own a file). */
-  async #unnamedCount(user: string): Promise<number | null> {
+  /** `user`'s files their Drive doesn't know, when each was trashed and last changed (a dry run; their Drive is opened only when they own a file). */
+  async #unnamed(user: string): Promise<{ trashed?: number; updated?: number }[] | null> {
     try {
       const apps = (await this.ctx.exports.Inbox.getByName(user).apps()) as string[];
       const files: Unnamed[] = [];
+      const seen = new Map<string, { trashed?: number; updated?: number }>();
       for (const did of apps) {
         const owned: ReturnType<AppStore["ownedBy"]> = await this.ctx.exports.AppStore.getByName(did).ownedBy(user);
-        for (const f of owned) files.push({ id: f.id, app: did, base: "", order: f.order });
+        for (const f of owned) {
+          files.push({ id: f.id, app: did, base: "", order: f.order });
+          seen.set(`${did} ${f.id}`, { ...(f.deleted !== undefined ? { trashed: f.deleted } : {}), ...(f.updated !== undefined ? { updated: f.updated } : {}) });
+        }
       }
-      if (!files.length) return 0;
+      if (!files.length) return [];
       const assigned: Assignment[] = await this.ctx.exports.Drive.getByName(user).migrate(files, false);
-      return assigned.length;
+      return assigned.map((a) => seen.get(`${a.app} ${a.id}`) ?? {});
     } catch {
       return null;
     }
@@ -5027,11 +5032,24 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/drive/migrate/count" && request.method === "GET") {
       const users: { user: string; staff: boolean }[] = await this.ctx.exports.Directory.getByName("all").users();
       if (!users.some((u) => u.user === user && u.staff)) return fail("forbidden", "Staff only.", 403);
-      const counts: number[] = [];
-      for (const u of users) counts.push((await this.#unnamedCount(u.user)) ?? -1);
-      const failed = counts.filter((n) => n < 0).length;
-      const ok = counts.filter((n) => n >= 0);
-      return json({ users: users.length, failed, total: ok.reduce((a, b) => a + b, 0), withAny: ok.filter((n) => n > 0).length, counts: ok.filter((n) => n > 0) });
+      const per: ({ trashed?: number; updated?: number }[] | null)[] = [];
+      for (const u of users) per.push(await this.#unnamed(u.user));
+      const ok = per.filter((f) => f !== null);
+      const all = ok.flat();
+      const now = Date.now();
+      const age = { underHour: 0, underDay: 0, under30Days: 0, older: 0, unknown: 0 };
+      for (const f of all) {
+        const ms = f.updated === undefined ? undefined : now - f.updated;
+        if (ms === undefined) age.unknown++;
+        else if (ms < 3_600_000) age.underHour++;
+        else if (ms < 86_400_000) age.underDay++;
+        else if (ms < 30 * 86_400_000) age.under30Days++;
+        else age.older++;
+      }
+      return json({
+        users: users.length, failed: per.length - ok.length, total: all.length, withAny: ok.filter((f) => f.length).length,
+        counts: ok.map((f) => f.length).filter((n) => n > 0), trashed: all.filter((f) => f.trashed !== undefined).length, lastUpdated: age,
+      });
     }
     if (path === "/drive/migrate" && request.method === "POST") {
       const names = (body?.names && typeof body.names === "object" ? body.names : {}) as Record<string, unknown>;
