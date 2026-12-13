@@ -2447,13 +2447,16 @@ export class AppRunner extends DurableObject<Env> {
    * without a wake until it is restored (#trashCall) or purged.
    */
   async alarm() {
+    const live = () => this.#meta()?.deleted === undefined;
     await loggedAlarm("AppRunner", () =>
       this.#schedules.run(
-        this.#running() && this.#meta()?.deleted === undefined
+        this.#running() && live()
           ? async (id, data, info) => {
               await this.#withFacet((facet) => facet.__apposScheduled(id, data, info));
             }
           : undefined,
+        // Moved to Trash while the batch runs: what is left of it waits for the restore.
+        live,
       ),
     );
   }
