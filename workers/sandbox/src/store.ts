@@ -1,5 +1,5 @@
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
-import { parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
+import { bundlePaths, NULL_BODY, parseRangeHeader, sha256Hex } from "../../dashboard/src/lib/swbn/range";
 import { asRanBuilds, type RanBuilds } from "../../dashboard/src/lib/swbn/release";
 import { readWbn } from "../../dashboard/src/lib/swbn/wbn";
 
@@ -21,8 +21,6 @@ const RESPONSES = "responses";
 const META = "meta";
 /** Stored unsigned .wbn bytes keyed by their SHA-512. */
 const BUNDLES = "bundles";
-/** Legacy key from before signed bundles unified onto RANGE_KEY; still cleared on write/erase. */
-const META_KEY = "current";
 /**
  * The builds this copy ran (release.ts RanBuilds): its floor, and the highest build with its hash. Only goes up; erasing
  * the origin takes it (boot.ts checkRan). A record from before, when this key held the highest release, reads as none.
@@ -83,7 +81,6 @@ export async function writeRange(
   tx.objectStore(BUNDLES).clear();
   if (swbn) tx.objectStore(BUNDLES).put(swbn, meta.bundleHash);
   const metaStore = tx.objectStore(META);
-  metaStore.delete(META_KEY);
   metaStore.delete(URL_BUNDLE_KEY);
   metaStore.delete(REMOTE_KEY);
   if (ran) metaStore.put(ran, HIGHEST_KEY);
@@ -122,7 +119,6 @@ export async function writeUrlBundle(
   tx.objectStore(BUNDLES).clear();
   tx.objectStore(BUNDLES).put(wbn, meta.bundleHash);
   const metaStore = tx.objectStore(META);
-  metaStore.delete(META_KEY);
   metaStore.delete(REMOTE_KEY);
   metaStore.delete(RANGE_KEY);
   metaStore.put(meta, URL_BUNDLE_KEY);
@@ -164,7 +160,6 @@ export async function writeRemote(db: IDBDatabase, remote: RemoteMeta, binding?:
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(BUNDLES).clear();
   const metaStore = tx.objectStore(META);
-  metaStore.delete(META_KEY);
   metaStore.delete(URL_BUNDLE_KEY);
   metaStore.delete(RANGE_KEY);
   metaStore.put(remote, REMOTE_KEY);
@@ -213,13 +208,6 @@ export async function matchesBundle(record: StoredResponse, digests: Map<string,
   return expected !== undefined && expected === (await recordDigest(record));
 }
 
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     r.onsuccess = () => resolve(r.result);
@@ -236,32 +224,22 @@ function done(tx: IDBTransaction): Promise<void> {
 }
 
 /**
- * Version 2 stores only verified, signed bundles, and the bundle itself so
- * it can be checked again. Version 1 held unsigned ones, so upgrading drops
- * them; appOS sends the bundle again on next open.
+ * This origin's store: RESPONSES (an unsigned bundle's files), BUNDLES (an unsigned .wbn, or a signed .swbn kept whole)
+ * and META (the bundle, URL bundle or app from a URL it holds, the parent, the bound app, the builds it ran and, on the
+ * keep origin, kept salts). Version 2: no origin in use holds a version 1 one (AUI-856 made every label new).
  */
 export function openStore(): Promise<IDBDatabase> {
   const open = indexedDB.open(DB_NAME, 2);
-  open.onupgradeneeded = (e) => {
-    if (e.oldVersion < 1) {
-      open.result.createObjectStore(RESPONSES, { keyPath: "path" });
-      open.result.createObjectStore(META);
-    } else {
-      open.transaction!.objectStore(RESPONSES).clear();
-      open.transaction!.objectStore(META).clear();
-    }
+  open.onupgradeneeded = () => {
+    open.result.createObjectStore(RESPONSES, { keyPath: "path" });
+    open.result.createObjectStore(META);
     open.result.createObjectStore(BUNDLES);
   };
   return req(open);
 }
 
-export async function sha512Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 /** The stored unsigned .wbn for the current URL bundle, or the .swbn of a signed one kept whole (writeRange). */
-export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Promise<Uint8Array | undefined> {
+export async function readBundleBytes(db: IDBDatabase, bundleHash: string): Promise<Uint8Array | undefined> {
   const value = await req(db.transaction(BUNDLES).objectStore(BUNDLES).get(bundleHash));
   return value instanceof Uint8Array ? value : undefined;
 }
@@ -332,21 +310,19 @@ export async function writeBinding(db: IDBDatabase, binding: OriginBinding): Pro
 
 /**
  * On the keep origin (KEEP_LABEL in config.ts): a salt for each page that keeps one there, by that page's origin, in
- * case it loses its own copy. Under the old key, with no page named: the one salt kept before salts had owners, which
- * only a page that sends that same salt claims.
+ * case it loses its own copy.
  */
-const SALT_KEY = "salt";
+const saltKey = (owner: string) => `salt:${owner}`;
 
-export async function readKeptSalt(db: IDBDatabase, owner?: string): Promise<string | undefined> {
-  const salt = await req(db.transaction(META).objectStore(META).get(owner === undefined ? SALT_KEY : `${SALT_KEY}:${owner}`));
+export async function readKeptSalt(db: IDBDatabase, owner: string): Promise<string | undefined> {
+  const salt = await req(db.transaction(META).objectStore(META).get(saltKey(owner)));
   return typeof salt === "string" && salt ? salt : undefined;
 }
 
-/** Keeps `salt` for `owner`; claiming the ownerless one (`claimed`) drops it. */
-export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string, claimed = false): Promise<void> {
+/** Keeps `salt` for `owner`. */
+export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string): Promise<void> {
   const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(salt, `${SALT_KEY}:${owner}`);
-  if (claimed) tx.objectStore(META).delete(SALT_KEY);
+  tx.objectStore(META).put(salt, saltKey(owner));
   return done(tx);
 }
 
@@ -385,7 +361,6 @@ export async function clearBundle(db: IDBDatabase, checked?: RangeMeta): Promise
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   if (checked && !stillChecking(await req(tx.objectStore(META).get(RANGE_KEY)), checked)) return false;
   tx.objectStore(RESPONSES).clear();
-  tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(RANGE_KEY);
@@ -394,11 +369,7 @@ export async function clearBundle(db: IDBDatabase, checked?: RangeMeta): Promise
   return true;
 }
 
-/**
- * Finds the stored response for a path. Directory paths try `index.html`.
- * Navigations to unknown paths get the primary document, so client-side
- * routes survive a reload.
- */
+/** Finds the stored response for a path, as a signed bundle's (swbn/range.ts bundlePaths). */
 export async function lookup(
   db: IDBDatabase,
   path: string,
@@ -411,24 +382,13 @@ export async function lookup(
       StoredResponse | undefined
     >;
 
-  const candidates = [path];
-  if (path.endsWith("/")) candidates.push(`${path}index.html`);
-  for (const p of candidates) {
-    const hit = await get(p);
-    if (hit) return hit;
-  }
-  if (!opts.navigate) return undefined;
-
-  const meta = await readUrlBundle(db);
-  for (const p of [meta?.primaryPath, "/", "/index.html"]) {
-    if (!p) continue;
+  const primary = opts.navigate ? (await readUrlBundle(db))?.primaryPath : undefined;
+  for (const p of bundlePaths(path, opts.navigate, primary)) {
     const hit = await get(p);
     if (hit) return hit;
   }
   return undefined;
 }
-
-const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
 /**
  * A stored response as the page gets it. With a request's Range header, a 200 answers with just those bytes (206), as
@@ -445,7 +405,7 @@ export function toResponse(record: StoredResponse, range: string | null = null):
     headers.set("accept-ranges", "bytes");
     return new Response(record.body.slice(part.start, part.end) as BodyInit, { status: 206, headers });
   }
-  const body = NULL_BODY_STATUS.has(record.status)
+  const body = NULL_BODY.has(record.status)
     ? null
     : (record.body as BodyInit);
   return new Response(body, {

@@ -12,6 +12,24 @@ export const EMBEDDER_SOURCES = ["https:", ...LOCAL_HTTP_HOSTS.map((host) => `ht
 // answered from a bundle.
 export const RESERVED_PREFIX = "/__appos/";
 
+/** The service worker's script (sw.ts). */
+export const SW_PATH = `${RESERVED_PREFIX}sw.js`;
+
+/** The boot page (boot.ts). */
+export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
+
+/** The sandbox's built scripts (the "no app here" page's, companion.ts's). */
+export const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
+
+/** appos-ui's fonts (vite.config.ts). */
+export const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
+
+/** The old same-origin cloud path. Nothing serves it: a URL an app fetches never reaches a backend. */
+export const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
+
+/** The sessionStorage key of this origin's frame token (boot.ts markFrame, inject.ts). */
+export const FRAME_TOKEN_KEY = "appos:frame-token";
+
 /** Answered with Clear-Site-Data, for a page of the same origin only (api.ts): erasing an origin whole (erase.ts). */
 export const CLEAR_PATH = `${RESERVED_PREFIX}clear`;
 

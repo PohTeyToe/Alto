@@ -1,4 +1,4 @@
-import { COMPANION_PATH, RESERVED_PREFIX } from "./config";
+import { COMPANION_PATH, FRAME_TOKEN_KEY, RESERVED_PREFIX } from "./config";
 import { checkAppPath, type appPath } from "./app-path";
 
 // A small script the service worker puts at the top of every HTML document
@@ -31,7 +31,7 @@ import { checkAppPath, type appPath } from "./app-path";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to appOS.
  */
-function apposAgent(parent: string | null, cleanPath: typeof appPath) {
+function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -41,7 +41,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
   }
   let target: string | undefined;
   try {
-    const token = sessionStorage.getItem("appos:frame-token");
+    const token = sessionStorage.getItem(tokenKey);
     const named = /^appos-frame:(\S+) (\S+)$/.exec(window.name);
     // The name says which parent the boot page checked; only the one this origin recorded counts. A page the frame was
     // sent to can read the name and frame this origin's page under it, so the name alone never names the parent.
@@ -59,8 +59,8 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
     // Name the frame as the boot page would, so the app's own links and reloads run too.
     if (target) {
       try {
-        let token = sessionStorage.getItem("appos:frame-token");
-        if (!token) sessionStorage.setItem("appos:frame-token", (token = crypto.randomUUID()));
+        let token = sessionStorage.getItem(tokenKey);
+        if (!token) sessionStorage.setItem(tokenKey, (token = crypto.randomUUID()));
         window.name = `appos-frame:${token} ${target}`;
       } catch {
         // Storage blocked: this page still runs; the next one asks the shell to boot the long way.
@@ -402,7 +402,7 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
  * the companionResponder, as one inline script.
  */
 export function agentScript(parent: string | null, companion?: string): string {
-  const agent = `(${apposAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}));`;
+  const agent = `(${apposAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return `<script>${agent}${responder}</script>`;

@@ -6,8 +6,8 @@
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
-import { hex, HttpRangeSource, KeptSource, readHead, sha256, verifyHead, type RangeHead } from "./swbn/range.ts";
-import { checkIdentity, IdentityError, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
+import { hex, HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead, type RangeHead } from "./swbn/range.ts";
+import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
 /**
  * The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @assistant-ui/appos-host embeds.
@@ -416,7 +416,7 @@ export async function checkHostedHead(
     const head = await readHead(new KeptSource(http)).finally(() => http.stop());
     const did = head.signed.webBundleId;
     const hash = hex(head.list.wbn);
-    const rangeHash = `range:${hex(await sha256(head.block))}`;
+    const rangeHash = await rangeHashOf(head.block);
     const sameDid = did === expected.did;
     const sameHash =
       (expected.hash === undefined || hash === expected.hash) &&
@@ -429,9 +429,6 @@ export async function checkHostedHead(
     return { status: "offline" };
   }
 }
-
-/** How long a read of an app's DID holds before an open reads it again (the service worker's RECHECK_MS too). */
-export const KEYS_RECHECK_MS = 10 * 60 * 1000;
 
 export type KeysCheck = { revoked: true; message: string } | { revoked: false; identity?: VerifiedIdentity };
 

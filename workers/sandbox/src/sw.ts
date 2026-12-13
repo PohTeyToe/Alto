@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { CLEAR_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
+import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
 import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
@@ -10,9 +10,7 @@ import {
   openStore,
   parseBundle,
   readOriginMeta,
-  readSignedBundle,
-  sha256Hex,
-  sha512Hex,
+  readBundleBytes,
   toResponse,
   writeIdentity,
   type CompanionBundle,
@@ -21,12 +19,12 @@ import {
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
-import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { sha512Hex, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { CHUNK_SIZE } from "../../dashboard/src/lib/swbn/chunks";
-import { BundleRangeError, bundleKey, hex, HttpRangeSource, KeptSource, parseHead, parseRangeHeader, RangeBundle, rangeManifest, seedParts, sha256, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
-import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { canOpenCached, checkIdentity, IdentityError, labelIn } from "../../dashboard/src/lib/swbn/identity";
+import { BundleRangeError, bundleKey, hex, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, sha256Hex, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { cacheStorageBytes, checkedBundleUrl, pruneRangeCaches } from "./range";
+import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
@@ -122,16 +120,12 @@ let pinned: string | undefined;
 
 let verifying: { bundleHash: string; result: Promise<Verified> } | undefined;
 /**
- * The stored bundle, if it checks out. On the app's origin, a signed one's
- * .swbn is read back and its signatures, SHA-512, appos.did and label
- * checked again (verify.ts, against labelFor); an unsigned one from a URL
- * (boot.ts, appos:load-url) must be from a URL this origin is for (labelFor)
- * and still match its SHA-512. Which build may open is the boot page's to say, by the parent's records (boot.ts
- * `trust`). On a companion origin only the bytes count: they must hash to
- * the pin, or they are dropped and companion.ts gets the bundle from the app
- * again; a range-loaded app's pinned head is then what every file read from
- * its URL is checked against. Checked once per bundle and worker, so nothing
- * unverified is ever served.
+ * The stored bundle that isn't a signed one's range record (rangeApp serves those), if it checks out. On the app's
+ * origin: an unsigned bundle from a URL (boot.ts, appos:load-url), which must be from a URL this origin is for
+ * (labelFor) and still match its SHA-512. On a companion origin only the bytes count: they must hash to the pin, or
+ * they are dropped and companion.ts gets the bundle from the app again; a range-loaded app's pinned head is then what
+ * every file read from its URL is checked against. Checked once per bundle and worker, so nothing unverified is ever
+ * served.
  */
 async function verifiedBundle(database: IDBDatabase, meta: OriginMeta): Promise<Verified | undefined> {
   let bundleHash: string | undefined;
@@ -143,13 +137,13 @@ async function verifiedBundle(database: IDBDatabase, meta: OriginMeta): Promise<
     check = hash.startsWith("range:")
       ? async () => {
           const range = meta.range;
-          if (!range || `range:${hex(await sha256(range.block))}` !== hash) throw new Error("The stored bundle head isn't the one the app sent.");
+          if (!range || (await rangeHash(range.block)) !== hash) throw new Error("The stored bundle head isn't the one the app sent.");
           const head = parseHead(range.block);
-          const bundle = new RangeBundle(sourceFor(bundleUrl(range.url), range.hash), head, cacheStorageBytes(bundleKey(head)));
+          const bundle = new RangeBundle(sourceFor(checkedBundleUrl(range.url), range.hash), head, cacheStorageBytes(bundleKey(head)));
           return { bundleHash: hash, primaryPath: range.primaryPath, digests: new Map(), companion: await rangeCompanionPages(bundle), range: bundle };
         }
       : async () => {
-          const bytes = await readSignedBundle(database, hash);
+          const bytes = await readBundleBytes(database, hash);
           if (!bytes || (await sha512Hex(bytes)) !== hash) {
             await clearBundle(database);
             throw new Error("The stored bundle isn't the one the app sent.");
@@ -162,8 +156,8 @@ async function verifiedBundle(database: IDBDatabase, meta: OriginMeta): Promise<
     bundleHash = record.meta.bundleHash;
     const hash = bundleHash;
     check = async () => {
-      const bytes = await readSignedBundle(database, hash);
-      if (!bytes || (await labelFor(record.meta.url, meta)) !== (await labelIn(record.meta.url)) || (await sha512Hex(bytes)) !== hash) {
+      const bytes = await readBundleBytes(database, hash);
+      if (!bytes || !(await labelFor(record.meta.url, meta)) || (await sha512Hex(bytes)) !== hash) {
         throw new Error("The stored bundle from a URL doesn't belong to this origin.");
       }
       return { bundleHash: hash, primaryPath: record.meta.primaryPath, digests: await bundleDigests(bytes), companion: wbnCompanionPages(bytes), record };
@@ -266,8 +260,6 @@ async function remoteApp(meta: OriginMeta): Promise<RemoteMeta | undefined> {
   return remote.app;
 }
 
-const NULL_BODY = new Set([101, 204, 205, 304]);
-
 // --- Range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): a signed .swbn at a URL,
 // read a file at a time. The host is never trusted: the head was verified
 // like an install (boot.ts), its signatures are checked again here, and every
@@ -311,8 +303,6 @@ const localOnlySource = (hash: string): RangeSource => ({
   },
 });
 
-/** How often to re-check a stored app's DID document against its current keys, in the background. */
-const RECHECK_MS = 10 * 60 * 1000;
 let rechecking: Promise<void> | undefined;
 /**
  * Offline-first DID key-revocation re-check: runs in event.waitUntil on navigations so opening an app never waits on
@@ -323,7 +313,7 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
   const { identity } = checked;
   if (rechecking || identity.method === "key" || !self.navigator.onLine) return;
   const age = Date.now() - identity.verifiedAt;
-  if (age >= 0 && age < RECHECK_MS) return;
+  if (age >= 0 && age < KEYS_RECHECK_MS) return;
   const job = (async () => {
     const database = await getDb();
     if (!(await labelFor(identity.id, await readOriginMeta(database)))) return;
@@ -374,11 +364,11 @@ async function rangeApp(
   }
   try {
     // A bundle signed without a file list is kept whole: its list and its files come from that.
-    const swbn = meta.url ? undefined : await readSignedBundle(database, meta.bundleHash);
+    const swbn = meta.url ? undefined : await readBundleBytes(database, meta.bundleHash);
     if (!(await labelFor(meta.identity.id, origin))) throw new Error(`${meta.identity.id} does not run on this origin.`);
     const head = await verifyStoredHead(meta.block, meta.identity, swbn);
     const source = meta.url
-      ? tellingGone(sourceFor(bundleUrl(meta.url), meta.hash))
+      ? tellingGone(sourceFor(checkedBundleUrl(meta.url), meta.hash))
       : swbn
         ? new KeptSource(undefined, [{ start: 0, bytes: swbn }])
         : localOnlySource(meta.hash);
@@ -439,10 +429,7 @@ async function serveRange(
  * Serves a path of an app from a URL: the same path on its server, read straight from it (fetchOnAppServer: CORS, so
  * the server must send Access-Control-Allow-Origin: *; AUI-889, no proxy). HTML documents get the log/location agent.
  */
-async function serveRemote(app: RemoteMeta, request: Request, url: URL, parent: string | null): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return text(405, "Apps from a URL can only load files from their server here. Send other requests to your server's own URL.");
-  }
+async function serveRemote(app: RemoteMeta, url: URL, parent: string | null): Promise<Response> {
   const upstream = new URL(url.pathname + url.search, app.base);
   let res: Response;
   try {
@@ -635,29 +622,21 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
   });
 }
 
-// The boot page and its assets are served cache-first, then refreshed in
-// the background, so opening an app never waits on the network for them.
+// The boot page (self-contained: its script and style are inline) and appos-ui's fonts are served cache-first, then
+// the page is refreshed in the background, so opening an app never waits on the network for them.
 const BOOT_CACHE = "appos-boot";
-const BOOT_PAGE = `${RESERVED_PREFIX}boot.html`;
-const SW_PATH = `${RESERVED_PREFIX}sw.js`;
-const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
-const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 const OPEN_PATH = `${RESERVED_PREFIX}open`;
-const API_PATHS = new Set([
-  CLEAR_PATH,
-  `${RESERVED_PREFIX}dns`,
-]);
 
-/** Fetches boot.html (its script is inlined) and drops any stale boot assets. */
+/** Fetches boot.html and drops anything else the cache holds but the fonts. */
 async function refreshBoot(): Promise<void> {
   const cache = await caches.open(BOOT_CACHE);
-  const page = await fetch(BOOT_PAGE, { cache: "no-cache" });
+  const page = await fetch(BOOT_PATH, { cache: "no-cache" });
   if (!page.ok) return;
-  await cache.put(BOOT_PAGE, page);
+  await cache.put(BOOT_PATH, page);
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
     // appos-ui's fonts (workers/sandbox/vite.config.ts) stay once a page has needed them: they never change under one name.
-    if (path !== BOOT_PAGE && !path.startsWith(FONTS_PREFIX)) await cache.delete(request);
+    if (path !== BOOT_PATH && !path.startsWith(FONTS_PREFIX)) await cache.delete(request);
   }
 }
 
@@ -682,12 +661,11 @@ async function serveBootFile(event: FetchEvent, path: string) {
   const cache = await caches.open(BOOT_CACHE);
   const hit = await cachedBootFile(cache, path);
   if (hit) {
-    // Hashed assets never change; only the page needs revalidating.
-    if (path === BOOT_PAGE) event.waitUntil(refreshBoot().catch(() => {}));
+    // Fonts never change under one name; only the page needs revalidating.
+    if (path === BOOT_PATH) event.waitUntil(refreshBoot().catch(() => {}));
     return hit;
   }
   const res = await fetch(event.request);
-  // boot.html is self-contained (its script is inlined), so a miss can cache it right away too.
   if (res.status === 200 && event.request.method === "GET") event.waitUntil(cache.put(path, res.clone()).catch(() => {}));
   return res;
 }
@@ -726,10 +704,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
-    // The service worker script and the verification endpoints always go
-    // to the network, never through the boot cache.
-    // So does the old cloud path, which the server refuses: backends have no URL.
-    if (url.pathname === SW_PATH || API_PATHS.has(url.pathname) || url.pathname.startsWith(CLOUD_PREFIX)) return;
+    // Only the boot page and the fonts go through the boot cache; every other sandbox path (the service worker's
+    // script, the "no app here" page's scripts, the old cloud path the server refuses) goes to the network.
+    if (url.pathname !== BOOT_PATH && !url.pathname.startsWith(FONTS_PREFIX)) return;
     event.respondWith(
       serveBootFile(event, url.pathname).catch(() => fetch(event.request)),
     );
@@ -809,8 +786,7 @@ async function servedBuild(database: IDBDatabase, meta: OriginMeta, keys: string
 }
 
 /** An app file: the bundle's, or its remote server's. */
-function serveApp(event: FetchEvent, url: URL): Promise<Response> {
-  return (async () => {
+async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
     try {
       const database = await getDb();
       const navigate = event.request.mode === "navigate";
@@ -819,7 +795,7 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       const parent = meta.parent ?? null;
       // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
       const app = APP_ORIGIN ? undefined : await remoteApp(meta);
-      if (app) return await serveRemote(app, event.request, url, parent);
+      if (app) return await serveRemote(app, url, parent);
       // Keeping the worker alive must never fail a read: past the event's end waitUntil throws (a stream's body takes its
       // own while the event is live, RangeBundle.stream), and the work runs on regardless.
       const waitUntil: WaitUntil = (p) => {
@@ -844,7 +820,6 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
     } catch (error) {
       return text(500, `appOS sandbox error: ${error}`);
     }
-  })();
 }
 
 // --- The app's companion origin (config.ts)
@@ -879,7 +854,7 @@ async function companionBundle(url: URL): Promise<Response> {
     if (!verified.companion.length) return none();
     const headers = { "x-appos-companion": encodeURIComponent(JSON.stringify(verified.record)), "cache-control": "no-store" };
     if (url.searchParams.get("have") === verified.bundleHash || url.searchParams.has("record")) return new Response(null, { status: 204, headers });
-    const bytes = await readSignedBundle(database, verified.bundleHash);
+    const bytes = await readBundleBytes(database, verified.bundleHash);
     if (!bytes) return text(404, "appOS: this app has no verified bundle to share.");
     return new Response(bytes as BodyInit, { headers: { ...headers, "content-type": "application/octet-stream" } });
   } catch (error) {
@@ -890,7 +865,6 @@ async function companionBundle(url: URL): Promise<Response> {
 const COMPANION_CACHE = "appos-companion";
 /** The sandbox's page (the server's "no app here" page, which runs companion.ts on a companion origin). */
 const COMPANION_PAGE = "/index.html";
-const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 
 /**
  * On a companion origin, companion.ts's page and its scripts: from the network, and offline from the copy kept here,

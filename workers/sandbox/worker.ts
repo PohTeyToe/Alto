@@ -5,23 +5,13 @@
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";
-import { EMBEDDER_SOURCES, RESERVED_PREFIX, companionApp, companionOrigin } from "./src/config";
+import { ASSETS_PREFIX, BOOT_PATH, CLOUD_PREFIX, EMBEDDER_SOURCES, FONTS_PREFIX, RESERVED_PREFIX, SW_PATH, companionApp, companionOrigin } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-/**
- * The old same-origin cloud path. Nothing serves it: a URL an app fetches
- * never reaches a backend.
- */
-const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
-
-const SW_PATH = `${RESERVED_PREFIX}sw.js`;
-const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
 const BOOT_HASH_PATH = `${RESERVED_PREFIX}boot-hash.txt`;
-const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
-const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 
 /**
  * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (appOS, sites and apps,
@@ -30,7 +20,7 @@ const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
  * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
  * boot page frames the app's companion origin to erase it with the app (boot.ts), and frames nothing else.
  */
-export function pageCsp(origin: string, scriptHash?: string, boot = false): string {
+function pageCsp(origin: string, scriptHash?: string, boot = false): string {
   const app = companionApp(origin);
   const ancestors = app ? [...EMBEDDER_SOURCES, app] : EMBEDDER_SOURCES;
   return [

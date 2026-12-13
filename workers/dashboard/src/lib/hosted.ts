@@ -18,7 +18,7 @@ import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { BundleRangeError, hex, HttpRangeSource, KeptSource, RangeBundle, readHead, sha256, type KeptPart } from "./swbn/range";
+import { BundleRangeError, hex, HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
@@ -193,7 +193,7 @@ export async function saveHosted(
 ): Promise<InstalledApp> {
   const existing = updating ?? (await appWithBundleId(read.did));
   const key = await labelForId(read.did);
-  const hash = `range:${hex(await sha256(read.head.block))}`;
+  const hash = await rangeHash(read.head.block);
   // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.
   let target: IDBObjectStore | undefined;
   let prev: InstalledApp | undefined;

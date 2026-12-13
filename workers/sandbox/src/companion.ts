@@ -5,11 +5,11 @@
 // salted or made for a parent, is what ties it to the app: only this origin's app can answer), lets the service worker serve this one navigation
 // with the bundle hash the app sent, and goes back to the URL it was opened with. When the app's boot page erases the
 // app (boot.ts), it answers with appos:companion-erase instead, and this origin's storage goes too.
-import { hex, sha256 } from "../../dashboard/src/lib/swbn/range";
-import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { rangeHash } from "../../dashboard/src/lib/swbn/range";
+import { sha512Hex, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { COMPANION_PARAM, RESERVED_PREFIX, companionOrigin } from "./config";
 import { eraseOrigin } from "./erase";
-import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, sha512Hex, writeRange, writeUrlBundle } from "./store";
+import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, writeRange, writeUrlBundle } from "./store";
 
 interface Answer {
   type: "appos:companion-bundle" | "appos:companion-erase";
@@ -25,7 +25,7 @@ interface Answer {
  */
 async function install(db: IDBDatabase, { kind, meta }: CompanionBundle, bytes: Uint8Array): Promise<void> {
   if (kind === "range") {
-    if (`range:${hex(await sha256(bytes))}` !== meta.hash) throw new Error("The app's bundle head doesn't check out.");
+    if ((await rangeHash(bytes)) !== meta.hash) throw new Error("The app's bundle head doesn't check out.");
     await verifyStoredHead(bytes, meta.identity);
     await writeRange(db, { ...meta, block: bytes });
     return;

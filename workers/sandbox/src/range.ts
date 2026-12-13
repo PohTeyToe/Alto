@@ -62,10 +62,10 @@ export const DEV_ORIGINS: readonly string[] = self.location.hostname.endsWith(".
   : [];
 
 /**
- * A bundle URL the sandbox may read: https on the default port and a public
- * host, as for update feeds (swbn/updates.ts), or one of DEV_ORIGINS.
+ * A bundle URL the sandbox may read, checked: https on the default port and a public host, as for update feeds
+ * (swbn/updates.ts), or one of DEV_ORIGINS.
  */
-export function bundleUrl(raw: unknown): string {
+export function checkedBundleUrl(raw: unknown): string {
   const url = checkUpdateUrl(raw, DEV_ORIGINS);
   if (typeof url === "string") throw new Error(`Can't load a bundle from ${String(raw)}: ${url}.`);
   return url.href;

@@ -309,6 +309,9 @@ export interface VerifiedIdentity {
   handle?: string;
 }
 
+/** How long a read of an app's DID holds before it is read again: an open's (sandbox-frame.ts), the sandbox's service worker's. */
+export const KEYS_RECHECK_MS = 10 * 60 * 1000;
+
 /** Only an already verified copy may run while its publisher is unreachable. A did:key is self-contained. */
 const OFFLINE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 export function canOpenCached(id: string, identity: VerifiedIdentity | undefined): boolean {

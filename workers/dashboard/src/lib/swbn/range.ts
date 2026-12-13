@@ -96,6 +96,12 @@ export function hex(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** SHA-256 of `bytes`, hex. */
+export const sha256Hex = async (bytes: Uint8Array | ArrayBuffer): Promise<string> => hex(await sha256(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)));
+
+/** A range-loaded build's name, the shell's and the sandbox's alike: "range:" and the SHA-256 of its integrity block, hex. */
+export const rangeHash = async (block: Uint8Array): Promise<string> => `range:${await sha256Hex(block)}`;
+
 // --- Building the list (sign time)
 
 /**
@@ -679,12 +685,10 @@ export class RangeBundle {
     return this.head.block.length;
   }
 
-  /** The entry for a path, as the sandbox serves stored bundles (store.ts lookup). */
+  /** The entry for a path (bundlePaths). */
   find(path: string, navigate: boolean): FileEntry | undefined {
     const files = this.head.list.files;
-    const hit = files.get(path) ?? (path.endsWith("/") ? files.get(`${path}index.html`) : undefined);
-    if (hit || !navigate) return hit;
-    for (const p of [this.head.list.primary, "/", "/index.html"]) {
+    for (const p of bundlePaths(path, navigate, this.head.list.primary)) {
       const f = files.get(p);
       if (f) return f;
     }
@@ -903,7 +907,20 @@ export class RangeBundle {
   }
 }
 
-const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+/** The statuses whose Response may carry no body. */
+export const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * The paths a request for `path` is answered from, in order, for either kind of bundle the sandbox serves (this one, and
+ * the sandbox's store.ts lookup): the path, `index.html` under a directory path, and for a navigation the primary
+ * document, "/" and "/index.html", so client-side routes survive a reload.
+ */
+export function bundlePaths(path: string, navigate: boolean, primary: string | undefined): string[] {
+  const paths = [path];
+  if (path.endsWith("/")) paths.push(`${path}index.html`);
+  if (navigate) paths.push(...[primary, "/", "/index.html"].filter((p): p is string => !!p));
+  return paths;
+}
 
 const manifests = new WeakMap<RangeBundle, Promise<ManifestJson | undefined>>();
 
