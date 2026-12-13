@@ -94,7 +94,6 @@ function applyRemote(incoming: string) {
 
 function attach(file: LiveText) {
   live = file;
-  document.body.dataset.live = "";
   file.onChange(applyRemote);
   file.onStatus((s) => {
     if (s.state === "offline" || s.state === "error") say(s.message, 0);
@@ -262,7 +261,7 @@ function Markdown() {
         <Button variant="ghost" size="sm" title="Copy a link: anyone with it can open and edit this document" onClick={() => void copyLink()}>
           Copy link
         </Button>
-        <span className="status min-w-0 flex-1 truncate px-1 text-right text-meta text-muted-foreground" role="status" aria-live="polite">
+        <span className="min-w-0 flex-1 truncate px-1 text-right text-meta text-muted-foreground" role="status" aria-live="polite">
           {v.message}
         </span>
         <Button variant={v.editing ? "default" : "outline"} size="sm" className="min-w-16" aria-pressed={v.editing} title="Edit (⌘E)" onClick={() => setEditing(!editing)}>

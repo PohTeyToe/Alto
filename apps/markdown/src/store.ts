@@ -9,7 +9,6 @@ const STORE = "docs";
 export interface DocRecord {
   id: string;
   text: string;
-  updatedAt: number;
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
@@ -35,7 +34,7 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 export const loadDoc = (id: string) => tx<DocRecord | undefined>("readonly", (s) => s.get(id));
 
 export async function saveDoc(id: string, text: string) {
-  await tx("readwrite", (s) => s.put({ id, text, updatedAt: Date.now() } satisfies DocRecord));
+  await tx("readwrite", (s) => s.put({ id, text } satisfies DocRecord));
   // Another tab of this app may be showing the file (or waiting to be filled).
   channel.postMessage({ type: "saved", id });
 }
