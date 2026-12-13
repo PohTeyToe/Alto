@@ -5053,7 +5053,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/workspace/agents" && request.method === "DELETE") {
       return (await ws.revoke(str("id"))) ? json({ revoked: str("id") }) : fail("no-agent", "No such agent in your workspace.", 404);
     }
-    // Attaching (POST) is gone: nothing called it. Files attached before stay listed and can be taken off.
     if (path !== "/workspace/files" || request.method !== "DELETE") return fail("not-found", "Not found", 404);
     const agent: { id: string; client: string; name: string; kind: ClientKind; resource: string } | undefined = await ws.agent(str("agent"));
     if (!agent) return fail("no-agent", "No such agent in your workspace.", 404);

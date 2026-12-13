@@ -471,8 +471,9 @@ async function endFileAgent(body: Record<string, unknown> | null, user: string, 
 
 /**
  * The authorization request for a person's workspace (workers/cloud/workspace.ts): theirs alone, so anyone else gets the same
- * refusal as for an address that isn't shared with them. An agent there reaches what they attach to it, each file with
- * its own grant; git reaches one repository, never a workspace.
+ * refusal as for an address that isn't shared with them. An agent there reaches only the files attached to it before
+ * attaching went, each through its own grant, which ends on detach, on revoke or when the person loses their role; git
+ * reaches one repository, never a workspace.
  */
 async function authorizeWorkspace(
   resource: { handle: string; url: string },

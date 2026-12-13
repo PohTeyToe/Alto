@@ -6,10 +6,10 @@
 // Every change hashes what it needs first and then reads and writes the grant with no await in between, so two
 // requests on the same Durable Object never interleave inside one (the runtime runs synchronous code to completion).
 //
-// A grant can also come from the person's workspace: attaching a file to an agent
-// connected to their workspace links a grant here (`workspace`, that workspace grant's id) with no code and no refresh
-// token. No token is ever issued for it; only the workspace's own forward, which names the workspace grant, may use it
-// (check), and it lives until the workspace, the Share sheet or the person losing their role ends it. The same class
+// A grant can also come from the person's workspace: one linked here before attaching files to workspace agents went
+// (`workspace`, that workspace grant's id), with no code and no refresh token. No new one is made. No token is ever
+// issued for it; only the workspace's own forward, which names the workspace grant, may use it (check), and it ends on
+// detach, on revoke (the workspace or the Share sheet) or when the person loses their role. The same class
 // keeps the workspace's own grants, in the person's Workspace.
 import { timingSafeEqual } from "./b64";
 import type { Role } from "../dashboard/src/lib/live-workers/model";

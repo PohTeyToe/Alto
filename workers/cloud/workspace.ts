@@ -1,5 +1,6 @@
 // A person's workspace: one MCP server per person, at
-// <origin>/<handle>/mcp, that reaches the files they attached to an agent, each through that file's own /mcp as them.
+// <origin>/<handle>/mcp, that reaches only the files attached to an agent before attaching went, each through that file's
+// own /mcp as them and its linked grant, which ends on detach, on revoke or when the person loses their role.
 // Three layers: a file's MCP server (its app's tools for that one file) → the workspace (one URL, the files you gave
 // this agent) → appOS (sign-in, manifests, routing).
 //
