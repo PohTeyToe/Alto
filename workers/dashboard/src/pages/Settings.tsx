@@ -441,7 +441,10 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
                 className="ghost"
                 onClick={() => {
                   if (cap === "microphone") stopVoice(did);
-                  void setGrant(did, cap, grants[cap] === "granted" ? "denied" : "granted");
+                  // GitHub's Allow here grants what its prompt does without the "may write" line: reading. Writing is
+                  // only its own prompt's to allow.
+                  if (grants[cap] === "granted") void setGrant(did, cap, "denied");
+                  else void setGrant(did, cap, "granted", false, cap === "github" ? ["read"] : undefined);
                 }}
               >
                 {grants[cap] === "granted" ? "Turn off" : "Allow"}
