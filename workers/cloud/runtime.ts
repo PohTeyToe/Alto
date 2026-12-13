@@ -279,6 +279,7 @@ const matches = (re, s) => typeof s === "string" && apply(REGEXP_EXEC, re, [s]) 
 // handle on the person it runs for, valid while that request runs. The app never needs it: env.appos.connections
 // sends it.
 const TICKET_RE = /^[A-Za-z0-9_-]{16,64}$/;
+const BLOB_PART_BYTES = 1024 * 1024;
 const GITHUB_API = "https://api.github.com";
 const PERMISSIONS = ["admin", "maintain", "push", "triage", "pull"];
 const LEVELS = { push: "write", pull: "read" };
@@ -486,6 +487,10 @@ function makeAppos(state) {
       const bytesOf = (v) => (v instanceof ArrayBuffer ? v : ArrayBuffer.isView(v) ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : null);
       return Object.freeze({
         async put(key, bytes, options) {
+          // The part cap (blobs.ts BLOB_LIMITS.partBytes) before a copy or a send: the platform never receives more.
+          if ((bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes)) && bytes.byteLength > BLOB_PART_BYTES) {
+            throw new Error("too-big: One put is at most 1 MB; append the rest in further parts.");
+          }
           const buf = bytesOf(bytes);
           if (!buf) throw new Error("blobs.put(key, bytes): bytes is an ArrayBuffer or a Uint8Array.");
           return p.blobPut(key, buf, options ?? {});
