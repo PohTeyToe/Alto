@@ -36,17 +36,16 @@ export interface UpdateEntry {
 export class UpdateError extends Error {}
 
 /**
- * Local update feeds for development, such as Riff's feed served on the
- * Mac mini (pnpm feed:serve). A dev dashboard (import.meta.env.DEV) reads
- * them, in the browser, from VITE_APPOS_DEV_UPDATE_ORIGINS (comma-separated
- * origins), and a sandbox on *.localhost takes the same list for the bundles
- * and apps it may load from a URL (workers/sandbox/src/range.ts); production builds
- * never do. The sandbox reads no feeds.
+ * Local update feeds for development. A dev dashboard (import.meta.env.DEV)
+ * reads them, in the browser, from VITE_APPOS_DEV_UPDATE_ORIGINS
+ * (comma-separated origins; none when unset), and a sandbox on *.localhost
+ * takes the same list for the bundles and apps it may load from a URL
+ * (workers/sandbox/src/range.ts); production builds never do. The sandbox
+ * reads no feeds.
  */
-const DEFAULT_DEV_UPDATE_ORIGINS = ["https://mac-mini.taile68139.ts.net:10061", "http://127.0.0.1:10061"];
 
 export function devUpdateOrigins(value: string | undefined): string[] {
-  if (value === undefined) return DEFAULT_DEV_UPDATE_ORIGINS;
+  if (value === undefined) return [];
   const out: string[] = [];
   for (const part of value.split(",")) {
     try {
