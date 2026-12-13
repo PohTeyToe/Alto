@@ -108,6 +108,7 @@ import { RUNNER_RESET, isCodeReset, resetAnswer, toRunner } from "./runner-reset
 import { cappedStream, leaving, readJson, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
+import { MAX_AI_REQUEST } from "../../packages/appos-host/src/ai-call";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
 import { MintStore, mintCall, mintDeploy, mintOrigin, mintPublic } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
@@ -5202,7 +5203,7 @@ function aiApp(app: string): boolean {
  */
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
-  const body = () => objectBody(request, 4 * 1024 * 1024);
+  const body = () => objectBody(request, MAX_AI_REQUEST);
   try {
     if (path === "/ai" && request.method === "GET") return json(await account.summary());
     if (path === "/ai/refused" && request.method === "GET") {

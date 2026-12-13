@@ -14,7 +14,7 @@
 //   errors: { error: { message, type } }, type as the gateway names them
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
+import { MAX_AI_REQUEST, sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
 import { callMeter, claudeModel } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
@@ -26,7 +26,6 @@ const VERCEL_GATEWAY_HOST = "ai-gateway.vercel.sh";
  */
 export const APPOS_GATEWAY_KEY = "appos";
 const MAX_OUTPUT_TOKENS = 4096;
-const MAX_BODY = 4 * 1024 * 1024;
 
 /** "anthropic/claude-…" picks that Claude model (claudeModel); any other id is a hint for the default. */
 function modelFor(id: string | null): string {
@@ -87,7 +86,7 @@ export async function gatewayResponse(request: Request, opts: CallBudget): Promi
   }
   if (request.method !== "POST") return gatewayError(404, "not_found", "POST a language model call.");
   // Read only up to the cap, declared length or not.
-  const bytes = await readRequestCapped(request, MAX_BODY);
+  const bytes = await readRequestCapped(request, MAX_AI_REQUEST);
   if (!bytes) return gatewayError(413, "invalid_request_error", "The AI request is over 4 MB.");
   let raw: unknown;
   try {

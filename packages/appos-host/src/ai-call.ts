@@ -22,7 +22,7 @@ const AI_OPTION_KEYS = [
 ] as const;
 
 /** Bigger calls are refused. */
-const MAX_AI_REQUEST = 4 * 1024 * 1024;
+export const MAX_AI_REQUEST = 4 * 1024 * 1024;
 
 /** Stable codes an app sees on a failed AI call. */
 export type AiErrorCode =
