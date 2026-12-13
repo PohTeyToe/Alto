@@ -49,6 +49,17 @@ export class OAuthClients extends DurableObject {
     return this.ctx.storage.sql;
   }
 
+  /** Counts one more request from `ip` this hour; false, counting nothing, past `limit`. Older hours' counts go. */
+  #count(ip: string, limit: number): boolean {
+    const hour = Math.floor(Date.now() / 3600_000);
+    const sql = this.#sql;
+    sql.exec(`DELETE FROM rate WHERE hour < ?`, hour);
+    const n = ((sql.exec(`SELECT n FROM rate WHERE ip = ?`, ip).toArray()[0]?.n as number | undefined) ?? 0) + 1;
+    if (n > limit) return false;
+    sql.exec(`INSERT INTO rate (ip, hour, n) VALUES (?, ?, ?) ON CONFLICT (ip) DO UPDATE SET n = excluded.n`, ip, hour, n);
+    return true;
+  }
+
   /**
    * A client registered here, or null. With `note` (a signed-in person's consent page asked), notes the use, so the
    * registration stays; a request nobody signed in to makes keeps nothing.
@@ -79,13 +90,9 @@ export class OAuthClients extends DurableObject {
   /** Registers a client for a caller at `ip`; false past OAUTH.registrationsPerHour from that IP. */
   register(info: ClientInfo, ip: string): boolean {
     const now = Date.now();
-    const hour = Math.floor(now / 3600_000);
     const sql = this.#sql;
-    sql.exec(`DELETE FROM rate WHERE hour < ?`, hour);
     sql.exec(`DELETE FROM dcr WHERE used IS NULL AND registered < ?`, now - UNUSED_REGISTRATION_MS);
-    const n = ((sql.exec(`SELECT n FROM rate WHERE ip = ?`, ip).toArray()[0]?.n as number | undefined) ?? 0) + 1;
-    if (n > OAUTH.registrationsPerHour) return false;
-    sql.exec(`INSERT INTO rate (ip, hour, n) VALUES (?, ?, ?) ON CONFLICT (ip) DO UPDATE SET n = excluded.n`, ip, hour, n);
+    if (!this.#count(ip, OAUTH.registrationsPerHour)) return false;
     sql.exec(`INSERT INTO dcr (id, info, registered, used) VALUES (?, ?, ?, NULL)`, info.client_id, JSON.stringify(info), now);
     return true;
   }
@@ -109,13 +116,9 @@ export class OAuthClients extends DurableObject {
    */
   startDevice(id: string, ask: DeviceAsk, ip: string): { userCode: string } | null {
     const now = Date.now();
-    const hour = Math.floor(now / 3600_000);
     const sql = this.#sql;
-    sql.exec(`DELETE FROM rate WHERE hour < ?`, hour);
     sql.exec(`DELETE FROM device WHERE until <= ?`, now);
-    const n = ((sql.exec(`SELECT n FROM rate WHERE ip = ?`, ip).toArray()[0]?.n as number | undefined) ?? 0) + 1;
-    if (n > OAUTH.devicesPerHour) return null;
-    sql.exec(`INSERT INTO rate (ip, hour, n) VALUES (?, ?, ?) ON CONFLICT (ip) DO UPDATE SET n = excluded.n`, ip, hour, n);
+    if (!this.#count(ip, OAUTH.devicesPerHour)) return null;
     for (;;) {
       const userCode = newUserCode();
       if (sql.exec(`SELECT 1 FROM device WHERE code = ?`, userCode).toArray().length) continue;

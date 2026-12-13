@@ -258,7 +258,6 @@ export class OAuthError extends Error {
   constructor(
     readonly error: string,
     message: string,
-    readonly status = 400,
   ) {
     super(message);
   }

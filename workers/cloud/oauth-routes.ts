@@ -126,16 +126,15 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
   if (!path.startsWith("/oauth/")) return null;
   const { origin, exports } = deps;
   const url = new URL(request.url);
-  const cors = { "Access-Control-Allow-Origin": "*" };
 
   if (path === "/oauth/metadata" && request.method === "GET") {
-    return ok(serverMetadata(origin), 200, { ...cors, "Cache-Control": "public, max-age=300" });
+    return ok(serverMetadata(origin), 200, { "Cache-Control": "public, max-age=300" });
   }
   if (path === "/oauth/resource" && request.method === "GET") {
     // Any address gets its metadata: whether a file is there is for someone who may know, after sign-in.
     const p = url.searchParams.get("path") ?? "";
     if (!parseResourcePath(p, origin) && !parseWorkspaceResource(`${origin}${p}`, origin)) return oauthError("invalid_target", "Not a file's address.", 404);
-    return ok(resourceMetadata(origin, `${origin}${p}`), 200, { ...cors, "Cache-Control": "public, max-age=300" });
+    return ok(resourceMetadata(origin, `${origin}${p}`), 200, { "Cache-Control": "public, max-age=300" });
   }
   // Registration, tokens and revocation come only through the public route, past its rate limit: never through
   // /api/cloud/oauth/* with a session (or an Origin a script set), which would skip it.
@@ -176,20 +175,19 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
         ...(info.logo_uri ? { logo_uri: info.logo_uri } : {}),
       },
       201,
-      cors,
     );
   }
   if (path === "/oauth/token") {
     if (request.method !== "POST") return oauthError("invalid_request", "POST a form.", 405);
-    return withCors(await token(request, deps), cors);
+    return token(request, deps);
   }
   if (path === "/oauth/revoke") {
     if (request.method !== "POST") return oauthError("invalid_request", "POST a form.", 405);
-    return withCors(await revoke(request, deps), cors);
+    return revoke(request, deps);
   }
   if (path === "/oauth/device_authorization") {
     if (request.method !== "POST") return oauthError("invalid_request", "POST a form.", 405);
-    return withCors(await deviceAuthorization(request, deps), cors);
+    return deviceAuthorization(request, deps);
   }
   if (path === "/oauth/request" || path === "/oauth/decide" || path === "/oauth/device") {
     if (request.method !== "POST") return pageError("method", "POST.", 405);
@@ -217,11 +215,6 @@ export function ipKey(ip: string): string {
   const right = tail ? tail.split(":") : [];
   const full = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
   return `${full.slice(0, 4).map((g) => (g || "0").toLowerCase().replace(/^0+(?=.)/, "")).join(":")}::/64`;
-}
-
-function withCors(res: Response, cors: Record<string, string>) {
-  for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
-  return res;
 }
 
 /**
@@ -302,26 +295,26 @@ async function authorizeRequest(body: Record<string, unknown> | null, person: { 
   if (!found) return back("invalid_target", `Nothing at ${resource.url} is shared with you.`);
   const { hit, role } = found;
   const via = viaFor(resource, client);
-  const { signing } = await deps.keys();
-  const { token: request } = await signPlatformJwt(
-    signing,
-    AUTHZ_REQUEST_TYPE,
-    {
-      sub: person.sub,
-      cid: client.client_id,
-      cname: client.client_name,
-      ckind: client.kind,
-      ru: redirect,
-      cc: q.get("code_challenge")!,
-      ...(state !== undefined ? { st: state } : {}),
-      res: resource.url,
-      app: hit.app,
-      lw: hit.id,
-      via,
-    },
-    OAUTH.requestS,
-  );
+  const request = await signRequest(deps, person, client, {
+    ru: redirect,
+    cc: q.get("code_challenge")!,
+    ...(state !== undefined ? { st: state } : {}),
+    res: resource.url,
+    app: hit.app,
+    lw: hit.id,
+    via,
+  });
   return ok({ request, client: consentClient(client, redirect), file: fileView(hit, resource), role, via, user: consentUser(person) });
+}
+
+/**
+ * The authorization request the consent page holds while its person decides, signed for decide: the person, the client
+ * and what this kind of request adds (where the answer goes, a device, the file or workspace).
+ */
+async function signRequest(deps: OAuthDeps, person: { sub: string }, client: ClientInfo, claims: Record<string, unknown>, lifetimeS = OAUTH.requestS): Promise<string> {
+  const { signing } = await deps.keys();
+  const { token } = await signPlatformJwt(signing, AUTHZ_REQUEST_TYPE, { sub: person.sub, cid: client.client_id, cname: client.client_name, ckind: client.kind, ...claims }, lifetimeS);
+  return token;
 }
 
 /** The client as the consent page shows it: who asks, and where the answer goes. */
@@ -422,15 +415,11 @@ async function deviceRequest(body: Record<string, unknown> | null, person: { sub
   if (!resource || !found) return pageError("invalid_target", `Nothing at ${waiting.ask.resource} is shared with you.`);
   const { hit, role } = found;
   const via = viaFor(resource, client);
-  const { signing } = await deps.keys();
-  const { token: request } = await signPlatformJwt(
-    signing,
-    AUTHZ_REQUEST_TYPE,
+  const request = await signRequest(
+    deps,
+    person,
+    client,
     {
-      sub: person.sub,
-      cid: client.client_id,
-      cname: client.client_name,
-      ckind: client.kind,
       dev: waiting.id,
       du: waiting.until,
       ...(waiting.ask.deviceName ? { dn: waiting.ask.deviceName } : {}),
@@ -495,13 +484,7 @@ async function authorizeWorkspace(
   if (owner !== person.sub) return r.back("invalid_target", `Nothing at ${resource.url} is shared with you.`);
   const via: Via = clientVia(client) ?? "mcp";
   if (via === "git") return r.back("invalid_target", "git reaches one repository, not a workspace.");
-  const { signing } = await deps.keys();
-  const { token: request } = await signPlatformJwt(
-    signing,
-    AUTHZ_REQUEST_TYPE,
-    { sub: person.sub, cid: client.client_id, cname: client.client_name, ckind: client.kind, ru: r.redirect, cc: r.challenge, ...(r.state !== undefined ? { st: r.state } : {}), res: resource.url, ws: 1, via },
-    OAUTH.requestS,
-  );
+  const request = await signRequest(deps, person, client, { ru: r.redirect, cc: r.challenge, ...(r.state !== undefined ? { st: r.state } : {}), res: resource.url, ws: 1, via });
   return ok({ request, client: consentClient(client, r.redirect), workspace: { path: resource.url }, role: "owner", via, user: consentUser(person) });
 }
 
@@ -592,7 +575,8 @@ async function decideDevice(r: Record<string, unknown>, runner: { stub: any; cla
     via: str("via") as Via,
     resource: str("res"),
     ...(str("dn") ? { device: str("dn") } : {}),
-    deviceCode: { hash: str("dev"), expiresAt: typeof r.du === "number" ? r.du : Date.now() + OAUTH.codeS * 1000 },
+    // deviceRequest signed du, the code's expiry, beside dev.
+    deviceCode: { hash: str("dev"), expiresAt: r.du as number },
   });
   if ("error" in made) return pageError(made.error, made.description, 403);
   if (!(await devices.decideDevice(str("dev"), { app: str("app"), lw: str("lw"), grant: made.grant }))) {
@@ -632,7 +616,7 @@ async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): P
   return (await dir.memberNow(user, members)) === false;
 }
 
-/** POST /oauth/token: authorization_code (PKCE S256) and refresh_token, for public clients. */
+/** POST /oauth/token: authorization_code (PKCE S256), refresh_token and the device grant (RFC 8628), for public clients. */
 async function token(request: Request, deps: OAuthDeps): Promise<Response> {
   const { origin, exports } = deps;
   const f = await form(request);
@@ -652,7 +636,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     return workspaceToken(request, f, named, client, resource, deps);
   }
   let secret: { app: string; id: string; grant: string } | undefined;
-  let answer: { user: string; role: Role; via: Via; resource: string; refresh?: string } | { error: string; description: string };
+  let answer: { user: string; role: Role; via: Via; resource: string; refresh: string } | { error: string; description: string };
   if (grantType === DEVICE_GRANT) {
     // RFC 8628 §3.4-3.5: the device code is the proof, and it waits for the person until they decide.
     const deviceCode = f.get("device_code") ?? "";
@@ -670,7 +654,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     secret = { app: made.app, id: made.lw, grant: made.grant };
     answer = await runner.stub.platformAgentRedeem({ app: made.app, className: runner.className, grant: made.grant, secret: deviceCode, client, device: true, ...(resource ? { resource } : {}) });
   } else if (grantType === "authorization_code") {
-    const code = parseSecret(f.get("code"), "ac");
+    const code = named;
     const runner = code && runnerOf(exports, code.app, code.id);
     if (!code || !runner) return oauthError("invalid_grant", "This authorization code is not valid.");
     secret = code;
@@ -685,7 +669,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
       ...(resource ? { resource } : {}),
     });
   } else if (grantType === "refresh_token") {
-    const rt = parseSecret(f.get("refresh_token"), "rt");
+    const rt = named;
     const runner = rt && runnerOf(exports, rt.app, rt.id);
     if (!rt || !runner) return oauthError("invalid_grant", "This refresh token is not valid.");
     secret = rt;
@@ -711,7 +695,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     access_token: access,
     token_type: "Bearer",
     expires_in: OAUTH.accessS,
-    ...(answer.refresh ? { refresh_token: formatSecret({ kind: "rt", app: secret.app, id: secret.id, grant: secret.grant, secret: answer.refresh }) } : {}),
+    refresh_token: formatSecret({ kind: "rt", app: secret.app, id: secret.id, grant: secret.grant, secret: answer.refresh }),
   });
 }
 
