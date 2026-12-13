@@ -2,7 +2,7 @@
 // instance, served by appos-statewire's statewireFile as the baseline app serves its own.
 //
 //   State     { connections: [{ slug, name, url, connection?, status, error?, tools: [{ name, title?,
-//               description? }], readAt?, addedAt }], log: [{ id, kind, connection, name, by, at, ok, ms, detail }] }
+//               description? }], addedAt }], log: [{ id, kind, connection, name, by, at, ok, ms, detail }] }
 //               newest log first; `connection` is the id of the appOS connection, never a key
 //   Commands  add { name, url, connection? }      owner: a new connection; with its appOS connection, its tools are
 //                                                 read at once, and without one it waits to be connected

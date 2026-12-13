@@ -25,8 +25,6 @@ export type Connection = {
   error?: string;
   /** Its tools as last read, each as the connection describes it. */
   tools: Tool[];
-  /** When its tools were last read (ms). */
-  readAt?: number;
   addedAt: number;
 };
 
@@ -94,7 +92,7 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS connections (
       slug TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, connection TEXT,
-      status TEXT NOT NULL, error TEXT, tools TEXT NOT NULL, read_at INTEGER, added_at INTEGER NOT NULL)`);
+      status TEXT NOT NULL, error TEXT, tools TEXT NOT NULL, added_at INTEGER NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS log (
       id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, connection TEXT NOT NULL, name TEXT NOT NULL,
       by TEXT NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, detail TEXT NOT NULL)`);
@@ -109,7 +107,7 @@ export class Store {
   }
 
   connections(): Connection[] {
-    return this.#sql(`SELECT slug, name, url, connection, status, error, tools, read_at, added_at FROM connections ORDER BY added_at, slug`).map((r) => ({
+    return this.#sql(`SELECT slug, name, url, connection, status, error, tools, added_at FROM connections ORDER BY added_at, slug`).map((r) => ({
       slug: String(r.slug),
       name: String(r.name),
       url: String(r.url),
@@ -117,7 +115,6 @@ export class Store {
       status: r.status === "ok" ? "ok" : "error",
       ...(r.error != null && { error: String(r.error) }),
       tools: JSON.parse(String(r.tools)) as Tool[],
-      ...(r.read_at != null && { readAt: Number(r.read_at) }),
       addedAt: Number(r.added_at),
     }));
   }
@@ -141,9 +138,9 @@ export class Store {
     else if (change.connection !== undefined) this.#sql(`UPDATE connections SET connection = ? WHERE slug = ?`, change.connection, slug);
   }
 
-  read(slug: string, result: { tools: Tool[] } | { error: string }, now = Date.now()): void {
-    if ("tools" in result) this.#sql(`UPDATE connections SET status = 'ok', error = NULL, tools = ?, read_at = ? WHERE slug = ?`, JSON.stringify(result.tools), now, slug);
-    else this.#sql(`UPDATE connections SET status = 'error', error = ?, read_at = ? WHERE slug = ?`, result.error, now, slug);
+  read(slug: string, result: { tools: Tool[] } | { error: string }): void {
+    if ("tools" in result) this.#sql(`UPDATE connections SET status = 'ok', error = NULL, tools = ? WHERE slug = ?`, JSON.stringify(result.tools), slug);
+    else this.#sql(`UPDATE connections SET status = 'error', error = ? WHERE slug = ?`, result.error, slug);
   }
 
   remove(slug: string): boolean {
