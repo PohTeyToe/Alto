@@ -1,6 +1,6 @@
 /**
- * `appos host …`: an agent's host actions on a personal host (appOS docs/host-contract.md, "Host logins" and "Host
- * actions"). The person approves one sign-in for this machine's agent, in person on the host's own page, for exactly the
+ * `appos host …`: an agent's host actions on a personal host (the host serves
+ * /api/cloud/cli/host/*; no server for it is in this repo). The person approves one sign-in for this machine's agent, in person on the host's own page, for exactly the
  * actions below and no app's files; it is listed with their sign-ins (the host's page and appOS Settings, Accounts),
  * where they end it, and the host records each action it takes.
  *
