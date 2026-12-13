@@ -63,7 +63,6 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 /** JSON text (or a value) as an API diff, checked; the error says what's wrong and where. */
