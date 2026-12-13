@@ -198,7 +198,7 @@ export interface Env {
    */
   APPOS_STORE_ORIGIN?: string;
   STORE_FILES: { fetch(request: Request): Promise<Response> };
-  /** "delete": the scheduled cleanup deletes what it finds (default); anything else is a dry run, which only counts. */
+  /** "delete": the scheduled cleanup deletes what it finds; anything else, unset included, is a dry run that only counts. */
   OAUTH_RETENTION?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
   MINT_APP?: string;
