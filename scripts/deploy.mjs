@@ -6,13 +6,16 @@
 //                                          No secret.
 //   node scripts/deploy.mjs sign <dir>     signs the CLI's release: APPOS_CLI_RELEASE_KEY. Runs only site.mjs --sign,
 //                                          no installed package.
-//   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN: deploys cloud and sandbox (each only when it changed:
-//                                          deploy-worker.mjs) while the dashboard's new version uploads, and puts that
-//                                          version live once both have, since the dashboard calls them.
+//   node scripts/deploy.mjs upload <dir>   CLOUDFLARE_API_TOKEN: uploads new versions of cloud, sandbox (each only when
+//                                          it changed: deploy-worker.mjs) and the dashboard, none live yet.
+//   node scripts/deploy.mjs promote <dir>  CLOUDFLARE_API_TOKEN: puts cloud and sandbox live, then the dashboard, since it
+//                                          calls them. The runner uploads while a push from this Mac is on its way, and
+//                                          promotes once GitHub has it.
+//   node scripts/deploy.mjs deploy <dir>   upload, then promote.
 // APPOS_DEPLOY_SHA is the commit (each Worker version's message, which nomOS's prod watcher reads).
 //
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
-// and again right before its promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
+// and again right before the dashboard's promote, deploy and promote look at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
 // below). When main moved on, or a newer commit is live (the runner and the workflow both deploy, and either can be
 // late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
 // one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs, deploy.yml).
@@ -27,13 +30,14 @@ import { join, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
 
 const [step, dirArg] = process.argv.slice(2);
-if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
-  console.error("Usage: node scripts/deploy.mjs build|sign|deploy <dir>");
+if (!["build", "sign", "upload", "promote", "deploy"].includes(step) || !dirArg) {
+  console.error("Usage: node scripts/deploy.mjs build|sign|upload|promote|deploy <dir>");
   process.exit(2);
 }
 const dir = resolve(dirArg);
 const cli = join(dir, "cli");
 const versions = join(dir, "versions");
+const plan = (name) => join(versions, `${name}.json`);
 /** One deadline for the whole step: past it every part still running is killed. The runner allows a step longer. */
 const DEADLINE = Date.now() + 4 * 60_000;
 const gh = process.env.GITHUB_ACTIONS === "true";
@@ -159,32 +163,60 @@ if (step === "sign") {
   finish({ parts: r.parts, errors: r.errors }, r.ok ? 0 : 1);
 }
 
-if (step === "deploy") {
+const uploads = () => [
+  ["cloud upload", "node", ["scripts/deploy-worker.mjs", "workers/cloud/wrangler.jsonc", "upload", plan("cloud")]],
+  ["sandbox upload", "node", ["scripts/deploy-worker.mjs", "workers/sandbox/wrangler.jsonc", "upload", plan("sandbox")]],
+  ["dashboard upload", "pnpm", ["dashboard:upload", versions, "--cli", cli]],
+];
+
+if (step === "upload" || step === "deploy") {
+  if (!process.env.CLOUDFLARE_API_TOKEN) finish({ errors: ["no CLOUDFLARE_API_TOKEN"] }, 1);
+  mkdirSync(versions, { recursive: true });
+  // The newest-wins check goes alongside: an upload puts nothing live, and a superseded deploy promotes nothing.
+  const [r, before, moved] = await Promise.all([parts(uploads()), step === "deploy" ? newerLive() : undefined, step === "deploy" ? mainMoved() : undefined]);
+  if (!r.ok) {
+    if (gh) console.log("::error::An upload failed: nothing went live.");
+    finish({ parts: r.parts, errors: r.errors }, 1);
+  }
+  if (before || moved) {
+    console.log(before ? `${before.sha} (from ${new Date(before.time * 1000).toISOString()}) is live, newer than this commit: not deploying it.` : `main is ${moved} now: not deploying this commit, the newer one deploys.`);
+    finish({ parts: r.parts, superseded: true, live: before?.sha, main: moved });
+  }
+  if (step === "upload") finish({ parts: r.parts });
+  await promoteAll(r.parts);
+}
+
+if (step === "promote") {
   if (!process.env.CLOUDFLARE_API_TOKEN) finish({ errors: ["no CLOUDFLARE_API_TOKEN"] }, 1);
   const [before, moved] = await Promise.all([newerLive(), mainMoved()]);
   if (before || moved) {
     console.log(before ? `${before.sha} (from ${new Date(before.time * 1000).toISOString()}) is live, newer than this commit: not deploying it.` : `main is ${moved} now: not deploying this commit, the newer one deploys.`);
     finish({ superseded: true, live: before?.sha, main: moved });
   }
-  const r = await parts([
-    ["cloud", "pnpm", ["cloud:deploy"]],
-    ["sandbox", "pnpm", ["sandbox:upload"]],
-    ["dashboard upload", "pnpm", ["dashboard:upload", versions, "--cli", cli]],
+  await promoteAll({});
+}
+
+/** Cloud and sandbox live, then (main and the live dashboard checked again) the dashboard. */
+async function promoteAll(uploaded) {
+  const w = await parts([
+    ["cloud", "node", ["scripts/deploy-worker.mjs", "workers/cloud/wrangler.jsonc", "promote", plan("cloud")]],
+    ["sandbox", "node", ["scripts/deploy-worker.mjs", "workers/sandbox/wrangler.jsonc", "promote", plan("sandbox")]],
   ]);
-  if (!r.ok) {
+  const all = { ...uploaded, ...w.parts };
+  if (!w.ok) {
     if (gh) console.log("::error::The dashboard's new version stays unpromoted: the live dashboard is unchanged.");
-    finish({ parts: r.parts, errors: r.errors }, 1);
+    finish({ parts: all, errors: w.errors }, 1);
   }
   // Last, right before the promote: a newer commit live, or main moved meanwhile, and this commit's dashboard isn't put
-  // live. Its cloud or sandbox, if either deployed, may now be over the newer commit's (whose deploy can have done them
+  // live. Its cloud or sandbox, if either went live, may now be over the newer commit's (whose deploy can have done them
   // already): exit 3, and main deploys again (deploy-worker.mjs puts back each Worker that differs from main's).
   const [after, movedSince] = await Promise.all([newerLive(), mainMoved()]);
   if (after || movedSince) {
-    const changed = Object.entries(r.parts).filter(([k, v]) => k !== "dashboard upload" && !v.skipped).map(([k]) => k);
+    const changed = Object.entries(w.parts).filter(([, v]) => !v.skipped).map(([k]) => k);
     const newer = after ? `${after.sha} went live meanwhile` : `main moved to ${movedSince} meanwhile`;
     console.log(`${newer}: this commit's dashboard isn't put live${changed.length ? `, but its ${changed.join(" and ")} deployed: main deploys again` : ""}.`);
-    finish({ parts: r.parts, superseded: true, live: after?.sha, main: movedSince, ...(changed.length && { errors: [`${changed.join(", ")} of an older commit may be live under a newer dashboard`] }) }, changed.length ? 3 : 0);
+    finish({ parts: all, superseded: true, live: after?.sha, main: movedSince, ...(changed.length && { errors: [`${changed.join(", ")} of an older commit may be live under a newer dashboard`] }) }, changed.length ? 3 : 0);
   }
   const p = await parts([["dashboard promote", "pnpm", ["dashboard:promote", versions]]]);
-  finish({ parts: { ...r.parts, ...p.parts }, errors: p.errors }, p.ok ? 0 : 1);
+  finish({ parts: { ...all, ...p.parts }, errors: p.errors }, p.ok ? 0 : 1);
 }

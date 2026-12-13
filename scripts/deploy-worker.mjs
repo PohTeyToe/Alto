@@ -1,32 +1,41 @@
 #!/usr/bin/env node
 // Deploys a Worker only when what wrangler would upload differs from the live version, so a push that leaves a
-// Worker as it was skips its deploy (and its routes). Usage: node scripts/deploy-worker.mjs <wrangler config>
+// Worker as it was skips its deploy (and its routes).
+//   node scripts/deploy-worker.mjs <wrangler config>                 upload, then promote
+//   node scripts/deploy-worker.mjs <wrangler config> upload <plan>   uploads a new version, not live; writes <plan>
+//   node scripts/deploy-worker.mjs <wrangler config> promote <plan>  puts what <plan> says live
+// The deploy runner uploads while a push from this Mac is still on its way, and promotes once GitHub has it.
 //
 // The fingerprint is wrangler's own bundle (a --dry-run, minus its source map and README), the static assets, the
 // config file and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
 // over the API. Anything that can't be read (no token, a split deployment, an API error) deploys.
 //
 // The tag's last 8 characters are the config's alone (the file and wrangler's version). When they match the live
-// version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes): the dry run's bundle is
-// uploaded as a new version as it is (`versions upload --no-bundle`) and put live over the API (promote.mjs), ~1-2 s
-// less than `wrangler deploy`, which bundles again and deploys the routes. Otherwise, or if that fails, wrangler deploy.
+// version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes, compatibility): the dry
+// run's bundle is uploaded as a new version as it is, and promoted over the API (promote.mjs). A Worker without static
+// assets is uploaded with one API call, its bindings inherited from the live version (`bindings_inherit=strict`); one
+// with assets by `wrangler versions upload --no-bundle`. Otherwise, or if the upload fails, the promote is a plain
+// `wrangler deploy`, which uploads and goes live in one.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
 import { promote, uploadedVersion } from "./promote.mjs";
 
-const configPath = process.argv[2];
-if (!configPath) throw new Error("usage: deploy-worker.mjs <wrangler config>");
+const [configPath, mode = "deploy", planPath] = process.argv.slice(2);
+if (!configPath || !["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !planPath)) {
+  console.error("usage: deploy-worker.mjs <wrangler config> [upload|promote <plan file>]");
+  process.exit(2);
+}
 
-const wrangler = (args) => {
-  const r = spawnSync("wrangler", ["-c", configPath, "--env=", ...args], { stdio: "inherit" });
-  if (r.status !== 0) process.exit(r.status ?? 1);
+const wrangler = (args, env) => {
+  const r = spawnSync("wrangler", ["-c", configPath, "--env=", ...args], { stdio: "inherit", env: { ...process.env, ...env } });
+  return r.status ?? 1;
 };
-/** The same, without blocking: the live tag is fetched while the dry run goes. */
+/** The same, without blocking: the live version is fetched while the dry run goes. */
 const wranglerAsync = (args) =>
   new Promise((done) =>
     spawn("wrangler", ["-c", configPath, "--env=", ...args], { stdio: "inherit" })
@@ -34,81 +43,122 @@ const wranglerAsync = (args) =>
       .on("exit", (code) => (code === 0 ? done() : process.exit(code ?? 1))),
   );
 
-const files = (dir) =>
-  readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile())
-    .map((e) => join(e.parentPath, e.name))
-    .sort();
-
 const rawConfig = readJsonc(readFileSync(configPath, "utf8"), configPath);
-const hash = createHash("sha256");
-const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
-const wranglerVersion = createRequire(import.meta.url)("wrangler/package.json").version;
-add("wrangler", wranglerVersion);
-add("config", readFileSync(configPath));
-const configHash = createHash("sha256").update(`${wranglerVersion}\0`).update(readFileSync(configPath)).digest("hex").slice(0, 8);
+const token = process.env.CLOUDFLARE_API_TOKEN;
+const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? rawConfig.account_id;
+const sha = process.env.APPOS_DEPLOY_SHA;
 
-const live = liveTag();
-const out = mkdtempSync(join(tmpdir(), "deploy-worker-"));
-process.on("exit", () => rmSync(out, { recursive: true, force: true }));
-await wranglerAsync(["deploy", "--dry-run", "--outdir", out]);
-for (const f of files(out)) if (!f.endsWith(".map") && !f.endsWith("README.md")) add(`bundle/${relative(out, f)}`, readFileSync(f));
-if (rawConfig.assets?.directory) {
-  const assets = resolve(dirname(configPath), rawConfig.assets.directory);
-  for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));
+async function api(path, init = {}, query = "") {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${rawConfig.name}/${path}${query}`, {
+    ...init,
+    headers: { authorization: `Bearer ${token}`, ...init.headers },
+    signal: AbortSignal.timeout(init.method === "POST" ? 60_000 : 10_000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!body.success) throw new Error(`${path}: ${res.status} ${JSON.stringify(body.errors ?? body)}`);
+  return body.result;
 }
-const fingerprint = `${hash.digest("hex").slice(0, 16)}${configHash}`;
 
-async function liveTag() {
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? rawConfig.account_id;
-  if (!token || !account) return "no CLOUDFLARE_API_TOKEN";
-  const api = async (path) => {
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${rawConfig.name}/${path}`, {
-      headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    const body = await res.json();
-    if (!body.success) throw new Error(`${path}: ${res.status} ${JSON.stringify(body.errors)}`);
-    return body.result;
+if (mode === "promote") await promotePlan(JSON.parse(readFileSync(planPath, "utf8")));
+else {
+  const plan = await upload();
+  if (mode === "upload") writeFileSync(planPath, JSON.stringify(plan));
+  else await promotePlan(plan);
+}
+
+/** What goes live, uploaded already when it can be: { action: "unchanged" | "version" | "deploy", fingerprint, … }. */
+async function upload() {
+  const files = (dir) =>
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => join(e.parentPath, e.name))
+      .sort();
+  const hash = createHash("sha256");
+  const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
+  const wranglerVersion = createRequire(import.meta.url)("wrangler/package.json").version;
+  add("wrangler", wranglerVersion);
+  add("config", readFileSync(configPath));
+  const configHash = createHash("sha256").update(`${wranglerVersion}\0`).update(readFileSync(configPath)).digest("hex").slice(0, 8);
+
+  const livePromise = liveVersion();
+  const out = mkdtempSync(join(tmpdir(), "deploy-worker-"));
+  process.on("exit", () => rmSync(out, { recursive: true, force: true }));
+  await wranglerAsync(["deploy", "--dry-run", "--outdir", out]);
+  const bundle = files(out).filter((f) => !f.endsWith(".map") && !f.endsWith("README.md"));
+  for (const f of bundle) add(`bundle/${relative(out, f)}`, readFileSync(f));
+  if (rawConfig.assets?.directory) {
+    const assets = resolve(dirname(configPath), rawConfig.assets.directory);
+    for (const f of files(assets)) add(`assets/${relative(assets, f)}`, readFileSync(f));
+  }
+  const fingerprint = `${hash.digest("hex").slice(0, 16)}${configHash}`;
+  const live = await livePromise;
+
+  if (live.tag === fingerprint) {
+    console.log(`${rawConfig.name} is unchanged (${fingerprint}); not deploying.`);
+    return { action: "unchanged", fingerprint };
+  }
+  const sameConfig = token && /^[0-9a-f]{24}$/.test(live.tag ?? "") && live.tag.slice(16) === configHash;
+  if (!sameConfig) {
+    console.log(`${rawConfig.name}: ${fingerprint}, live ${live.tag ?? live.error}; its config changed: the promote deploys it whole.`);
+    return { action: "deploy", fingerprint };
+  }
+  const main = bundle.find((f) => /\.m?js$/.test(f));
+  try {
+    const versionId = rawConfig.assets || bundle.length !== 1 ? wranglerUpload(main, fingerprint, out) : await apiUpload(main, fingerprint, live);
+    console.log(`${rawConfig.name}: ${fingerprint} uploaded as version ${versionId}, not live yet (live ${live.tag}).`);
+    return { action: "version", fingerprint, versionId };
+  } catch (e) {
+    console.log(`::warning::${rawConfig.name}: the code-only upload failed (${e.message}); the promote deploys it whole.`);
+    return { action: "deploy", fingerprint };
+  }
+}
+
+/** The live version: its tag and its bindings' names, or why they couldn't be read. */
+async function liveVersion() {
+  if (!token || !account) return { error: "no CLOUDFLARE_API_TOKEN" };
+  try {
+    const [deployment] = (await api("deployments")).deployments;
+    if (deployment?.versions.length !== 1) return { error: "no single live version" };
+    const version = await api(`versions/${deployment.versions[0].version_id}`);
+    return { tag: version.annotations?.["workers/tag"] ?? "untagged", bindings: version.resources?.bindings ?? [] };
+  } catch (e) {
+    return { error: String(e) };
+  }
+}
+
+/** One POST of the bundle as a version; every binding, secrets too, is the live version's (the config is the same). */
+async function apiUpload(main, fingerprint, live) {
+  const metadata = {
+    main_module: basename(main),
+    compatibility_date: rawConfig.compatibility_date,
+    compatibility_flags: rawConfig.compatibility_flags ?? [],
+    bindings: live.bindings.map((b) => ({ type: "inherit", name: b.name })),
+    annotations: { "workers/tag": fingerprint, ...(sha && { "workers/message": sha }) },
   };
-  try {
-    const [live] = (await api("deployments")).deployments;
-    if (live?.versions.length !== 1) return "no single live version";
-    return (await api(`versions/${live.versions[0].version_id}`)).annotations?.["workers/tag"] ?? "untagged";
-  } catch (e) {
-    return String(e);
-  }
+  const form = new FormData();
+  form.set("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+  form.set(basename(main), new Blob([readFileSync(main)], { type: "application/javascript+module" }), basename(main));
+  const version = await api("versions", { method: "POST", body: form }, "?bindings_inherit=strict");
+  if (!version?.id) throw new Error(`no version id in ${JSON.stringify(version).slice(0, 200)}`);
+  return version.id;
 }
 
-const liveFingerprint = await live;
-if (liveFingerprint === fingerprint) {
-  console.log(`${rawConfig.name} is unchanged (${fingerprint}); not deploying.`);
-} else {
-  const sha = process.env.APPOS_DEPLOY_SHA;
-  const annotate = ["--tag", fingerprint, ...(sha ? ["--message", sha] : [])];
-  const sameConfig = /^[0-9a-f]{24}$/.test(liveFingerprint) && liveFingerprint.slice(16) === configHash && process.env.CLOUDFLARE_API_TOKEN;
-  if (sameConfig && (await codeOnly(annotate))) console.log(`${rawConfig.name}: ${fingerprint} live (code only; live was ${liveFingerprint}).`);
-  else {
-    console.log(`${rawConfig.name}: ${fingerprint}, live ${liveFingerprint}; deploying.`);
-    wrangler(["deploy", ...annotate]);
-  }
-}
-
-/** The dry run's bundle as a new version, put live; false when it couldn't be (wrangler deploy then goes). */
-async function codeOnly(annotate) {
+function wranglerUpload(main, fingerprint, out) {
   const versionFile = join(out, "version.json");
-  const main = join(out, readdirSync(out).find((f) => /\.(m?js)$/.test(f)) ?? "worker.js");
-  const r = spawnSync("wrangler", ["-c", configPath, "--env=", "versions", "upload", main, "--no-bundle", ...annotate], { stdio: "inherit", env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: versionFile } });
-  if (r.status !== 0 || !existsSync(versionFile)) {
-    console.log(`::warning::${rawConfig.name}: the code-only upload failed (exit ${r.status}); deploying with wrangler deploy.`);
-    return false;
+  const status = wrangler(["versions", "upload", main, "--no-bundle", "--tag", fingerprint, ...(sha ? ["--message", sha] : [])], { WRANGLER_OUTPUT_FILE_PATH: versionFile });
+  if (status !== 0 || !existsSync(versionFile)) throw new Error(`wrangler versions upload: exit ${status}`);
+  return uploadedVersion(versionFile);
+}
+
+async function promotePlan(plan) {
+  if (plan.action === "unchanged") return console.log(`${rawConfig.name} is unchanged (${plan.fingerprint}); not deploying.`);
+  if (plan.action === "version") {
+    try {
+      return await promote(configPath, plan.versionId);
+    } catch (e) {
+      console.log(`::warning::${rawConfig.name}: putting version ${plan.versionId} live failed (${e.message}); deploying it whole.`);
+    }
   }
-  try {
-    await promote(configPath, uploadedVersion(versionFile));
-    return true;
-  } catch (e) {
-    console.log(`::warning::${rawConfig.name}: putting the uploaded version live failed (${e.message}); deploying with wrangler deploy.`);
-    return false;
-  }
+  const status = wrangler(["deploy", "--tag", plan.fingerprint, ...(sha ? ["--message", sha] : [])]);
+  if (status !== 0) process.exit(status);
 }

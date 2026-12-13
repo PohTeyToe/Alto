@@ -4,6 +4,7 @@
 # the container at login (Docker's restart policy restarts it if it stops). Run again after changing the runner, or to
 # refresh a secret: the container is made anew, its volumes (the warm checkout, node_modules) stay.
 #   sh infra/deploy-runner/install.sh
+# The Mac's appOS clone (~/code/appos, or APPOS_GIT=<its .git>) is mounted read-only, for pushes from this Mac.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$HOME/.appos-deploy-runner/logs"
@@ -27,6 +28,8 @@ put APPOS_CLI_RELEASE_KEY appos_cli_release_key
 put APPOS_DEPLOY_CLOUDFLARE_TOKEN cloudflare_api_token
 
 docker compose -f "$here/compose.yaml" up -d --force-recreate
+# Its pre-push hook, which tells the runner of a push to main (sh scripts/pre-push.sh install, as pnpm install does).
+(cd "$here/../.." && sh scripts/pre-push.sh install) || true
 
 # At login: OrbStack (it doesn't start by itself here), then the container. A failed start is a launchd job's failed
 # exit, which nomOS's error sources report.

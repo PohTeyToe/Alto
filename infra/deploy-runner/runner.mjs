@@ -10,6 +10,13 @@
 // the commit's own scripts/deploy.mjs build, sign and deploy, the same steps the Deploy workflow runs. It deploys
 // newest-wins: main having moved meanwhile, or a newer commit being live, stops it. Every command has a time limit.
 //
+// A push from this Mac starts sooner: appOS's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
+// starts sending it. The commit is fetched from the Mac's appOS clone (its .git mounted read-only at /host/appos.git:
+// builder worktrees share its objects), built, and uploaded, nothing live; it's promoted once GitHub says main is that
+// commit, by its push event or an ls-remote every 300 ms, whichever comes first. A push GitHub refused, or main moving
+// to another commit, drops it within 20 s: the versions it uploaded stay unused, nothing pointing at them. A commit
+// that isn't in that clone waits for its push event.
+//
 // Every git, install, build and deploy runs as the node user (uid 1000); this process runs as root only to read the
 // secrets, which stay root's alone in /run/secrets, and hands each step only the one it needs, as the workflow does:
 //   deploy_key             read-only SSH deploy key of assistant-ui/appOS
@@ -20,7 +27,7 @@
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
 // logs/runs/<sha>.log. A failed deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
 // GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already); GET /main is
-// main's head on GitHub (scripts/deploy.mjs asks it).
+// main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -44,6 +51,8 @@ const TREE = join(DATA, "appos"); // node's: the warm checkout and its node_modu
 const STORE = join(DATA, "pnpm-store");
 const WORK = join(DATA, "work"); // node's: scripts/deploy.mjs's folder (the CLI release, the dashboard version)
 const STATE_FILE = join(DATA, "state.json");
+const HOST_GIT = process.env.HOST_GIT ?? "/host/appos.git"; // the Mac's clone, read-only (compose.yaml)
+const CONFIRM_MS = 20_000;
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
 
 const secret = (name) => {
@@ -222,6 +231,33 @@ async function installKey() {
   return createHash("sha256").update(`${process.env.PNPM_VERSION ?? ""}\n${lines.join("\n")}`).digest("hex").slice(0, 24);
 }
 
+/** Push events by commit, for a pre-push run waiting on its own. */
+const pushSeen = new Map();
+
+/**
+ * Whether GitHub took a commit pushed from this Mac: main is it, by its push event or an ls-remote every 300 ms, within
+ * 20 s. Main moving to a third commit (neither the one it was nor this) is a no.
+ */
+function confirmation(sha) {
+  let settle;
+  let done = false;
+  const promise = new Promise((resolve) => (settle = (r) => done || ((done = true), pushSeen.delete(sha), resolve({ ...r, at: Date.now() }))));
+  pushSeen.set(sha, () => settle({ ok: true, by: "push event" }));
+  void (async () => {
+    const until = Date.now() + CONFIRM_MS;
+    let before;
+    while (!done && Date.now() < until) {
+      const head = await remoteHead().catch(() => undefined);
+      if (head === sha) return settle({ ok: true, by: "ls-remote" });
+      if (head && before === undefined) before = head;
+      else if (head && head !== before) return settle({ ok: false, why: `main moved to ${head.slice(0, 8)}` });
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    settle({ ok: false, why: `main wasn't it within ${CONFIRM_MS / 1000} s` });
+  })();
+  return { promise, stop: () => settle({ ok: false, why: "stopped" }) };
+}
+
 async function deploy(reasons) {
   const t0 = Date.now();
   const times = {};
@@ -232,25 +268,40 @@ async function deploy(reasons) {
     t = now;
   };
 
-  // 1. The newest main: fetched into root's mirror with the deploy key, then into node's checkout from there.
-  await rootGit(["fetch", "-q", "--depth=1", "--no-tags", "origin", `+refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
-  const sha = (await must("git rev-parse", "git", ["-C", MIRROR, "rev-parse", BRANCH], { asRoot: true, cwd: DATA })).trim();
+  // 1. The newest main: fetched into root's mirror with the deploy key, then into node's checkout from there. Or a
+  // commit being pushed from this Mac (the last thing asked was its pre-push), from the Mac's clone.
+  const prepush = reasons.at(-1)?.prepush;
+  let sha;
+  let confirmed;
+  if (prepush) {
+    if ((await run("git", ["-C", HOST_GIT, "cat-file", "-e", `${prepush}^{commit}`], { cwd: DATA, quiet: true, limit: 5000 })).code !== 0) {
+      log(`pre-push ${prepush.slice(0, 8)}: not in ${HOST_GIT}; its push event deploys it`);
+      return;
+    }
+    sha = prepush;
+    confirmed = confirmation(sha);
+  } else {
+    await rootGit(["fetch", "-q", "--depth=1", "--no-tags", "origin", `+refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    sha = (await must("git rev-parse", "git", ["-C", MIRROR, "rev-parse", BRANCH], { asRoot: true, cwd: DATA })).trim();
+  }
   // A kick, or a deploy that found an older commit's Worker under a newer dashboard, deploys main even when it's
   // deployed already (each Worker unchanged from what's live is skipped).
   const force = reasons.some((r) => r.force);
   if (sha === state.deployed && !force) {
+    confirmed?.stop();
     log(`main ${sha.slice(0, 8)} is deployed already (${reasons.map((r) => r.why).join(", ")})`);
     return;
   }
   // A commit that failed is tried again only when asked (its push, or POST /kick), not on every poll or reconnect.
-  if (sha === state.failed && !reasons.some((r) => r.after === sha || r.force)) return;
+  if (sha === state.failed && !reasons.some((r) => r.after === sha || r.force || r.prepush === sha)) return;
   const out = join(LOGS, "runs", `${sha}.log`);
   writeFileSync(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`);
-  current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch" };
-  const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {} };
+  current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch", ...(prepush && { prepush: true }) };
+  const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
   try {
     if (!existsSync(join(TREE, ".git"))) await must("git init", "git", ["init", "-q", TREE], { out });
-    await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`], { out });
+    if (prepush) await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack", HOST_GIT, sha], { out });
+    else await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`], { out });
     await must("git checkout", "git", ["checkout", "-qf", "--detach", sha], { out });
     // Everything the last run built or left goes; the installed node_modules (and the caches in them) stay.
     await must("git clean", "git", ["clean", "-qffdx", "-e", "node_modules"], { out });
@@ -291,7 +342,22 @@ async function deploy(reasons) {
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
-    const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
+    const deployEnv = { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` };
+    let deployed;
+    if (prepush) {
+      await step("upload", deployEnv);
+      current.phase = "confirm";
+      const c = await confirmed.promise;
+      lap("confirm");
+      if (!c.ok) {
+        log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}; its uploaded versions stay unused`);
+        Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
+        return;
+      }
+      record.confirmedBy = c.by;
+      record.confirmedAt = new Date(c.at).toISOString();
+      deployed = await step("promote", deployEnv);
+    } else deployed = await step("deploy", deployEnv);
     if (deployed.olderUnder) {
       log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
       record.superseded = deployed.live ?? deployed.main;
@@ -312,7 +378,10 @@ async function deploy(reasons) {
     // The push of this sha, when its event came: GitHub's pushed_at is whole seconds, so push to live is ±1 s.
     const push = reasons.find((r) => r.after === sha && r.pushedAt);
     Object.assign(record, { ok: true, total: liveAt - t0, liveAt: new Date(liveAt).toISOString(), ...(push && { pushToLive: liveAt - push.pushedAt, eventAfter: push.at - push.pushedAt }) });
-    log(`deployed ${sha.slice(0, 8)} in ${secs(record.total)}${push ? ` (push to live ${secs(record.pushToLive)})` : ""}: ${Object.entries(times).map(([k, v]) => `${k} ${secs(v)}`).join(", ")}; ${summarize(record.parts)}`);
+    // A pre-push run: from GitHub having the commit (its first sight of it) to live.
+    if (record.confirmedAt) record.confirmedToLive = liveAt - Date.parse(record.confirmedAt);
+    const since = push ? ` (push to live ${secs(record.pushToLive)})` : record.confirmedAt ? ` (pre-push; on GitHub to live ${secs(record.confirmedToLive)}, seen by ${record.confirmedBy})` : "";
+    log(`deployed ${sha.slice(0, 8)} in ${secs(record.total)}${since}: ${Object.entries(times).map(([k, v]) => `${k} ${secs(v)}`).join(", ")}; ${summarize(record.parts)}`);
   } catch (e) {
     lap(current?.phase ?? "fail");
     Object.assign(record, { ok: false, total: Date.now() - t0, error: e instanceof Error ? e.message : String(e) });
@@ -320,6 +389,7 @@ async function deploy(reasons) {
     saveState(state);
     log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/runs/${sha}.log)`);
   } finally {
+    confirmed?.stop();
     appendFileSync(join(LOGS, "runs.jsonl"), `${JSON.stringify(record)}\n`);
     recent.unshift(record);
     recent.length = Math.min(recent.length, 20);
@@ -347,6 +417,7 @@ function onDelivery({ event, delivery, signature, body }, via) {
   if (event !== "push") return 204;
   const push = JSON.parse(body);
   if (push.ref !== `refs/heads/${BRANCH}` || push.deleted) return 204;
+  pushSeen.get(push.after)?.();
   kick({ why: `push ${String(push.after).slice(0, 8)} via ${via}`, delivery, after: push.after, pushedAt: typeof push.repository?.pushed_at === "number" ? push.repository.pushed_at * 1000 : undefined });
   return 202;
 }
@@ -412,6 +483,19 @@ const server = createServer((req, res) => {
   if (req.method === "POST" && req.url === "/kick") {
     kick({ why: "kick", force: true });
     return reply(202, { queued: true });
+  }
+  if (req.method === "POST" && req.url === "/prepush") {
+    // Only a commit, from the Mac (the port is bound to its loopback): it's built from the Mac's own clone, and goes
+    // live only once GitHub's main is it, so nothing here needs trusting.
+    let body = "";
+    req.on("data", (c) => (body += c).length > 100 && req.destroy());
+    req.on("end", () => {
+      const sha = body.trim();
+      if (!/^[0-9a-f]{40}$/.test(sha)) return reply(400);
+      kick({ why: `pre-push ${sha.slice(0, 8)}`, prepush: sha });
+      reply(202, { queued: true });
+    });
+    return;
   }
   if (req.method === "POST" && req.url === "/github") {
     const chunks = [];

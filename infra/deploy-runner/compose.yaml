@@ -21,6 +21,8 @@ services:
       - data:/data
       - ${HOME}/.appos-deploy-runner/logs:/logs
       - secrets:/run/secrets:ro
+      # The Mac's appOS clone, read-only: a commit pushed from this Mac (pre-push hook) is fetched from it.
+      - ${APPOS_GIT:-${HOME}/code/appos/.git}:/host/appos.git:ro
 volumes:
   data:
     name: appos-deploy-runner-data
