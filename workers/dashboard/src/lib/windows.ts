@@ -23,10 +23,11 @@ const idOf = (url: string | null) => (url ? tabAt(url.split(/[?#]/, 1)[0])?.id :
 function load(): wm.Wm {
   const fresh = wm.start("/");
   try {
-    // A link's ?side= wins over what was kept.
+    const kept = wm.parse(JSON.parse(localStorage.getItem(KEY) ?? "null"));
+    // A link's ?side= wins over what was kept, unless it names the screen the kept side window shows (a reload).
     const linked = new URLSearchParams(location.search).get("side");
-    if (linked) return wm.open(fresh, "side", screenOf(linked));
-    return wm.parse(JSON.parse(localStorage.getItem(KEY) ?? "null")) ?? fresh;
+    if (linked && (!kept || wm.current(kept, "side") !== screenOf(linked))) return wm.open(fresh, "side", screenOf(linked));
+    return kept ?? fresh;
   } catch {
     return fresh;
   }
@@ -66,7 +67,8 @@ export const setMain = (path: string) => set(wm.replace(state, "main", path));
  * (true); otherwise the caller changes the route (false).
  */
 export function openFromApp(id: string, o: { wide: boolean; from: string | undefined }): boolean {
-  if (!o.from || o.from === id) return false;
+  // Narrow, the side window isn't drawn (Layout): the open is a route change, or it would land out of sight.
+  if (!o.wide || !o.from || o.from === id) return false;
   if (wm.target(state, { wide: o.wide, from: "main", prefersSide: true }) !== "side") return false;
   set(wm.open(state, "side", screenOf(id)));
   return true;

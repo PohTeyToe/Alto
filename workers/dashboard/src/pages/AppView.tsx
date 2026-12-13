@@ -105,14 +105,18 @@ export function AppRoute({ tab }: { tab?: string } = {}) {
     openTab(id);
     // Its pane, if it opened behind what showed (src/lib/opening.ts), is the tab's now.
     opened(id);
-    // Built-in tabs (the App Store, start pages) are not live files.
-    if (isBuiltinId(id)) return;
-    void getLiveFile(id).then((g) => {
-      // Selecting its tab uses it too: opening the app comes back to it.
-      if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
-    });
+    markOpened(id);
   }, [id]);
   return null;
+}
+
+/** File `id` showed (its tab selected, or beside in the side window): Home's recent files and opening its app come back to it. */
+export function markOpened(id: string) {
+  // Built-in tabs (the App Store, start pages) are not live files.
+  if (isBuiltinId(id)) return;
+  void getLiveFile(id).then((g) => {
+    if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
+  });
 }
 
 /** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/lib/app-url.ts). */
