@@ -108,6 +108,19 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
  * /ai/refused (an app server's call refused since a time), and POST
  * /ai/call, the shell's own model calls for an app.
  */
+/** How far ahead of the cloud's clock a device's decision time may be: past it, the decision counts as made now. */
+const DECIDED_SKEW_MS = 5 * 60_000;
+
+/**
+ * When the person made the grant change a PUT …/apps carries (?at=, ms, the device's clock): the latest decision wins
+ * (AiAccount setPolicies). One with none (an older page) is now; one further ahead than DECIDED_SKEW_MS is now too, so
+ * a device's clock set ahead can't make its decisions outlast every later one.
+ */
+export function decidedAt(request: Request, now = Date.now()): number {
+  const at = Number(new URL(request.url).searchParams.get("at"));
+  return Number.isSafeInteger(at) && at > 0 && at <= now + DECIDED_SKEW_MS ? at : now;
+}
+
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, MAX_AI_REQUEST);
@@ -142,8 +155,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
         patch[did] = p;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
-      await account.setPolicies(user, patch);
-      return json({ ok: true });
+      return json({ ok: true, decided: await account.setPolicies(user, patch, decidedAt(request)) });
     }
     if (path === "/ai/call" && request.method === "POST") {
       const { app, model, options } = await body();
@@ -320,8 +332,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
         patch[did] = p;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
-      await account.setPolicies(user, provider.id, patch);
-      return json({ ok: true });
+      return json({ ok: true, decided: await account.setPolicies(user, provider.id, patch, decidedAt(request)) });
     }
   } catch (e) {
     if (e instanceof BodyTooBig) return fail("too-big", "Send JSON, under 2 MB.", 413);

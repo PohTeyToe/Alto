@@ -28,6 +28,13 @@ interface StoredKey {
 }
 
 
+/** One app's decision after a write: whether this write's was taken, and the one that stands, with when it was made. */
+export interface Decided<P> {
+  applied: boolean;
+  policy: P | null;
+  at: number;
+}
+
 export class AiAccount extends DurableObject<AiKeyEnv> {
   #user(): string {
     const u = this.ctx.storage.kv.get<string>("user");
@@ -59,15 +66,28 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     return this.ctx.storage.kv.get<Record<string, AppPolicy>>("policies") ?? {};
   }
 
-  /** Sets (or with null, forgets: ask again) each app's policy. */
-  setPolicies(user: string, patch: Record<string, AppPolicy | null>) {
+  /**
+   * Sets (or with null, forgets: ask again) each app's policy, as the person decided it at `at`: only where that is
+   * later than the decision held (decidedAt), so the latest decision wins whichever device sends last. Answers each
+   * app's decision as it stands after, applied or not.
+   */
+  setPolicies(user: string, patch: Record<string, AppPolicy | null>, at: number): Record<string, Decided<AppPolicy>> {
     this.#bind(user);
     const all = this.#policies();
+    const decided = this.ctx.storage.kv.get<Record<string, number>>("decided") ?? {};
+    const out: Record<string, Decided<AppPolicy>> = {};
     for (const [did, p] of Object.entries(patch)) {
-      if (p) all[did] = p;
-      else delete all[did];
+      const applied = at > (decided[did] ?? 0);
+      if (applied) {
+        if (p) all[did] = p;
+        else delete all[did];
+        decided[did] = at;
+      }
+      out[did] = { applied, policy: all[did] ?? null, at: decided[did] ?? 0 };
     }
     this.ctx.storage.kv.put("policies", all);
+    this.ctx.storage.kv.put("decided", decided);
+    return out;
   }
 
   /** Today's spend per app (micro-dollars); a new UTC day starts empty. */
