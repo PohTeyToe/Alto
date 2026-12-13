@@ -5,7 +5,6 @@ import { NotesLayer } from "../canvas/Annotations";
 import { TITLE_H, fitRect, type Camera } from "../canvas/geometry";
 import { moveNote, textNoteAt, type Note } from "../canvas/notes";
 import { imagesFromOwnerOnly, provideImageUrl } from "../canvas/images";
-import { useAccount } from "../lib/cloud";
 import { PRODUCT_NAME } from "../name";
 import { CursorMark } from "./OwnerUI";
 import {
@@ -43,6 +42,18 @@ interface RemoteCursor {
   clickAt?: number;
 }
 
+/**
+ * Pictures the owner names load only from the message itself (a data: image) or from this site: a picture at any other
+ * address would tell whoever serves it that this visitor is looking, and from where.
+ */
+const OWN_PICTURE = /^(data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]|\/(?!\/))/i;
+const ownPicture = (src: unknown): src is string => typeof src === "string" && OWN_PICTURE.test(src);
+const ownShot = (shot: Shot | null): Shot | null => (shot?.kind === "image" && !ownPicture(shot.src) ? null : shot);
+const ownIcons = (scene: Scene): Scene => ({
+  ...scene,
+  windows: (Array.isArray(scene.windows) ? scene.windows : []).map((w) => (w.icon === undefined || ownPicture(w.icon) ? w : { ...w, icon: undefined })),
+});
+
 function savedName(): string | undefined {
   try {
     return localStorage.getItem(NAME_KEY) ?? undefined;
@@ -62,7 +73,6 @@ export function ShareViewer() {
   const { id = "" } = useParams();
   const key = useMemo(() => new URLSearchParams(location.hash.slice(1)).get("k") ?? "", []);
   const valid = SHARE_ID_RE.test(id) && SHARE_KEY_RE.test(key);
-  const account = useAccount();
 
   const [status, setStatus] = useState<Status>(valid ? "connecting" : "bad");
   const [scene, setScene] = useState<Scene>();
@@ -128,11 +138,11 @@ export function ShareViewer() {
             return;
           }
           case "scene":
-            setScene(m.scene);
+            setScene(ownIcons(m.scene));
             setStatus("live");
             return;
           case "shot":
-            setShots((s) => ({ ...s, [m.id]: m.shot }));
+            setShots((s) => ({ ...s, [m.id]: ownShot(m.shot) }));
             return;
           case "image":
             provideImageUrl(m.blob, m.src);
@@ -183,8 +193,9 @@ export function ShareViewer() {
     };
   }, [id, key, valid]);
 
-  // Your name: what you typed before, else your account's, else Guest.
-  const shownName = name || (account.status === "signed-in" ? (account.user.name ?? "") : "");
+  // Your name: only what you type here (remembered for the next share). Your account's name isn't sent on its own: the
+  // owner of the link learns it only if you give it.
+  const shownName = name;
   const nameRef = useRef(shownName);
   nameRef.current = shownName;
   useEffect(() => {
