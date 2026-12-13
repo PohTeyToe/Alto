@@ -13,8 +13,8 @@
 // legacy install, even "1.0.0", and a legacy bundle can never roll an app
 // back once a build has run.
 //
-// No DOM, no network: the dashboard, the sandbox, the cloud and the tests
-// share this file.
+// No DOM, no network: the dashboard, the sandbox and the cloud share this
+// file.
 
 /** A bundle's place in its app's history. */
 export interface Release {

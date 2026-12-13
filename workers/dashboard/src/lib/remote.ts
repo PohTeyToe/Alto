@@ -1,7 +1,8 @@
-// Apps from a URL (decision 17): a server that serves a web app's frontend
-// with a Web App Manifest. The app runs in the same sandbox as bundles, on
-// <label>.apps.auiusercontent.com with label = labelForUrl(its normalized
-// URL); its identity is that URL, shown as "Hosted by <host>". There is no
+// Apps from a URL: a server that serves a web app's frontend with a Web App
+// Manifest. The app runs in the same sandbox as bundles, on
+// <label>.apps.auiusercontent.com with label = labelIn(its normalized URL, the
+// page's origin) (AUI-856, workers/sandbox/src/frame-policy.md); its identity is
+// that URL, shown as "Hosted by <host>". There is no
 // signature: its sandbox origin's service worker serves whatever that server
 // serves now, read straight from it in the browser (AUI-889: no proxy), so the
 // server must send REMOTE_CORS_HEADER on every file, as must its manifest and icon.

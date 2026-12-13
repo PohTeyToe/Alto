@@ -1,6 +1,6 @@
 // Public keys as appOS writes them: "ed25519:<base64url>" or
-// "ecdsa-p256:<base64url>" (33-byte compressed point). Publishers may write
-// standard base64 too; everything is normalized to unpadded base64url.
+// "ecdsa-p256:<base64url>" (33-byte compressed point), unpadded. Publishers'
+// keys come from their DID documents (Multikey or JWK) and are written so.
 
 export type KeyType = "ed25519" | "ecdsa-p256";
 
@@ -50,12 +50,12 @@ export function formatKey(key: PublicKey): string {
   return `${key.type}:${toBase64Url(key.raw)}`;
 }
 
-/** Parses "ed25519:<base64>" (or "ecdsa-p256:…"). Returns undefined if invalid. */
+/** Parses a key as formatKey writes it. Returns undefined for anything else. */
 export function parseKey(text: unknown): PublicKey | undefined {
   if (typeof text !== "string") return undefined;
-  const m = /^(ed25519|ecdsa-p256):(.+)$/i.exec(text.trim());
+  const m = /^(ed25519|ecdsa-p256):([A-Za-z0-9_-]+)$/.exec(text);
   if (!m) return undefined;
-  const type = m[1].toLowerCase() as KeyType;
+  const type = m[1] as KeyType;
   let raw: Uint8Array;
   try {
     raw = fromBase64(m[2]);

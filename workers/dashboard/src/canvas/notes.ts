@@ -154,7 +154,7 @@ export const select = (selected?: string) => set({ selected });
 export const setEditing = (editing?: string) => set({ editing, selected: editing ?? state.selected });
 export const setBackground = (background: Background) => set({ background }, true);
 
-/** Flushes the debounced write now (tests, page hide). */
+/** Flushes the debounced write now (page hide). */
 function flushNotes() {
   if (timer === undefined) return;
   clearTimeout(timer);

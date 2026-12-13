@@ -2,10 +2,11 @@
 // https://plc.directory/<did>) and answers as a small JSON API would: 200 with the document, 404 when there is none, 422
 // when it is another DID's, 400 for an unsupported DID, 502 when the publisher could not be asked.
 //
-// Two places run it. The sandbox's boot page, in the browser (browserDidFetch, the default in identity.ts): it reads
-// the document straight from the publisher, with no credentials, so the sandbox's server never learns which app runs
-// (AUI-856). The publisher must send Access-Control-Allow-Origin: * (plc.directory does); one that doesn't can't be
-// read, and the app doesn't install. And appOS's cloud (workers/cloud/worker.ts), server side, for what it deploys.
+// Any browser page or worker runs it straight from the publisher (browserDidFetch, the default in identity.ts): the
+// sandbox's boot page and service worker, the dashboard, and host pages through appos-host's checkKeys. It reads the
+// document with no credentials, so no server of appOS's learns which app runs (AUI-856). The publisher must send
+// Access-Control-Allow-Origin: * (plc.directory does); one that doesn't can't be read, and the app doesn't install.
+// And appOS's cloud (workers/cloud/worker.ts), server side, for what it deploys.
 import { parseDid } from "./identity.ts";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -60,8 +61,8 @@ const JSON_TYPE = /^application\/(did\+ld\+json|did\+json|ld\+json|json)\s*(;|$)
 export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promise<Response> {
   const did = parseDid(url.searchParams.get("id") ?? "");
   if (!did || did.method === "key") return json({ error: "id must be a did:web or did:plc" }, 400);
+  // parseDid wrote it: https, no port.
   const target = new URL(did.url);
-  if (target.protocol !== "https:" || target.port !== "") return json({ error: "https on 443 only" }, 400);
   let res: Response;
   try {
     res = await fetcher(target.href, {

@@ -17,13 +17,15 @@
 //   same document's verificationMethod, with controller === the DID. Nothing
 //   is fetched to dereference a key.
 //
-// Origin labels (the first DNS label of the sandbox origin)
-//   label = lowercase base32 (RFC 4648, no padding) of SHA-256(UTF-8 of the
-//           full DID): all 52 characters (256 bits). One rule for every
-//           method; origin = https://<label>.apps.auiusercontent.com.
-//   The sandbox checks labelForId(bundle DID) === its own label, nothing
-//   else. Labels that are not app identities must contain a hyphen (for
-//   example dev-<random>), so they can never equal a hash label.
+// Origin labels (the first DNS label of the sandbox origin, AUI-856)
+//   An app runs on labelIn(id, parent): lowercase base32 (RFC 4648, no
+//   padding) of SHA-256 of [id, parent origin] as JSON, 26 characters, or
+//   labelInSalted when the page around it brings a salt; origin =
+//   https://<label>.apps.auiusercontent.com. The boot page checks the bundle's
+//   DID against that label (workers/sandbox/src/frame-policy.md). An app's own
+//   label (labelForId: all 52 characters of SHA-256 of the DID) is no origin's;
+//   it keys the app. Labels that are not app identities contain a hyphen (for
+//   example <label>-companion), so they never equal a hash label.
 //
 // Keys over time
 //   The first keys that sign an app are pinned on its origin. An update must
@@ -122,9 +124,9 @@ export async function labelForId(id: string): Promise<string> {
 }
 
 /**
- * The origin label of an app served from a URL (decision 17): the same
- * hash as a DID's, of its normalized URL (src/lib/remote.ts). A URL starts
- * with "https:" or "http:", a DID with "did:", so the two never collide.
+ * The own label of an app served from a URL (src/lib/remote.ts), as labelForId
+ * is a DID's: the same hash, of its normalized URL. No origin's since AUI-856. A
+ * URL starts with "https:" or "http:", a DID with "did:", so the two never collide.
  */
 export async function labelForUrl(base: string): Promise<string> {
   if (!/^https?:\/\//.test(base)) throw new Error(`Not an app URL: ${base}`);

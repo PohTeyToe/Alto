@@ -111,7 +111,7 @@ export function pruneWindows(open: string[]) {
   set({ ...state, windows: Object.fromEntries(Object.entries(state.windows).filter(([id]) => keep.has(id))) });
 }
 
-/** Flushes the debounced write now (tests, page hide). */
+/** Flushes the debounced write now (page hide). */
 export function flushCanvas() {
   if (timer === undefined) return;
   clearTimeout(timer);

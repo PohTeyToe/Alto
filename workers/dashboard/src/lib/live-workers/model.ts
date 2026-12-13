@@ -1,5 +1,5 @@
 // LiveWorkers (docs: 01-spec/08-live-workers.md): ids and roles.
-// Pure; the cloud worker, the shell and the tests share it.
+// Pure; the cloud worker and the shell share it.
 //
 // A LiveWorker id names its host, its class and its key:
 // "cloud-Board-<key>", "home.example.com-Board-<key>". The host is "cloud"
