@@ -65,7 +65,7 @@ function tokenCookies(header: string | null, names: TokenNames) {
   return { at, rt };
 }
 
-/** When an access token expires (read, not verified: it only decides whether a renewal is coming). */
+/** When an access token says it expires, read unverified: by itself it never makes a token fresh (fresh() verifies it too). */
 function expiresAt(jwt: string): number | undefined {
   try {
     const payload = jwt.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
@@ -159,15 +159,15 @@ async function fresh(at: { value: string } | undefined, verify: Verify, now: num
 }
 
 /**
- * Readies a request for aui-auth: unchanged unless it would renew with a refresh token this Worker already
- * exchanged. `now` is the clock the access token's expiry is read against.
+ * Readies a request for aui-auth: unchanged unless it would renew (`due`: renewalDue's answer, decided once per
+ * request) with a refresh token this Worker already exchanged. `now` is the clock the access token's expiry is read
+ * against.
  */
-export async function prepare(request: Request, store: RenewalStore, names: TokenNames, verify: Verify, now = Date.now()): Promise<Prepared> {
+export async function prepare(request: Request, store: RenewalStore, names: TokenNames, due: string | undefined, now = Date.now()): Promise<Prepared> {
   const header = request.headers.get("cookie");
   const { at, rt } = tokenCookies(header, names);
   const plain: Prepared = { request, setCookies: [], stale: false };
-  if (!rt) return plain;
-  if (await fresh(at, verify, now)) return plain;
+  if (!rt || !due) return plain;
   const exp = at ? expiresAt(at.value) : undefined;
   const record = await store.get(await renewalId(rt.value)).catch(() => null);
   const opened = record ? await open(rt.value, record) : undefined;
@@ -255,7 +255,7 @@ export async function renewOnce<T>(
   let finish: ((set: string[]) => void) | undefined;
   if (due && !underway.has(due)) underway.set(due, new Promise<string[]>((done) => (finish = done)));
   try {
-    const prepared = await prepare(request, store, names, verify, now());
+    const prepared = await prepare(request, store, names, due, now());
     const result = await run(prepared.request);
     const set = setCookiesOf(result);
     await record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
