@@ -7,8 +7,13 @@
  * any other answer, which goes out as it is. `cut()` closes it for the client and cancels the app's side. With
  * `until` (epoch ms) it is cut then by itself. `onEnd` runs once, however it ends.
  */
+/** Whether an answer is an event stream: the answers endable() can end. */
+export function isStream(res: Response): boolean {
+  return !!res.body && (res.headers.get("content-type") ?? "").includes("text/event-stream");
+}
+
 export function endable(res: Response, until?: number, onEnd?: () => void): { res: Response; cut: () => void } | undefined {
-  if (!res.body || !(res.headers.get("content-type") ?? "").includes("text/event-stream")) return undefined;
+  if (!res.body || !isStream(res)) return undefined;
   const reader = res.body.getReader();
   let ctrl!: ReadableStreamDefaultController<Uint8Array>;
   let ended = false;
