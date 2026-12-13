@@ -26,6 +26,7 @@ import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release
 import { instanceName, type InstanceTarget } from "./routing";
 import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
+import { keysKey, openKey, sealKey } from "./ai-keys";
 import { readRequestCapped } from "./bodies";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { fail, json } from "./answers";
@@ -74,6 +75,14 @@ const UPLOADS_OPEN = 2;
 
 /** When an open upload ends unfinished. */
 const uploadEnds = (u: OpenUpload) => Math.min(u.at + UPLOAD_IDLE_MS, u.begun + UPLOAD_MS);
+
+/** The "secrets" row: `sealed` since Dec 13, plain `values` before. */
+interface StoredSecrets {
+  rev: number;
+  iat: number;
+  sealed?: { iv: string; ct: string };
+  values?: Record<string, string>;
+}
 
 export class AppStore extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -434,20 +443,33 @@ export class AppStore extends DurableObject<Env> {
     if (typeof minimumBuild === "number" && minimumBuild > (this.ctx.storage.kv.get<number>("server-floor") ?? 0)) this.ctx.storage.kv.put("server-floor", minimumBuild);
   }
 
-  /** The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. */
-  secrets(): { rev: number; values: Record<string, string> } {
-    const s = this.ctx.storage.kv.get<{ rev: number; iat: number; values: Record<string, string> }>("secrets");
-    return s ? { rev: s.rev, values: s.values } : { rev: 0, values: {} };
+  /**
+   * The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. They are
+   * AES-GCM sealed with APPOS_AI_KEYS_SECRET (ai-keys.ts), bound to this store. Secrets stored before Dec 13 are plain
+   * `values`: they are read as they are, and the publisher's next upload seals them.
+   */
+  async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
+    const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
+    if (!s) return { rev: 0, values: {} };
+    if (!s.sealed) return { rev: s.rev, values: s.values ?? {} };
+    return { rev: s.rev, values: JSON.parse(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#secretsBound(), s.sealed)) };
   }
 
-  /** Replaces every secret with a verified upload; null for one not newer than the last. */
-  setSecrets(values: Record<string, string>, iat: number): number | null {
+  /** Replaces every secret with a verified upload, sealed; null for one not newer than the last. */
+  async setSecrets(values: Record<string, string>, iat: number): Promise<number | null> {
+    // Sealed before the read below, so nothing comes between the check of iat and the write.
+    const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#secretsBound(), JSON.stringify(values));
     const kv = this.ctx.storage.kv;
-    const prev = kv.get<{ rev: number; iat: number }>("secrets");
+    const prev = kv.get<StoredSecrets>("secrets");
     if (prev && iat <= prev.iat) return null;
     const rev = (prev?.rev ?? 0) + 1;
-    kv.put("secrets", { rev, iat, values });
+    kv.put("secrets", { rev, iat, sealed } satisfies StoredSecrets);
     return rev;
+  }
+
+  /** What the secrets are bound to: this store (one per DID), so they open nowhere else. */
+  #secretsBound(): string {
+    return `app-secrets:${this.ctx.id.toString()}`;
   }
 
   /**
