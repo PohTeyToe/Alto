@@ -34,10 +34,9 @@ import {
   type VerifiedSummary,
 } from "./apps";
 import { runningApps } from "./logs";
-import { fetchCloudBundle, signedInFetch } from "./cloud";
+import { signedInFetch } from "./cloud";
 import { bundleUrl } from "./bundle-url";
 import { isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
-import { BundleRangeError } from "./swbn/range";
 import { asTrust, PublisherUnavailableError } from "./swbn/identity";
 import { bundleHash, identitySummary, VerifyError, type VerifiedBundle } from "./swbn/verify";
 import { sha256Hex, sha512Hex } from "./swbn/digest";
@@ -292,8 +291,8 @@ async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["
 /** Verify now. Only an explicit install or a launch without a running copy may swap the active build. */
 async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Promise<CheckResult> {
   if (servedFrom(entry.src)) {
-    // An app whose bundle is stored here keeps updating where the build can't be read by range (no signed file list,
-    // or a range read that failed): it is downloaded whole, below.
+    // An app whose bundle is stored here keeps updating where a range read of the build failed: it is downloaded
+    // whole, below.
     const moved = await moveHosted(app, entry, defer).catch((error: unknown) => {
       if (isHosted(app)) throw error;
       return undefined;
@@ -309,16 +308,9 @@ async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Prom
 
 /**
  * Check the startup ranges now, again from storage at activation and independently in the sandbox.
- * A new download without a signed file list still installs whole.
  */
 async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean, stored?: StoredRanges): Promise<CheckResult | undefined> {
-  let read;
-  try {
-    read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), defer, stored });
-  } catch (error) {
-    if (!stored && error instanceof BundleRangeError && error.code === "no-list") return undefined;
-    throw error;
-  }
+  const read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), defer, stored });
   const got = releaseOf(read.manifest);
   checkUpdate({ did: read.did, hash: read.hash, release: got }, app, entry);
   if (defer) {
@@ -461,8 +453,7 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
 
 /**
  * Installs the cloud's build `hash` of this app, as any update: read by range from the cloud's copy (nothing is
- * downloaded, and a bundle stored here goes; its data stays), downloaded whole only for a build without a signed file
- * list. Same checks, the app's trust, and App info's "Updated to" line.
+ * downloaded, and a bundle stored here goes; its data stays). Same checks, the app's trust, and App info's "Updated to" line.
  */
 export function installCloudBuild(id: string, hash: string): Promise<CheckResult> {
   return after(id, async () => {
@@ -470,19 +461,7 @@ export function installCloudBuild(id: string, hash: string): Promise<CheckResult
     if (!app) return { status: "skipped" };
     try {
       const url = bundleUrl(app.bundleId, hash);
-      let read;
-      try {
-        read = await readHosted(url, app.bundleId, { trust: sandboxTrust(app) });
-      } catch (error) {
-        if (!(error instanceof BundleRangeError && error.code === "no-list")) throw error;
-      }
-      if (!read) {
-        const bundle = await fetchCloudBundle(app.bundleId, hash);
-        await checkBundle(new Uint8Array(bundle), app);
-        const staged = await stage(app, bundle, true);
-        await swapIn(app, bundle, staged);
-        return { status: "updated", version: staged.version, build: staged.build };
-      }
+      const read = await readHosted(url, app.bundleId, { trust: sandboxTrust(app) });
       const got = releaseOf(read.manifest);
       if (read.hash !== hash) throw new UpdateError(`The cloud's build isn't ${app.name} ${hash.slice(0, 8)}.`);
       checkUpdate({ did: read.did, hash: read.hash, release: got }, app);

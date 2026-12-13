@@ -19,7 +19,7 @@ import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { BundleRangeError, HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
+import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
@@ -91,8 +91,8 @@ type HostedRead = BundleAt;
  * Reads the signed bundle at `url` without keeping it whole (readBundleAt: one streamed GET when cold, by range for
  * the gaps), then checks the head as its sandbox checks
  * it (verifyRangeHead): every signature, appos.did, and a signer among the keys its DID lists. The sandbox checks it
- * all again (keys it pinned, rollback) before anything runs. Throws a BundleRangeError with code "no-list" for a
- * bundle signed without the list.
+ * all again (keys it pinned, rollback) before anything runs. A bundle signed without the file list is refused
+ * (readHead's "no-list").
  */
 export async function readHosted(
   url: string,
@@ -251,8 +251,7 @@ export async function saveHosted(
 /**
  * Adds the app whose signed bundle is at `url` as an app its host serves, without downloading it, or moves the one
  * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
- * same origin). Null for a bundle signed without a file list, which installs whole. A build below the one here is
- * refused.
+ * same origin). A build below the one here is refused, and so is a bundle signed without a file list.
  */
 export async function installHosted(
   url: string,
@@ -260,13 +259,7 @@ export async function installHosted(
   did?: string,
   { followsUrl = false, expectedHash }: { followsUrl?: boolean; expectedHash?: string } = {},
 ): Promise<AppSummary | null> {
-  let read: HostedRead;
-  try {
-    read = await readHosted(url, did);
-  } catch (e) {
-    if (e instanceof BundleRangeError && e.code === "no-list") return null;
-    throw e;
-  }
+  const read = await readHosted(url, did);
   if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
   if (expectedHash && expectedHash !== read.hash) throw new Error("The bundle does not match the published hash.");
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });

@@ -372,9 +372,9 @@ const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ id
 let boundId: string | undefined;
 
 /**
- * Verifies a whole signed .swbn in memory using the unified range/integrity-block path (apposFiles + ByteCache). One
- * signed without a file list gets it from its bytes (wholeHead), and `swbn` is the bundle to keep for it (writeRange).
- * Throws VerifyError for unsigned/non-bundle bytes.
+ * Verifies a whole signed .swbn in memory using the unified range/integrity-block path (apposFiles + ByteCache).
+ * Throws VerifyError for unsigned/non-bundle bytes, and for one signed without a file list: every signer writes the
+ * list, so a bundle without one is signed again (appos resign). One installed before that is still read (store.ts).
  */
 async function verifyWholeSigned(
   bytes: Uint8Array,
@@ -386,6 +386,9 @@ async function verifyWholeSigned(
     );
   }
   const head = await wholeHead(bytes);
+  if (!head.signed.blockAttributes.has(FILES_ATTRIBUTE)) {
+    throw new VerifyError("This app was signed without a file list. Sign it again with a current appos (appos resign).");
+  }
   await labelFor(head.signed.webBundleId);
   const source = new KeptSource(undefined, [{ start: 0, bytes }]);
   // The manifest is already in memory. Open the cache only when installing, after any approved key change has
@@ -393,7 +396,7 @@ async function verifyWholeSigned(
   const bundle = new RangeBundle(source, head);
   const manifest = bootManifestInfo(await rangeManifest(bundle));
   const verified = await verifyRangeHead(head, manifest, { ...options, fetcher: browserDidFetch });
-  return { head, bundle, verified, swbn: head.signed.blockAttributes.has(FILES_ATTRIBUTE) ? undefined : bytes };
+  return { head, bundle, verified, swbn: undefined };
 }
 /**
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns

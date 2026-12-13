@@ -78,7 +78,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
       if (!h || h === (await appHash(installed))) continue;
       const info = h === latest?.hash ? latest : await cloudBundleInfo(did, h);
       if (info && compareReleases(info, have) > 0) {
-        // Read by range from the cloud's copy, stored copy or not; downloaded only for a build without a file list.
+        // Read by range from the cloud's copy, stored copy or not.
         await installCloudBuild(installed.id, h);
         break;
       }
@@ -92,7 +92,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
           ? latest.hash
           : hint
         : (hint ?? latest?.hash);
-    // The cloud's copy, read by range: nothing downloaded. Downloaded whole for a build without a file list.
+    // The cloud's copy, read by range: nothing downloaded. Downloaded whole only when that read fails.
     const hosted = best ? await installHosted(bundleUrl(did, best), { kind: "url", value: link }, did).catch(() => null) : null;
     if (hosted) return hosted;
     if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
