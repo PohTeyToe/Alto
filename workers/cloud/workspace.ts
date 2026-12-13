@@ -9,6 +9,7 @@
 //
 // An attachment names a file and the grant linked on that file for this agent (AgentGrant.workspace): the file keeps
 // the truth about access, as for any agent. The workspace only says where to look.
+import { slugFor as slug } from "../../packages/appos-statewire/src/slug";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { OAUTH } from "./oauth";
@@ -120,29 +121,8 @@ export interface Attachment {
   at: number;
 }
 
-/**
- * A file's name in the workspace: its name in lowercase letters, digits and dashes (accents dropped), at most
- * WORKSPACE_LIMITS.slugChars, and unique among `taken` with -2, -3, …. "file" when nothing is left of it.
- * Switchboard keeps a copy (apps/switchboard/backend/src/store.ts), since an app's bundle can't import the cloud's:
- * change both.
- */
-export function slugFor(name: string, taken: ReadonlySet<string>): string {
-  const base =
-    name
-      .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, WORKSPACE_LIMITS.slugChars)
-      .replace(/-+$/, "") || "file";
-  if (!taken.has(base)) return base;
-  for (let n = 2; ; n++) {
-    const suffix = `-${n}`;
-    const s = `${base.slice(0, WORKSPACE_LIMITS.slugChars - suffix.length).replace(/-+$/, "")}${suffix}`;
-    if (!taken.has(s)) return s;
-  }
-}
+/** A file's name in the workspace (appOS's slug rule, appos-statewire/slug): "file" when nothing is left of it. */
+export const slugFor = (name: string, taken: ReadonlySet<string>) => slug(name, taken, { max: WORKSPACE_LIMITS.slugChars, fallback: "file" });
 
 const FILES = "files:";
 

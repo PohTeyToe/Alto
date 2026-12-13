@@ -1,6 +1,6 @@
 // App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>, workers/dashboard/worker.ts) by `pnpm app publish`
 // (scripts/app-store.mjs). The bundle's signature is the credential, and the cloud keeps the newest few
-// (AppStore.fetch at /publish in workers/cloud/worker.ts). The dashboard serves them as the app's feed and at its file paths: the
+// (AppStore.fetch at /put?publish in workers/cloud/worker.ts). The dashboard serves them as the app's feed and at its file paths: the
 // stable bundle path, each build's own file name and its CLI. public/apps/ keeps only the DID documents, icons and
 // catalog (most icons are the apps' own, copied in by scripts/app-icons.ts).
 import catalog from "./public/apps/catalog.json";

@@ -6,6 +6,7 @@
 // such connection waits to be connected again.
 //
 // The log is the calls that passed through the file.
+import { slugFor as slug } from "appos-statewire/slug";
 import type { Tool } from "./upstream";
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -51,24 +52,8 @@ export const MAX_CONNECTIONS = 50;
 /** A connection's slug: lowercase letters, digits and dashes, unique in the file. */
 const SLUG_CHARS = 32;
 
-/** The slug for a connection's name, unique among `taken` (appOS's workspace rule: workers/cloud/workspace.ts slugFor). */
-export function slugFor(name: string, taken: ReadonlySet<string>): string {
-  const base =
-    name
-      .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, SLUG_CHARS)
-      .replace(/-+$/, "") || "connection";
-  if (!taken.has(base)) return base;
-  for (let n = 2; ; n++) {
-    const suffix = `-${n}`;
-    const candidate = `${base.slice(0, SLUG_CHARS - suffix.length).replace(/-+$/, "")}${suffix}`;
-    if (!taken.has(candidate)) return candidate;
-  }
-}
+/** The slug for a connection's name, unique among `taken`: appOS's slug rule, as the workspace names files. */
+export const slugFor = (name: string, taken: ReadonlySet<string>) => slug(name, taken, { max: SLUG_CHARS, fallback: "connection" });
 
 /** A connection's URL: https, with no credentials or fragment. */
 export function parseConnectionUrl(value: unknown): string | undefined {

@@ -248,7 +248,7 @@ const storeOrigins = (env: Env) => (env.APPOS_STORE_ORIGIN ?? "").split(/\s+/).f
 const BUNDLES_AFTER_PRUNE = 40;
 /** The newest builds a store never prunes: pages a few builds behind still find theirs. */
 const BUNDLES_KEPT_NEWEST = 10;
-/** The App Store uploads an app's feed lists (AppStore.fetch's /publish). */
+/** The App Store uploads an app's feed lists (AppStore.fetch's /put?publish). */
 const STORE_FEED_KEPT = 5;
 // One AppStore instance reserved for the Store's derived index. App instances are named by DID.
 const STORE_CATALOG = "store-catalog";
@@ -1250,7 +1250,7 @@ export class AppStore extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const did = url.searchParams.get("did") ?? "";
-    // A bundle whole (/put, /publish), or in parts (/parts: its first bytes start an upload, ?hash ends one); with
+    // A bundle whole (/put, ?publish for the store), or in parts (/parts: its first bytes start an upload, ?hash ends one); with
     // ?publish, into the App Store's feed too.
     if (request.method === "POST" && (url.pathname === "/put" || url.pathname === "/parts")) {
       const publish = url.searchParams.has("publish");
