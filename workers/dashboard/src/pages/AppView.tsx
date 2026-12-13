@@ -267,10 +267,11 @@ function SideWindow({ id }: { id: string }) {
 }
 
 /** One open tab's content: an app's frame, or a built-in terminal, browser, the App Store or an app's start page.
- * `windowed`: shown as a canvas window (src/canvas), always visible. `side`: shown
+ * `active`: shown (tabs), or focused (a canvas window). `windowed`: shown as a canvas window (src/canvas), visible
+ * whenever the canvas is (`inView`: the canvas isn't hidden). `side`: shown
  * in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
  * pane laid out and painting under what shows. */
-type PaneProps = { id: string; active: boolean; windowed?: boolean; side?: boolean; behind?: boolean };
+type PaneProps = { id: string; active: boolean; windowed?: boolean; inView?: boolean; side?: boolean; behind?: boolean };
 
 /** One tab's pane; one that fails to render says so in its place, and the rest of the shell runs on. */
 export function TabPane(props: PaneProps) {
@@ -297,7 +298,7 @@ export function TabPane(props: PaneProps) {
   );
 }
 
-function Pane({ id, active, windowed, side, behind }: PaneProps) {
+function Pane({ id, active, windowed, inView, side, behind }: PaneProps) {
   return isTerminalId(id) ? (
     <TerminalPane id={id} active={active} windowed={windowed} side={side} />
   ) : isBrowserId(id) ? (
@@ -307,11 +308,11 @@ function Pane({ id, active, windowed, side, behind }: PaneProps) {
   ) : isStartId(id) ? (
     <StartPane id={id} active={active} windowed={windowed} side={side} />
   ) : (
-    <AppPane id={id} active={active} windowed={windowed} side={side} behind={behind} />
+    <AppPane id={id} active={active} windowed={windowed} inView={inView} side={side} behind={behind} />
   );
 }
 
-function AppPane({ id, active, windowed, side, behind }: PaneProps) {
+function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   /** The installed app as the open found it: its name and icon while a queued update activates. */
   const [installed, setInstalled] = useState<InstalledApp | undefined>(undefined);
@@ -348,11 +349,13 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   const grants = held && held.did === bundleDid ? held.grants : undefined;
   const grantsRead = grants !== undefined;
   const heldDid = held?.did;
-  // The person opened the app, or brought its pane back into view (a recent app's pane stays mounted, hidden): an AI
-  // notice they closed may show again. An app's own restart keeps this pane, and its visibility.
+  // The person opened the app, or brought its pane back into view (a recent app's pane stays mounted, hidden; Settings
+  // is a page of its own): an AI notice they closed may show again. In view, not focused: a canvas window is in view
+  // while the canvas shows, whichever window has focus. An app's own restart keeps this pane, and its visibility.
+  const inSight = windowed ? inView !== false : active;
   useEffect(() => {
-    if (active && bundleDid) forgetAiNotNow(bundleDid);
-  }, [active, bundleDid]);
+    if (inSight && bundleDid) forgetAiNotNow(bundleDid);
+  }, [inSight, bundleDid]);
   useEffect(() => {
     if (!app || !bundleDid) return;
     let cancelled = false;

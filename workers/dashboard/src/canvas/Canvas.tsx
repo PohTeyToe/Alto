@@ -532,7 +532,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
               }
             }}
           >
-            <TabPane id={id} active={focused === id} windowed />
+            <TabPane id={id} active={focused === id} windowed inView={!hidden} />
           </CanvasWindow>
         ))}
       </div>
