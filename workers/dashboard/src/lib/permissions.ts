@@ -14,7 +14,7 @@
 // the user allowed this app here.
 import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
-import { setLimit } from "./ai-budget";
+import { onBudgetChanged, setLimit } from "./ai-budget";
 import type { SpendLimit } from "./ai-spend";
 import { BASE_FRAME_ALLOW, connectionsOf, frameAllow, type ConnectionsInfo, type FramePermission, type GithubInfo } from "./swbn/manifest";
 
@@ -103,6 +103,7 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
   // A decision, or "Ask next time": the app may ask again.
   dismissedOnOpen.delete(`${did} ${cap}`);
   dismissed.delete(`${did} ${cap}`);
+  if (cap === "ai") forgetAiNotNow(did);
   for (const fn of listeners) fn(did, cap, fromAccount);
 }
 
@@ -222,7 +223,29 @@ export function answerPrompt(id: number, grant: Grant | undefined, limit?: Spend
 // The shell offers Settings itself, so apps need no button for it. One
 // notice at a time; more failures while it shows change nothing.
 
+/**
+ * `${did} setup` and `${did} limit`: AI notices the person closed ("Not now", "Dismiss", Escape) in this page. Like a
+ * dismissed permission prompt, an app's retries don't bring one back; it shows again once the person acts: opens the
+ * app again (forgetAiNotNow, from AppView), or changes the app's AI grant or limit.
+ */
+const aiNotNow = new Set<string>();
+
+/** The person opened the app, or changed its AI: its AI notices may show again. */
+export function forgetAiNotNow(did: string) {
+  aiNotNow.delete(`${did} setup`);
+  aiNotNow.delete(`${did} limit`);
+}
+
+onBudgetChanged((did, what) => {
+  if (what !== "limit") return;
+  forgetAiNotNow(did);
+  // The limit notice's own Raise limit: closing it after a save isn't a "Not now".
+  if (limitNotice?.did === did) limitChanged = true;
+});
+
 export interface SetupNotice {
+  /** The app's DID: an AI notice closed is remembered for it (aiNotNow). Unset for a provider's. */
+  did?: string;
   appName: string;
   icon?: string;
   appKey: string;
@@ -238,9 +261,9 @@ export function currentSetupNotice(): SetupNotice | undefined {
   return setup;
 }
 
-export function askToSetUpAi(app: { name: string; icon?: string; key: string }) {
-  if (setup) return;
-  setup = { appName: shownName(app.name), icon: app.icon, appKey: app.key };
+export function askToSetUpAi(app: { bundleId: string; name: string; icon?: string; key: string }) {
+  if (setup || aiNotNow.has(`${app.bundleId} setup`)) return;
+  setup = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
   changed();
 }
 
@@ -252,6 +275,7 @@ export function askToConnect(app: { name: string; icon?: string; key: string }, 
 }
 
 export function dismissSetupNotice() {
+  if (setup?.did && !setup.kind) aiNotNow.add(`${setup.did} setup`);
   setup = undefined;
   changed();
 }
@@ -267,18 +291,22 @@ export interface LimitNotice {
 }
 
 let limitNotice: LimitNotice | undefined;
+/** The app's limit changed while its notice showed. */
+let limitChanged = false;
 
 export function currentLimitNotice(): LimitNotice | undefined {
   return limitNotice;
 }
 
 export function askToRaiseLimit(app: { bundleId: string; name: string; icon?: string; key: string }) {
-  if (limitNotice) return;
+  if (limitNotice || aiNotNow.has(`${app.bundleId} limit`)) return;
+  limitChanged = false;
   limitNotice = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
   changed();
 }
 
 export function dismissLimitNotice() {
+  if (limitNotice && !limitChanged) aiNotNow.add(`${limitNotice.did} limit`);
   limitNotice = undefined;
   changed();
 }

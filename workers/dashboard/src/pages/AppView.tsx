@@ -40,7 +40,7 @@ import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
-import { askOnOpen, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
+import { askOnOpen, forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 
@@ -348,6 +348,10 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   const grants = held && held.did === bundleDid ? held.grants : undefined;
   const grantsRead = grants !== undefined;
   const heldDid = held?.did;
+  // The person opened the app: an AI notice they closed may show again (an app's own restart keeps this pane).
+  useEffect(() => {
+    if (bundleDid) forgetAiNotNow(bundleDid);
+  }, [bundleDid]);
   useEffect(() => {
     if (!app || !bundleDid) return;
     let cancelled = false;
