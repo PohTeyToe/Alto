@@ -934,11 +934,16 @@ export function launch(
               // And the shell says what's wrong over the frame (AppView): signed out, the wrong account, no answer.
               // Only about the file's own LiveWorkers (an app that only lists files signed out says nothing); any
               // answer clears signed out and unreachable, and only one from the file's clears not a member.
-              // A call to the app's server counts as the file's own: signed out, the app can't work at all.
-              const own =
-                access.server === true || (!!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker));
+              // The app's server (route handlers) isn't the file: it sets and clears only its own sign-in-required,
+              // never the file's access (not a member, unreachable), which only the file's own calls decide.
+              if (access.server) {
+                if (access.state === "signed-out") found("sign-in-required");
+                else if (access.state === "ok" && problem === "sign-in-required") found(null);
+                return;
+              }
+              const own = !!access.liveWorker && [liveFile?.actor, ...(liveFile?.actors ?? [])].includes(access.liveWorker);
               if (access.state !== "ok") {
-                if (own) found(access.server && access.state === "signed-out" ? "sign-in-required" : access.state);
+                if (own) found(access.state);
               } else if (problem !== "not-member" || own) found(null);
             },
           ),
