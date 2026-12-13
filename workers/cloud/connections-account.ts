@@ -162,7 +162,6 @@ interface Sealed {
 }
 
 interface CustomRow extends CustomSummary {
-  host: string;
   /** auth "key": the key. auth "oauth": an OAuthSecret as JSON. */
   secret?: Sealed;
 }
@@ -282,7 +281,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   summary(): ConnectionsSummary {
     return {
       providers: Object.fromEntries(Object.values(PROVIDERS).map((p) => [p.id, this.#providerSummary(p)])),
-      custom: this.#custom().map(({ secret: _s, host: _h, ...shown }) => {
+      custom: this.#custom().map(({ secret: _s, ...shown }) => {
         const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${shown.id}`);
         const former = this.#kv.get<number>(`former:${shown.id}`);
         return { ...shown, ...(uses ? { uses } : {}), ...(former ? { former } : {}) };
@@ -424,7 +423,6 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       id,
       label: labelOf(input.label, url),
       url: url.href,
-      host: url.hostname,
       auth,
       app: input.app,
       ...(input.liveWorker ? { liveWorker: input.liveWorker } : {}),
@@ -432,7 +430,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       ...(secret !== undefined ? { secret: await this.#seal(`${CUSTOM}:${id}`, secret) } : {}),
     };
     this.#putCustom(id, row);
-    const { secret: _s, host: _h, ...shown } = row;
+    const { secret: _s, ...shown } = row;
     return shown;
   }
 
@@ -680,10 +678,10 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     const row = this.#customRow(id);
     // Another app's, another file's, removed, or never there: all the same to the caller.
     if (!row || row.app !== caller.app || (caller.liveWorker !== undefined && row.liveWorker !== caller.liveWorker)) throw customRefusal("not-found");
-    const req = checkCustomRequest(request, row.host, row.url);
+    const req = checkCustomRequest(request, row.url);
     if (caller.liveWorker !== undefined && caller.by) this.#noteUse(id, caller.by);
     const send = async (token: string | undefined) => {
-      const headers = withCredential(req.url, [row.host], req.headers, token);
+      const headers = withCredential(req.url, [new URL(row.url).hostname], req.headers, token);
       try {
         return await this.#egress(req.url, { method: req.method, headers, body: req.body, signal: AbortSignal.timeout(CUSTOM_ANSWER_MS) });
       } catch (e) {

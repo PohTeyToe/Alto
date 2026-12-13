@@ -159,15 +159,14 @@ function underAddress(url: URL, address: string): boolean {
   return url.pathname.startsWith(base.pathname.slice(0, base.pathname.lastIndexOf("/") + 1));
 }
 
-/** The request as appOS sends it for a custom connection at `address` (its host `host`); else a refusal. */
-export function checkCustomRequest(req: unknown, host: string, address: string): { method: string; url: URL; headers: Headers; body: string | null } {
+/** The request as appOS sends it for a custom connection at `address`; else a refusal. */
+export function checkCustomRequest(req: unknown, address: string): { method: string; url: URL; headers: Headers; body: string | null } {
   const r = req as ConnectionRequest | null;
   if (!r || typeof r !== "object" || typeof r.url !== "string") throw customRefusal("bad-request", "Send { method, url, headers?, body? }.");
   const method = (typeof r.method === "string" ? r.method : "GET").toUpperCase();
   if (!METHODS.has(method)) throw customRefusal("bad-request", `appOS doesn't send ${method} for a connection.`);
   const url = parseCustomUrl(r.url);
   if (!url) throw customRefusal("bad-request", "url is a full https URL on the connection's server.");
-  if (url.hostname !== host) throw customRefusal("host", `This connection's requests go only to ${host}.`);
   if (!underAddress(url, address)) {
     const base = new URL(address);
     throw customRefusal("host", `This connection's requests go only under ${base.origin}${base.pathname.slice(0, base.pathname.lastIndexOf("/") + 1)}.`);
