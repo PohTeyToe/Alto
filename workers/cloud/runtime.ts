@@ -290,7 +290,7 @@ function codedError(code, message) {
   return e;
 }
 
-/** env.appos.connections (01-spec/10-connections.md), and env.appos.github, which is its "github" connection. */
+/** env.appos.connections (appos-examples/gallery/docs/01-spec/10-connections.md), and env.appos.github, which is its "github" connection. */
 function makeConnections(platform) {
   const ask = async (op, input) => {
     const p = platform();
@@ -534,7 +534,7 @@ function makeAppos(state) {
     },
     /**
      * The person's accounts at other services through appOS, for an app whose manifest declares appos.connections
-     * (01-spec/10-connections.md): list() and fetch(id, url, init), with a token or key the app never sees.
+     * (appos-examples/gallery/docs/01-spec/10-connections.md): list() and fetch(id, url, init), with a token or key the app never sees.
      * Undefined on a host without the service.
      */
     get connections() {
@@ -542,7 +542,7 @@ function makeAppos(state) {
       return typeof p.connections === "function" ? connections : undefined;
     },
     /**
-     * The person's GitHub (01-spec/09-github.md): fetch(path, init) and permission(owner, repo), through the
+     * The person's GitHub (appos-examples/gallery/docs/01-spec/09-github.md): fetch(path, init) and permission(owner, repo), through the
      * "github" connection. Undefined on a host without the service.
      */
     get github() {

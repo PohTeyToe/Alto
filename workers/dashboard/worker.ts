@@ -505,6 +505,20 @@ async function hook(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
+/** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY). */
+const membersOnly = (env: Env): Record<string, string> => (env.APPOS_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
+
+/**
+ * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
+ * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
+ */
+async function mintFile(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Not found\n", { status: 404 });
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const url = new URL(request.url);
+  return env.CLOUD.fetch(new Request(new URL(`/api/cloud${url.pathname}`, url), { method: request.method }));
+}
+
 /**
  * /api/cloud/cli/*: for a CLI signed in by device login (aui.json
  * "deviceLogin": /api/auth/device/*). Never for a browser: any Origin, fetch
@@ -528,20 +542,6 @@ async function hook(request: Request, env: Env): Promise<Response> {
  * With APPOS_MEMBERS_ONLY the cloud answers a sign-in that isn't a member's with 403 not-a-member, so no new app
  * token is made for one (an app token lasts an hour).
  */
-/** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY). */
-const membersOnly = (env: Env): Record<string, string> => (env.APPOS_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
-
-/**
- * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
- * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
- */
-async function mintFile(request: Request, env: Env): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Not found\n", { status: 404 });
-  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  const url = new URL(request.url);
-  return env.CLOUD.fetch(new Request(new URL(`/api/cloud${url.pathname}`, url), { method: request.method }));
-}
-
 async function cli(request: Request, env: Env): Promise<Response> {
   const noStore = { "Cache-Control": "no-store" };
   const url = new URL(request.url);

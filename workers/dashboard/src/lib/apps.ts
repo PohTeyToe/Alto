@@ -61,7 +61,7 @@ export interface InstalledApp {
   network?: "public" | string[];
   /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
   embeddable?: string[];
-  /** The signed manifest's appos.connections: what the app uses through appOS (01-spec/10-connections.md). */
+  /** The signed manifest's appos.connections: what the app uses through appOS (appos-examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
   /** The signed manifest's appos.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
   multiple?: true;

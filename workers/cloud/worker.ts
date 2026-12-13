@@ -2,27 +2,30 @@
 // instance per LiveWorker, each with its own SQLite.
 //
 // The worker has no public route. Two callers reach it over service bindings:
-//   AppEntry    the dashboard worker, for /api/cloud/app/* on the dashboard:
-//               requests an app made through its backend handle, which the
-//               shell page sends with the app's token. No app origin has a
-//               path to it.
-//   ShellEntry  the dashboard worker, for /api/cloud/* on the dashboard
-//               (token minting, bundle upload and download, notifications),
-//               with the person's assistant-ui access token when signed in.
+//   AppEntry    the dashboard worker, for an app's requests: /api/cloud/app/* (the backend handle, with the app's
+//               token), a CLI's /api/cloud/cli/app/* (as /v1/<rest>), and a file's address (as /v1/at/…). No app
+//               origin has a path to it.
+//   ShellEntry  the dashboard worker, for the rest of /api/cloud/* (token minting, bundle upload, notifications,
+//               the drive, relays, Mint), with the person's assistant-ui access token when signed in.
 //
-// Durable Objects:
-//   AppRunner   the supervisor of one instance; the app's class runs inside
-//               it as a facet (Worker Loader + ctx.facets) with its own SQLite
-//   AppStore    one per app DID: verified bundles by hash, LiveWorker quotas
-//   KeyStore    one: the platform key that signs app tokens
-//   Inbox       one per user: notifications apps sent them
-//   Drive       one per user: their folders, and the name and folder of each file they own (drive.ts)
-//   Directory   one: handles, each person's unique name here (handles.ts)
-//   Workspace   one per user: the agents connected to their workspace MCP server (<handle>/mcp) and the files
-//               attached to each (workspace.ts)
-//   AiAccount   one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
-//   LiveFile    one per live file: no owner, the link is the key; text + live sync (livefile.ts)
-//   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
+// Durable Objects (wrangler.jsonc's migrations):
+//   AppRunner       the supervisor of one instance; the app's class runs inside it as a facet (Worker Loader +
+//                   ctx.facets) with its own SQLite
+//   AppStore        one per app DID: verified bundles by hash, LiveWorker quotas
+//   KeyStore        one: the platform key that signs app tokens
+//   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
+//   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
+//   Directory       one: handles, each person's unique name here (handles.ts)
+//   Workspace       one per user: the agents connected to their workspace MCP server (<handle>/mcp), the files
+//                   attached to each (workspace.ts), and their webhook relays' count
+//   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
+//   GithubAccount   one per user: their connections (ConnectionsAccount, connections-account.ts)
+//   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
+//   FileQuota       one per client IP: how many live files it made lately (livefile.ts)
+//   HookRelay       one per webhook relay: deliveries waiting for a personal host (relay.ts)
+//   SignInRenewals  one: sign-in renewals in flight (renewals.ts)
+//   OAuthClients    one: registered OAuth clients and their rate limits (oauth-clients.ts)
+//   MintStore       one per Mint store (mint.ts)
 import { randomId, timingSafeEqual } from "./b64";
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
@@ -558,7 +561,7 @@ export class AppStore extends DurableObject<Env> {
     // Who else holds a role in each LiveWorker, for appos.liveWorkers.list().
     sql.exec(`CREATE TABLE IF NOT EXISTS grants (class TEXT, name TEXT, user TEXT, role TEXT, PRIMARY KEY (class, name, user))`);
     sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
-    // Each user's home file of this app (01-spec/01-app-files.md, "Home files").
+    // Each user's home file of this app (appos-examples/gallery/docs/01-spec/01-app-files.md, "Home files").
     sql.exec(`CREATE TABLE IF NOT EXISTS homes (owner TEXT PRIMARY KEY, class TEXT, name TEXT)`);
     // Trash: when the owner deleted it (null: not deleted) and the title it had on Home.
     // size: its storage in bytes, as its runner last measured it (the Files app shows it).
@@ -1440,14 +1443,14 @@ export class Directory extends DurableObject<Env> {
 /** A workspace agent as the person's own pages list it: the grant (no secrets) and the files attached to it. */
 type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachment[] };
 
+/** The files with an agent of theirs a person's Workspace keeps pointers to, for the Accounts page. */
+const FILE_AGENTS = 200;
+
 /**
  * One person's workspace: the agents they let in at <handle>/mcp (workers/cloud/agents.ts grants, kept as a file keeps its
  * own, every one theirs) and the files they attached to each. Each attachment names the grant linked on that file
  * (AppRunner platformAgentLink), which the file checks on every forward; ending an agent here ends those too.
  */
-/** The files with an agent of theirs a person's Workspace keeps pointers to, for the Accounts page. */
-const FILE_AGENTS = 200;
-
 export class Workspace extends DurableObject<Env> {
   /**
    * The webhook relays this person made (relay.ts), by id: false, and none noted, when they have RELAY_LIMITS.perAccount
@@ -3971,7 +3974,7 @@ export class AppRunner extends DurableObject<Env> {
 
 const HASH = /^[0-9a-f]{128}$/;
 
-/** x-appos-client-version: the display version, percent-encoded by the SDK (dot-numbers pass unchanged). */
+/** x-appos-client-version: the display version, percent-encoded by the shell (dot-numbers pass unchanged). */
 function clientVersion(raw: string): string | undefined {
   let v: string;
   try {
@@ -4178,8 +4181,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
 
   /**
    * A file's address and what is under it: the dashboard sends
-   * /<handle>/<folders>/<name>[/<path>] here as /v1/at/<that path>, for any request that isn't a page load. Three
+   * /<handle>/<folders>/<name>[/<path>] here as /v1/at/<that path>, for any request that isn't a page load. These
    * ways in, never from a page (an Origin, fetch metadata or a cookie is refused before anything is looked up):
+   *   - a URL the file signed (#signed), and a workspace agent's token (#asWorkspace);
    *   - an agent's appOS file token (Bearer, or the password of git's Basic): checked here (#asAgent), then the
    *     file's runner checks its grant and stamps the request as it stamps the shell's;
    *   - git's routes at a file its owner opened to the web, with no appOS token: anonymous, Authorization untouched
@@ -4490,7 +4494,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The app's server Worker: its appos.server module, the build the client runs,
-   * one stateless Worker per build and secrets revision. It gets the app's
+   * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
    * secrets as env, the verified user as x-appos-user, and the network its
    * manifest lists plus appOS's AI gateway (Gateway, props.user).
    */
@@ -5305,7 +5309,7 @@ const REFUSAL_STATUS: Record<RefusalCode, number> = {
 };
 
 /**
- * The person's connections (01-spec/10-connections.md), for the shell. The credentials never leave the user's
+ * The person's connections (appos-examples/gallery/docs/01-spec/10-connections.md), for the shell. The credentials never leave the user's
  * ConnectionsAccount.
  *
  * - GET /connections: each provider (configured?, who it's connected as, each app's decision) and the custom ones.

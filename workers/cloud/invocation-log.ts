@@ -1,6 +1,6 @@
 // What the cloud's Tail (worker.ts) logs about one invocation of app code, beside its console output: an
 // `app-invocation` line for one that ran out of CPU or memory, threw, or used half its CPU limit or more, so a CPU
-// problem is one query by app and route (AGENTS.md, Production logs).
+// problem is one query by app and route.
 
 /** The parts of a Workers trace item this reads. */
 export interface TracedInvocation {

@@ -120,7 +120,7 @@ export function Settings() {
 }
 
 /**
- * A provider's connection (01-spec/10-connections.md): connected once, in the appOS account. Apps that declare it then
+ * A provider's connection (appos-examples/gallery/docs/01-spec/10-connections.md): connected once, in the appOS account. Apps that declare it then
  * ask to use it; appOS makes their calls and they never see the sign-in. The provider sends the browser back to
  * /settings/<id>, where this finishes the sign-in.
  */
@@ -215,7 +215,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
 }
 
 /**
- * Connections (01-spec/10-connections.md): the servers the person connected for an app in appOS's own dialog, each
+ * Connections (appos-examples/gallery/docs/01-spec/10-connections.md): the servers the person connected for an app in appOS's own dialog, each
  * with the app it is for. Remove forgets its key or sign-in at once: the app's next call through it fails.
  */
 function ConnectionsSection() {
