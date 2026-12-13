@@ -86,20 +86,26 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
     });
     return client;
   };
+  const drop = async () => {
+    const stale = client;
+    client = undefined;
+    await (await stale?.catch(() => undefined))?.close().catch(() => {});
+  };
   // One retry on a fresh connection, only when the server says the session is gone (MCP's 404 for an unknown session
   // id): it answered without running the request, so sending it again can't run a tool twice. A timeout, a dropped
-  // answer or the server's own error may come after the call reached it, so they are never sent again.
+  // answer or the server's own error may come after the call reached it, so they are never sent again. Any other
+  // transport failure (some servers answer a lost session with 400) drops the client, so the next call starts afresh.
   const withClient = async <T>(work: (c: Client) => Promise<T>): Promise<T> => {
     try {
       return await work(await connect());
     } catch (e) {
+      if (!SdkError.isInstance(e)) throw wrap(e);
+      await drop();
       if (!(SdkHttpError.isInstance(e) && e.status === 404)) throw wrap(e);
-      const stale = client;
-      client = undefined;
-      await (await stale?.catch(() => undefined))?.close().catch(() => {});
       try {
         return await work(await connect());
       } catch (again) {
+        if (SdkError.isInstance(again)) await drop();
         throw wrap(again);
       }
     }
@@ -117,11 +123,7 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
         return tools.slice(0, MAX_TOOLS);
       }),
     call: (name, args) => withClient(async (c) => (await c.callTool({ name, arguments: args }, { timeout: CALL_MS })) as CallToolResult),
-    close: async () => {
-      const c = client;
-      client = undefined;
-      await (await c?.catch(() => undefined))?.close().catch(() => {});
-    },
+    close: drop,
   };
 }
 
