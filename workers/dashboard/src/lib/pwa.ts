@@ -290,17 +290,20 @@ function current(sw: ServiceWorker) {
 }
 
 /**
- * The version this page would move to, and the banner with it: set together, always here. None (null) also drops any
- * agreement or activation aimed at the one before, which may be a worker a newer one replaced, and lets its lock go.
+ * The version this page would move to, and the banner with it: set together, always here. A change of version drops
+ * any agreement or activation aimed at the one before (a worker a newer one replaced, or none now) and lets its lock
+ * go; for a new version, this page holds it back again until it agrees.
  */
 function pending(sw: ServiceWorker | null) {
+  if (sw !== waiting) {
+    agreed = false;
+    activating = false;
+    clearTimeout(retry);
+    releaseActivation();
+    if (sw) holdShell();
+  }
   waiting = sw;
   set({ updateReady: !!sw });
-  if (sw) return;
-  agreed = false;
-  activating = false;
-  clearTimeout(retry);
-  releaseActivation();
 }
 
 function activate() {
