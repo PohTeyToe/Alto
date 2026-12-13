@@ -271,14 +271,15 @@ function addressToUrl(input) {
   const direct = webUrl(text);
   if (direct) return direct;
   if (!/\s/.test(text)) {
-    if (/^localhost(:\d+)?([/?#].*)?$/i.test(text)) return webUrl(`http://${text}`);
-    // A host: a domain, an IP address (v4, or v6 in brackets) or any name with a port. IP addresses and ports are
-    // dev servers and devices on the network, so plain http; domains https.
+    // A host: a domain (https, with a port or not), or localhost, an IP address (v4, or v6 in brackets) or a
+    // dotless name with a port, which are dev servers and devices on the network (http). One that doesn't parse as a
+    // URL is searched for.
     const m = /^(\[[0-9a-f:.]+\]|[^/?#:\s]+)(:\d{1,5})?([/?#].*)?$/i.exec(text);
     if (m) {
       const [, host, port] = m;
-      const ip = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
-      if (ip || port || /\.[a-z]{2,}$/i.test(host)) return webUrl(`${ip || port ? "http" : "https"}://${text}`);
+      const local = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^localhost$/i.test(host) || (!!port && !host.includes("."));
+      const url = local || /\.[a-z]{2,}$/i.test(host) ? webUrl(`${local ? "http" : "https"}://${text}`) : null;
+      if (url) return url;
     }
   }
   return `https://www.google.com/search?q=${encodeURIComponent(text)}`;
@@ -582,6 +583,16 @@ function killAll() {
   for (const id of [...browsers.keys()]) closeBrowser(id);
 }
 
+/** The shell page's last address, and a pending retry after a failed load. */
+let shellUrl = START_URL.href;
+let retry;
+
+/** Loads the shell page where it last was: a reload that also leaves the error page. */
+function loadShell() {
+  clearTimeout(retry);
+  if (mainWindow && !mainWindow.isDestroyed()) void mainWindow.loadURL(shellUrl);
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -610,20 +621,31 @@ function createWindow() {
   win.webContents.on("will-attach-webview", (e) => e.preventDefault());
   win.webContents.on("did-start-navigation", (details) => {
     if (details.isMainFrame && !details.isSameDocument) hideBrowsers(win);
+    // A load of the shell itself replaces any retry still pending from a failed one.
+    if (details.isMainFrame && !details.url.startsWith("data:")) clearTimeout(retry);
   });
+  // Where the shell page is (an open file is /apps/<id>): what Reload and a retry load.
+  const keep = (_e, url) => {
+    try {
+      if (new URL(url).origin === SHELL_ORIGIN) shellUrl = url;
+    } catch {
+      /* not a URL */
+    }
+  };
+  win.webContents.on("did-navigate", keep);
+  win.webContents.on("did-navigate-in-page", (e, url, isMainFrame) => isMainFrame && keep(e, url));
   win.on("closed", () => {
     for (const [id, b] of browsers) if (b.win === win) closeBrowser(id);
   });
 
   // A failed load (offline at launch, say) shows why and tries again every 10 seconds; View > Reload tries at once.
-  let retry;
   win.webContents.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
     const how = app.isPackaged ? "Trying again…" : "Start the dashboard (pnpm dev, pnpm sandbox), or run with APPOS_URL set to the deployed page.";
     const msg = `appOS could not load ${url} (${desc}).\n\n${how}`;
     void win.loadURL(`data:text/plain;charset=utf-8,${encodeURIComponent(msg)}`);
     clearTimeout(retry);
-    retry = setTimeout(() => !win.isDestroyed() && void win.loadURL(START_URL.href), 10_000);
+    retry = setTimeout(loadShell, 10_000);
   });
   win.on("closed", () => clearTimeout(retry));
 
@@ -667,7 +689,7 @@ function menu() {
         { id: "layout-tabs", label: "Tabs", type: "radio", checked: true, accelerator: "CmdOrCtrl+1", click: () => sendLayout("tabs") },
         { id: "layout-canvas", label: "Canvas", type: "radio", accelerator: "CmdOrCtrl+2", click: () => sendLayout("canvas") },
         { type: "separator" },
-        { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => mainWindow && !mainWindow.isDestroyed() && void mainWindow.loadURL(START_URL.href) },
+        { label: "Reload", accelerator: "CmdOrCtrl+R", click: loadShell },
         { role: "forceReload" },
         { role: "toggleDevTools" },
         { type: "separator" },
