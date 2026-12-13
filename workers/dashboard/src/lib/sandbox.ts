@@ -1,12 +1,11 @@
 import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, warmBackend } from "./backend";
-import { appHash, hasSeed, isHosted, moveToCloudBuild, prefetchColdSeed, takeSeed } from "./hosted";
+import { appHash, hasSeed, isHosted, prefetchColdSeed, takeSeed } from "./hosted";
 import {
   CloudError,
   createLiveText,
   driveChange,
-  fetchCloudBundle,
   latestCloudBundle,
   loadAccount,
   shareLink,
@@ -27,7 +26,7 @@ import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
-import { appForLaunch, holdBuild, installVerifiedUpdate, updateNow } from "./updates";
+import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates";
 import { prioritizeApp } from "./pwa";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
@@ -67,13 +66,8 @@ const isNewer = (latest: Release, current: InstalledApp) =>
   compareReleases(latest, { version: current.version ?? "0", build: current.build }) > 0;
 
 /** Installs the cloud's build `hash` of this app (verified like any update). */
-async function updateFromCloud(appId: string, did: string, name: string, hash: string): Promise<Record<string, unknown>> {
-  const app = await getApp(appId);
-  // The app moves to the cloud's copy, read by range there: nothing is downloaded, and a bundle stored here goes (its
-  // data stays). Downloaded only for a build signed without a file list.
-  const hosted = app ? await moveToCloudBuild(app, hash) : undefined;
-  if (hosted) return hosted;
-  const result = await installVerifiedUpdate(appId, await fetchCloudBundle(did, hash));
+async function updateFromCloud(appId: string, name: string, hash: string): Promise<Record<string, unknown>> {
+  const result = await installCloudBuild(appId, hash);
   if (result.status !== "updated") {
     throw new CloudError("update-failed", result.status === "failed" ? result.error : `${name} did not update.`);
   }
@@ -299,7 +293,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
         hash = latest.hash;
       }
       if (!/^[0-9a-f]{128}$/.test(hash)) throw new CloudError("bad-request", "update-from-cloud needs a hash.");
-      return updateFromCloud(app.id, did, current.name, hash);
+      return updateFromCloud(app.id, current.name, hash);
     }
   }
   throw new CloudError("unknown", "Unknown request.");

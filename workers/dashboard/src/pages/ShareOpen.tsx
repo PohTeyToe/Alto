@@ -21,8 +21,8 @@ import { parseSignedBundle } from "../lib/swbn/integrity";
 import { compareReleases } from "../lib/swbn/release";
 import { checkUpdateUrl, fetchPublished, parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
 import { closeTab, getTabs, setStartPath } from "../lib/tabs";
-import { installVerifiedUpdate } from "../lib/updates";
-import { appHash, installHosted, moveToCloudBuild, servedFrom } from "../lib/hosted";
+import { installCloudBuild } from "../lib/updates";
+import { appHash, installHosted, servedFrom } from "../lib/hosted";
 import { bundleUrl } from "../lib/bundle-url";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
@@ -80,7 +80,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
       const info = h === latest?.hash ? latest : await cloudBundleInfo(did, h);
       if (info && compareReleases(info, have) > 0) {
         // Read by range from the cloud's copy, stored copy or not; downloaded only for a build without a file list.
-        if (!(await moveToCloudBuild(installed, h))) await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, h));
+        await installCloudBuild(installed.id, h);
         break;
       }
     }

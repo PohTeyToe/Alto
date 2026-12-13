@@ -284,22 +284,3 @@ export async function installHosted(
   return summary;
 }
 
-/**
- * Moves an app its host serves to the cloud's build `hash` ("Update to join"), read by range from the cloud. Undefined
- * when that build has no signed file list: it installs whole, as before. Builds only go up.
- */
-export async function moveToCloudBuild(app: InstalledApp, hash: string): Promise<{ version?: string; build?: number } | undefined> {
-  const url = bundleUrl(app.bundleId, hash);
-  let read: HostedRead;
-  try {
-    read = await readHosted(url, app.bundleId);
-  } catch (e) {
-    if (e instanceof BundleRangeError && e.code === "no-list") return undefined;
-    throw e;
-  }
-  if (read.did !== app.bundleId || read.hash !== hash) throw new Error(`The cloud's build isn't ${app.name} ${hash.slice(0, 8)}.`);
-  const got = { version: read.manifest.version ?? "0", build: read.manifest.build };
-  if (compareReleases(got, { version: app.version ?? "0", build: app.build }) <= 0) throw new Error(`${releaseLabel(got)} is not newer than the ${app.name} here.`);
-  await saveHosted(read, app.source ?? { kind: "url", value: url });
-  return { version: got.version, ...(got.build !== undefined ? { build: got.build } : {}) };
-}

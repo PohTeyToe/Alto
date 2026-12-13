@@ -20,8 +20,8 @@ import { parseDid } from "./swbn/identity";
 import { bundleUrl } from "./bundle-url";
 import { parseSignedBundle } from "./swbn/integrity";
 import { sha512Hex } from "./swbn/verify";
-import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
-import { rememberStoreCheck, type StoreCheck } from "./updates";
+import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
+import { storeChecked } from "./updates";
 
 const CATALOG_URL = "/apps/catalog.json";
 
@@ -40,6 +40,13 @@ export interface CatalogApp {
   latest?: StoreCheck;
   /** The newest signed bundle (.swbn), absolute. */
   bundle: string;
+}
+
+/** A feed read: the newest build it listed, and when (0: unknown, as after a redirect). */
+interface StoreCheck {
+  feed: string;
+  entry: UpdateEntry;
+  checked: number;
 }
 
 const MAX_APPS = 200;
@@ -129,14 +136,14 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
     // A pruned or stale hint falls back to the feed. No record is written before checking the expected hash.
     const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash }).catch(() => null);
     if (hosted) {
-      rememberStoreCheck(hosted.id, hint);
+      await storeChecked(hosted.id, hint.entry, hint.checked);
       return hosted;
     }
   }
   const build = await newestBuild(c);
   const src = build?.entry.src ?? c.bundle;
   const hosted = servedFrom(src) ? await installHosted(src, { kind: "url", value: src }, c.id, { followsUrl: !build, expectedHash: build?.entry.hash }) : null;
-  if (hosted && build) rememberStoreCheck(hosted.id, build);
+  if (hosted && build) await storeChecked(hosted.id, build.entry, build.checked);
   if (hosted) return hosted;
   const bytes = await fetchBundle(src);
   const signed = parseSignedBundle(new Uint8Array(bytes));
