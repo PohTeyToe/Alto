@@ -63,13 +63,6 @@ export function parseHostLiveWorkerId(id: unknown): Omit<LiveWorkerRef, "host"> 
   return i > 0 && CLASS_RE.test(ref.name) && KEY_RE.test(ref.key) ? ref : undefined;
 }
 
-/** What a request to a LiveWorker carries: platform-issued, never from the app. */
-export interface Claims {
-  app: string;
-  user: string;
-  roles: Role[];
-}
-
 /** Who holds what in one LiveWorker: the owner, plus grants. */
 export interface Grants {
   owner: string;
