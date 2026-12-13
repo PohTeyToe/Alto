@@ -9,9 +9,22 @@ import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/
 
 export { HandleError, cleanHandle, handleFrom } from "../dashboard/src/lib/handles";
 
+/**
+ * How long a handle someone changed away from stays theirs to take back, and nobody else's: git remotes, addresses and
+ * invites still name it, and whoever took it next would get them.
+ */
+export const RELEASED_MS = 30 * 24 * 3600_000;
+
 export class Directory {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL)`);
+  }
+
+  /** Who a handle was released by, while it's still held for them (RELEASED_MS). */
+  #heldFor(handle: string, now: number): string | null {
+    this.sql.exec(`DELETE FROM released WHERE until <= ?`, now);
+    return (this.sql.exec(`SELECT user FROM released WHERE handle = ?`, handle).toArray()[0]?.user as string | undefined) ?? null;
   }
 
   handleOf(user: string): string | null {
@@ -30,17 +43,28 @@ export class Directory {
     for (let n = 1; ; n++) {
       const h = n === 1 ? base : `${base.slice(0, 32 - String(n).length - 1)}-${n}`;
       if (this.userOf(h)) continue;
+      const held = this.#heldFor(h, now);
+      if (held && held !== user) continue;
+      this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
       this.sql.exec(`INSERT INTO handles (handle, user, created) VALUES (?, ?, ?)`, h, user, now);
       return h;
     }
   }
 
-  /** Changes the person's handle. Refused when someone else has it. The old one is free at once. */
+  /**
+   * Changes the person's handle. Refused when someone else has it, or gave it up less than RELEASED_MS ago. The old one
+   * is held for them as long: theirs to take back, nobody else's.
+   */
   set(user: string, raw: unknown, now: number): string {
     const h = cleanHandle(raw);
     const holder = this.userOf(h);
     if (holder === user) return h;
     if (holder) throw new HandleError(`@${h} is taken.`, "handle-taken", 409);
+    const held = this.#heldFor(h, now);
+    if (held && held !== user) throw new HandleError(`@${h} was someone's until lately, and stays theirs for a while.`, "handle-taken", 409);
+    const old = this.handleOf(user);
+    if (old) this.sql.exec(`INSERT OR REPLACE INTO released (handle, user, until) VALUES (?, ?, ?)`, old, user, now + RELEASED_MS);
+    this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
     this.sql.exec(`DELETE FROM handles WHERE user = ?`, user);
     this.sql.exec(`INSERT INTO handles (handle, user, created) VALUES (?, ?, ?)`, h, user, now);
     return h;
