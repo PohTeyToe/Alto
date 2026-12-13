@@ -3,9 +3,8 @@
 ## 0.0.40
 
 - A bundle's CBOR maps tell keys apart by their encoded bytes: two different array or map keys are no longer refused
-  as duplicates, an array key holding a bigint fails as a CborError, not a TypeError, and text keys that differ only
-  by a leading byte order mark are two keys.
-- Verifying a bundle hashes and reads its .wbn once (it did each twice).
+  as duplicates, an array key holding a bigint is read (it threw a TypeError), and text keys that differ only by a
+  leading byte order mark are two keys.
 
 ## 0.0.39
 
