@@ -92,8 +92,8 @@ const saveState = (s) => {
 let state = readState();
 
 // logs-begin
-// The logs folder is a bind mount, and OrbStack lets every user in the container write one (compose.yaml), builder
-// included: a symlink the build planted at a log's path would have root's appends land in any file it names (this
+// The logs folder is a volume now, root's (compose.yaml; the logs service mirrors it to the Mac), so builder can't write
+// it. Still, as when it was a bind mount, which OrbStack lets every user in the container write: a symlink the build planted at a log's path would have root's appends land in any file it names (this
 // script, deployer's tree). So the folder is held open, and each log is opened by name inside it, as openat would
 // (/proc/self/fd/<fd>/<name>), with O_NOFOLLOW: a symlink, at the file or at runs/, is refused, never followed. And
 // O_NONBLOCK, then only a regular file is written: a FIFO or a device planted there would hold root's open or write.
@@ -120,7 +120,8 @@ function writeLog(rel, text, fresh = false) {
 // logs-end
 
 const log = (line) => {
-  const text = `${new Date().toISOString()} ${line}`;
+  // One line each, whatever an error's message holds: a newline in one never starts a line of its own.
+  const text = `${new Date().toISOString()} ${String(line).replace(/[\r\n\u2028\u2029]+/g, " ")}`;
   console.log(text);
   try {
     writeLog("runner.log", `${text}\n`);
