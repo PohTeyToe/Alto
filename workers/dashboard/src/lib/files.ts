@@ -466,7 +466,6 @@ export interface FileIndex {
   folders: IndexedFolder[];
 }
 
-/** What appos.files.all() answers: every file, read-only, and every host, this device first. */
 /** A file's address: its host's path for it, with its app's extension (for show; the path is the same without). */
 export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: string): string | undefined {
   if (!f.path || f.host !== CLOUD) return undefined;
@@ -474,6 +473,7 @@ export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: stri
   return `${origin}${f.path}${ext && !f.path.toLowerCase().endsWith(`.${ext}`) ? `.${ext}` : ""}`;
 }
 
+/** What appos.files.all() answers: every file, read-only, and every host, this device first. */
 export function fileIndex(files: HomeFile[], savedHosts: string[], folders: HostFolder[] = [], origin = globalThis.location?.origin ?? ""): FileIndex {
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);

@@ -28,7 +28,7 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
-/** Line glyphs on a 24 grid, as the Files app draws them. */
+/** Line glyphs on a 24 grid. */
 const GLYPHS = {
   folder: "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z",
   file: "M6.5 3h7.5l4.5 4.5v12a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-15a1.5 1.5 0 0 1 1.5-1.5zM13.5 3v5h5",
