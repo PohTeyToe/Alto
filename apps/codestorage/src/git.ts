@@ -120,7 +120,7 @@ export interface LanguageBytes {
 }
 
 /** How far back the counts in Activity go. */
-export const ACTIVITY_MAX = 10_000;
+const ACTIVITY_MAX = 10_000;
 /** How far back a folder's rows and a path's history look for the commit that last changed them. */
 const PATH_WALK_MAX = 2000;
 /** How many files the language bar reads at most. */
@@ -133,7 +133,7 @@ const LANGUAGE_FILES_MAX = 5000;
  * In the app's stub, counting 1,000 files of 3,000 lines took 2.2 s, and 5,000 small files 0.5 s; held to this, their
  * pages showed 0.3 s and 0.1 s later than with no counting. 100 files of 3,000 lines (27 MB) are counted whole.
  */
-export const COUNT_MAX = 32 * 1024 * 1024;
+const COUNT_MAX = 32 * 1024 * 1024;
 /** How many commits back an answer about a commit builds on an earlier commit's answer, instead of walking the history. */
 const SINCE_MAX = 200;
 /**
@@ -168,7 +168,7 @@ export interface PackedObjects {
   /** Whether a pack holds `oid`. */
   has(oid: string): boolean;
   /** `oid`'s size without making it, if a pack holds it whole. */
-  sizeOf?(oid: string): number | undefined;
+  sizeOf(oid: string): number | undefined;
   /** Its type, if a pack holds it. */
   typeOf(oid: string): ObjectType | undefined;
   /** Its type and bytes; throws if no pack holds it. */
@@ -438,7 +438,7 @@ export class Repo<F extends GitFs = GitFs> {
           if (!lang) continue;
           files++;
           // Its size from its entry when it's stored whole: never made (a blob past OBJECT_MAX can't be).
-          const size = this.packed?.sizeOf?.(e.oid) ?? (await this.readBlob(e.oid)).byteLength;
+          const size = this.packed?.sizeOf(e.oid) ?? (await this.readBlob(e.oid)).byteLength;
           bytes.set(lang, (bytes.get(lang) ?? 0) + size);
         }
       };
@@ -582,7 +582,7 @@ export class Repo<F extends GitFs = GitFs> {
    * Commits `changes` on top of `branch` (its first commit if it has none) and moves the branch there. `expect`: the
    * commit the changes were made on (null: none yet); a branch that moved since throws MovedError.
    */
-  async commit({ branch, message, author, changes, now = Date.now(), expect }: { branch: string; message: string; author: Author; changes: Changes; now?: number; expect?: string | null }): Promise<string> {
+  async commit({ branch, message, author, changes, expect }: { branch: string; message: string; author: Author; changes: Changes; expect?: string | null }): Promise<string> {
     const text = message.trim();
     if (!text) throw new Error("Write a commit message.");
     const parent = await this.head(branch);
@@ -595,6 +595,7 @@ export class Repo<F extends GitFs = GitFs> {
       split.push([clean.split("/"), data]);
     }
     const tree = (await this.writeTree(base, split)) ?? (await git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [] }));
+    const now = Date.now();
     const who = { name: author.name, email: author.email, timestamp: Math.floor(now / 1000), timezoneOffset: new Date(now).getTimezoneOffset() };
     const oid = await git.writeCommit({
       fs: this.fs,
@@ -742,8 +743,17 @@ export class Repo<F extends GitFs = GitFs> {
   async createBranch(name: string, from: string) {
     // Branches under this name (name/x): isomorphic-git would call it taken; the reason is the clash.
     if (await this.fs.promises.stat(`${GITDIR}/refs/heads/${name}`).then((s) => s.isDirectory(), () => false)) throw new RefClash(`refs/heads/${name}`);
+    if (!validRef(`refs/heads/${name}`)) throw new Error(`"${name}" can't be a branch name in git.`);
     // The ref alone: git.branch reads `from` again past the object store (a whole pack), and callers give a commit.
-    await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref: `refs/heads/${name}`, value: from });
+    try {
+      await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref: `refs/heads/${name}`, value: from });
+    } catch (e) {
+      // The library's words name refs and its options; these are the app's.
+      const code = (e as { code?: string }).code;
+      if (code === "AlreadyExistsError") throw new Error(`A branch named ${name} already exists.`);
+      if (code === "InvalidRefNameError") throw new Error(`"${name}" can't be a branch name in git.`);
+      throw e;
+    }
     await this.fs.flush();
   }
 
@@ -801,49 +811,12 @@ export class Repo<F extends GitFs = GitFs> {
   }
 
   /**
-   * What a fetch needs: every object reachable from `wants` that isn't reachable from `haves` (commits the other side
-   * has). Annotated tags among the wants come with what they point at. (The server's fetch works this out from its
-   * object store: backend/fetch.ts.)
-   */
-  async objectsFor(wants: string[], haves: string[]): Promise<string[]> {
-    const have = new Set<string>();
-    const tree = async (oid: string, into: Set<string>, skip?: Set<string>): Promise<void> => {
-      if (into.has(oid) || skip?.has(oid)) return;
-      into.add(oid);
-      for (const e of (await git.readTree({ ...this.o, oid })).tree) {
-        if (e.type === "tree") await tree(e.oid, into, skip);
-        else if (e.type === "blob" && !skip?.has(e.oid)) into.add(e.oid);
-      }
-    };
-    const commits = async (starts: string[], into: Set<string>, skip?: Set<string>) => {
-      const queue = [...starts];
-      while (queue.length) {
-        const oid = queue.pop()!;
-        if (into.has(oid) || skip?.has(oid)) continue;
-        const obj = await git.readObject({ ...this.o, oid, format: "parsed" });
-        into.add(oid);
-        if (obj.type === "tag") queue.push((obj.object as TagObject).object);
-        else if (obj.type === "commit") {
-          const c = obj.object as CommitObject;
-          await tree(c.tree, into, skip);
-          queue.push(...c.parent);
-        } else if (obj.type === "tree") await tree(oid, into, skip);
-      }
-    };
-    await commits(haves.filter((h) => OID.test(h)), have);
-    const send = new Set<string>();
-    await commits(wants, send, have);
-    return [...send];
-  }
-
-  /**
-   * Stores a packfile as it came, with its index, so its objects are the repository's. The index it stored (oidsOf in
-   * pack.ts lists its objects). A pack that's malformed, thin (a delta on an object outside it), holds an object over
+   * Stores a packfile as it came, with its index, so its objects are the repository's. A pack that's malformed, thin (a delta on an object outside it), holds an object over
    * OBJECT_MAX (a whole blob over BLOB_MAX), chains deltas deeper than DEPTH_MAX or is more work than PACK_BUDGET
    * throws PackError (pack.ts), having stored nothing. A server takes a push's pack from where it streamed in instead
    * (backend/intake.ts).
    */
-  async storePack(pack: Uint8Array): Promise<Uint8Array> {
+  async storePack(pack: Uint8Array): Promise<void> {
     const { idx, entries } = await indexPack(pack, { max: OBJECT_MAX, blobMax: BLOB_MAX });
     // The pack first: git and isomorphic-git find a pack by its index.
     const name = `pack-${hex(pack.subarray(pack.length - 20))}`;
@@ -852,7 +825,6 @@ export class Repo<F extends GitFs = GitFs> {
     await this.fs.promises.writeFile(`${file}.idx`, idx);
     await this.fs.flush();
     this.packed?.added(name, entries);
-    return idx;
   }
 
   /** Fills an empty repository from a git bundle (`git bundle create x.bundle --all`): its branches, tags and history. */
