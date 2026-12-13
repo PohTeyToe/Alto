@@ -4,7 +4,8 @@
 // the Worker's build reads. Here they are linked as real modules (node:vm SourceTextModule), the way the Worker
 // Loader links them, so an import with no matching export ("does not provide an export named …", as 35858664 shipped)
 // fails the deploy instead of every app backend. Then appos-prims.js runs, and each name appos.js takes from it must
-// be defined. Run with --experimental-vm-modules.
+// be defined; then appos.js runs, so one that throws while it loads fails too, and it must export the app's class,
+// wrapped. Run with --experimental-vm-modules.
 import { build } from "esbuild-wasm";
 import vm from "node:vm";
 
@@ -22,7 +23,9 @@ const { backendModules } = await import(`data:text/javascript;base64,${Buffer.fr
 // An app as a deploy stores it: one Durable Object class, which appos.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
 const sources = backendModules(app, ["App"], { attachFirst: true, storageBytes: 1 });
-const context = vm.createContext({});
+// The Workers globals a module may touch while it loads; the JavaScript built-ins are the context's own, as in an isolate.
+const WEB = ["console", "crypto", "fetch", "Request", "Response", "Headers", "URL", "URLSearchParams", "TextEncoder", "TextDecoder", "AbortController", "AbortSignal", "ReadableStream", "WritableStream", "TransformStream", "Blob", "atob", "btoa", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "queueMicrotask", "structuredClone", "performance", "WebSocket", "Event", "EventTarget"];
+const context = vm.createContext(Object.fromEntries(WEB.filter((k) => k in globalThis).map((k) => [k, globalThis[k]])));
 const platform = {
   "node:async_hooks": "export class AsyncLocalStorage { run(_s, f, ...a) { return f(...a); } getStore() {} }",
   "cloudflare:workers": "export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }",
@@ -51,8 +54,19 @@ if (!failures.length) {
   if (!wanted.length) failures.push("appos.js imports nothing from appos-prims.js: this check no longer matches the runtime");
   for (const name of wanted) if (prims.namespace[name] === undefined) failures.push(`appos-prims.js's ${name} is undefined`);
 }
+if (!failures.length) {
+  const appos = load("appos.js");
+  try {
+    await appos.evaluate();
+    const wrapped = appos.namespace.App;
+    if (typeof wrapped !== "function") failures.push("appos.js doesn't export the app's class App");
+    else if (wrapped === load("app.js").namespace.App) failures.push("appos.js exports the app's class App unwrapped");
+  } catch (e) {
+    failures.push(`running appos.js: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
 if (failures.length) {
   console.error(`The runtime's modules don't load:\n  ${failures.join("\n  ")}`);
   process.exit(1);
 }
-console.log(`runtime modules link: ${[...modules.keys()].join(", ")}`);
+console.log(`runtime modules link and load: ${[...modules.keys()].join(", ")}`);
