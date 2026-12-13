@@ -119,6 +119,8 @@ export function ShareOpen() {
   const [error, setError] = useState<string | null>(null);
 
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
+  // From a file's own address (PathOpen): the app's page it named, if any.
+  const [fromAddress] = useState(() => location.state as { address?: true; page?: string } | null);
   // Back from sign-in, main.tsx has already put back the #k the redirect dropped.
   const [{ key, data, link }] = useState(() => {
     return {
@@ -149,6 +151,14 @@ export function ShareOpen() {
       if (fileLink && data) setStartPath(liveFile.id, dataStartPath(data));
       else if (key && id) setStartPath(liveFile.id, liveWorkerStartPath(id, key));
       launchLinks.set(liveFile.id, link);
+      if (fromAddress?.address && !key) {
+        // A file's address: its open tab (a reload, a copied link on this device) stays and goes to the page; else the
+        // new tab starts on it.
+        const page = fromAddress.page;
+        if (getTabs().includes(liveFile.id)) return void navigate(`/apps/${liveFile.id}${page && page !== "/" ? page : ""}`, { replace: true });
+        if (page) setStartPath(liveFile.id, page);
+        return void navigate(`/apps/${liveFile.id}`, { replace: true });
+      }
       // An open tab relaunches, so it lands on the LiveWorker.
       if (getTabs().includes(liveFile.id)) closeTab(liveFile.id);
       navigate(`/apps/${liveFile.id}`, { replace: true });

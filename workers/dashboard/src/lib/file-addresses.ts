@@ -26,11 +26,13 @@ export function fileAddress(id: string): string | undefined {
   return a && a.shown.split("/").map(encodeURIComponent).join("/");
 }
 
-/** A file's address without its app's page (what the cloud resolves), from a pathname. */
-export const addressPart = (pathname: string): string => {
+/** A pathname as a file's address (what the cloud resolves) and the app's page after "/-" ("/runs/3"; none at the root). */
+export function splitAddress(pathname: string): { address: string; page?: string } {
   const cut = pathname.search(/\/-(\/|$)/);
-  return cut >= 0 ? pathname.slice(0, cut) : pathname;
-};
+  if (cut < 0) return { address: pathname };
+  const page = pathname.slice(cut + 2);
+  return { address: pathname.slice(0, cut), ...(page && page !== "/" ? { page } : {}) };
+}
 
 /**
  * The tab a pathname names and the app's page in it ("/runs/3"; undefined for the file's root): /apps/<id>[/<page>], or
@@ -39,9 +41,8 @@ export const addressPart = (pathname: string): string => {
 export function tabAt(pathname: string): { id: string; page?: string } | undefined {
   const m = /^\/apps\/([^/]+)(\/.*)?$/.exec(pathname);
   if (m) return { id: m[1], page: m[2] };
-  const base = addressPart(pathname);
-  const page = pathname.slice(base.length + 2) || undefined;
-  const want = decoded(base);
-  for (const [id, a] of byId) if (a.path === want || a.shown === want) return { id, page: page && `/${page.replace(/^\//, "")}` };
+  const { address, page } = splitAddress(pathname);
+  const want = decoded(address);
+  for (const [id, a] of byId) if (a.path === want || a.shown === want) return { id, page };
   return undefined;
 }
