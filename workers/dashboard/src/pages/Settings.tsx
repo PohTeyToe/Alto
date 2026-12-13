@@ -418,6 +418,12 @@ const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 export function GrantList({ did, appName, grants }: { did: string; appName: string; grants: Grants }) {
   // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
   const armed = useArmed();
+  // A change the account didn't take: the grant shows as it still is, with why, and the button works again.
+  const [failed, setFailed] = useState<{ cap: Capability; message: string }>();
+  const change = (cap: Capability, grant: "granted" | "denied" | undefined) => {
+    setFailed(undefined);
+    setGrant(did, cap, grant).catch((e: unknown) => setFailed({ cap, message: e instanceof Error ? e.message : String(e) }));
+  };
   const caps = Object.keys(grants) as Capability[];
   if (caps.length === 0) return <p className="settings-hint">Nothing asked for yet.</p>;
   return (
@@ -436,17 +442,24 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
                 disabled={grants[cap] !== "granted" && !armed}
                 onClick={() => {
                   if (cap === "microphone") stopVoice(did);
-                  void setGrant(did, cap, grants[cap] === "granted" ? "denied" : "granted");
+                  change(cap, grants[cap] === "granted" ? "denied" : "granted");
                 }}
               >
                 {grants[cap] === "granted" ? "Turn off" : "Allow"}
               </button>
             )}
-            <button type="button" className="ghost" title="Ask next time" onClick={() => void setGrant(did, cap, undefined)}>
+            <button type="button" className="ghost" title="Ask next time" onClick={() => change(cap, undefined)}>
               Reset
             </button>
           </span>
         </li>
+        {failed?.cap === cap && (
+          <li>
+            <p className="settings-hint" role="alert">
+              {failed.message}
+            </p>
+          </li>
+        )}
         {cap === "ai" && grants.ai === "granted" && <AiSpendRow did={did} appName={appName} />}
         </Fragment>
       ))}

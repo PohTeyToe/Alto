@@ -47,6 +47,14 @@ export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
   changed(did, "limit");
 }
 
+/** Drops this device's limit for the app (the account holds it now). */
+export async function clearLimit(did: string): Promise<void> {
+  const s = await store("readwrite", META);
+  const all = ((await req(s.get(LIMITS))) as Record<string, SpendLimit> | undefined) ?? {};
+  delete all[did];
+  await req(s.put(all, LIMITS));
+}
+
 interface Spend {
   day: string;
   apps: Record<string, number>;

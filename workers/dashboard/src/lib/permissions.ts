@@ -14,7 +14,8 @@
 // the user allowed this app here.
 import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
-import { onBudgetChanged, setLimit } from "./ai-budget";
+import { clearLimit, onBudgetChanged, setLimit } from "./ai-budget";
+import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
 import { utcDay, type SpendLimit } from "./ai-spend";
 import { BASE_FRAME_ALLOW, frameAllow, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
@@ -200,7 +201,7 @@ export const coversScopes = (allowed: readonly string[], wanted: readonly string
  */
 export async function setGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
   if (inAccount(cap) && (await signedIn())) {
-    if (cap === "ai") await (await import("./ai-account")).putAiPolicy(did, grant && { allowed: grant === "granted", limit: limit ?? (await (await import("./ai-budget")).limitOf(did)) });
+    if (cap === "ai") await (await import("./ai-account")).putAiPolicy(did, grant && { allowed: grant === "granted", limit: limit !== undefined ? limit : await (await import("./ai-budget")).limitOf(did) });
     else await (await import("./connections-account")).pushPolicy(cap as ProviderCapability, did, grant ? { allowed: grant === "granted", scopes: grant === "granted" ? [...(scopes ?? [])] : [] } : null);
   } else await setDeviceGrant(did, cap, grant, scopes, limit);
   // A decision, or "Ask next time": the app may ask again.
@@ -209,8 +210,26 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
   for (const fn of listeners) fn(did, cap);
 }
 
+/**
+ * The AI and provider grants this device holds that were made signed out, by app: the only ones that may go to an
+ * account (syncAi), to the first that signs in here. One kept from before this list, or made while the sign-in couldn't
+ * be read, may be another person's, and never goes up.
+ */
+const SIGNED_OUT_KEY = "permission-signed-out";
+
+export async function signedOutGrants(): Promise<Record<string, Capability[]>> {
+  return ((await req((await store("readonly", META)).get(SIGNED_OUT_KEY))) as Record<string, Capability[]> | undefined) ?? {};
+}
+
+/** Drops one of this device's AI or provider grants (with its scopes, and AI's limit): the account holds it now. */
+export async function clearDeviceGrant(did: string, cap: Capability): Promise<void> {
+  await setDeviceGrant(did, cap, undefined);
+  if (cap === "ai") await clearLimit(did);
+}
+
 async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
   if (cap === "ai" && grant === "granted" && limit !== undefined) await setLimit(did, limit);
+  const signedOut = inAccount(cap) && !!grant && (await loadAccount()).status === "signed-out";
   const s = await store("readwrite", META);
   const all = ((await req(s.get(KEY))) as Record<string, Grants> | undefined) ?? {};
   const mine = { ...all[did] };
@@ -219,6 +238,14 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
   if (Object.keys(mine).length) all[did] = mine;
   else delete all[did];
   await req(s.put(all, KEY));
+  if (inAccount(cap)) {
+    const tagged = ((await req(s.get(SIGNED_OUT_KEY))) as Record<string, Capability[]> | undefined) ?? {};
+    const caps = (tagged[did] ?? []).filter((c) => c !== cap);
+    if (grant && signedOut) caps.push(cap);
+    if (caps.length) tagged[did] = caps;
+    else delete tagged[did];
+    await req(s.put(tagged, SIGNED_OUT_KEY));
+  }
   if (isProvider(cap)) {
     const granted = ((await req(s.get(SCOPES_KEY))) as GrantedScopes | undefined) ?? {};
     const theirs = { ...granted[did] };

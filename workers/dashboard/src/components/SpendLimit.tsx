@@ -125,16 +125,23 @@ export function AiSpendRow({ did, appName }: { did: string; appName: string }) {
 
 function LimitEditor({ did, value, label, onDone }: { did: string; value: SpendLimit; label: string; onDone: () => void }) {
   const [draft, setDraft] = useState<SpendLimit | undefined>(value);
+  const [error, setError] = useState<string>();
   return (
     <form
       className="limit-editor"
       onSubmit={(e) => {
         e.preventDefault();
         if (draft === undefined) return;
-        void setLimit(did, draft).then(onDone);
+        // The account may refuse it (offline, signed out elsewhere): the limit stays as it was, and says why.
+        setLimit(did, draft).then(onDone, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
       }}
     >
       <LimitPicker value={value} onChange={setDraft} label={label} />
+      {error && (
+        <p className="settings-hint" role="alert">
+          {error}
+        </p>
+      )}
       <div className="permission-actions">
         <button type="button" className="ghost" onClick={onDone}>
           Cancel

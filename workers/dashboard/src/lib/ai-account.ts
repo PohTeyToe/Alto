@@ -6,7 +6,7 @@
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
 import { accountResource } from "./account-resource";
-import { deviceGrants, deviceScopes } from "./permissions";
+import { clearDeviceGrant, deviceGrants, deviceScopes, signedOutGrants } from "./permissions";
 import { allLimits } from "./ai-budget";
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { CapabilityError } from "./capabilities/errors";
@@ -49,41 +49,34 @@ export async function putAiPolicy(did: string, policy: CloudPolicy | null | unde
 }
 
 /**
- * Once per account on this device, signed in: the grants this device kept while signed out (each app's AI grant and
- * limit, its GitHub and Atmosphere grants with the scopes the person was shown) go to the account where it has none
- * for the app. After that the account is their one copy (src/lib/permissions.ts inAccount), so a Reset made on another
- * device is never undone from here. The key on this device never goes there unasked: only Settings saves it.
+ * Signed in, once per page: the AI and provider grants this device made signed out (each app's AI grant and limit, its
+ * GitHub and Atmosphere grants with the scopes the person was shown; src/lib/permissions.ts signedOutGrants) move to
+ * the account where it has none for the app, and leave the device as the account takes each: they go to the first
+ * account that signs in here and no other. Grants made under an account are never on the device (inAccount), so a
+ * Reset made on another device is never undone from here. The key on this device never goes there unasked: only
+ * Settings saves it.
  */
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
   synced ??= (async () => {
-    const account = await loadAccount();
-    if (account.status !== "signed-in") return;
-    const done = `appos-grants-uploaded:${account.user.id}`;
-    try {
-      if (localStorage.getItem(done)) return;
-    } catch {
-      return;
-    }
+    if ((await loadAccount()).status !== "signed-in") return;
     const { loadCloudConnections, pushPolicy } = await import("./connections-account");
-    const [cloud, conns, grants, scopes, limits] = await Promise.all([loadCloudAi(true), loadCloudConnections(true), deviceGrants(), deviceScopes(), allLimits()]);
+    const [cloud, conns, tagged, grants, scopes, limits] = await Promise.all([loadCloudAi(true), loadCloudConnections(true), signedOutGrants(), deviceGrants(), deviceScopes(), allLimits()]);
     if (!cloud || !conns) return;
-    const sends: Promise<unknown>[] = [];
-    for (const [did, g] of Object.entries(grants)) {
-      if (g.ai && !cloud.apps[did]?.policy) sends.push(putAiPolicy(did, { allowed: g.ai === "granted", limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! }));
-      for (const cap of ["github", "atproto"] as const) {
-        const grant = g[cap];
-        if (grant && !conns.providers[cap]?.apps[did]) sends.push(pushPolicy(cap, did, { allowed: grant === "granted", scopes: grant === "granted" ? scopes[did]?.[cap] ?? [] : [] }));
-      }
-    }
-    const results = await Promise.allSettled(sends);
-    if (results.every((r) => r.status === "fulfilled")) {
-      try {
-        localStorage.setItem(done, "1");
-      } catch {
-        // Tried again on the next page.
-      }
-    }
+    await Promise.allSettled(
+      Object.entries(tagged).flatMap(([did, caps]) =>
+        caps.map(async (cap) => {
+          const grant = grants[did]?.[cap];
+          if (grant && cap === "ai" && !cloud.apps[did]?.policy) {
+            await putAiPolicy(did, { allowed: grant === "granted", limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! });
+          } else if (grant && (cap === "github" || cap === "atproto") && !conns.providers[cap]?.apps[did]) {
+            await pushPolicy(cap, did, { allowed: grant === "granted", scopes: grant === "granted" ? scopes[did]?.[cap] ?? [] : [] });
+          }
+          // Taken, or the account had its own: the device's copy goes. A refusal (thrown above) keeps it for the next page.
+          await clearDeviceGrant(did, cap);
+        }),
+      ),
+    );
   })().catch(() => {});
   return synced;
 }
