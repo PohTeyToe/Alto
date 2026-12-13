@@ -381,9 +381,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
         if (cancelled) return;
         if (!g) return keep(undefined);
         appId = g.app;
-        // Pre-v3 unsigned rows (if any) migrate once via getApp.
-        const base = raw && !raw.bundleId ? await getApp(g.app) : raw;
-        if (cancelled) return;
+        const base = raw;
         if (base?.updates?.pending) {
           setLiveFile(g);
           setInstalled(base);
