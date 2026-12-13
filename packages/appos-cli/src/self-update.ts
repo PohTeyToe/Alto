@@ -43,8 +43,6 @@ const PACKAGE = "appos-cli";
 /** The appOS site this CLI updates from (APPOS_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
 export const siteOf = () => (process.env.APPOS_SITE || DEFAULT_SITE).replace(/\/+$/, "");
-/** The line that installs this CLI from the site, on a machine without it. */
-export const installLine = (site = siteOf()) => `npm i -g --allow-remote=all '${site}/appos-cli.tgz'`;
 /** How often a command starts a check at most; one that `appos agent` or a refusal forces, at most once a minute. */
 const CHECK_EVERY_MS = 3600_000;
 const FORCED_EVERY_MS = 60_000;
