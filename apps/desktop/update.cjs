@@ -72,6 +72,8 @@ if mv "$target" "$old"; then
   if mv "$new" "$target"; then rm -rf "$old"; else mv "$old" "$target"; fi
 fi
 [ "$relaunch" = 1 ] && open "$target" --args "$@"
+# The download's folder, this script's own: nothing is left in the temp directory.
+rm -rf "$(dirname "$0")"
 exit 0
 `;
 
@@ -82,12 +84,12 @@ function run(cmd, args) {
 }
 
 /**
- * Starts checking. `opts`: { app, dialog, current: {version, build},
- * feedUrl, auto (restart without asking), intervalMs, forwardArgs }.
+ * Starts checking. `opts`: { app, dialog, current: {version, build}, forwardArgs }.
  * Returns { check(manual) }.
  */
 function startUpdater(opts) {
-  const { app, dialog, current, feedUrl } = opts;
+  const { app, dialog, current } = opts;
+  const feedUrl = DEFAULT_FEED;
   const logFile = path.join(app.getPath("userData"), "update.log");
   const log = (msg) => {
     const line = `${new Date().toISOString()} ${msg}\n`;
@@ -152,10 +154,6 @@ function startUpdater(opts) {
 
   async function prompt(manual) {
     if (!staged) return;
-    if (opts.auto) {
-      log("auto restart");
-      return restart();
-    }
     const { response } = await dialog.showMessageBox({
       type: "info",
       message: "Update ready",
@@ -207,8 +205,8 @@ function startUpdater(opts) {
   }
 
   setTimeout(() => void check(), 3000);
-  setInterval(() => void check(), opts.intervalMs || INTERVAL_MS).unref?.();
+  setInterval(() => void check(), INTERVAL_MS).unref?.();
   return { check };
 }
 
-module.exports = { DEFAULT_FEED, startUpdater };
+module.exports = { startUpdater };

@@ -1,5 +1,6 @@
-// The bridge the appOS shell page gets: terminals, browser views and the
-// View menu's layout, nothing else.
+// The bridge the appOS shell page gets: terminals, browser views, the View
+// menu's layout, dropped files (and Reveal in Finder) and shell.capture,
+// nothing else.
 // Exposed only when this is the top-level page on the appOS shell origin;
 // sandboxed app frames (other origins, never preloaded) cannot reach it.
 // main.cjs checks every call's sender again. See its header comment.
@@ -17,8 +18,6 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
     return () => ipcRenderer.removeListener(channel, handler);
   };
   contextBridge.exposeInMainWorld("apposDesktop", {
-    version: 1,
-    platform: process.platform,
     terminal: {
       open: (id, cols, rows, cwd) =>
         ipcRenderer.invoke("term:open", String(id), Number(cols), Number(rows), cwd == null ? null : String(cwd)),

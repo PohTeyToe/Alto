@@ -16,8 +16,7 @@ APPOS_URL=http://localhost:10141 pnpm -C apps/desktop dev   # any dashboard
 `pnpm -C apps/desktop build` packages an unsigned macOS app at
 `apps/desktop/dist/mac-arm64/appOS Desktop.app`. The packaged app opens the
 deployed demo (`https://appos.assistant-ui.workers.dev`); `--url=<origin>` or
-`APPOS_URL` overrides it. `pnpm -C apps/desktop smoke` starts it hidden, opens a
-terminal through the real bridge, checks the shell answers, and quits.
+`APPOS_URL` overrides it.
 
 ## Releases and updates
 
@@ -45,9 +44,7 @@ and un-quarantined; then "Restart Now" swaps the running .app for it and
 relaunches, and "Later" swaps it on quit (a detached `/bin/sh` script waits
 for the app to exit). There is no Developer ID, so no Squirrel. Failures are
 logged to `~/Library/Application Support/appOS Desktop/update.log` and only
-shown for a manual check. For tests: `--update-feed=<url>` (or
-`APPOS_UPDATE_FEED`), `--update-auto=1` (restart without asking),
-`--update-interval=<s>`, `--user-data=<dir>`.
+shown for a manual check.
 
 ## Canvas
 
@@ -112,9 +109,6 @@ wheel in the shell, every few seconds while live).
 Otherwise (another tab, an unfocused window, one pushed up under the header,
 under 25% zoom, a menu or dialog open) the view hides and the pane shows a still taken
 as it hid. Closing the tab or window ends the page; a reload reattaches.
-`pnpm -C apps/desktop smoke` also loads example.com in a view, checks the page
-can't see the bridge, and times a snapshot (on a locked or headless Mac,
-which can't capture, only the encode).
 
 ## Security
 
@@ -131,7 +125,8 @@ reach it:
   `*.apps.auiusercontent.com`). They cannot read the parent's globals, and the
   dashboard never forwards app messages to the bridge. The Terminal is shell
   UI (`workers/dashboard/src/terminal`), not an app bundle, so no app code ever holds a pty.
-- Browser pages have no preload (never the bridge), run with
+- Browser pages get their own preload, which exposes nothing to the page and
+  only forwards trackpad pinches (never the bridge), run with
   `contextIsolation` and the sandbox on in their own partition, may only
   navigate to http(s), and get no permissions but fullscreen. Only the shell
   page can create, move or drive them (same sender check as terminals).

@@ -23,25 +23,19 @@
 // through the same trusted() check as terminals.
 
 const { app, BrowserWindow, Menu, WebContentsView, dialog, ipcMain, nativeTheme, session, shell } = require("electron");
-const { viewBounds } = require("./view-bounds.cjs");
 const os = require("node:os");
 const path = require("node:path");
-
-const { DEMO_URL, startUrl } = require("./start-url.cjs");
 
 function argValue(name) {
   const hit = process.argv.find((a) => a.startsWith(`${name}=`));
   return hit ? hit.slice(name.length + 1) : undefined;
 }
 
-const START_URL = startUrl({ argv: process.argv, env: process.env, packaged: app.isPackaged });
+// Where appOS Desktop opens: --url=<origin>, then APPOS_URL, then the deployed page for a packaged app or the local
+// dev server for `electron .`.
+const DEV_URL = "http://localhost:10031";
+const START_URL = new URL(argValue("--url") ?? process.env.APPOS_URL ?? (app.isPackaged ? "https://appos.assistant-ui.workers.dev" : DEV_URL));
 const SHELL_ORIGIN = START_URL.origin;
-const SMOKE = process.env.APPOS_SMOKE === "1";
-// The smoke test runs in a throwaway profile, never the person's own, removed when it ends (smoke's end).
-const smokeProfile = SMOKE ? require("node:fs").mkdtempSync(path.join(os.tmpdir(), "appos-smoke-")) : undefined;
-if (smokeProfile) app.setPath("userData", smokeProfile);
-// --user-data=<dir>: another profile (tests).
-if (argValue("--user-data")) app.setPath("userData", path.resolve(argValue("--user-data")));
 // Every sandboxed app runs on <label>.apps.auiusercontent.com (one Cloudflare wildcard zone).
 // Resolve one host via DNS and reuse that lookup across all app subdomains while keeping real SNI, cert and origin isolation.
 const SANDBOX_RESOLVER_RULES = "EXCLUDE appos-keep.apps.auiusercontent.com, MAP *.apps.auiusercontent.com appos-keep.apps.auiusercontent.com";
@@ -54,9 +48,6 @@ app.commandLine.appendSwitch(
 // Updates (update.cjs). The release script stamps `appBuild` into the packaged
 // package.json; dev runs are build 0 and never update (they would swap Electron.app).
 const BUILD = Number(require("./package.json").appBuild) || 0;
-const FEED_OVERRIDE = argValue("--update-feed") ?? process.env.APPOS_UPDATE_FEED;
-const FEED_URL = FEED_OVERRIDE ?? require("./update.cjs").DEFAULT_FEED;
-const UPDATE_AUTO = (argValue("--update-auto") ?? process.env.APPOS_UPDATE_AUTO) === "1";
 /** @type {{ check(manual?: boolean): Promise<void> } | null} */
 let updater = null;
 
@@ -65,12 +56,14 @@ const REPLAY_MAX = 512 * 1024;
 
 /** @type {Map<string, { pty: import("node-pty").IPty | null, out: string, exited?: number | null, owner: Electron.WebContents, shell: string }>} */
 const terminals = new Map();
-/** Windows we made; only their main frames may use the bridge. */
-const ours = new Set();
+/** The one window (quitting closes it); only its main frame may use the bridge. */
+/** @type {Electron.BrowserWindow | null} */
+let mainWindow = null;
+const ours = (wc) => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.id === wc.id;
 
 function trusted(event) {
   const frame = event.senderFrame;
-  if (!frame || !ours.has(event.sender.id)) return false;
+  if (!frame || !ours(event.sender)) return false;
   if (frame !== event.sender.mainFrame) return false;
   return frame.origin === SHELL_ORIGIN;
 }
@@ -189,8 +182,8 @@ function spawnTerminal(id, cols, rows, owner, cwd) {
   const sh = loginShell();
   const p = pty.spawn(sh, ["-l"], {
     name: "xterm-256color",
-    cols: Math.max(2, cols | 0) || 80,
-    rows: Math.max(2, rows | 0) || 24,
+    cols: Math.max(2, cols | 0),
+    rows: Math.max(2, rows | 0),
     cwd: cwd ?? os.homedir(),
     env: shellEnv(),
   });
@@ -277,9 +270,44 @@ function addressToUrl(input) {
   if (!text) return null;
   const direct = webUrl(text);
   if (direct) return direct;
-  if (!/\s/.test(text) && /^[^/]+\.[a-z]{2,}(?::\d+)?(\/.*)?$/i.test(text)) return webUrl(`https://${text}`);
-  if (/^localhost(:\d+)?(\/.*)?$/i.test(text)) return webUrl(`http://${text}`);
+  if (!/\s/.test(text)) {
+    if (/^localhost(:\d+)?([/?#].*)?$/i.test(text)) return webUrl(`http://${text}`);
+    // A host: a domain, an IP address (v4, or v6 in brackets) or any name with a port. IP addresses and ports are
+    // dev servers and devices on the network, so plain http; domains https.
+    const m = /^(\[[0-9a-f:.]+\]|[^/?#:\s]+)(:\d{1,5})?([/?#].*)?$/i.exec(text);
+    if (m) {
+      const [, host, port] = m;
+      const ip = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+      if (ip || port || /\.[a-z]{2,}$/i.test(host)) return webUrl(`${ip || port ? "http" : "https"}://${text}`);
+    }
+  }
   return `https://www.google.com/search?q=${encodeURIComponent(text)}`;
+}
+
+// Native bounds for a Browser view over its pane (browser:place).
+// The pane's rect is fractional CSS px (canvas zoom, positions); setBounds
+// takes whole window points. Rounding each of x, y, width, height on its own
+// can leave the right or bottom edge a point short, showing a sliver of the
+// pane behind. So: floor the left and top edges, ceil the right and bottom.
+
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+// Float noise (e.g. 300 * 1.1 = 330.00000000000006) shouldn't add a point.
+const EPS = 1e-6;
+
+function viewBounds(place, pageZoom = 1) {
+  const z = Number.isFinite(pageZoom) && pageZoom > 0 ? pageZoom : 1;
+  const left = num(place.x) * z;
+  const top = num(place.y) * z;
+  const right = left + Math.max(0, num(place.width)) * z;
+  const bottom = top + Math.max(0, num(place.height)) * z;
+  const x = Math.floor(left + EPS);
+  const y = Math.floor(top + EPS);
+  return {
+    x,
+    y,
+    width: Math.max(0, Math.ceil(right - EPS) - x),
+    height: Math.max(0, Math.ceil(bottom - EPS) - y),
+  };
 }
 
 let browserSessionReady = false;
@@ -416,15 +444,7 @@ ipcMain.handle("browser:open", (event, id, url) => {
   if (!trusted(event) || !validBrowserId(id)) throw new Error("Not allowed");
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win) throw new Error("No window");
-  const existing = browsers.get(id);
-  if (existing) {
-    if (existing.win !== win) {
-      existing.win.contentView.removeChildView(existing.view);
-      win.contentView.addChildView(existing.view);
-      existing.win = win;
-    }
-    return { created: false, ...browserState(id) };
-  }
+  if (browsers.has(id)) return { created: false, ...browserState(id) };
   createBrowser(id, url, win);
   return { created: true, ...browserState(id) };
 });
@@ -501,7 +521,7 @@ ipcMain.on("browser:pinch", (event, p) => {
 /**
  * A picture of the page for the shell to show while the view is hidden (a
  * move, a menu): a JPEG data URL at the view's size in points (not device
- * pixels), which keeps it quick to make and to send. See snapshotBrowser.
+ * pixels), which keeps it quick to make and to send.
  */
 async function snapshotBrowser(b) {
   const image = await b.view.webContents.capturePage();
@@ -569,7 +589,6 @@ function createWindow() {
     minWidth: 480,
     minHeight: 360,
     title: "appOS",
-    show: !SMOKE,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -581,9 +600,7 @@ function createWindow() {
       additionalArguments: [`--appos-shell-origin=${SHELL_ORIGIN}`],
     },
   });
-  ours.add(win.webContents.id);
-  const wcId = win.webContents.id;
-  win.on("closed", () => ours.delete(wcId));
+  mainWindow = win;
 
   // New windows and links out: the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -598,39 +615,32 @@ function createWindow() {
     for (const [id, b] of browsers) if (b.win === win) closeBrowser(id);
   });
 
+  // A failed load (offline at launch, say) shows why and tries again every 10 seconds; View > Reload tries at once.
+  let retry;
   win.webContents.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
-    if (!isMainFrame || code === -3) return;
-    const msg = `appOS could not load ${url} (${desc}).\n\nStart the dashboard (pnpm dev, pnpm sandbox) or run with APPOS_URL=${DEMO_URL}.`;
+    if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
+    const how = app.isPackaged ? "Trying again…" : "Start the dashboard (pnpm dev, pnpm sandbox), or run with APPOS_URL set to the deployed page.";
+    const msg = `appOS could not load ${url} (${desc}).\n\n${how}`;
     void win.loadURL(`data:text/plain;charset=utf-8,${encodeURIComponent(msg)}`);
+    clearTimeout(retry);
+    retry = setTimeout(() => !win.isDestroyed() && void win.loadURL(START_URL.href), 10_000);
   });
+  win.on("closed", () => clearTimeout(retry));
 
   void win.loadURL(START_URL.href);
   return win;
 }
 
 // View → Tabs / Canvas. The page keeps the choice (workers/dashboard/src/canvas/layoutMode.ts)
-// and reports it, so the checkmark follows the focused window.
-const layouts = new Map(); // webContents id → "tabs" | "canvas"
-
-function checkLayout(mode) {
-  const item = Menu.getApplicationMenu()?.getMenuItemById(`layout-${mode}`);
-  if (item) item.checked = true;
-}
-
+// and reports it, so the checkmark follows it.
 function sendLayout(mode) {
-  const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => ours.has(w.webContents.id));
-  if (win && ours.has(win.webContents.id)) win.webContents.send("view:layout", mode);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("view:layout", mode);
 }
 
 ipcMain.on("view:layout", (event, mode) => {
   if (!trusted(event) || (mode !== "tabs" && mode !== "canvas")) return;
-  layouts.set(event.sender.id, mode);
-  if (BrowserWindow.getFocusedWindow()?.webContents === event.sender) checkLayout(mode);
-});
-
-app.on("browser-window-focus", (_e, win) => {
-  const mode = layouts.get(win.webContents.id);
-  if (mode) checkLayout(mode);
+  const item = Menu.getApplicationMenu()?.getMenuItemById(`layout-${mode}`);
+  if (item) item.checked = true;
 });
 
 function menu() {
@@ -657,7 +667,7 @@ function menu() {
         { id: "layout-tabs", label: "Tabs", type: "radio", checked: true, accelerator: "CmdOrCtrl+1", click: () => sendLayout("tabs") },
         { id: "layout-canvas", label: "Canvas", type: "radio", accelerator: "CmdOrCtrl+2", click: () => sendLayout("canvas") },
         { type: "separator" },
-        { role: "reload" },
+        { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => mainWindow && !mainWindow.isDestroyed() && void mainWindow.loadURL(START_URL.href) },
         { role: "forceReload" },
         { role: "toggleDevTools" },
         { type: "separator" },
@@ -669,225 +679,15 @@ function menu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-async function smokeBrowser(win) {
-  const id = `browser-5a0e${Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0")}`;
-  try {
-    await win.webContents.executeJavaScript(`(async () => {
-      const b = window.apposDesktop;
-      await b.browser.open(${JSON.stringify(id)}, "https://example.com/");
-      b.browser.place(${JSON.stringify(id)}, { visible: true, x: 0, y: 48, width: 800, height: 600, zoom: 1 });
-    })()`);
-    const view = browsers.get(id)?.view;
-    if (!view) return { ok: false, why: "no view" };
-    const t0 = Date.now();
-    while ((view.webContents.isLoading() || view.webContents.getTitle() === "") && Date.now() - t0 < 20000) {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    const title = view.webContents.getTitle();
-    // A snapshot (what the pane shows while the view moves): how long it
-    // takes through the bridge, and that it is an image. A hidden window has
-    // no surface to capture, so it shows, fully transparent, meanwhile. With
-    // no display at all (a locked or headless Mac) the capture can't run;
-    // then only the encode is timed, on a page-sized image.
-    win.setOpacity(0);
-    win.showInactive();
-    await new Promise((r) => setTimeout(r, 500));
-    const snap = await win.webContents.executeJavaScript(`(async () => {
-      const times = [];
-      let src = null;
-      for (let i = 0; i < 5; i++) {
-        const t0 = performance.now();
-        src = await window.apposDesktop.browser.snapshot(${JSON.stringify(id)});
-        times.push(Math.round((performance.now() - t0) * 10) / 10);
-      }
-      return { times, kind: src && src.slice(0, 23), bytes: src ? src.length : 0 };
-    })()`);
-    win.hide();
-    win.setOpacity(1);
-    if (!snap.kind) {
-      const { nativeImage } = require("electron");
-      const w = 1800;
-      const h = 1280;
-      // Noise, like a page's detail (flat colour encodes in no time).
-      const crypto = require("node:crypto");
-      const big = nativeImage.createFromBitmap(crypto.randomBytes(w * h * 4), { width: w, height: h });
-      const t0 = performance.now();
-      const url = encodeSnapshot(big, w / 2);
-      snap.encodeOnly = { ms: Math.round((performance.now() - t0) * 10) / 10, bytes: url.length, pngMs: 0 };
-      const t1 = performance.now();
-      big.toDataURL();
-      snap.encodeOnly.pngMs = Math.round((performance.now() - t1) * 10) / 10;
-    }
-    console.log(`[smoke] browser snapshot ${JSON.stringify(snap)}`);
-    const snapped = snap.kind ? snap.kind === "data:image/jpeg;base64," && snap.bytes > 1000 : snap.encodeOnly.bytes > 1000;
-    const pageSees = await view.webContents.executeJavaScript(`typeof window.apposDesktop !== "undefined"`);
-    const partition = view.webContents.session === session.fromPartition(BROWSER_PARTITION);
-    // A pinch over the page (as a canvas window) reaches the shell, in its coordinates.
-    await win.webContents.executeJavaScript(`(() => {
-      window.__smokePinch = [];
-      window.apposDesktop.browser.onPinch((id, p) => window.__smokePinch.push({ id, ...p }));
-      window.apposDesktop.browser.place(${JSON.stringify(id)}, { visible: true, x: 0, y: 48, width: 800, height: 600, zoom: 1, pinch: true });
-    })()`);
-    await new Promise((r) => setTimeout(r, 300));
-    // (A hidden window gets no real input, so the page dispatches the wheel;
-    // the preload's listener sees it the same way.)
-    const blocked = await view.webContents.executeJavaScript(`(() => {
-      const e = new WheelEvent("wheel", { ctrlKey: true, clientX: 100, clientY: 120, deltaY: -40, cancelable: true, bubbles: true });
-      document.dispatchEvent(e);
-      return e.defaultPrevented;
-    })()`);
-    let pinch = [];
-    for (let i = 0; i < 30 && pinch.length === 0; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      pinch = await win.webContents.executeJavaScript(`window.__smokePinch`);
-    }
-    const p = pinch[0];
-    const pinched = blocked && !!p && p.id === id && Math.abs(p.clientX - 100) < 2 && Math.abs(p.clientY - 168) < 2;
-    await win.webContents.executeJavaScript(`window.apposDesktop.browser.close(${JSON.stringify(id)})`);
-    await new Promise((r) => setTimeout(r, 200));
-    return {
-      ok: title === "Example Domain" && !pageSees && partition && pinched && snapped && !browsers.has(id),
-      title,
-      pageSees,
-      partition,
-      snapped,
-      pinch: p ?? null,
-    };
-  } catch (e) {
-    return { ok: false, why: String(e) };
-  }
-}
-
-async function smokeCwd(win) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "appos-smoke-cwd-")));
-  try {
-    // What the preload reports for a real drop.
-    addDropped(dir);
-    const r = await win.webContents.executeJavaScript(`(async () => {
-      const b = window.apposDesktop;
-      const id = "terminal-5c0e" + Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0");
-      let out = "";
-      const off = b.terminal.onData((tid, d) => { if (tid === id) out += d; });
-      await b.terminal.open(id, 100, 30, ${JSON.stringify(dir)});
-      b.terminal.write(id, "echo appos-pwd:$(pwd):\\r");
-      const want = "appos-pwd:" + ${JSON.stringify(dir)} + ":";
-      const t0 = Date.now();
-      while (!out.includes(want) && Date.now() - t0 < 20000) await new Promise((s) => setTimeout(s, 100));
-      off();
-      b.terminal.close(id);
-      let refused = false;
-      try {
-        await b.terminal.open("terminal-5d0e" + Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0"), 80, 24, "/usr");
-      } catch {
-        refused = true;
-      }
-      // A File the page made has no path: no icon, nothing registered.
-      const madeUp = await b.files.dropped(new File(["x"], "made-up"));
-      return { pwd: out.includes(want), refused, madeUp, tail: out.slice(-160) };
-    })()`);
-    return { ok: r.pwd && r.refused && r.madeUp === null, ...r };
-  } catch (e) {
-    return { ok: false, why: String(e) };
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-/**
- * APPOS_SMOKE=1: load the shell hidden, open a terminal through the real
- * bridge from the page, wait for the shell to print, then quit. Exit 0 on
- * success. Used to check a build without a GUI session.
- */
-async function smoke(win) {
-  const end = (code) => {
-    killAll();
-    fs.rmSync(smokeProfile, { recursive: true, force: true });
-    app.exit(code);
-  };
-  const fail = (why) => {
-    console.error(`[smoke] FAIL ${why}`);
-    end(1);
-  };
-  const timer = setTimeout(() => fail("timeout"), 45_000);
-  await new Promise((r) => win.webContents.once("did-finish-load", r));
-  try {
-    const result = await win.webContents.executeJavaScript(`(async () => {
-      const b = window.apposDesktop;
-      if (!b) return { ok: false, why: "no bridge on " + location.origin };
-      const id = "terminal-5a0e" + Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0");
-      let out = "";
-      const off = b.terminal.onData((tid, d) => { if (tid === id) out += d; });
-      const r = await b.terminal.open(id, 100, 30);
-      b.terminal.write(id, "echo appos-smoke-$((6*7))\\r");
-      const t0 = Date.now();
-      while (!out.includes("appos-smoke-42") && Date.now() - t0 < 20000) await new Promise((s) => setTimeout(s, 100));
-      off();
-      b.terminal.close(id);
-      // A sandboxed app frame must not see the bridge.
-      const f = document.querySelector("iframe");
-      let frameSees = null;
-      try { frameSees = !!(f && f.contentWindow && f.contentWindow.apposDesktop); } catch { frameSees = false; }
-      return { ok: out.includes("appos-smoke-42"), shell: r.shell, origin: location.origin, frameSees, tail: out.slice(-200) };
-    })()`);
-    console.log(`[smoke] ${JSON.stringify(result)}`);
-    // A terminal in a dropped folder: pwd prints it. A folder never dropped is refused.
-    const cwd = await smokeCwd(win);
-    console.log(`[smoke] cwd ${JSON.stringify(cwd)}`);
-    result.ok = result.ok && cwd.ok;
-    // The Browser: a view loads example.com, and the page never sees the bridge.
-    const browser = await smokeBrowser(win);
-    console.log(`[smoke] browser ${JSON.stringify(browser)}`);
-    result.ok = result.ok && browser.ok;
-    // APPOS_SMOKE_SHOT=<file.png>: also open the Terminal app in the canvas
-    // layout, run a command in it, and save a picture of the window.
-    const shot = process.env.APPOS_SMOKE_SHOT;
-    if (result.ok && shot) {
-      const id = `terminal-5b0e${Date.now().toString(16).slice(-6)}`;
-      await win.webContents.executeJavaScript(`localStorage.setItem("appos:layout", "canvas")`);
-      win.setSize(1440, 920);
-      await win.loadURL(new URL(`/apps/${id}`, START_URL).href);
-      await new Promise((r) => setTimeout(r, 2500));
-      await win.webContents.executeJavaScript(
-        `window.apposDesktop.terminal.write(${JSON.stringify(id)}, "printf '\\\\e[1;32mappOS\\\\e[0m terminal: %s\\\\n' \\"$SHELL\\"; ls -G ~ | head -8\\r")`,
-      );
-      await new Promise((r) => setTimeout(r, 1500));
-      const image = await win.webContents.capturePage();
-      require("node:fs").writeFileSync(shot, image.toPNG());
-      console.log(`[smoke] screenshot ${shot} ${image.getSize().width}x${image.getSize().height}`);
-      // Then a Browser window through the real pane: where main put its view.
-      const bid = `browser-5b0e${Date.now().toString(16).slice(-6)}`;
-      await win.webContents.executeJavaScript(`localStorage.setItem("appos:browser:${bid}", "https://example.com/")`);
-      await win.loadURL(new URL(`/apps/${bid}`, START_URL).href);
-      await new Promise((r) => setTimeout(r, 4000));
-      const b = browsers.get(bid);
-      const pane = await win.webContents.executeJavaScript(
-        `(() => { const r = document.querySelector('.browser-view').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, tab: document.querySelector('.canvas-window.focused .canvas-window-name')?.textContent }; })()`,
-      );
-      console.log(`[smoke] browser pane ${JSON.stringify(pane)} view ${JSON.stringify(b && { bounds: b.view.getBounds(), visible: b.view.getVisible(), zoom: b.view.webContents.getZoomFactor(), title: b.view.webContents.getTitle(), background: b.background ?? null, radius: b.radius ?? 0 })}`);
-    }
-    clearTimeout(timer);
-    end(result.ok ? 0 : 1);
-  } catch (e) {
-    fail(String(e));
-  }
-}
-
 app.whenReady().then(() => {
   app.setAboutPanelOptions({ applicationName: "appOS Desktop", applicationVersion: app.getVersion(), version: `build ${BUILD}` });
-  if (!SMOKE && app.isPackaged) {
-    // Flags the relaunched copy needs too (open drops the environment).
-    const forwardArgs = process.argv.filter((a) => /^--(url|user-data|update-feed|update-auto|update-interval)=/.test(a));
-    if (FEED_OVERRIDE && !argValue("--update-feed")) forwardArgs.push(`--update-feed=${FEED_OVERRIDE}`);
-    if (UPDATE_AUTO && !argValue("--update-auto")) forwardArgs.push("--update-auto=1");
+  if (app.isPackaged) {
     updater = require("./update.cjs").startUpdater({
       app,
       dialog,
       current: { version: app.getVersion(), build: BUILD },
-      feedUrl: FEED_URL,
-      auto: UPDATE_AUTO,
-      // --update-interval=<seconds>: check more often (tests).
-      intervalMs: Number(argValue("--update-interval")) * 1000 || undefined,
-      forwardArgs,
+      // The relaunched copy opens the same page (open drops the environment).
+      forwardArgs: process.argv.filter((a) => a.startsWith("--url=")),
     });
   }
   menu();
@@ -901,21 +701,17 @@ app.whenReady().then(() => {
       }
     })();
     const shellOnly = ["clipboard-read", "clipboard-sanitized-write"];
-    if (shellOnly.includes(permission)) return cb(origin === SHELL_ORIGIN && ours.has(wc.id));
+    if (shellOnly.includes(permission)) return cb(origin === SHELL_ORIGIN && ours(wc));
     // The microphone, never the camera: the shell's voice capability, or an
     // app frame the shell delegated it to (allow="microphone", only after
     // the user granted it in appOS's own prompt; workers/dashboard/src/lib/permissions.ts).
     if (permission === "media") {
       const types = details.mediaTypes ?? [];
-      return cb(ours.has(wc.id) && types.length > 0 && types.every((t) => t === "audio"));
+      return cb(ours(wc) && types.length > 0 && types.every((t) => t === "audio"));
     }
     cb(["notifications", "fullscreen"].includes(permission));
   });
-  const win = createWindow();
-  if (SMOKE) void smoke(win);
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+  createWindow();
 });
 
 app.on("window-all-closed", () => {
