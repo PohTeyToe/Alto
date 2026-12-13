@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/proc.ts at e78e26fbb5451d9c8d68bc4a79282d0ede678ccc: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/proc.ts at 439fcef514e6e98f6641465559b27f83baffc8a4: change it there, then pnpm -C packages/appos-cli sync:board.
 /** Small process helpers the CLI's commands share: is a file a program, find one on the PATH, run one, is a pid alive. */
 import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";

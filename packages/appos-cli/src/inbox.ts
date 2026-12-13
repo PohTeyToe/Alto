@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at e78e26fbb5451d9c8d68bc4a79282d0ede678ccc: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 439fcef514e6e98f6641465559b27f83baffc8a4: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -55,8 +55,11 @@ export function inboxClient(identity: Identity): InboxClient | undefined {
   return entry && new InboxClient(entry, identity);
 }
 
-/** The id the board's copy of an entry has: one per entry, so placing it again posts nothing new. */
-export const copyId = (entry: Pick<InboxEntry, "id">) => `m_${entry.id}`.slice(0, 80);
+/**
+ * The id the board's copy of an entry has: one per placing, so placing it again (a retry) posts nothing new. The `n`th
+ * placing (after a Move back: the copy taken back stays on its board, deleted, under its id) has its own, `m_<id>-<n>`.
+ */
+export const copyId = (entry: Pick<InboxEntry, "id">, n = 1) => (n > 1 ? `${`m_${entry.id}`.slice(0, 58)}-${n}` : `m_${entry.id}`.slice(0, 80));
 
 /** A source a caller typed, checked here (the Inbox refuses others too). */
 export function sourceOf(raw: string | undefined): string | undefined {
