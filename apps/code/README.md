@@ -105,7 +105,7 @@ stick.
 
 The distro image is `linux/code.erofs` in the bundle: Alpine 3.24 aarch64
 with git, Node.js and npm, built by `node apps/code/linux/image.ts apps/code/linux.json`
-(appos-client's `linux/image.ts`, Docker on an arm64 host) into `public/linux/`
+(`apps/code/linux/image.ts`, Docker on an arm64 host) into `public/linux/`
 (gitignored) the way unkernel builds its own Alpine image. The kernel's worker
 reads it a 1 MiB Range request at a time, through the app's service worker,
 from either kind of bundle: a range-loaded one checks each read against its

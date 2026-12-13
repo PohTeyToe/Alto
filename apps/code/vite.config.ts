@@ -3,7 +3,7 @@
 // builds the page that starts it and its built-in extensions (extensions/, collected by builtins.ts), each into
 // <name>/ next to the page: extension.ts as extension.js, CommonJS, which is how the extension host loads a web
 // extension, with `vscode` its own; the folder's other files as they are; and the files its assets.mts makes.
-// It puts the terminal's Linux in linux/ (appos-client/linux/vite, from linux.json), and finishes the workbench's
+// It puts the terminal's Linux in linux/ (linux/vite.ts, from linux.json), and finishes the workbench's
 // extension host page (workbench/extension-host-page.ts).
 import { readFileSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
