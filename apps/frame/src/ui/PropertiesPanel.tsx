@@ -83,6 +83,7 @@ export function PropertiesPanel() {
   const field = (props: (v: number, n: SceneNode, doc: Doc) => NodeProps | Op[] | undefined) => ({
     onCommit: (v: number) => commit(each((n, d) => props(v, n, d))),
     onPreview: (v: number) => preview(each((n, d) => props(v, n, d))),
+    onCancel: () => editor.cancelPreview(),
   });
 
   const only = nodes.length === 1 ? nodes[0] : undefined;
@@ -255,6 +256,7 @@ function PaintSection({
   onAdd: () => void;
   onChange: (update: (list: (Fill | Stroke)[]) => (Fill | Stroke)[], live?: boolean) => void;
 }) {
+  const editor = useEditor();
   const noun = kind === "fills" ? "fill" : "stroke";
   const update = (i: number, patch: Partial<Stroke>) => (l: (Fill | Stroke)[]) => l.map((p, j) => (j === i ? { ...p, ...patch } : p));
   return (
@@ -275,6 +277,7 @@ function PaintSection({
                   min={0}
                   value={paint.width}
                   onPreview={(width) => onChange(update(i, { width }), true)}
+                  onCancel={() => editor.cancelPreview()}
                   onCommit={(width) => onChange(update(i, { width }))}
                 />
               ) : (
@@ -287,6 +290,7 @@ function PaintSection({
                   decimals={0}
                   value={paint.opacity * 100}
                   onPreview={(v) => onChange(update(i, { opacity: v / 100 }), true)}
+                  onCancel={() => editor.cancelPreview()}
                   onCommit={(v) => onChange(update(i, { opacity: v / 100 }))}
                 />
               )}

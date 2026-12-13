@@ -4,6 +4,7 @@ import {
   record,
   redo,
   transact,
+  treeError,
   undo,
   type Doc,
   type Guide,
@@ -122,6 +123,13 @@ export class Editor {
       return;
     }
     const result = transact(this.state.doc, ops);
+    // A batch that would break the tree (a node under a parent that is gone) is refused, as the shared file's host
+    // refuses it: saved, it would keep the file from opening.
+    const broken = treeError(result.doc.nodes);
+    if (broken) {
+      this.set({ ...cleared, notice: "That change wasn't made: it would leave a layer without its frame." });
+      return;
+    }
     if (result.ops.length === 0) {
       this.set({ ...cleared, selection: existing(this.state.doc, selection) });
       return;
@@ -159,7 +167,15 @@ export class Editor {
 
   private step(result: ReturnType<typeof undo>) {
     if (!result || this.state.readOnly) return;
-    this.set({ doc: result.doc, history: result.history, preview: null, selection: existing(result.doc, this.state.selection) });
+    const { nodes } = result.doc;
+    const gone = (parentId: string | null) => parentId !== null && !nodes[parentId];
+    // A pen path or a text being written whose frame the step removed ends here, with nothing made.
+    const { pen, textEdit } = this.state;
+    const ends = {
+      ...(pen && gone(pen.parentId) ? { pen: null, tool: "move" as const } : {}),
+      ...(textEdit && (gone(textEdit.node.parentId) || (!textEdit.isNew && !nodes[textEdit.node.id])) ? { textEdit: null } : {}),
+    };
+    this.set({ doc: result.doc, history: result.history, preview: null, selection: existing(result.doc, this.state.selection), ...ends });
     this.send?.(result.ops);
   }
 

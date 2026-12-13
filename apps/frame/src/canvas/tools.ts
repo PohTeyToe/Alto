@@ -26,6 +26,9 @@ export function finishPen(editor: Editor, closed: boolean) {
 
 export function selectTool(editor: Editor, tool: Tool) {
   if (editor.getState().pen) finishPen(editor, false);
+  // The toolbar's buttons keep the focus (useKeyboard cancels their mousedown), so the text box is blurred here: its
+  // onBlur commits what was typed, which the editor's state doesn't hold yet.
+  if (editor.getState().textEdit) (document.activeElement as HTMLElement | null)?.blur();
   commitTextEdit(editor);
   editor.setTool(tool);
 }

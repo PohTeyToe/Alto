@@ -17,9 +17,10 @@ import {
   worldMatrix,
   type Matrix,
 } from "./geometry";
+import { apply } from "./apply";
 import { newId } from "./id";
 import { makeNode, nextName } from "./nodes";
-import { childrenOf, isAncestor, isContainer, keysAt, keysBetween, subtree, topLevelIds } from "./tree";
+import { childrenOf, isAncestor, isContainer, keysAbove, keysAt, subtree, topLevelIds } from "./tree";
 import type { Doc, Op, Rect, SceneNode, Vec } from "./types";
 
 /** Ids sorted in document order: depth first, bottom to top within each parent. */
@@ -99,7 +100,7 @@ export function groupOps(doc: Doc, ids: readonly string[]): { ops: Op[]; groupId
   const position = childrenOf(doc, parentId).filter((s) => !memberSet.has(s.id) && s.index < topmost.index).length;
   const [index] = keysAt(doc, parentId, position, 1, memberSet);
   const group = makeNode("group", { parentId, index: index as string, name: nextName(doc, "group"), ...bounds });
-  const keys = keysBetween(null, null, placed.length);
+  const keys = keysAbove(null, [], placed.length);
   const ops: Op[] = [{ type: "create", node: group }];
   placed.forEach((node, i) => {
     ops.push({
@@ -111,23 +112,32 @@ export function groupOps(doc: Doc, ids: readonly string[]): { ops: Op[]; groupId
   return { ops, groupId: group.id };
 }
 
-/** Moves each group's children to the group's place and removes the group. */
+/**
+ * Moves each group's children to the group's place and removes the group. Each group is worked out on the document as
+ * the groups before it left it, so neighbour groups get distinct keys and a group inside another ends up where the
+ * outer one's children go.
+ */
 export function ungroupOps(doc: Doc, ids: readonly string[]): { ops: Op[]; childIds: string[] } {
   const ops: Op[] = [];
   const childIds: string[] = [];
+  let current = doc;
   for (const id of ids) {
-    const group = doc.nodes[id];
+    const group = current.nodes[id];
     if (group?.type !== "group") continue;
-    const children = childrenOf(doc, id);
-    const position = childrenOf(doc, group.parentId).filter((s) => s.index < group.index).length;
-    const keys = keysAt(doc, group.parentId, position, children.length, new Set([id]));
-    children.forEach((child, i) => {
-      ops.push({ type: "set", id: child.id, props: { parentId: group.parentId, index: keys[i] as string, ...placementIn(doc, child, group.parentId) } });
-      childIds.push(child.id);
-    });
-    ops.push({ type: "delete", id });
+    const children = childrenOf(current, id);
+    const position = childrenOf(current, group.parentId).filter((s) => s.index < group.index).length;
+    const keys = keysAt(current, group.parentId, position, children.length, new Set([id]));
+    const step: Op[] = children.map((child, i) => ({
+      type: "set",
+      id: child.id,
+      props: { parentId: group.parentId, index: keys[i] as string, ...placementIn(current, child, group.parentId) },
+    }));
+    step.push({ type: "delete", id });
+    current = apply(current, step).doc;
+    ops.push(...step);
+    childIds.push(...children.map((child) => child.id));
   }
-  return { ops, childIds };
+  return { ops, childIds: [...new Set(childIds)].filter((childId) => current.nodes[childId]) };
 }
 
 /** Moves each node one step up (forward) or down (backward) among its siblings. */
@@ -165,7 +175,7 @@ function rekeyRuns(order: SceneNode[], moved: ReadonlySet<string>): Op[] {
     }
     let end = i;
     while (end < order.length && moved.has((order[end] as SceneNode).id)) end++;
-    const keys = keysBetween(order[i - 1]?.index ?? null, order[end]?.index ?? null, end - i);
+    const keys = keysAbove(order[i - 1]?.index ?? null, order.slice(end), end - i);
     for (let k = i; k < end; k++) {
       const node = order[k] as SceneNode;
       const index = keys[k - i] as string;
@@ -295,8 +305,7 @@ export function duplicateOps(doc: Doc, ids: readonly string[], dx = 0, dy = 0): 
   for (const id of sortByOrder(doc, topLevelIds(doc, ids))) {
     const node = doc.nodes[id] as SceneNode;
     const siblings = childrenOf(doc, node.parentId);
-    const above = siblings[siblings.findIndex((s) => s.id === id) + 1];
-    const [index] = keysBetween(node.index, above?.index ?? null, 1);
+    const [index] = keysAbove(node.index, siblings.slice(siblings.findIndex((s) => s.id === id) + 1), 1);
     const v = transformVector(invert(parentMatrix(doc, node)), { x: dx, y: dy });
     const copies = cloneSubtree(doc, id, { index, x: node.x + v.x, y: node.y + v.y });
     ops.push(...copies.map((n): Op => ({ type: "create", node: n })));

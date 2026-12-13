@@ -45,7 +45,7 @@ import {
   type Viewport,
 } from "../model";
 import { selectionBounds } from "../state/actions";
-import type { Editor } from "../state/editor";
+import type { Editor, EditorState } from "../state/editor";
 import { HANDLES, normalizeRect, resizeBox, selectionFrame, type HandleId, type SelectionFrame } from "./handles";
 import { finishPen, newTextNode, startTextEdit, worldToParent } from "./tools";
 
@@ -110,6 +110,9 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
     const touches = new Map<number, Vec>();
     let lastDown = { time: 0, at: { x: 0, y: 0 } };
     let gestureStartZoom = 1;
+    // The pen and selection as the first finger found them: it runs its tool at once, and a second finger turns the
+    // touch into a pinch, which puts them back.
+    let beforeTouch: Pick<EditorState, "pen" | "selection"> | null = null;
 
     const local = (e: { clientX: number; clientY: number }): Vec => {
       const r = el.getBoundingClientRect();
@@ -192,8 +195,13 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const screen = local(e);
       if (e.pointerType === "touch") {
         touches.set(e.pointerId, screen);
+        if (touches.size === 1) {
+          const { pen, selection } = editor.getState();
+          beforeTouch = { pen, selection };
+        }
         if (touches.size === 2) {
           cancelGesture();
+          if (beforeTouch) editor.set(beforeTouch);
           startPinch();
         }
         if (touches.size >= 2) return;
