@@ -12,7 +12,7 @@
 //   POST /api/cloud/oauth/request { query }            checks the authorization request; what the page shows
 //   POST /api/cloud/oauth/device { user_code }         the same for a device authorization's code
 //   POST /api/cloud/oauth/decide { request, allow }     where the page sends the person back (a device: nowhere)
-// and Settings, Accounts, as the signed-in person: their agents in files, and ending one.
+// and the Accounts page (appOS's menu, Manage accounts), as the signed-in person: their agents in files, and ending one.
 //   GET    /api/cloud/oauth/agents                     { agents: [{ …AgentView, app, lw, file }] }
 //   DELETE /api/cloud/oauth/agents { app, lw, id }      ends one of their own
 //
@@ -320,11 +320,9 @@ async function authorizeRequest(body: Record<string, unknown> | null, person: { 
   return ok({
     request,
     client: {
-      id: client.client_id,
       name: client.client_name,
       kind: client.kind,
-      ...(client.kind === "cimd" ? { host: new URL(client.client_id).host, url: client.client_id } : {}),
-      ...(client.client_uri ? { uri: client.client_uri } : {}),
+      ...(client.kind === "cimd" ? { url: client.client_id } : {}),
       redirectHost: ru.host,
       localhost: isLoopback(ru),
     },
@@ -354,7 +352,6 @@ async function fileFor(resource: { handle: string; segments: string[] }, user: s
 const fileView = (hit: Hit, resource: { handle: string; url: string }) => ({
   name: hit.name,
   app: hit.app,
-  owner: resource.handle,
   path: resource.url,
   ...(hit.rest.length ? { under: hit.rest.join("/") } : {}),
 });
@@ -440,7 +437,7 @@ async function deviceRequest(body: Record<string, unknown> | null, person: { sub
   );
   return ok({
     request,
-    client: { id: client.client_id, name: client.client_name, kind: client.kind },
+    client: { name: client.client_name, kind: client.kind },
     ...(waiting.ask.deviceName ? { device: waiting.ask.deviceName } : {}),
     file: fileView(hit, resource),
     role,
@@ -450,7 +447,7 @@ async function deviceRequest(body: Record<string, unknown> | null, person: { sub
 }
 
 /**
- * Settings, Accounts: the person's agents in files, from the files their Workspace noted when they allowed one (decide),
+ * The Accounts page: the person's agents in files, from the files their Workspace noted when they allowed one (decide),
  * each asked of its file now. One the file no longer holds (revoked in its Share sheet, expired, the file gone) is
  * left out and forgotten.
  */
@@ -468,7 +465,7 @@ async function fileAgents(user: string, deps: OAuthDeps): Promise<Response> {
   return ok({ agents: agents.filter((a) => a !== undefined).sort((a, b) => (b.at as number) - (a.at as number)) });
 }
 
-/** Settings, Accounts' Sign out on an agent: ends the person's own grant on that file, as the Share sheet's Revoke does. */
+/** The Accounts page's Sign out on an agent: ends the person's own grant on that file, as the Share sheet's Revoke does. */
 async function endFileAgent(body: Record<string, unknown> | null, user: string, deps: OAuthDeps): Promise<Response> {
   const str = (k: string) => (typeof body?.[k] === "string" ? (body[k] as string) : "");
   const runner = runnerOf(deps.exports, str("app"), str("lw"));
@@ -503,15 +500,13 @@ async function authorizeWorkspace(
   return ok({
     request,
     client: {
-      id: client.client_id,
       name: client.client_name,
       kind: client.kind,
-      ...(client.kind === "cimd" ? { host: new URL(client.client_id).host, url: client.client_id } : {}),
-      ...(client.client_uri ? { uri: client.client_uri } : {}),
+      ...(client.kind === "cimd" ? { url: client.client_id } : {}),
       redirectHost: ru.host,
       localhost: isLoopback(ru),
     },
-    workspace: { owner: resource.handle, path: resource.url },
+    workspace: { path: resource.url },
     role: "owner",
     via,
     user: { ...(person.handle ? { handle: person.handle } : {}), ...(person.name ? { name: person.name } : {}) },

@@ -466,7 +466,7 @@ export interface FileAgent {
   used?: number;
 }
 
-/** Settings, Accounts: the person's agents in files on the appOS cloud, newest first. */
+/** The Accounts page: the person's agents in files on the appOS cloud, newest first. */
 export async function fileAgents(): Promise<FileAgent[]> {
   return (await cloudJson<{ agents: FileAgent[] }>("/oauth/agents")).agents;
 }

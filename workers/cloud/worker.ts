@@ -1490,7 +1490,7 @@ type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachm
  * own, every one theirs) and the files they attached to each. Each attachment names the grant linked on that file
  * (AppRunner platformAgentLink), which the file checks on every forward; ending an agent here ends those too.
  */
-/** The files with an agent of theirs a person's Workspace keeps pointers to, for Settings, Accounts. */
+/** The files with an agent of theirs a person's Workspace keeps pointers to, for the Accounts page. */
 const FILE_AGENTS = 200;
 
 export class Workspace extends DurableObject<Env> {
@@ -1503,7 +1503,7 @@ export class Workspace extends DurableObject<Env> {
 
   /**
    * The files this person let an agent into (the consent page's or the device page's Allow, ShellEntry decide): which
-   * file and which grant, so Settings, Accounts can list their agents there and end them. Only a pointer: each file
+   * file and which grant, so the Accounts page can list their agents there and end them. Only a pointer: each file
    * keeps its grant and answers for it (AppRunner platformAgentOf). At most FILE_AGENTS, the oldest go.
    */
   noteFileAgent(n: { app: string; lw: string; grant: string }) {
@@ -3845,7 +3845,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * One of a person's own agents here, for their Settings, Accounts (ShellEntry /oauth/agents): the grant as the Share
+   * One of a person's own agents here, for their Accounts page (ShellEntry /oauth/agents): the grant as the Share
    * sheet shows it, and the file's name. Null when it no longer lets its agent in (revoked, expired, the file gone or
    * in Trash), or isn't theirs.
    */
@@ -3856,7 +3856,7 @@ export class AppRunner extends DurableObject<Env> {
     return { ...g, file: (await this.#named(meta))?.name ?? meta.className };
   }
 
-  /** The person ends one of their own agents here from Settings, Accounts: as the Share sheet's Revoke. True when one went. */
+  /** The person ends one of their own agents here from the Accounts page: as the Share sheet's Revoke. True when one went. */
   async platformAgentEnd(input: { app: string; className: string; user: string; grant: string }): Promise<boolean> {
     const meta = this.#meta();
     if (!meta || meta.app !== input.app || meta.className !== input.className) return false;

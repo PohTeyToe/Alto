@@ -15,13 +15,13 @@ import { listApps } from "../lib/apps";
 
 interface Checked {
   request: string;
-  client: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; host?: string; url?: string; uri?: string; redirectHost?: string; localhost?: boolean };
+  client: { name: string; kind: "cimd" | "dcr" | "appos"; url?: string; redirectHost?: string; localhost?: boolean };
   /** A device sign-in: what the CLI says it is and where it runs. */
   device?: string;
   /** The file asked for; absent for a workspace. `under`: the path inside it the agent is limited to. */
-  file?: { name: string; app: string; owner: string; path: string; under?: string };
+  file?: { name: string; app: string; path: string; under?: string };
   /** The person's own workspace, asked for instead of a file. */
-  workspace?: { owner: string; path: string };
+  workspace?: { path: string };
   role: "owner" | "editor" | "viewer";
   via: "mcp" | "cli" | "git";
   user: { handle?: string; name?: string };
@@ -36,7 +36,6 @@ type State =
   | { step: "denied" }
   | { step: "error"; message: string; back?: { redirect: string; client: string } };
 
-const ROLE: Record<Checked["role"], string> = { owner: "owner", editor: "editor", viewer: "viewer" };
 const WHAT: Record<Checked["via"], string> = {
   mcp: "use its tools and receive its events",
   cli: "read and change it from the command line",
@@ -150,7 +149,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Allowed</h1>
-        <p className="consent-note">The program goes on by itself. You can close this page. Settings, Accounts lists it, where you can sign it out.</p>
+        <p className="consent-note">The program goes on by itself. You can close this page. Accounts (appOS's menu, Manage accounts) lists it, where you can sign it out.</p>
       </>
     );
   } else if (state.step === "checking" || state.step === "sending") {
@@ -202,7 +201,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
                 <>{me}. It reaches no file until you attach one to it, and then does what you can do there.</>
               ) : (
                 <>
-                  {me}, {ROLE[req.role]}. It can do what you can do in this file, and nothing in your other files.
+                  {me}, {req.role}. It can do what you can do in this file, and nothing in your other files.
                 </>
               )}
             </span>
@@ -268,7 +267,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
           </button>
         </div>
         <p className="consent-note">
-          {req.workspace ? "Each file you attach to it lists it in that file's Share sheet, where you can revoke it." : "You can see and end it any time in the file's Share sheet, or in Settings, Accounts."}
+          {req.workspace ? "Each file you attach to it lists it in that file's Share sheet, where you can revoke it." : "You can see and end it any time in the file's Share sheet, or in Accounts (appOS's menu, Manage accounts)."}
         </p>
       </>
     );
