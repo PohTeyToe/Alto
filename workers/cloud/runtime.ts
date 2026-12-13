@@ -646,8 +646,9 @@ function wrap(Base, name) {
         return als.run({ user: undefined, roles: [], webhook: true }, () => this.onWebhook(clean));
       }
       const stamp = stampOf(request.headers);
-      // The connections ticket is the platform's: the app's code never reads it (env.appos.connections sends it), so
-      // it can't keep one person's for another's request.
+      // The connections ticket is taken off the request handed to the app (env.appos.connections sends it). That
+      // doesn't keep it from app code that replaces these methods, and needn't: the supervisor takes it only while
+      // its request is in flight (worker.ts #callerTickets), when the app acts for that person anyway.
       if (request.headers.has("x-appos-ticket")) {
         const headers = new Headers(request.headers);
         headers.delete("x-appos-ticket");
@@ -738,21 +739,14 @@ export const ERROR = Error;
  * new isolates, and a warm one built from an older config is never reused. Nobody has to remember a bump.
  */
 export function configVersion(config: Record<string, unknown>): string {
-  return versionOf([JSON.stringify(config)]);
-}
-
-/** FNV-1a, twice over (two offsets), as 16 hex digits: synchronous, so the version is a plain constant. */
-function versionOf(parts: string[]): string {
+  // FNV-1a, twice over (two offsets), as 16 hex digits.
+  const s = JSON.stringify(config);
   let a = 0x811c9dc5;
   let b = 0x050c5d1f;
-  for (const part of parts) {
-    for (let i = 0; i < part.length; i++) {
-      const c = part.charCodeAt(i);
-      a = Math.imul(a ^ c, 0x01000193) >>> 0;
-      b = Math.imul(b ^ c, 0x01000193) >>> 0;
-    }
-    a = Math.imul(a ^ 0xff, 0x01000193) >>> 0;
-    b = Math.imul(b ^ 0xfe, 0x01000193) >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x01000193) >>> 0;
   }
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }

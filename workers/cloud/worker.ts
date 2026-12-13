@@ -1872,8 +1872,8 @@ export class AppRunner extends DurableObject<Env> {
    * env.appos.connections' link to the person a request runs for: a random ticket per request into the facet, for a
    * build that declares appos.connections, kept here only until the facet answers (its headers; never past
    * CALLER_TICKET_MS): what a streamed body or a WebSocket's later messages do runs with no caller (no-caller).
-   * The facet names the ticket, never a user, so app code can't use a connection as anyone but the person it is
-   * serving now. `role` is the request's: an agent's is the capped one #handle sends as x-appos-roles.
+   * The facet names the ticket, never a user, so app code can use a connection only as someone whose request is in
+   * flight here (the app's code can read the ticket: it can replace the wrapper's methods). `role` is the request's: an agent's is the capped one #handle sends as x-appos-roles.
    */
   #callerTickets = new Map<string, { user: string; role: Role; exp: number }>();
   /** Calls into the facet now running (#withFacet). */
@@ -1983,6 +1983,8 @@ export class AppRunner extends DurableObject<Env> {
     const isOwner = meta.owner === user;
     let roles = rolesOf(this.#grants(), user);
     const isMember = roles.length > 0;
+    // Their role as this request came in: the answer stands only if it holds still when the app has answered (#track).
+    const roleThen = roles[0];
     // An agent's file token: its grant must still live here, for its person and client, for the very
     // resource the token names, and its person must still hold a role (no role: the grant is revoked, and what it has
     // open closes). It reaches the app's fetch() only, with the lowest of the grant's role, the person's role now and
@@ -2166,7 +2168,11 @@ export class AppRunner extends DurableObject<Env> {
     if (write) this.#noteChange();
     // An agent's event stream ends when its token does. Its WebSockets stay open past the token, and close when the
     // grant is revoked (#agentGone) or the person's access changes (#closeConnections).
-    return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, agent && call.agent ? call.agent.exp * 1000 : undefined);
+    const access = {
+      holds: () => this.#roleNow(user) === (roleThen ?? null) && (!agent || this.#agents().get(agent.id) !== undefined),
+      refused: () => (agent ? agentRefused() : fail("access-changed", "Your access to this file changed while it answered. Try again.", 403)),
+    };
+    return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, access, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
   /** The shell's Delete, Restore and Delete now, and a CLI's Delete and Restore (appos drive rm, restore). Only the owner; shared people remove it from their Home instead. */
@@ -3069,11 +3075,18 @@ export class AppRunner extends DurableObject<Env> {
   #open = new Set<() => void>();
 
   /**
-   * An event stream answer, tracked under `keys` (its person; an agent's also under grant:<id>; the open web's and a
-   * signed URL's under web, which closing the file cuts) so it can be ended, and ended at `until` (epoch ms: an
-   * agent's token's or a signed URL's expiry) when given (workers/cloud/streams.ts). Other answers pass as they are.
+   * The app's answer, refused when `access` no longer holds: what ends someone's access (#closeConnections,
+   * #agentGone, closing to the web) cuts only the streams tracked then, so one that ended while the app was answering
+   * is read again here, before this answer is tracked. An event stream is tracked under `keys` (its person; an
+   * agent's also under grant:<id>; the open web's and a signed URL's under web, which closing the file cuts) so it can
+   * be ended, and ended at `until` (epoch ms: an agent's token's or a signed URL's expiry) when given
+   * (workers/cloud/streams.ts). Other answers pass as they are.
    */
-  #track(keys: string[], res: Response, until?: number): Response {
+  #track(keys: string[], res: Response, access: { holds: () => boolean; refused: () => Response }, until?: number): Response {
+    if (!access.holds()) {
+      res.body?.cancel().catch(() => {});
+      return access.refused();
+    }
     let sets: (readonly [string, Set<() => void>])[] = [];
     const made = endable(res, until, () => {
       this.#open.delete(made!.cut);
@@ -3710,18 +3723,13 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * The app's answer to an open-web or signed-URL request, without its cookies or x-appos-* headers, tracked so closing
-   * the file to the web ends it. A close (or a close and reopen) while the app was answering cut the streams there
-   * were then, not this one, so the grant is read again here: if it is gone or another, the answer is dropped.
+   * the file to the web ends it; dropped if the grant it came in under is gone or another by then (#track).
    */
   #webAnswer(res: Response, at: number, until?: number): Response {
-    if (this.#kv.get<{ at: number }>("open-web")?.at !== at) {
-      res.body?.cancel().catch(() => {});
-      return signedOut();
-    }
     const out = new Response(res.body, res);
     out.headers.delete("set-cookie");
     for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
-    return this.#track(["web"], out, until);
+    return this.#track(["web"], out, { holds: () => this.#kv.get<{ at: number }>("open-web")?.at === at, refused: signedOut }, until);
   }
 
   // --- Agents: OAuth grants on this file (workers/cloud/agents.ts)
