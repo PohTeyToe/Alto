@@ -44,7 +44,8 @@ const gh = process.env.GITHUB_ACTIONS === "true";
 const started = Date.now();
 /** The commit's time: the CLI's release build and the dashboard version's tag. */
 const time = execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" }).trim();
-const env = { ...process.env, APPOS_CLI_BUILD: time, APPOS_DEPLOY_TIME: time };
+// node_modules/.bin first, as a pnpm script has it: deploy-worker.mjs runs wrangler, and is run by node itself.
+const env = { ...process.env, PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, APPOS_CLI_BUILD: time, APPOS_DEPLOY_TIME: time };
 
 /** Each running part's process group: killed at the deadline, and when this is told to stop (the runner's limit). */
 const running = new Set();
