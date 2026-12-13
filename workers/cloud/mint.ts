@@ -17,6 +17,7 @@ import { bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import {
   catalogUrl,
   checkSlug,
+  checkClaimable,
   DEPLOYMENT_ID,
   didDocument,
   MAX_NOTE,
@@ -173,6 +174,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const mine = this.storeOf(user);
     if (mine === slug) return;
     if (mine) throw new MintError("has-store", `You have a store already: ${mine}. One each, for now.`, 409);
+    checkClaimable(slug);
     if (sql.exec(`SELECT 1 FROM stores WHERE slug = ?`, slug).toArray().length) throw new MintError("taken", `The store name ${slug} is taken.`, 409);
     sql.exec(`INSERT INTO stores (slug, owner, created) VALUES (?, ?, ?)`, slug, user, Date.now());
   }

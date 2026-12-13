@@ -27,6 +27,22 @@ export const MAX_DEPLOY_BYTES = 30 * 1024 * 1024;
 /** The note on a deployment (a commit message, "first try"). */
 export const MAX_NOTE = 200;
 
+/**
+ * Store names nobody claims: ones that read as appOS's own, or as a mark only appOS gives, on the publisher line
+ * (workers/dashboard/src/lib/apps.ts publisherLabel). A store that has one already keeps it.
+ */
+const RESERVED_STORES = new Set([
+  "appos", "app-os", "assistant-ui", "assistantui", "aui", "official", "verified", "mint", "store", "apps", "app",
+  "system", "admin", "root", "staff", "team", "support", "help", "security", "settings", "api", "www",
+]);
+
+/** Refuses a store name kept back (RESERVED_STORES), or one made of appOS's name. */
+export function checkClaimable(slug: string): void {
+  if (RESERVED_STORES.has(slug) || /(^|-)(appos|assistant-ui|official)(-|$)/.test(slug)) {
+    throw new MintError("reserved", `The store name ${slug} is kept for appOS.`, 409);
+  }
+}
+
 export function checkSlug(kind: "store" | "app", v: unknown): string {
   if (typeof v !== "string" || !SLUG.test(v)) {
     throw new MintError("bad-name", `A ${kind} name is 1 to 32 lowercase letters, digits or hyphens, starting with a letter (my-app), not ${JSON.stringify(v)}.`);

@@ -207,7 +207,10 @@ export function publisherLabel(
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
     const verified = (app.verifiedId ?? app.sandbox?.identity?.id) === app.bundleId;
-    const who = did.method === "web" ? did.host : did.id;
+    // A Mint app's DID is on the host that runs Mint (workers/cloud/mint-core.ts mintUrls): its publisher is the store,
+    // not that host, which would read as appOS's own.
+    let who = did.id;
+    if (did.method === "web") who = did.path[0] === "mint" && did.path.length >= 3 ? `${did.path[1]} (a Mint store on ${did.host})` : did.host;
     return { text: `by ${who}${verified ? " ✓" : ""}`, verified };
   }
   const provenance =
