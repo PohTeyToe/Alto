@@ -47,7 +47,7 @@ export class HookRelay extends DurableObject {
   /** Makes the relay for `owner`. */
   create(owner: string): { key: string } {
     const key = rand(24);
-    this.ctx.storage.kv.put("meta", { owner, key, created: Date.now() });
+    this.ctx.storage.kv.put("meta", { owner, key });
     return { key };
   }
 

@@ -30,7 +30,6 @@ interface StoredKey {
   iv: string;
   ct: string;
   hint: string;
-  at: number;
 }
 
 interface AiSummary {
@@ -57,7 +56,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
   async setKey(user: string, plain: string): Promise<{ hint: string }> {
     this.#bind(user);
     const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), user, plain);
-    const stored: StoredKey = { ...sealed, hint: keyHint(plain), at: Date.now() };
+    const stored: StoredKey = { ...sealed, hint: keyHint(plain) };
     this.ctx.storage.kv.put("key", stored);
     return { hint: stored.hint };
   }
