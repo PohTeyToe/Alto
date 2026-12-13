@@ -103,7 +103,9 @@ Settings → AI & voice:
 - **AI**: the user's Anthropic key. Signed in, it is kept in their appOS account, encrypted, and serves every AI call: in appOS on any device, and the app's server in the cloud. There is no shared key; without one, calls fail with "Add your AI key in appOS Settings." Signed out, it stays on that device.
 - **Voice**: "On this device" (the browser's speech recognition; on-device once the browser has the language pack, its online service until then; not in appOS Desktop yet), or ElevenLabs with the user's key.
 
-Apps never see a key. Voice keys stay in appOS on that device. A local model or an app that serves a capability plug in as more providers.
+- **Roles → AI gateway**: an app the person picks to serve every app's AI calls with its own keys instead, such as AI Gateway, with Anthropic, OpenAI and Google keys ([Roles](12-roles.md)). appOS still asks for each app's `ai` permission. The key and spend limits above then serve only signed out.
+
+Apps never see a key. Voice keys stay in appOS on that device. A local model plugs in as another provider.
 
 ## Files
 
