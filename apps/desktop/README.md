@@ -21,7 +21,7 @@ terminal through the real bridge, checks the shell answers, and quits.
 
 ## Releases and updates
 
-`pnpm -C apps/desktop release` builds the next build number (the highest feed's + 1),
+`pnpm -C apps/desktop release` builds the next build number (past the live feed's and every zip's there),
 ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip` and
 `latest.unsigned.json` into `~/.appos/desktop-dl`; signing it (below) writes
 `latest.json` and `appOS-Desktop.zip` (latest, for first installs) there.
