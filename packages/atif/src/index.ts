@@ -4,8 +4,10 @@
 import { antigravity } from "./antigravity.ts";
 import type { Converter } from "./atif.ts";
 import { claudeCode } from "./claude-code.ts";
+import { fromTracehub } from "./tracehub.ts";
 
 export * from "./atif.ts";
-export { antigravity, claudeCode };
+export type { TracehubMessage, TracehubSession, TracehubTurn } from "./tracehub.ts";
+export { antigravity, claudeCode, fromTracehub };
 
 export const converters: Record<string, Converter> = { [claudeCode.agent]: claudeCode, [antigravity.agent]: antigravity };
