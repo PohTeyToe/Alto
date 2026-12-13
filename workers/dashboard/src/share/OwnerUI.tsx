@@ -25,6 +25,7 @@ import {
   type ShareSession,
 } from "./owner";
 import type { Access, Peer } from "./protocol";
+import { useSheet } from "../components/HomeSheets";
 import "./share.css";
 
 // The owner's share UI on the canvas: cursors of guests (and simulated
@@ -169,7 +170,8 @@ function FrameBadge({ s, sx, sy }: { s: ShareSession; sx: number; sy: number }) 
 }
 
 function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: ShareSession; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const sheet = useSheet(onClose);
+  const { ref } = sheet;
   const account = useAccount();
   const ownerName = ownerNameOf(account);
   const shared = !!session?.id;
@@ -178,10 +180,6 @@ function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: 
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
   useEffect(() => {
     if (session?.access) setLocalAccess(session.access);
   }, [session?.access]);
@@ -222,11 +220,9 @@ function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: 
 
   return (
     <dialog
-      ref={ref}
+      {...sheet}
       className="app-info sheet share-sheet"
       aria-labelledby="share-title"
-      onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
     >
       <h2 id="share-title">Share frame</h2>
       <p className="sheet-text">People with the link see this frame live in their browser: notes, windows and cursors.</p>

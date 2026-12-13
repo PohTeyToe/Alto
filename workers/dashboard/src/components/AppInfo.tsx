@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { AppIcon } from "./AppIcon";
+import { useSheet } from "./HomeSheets";
 import { ago } from "appos-ui/ago";
 import { appFileName, bundleless, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
 import { fileLocation, type HomeFile } from "../lib/files";
-import { getApp } from "../lib/apps";
+import { getApp, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
@@ -37,53 +38,37 @@ function fileMeta(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace" |
   return [fileLocation(f), f.size !== undefined && formatSize(f.size), f.at !== undefined && ago(f.at)].filter(Boolean).join(" · ");
 }
 
-/** A file open to the web: says so, and its owner closes it here. */
-function OpenWebRow({ app, file }: { app: AppSummary; file: HomeFile }) {
-  const [state, setState] = useState<"open" | "closing" | "closed" | string>("open");
-  if (state === "closed") return null;
-  const close = async () => {
-    setState("closing");
-    try {
-      const full = await getApp(app.id);
-      if (!full || !file.liveWorker) throw new Error("This app isn't on this device.");
-      await setOpenWeb(full, file.liveWorker, false);
-      setState("closed");
-    } catch (e) {
-      setState(e instanceof Error ? e.message : String(e));
-    }
-  };
-  return (
-    <div className="file-open-web">
-      <span>{state === "open" || state === "closing" ? "Open to the web" : `Couldn't close it: ${state}`}</span>
-      <button type="button" className="ghost" disabled={state === "closing"} onClick={() => void close()} aria-label={`Close ${file.title} to the web`}>
-        Close
-      </button>
-    </div>
-  );
-}
-
 /**
- * A file its owner gave more room for its files: says how much, and its owner takes it back here. Nothing is deleted; the app can't add more until it is under 1 GB again.
+ * A row under a file its owner can undo something on here: what is on now (`on`), and one button that runs `undo` on
+ * the file's LiveWorker. Gone once it ran; its error replaces the words.
  */
-function StorageRow({ app, file, bytes }: { app: AppSummary; file: HomeFile; bytes: number }) {
-  const [state, setState] = useState<"given" | "taking" | "taken" | string>("given");
-  if (state === "taken") return null;
-  const takeBack = async () => {
-    setState("taking");
+function OwnerRow({ app, file, on, button, label, failed, undo }: {
+  app: AppSummary;
+  file: HomeFile;
+  on: string;
+  button: string;
+  label: string;
+  failed: string;
+  undo: (full: InstalledApp, liveWorker: string) => Promise<unknown>;
+}) {
+  const [state, setState] = useState<{ busy?: true; done?: true; error?: string }>({});
+  if (state.done) return null;
+  const run = async () => {
+    setState({ busy: true });
     try {
       const full = await getApp(app.id);
       if (!full || !file.liveWorker) throw new Error("This app isn't on this device.");
-      await setStorage(full, file.liveWorker, 0);
-      setState("taken");
+      await undo(full, file.liveWorker);
+      setState({ done: true });
     } catch (e) {
-      setState(e instanceof Error ? e.message : String(e));
+      setState({ error: e instanceof Error ? e.message : String(e) });
     }
   };
   return (
     <div className="file-open-web">
-      <span>{state === "given" || state === "taking" ? `Room for ${gb(bytes)} of files` : `Couldn't take it back: ${state}`}</span>
-      <button type="button" className="ghost" disabled={state === "taking"} onClick={() => void takeBack()} aria-label={`Take back ${file.title}'s extra room`}>
-        Take back
+      <span>{state.error === undefined ? on : `${failed}: ${state.error}`}</span>
+      <button type="button" className="ghost" disabled={state.busy} onClick={() => void run()} aria-label={label}>
+        {button}
       </button>
     </div>
   );
@@ -97,23 +82,12 @@ interface AppFilesProps {
 }
 
 export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () => void; files: AppFilesProps }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const sheet = useSheet(onClose);
   const origin = sandboxOrigin(runsOn(app));
   const publisher = publisherLabel(app);
   const identity = app.sandbox?.identity;
   return (
-    <dialog
-      ref={ref}
-      className="app-info"
-      aria-labelledby="app-info-title"
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) ref.current?.close();
-      }}
-    >
+    <dialog {...sheet} className="app-info" aria-labelledby="app-info-title">
       <div className="app-info-head">
         <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
         <div>
@@ -205,8 +179,13 @@ function AppFiles({ app, files, onOpen, onNew }: { app: AppSummary } & AppFilesP
                 <span className="file-title">{f.title}</span>
                 <span className="file-meta">{fileMeta(f)}</span>
               </button>
-              {f.openWeb && f.role === "owner" && <OpenWebRow app={app} file={f} />}
-              {f.storage !== undefined && f.role === "owner" && <StorageRow app={app} file={f} bytes={f.storage} />}
+              {f.openWeb && f.role === "owner" && (
+                <OwnerRow app={app} file={f} on="Open to the web" button="Close" label={`Close ${f.title} to the web`} failed="Couldn't close it" undo={(full, id) => setOpenWeb(full, id, false)} />
+              )}
+              {/* More room for its files: taking it back deletes nothing; the app can't add more until it is under 1 GB again. */}
+              {f.storage !== undefined && f.role === "owner" && (
+                <OwnerRow app={app} file={f} on={`Room for ${gb(f.storage)} of files`} button="Take back" label={`Take back ${f.title}'s extra room`} failed="Couldn't take it back" undo={(full, id) => setStorage(full, id, 0)} />
+              )}
             </li>
           ))}
         </ul>
