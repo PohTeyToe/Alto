@@ -7,7 +7,7 @@
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
 import { appos, type LiveText } from "@assistant-ui/appos";
-import { Button } from "appos-ui";
+import { copyText, Button } from "appos-ui";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeDoc } from "./link";
@@ -156,16 +156,9 @@ async function copyLink() {
     return say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000);
   }
   try {
-    await navigator.clipboard.writeText(url);
+    await copyText(url);
   } catch {
-    // Frames without clipboard access: the older copy command still works.
-    const area = Object.assign(document.createElement("textarea"), { value: url });
-    area.style.cssText = "position:fixed;opacity:0";
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    if (!ok) return say("The browser blocked copying the link.");
+    return say("The browser blocked copying the link.");
   }
   say("Link copied. Anyone with it can open and edit this document.", 3000);
 }

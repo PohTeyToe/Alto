@@ -4,7 +4,7 @@
 // from the mint CLI, whose line the page shows. Drawn with appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
-import { Button, CommandLine, Input } from "appos-ui";
+import { copyText, Button, CommandLine, Input } from "appos-ui";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -29,10 +29,13 @@ function Copy({ text, label }: { text: string; label: string }) {
       variant="ghost"
       size="sm"
       onClick={() =>
-        void navigator.clipboard.writeText(text).then(() => {
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        })
+        void copyText(text).then(
+          () => {
+            setDone(true);
+            setTimeout(() => setDone(false), 1500);
+          },
+          () => {},
+        )
       }
     >
       {done ? "Copied" : label}

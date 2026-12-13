@@ -3,6 +3,7 @@ import { useStatewire } from "statewire";
 import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { ago } from "appos-ui/ago";
+import { copyText } from "appos-ui/clipboard";
 import { COLORS, MAX_POINTS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 
 appos.setName("Draw");
@@ -174,7 +175,7 @@ function Board({ board }: { board: LiveWorker }) {
     try {
       const url = await appos.share(board.id);
       // App frames can't show window.prompt, so a refused copy shows the link here instead.
-      await navigator.clipboard.writeText(url).then(
+      await copyText(url).then(
         () => flash("Share link copied"),
         () => setLink(url),
       );

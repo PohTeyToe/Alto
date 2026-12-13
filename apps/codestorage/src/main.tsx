@@ -20,6 +20,7 @@ import "./buffer";
 import "./styles.css";
 import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import {
+  copyText,
   Button,
   cn,
   DropdownMenu,
@@ -468,7 +469,7 @@ async function downloadBundle() {
 
 async function copy(text: string, what: string) {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyText(text);
     say(`Copied the ${what}.`);
   } catch {
     say(`Select the ${what} and copy it.`);

@@ -6,6 +6,7 @@
 import "./styles.css";
 import { appos, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@assistant-ui/appos";
 import {
+  copyText,
   Button,
   cn,
   Dialog,
@@ -164,7 +165,7 @@ async function deleteFile(f: IndexedFile) {
 /** Copies a file's address; it opens for whoever the file is shared with. Where the clipboard is refused, it shows it. */
 async function copyLink(f: IndexedFile) {
   try {
-    await navigator.clipboard.writeText(f.url!);
+    await copyText(f.url!);
     say(`Link to ${f.title} copied. It opens for people the file is shared with.`);
   } catch {
     say(f.url!);
