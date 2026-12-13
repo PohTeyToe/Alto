@@ -93,7 +93,11 @@ export const SessionSettingsSchema = z.object({ updaterModel: z.string().min(1).
  * takes them as keyterms; it cannot learn a voice, so this is how it gets better at a person's vocabulary.
  */
 export const DEFAULT_VOCABULARY = ["Riff"];
-/** The realtime transcriber's own limits: it refuses the connection past 50 keyterms or 20 characters in one. */
+/**
+ * The realtime transcriber's limits, which the shell enforces by cutting keyterms to them before it connects
+ * (workers/dashboard/src/lib/capabilities/voice.ts). Riff checks them here only so the vocabulary dialog can say
+ * what would be cut; on-device recognition ignores keyterms.
+ */
 export const MAX_VOCABULARY_TERMS = 50;
 export const MAX_VOCABULARY_TERM_LENGTH = 20;
 export const VocabularySchema = z.array(z.string().trim().min(1).max(MAX_VOCABULARY_TERM_LENGTH)).max(MAX_VOCABULARY_TERMS);
