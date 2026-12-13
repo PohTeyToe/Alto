@@ -1,3 +1,4 @@
+import { newPlacement } from "../lib/origins";
 import { installFiles } from "../components/DropToInstall";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -373,6 +374,9 @@ function DevPreview({ app }: { app: DevApp }) {
         bundle,
         hash,
       };
+      // Placed up front: a preview isn't stored, so bootTarget couldn't keep a placement it made.
+      Object.assign(run, await newPlacement(run));
+      if (cancelled) return;
       dispose = launch(
         iframe,
         run,

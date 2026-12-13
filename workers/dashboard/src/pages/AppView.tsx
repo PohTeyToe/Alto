@@ -18,7 +18,6 @@ import {
   closeTab,
   getTabInfo,
   getTabPath,
-  getTabs,
   holdAwake,
   isAwake,
   openTab,
@@ -34,7 +33,6 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { updateApp } from "../lib/apps";
 import { appForOpen } from "../lib/updates";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
@@ -102,19 +100,14 @@ export function AppRoute() {
   // Before the route paints: its tab shows in the same frame as its pane.
   useLayoutEffect(() => {
     if (!id) return;
-    const opening = !getTabs().includes(id);
     openTab(id);
     // Its pane, if it opened behind what showed (src/lib/opening.ts), is the tab's now.
     opened(id);
     // Built-in terminals and browsers (desktop shell) are not live files.
     if (isBuiltinId(id)) return;
     void getLiveFile(id).then((g) => {
-      const appId = g?.app ?? id;
       // Selecting its tab uses it too: opening the app comes back to it (decision 26).
       if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
-      // Opening a file (not selecting its open tab). Its frame checks the app for an update (AppPane).
-      if (!opening) return;
-      void updateApp(appId, { lastOpenedAt: Date.now() });
     });
   }, [id]);
   return null;

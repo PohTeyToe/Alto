@@ -504,8 +504,8 @@ export function launch(
   { onError, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
   { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early, paints = false, hold }: LaunchOptions = {},
 ): () => void {
-  // Set once the app is placed (src/lib/origins.ts): an app opened for the first time since it got a salted origin
-  // moves there, with its data, first. Until then no message is the app's.
+  // Set once the app is placed (src/lib/origins.ts): an app still on an old label is put on its origin first, where it
+  // starts fresh. Until then no message is the app's.
   let origin = "";
   const start = takeOpenStart();
   let disposed = false;

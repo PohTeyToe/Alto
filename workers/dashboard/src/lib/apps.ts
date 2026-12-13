@@ -11,7 +11,6 @@ import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
 import { tabMemo } from "./tab-memo";
-import type { OriginMove } from "./origins";
 import { appBytes, installHosted, servedFrom, type StoredRanges } from "./hosted";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -73,8 +72,6 @@ export interface InstalledApp {
   updates?: UpdateState;
   /** A whole update or just its startup ranges. Blobs keep listApps from copying the ranges on every read. */
   pendingBundle?: ArrayBuffer | StoredRanges;
-  /** When the app was last opened. */
-  lastOpenedAt?: number;
   /**
    * An app from a URL (src/lib/remote.ts): `bundleId` is the URL, `bundle`
    * is empty, and the sandbox serves the URL's server. No signature, no
@@ -103,8 +100,6 @@ export interface InstalledApp {
    * old label, from before AUI-856, which bootTarget places anew before the app boots.
    */
   runsOn?: string;
-  /** How its move to `runsOn` went: moved, or why it couldn't (src/lib/origins.ts). */
-  originMove?: OriginMove;
   /**
    * What its sandbox origin checks its keys against, kept here (swbn/identity.ts Trust): the identity the sandbox last
    * verified, with the keys pinned and when its DID was last read. Sent with every boot (sandboxTrust); the boot page
@@ -444,7 +439,7 @@ export async function replaceBundle(
   const app: InstalledApp = {
     ...existing,
     // Another id is another app, on another origin (placed below).
-    ...(ready.bundleId !== existing.bundleId ? { runsOn: undefined, originMove: undefined, trust: undefined } : {}),
+    ...(ready.bundleId !== existing.bundleId ? { runsOn: undefined, trust: undefined } : {}),
     key: ready.label,
     bundleId: ready.bundleId,
     signedHere: ready.signedHere,
@@ -669,8 +664,8 @@ export async function updateApp(
       | "updateUrl"
       | "channels"
       | "pendingBundle"
-      | "lastOpenedAt"
       | "trust"
+      | "runsOn"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},
@@ -685,19 +680,6 @@ export async function updateApp(
   await req(s.put(next));
   invalidateAppsCache();
   if (notify) notifyAppsChanged();
-}
-
-/**
- * Records how an app's move to its salted origin went (src/lib/origins.ts); with `runsOn`, it runs there from now on,
- * so what the shell knew of its old origin goes.
- */
-export async function setOriginMove(id: string, move: OriginMove, runsOn?: string): Promise<void> {
-  const s = await store("readwrite");
-  const app = (await req(s.get(id))) as InstalledApp | undefined;
-  if (!app) return;
-  await req(s.put({ ...app, originMove: move, ...(runsOn ? { runsOn, sandbox: undefined } : {}) }));
-  invalidateAppsCache();
-  if (runsOn) notifyAppsChanged();
 }
 
 export async function removeApp(id: string): Promise<void> {

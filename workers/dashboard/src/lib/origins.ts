@@ -16,7 +16,7 @@
 //
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
-import { setOriginMove, type InstalledApp } from "./apps";
+import { updateApp, type InstalledApp } from "./apps";
 import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";
@@ -28,21 +28,13 @@ import { KEEP_LABEL } from "../../../sandbox/src/config";
 const SALT_KEY = "origin-salt";
 /** Set once the keep origin holds this salt, so it isn't framed again on every start. */
 const KEPT_KEY = "origin-salt-kept";
-const FRAME_TIMEOUT_MS = 15_000;
-
-/** What became of an app's move to its salted origin. */
-export type OriginMove =
-  | { to: string; state: "copying"; at: number; tries: number }
-  | { to: string; state: "moved"; from: string; at: number; items: number }
-  | { to: string; state: "failed"; reason: string; at: number; tries: number };
 
 /**
  * Where a newly installed app runs: on its origin for this appOS (labelInSalted, with this install's salt, which the
  * first install makes), or for an app that doesn't salt, labelIn(its id, this origin). Never its id's own.
  */
-export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn" | "originMove">> {
-  const to = salts(app) ? await labelInSalted(app.bundleId, location.origin, await getSalt()) : await labelIn(app.bundleId, location.origin);
-  return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
+export async function newPlacement(app: Pick<InstalledApp, "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn">> {
+  return { runsOn: salts(app) ? await labelInSalted(app.bundleId, location.origin, await getSalt()) : await labelIn(app.bundleId, location.origin) };
 }
 
 const placedLabels = new Map<string, string>();
@@ -87,8 +79,8 @@ type Placeable = Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundle
 async function placeApp<T extends Placeable>(app: T): Promise<T> {
   if (!(await onOldLabel(app))) return app;
   const placed = await newPlacement(app);
-  if (!placed.runsOn || !placed.originMove) return app;
-  await setOriginMove(app.id, placed.originMove, placed.runsOn);
+  // What the shell knew of the old origin goes with it.
+  await updateApp(app.id, { ...placed, sandbox: undefined }, { notify: true });
   return { ...app, ...placed, sandbox: undefined };
 }
 
@@ -97,7 +89,7 @@ export function runsOn(app: Pick<InstalledApp, "key" | "runsOn">): string {
   return app.runsOn ?? app.key;
 }
 
-/** Whether `app` runs on a salted origin when placed: an installed app with a signed id, not a URL app or a dev preview. */
+/** Whether `app` runs on a salted origin when placed: any app with a signed id (an installed app or a dev preview), not a URL app. */
 export function salts(app: Pick<InstalledApp, "remote" | "bundleId">): boolean {
   return !app.remote && app.bundleId.startsWith("did:");
 }
@@ -153,27 +145,8 @@ async function markKept() {
 
 /** Gives the keep origin `value` unless it holds one already; resolves to the one it holds. */
 async function keepSalt(value: string): Promise<string | undefined> {
-  const answer = await bootFrame(KEEP_LABEL, (post) => post({ type: "appos:keep-salt", salt: value }), ["appos:salt"]);
+  const answer = await hiddenBootFrame(`${sandboxOrigin(KEEP_LABEL)}/__appos/boot.html`, (post) => post({ type: "appos:keep-salt", salt: value }), ["appos:salt"]).done;
   return (answer as { salt?: string }).salt;
-}
-
-// --- Hidden boot pages
-
-/**
- * Opens `label`'s boot page in a hidden frame, sends what `start` posts once it is ready, and resolves with the first
- * message whose type is in `until` (an appos:error rejects).
- */
-function bootFrame(
-  label: string,
-  start: (post: (msg: unknown, transfer?: Transferable[]) => void) => void,
-  until: string[],
-  timeoutMs = FRAME_TIMEOUT_MS,
-): Promise<Record<string, unknown>> {
-  const origin = sandboxOrigin(label);
-  return hiddenBootFrame(`${origin}/__appos/boot.html`, start, until, {
-    timeoutMs,
-    makeError: (code, message) => Object.assign(new Error(message), { code }),
-  }).done;
 }
 
 /**
