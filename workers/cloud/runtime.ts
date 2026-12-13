@@ -197,8 +197,7 @@ function sealCtx(ctx, acceptWebSocket) {
     },
     (fn, real, name) => capped(name !== "transactionSync")(fn, real),
   );
-  // No props: the platform's (env.appos's own stub) stay its own.
-  return seal(ctx, { __proto__: null, storage: { get: () => sealedStorage }, facets: null, props: null, acceptWebSocket }, forward);
+  return seal(ctx, { __proto__: null, storage: { get: () => sealedStorage }, facets: null, acceptWebSocket }, forward);
 }
 
 /**
@@ -366,6 +365,12 @@ function makeAppos(state) {
     if (!state.platform) throw new Error("env.appos is ready once the first request arrives, not in the constructor.");
     return state.platform;
   };
+  // A call that answers with a promise, made before the platform attached (in the constructor: Harvest arms its
+  // schedule there), waits for it: the host attaches each facet as it starts it, before its first call (worker.ts).
+  let attach;
+  const attached = new PROMISE((ok) => (attach = ok));
+  state.attached = (p) => attach(p);
+  const later = (f) => (state.platform ? f(state.platform) : attached.then(f));
   const passport = Object.freeze({
     async validate(request) {
       const headers = request?.headers;
@@ -449,19 +454,19 @@ function makeAppos(state) {
     schedule(when, data, options) {
       const at = when instanceof Date ? when.getTime() : Date.now() + Number(when);
       return options === undefined
-        ? platform().schedule(at, data === undefined ? null : data)
-        : platform().schedule(at, data === undefined ? null : data, options);
+        ? later((p) => p.schedule(at, data === undefined ? null : data))
+        : later((p) => p.schedule(at, data === undefined ? null : data, options));
     },
     cancelSchedule(id) {
-      return platform().cancelSchedule(id);
+      return later((p) => p.cancelSchedule(id));
     },
     /** Stores a notification for a user of this instance (the owner by default). */
     notify(message) {
-      return platform().notify(message);
+      return later((p) => p.notify(message));
     },
     /** The LiveWorker's owner and members. */
     members() {
-      return platform().members();
+      return later((p) => p.members());
     },
     /**
      * Blob storage: this LiveWorker's files (what doesn't belong in its SQLite). Keys are the LiveWorker's own names
@@ -549,7 +554,7 @@ function makeAppos(state) {
      * URL (GitHub). Whoever has the URL reaches onWebhook, so the handler must check the sender (a signature).
      */
     webhookUrl() {
-      return platform().webhookUrl();
+      return later((p) => p.webhookUrl());
     },
     /**
      * A URL of path under this file's address ("/pkg.tgz") that GET and HEAD reach with no sign-in until it expires:
@@ -566,7 +571,7 @@ function makeAppos(state) {
      * A member who never signed in to appOS has only id and role. No email.
      */
     profiles() {
-      return platform().profiles();
+      return later((p) => p.profiles());
     },
     /**
      * profiles() plus everyone who held a role in this LiveWorker once, with role null: [{ id, role, name?, image? }].
@@ -640,7 +645,6 @@ function realOf(ctx) {
     getWebSockets: method(ctx, "getWebSockets"),
     getTags: method(ctx, "getTags"),
     accept: method(ctx, "acceptWebSocket"),
-    props: method(ctx, "props"),
   };
   return REAL;
 }
@@ -668,13 +672,6 @@ function wrap(Base, name) {
       this.#ctx = ctx;
       realOf(ctx);
       const state = this.#state;
-      // The platform and env.appos's facts, when the host started this object with them (its class's props: the
-      // cloud's facets): there before the app's constructor runs, so env.appos works in it as anywhere.
-      const given = own(read(REAL.props, ctx, "props"), "appos");
-      if (own(given, "platform") && own(given, "info")) {
-        state.platform = own(given, "platform");
-        state.info = own(given, "info");
-      }
       // Hibernatable WebSockets carry their person, in tags only the platform writes (an app's own appos.* tags are
       // dropped), so __apposCloseUser and __apposCloseGrant find them and their events run as that person (#socket).
       // workerd keeps them with the socket through hibernation: the platform's record of who opened it. A socket is
@@ -713,7 +710,7 @@ function wrap(Base, name) {
         }
         return r;
       };
-      const sealed = STORAGE_BYTES !== null ? sealCtx(ctx, accept) : seal(ctx, { __proto__: null, props: null, acceptWebSocket: accept }, forward);
+      const sealed = STORAGE_BYTES !== null ? sealCtx(ctx, accept) : seal(ctx, { __proto__: null, acceptWebSocket: accept }, forward);
       unsealing = { real: ctx, sealed };
       try {
         this.#app = construct(Base, [sealed, { ...env, appos: makeAppos(state) }]);
@@ -802,6 +799,7 @@ function wrap(Base, name) {
     __apposAttach(platform, info) {
       this.#state.platform = platform;
       this.#state.info = info;
+      this.#state.attached?.(platform);
       return true;
     }
     fetch(request) {

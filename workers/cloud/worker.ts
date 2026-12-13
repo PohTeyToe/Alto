@@ -2566,17 +2566,6 @@ export class AppRunner extends DurableObject<Env> {
       this.#endFacet(FACET_RESTARTED);
     }
     this.#facetBuild = build;
-    const platform = () => this.ctx.exports.InstanceApi({ props: { name: this.#name() } });
-    const info = () => ({
-      app: meta.app,
-      owner: meta.owner,
-      version: running.version,
-      instance: { className: meta.className, name: meta.name, owner: meta.owner },
-      // env.appos.origins: the shell pages whose requests reach this file.
-      origins: shellOrigins(this.env),
-      // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
-      ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
-    });
     const facet = this.ctx.facets.get("app", async () => {
       // The runtime starts the facet: on its own too (its isolate evicted, an abort), under a supervisor that attached
       // the one before. This one has nothing attached yet.
@@ -2593,12 +2582,19 @@ export class AppRunner extends DurableObject<Env> {
           tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
         };
       });
-      // The platform and what env.appos says, in the class's props: there before the backend's constructor runs, so
-      // env.appos works in it as anywhere (runtime.ts reads them first).
-      return { class: worker.getDurableObjectClass(meta.className, { props: { appos: { platform: platform(), info: info() } } }) };
+      return { class: worker.getDurableObjectClass(meta.className) };
     });
     if (!this.#attached) {
-      await facet.__apposAttach(platform(), info());
+      await facet.__apposAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
+        app: meta.app,
+        owner: meta.owner,
+        version: running.version,
+        instance: { className: meta.className, name: meta.name, owner: meta.owner },
+        // env.appos.origins: the shell pages whose requests reach this file.
+        origins: shellOrigins(this.env),
+        // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
+        ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
+      });
       this.#attached = true;
       this.#budget.reset();
     }

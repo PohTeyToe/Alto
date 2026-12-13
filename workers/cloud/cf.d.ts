@@ -56,8 +56,7 @@ declare module "cloudflare:workers" {
 interface WorkerLoader {
   get(id: string, code: () => Promise<unknown>): {
     getEntrypoint(name?: string | null, options?: unknown): any;
-    /** `props`: the class's objects see them as ctx.props (structured-clonable, stubs included). */
-    getDurableObjectClass(name: string, options?: { props?: unknown }): unknown;
+    getDurableObjectClass(name: string): unknown;
   };
 }
 
