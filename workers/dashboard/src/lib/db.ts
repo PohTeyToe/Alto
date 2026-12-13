@@ -48,7 +48,10 @@ export function db(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-/** v4 → v5, inside the upgrade: the `grains` store's records into `liveFiles`, then the store goes; meta's old keys move. */
+/**
+ * v4 → v5, inside the upgrade: the `grains` store's records into `liveFiles`, then the store goes; meta's old keys move.
+ * Remove Jan 12, 2027, with the `oldVersion >= 4` branch: a browser still at v4 then starts with no local files.
+ */
 function migrateToV5(d: IDBDatabase, tx: IDBTransaction, files: IDBObjectStore) {
   const grains = tx.objectStore("grains");
   grains.openCursor().onsuccess = (e) => {

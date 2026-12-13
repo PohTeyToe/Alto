@@ -110,7 +110,8 @@ export interface InstalledApp {
 
 /**
  * What the app's boot page checks its keys against (InstalledApp.trust). An app from before the shell kept one: no
- * identity, so the sandbox reads and checks the bundle as on a first install (its keys pinned anew). Which builds may
+ * identity, so the sandbox reads and checks the bundle as on a first install (its keys pinned anew). That path goes
+ * after Dec 19, 2026: `trust` becomes required. Which builds may
  * run there is the origin's own record (workers/sandbox/src/boot.ts checkRan).
  */
 export function sandboxTrust(app: Pick<InstalledApp, "trust">): Trust {

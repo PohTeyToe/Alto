@@ -12,7 +12,8 @@
 // The sandbox opens neither of those old labels any more (AUI-856's cut), nor a salted label from before AUI-874, which
 // hashed the salt itself. An app installed before and not opened since still names one (runsOn missing, 52 characters,
 // or not its labelInSalted now); bootTarget places it on its new origin before it boots, and it starts fresh there:
-// nothing moves. placeApp and onOldLabel are the only readers of old labels, until no install has one.
+// nothing moves. placeApp and onOldLabel are the only readers of old labels. Both go on Jan 12, 2027: an install still
+// on an old label after that is reinstalled.
 //
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
@@ -63,7 +64,7 @@ async function copyKeyFor(currentSalt: string, did: string): Promise<string> {
 
 /**
  * Whether `app` still names a label that no longer opens: from before AUI-856 (its id's own, or the salted one), or a
- * salted one from before AUI-874 (labelInSalted hashed the salt itself then).
+ * salted one from before AUI-874 (labelInSalted hashed the salt itself then). Remove on Jan 12, 2027, with placeApp.
  */
 async function onOldLabel(app: Placeable): Promise<boolean> {
   if (runsOn(app).length !== COPY_LABEL_CHARS) return true;
