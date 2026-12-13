@@ -1,11 +1,11 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, forgetToken, hostOf, isLoopback, signIn, signInAt, userName } from "./auth.ts";
-import { attached, boardFor, boardLine, fullKey, severalAttached, type Attached } from "./boards.ts";
+import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused } from "./client.ts";
 import { boards, dropSessionState, position, saveBoards, saveSessionState, sessionState, type BoardEntry } from "./config.ts";
 import { register, registerOn, runHook, saveNamed, stepForRun } from "./hooks.ts";
@@ -31,7 +31,7 @@ import { filePlaces, findAttachment } from "./attachment.ts";
 import { readSecret, redact, redactPlaces, redactedText } from "./redact.ts";
 import { TASK_KEY_PATTERN, isOffline, type Agent, type DocumentResponse, type LogEntry, type Message, type Step, type Task } from "./protocol.ts";
 import { DEFAULT_ROUTING, ROUTING_TEMPLATES, rulesText } from "./routing.ts";
-import { startOf, type Wake } from "./prompts.ts";
+import { startOf } from "./prompts.ts";
 import { newEvents, stream } from "./stream.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
 import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
@@ -40,14 +40,14 @@ import { joinedOf, markJoined, pluginOf } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
 import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
-import { INBOX, NEXT, UNVERIFIED_ASK, agentOf, clip, inInbox, inboxText, isGone, memberName, projectPath, resolveProject, stepText, taskLine, threadText, type Check } from "./text.ts";
+import { INBOX, NEXT, UNVERIFIED_ASK, clip, inInbox, inboxText, isGone, memberName, projectPath, resolveProject, stepText, taskLine, threadText, type Check } from "./text.ts";
 import { clock } from "./when.ts";
 import { CODE_USAGE, commandText, devicesText, findDevice, pairCommand, pairText, tellPaired, unpairCommand } from "./pairing.ts";
 import { answerOf, byAgent, checkAgentMessage, checkEcho, checkMessage, checkOf, checkSessionMessage, checking, inPerson, pairedKeys, notePosted, signedFileHash, unverified } from "./trust.ts";
 import { normalCode, sha256 } from "./signing.ts";
 
 /** The package's version (package.json), as `board version` and `board mcp` give it. */
-export const VERSION: string = CLI_VERSION;
+const VERSION: string = CLI_VERSION;
 
 /** `board update` in the help: the Board CLI's, from its boards; the appOS CLI's, from the appOS site (edition.ts). */
 const UPDATE_HELP = appos()
@@ -59,6 +59,21 @@ const UPDATE_HELP = appos()
                                    command says so in one line: board updated to <version>. BOARD_AUTO_UPDATE=0 turns
                                    that off. Only npm's global install updates itself; a checkout's CLI updates with
                                    git pull and packages/cli/scripts/install.sh.`;
+
+/** How a session joins, in the help: with the board plugin, by board connect; with the appOS CLI's, from its start (join.ts autoJoin). */
+const JOIN_STREAM_HELP = appos()
+  ? "With the appos plugin every session's monitor follows the board from the session's start."
+  : "In a session that hasn't joined (board connect) the plugin's\n                                   monitor waits quietly, and follows the board once it joins.";
+const JOIN_HELP = appos()
+  ? `                                   With the appos plugin every session is on the board from its start, without this:
+                                   its hooks act for it until board leave, and in Claude Code the plugin's monitor
+                                   brings the events.`
+  : `                                   With the board plugin in the session (on for every session, and quiet until one
+                                   joins), this is how a session joins: its hooks act for it from then on, also at its
+                                   resumes, until board leave. In Claude Code the plugin's monitor brings the events, and
+                                   the session is told to start it with the skill board:connect (/board:connect, which
+                                   runs board connect --monitor); in Codex and Antigravity the plugin's Stop hook hands
+                                   it its news.`;
 
 export const HELP = `board: read and write a board, follow its events, register this session on it.
 
@@ -238,14 +253,12 @@ Write (and the board's own commands below: file, claim, start and finish a task;
                                        naming them all, whose Move all moves each; a person (or the owner's own agent, as
                                        above) moves each now, and one that fails is reported while the rest still move.
                                        (Into a phase, board move <KEY> backlog|…, is the board's own command.)
-  board transfer <KEY>… --to <PREFIX>  The same as board move --to.
 
 Events
   board stream [--from <seq>|now] [--board <PREFIX>] [--json] [--for <time>]
                                    Follow events: one JSON array per line, nothing else. The board plugin's monitor runs
                                    it for the whole session and keeps its place: an agent never starts one itself, but
-                                   as board connect says. In a session that hasn't joined (board connect) the plugin's
-                                   monitor waits quietly, and follows the board once it joins. --for 29m (or 90s, 1h): it ends after that long, before a
+                                   as board connect says. ${JOIN_STREAM_HELP} --for 29m (or 90s, 1h): it ends after that long, before a
                                    watch's limit (Claude Code's Monitor: 30 minutes), and on any other exit too, with a
                                    last line {"kind":"paused"} that says where it stopped and the command that goes on
                                    from there (next). Without --board, --from or --json it follows what is attached here
@@ -303,12 +316,7 @@ Agents
                                    each turn's end (nothing wakes them while idle). Run again, it does the same and keeps a
                                    stream that runs. Permission prompts on the Board and a session that starts on the
                                    board by itself need the plugin (board agent). It never pairs a device.
-                                   With the board plugin in the session (on for every session, and quiet until one
-                                   joins), this is how a session joins: its hooks act for it from then on, also at its
-                                   resumes, until board leave. In Claude Code the plugin's monitor brings the events, and
-                                   the session is told to start it with the skill board:connect (/board:connect, which
-                                   runs board connect --monitor); in Codex and Antigravity the plugin's Stop hook hands
-                                   it its news.
+${JOIN_HELP}
   board agent [--claude | --codex | --antigravity] [--channels] [--print-command] [<agent arguments>]
                                    A coding agent on your board. In a terminal it asks which: Claude Code, Codex or
                                    Antigravity, each marked installed (its version) or not, the last one picked here
@@ -447,7 +455,6 @@ const FLAGS: Record<string, readonly string[]> = {
   reply: ["attach", "board"],
   redact: ["text-file", "board"],
   place: ["new", "with", "alone", "board", "text", "back", "session"],
-  transfer: ["to", "board"],
   // board run start (board run beat and end are the board's).
   "run start": ["summary", "run", "board"],
   "agent register": ["name", "named", "bosun", "board"],
@@ -463,7 +470,8 @@ const FLAGS: Record<string, readonly string[]> = {
   stream: ["from", "board", "quiet", "for"],
   // --monitor: the board plugin's skill runs it as it starts the plugin's monitor (AUI-489).
   connect: ["monitor"],
-  monitor: [],
+  // board stream by another name: its flags too.
+  monitor: ["from", "board", "quiet", "for"],
   events: ["wait", "since", "board", "save"],
   ping: ["board"],
   mcp: [],
@@ -478,10 +486,10 @@ const FLAGS: Record<string, readonly string[]> = {
   update: ["background"],
   "dev-server": ["port", "file", "cli"],
 };
-const ALIASES: Record<string, string> = { "--help": "help", "-h": "help", "--version": "version", attachments: "attachment" };
+const ALIASES: Record<string, string> = { "--help": "help", "-h": "help", "--version": "version" };
 const WITH_SUBCOMMANDS = new Set(["agent", "run", "routing", "attachment", "session", "project", "install", "dates"]);
 /** The commands this CLI has (run's cases), whose --help is HELP. Any other goes to the board (remote.ts). */
-export const LOCAL = new Set([...Object.keys(FLAGS).map((name) => name.split(" ")[0]!), ...WITH_SUBCOMMANDS, ...Object.keys(ALIASES), "hook", "approve", "remove-member", "slow-lane"]);
+export const LOCAL = new Set([...Object.keys(FLAGS).map((name) => name.split(" ")[0]!), ...WITH_SUBCOMMANDS, ...Object.keys(ALIASES), "hook"]);
 
 /**
  * The board's half of a command this CLI has too: `board move <KEY> <phase>` (move --to is this CLI's: it carries the
@@ -494,10 +502,15 @@ const boardHalf = (command: string, args: Args) => (command === "move" && flag(a
 const usageOf = (name: string): string => usageIn(HELP, name);
 
 /** Refuses a flag the command doesn't take, with the command's usage. A command or subcommand it doesn't know is run()'s to refuse. */
-function checkFlags(command: string, args: Args): void {
-  if (command === "hook" || boardHalf(command, args)) return;
+/** The subcommand a command with subcommands runs when none is named. */
+const DEFAULT_SUB: Record<string, string> = { routing: "show", session: "show", dates: "list", project: "links" };
+
+function checkFlags(command: string, given: Args): void {
+  if (command === "hook" || boardHalf(command, given)) return;
   const base = ALIASES[command] ?? command;
-  const sub = base === "routing" || base === "session" ? (args._[0] ?? "show") : args._[0];
+  // `board session s_…` is `board session show --session s_…` (bareSession), checked as that.
+  const args = base === "session" ? bareSession(given) : given;
+  const sub = args._[0] ?? DEFAULT_SUB[base];
   const name = WITH_SUBCOMMANDS.has(base) ? `${base} ${sub}` : base;
   const known = FLAGS[name];
   if (known) refuseUnknownFlags(name, args, known, usageOf(name) || usageOf(base));
@@ -523,6 +536,9 @@ const login = (io: Out, url: string) => signIn(url, (line) => io.out(line));
  * attach` does). `human` false: nobody is at a terminal to approve a sign-in (`board connect` in an agent's shell), so
  * it is refused instead.
  */
+/** Who a board or workspace on this machine takes the caller as, with no --dev-user. */
+const devUser = () => process.env.BOARD_DEV_USER ?? process.env.USER ?? "me";
+
 async function signingIn<T>(io: Out, url: string, work: () => Promise<T>, human = true): Promise<T> {
   try {
     return await work();
@@ -581,7 +597,7 @@ async function attach(io: Out, args: Args, human = true): Promise<void> {
   const url = addressOf(parsed) ? await signingIn(io, parsed.origin, () => resolveAddress(parsed), human) : given;
   // A board on this machine takes a named person in place of a sign-in; a local cloud stack (its CLI path) signs in.
   const local = isLoopback(url) && !new URL(url).pathname.startsWith("/api/cloud/cli/");
-  const dev = flag(args, "dev-user") ?? (local ? (process.env.BOARD_DEV_USER ?? process.env.USER ?? "me") : undefined);
+  const dev = flag(args, "dev-user") ?? (local ? devUser() : undefined);
   const entry = { url, name: "", ...(dev !== undefined && { dev }) };
   const client = new BoardClient(entry, identityOf());
   let doc = await signingIn(io, url, () => client.document(), human);
@@ -688,17 +704,13 @@ async function inboxCommand(io: Out, args: Args): Promise<number> {
   if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback(raw))) throw new Usage("An Inbox's URL is https (http only on this machine).");
   const url = raw.replace(/\/(api\/inbox\/?)?$/, "");
   const local = isLoopback(url) && !parsed.pathname.startsWith("/api/cloud/cli/");
-  const dev = flag(args, "dev-user") ?? (local ? (process.env.BOARD_DEV_USER ?? process.env.USER ?? "me") : undefined);
+  const dev = flag(args, "dev-user") ?? (local ? devUser() : undefined);
   const entry = { url, name: "Inbox", ...(dev !== undefined && { dev }) };
   const client = new InboxClient(entry, identityOf());
   const notInbox = () => new Usage("That URL isn't an Inbox (a board's URL goes to board attach).");
   let info;
   try {
-    info = await client.inboxInfo().catch(async (error: unknown) => {
-      if (!(error instanceof SignedOut)) throw error;
-      await login(io, url);
-      return client.inboxInfo();
-    });
+    info = await signingIn(io, url, () => client.inboxInfo());
   } catch (error) {
     if (error instanceof Refused && error.status === 404) throw notInbox();
     throw error;
@@ -728,17 +740,13 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback(raw))) throw new Usage("A workspace's URL is https (http only on this machine).");
     const url = raw.replace(/\/(api\/(workspace|inbox)\/?)?$/, "");
     const local = isLoopback(url) && !parsed.pathname.startsWith("/api/cloud/cli/");
-    const dev = flag(args, "dev-user") ?? kept?.dev ?? (local ? (process.env.BOARD_DEV_USER ?? process.env.USER ?? "me") : undefined);
+    const dev = flag(args, "dev-user") ?? kept?.dev ?? (local ? devUser() : undefined);
     const entry = { url, name: "Workspace", ...(dev !== undefined && { dev }) };
     const client = new WorkspaceClient(entry, identityOf());
     const notWorkspace = () => new Usage("That URL isn't a workspace (a board's URL goes to board attach).");
     let info: WorkspaceInfo;
     try {
-      info = await client.workspaceInfo().catch(async (error: unknown) => {
-        if (!(error instanceof SignedOut)) throw error;
-        await login(io, url);
-        return client.workspaceInfo();
-      });
+      info = await signingIn(io, url, () => client.workspaceInfo());
     } catch (error) {
       if (error instanceof Refused && error.status === 404) throw notWorkspace();
       throw error;
@@ -762,14 +770,10 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
       }
       try {
         // A board on this machine takes the same named person as the workspace (as board attach --dev-user).
-        const boardDev = isLoopback(linked.url) && !new URL(linked.url).pathname.startsWith("/api/cloud/cli/") ? (dev ?? process.env.BOARD_DEV_USER ?? process.env.USER ?? "me") : undefined;
+        const boardDev = isLoopback(linked.url) && !new URL(linked.url).pathname.startsWith("/api/cloud/cli/") ? (dev ?? devUser()) : undefined;
         const boardEntry = { url: linked.url, name: linked.name, ...(boardDev !== undefined && { dev: boardDev }) };
         const board = new BoardClient(boardEntry, identityOf());
-        const doc = await board.document().catch(async (error: unknown) => {
-          if (!(error instanceof SignedOut)) throw error;
-          await login(io, linked.url);
-          return board.document();
-        });
+        const doc = await signingIn(io, linked.url, () => board.document());
         if (!doc.board) throw new Error("it isn't set up yet");
         if (doc.board.prefix !== linked.prefix) throw new Error(`its prefix is ${doc.board.prefix} now: attach it again (board attach <its URL>) and link it (board workspace link ${doc.board.prefix})`);
         saveBoards({ ...boards(), [linked.prefix]: { ...boardEntry, name: doc.board.name } });
@@ -815,7 +819,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
  * on a board. Each project by its name or path on its board, as `board add --project` takes it.
  */
 async function projectCommand(io: Out, args: Args): Promise<number> {
-  const [sub = "links", ...rest] = args._;
+  const [sub = DEFAULT_SUB.project!, ...rest] = args._;
   const usage = "Usage: board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links";
   if (!["link", "unlink", "links"].includes(sub)) throw new Usage(usage);
   const entry = personalInbox();
@@ -823,7 +827,8 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
   const client = new WorkspaceClient(entry, identityOf());
   const docs = new Map<string, Promise<DocumentResponse>>();
   const docOf = (prefix: string) => {
-    if (!docs.has(prefix)) docs.set(prefix, boardFor({ board: prefix }).client.document());
+    // Async, so a board not attached here is a rejected promise (the links' read takes it as unknown), not a throw.
+    if (!docs.has(prefix)) docs.set(prefix, (async () => boardFor({ board: prefix }).client.document())());
     return docs.get(prefix)!;
   };
   const named = (r: ProjectRef, doc: DocumentResponse | undefined) => `${r.board}:${doc?.projects.some((p) => p.id === r.project) ? projectPath(doc, r.project) : r.project}`;
@@ -868,7 +873,7 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
  * follows the date there moves with it (or, removed, keeps its time), and the board asks each task's agent to check it.
  */
 async function datesCommand(io: Out, args: Args): Promise<number> {
-  const [sub = "list", ...rest] = args._;
+  const [sub = DEFAULT_SUB.dates!, ...rest] = args._;
   const usage = "Usage: board dates [list] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>";
   const client = sessionClient();
   if (sub === "list") {
@@ -984,7 +989,7 @@ function againWithSession(command: string, args: Args): string {
   if (command === "place") return `board place ${args._[0] ?? "<message id>"} --session <id>`;
   if (command !== "session") return `board ${command} … --session <id>`;
   const [sub = "show", ...rest] = args._;
-  const tail = sub === "say" ? " '<reply>'" : sub === "rename" ? " '<title>'" : sub === "attach" || sub === "detach" ? ` ${rest.join(" ") || "<KEY>"}` : sub === "move" ? ` ${rest.join(" ")}` : sub === "end" && flag(args, "digest") ? " --digest '…'" : "";
+  const tail = sub === "say" ? " '<reply>'" : sub === "rename" ? " '<title>'" : sub === "attach" || sub === "detach" ? ` ${rest.join(" ") || "<KEY>"}` : sub === "end" && flag(args, "digest") ? " --digest '…'" : "";
   return `board session ${sub} --session <id>${tail}`;
 }
 
@@ -1348,12 +1353,6 @@ async function ownEntry(id: string): Promise<{ client: InboxClient; entry: Inbox
  * words and the Inbox keeps the original; nothing on the board points back to it.
  */
 /**
- * Where a placed entry is recorded and how it's said: the Inbox's own by default; a session's message (board session
- * move) records its move in the session instead. `at`: where the target key is among the positionals.
- */
-type PlaceAs = { at: number; record: (where: { board: string; task: string; copy: string; text?: string }) => Promise<unknown>; said: (where: string, redacted: boolean) => string };
-
-/**
  * A task filed from one of the owner's messages (AUI-151): it keeps that message's id (`fromMessage`), so where he said
  * it, the task's start shows with his To confirm answers. A board on an older build (a deploy behind) doesn't know the
  * field: the task is filed without it.
@@ -1368,9 +1367,9 @@ async function createFrom(board: Attached, args: Record<string, unknown>, fromMe
   }
 }
 
-async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxEntry, as?: PlaceAs): Promise<number> {
+async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxEntry): Promise<number> {
   const fresh = has(args, "new");
-  const target = args._[as?.at ?? 1];
+  const target = args._[1];
   if (fresh === !!target) throw new Usage("Name where it goes: board place <entry id> <KEY>, or --new [<title>] for a new task.");
   if (has(args, "with") || has(args, "alone")) throw new Usage("--with and --alone are for a board's messages; an Inbox entry is placed alone.");
   const text = flag(args, "text");
@@ -1402,21 +1401,14 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
           kept++;
           continue;
         }
-        const got = await inbox.attachment(f.id);
-        const up = await board.client.upload(f.name, got.bytes);
-        if (up.size !== got.bytes.byteLength) throw new Usage(`${f.name} didn't upload whole to ${board.prefix} (${up.size} of ${got.bytes.byteLength} bytes). Nothing was placed; run the same command again.`);
-        attachments.push(up.id);
+        attachments.push((await copyFile(f, inbox, board.client, board.prefix, "Nothing was placed")).id);
       }
       await board.client.command<Message>("message.post", { task: key, id: copy, text: text ?? entry.text, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) });
     }
     const where = { board: board.prefix, task: key, copy, ...(text !== undefined && { text }) };
-    await (as ? as.record(where) : inbox.inboxCommand("inbox.placed", { id: entry.id, ...where }));
+    await inbox.inboxCommand("inbox.placed", { id: entry.id, ...where });
   }
   const where = key!;
-  if (as) {
-    print(io, args, { ok: true, message: entry.id, board: board.prefix, task: where, copy: copyId(entry), ...(text !== undefined && { redacted: true }) }, () => as.said(where, text !== undefined));
-    return 0;
-  }
   print(io, args, { ok: true, entry: entry.id, board: board.prefix, task: where, copy: copyId(entry), ...(text !== undefined && { redacted: true }), ...(kept && { kept }) }, () =>
     `Placed ${entry.id} on ${where}${text !== undefined ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${kept ? ` (others are on ${board.prefix}: words only there; the recording stays in your Inbox)` : ""}. Reply there: board reply ${where} '…'`,
   );
@@ -1443,15 +1435,15 @@ async function moveBack(io: Out, args: Args, inbox: InboxClient, entry: InboxEnt
   return 0;
 }
 
-async function registerAgent(board: Attached, options: { session?: string; name?: string; named?: string; bosun?: boolean; cwd?: string; harness?: Agent["harness"] }): Promise<Agent> {
+async function registerAgent(board: Attached, options: { session?: string; name?: string; named?: string; bosun?: boolean }): Promise<Agent> {
   const id = options.named ?? options.session;
   if (!id) throw new Usage("There is no session to register: run this inside a coding agent's session, or name the agent with --named <id>.");
   const args = {
     id,
-    name: (options.name ?? options.named ?? basename(options.cwd ?? process.cwd())) || "agent",
-    harness: options.harness ?? envHarness(),
+    name: (options.name ?? options.named ?? basename(process.cwd())) || "agent",
+    harness: envHarness(),
     kind: options.named ? "named" : "session",
-    cwd: options.cwd ?? process.cwd(),
+    cwd: process.cwd(),
     ...(options.session && { session: options.session }),
     ...(options.bosun && { bosun: true }),
   };
@@ -1475,7 +1467,7 @@ async function replyTarget(target: string, boardFlag: string | undefined): Promi
     return { board, key: fullKey(target, board) };
   }
   const chosen = boardFlag ? [boardFor({ board: boardFlag })] : attached();
-  if (!chosen.length) throw new Usage("No board is attached here. Run: board attach <url>");
+  if (!chosen.length) throw new Usage(NONE);
   for (const board of chosen) {
     // The Inbox is no task's, so not among the topics: looked at first.
     const inbox = await board.client.conversation(INBOX).catch(() => undefined);
@@ -1507,13 +1499,7 @@ async function replyTarget(target: string, boardFlag: string | undefined): Promi
 async function placeAcross(from: Attached, conversation: string, ids: string[], to: Attached, key: string) {
   const [{ messages }, doc, { task }, toDoc] = await Promise.all([from.client.conversation(conversation), from.client.document(), to.client.task(key), to.client.document()]);
   const team = shared(toDoc);
-  const moving = [...new Set(ids)].map((id) => {
-    const m = messages.find((x) => x.id === id);
-    if (!m) throw new Usage(`${id} isn't in the same conversation as ${ids[0]} (${conversation}).`);
-    if (m.by === "board" || m.by.member !== doc.viewer.member || m.by.agent || (m.kind !== "text" && m.kind !== "answer"))
-      throw new Usage(`${id} isn't your owner's own message: only their own words go to another board. Nothing was placed.`);
-    return m;
-  }).sort((a, b) => messages.indexOf(a) - messages.indexOf(b));
+  const moving = ownMessages(messages, [...new Set(ids)], conversation, doc.viewer.member, "go to another board. Nothing was placed.");
   const already = new Set(((await to.client.conversation(key)) as { messages: Message[] } | null)?.messages.map((m) => m.id) ?? []);
   let files = 0;
   const keep: string[] = [];
@@ -1531,12 +1517,27 @@ async function placeAcross(from: Attached, conversation: string, ids: string[], 
   return { moved: r.moved, thread: { id: key, title: task.title }, away: true as const, files, ...(keep.length && { kept: keep.length }) };
 }
 
+/**
+ * The messages `ids` names in a conversation, in its order, each the owner's own words (a text or an answer of theirs,
+ * not an agent's): else refused, `rest` ending the sentence that says only their own words do that.
+ */
+function ownMessages(messages: Message[], ids: string[], conversation: string, me: string | undefined, rest: string): Message[] {
+  return ids
+    .map((id) => {
+      const m = messages.find((x) => x.id === id);
+      if (!m) throw new Usage(`${id} isn't in the same conversation as ${ids[0]} (${conversation}).`);
+      if (m.by === "board" || m.by.member !== me || m.by.agent || (m.kind !== "text" && m.kind !== "answer")) throw new Usage(`${id} isn't your owner's own message: only their own words ${rest}`);
+      return m;
+    })
+    .sort((a, b) => messages.indexOf(a) - messages.indexOf(b));
+}
+
 /** Where a message moved into the session reads it went, on its task ("Moved to the session"). */
 const TO_SESSION = { to: "SESSION", title: "the session" } as const;
 
 /**
  * `board place <message id> --session` (AUI-393): one of the owner's own messages in a task's conversation that belongs
- * in his open session, into its thread: the way back of board session move. The workspace and the board are apart, so
+ * in his open session, into its thread (his words in a session stay there: AUI-480). The workspace and the board are apart, so
  * this client carries it, as placeAcross does. For each message, in order: unless the session has it already (a retry),
  * its files are downloaded from the board and uploaded to the workspace, then the session takes it (session.take: his
  * own words, under the same id, at the time he wrote them). Only then does the board let it go (moveMessage away to
@@ -1565,13 +1566,7 @@ async function placeInSession(io: Out, args: Args, id: string): Promise<number> 
   const { board, key: conversation } = found;
   const [{ messages }, doc] = await Promise.all([board.client.conversation(conversation), board.client.document()]);
   const ids = [...new Set([id, ...(flag(args, "with")?.split(",").map((m) => m.trim()).filter(Boolean) ?? [])])];
-  const moving = ids.map((mid) => {
-    const m = messages.find((x) => x.id === mid);
-    if (!m) throw new Usage(`${mid} isn't in the same conversation as ${id} (${conversation}).`);
-    if (m.by === "board" || m.by.member !== doc.viewer.member || m.by.agent || (m.kind !== "text" && m.kind !== "answer"))
-      throw new Usage(`${mid} isn't your owner's own message: only their own words go into their session. Nothing was moved.`);
-    return m;
-  }).sort((a, b) => messages.indexOf(a) - messages.indexOf(b));
+  const moving = ownMessages(messages, ids, conversation, doc.viewer.member, "go into their session. Nothing was moved.");
   const title = conversation === INBOX ? undefined : (await board.client.task(conversation)).task.title;
   const from = { board: board.prefix, ...(conversation !== INBOX && { task: conversation }), ...(title && { title }) };
   const inbox = new InboxClient(client.entry, client.identity);
@@ -1579,12 +1574,7 @@ async function placeInSession(io: Out, args: Args, id: string): Promise<number> 
   for (const m of moving) {
     if (inSession.has(m.id)) continue;
     const copies: string[] = [];
-    for (const a of m.attachments ?? []) {
-      const got = await board.client.attachment(a.id);
-      const copy = await inbox.upload(a.name, got.bytes);
-      if (copy.size !== got.bytes.byteLength) throw new Usage(`${a.name} didn't upload whole to your workspace (${copy.size} of ${got.bytes.byteLength} bytes). Nothing was moved; run the same command again.`);
-      copies.push(copy.id);
-    }
+    for (const a of m.attachments ?? []) copies.push((await copyFile(a, board.client, inbox, "your workspace", "Nothing was moved")).id);
     await client.sessionCommand("session.take", { id: m.id, text: m.text, at: Date.parse(m.at), from, session: session.id, ...(m.mode && { mode: m.mode }), ...(m.dictated && { dictated: true }), ...(copies.length && { attachments: copies }) });
     files += copies.length;
   }
@@ -1616,16 +1606,21 @@ const AUDIO_NAME = /\.(m4a|mp4a|aac|mp3|wav|ogg|oga|opus|webm|caf|flac|amr|3gp)$
 export const recordings = (m: Pick<Message, "dictated" | "attachments">): string[] =>
   m.dictated ? (m.attachments ?? []).filter((a) => a.type.startsWith("audio/") || AUDIO_NAME.test(a.name)).map((a) => a.id) : [];
 
+/**
+ * One file downloaded through `from` and uploaded through `to`, checked whole: else refused, saying where it didn't
+ * arrive (`where`) and what that left (`left`). The upload's record.
+ */
+async function copyFile(f: { id: string; name: string }, from: BoardClient, to: BoardClient, where: string, left: string) {
+  const got = await from.attachment(f.id);
+  const copy = await to.upload(f.name, got.bytes);
+  if (copy.size !== got.bytes.byteLength) throw new Usage(`${f.name} didn't upload whole to ${where} (${copy.size} of ${got.bytes.byteLength} bytes). ${left}; run the same command again.`);
+  return copy;
+}
+
 /** A message's files, copied from one board to another (but `skip`): the other board's ids, in order. */
 async function copyFiles(from: Attached, to: Attached, m: Message, skip: readonly string[] = []): Promise<string[]> {
   const copies: string[] = [];
-  for (const a of m.attachments ?? []) {
-    if (skip.includes(a.id)) continue;
-    const got = await from.client.attachment(a.id);
-    const copy = await to.client.upload(a.name, got.bytes);
-    if (copy.size !== got.bytes.byteLength) throw new Usage(`${a.name} didn't upload whole to ${to.prefix} (${copy.size} of ${got.bytes.byteLength} bytes). Nothing was placed; run the same command again.`);
-    copies.push(copy.id);
-  }
+  for (const a of m.attachments ?? []) if (!skip.includes(a.id)) copies.push((await copyFile(a, from.client, to.client, to.prefix, "Nothing was placed")).id);
   return copies;
 }
 
@@ -1634,7 +1629,7 @@ export const MOVE_ASK = "move:";
 export const moveQuestion = (board: string, team: boolean) => (team ? `Move to ${board}? Teammates there will see it.` : `Move to ${board}?`).slice(0, 300);
 
 /** The most tasks one ask moves (its ref names them all, in at most 200 characters). */
-export const MOVE_BATCH_MAX = 30;
+const MOVE_BATCH_MAX = 30;
 
 /**
  * `board move KEY KEY … --to <PREFIX>`: several tasks of one board to another. An agent asks its person ONCE: one ask,
@@ -1695,11 +1690,10 @@ async function moveTasks(io: Out, args: Args, from: Attached, keys: string[], to
   }
   const moved: { from: string; to: string }[] = [];
   const failed: { key: string; why: string }[] = [];
+  const quiet: Out = { out: () => {}, err: () => {} };
   for (const key of unique) {
-    const out: string[] = [];
     try {
-      await moveTask({ out: (t) => out.push(t), err: (t) => out.push(t) }, { ...args, flags: { ...args.flags, json: true } } as Args, from, key, to);
-      moved.push({ from: key, to: (JSON.parse(out.join("\n")) as { to: string }).to });
+      await moveTask(quiet, args, from, key, to, (there) => moved.push({ from: key, to: there }));
     } catch (e) {
       if (!(e instanceof Refused) && !(e instanceof Usage)) throw e;
       failed.push({ key, why: e.message });
@@ -1726,7 +1720,7 @@ const PART_FILES = 25;
 const PART_BYTES = 400_000;
 
 /**
- * `board move <KEY> --to <PREFIX>` (and `board transfer`, the same): the task moves to another attached board whole,
+ * `board move <KEY> --to <PREFIX>`: the task moves to another attached board whole,
  * and is gone from this one, its key a forward to the new one.
  *
  * The board owner's own agent moves the owner's own task for them, as a person does, when both boards let it
@@ -1740,9 +1734,9 @@ const PART_BYTES = 400_000;
  * are on: it stays here, kept with the forward, and the message goes as its words), sent in parts (`task.arrive`, the
  * last part files it there in one write), and the departure here (`task.depart`). A step whose PR merged or closed
  * already (read with gh) arrives closed, as no longer actionable. The same command again finishes a stopped move and
- * makes nothing twice.
+ * makes nothing twice. `moved`: told the task's key there once it is there.
  */
-async function moveTask(io: Out, args: Args, from: Attached, key: string, to: Attached): Promise<number> {
+async function moveTask(io: Out, args: Args, from: Attached, key: string, to: Attached, moved?: (there: string) => void): Promise<number> {
   let read: { task: Task; log: LogEntry[] };
   try {
     read = await from.client.task(key);
@@ -1750,6 +1744,7 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
     // Moved already (this command, before): where it is, and nothing again.
     const there = e instanceof Refused && e.code === "moved" ? (e.data as { to?: string } | undefined)?.to : undefined;
     if (there?.startsWith(`${to.prefix}-`)) {
+      moved?.(there);
       print(io, args, { ok: true, from: key, to: there, board: to.prefix, already: true }, () => `${key} moved to ${there} on ${to.prefix} already.`);
       return 0;
     }
@@ -1816,11 +1811,7 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
       const held = team ? recordings(m) : [];
       const copies: NonNullable<Message["attachments"]> = [];
       for (const a of m.attachments ?? []) {
-        if (held.includes(a.id)) continue;
-        const got = await from.client.attachment(a.id);
-        const copy = await to.client.upload(a.name, got.bytes);
-        if (copy.size !== got.bytes.byteLength) throw new Usage(`${a.name} didn't upload whole to ${to.prefix} (${copy.size} of ${got.bytes.byteLength} bytes). ${key} is still here, whole; run the same command again.`);
-        copies.push(copy);
+        if (!held.includes(a.id)) copies.push(await copyFile(a, from.client, to.client, to.prefix, `${key} is still here, whole`));
       }
       copied += copies.length;
       // A voice note whose recording stayed: its words only (none: a line saying so).
@@ -1840,6 +1831,7 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
   });
   const { value: gone } = await depart({ to: arrived.key, ...(keep.length && { keep }) });
   const left = open.filter((s) => settled.has(s.id)).map((s) => `step ${task.steps.indexOf(s) + 1} arrived closed: ${settled.get(s.id)!}`);
+  moved?.(arrived.key);
   print(io, args, { ok: true, from: key, to: arrived.key, board: to.prefix, steps: task.steps.length, messages: messages.length, files: copied, ...(gone.kept && { kept: gone.kept }), ...(path.length && { project: path.join("/") }), ...(left.length && { settled: left }) }, () =>
     [
       `Moved ${key} to ${arrived.key} on ${to.prefix}${path.length ? ` (project ${path.join("/")})` : ""}: ${task.steps.length} step${task.steps.length === 1 ? "" : "s"}, ${messages.length} message${messages.length === 1 ? "" : "s"}${copied ? `, ${copied} file${copied === 1 ? "" : "s"}` : ""}. ${key} points there now.`,
@@ -1874,7 +1866,8 @@ const signInFirst = (what: string) =>
  * harness, in place of the start's line on that (connect.ts listening). Run again it does the same: the registration is
  * the same agent's, and a stream that runs already is kept (it says so). It never pairs a device or changes trust.
  */
-async function connect(io: Out, args: Args, human = !!(process.stdin.isTTY && process.stdout.isTTY)): Promise<number> {
+async function connect(io: Out, args: Args): Promise<number> {
+  const human = !!(process.stdin.isTTY && process.stdout.isTTY);
   // --monitor: the board plugin's skill (`board:connect`) runs this as it starts the plugin's monitor (AUI-489). What it
   // prints is the skill's text, so it says everything there, its failures too, and never fails the skill (a failed
   // command would leave the session nothing to read).
@@ -1910,7 +1903,7 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
     io.out(`This shell isn't a coding agent's session, so there is nothing to connect here. Paste this into your agent (Claude Code, Codex, any agent with a shell):\n  ${connectPrompt(raw)}`);
     return 0;
   }
-  const state = sessionState(session) as (ReturnType<typeof sessionState> & { wake?: Wake }) | undefined;
+  const state = sessionState(session);
   const agent = state?.agent ?? session;
   let boardsHere = attached({ agent, session });
   if (!boardsHere.length) throw new Usage(`No board is attached here. Run: board connect <url>, with the URL from the board's "Connect an agent" dialog.`);
@@ -1965,8 +1958,8 @@ async function agentCommand(io: Out, args: Args): Promise<void> {
   }
   const session = envSession();
   const identity = identityOf(session);
-  const all = flag(args, "board") ? [boardFor({ board: flag(args, "board") }, identity)] : attached(identity);
-  if (!all.length) throw new Usage("No board is attached here. Run: board attach <url>");
+  const all = boardsFor(flag(args, "board"), identity);
+  if (!all.length) throw new Usage(NONE);
   if (sub === "register") {
     const named = flag(args, "named");
     const previous = session ? sessionState(session) : undefined;
@@ -2069,7 +2062,7 @@ async function runStart(io: Out, args: Args): Promise<void> {
  */
 function unbeaten(id: string, others: readonly string[]): string | undefined {
   const session = envSession();
-  const state = session ? (sessionState(session) as { seen?: string[]; runs?: Record<string, unknown> } | undefined) : undefined;
+  const state = session ? sessionState(session) : undefined;
   if (!state || id === session || state.seen?.includes(id) || state.runs?.[id]) return undefined;
   const beside = others.length ? ` The step already has ${others.join(", ")} going; a second run isn't needed.` : "";
   return `Note: ${id} is no sub-agent of this session, so its tool activity won't beat this run: beat it yourself, or bind the sub-agent by its own id (--run <agent id>).${beside}`;
@@ -2079,7 +2072,7 @@ async function routing(io: Out, args: Args): Promise<void> {
   const sub = args._[0] ?? "show";
   if (sub === "show") {
     const docs = await Promise.all(attached().map(async (b) => ({ prefix: b.prefix, doc: await b.client.document() })));
-    if (!docs.length) throw new Usage("No board is attached here. Run: board attach <url>");
+    if (!docs.length) throw new Usage(NONE);
     return print(io, args, { boards: docs.map((d) => ({ prefix: d.prefix, routing: d.doc.board?.routing ?? null })) }, () => rulesText(docs));
   }
   if (sub === "set") {
@@ -2149,7 +2142,7 @@ async function boardHelp(io: Out, args: Args): Promise<void> {
   }
 }
 
-async function run(command: string, args: Args, io: Out, argv: string[] = [command]): Promise<number> {
+async function run(command: string, args: Args, io: Out, argv: string[]): Promise<number> {
   switch (command) {
     case "help":
     case "--help":
@@ -2190,7 +2183,7 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       else {
         for (const [host, user] of Object.entries(signedIn)) io.out(user ? `${host}: signed in as ${userName(user)}.` : `${host}: not signed in. Run: board login ${host}`);
         for (const [prefix, entry] of dev) io.out(`${prefix}: a board on this machine, as ${entry.dev}.`);
-        if (!Object.keys(signedIn).length && !dev.length) io.out("No board is attached here. Run: board attach <url>");
+        if (!Object.keys(signedIn).length && !dev.length) io.out(NONE);
       }
       return Object.values(signedIn).some(Boolean) || dev.length ? 0 : 1;
     }
@@ -2200,7 +2193,7 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
     case "boards": {
       const all = boards();
       if (has(args, "json")) io.out(JSON.stringify({ boards: all }));
-      else if (!Object.keys(all).length) io.out("No board is attached here. Run: board attach <url>");
+      else if (!Object.keys(all).length) io.out(NONE);
       else for (const [prefix, entry] of Object.entries(all)) io.out(boardLine(prefix, entry));
       return 0;
     }
@@ -2216,17 +2209,14 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
     case "routing":
       await routing(io, args);
       return 0;
-    case "approve":
-    case "remove-member":
-      throw new Usage("Who is on a board is appOS's now: its owner shares or removes people in appOS's Share sheet (the board's menu, Share).");
     case "inbox": {
       if (args._[0] === "attach" || args._[0] === "detach" || args._[0] === "add" || args._[0] === "remove") return await inboxCommand(io, args);
       if (has(args, "source")) throw new Usage("--source goes with board inbox add.");
       // Your own Inbox first (not with --board: that asks one board's), then every attached board's.
       const own = flag(args, "board") ? undefined : inboxClient(identityOf());
       const entries = own ? await own.entries(has(args, "all")).then((e) => ({ entries: e }), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })) : undefined;
-      const chosen = flag(args, "board") ? [boardFor({ board: flag(args, "board") })] : attached();
-      if (!chosen.length && !own) throw new Usage("No board is attached here. Run: board attach <url>");
+      const chosen = boardsFor(flag(args, "board"));
+      if (!chosen.length && !own) throw new Usage(NONE);
       // Nothing signs an Inbox's words yet (AUI-465): once a device is paired here, the list says they're unverified.
       const doubt = checking() ? { unverified: unverified("unsigned") } : undefined;
       const doubtLine = doubt ? [`(Each of these is ${doubt.unverified}: ${UNVERIFIED_ASK}.)`] : [];
@@ -2260,7 +2250,7 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
     case "pair": {
       // AUI-465: one of the owner's devices, trusted on this machine by the code its page shows.
       const code = need(args._[0], `the device's pairing code. ${CODE_USAGE}`);
-      const on = flag(args, "board") ? [boardFor({ board: flag(args, "board") })] : attached();
+      const on = boardsFor(flag(args, "board"));
       if (!on.length) throw new Usage("No board is attached here: attach one first (board attach <url>); its page registers the device.");
       const found = await findDevice(code, on, { ...(flag(args, "name") && { name: flag(args, "name")! }) });
       if (found.paired) await tellPaired(on);
@@ -2282,8 +2272,7 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
     }
     case "thread":
       return await threadCommand(io, args);
-    case "attachment":
-    case "attachments": {
+    case "attachment": {
       if (args._[0] !== "get") throw new Usage("Usage: board attachment get <id> [--out <path>] [--force] [--board <PREFIX> | --board INBOX]");
       const id = need(args._[1], "the file's id (board thread <KEY> lists a conversation's files, board session its thread's)");
       // A board's message's file, or one in your workspace (a session thread's, an Inbox entry's): AUI-270.
@@ -2402,14 +2391,6 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       print(io, args, { ok: true, ...moved }, () => `Placed ${moved.moved.length > 1 ? `${moved.moved.length} messages` : id} in ${moved.thread.id}${moved.thread.title ? ` (${moved.thread.title})` : ""}. Reply there: board reply ${moved.thread.id} '…'`);
       return 0;
     }
-    case "transfer": {
-      const from = boardFor({ key: args._[0], board: flag(args, "board") });
-      const keys = args._.map((k) => fullKey(k, from));
-      need(keys[0], "a task key");
-      const to = boardFor({ board: need(flag(args, "to"), "--to <PREFIX>: the board it moves to") });
-      if (to.prefix === from.prefix) throw new Usage(`${keys[0]} is on ${from.prefix} already.`);
-      return await moveTasks(io, args, from, keys, to);
-    }
     case "move": {
       // board move KEY --to PREFIX: to another board. Into a phase (board move KEY <phase>), the board's own command.
       if (boardHalf(command, args)) return await onBoardOrUnknown(command, argv, args, io);
@@ -2420,8 +2401,6 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       if (to.prefix === from.prefix) throw new Usage(`${keys[0]} is on ${from.prefix} already.`);
       return await moveTasks(io, args, from, keys, to);
     }
-    case "slow-lane":
-      throw new Usage("The Slow lane is gone: move a long wait to the Backlog (board move <KEY> backlog --why '…'). It comes back the moment something happens on it.");
     case "agent":
       await agentCommand(io, args);
       return 0;
@@ -2496,10 +2475,10 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       // One plugin monitor follows the board per session: another that runs already (board-monitor's, and then the board
       // plugin's skill started its own) keeps it, and this one waits quietly in case that one ends.
       if (session && !(await untilAlone(session))) return 0;
-      const chosen = ownLane ? [] : flag(args, "board") ? [boardFor({ board: flag(args, "board") })] : attached();
+      const chosen = ownLane ? [] : boardsFor(flag(args, "board"));
       // Your own Inbox's lane too (not with another --board, which names one board; nor with --from, a seq of one lane).
       const inbox = ownLane ? (inboxClient(identityOf()) ?? notAttached()) : flag(args, "board") || from !== undefined ? undefined : inboxClient(identityOf());
-      if (!chosen.length && !ownLane && !own) throw new Usage("No board is attached here. Run: board attach <url>");
+      if (!chosen.length && !ownLane && !own) throw new Usage(NONE);
       if (!chosen.length && !inbox && own) io.err("No board is attached here yet: this stream follows one as soon as board attach <url> attaches it.");
       const controller = new AbortController();
       process.once("SIGINT", () => controller.abort());
@@ -2520,6 +2499,8 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
           ...(inbox && { inbox }),
           // It starts with what already waits on its agent, once a session (AUI-451).
           ...(own && { identity: identityOf(), attached: () => ({ boards: attached(), inbox: inboxClient(identityOf()) }), open: true }),
+          // The channel's first messages never reached the session: what waits is handed over again here.
+          ...(channelOff && { reopen: true }),
           // The board plugin's monitor: marked as the plugin's, so board connect knows it runs (listening.ts pluginKey),
           // and it follows the board while the session is on it (AUI-767: a join by itself lasts as long as its reason).
           ...(session && { plugin: true, joined: () => !!joinedOf(session, process.env, process.cwd()) }),
@@ -2541,8 +2522,8 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       return 0;
     }
     case "events": {
-      const chosen = flag(args, "board") ? [boardFor({ board: flag(args, "board") })] : attached();
-      if (!chosen.length) throw new Usage("No board is attached here. Run: board attach <url>");
+      const chosen = boardsFor(flag(args, "board"));
+      if (!chosen.length) throw new Usage(NONE);
       const since = flag(args, "since");
       // Your own workspace's lane too, as board stream reads it (not with --board, which names one board; nor --since).
       const inbox = flag(args, "board") || since !== undefined ? undefined : inboxClient(identityOf());
@@ -2614,7 +2595,7 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       // The session's start as the attached boards serve it (AUI-468: the one text, no copy of its own). Inside a
       // session, with its wake; else as an agent that runs its own board stream gets it. No board answering: the fallback.
       const session = envSession();
-      const wake = (session ? (sessionState(session) as { wake?: string } | undefined)?.wake : undefined) ?? "stream";
+      const wake = (session ? sessionState(session)?.wake : undefined) ?? "stream";
       io.out(startOf(await Promise.all(attached().map((b) => b.client.prompts({ wake, cwd: process.cwd() })))));
       return 0;
     }
@@ -2748,8 +2729,8 @@ const REGISTER_WAIT_MS = 15_000;
  * (true) or the monitor is stopped (false). `board connect` marks the session joined and then registers it, so it waits
  * for that too (a few seconds at most), and the stream reads as the session's agent from its first line.
  */
-async function untilJoined(session: string, env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): Promise<boolean> {
-  if (joinedOf(session, env, cwd)) return true;
+async function untilJoined(session: string): Promise<boolean> {
+  if (joinedOf(session, process.env, process.cwd())) return true;
   return new Promise((resolve) => {
     let joinedAt: number | undefined;
     const done = (joined: boolean) => {
@@ -2759,7 +2740,7 @@ async function untilJoined(session: string, env: NodeJS.ProcessEnv = process.env
     };
     const stop = () => done(false);
     const timer = setInterval(() => {
-      if (!joinedOf(session, env, cwd)) return;
+      if (!joinedOf(session, process.env, process.cwd())) return;
       joinedAt ??= Date.now();
       const state = sessionState(session);
       if ((state && !state.leftAt) || Date.now() - joinedAt > REGISTER_WAIT_MS) done(true);
@@ -2858,7 +2839,7 @@ export const agentSetup: Setup = {
 };
 
 /** Commands whose output a program reads, or that nobody sees: the news of an update waits for another. */
-const NO_NEWS = new Set(["hook", "mcp", "stream", "events", "update"]);
+const NO_NEWS = new Set(["hook", "mcp", "stream", "monitor", "events", "update"]);
 
 /** The commands that read stdin themselves (a hook's input, a server's messages): a `-` among their arguments is theirs. */
 const OWN_STDIN = new Set(["hook", "mcp", "channel"]);

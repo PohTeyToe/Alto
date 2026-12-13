@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-toml.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-toml.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The edit `board install codex` makes to Codex's `config.toml`: a `trusted_hash` under `hooks.state."<key>"` for each
  * of the board plugin's hooks, which is what Codex's `/hooks` screen writes when a person trusts one. Everything else in
@@ -170,7 +170,6 @@ function statements(src: string): Statement[] {
 const quoted = (s: string) => `"${s.replace(/[\\"\u0000-\u001f\u007f]/g, (c) => (c === "\\" ? "\\\\" : c === '"' ? '\\"' : `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`))}"`;
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((p, k) => p === b[k]);
-const startsWith = (path: string[], prefix: string[]) => path.length >= prefix.length && prefix.every((p, k) => p === path[k]);
 
 /**
  * `toml` with `trusted_hash` set for each board hook (`hashes`: key → the hash to trust, already cut at its `/`), and

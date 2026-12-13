@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:
@@ -29,7 +29,7 @@ export class AntigravityError extends Error {}
 
 /** The plugin's folder in this CLI's package (beside `plugin/`, Claude Code's and Codex's). */
 export const ANTIGRAVITY_PLUGIN_DIR = fileURLToPath(new URL("../antigravity-plugin", import.meta.url));
-export const ANTIGRAVITY_PLUGIN = "board";
+const ANTIGRAVITY_PLUGIN = "board";
 /** Antigravity's own installer: a script piped to a shell, which `board agent` never runs for the person. */
 export const AGY_INSTALL = "curl -fsSL https://antigravity.google/cli/install.sh | bash";
 
@@ -149,7 +149,7 @@ function run(bin: string, args: string[], env: NodeJS.ProcessEnv): Promise<Ran> 
 type Listed = { name?: string; enabled?: boolean; version?: string; path?: string; hooks?: unknown[]; mcpServers?: unknown[]; skills?: unknown[] };
 
 /** The board plugin as `agy plugin list --json` lists it, or nothing when it isn't installed. */
-export async function installedPlugin(bin: string, env: NodeJS.ProcessEnv): Promise<Listed | undefined> {
+async function installedPlugin(bin: string, env: NodeJS.ProcessEnv): Promise<Listed | undefined> {
   const listed = await run(bin, ["plugin", "list", "--json"], env);
   if (listed.code !== 0) throw new AntigravityError(`agy plugin list failed: ${(listed.err || listed.out).trim()}`);
   try {
@@ -159,7 +159,7 @@ export async function installedPlugin(bin: string, env: NodeJS.ProcessEnv): Prom
   }
 }
 
-export type AntigravityInstall = { bin: string; path?: string; version?: string };
+type AntigravityInstall = { bin: string; path?: string; version?: string };
 
 /**
  * `board install antigravity`: the board plugin in Antigravity, on. `agy plugin install <folder>` copies the plugin into

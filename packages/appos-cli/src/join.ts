@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -83,7 +83,7 @@ export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "appos" | "launch
 }
 
 /** Why a session joined: by choice (`board connect`, the skill, a register command of its own), or autoJoin's reason. */
-export type JoinedBy = "choice" | NonNullable<ReturnType<typeof autoJoin>>;
+type JoinedBy = "choice" | NonNullable<ReturnType<typeof autoJoin>>;
 type Mark = { at: number; by?: JoinedBy };
 
 /** This session joined, and why. A choice stays until `board leave`: joining by itself later never replaces it. */
@@ -162,9 +162,12 @@ export const joinSkill = (monitor: string | undefined): string | undefined => (m
 /** How long a mark outlives a session that never ended (a crash): it goes at a later session's end. */
 export const MARKS_KEPT_MS = 30 * 24 * 3600_000;
 
-/** Marks of sessions long gone (a crash skips SessionEnd): removed, so a machine's thousands of sessions leave none behind. */
+/**
+ * Marks of sessions long gone (a crash skips SessionEnd): removed, so a machine's thousands of sessions leave none behind.
+ * The same for a lane's position and a session's state unwritten that long (config.ts).
+ */
 export function pruneMarks(now = Date.now()): void {
-  for (const dir of ["joined", "plugins"]) {
+  for (const dir of ["joined", "plugins", "positions", "sessions"]) {
     const at = join(configDir(), dir);
     let files: string[];
     try {

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board's events in an Antigravity conversation (AUI-668), and Antigravity started on the board.
  *
@@ -26,7 +26,7 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { Usage } from "./args.ts";
-import { attached } from "./boards.ts";
+import { NONE, attached } from "./boards.ts";
 import { sessionState } from "./config.ts";
 import { connectStart } from "./connect.ts";
 import { AntigravityError, LAUNCH_PROMPT, LISTEN_COMMAND, antigravityHearing, findAgy } from "./antigravity.ts";
@@ -40,7 +40,7 @@ import { stream } from "./stream.ts";
 /** What each message the listener sends starts with (its lines are the stream's, one list of events each). */
 export const EVENTS_LEAD = `Board events (from ${LISTEN_COMMAND}). Act on each one (its "next" is the command to run):`;
 /** agy's settings for a headless run (`--settings`, this run only): the agent's `board` commands run without asking. */
-export const HEADLESS_SETTINGS = { permissions: { allow: ["command(board)"] } };
+const HEADLESS_SETTINGS = { permissions: { allow: ["command(board)"] } };
 /** How often the listener looks whether the Antigravity process it runs under is still there. */
 const WATCH_MS = 2000;
 
@@ -60,7 +60,7 @@ const psOf = (pid: number): Promise<{ ppid: number; command: string } | undefine
  * app's language server), else the shell's parent (the process that started the command). Nothing on a platform
  * without `ps`.
  */
-export async function antigravityProcess(exe: string, from = process.ppid): Promise<number | undefined> {
+async function antigravityProcess(exe: string, from = process.ppid): Promise<number | undefined> {
   let real = exe;
   try {
     real = realpathSync(exe);
@@ -100,7 +100,7 @@ export function sendMessage(exe: string, conversation: string, text: string, env
 }
 
 /** `pid`: the Antigravity process to watch (antigravityProcess's, unless a test gives its own). */
-export type ListenOptions = Out & { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; watchMs?: number; pid?: number };
+type ListenOptions = Out & { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; watchMs?: number; pid?: number };
 
 /** `board antigravity listen`: until its Antigravity process is gone (0, after the goodbye) or it is stopped (0). */
 export async function runListen(options: ListenOptions): Promise<number> {
@@ -109,7 +109,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   const exe = env.ANTIGRAVITY_AGENTAPI_EXE;
   if (!session || !exe || !env.ANTIGRAVITY_LS_ADDRESS)
     throw new Usage(`${LISTEN_COMMAND} runs inside an Antigravity conversation, as a background command its agent starts (run_command with IsDaemon: true): only there can it put messages into the conversation. Elsewhere: board antigravity starts Antigravity on the board.`);
-  if (!attached().length) throw new Usage('No board is attached here. Run: board attach <url>   (the URL is in the board\'s "Connect an agent" dialog)');
+  if (!attached().length) throw new Usage(NONE);
   const cwd = options.cwd ?? process.cwd();
   const say = (line: string) => options.err(`${LISTEN_COMMAND}: ${line}`);
   let queue: Promise<void> = Promise.resolve();
@@ -172,7 +172,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   return 0;
 }
 
-export type AntigravityOptions = Out & { headless?: boolean; extra?: string[]; env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal };
+type AntigravityOptions = Out & { headless?: boolean; extra?: string[]; env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal };
 
 /**
  * `board antigravity`: agy with the board's first prompt, in this terminal until it exits (its exit code), or headless
@@ -183,7 +183,7 @@ export async function runAntigravity(options: AntigravityOptions): Promise<numbe
   // Antigravity is its own harness: a Claude Code or Codex session this was started from is not its conversation. A
   // named agent (BOARD_AGENT) stays: that one is chosen on purpose.
   for (const name of ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE", "CODEX_THREAD_ID", "BOARD_SESSION"]) delete env[name];
-  if (!attached().length) throw new Usage('No board is attached here. Run: board attach <url>   (the URL is in the board\'s "Connect an agent" dialog)');
+  if (!attached().length) throw new Usage(NONE);
   let bin: string;
   try {
     bin = findAgy(env);

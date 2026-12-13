@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/boards.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/boards.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /** The boards attached on this machine and a client for each. A key's prefix picks its board. */
 import { BoardClient, type Identity } from "./client.ts";
 import { boards, type BoardEntry } from "./config.ts";
@@ -35,6 +35,9 @@ export function boardFor(options: { key?: string; board?: string }, identity: Id
   if (all.length === 1) return all[0]!;
   throw new Usage(severalAttached(all));
 }
+
+/** The boards a command is for: the one `--board` names, else every one attached. */
+export const boardsFor = (board: string | undefined, identity: Identity = identityOf()): Attached[] => (board ? [boardFor({ board }, identity)] : attached(identity));
 
 /** What a command for one board says when several are attached and none is named. */
 export const severalAttached = (all: readonly Pick<Attached, "prefix">[]) =>

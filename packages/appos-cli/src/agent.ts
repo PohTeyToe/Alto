@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -46,7 +46,7 @@ import { reinstallCommand } from "./update.ts";
 import { appos } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
-export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign"];
+const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign"];
 
 /** The Claude Code plugin beside this file's folder: packages/cli/plugin in a checkout, the package's plugin/ once installed. */
 export const PLUGIN_DIR = fileURLToPath(new URL("../plugin", import.meta.url));
@@ -73,11 +73,11 @@ export const PLUGIN_DIR = fileURLToPath(new URL("../plugin", import.meta.url));
 export const CHANNEL_PLUGIN_DIR = fileURLToPath(new URL("../channel-plugin", import.meta.url));
 export const CHANNEL_ENTRY = "plugin:board-channel@inline";
 export const ALLOWED_CHANNEL_ENTRY = `plugin:${CHANNEL_PLUGIN_ID}`;
-export const CHANNEL_ENV = { BOARD_CHANNEL: "on", BOARD_MONITOR: "off" } as const;
+const CHANNEL_ENV = { BOARD_CHANNEL: "on", BOARD_MONITOR: "off" } as const;
 /** The installed plugin on for this run only (Claude Code's `--settings`). */
 export const CHANNEL_SETTINGS = JSON.stringify({ enabledPlugins: { [CHANNEL_PLUGIN_ID]: true } });
 
-export type ChannelRoute = "allowlist" | "development";
+type ChannelRoute = "allowlist" | "development";
 
 /** How `board agent --channels` loads the channel here: "allowlist" when this machine allowlists the installed plugin, else "development". */
 export function channelRoute(env: NodeJS.ProcessEnv = process.env, managedDir?: string): ChannelRoute {
@@ -92,7 +92,7 @@ export function channelRoute(env: NodeJS.ProcessEnv = process.env, managedDir?: 
  * never dormant, and its own monitor follows the boards from the session's start.
  */
 export const MONITOR_PLUGIN_DIR = fileURLToPath(new URL("../monitor-plugin", import.meta.url));
-export const MONITOR_ENV = { BOARD_MONITOR: "on" } as const;
+const MONITOR_ENV = { BOARD_MONITOR: "on" } as const;
 
 /** Whether `board agent <rest>` launches a coding agent: anything but one of the CLI's own subcommands. */
 export const launches = (rest: string[]): boolean => !AGENT_SUBCOMMANDS.includes(rest[0] ?? "");
@@ -114,7 +114,7 @@ export type Launch = {
 /** `board agent`'s own flags; every other argument is the agent's. */
 const OWN_FLAGS = ["--print-command", "--channels", "--claude", "--codex", "--antigravity"];
 
-export type AgentArgs = { print: boolean; channels: boolean; claude: boolean; codex: boolean; antigravity: boolean; pass: string[] };
+type AgentArgs = { print: boolean; channels: boolean; claude: boolean; codex: boolean; antigravity: boolean; pass: string[] };
 
 /**
  * `board agent <rest>` split: its own flags (OWN_FLAGS), anywhere before a `--` (`--help` or `-h` first is runAgent's),
@@ -168,7 +168,7 @@ type Spawn = (bin: string, args: string[], options: SpawnOptions) => ReturnType<
 export type Setup = { attach: (url: string, io: Out) => Promise<number>; login: (host: string, io: Out) => Promise<number> };
 
 /** Where the form reads and writes: the terminal, unless a test scripts the answers. */
-export type FormStreams = { input?: Readable; output?: Writable };
+type FormStreams = { input?: Readable; output?: Writable };
 
 type Readiness = { none: boolean; signedOut: string[] };
 
@@ -177,7 +177,7 @@ type Readiness = { none: boolean; signedOut: string[] };
  * lists them), and the hosts of attached boards with no sign-in on this machine (`signedOut`; a board on this machine
  * takes none). Read from this machine's files, so a ready start stays immediate (a host's issuer is looked up once).
  */
-export async function readiness(): Promise<Readiness> {
+async function readiness(): Promise<Readiness> {
   const entries = Object.values(boards());
   const hosts = [...new Set(entries.filter((e) => e.dev === undefined).map((e) => signInAt(e.url)))];
   const signedOut: string[] = [];
@@ -200,7 +200,7 @@ const answeredUrl = (value: string | undefined) =>
     .replace(/\s*&&\s*board\s+agent\b.*$/, "");
 
 /** What the URL field says of an answer that can't be a board's URL; nothing for one that can (attach checks the rest). */
-export function urlProblem(value: string | undefined): string | undefined {
+function urlProblem(value: string | undefined): string | undefined {
   const text = answeredUrl(value);
   if (!text) return "Paste the URL from the dialog.";
   let url: URL;
@@ -252,8 +252,9 @@ class Form {
 }
 
 /**
- * The picker (AUI-488): Claude Code or Codex, each marked installed (its version) or not, the last one picked on this
- * machine first (else the installed one, Claude Code when both or neither are). Answers nothing when the person cancels.
+ * The picker (AUI-488): Claude Code, Codex or Antigravity, each marked installed (its version) or not, the last one
+ * picked on this machine first (else the first installed one, Claude Code when none is). Answers nothing when the person
+ * cancels.
  */
 async function pick(form: Form, env: NodeJS.ProcessEnv, codexApp: string | undefined): Promise<CodingAgent | undefined> {
   const found = await detect(env, codexApp);
@@ -262,7 +263,7 @@ async function pick(form: Form, env: NodeJS.ProcessEnv, codexApp: string | undef
     message: PICK_QUESTION,
     // A missing one's install is offered once it is picked (offerInstall).
     options: CODING_AGENTS.map((agent) => ({ value: agent, label: pickLabel(agent, found[agent]) })),
-    initialValue: lastPicked() ?? (found.claude || !found.codex ? "claude" : "codex"),
+    initialValue: lastPicked() ?? CODING_AGENTS.find((agent) => found[agent]) ?? "claude",
     ...form.streams,
   });
   if (!p.isCancel(choice)) return choice;
@@ -398,7 +399,7 @@ export type AgentOptions = {
 /**
  * Runs `board agent <rest>`: the coding agent in this terminal until it exits, answering its exit code (Claude Code:
  * 128 + the signal's number when a signal ended it). Ctrl-C is the agent's: the terminal sends it to both, and this
- * process waits for it. In a terminal (`tty`): the picker with neither --claude nor --codex, an install of a missing
+ * process waits for it. In a terminal (`tty`): the picker with none of --claude, --codex and --antigravity, an install of a missing
  * agent, and, with nothing attached or a host without a sign-in, the board's part (`setup`); else one line and its code.
  */
 export async function runAgent(rest: string[], io: Out, options: AgentOptions): Promise<number> {

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/protocol.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/protocol.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The parts of the `board` protocol this client reads and writes (the target schema: tasks, steps, agents, events,
  * commands, refusals). Only target-schema shapes: nothing here reads the older card shape.
@@ -12,8 +12,6 @@ export const BOARD_PROTOCOL = { name: "board", version: "2026-11-22" } as const;
  */
 export const CLI_CONTRACT = 1;
 
-export const PREFIX_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
-export const RESERVED_PREFIXES = ["OB", "EV", "DL", "ER"];
 export const TASK_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
 /** Task keys in running text, for any prefix. */
 export const TASK_KEYS_IN_TEXT = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
@@ -127,7 +125,7 @@ export type Refusal = { code: string; status: number; message: string; data?: Re
 export type CommandResult<T = unknown> = { value: T; undoToken?: string };
 
 /** An agent with no heartbeat for this long shows as offline. */
-export const OFFLINE_MS = 150_000;
+const OFFLINE_MS = 150_000;
 /** After this long without a heartbeat the board gives the agent up and its tasks need a decision. */
 export const DANGLING_MS = 15 * 60_000;
 

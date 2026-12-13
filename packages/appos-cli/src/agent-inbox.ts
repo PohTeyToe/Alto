@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The agent inbox (appOS docs/appos-cli.md, "Handled"; the appOS CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
@@ -41,7 +41,7 @@ export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Fou
 }
 
 /** The command that handles an item, made here from its kind and key (and a step's number the board said, if it is one). */
-export function commandFor(item: InboxItem): string {
+function commandFor(item: InboxItem): string {
   const key = item.task;
   const re = `--re ${item.id}`;
   if (item.kind === "outcome") {

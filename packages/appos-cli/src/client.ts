@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -7,7 +7,7 @@ import { bearer, forgetToken, SignedOut } from "./auth.ts";
 import type { BoardEntry } from "./config.ts";
 import { hearLatest } from "./update.ts";
 import type { HookTexts, Part, Served } from "./prompts.ts";
-import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type BosunState, type Presence, type Refusal, type Task } from "./protocol.ts";
+import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Refusal, type Task } from "./protocol.ts";
 
 export class Refused extends Error {
   code: string;
@@ -42,7 +42,7 @@ const neverSent = (error: unknown) => {
 };
 
 /** A write whose outcome stayed unknown after every try: it may have happened. */
-export class WriteUnknown extends Error {
+class WriteUnknown extends Error {
   constructor(method: string, path: string, cause: unknown) {
     super(
       `The board didn't answer (${cause instanceof Error ? cause.message : String(cause)}), so this may or may not have happened. Check before doing it again (board show <KEY>, board thread <KEY>); the same command again is safe only once you know it didn't.`,
@@ -74,14 +74,16 @@ export type Identity = { agent?: string; session?: string };
 export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: string; title: string; text: string; command: string; waitedOn?: string; stopped?: { agent?: string; at: string } };
 export type Op = { op: string } & Record<string, unknown>;
 /** Where a connection to a lane starts; asked for (`follow`'s `open`), what already waits on the agent there. */
-export type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
-export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
+type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
+type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
 
 /** The most of a file one upload request carries (the board refuses a larger part). */
 const UPLOAD_PART_BYTES = 1024 * 1024;
 
 /** How long the CLI waits for a board's texts (BoardClient.prompts) before it goes on with its fallback. */
-export const PROMPTS_TIMEOUT_MS = 3000;
+const PROMPTS_TIMEOUT_MS = 3000;
+/** How long a read of the events may take to sign in and connect before its lane starts. */
+const CONNECT_MS = 10_000;
 
 const isParts = (v: unknown): v is Part[] => Array.isArray(v) && v.every((p) => p && typeof p === "object" && typeof (p as Part).id === "string" && typeof (p as Part).text === "string");
 const textsOf = <T extends Record<string, unknown>>(v: unknown): Partial<T> =>
@@ -347,10 +349,7 @@ export class BoardClient {
   info = () => this.request<{ maxAttachmentBytes?: number }>("GET", "info");
   /** The board CLI this board serves (self-update.ts): a signed URL of its package, good for an hour, and which CLI it is. */
   cliInstall = () => this.request<{ url?: unknown; cli?: unknown }>("GET", "cli-install");
-  task =(key: string) => this.request<{ task: Task; log: LogEntry[] }>("GET", `tasks/${encodeURIComponent(key)}`);
-  presence = () => this.request<Presence>("GET", "presence");
-  /** Bosun's state of each open task that has a condition (a board without Bosun: none). */
-  bosun = () => this.request<{ tasks: BosunState[] }>("GET", "bosun/states");
+  task = (key: string) => this.request<{ task: Task; log: LogEntry[] }>("GET", `tasks/${encodeURIComponent(key)}`);
   conversation = (key: string) => this.request<Conversation>("GET", `conversations/${encodeURIComponent(key)}`);
   topics = () => this.request<{ topics: Topic[] }>("GET", "topics");
   /** The caller's own devices as their pages registered them (AUI-465): what `board pair` looks a code up in (and tells, once harness-launcher paired one). */
@@ -450,13 +449,16 @@ export class BoardClient {
     let head = seq;
     let started = false;
     let settle: NodeJS.Timeout | undefined;
-    const timer = setTimeout(() => controller.abort(), Math.max(0, waitMs) + 300);
+    // The wait counts from the lane's start: until then the sign-in and the connection have CONNECT_MS of their own.
+    let timer = setTimeout(() => controller.abort(), CONNECT_MS + Math.max(0, waitMs));
     try {
       await this.follow(
         from,
         {
           onStart: (start) => {
             started = true;
+            clearTimeout(timer);
+            timer = setTimeout(() => controller.abort(), Math.max(0, waitMs) + 300);
             seq = Math.max(seq, start.seq);
             head = start.head;
             // Nothing new and no time to wait: done.

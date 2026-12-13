@@ -1,9 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
  * One JSON array of events per line, batched for 200 ms, each line under 500 characters, and nothing else (no start
- * line). The client owns its position (positions.json, per board and agent: a named agent's outlives its sessions): it
+ * line). The client owns its position (positions/, per board and agent: a named agent's outlives its sessions): it
  * resumes from where this agent last read, and reconnects silently, whatever the board answered: a lane down for
  * DOWN_MS gets one `down` line and, once it is back, a `back` line. While it runs it also beats for its agent once a
  * minute, so an idle session that listens stays present, and marks itself on this machine as its agent's and its
@@ -43,7 +43,7 @@ import { inboxOf, itemLine } from "./agent-inbox.ts";
 
 const DEBOUNCE_MS = 200;
 /** A reader's own ping (`board ping`): proof it hears the lane, never news for an agent. */
-export const PING = "lane.ping";
+const PING = "lane.ping";
 /**
  * How long one connection to a lane lives before the stream opens a new one from its last seq (client.ts follow): a
  * stream left on an actor instance an upgrade replaced reaches the running one again within this time.
@@ -54,7 +54,7 @@ const MAX_LINE = 500;
  * A lane with no connection this long is said to be down, once (`{ kind: "down" }`, an agent's stream only), and its
  * coming back is said too (`back`). It keeps trying all the while: nothing a board answers ends a lane but an update.
  */
-export const DOWN_MS = 5 * 60_000;
+const DOWN_MS = 5 * 60_000;
 /** The longest wait between two tries on a lane that doesn't answer. */
 const RETRY_MAX_MS = 30_000;
 /** Under the 150 s after which an agent shows as offline, with room for a missed beat. */
@@ -112,13 +112,13 @@ function repliesOf(board: Attached) {
       if (event.type === "message" && m?.id && typeof m.text === "string") keep(m);
     },
     /**
-     * `live`: heard as it comes (not what waited at the stream's start): its signature must be younger than a day by this
-     * machine's clock, and the same words delivered again are said to be a repeat.
+     * Every event is checked as heard now, what waited at the stream's start too: its signature must be younger than a day
+     * by this machine's clock, and the same words delivered again are said to be a repeat.
      */
-    async context(event: BoardEvent, live = false): Promise<MessageContext | undefined> {
+    async context(event: BoardEvent): Promise<MessageContext | undefined> {
       // The owner's words, checked against the devices paired here (AUI-465), once anything was ever paired here.
       const checks = checking();
-      const now = checks && live ? Date.now() : undefined;
+      const now = checks ? Date.now() : undefined;
       const agent = board.client.identity.agent;
       const messages = (key: string) => () => board.client.conversation(key).then((c) => c.messages, () => undefined);
       const again = (what: string) => (now !== undefined ? delivered(`${board.prefix}|${what}`) : undefined);
@@ -203,7 +203,7 @@ function answerSaid(step: { type: string; outcome?: { note?: string } }, words: 
 /** The board's names for its people and agents, or undefined when the document can't be read (ids are printed). */
 const peopleOf = (board: Attached): Promise<Names | undefined> => board.client.document().then(namesOf, () => undefined);
 
-export const positionKey = (board: Attached) => board.client.identity.agent ?? "member";
+const positionKey = (board: Attached) => board.client.identity.agent ?? "member";
 
 /** What a lane row is about, as the board's open names its items (apps/board/src/engine/open.ts idOf). */
 const rowId = (e: Pick<BoardEvent, "type" | "task" | "data">): string | undefined => {
@@ -244,6 +244,8 @@ export async function stream(
     identity?: Identity;
     /** The agent's own stream: each lane's first read brings what already waits on it, once a session. */
     open?: boolean;
+    /** With open: hand over what waits even when this session was handed it before (its channel dropped what it pushed). */
+    reopen?: boolean;
     /**
      * Whether the session whose stream this is is on the board still (join.ts joinedOf), asked every WATCH_MS: a session
      * that joined by itself is on it only while its reason holds (AUI-767). Once off, the stream lets every lane go: the
@@ -315,7 +317,7 @@ export async function stream(
     // What already waits on the agent, asked until a read starts: once a session (none named: each stream).
     const { agent, session } = board.client.identity;
     // A session's own stream that keeps its restarts (replay) hands over what waits at every start (appOS docs/appos-cli.md).
-    let ask = !!options.open && !options.json && !!agent && (!!replaying || !(session && openedIn(board.prefix, key, session)));
+    let ask = !!options.open && !options.json && !!agent && (!!options.reopen || !!replaying || !(session && openedIn(board.prefix, key, session)));
     // A restart: what came after the position while the stream was down is read first, before anything else.
     let catchUp = !!restarted && typeof from === "number" && !inbox;
     // What it said as missed that still waits isn't handed over again below it (the board's open leaves out only
@@ -364,7 +366,7 @@ export async function stream(
               const id = rowId(row);
               if (id) saidMissed.add(id);
             }
-            const briefs = (await Promise.all(rows.map(async (row) => brief(row, board.prefix, names, await replies.context(row, true))))).filter((b): b is Brief => !!b);
+            const briefs = (await Promise.all(rows.map(async (row) => brief(row, board.prefix, names, await replies.context(row))))).filter((b): b is Brief => !!b);
             if (briefs.length > MISSED_MAX) {
               // Past MISSED_MAX: a recap file in their place, one line, and the position at the newest.
               const waiting = await inboxOf([board]).then((i) => i.found.map(itemLine), () => []);
@@ -398,16 +400,17 @@ export async function stream(
                   // Each as the lane's row would be briefed, ahead of what this read replays; the rest counted in one line.
                   // Checked as an event heard now (AUI-465): its signature within a day by this machine's clock, and the
                   // same words handed over before (an earlier session's) said to be a repeat.
-                  const rows = (start.open ?? []).filter((row) => !saidMissed.has(rowId(row) ?? "")).slice(0, budget);
+                  const waiting = (start.open ?? []).filter((row) => !saidMissed.has(rowId(row) ?? ""));
+                  const rows = waiting.slice(0, budget);
                   budget -= rows.length;
                   for (const row of rows) {
-                    if (inbox) pending.push(placements.briefOf(row as unknown as InboxLaneEvent, board.client as InboxClient, true) as Promise<Brief | undefined>);
+                    if (inbox) pending.push(placements.briefOf(row as unknown as InboxLaneEvent, board.client as InboxClient) as Promise<Brief | undefined>);
                     else {
                       replies.seen(row);
-                      pending.push(replies.context(row, true).then((context) => brief(row, board.prefix, names, context)));
+                      pending.push(replies.context(row).then((context) => brief(row, board.prefix, names, context)));
                     }
                   }
-                  const more = (start.open?.length ?? 0) - rows.length + (start.more ?? 0);
+                  const more = waiting.length - rows.length + (start.more ?? 0);
                   if (more) pending.push(Promise.resolve({ seq: start.seq, board: board.prefix, type: "open.more", text: `${more} more waiting on you on ${board.prefix}.`, next: "board tasks" }));
                   if (session) opened.push(() => saveOpenedIn(board.prefix, key, session));
                   timer ??= setTimeout(flush, DEBOUNCE_MS);
@@ -425,7 +428,7 @@ export async function stream(
                   const lane = event as unknown as InboxLaneEvent;
                   placements.saw(lane);
                   // A follow-up of an entry placed before this stream started: where that one went is read once.
-                  const said = placements.briefOf(lane, board.client as InboxClient, true);
+                  const said = placements.briefOf(lane, board.client as InboxClient);
                   if (options.json) {
                     out = out.then(async () => {
                       const brief = await said;
@@ -433,13 +436,13 @@ export async function stream(
                     });
                     return;
                   }
-                  if (!said.sync || said.sync.brief) pending.push(said.then((b) => b!));
+                  pending.push(said as Promise<Brief | undefined>);
                   reached.set(board.prefix, { seq: event.seq, key });
                   timer ??= setTimeout(flush, DEBOUNCE_MS);
                   return;
                 }
                 replies.seen(event);
-                const made = replies.context(event, true).then((context) => brief(event, board.prefix, names, context));
+                const made = replies.context(event).then((context) => brief(event, board.prefix, names, context));
                 if (options.json) {
                   out = out.then(async () => write(JSON.stringify({ kind: "event", board: board.prefix, seq: event.seq, event, brief: await made })));
                   return;
@@ -500,7 +503,8 @@ export async function stream(
   // The lanes followed now, by laneKey; each ends with its own signal (let go) or the stream's stop.
   const following = new Map<string, { lane: Attached; stop: AbortController }>();
   const ended: Promise<void>[] = [];
-  // A lane that failed (not a board's refusal: those are tried again) ends the stream with its error, as it always did.
+  // A lane's follow catches every board and network failure and tries again, so this holds only an unexpected throw
+  // (a write that failed, a bug), which ends the stream with its error.
   let failed: { error: unknown } | undefined;
   const beatBoard = (board: Attached) => {
     const { agent, session } = board.client.identity;
@@ -602,6 +606,8 @@ export async function newEvents(boards: Attached[], options: { since?: number; w
       const from = options.since ?? position(board.prefix, positionKey(board)) ?? "now";
       try {
         const got = await board.client.events(from, options.waitMs, found?.signal);
+        // Never started, and not because another lane's news ended the wait: the board didn't answer in time.
+        if (!got.started && !found?.signal.aborted) return fail(board.prefix, new Error("no answer"));
         const shown = got.events.filter((e) => e.type !== PING);
         if (shown.length) found?.abort();
         move(board, got, from);
@@ -609,7 +615,7 @@ export async function newEvents(boards: Attached[], options: { since?: number; w
         const names = got.events.some((e) => e.type === "message") ? await peopleOf(board) : undefined;
         const replies = repliesOf(board);
         for (const event of got.events) replies.seen(event);
-        return Promise.all(got.events.map(async (event) => brief(event, board.prefix, names, await replies.context(event, true))));
+        return Promise.all(got.events.map(async (event) => brief(event, board.prefix, names, await replies.context(event))));
       } catch (error) {
         return fail(board.prefix, error);
       }
@@ -619,7 +625,7 @@ export async function newEvents(boards: Attached[], options: { since?: number; w
 }
 
 /** A lane newEvents couldn't read: its board's prefix (or the workspace lane's), and why. */
-export type LaneFailure = { board: string; error: string };
+type LaneFailure = { board: string; error: string };
 
 /** Why a lane couldn't be read, in one line: the board's refusal with its status, a sign-out, or the error. */
 const failureText = (error: unknown): string => (error instanceof Refused ? `${error.status}: ${error.message}` : error instanceof SignedOut ? error.message : error instanceof Error ? error.message : String(error));
@@ -634,13 +640,14 @@ async function inboxNews(
   const lane: Attached = { prefix: INBOX_LANE, entry: inbox.entry, client: inbox };
   const from = position(lane.prefix, positionKey(lane)) ?? "now";
   const got = await inbox.events(from, waitMs, found?.signal);
+  if (!got.started && !found?.signal.aborted) throw new Error("no answer");
   move(lane, got, from);
   const placements = inboxPlacements();
   const out: Brief[] = [];
   for (const raw of got.events) {
     const event = raw as unknown as InboxLaneEvent;
     placements.saw(event);
-    const said = await placements.briefOf(event, inbox, true);
+    const said = await placements.briefOf(event, inbox);
     if (said) out.push(said as Brief);
   }
   if (out.length) found?.abort();
@@ -663,12 +670,12 @@ function inboxPlacements() {
    * The owner's words on this lane, checked (AUI-465) once anything was ever paired here: a session message of his
    * against the devices paired here; an Inbox entry, which nothing signs yet, unverified.
    */
-  const laneCheck = (e: InboxLaneEvent, client: InboxClient, live: boolean): Promise<{ check: Check; repeat?: string }> | undefined => {
+  const laneCheck = (e: InboxLaneEvent): Promise<{ check: Check; repeat?: string }> | undefined => {
     if (!checking()) return undefined;
     if ((e.type === "session.message" || e.type === "session.taken") && !e.message.by)
-      return checkSessionMessage({ ...e.message, session: e.session }, live ? Date.now() : undefined).then((v) => {
+      return checkSessionMessage({ ...e.message, session: e.session }, Date.now()).then((v) => {
         // Heard as it comes a second time: said, so it isn't acted on twice.
-        const repeat = live && v.ok ? delivered(`workspace|session|${e.message.id}`) : undefined;
+        const repeat = v.ok ? delivered(`workspace|session|${e.message.id}`) : undefined;
         return { check: checkOf(v), ...(repeat && { repeat }) };
       });
     if (e.type === "inbox.posted") return Promise.resolve({ check: checkOf({ ok: false, why: "unsigned" }) });
@@ -678,14 +685,13 @@ function inboxPlacements() {
     const b = inboxBrief(e, (id) => placed.get(id), client.identity.agent, c?.check);
     return b && c?.repeat ? (repeated(b as Brief, c.repeat) as typeof b) : b;
   };
-  /** The brief, with `sync` set when it needed no read (its brief, possibly none). `live`: heard as it comes. */
-  const briefOf = (e: InboxLaneEvent, client: InboxClient, live = false): Promise<ReturnType<typeof inboxBrief>> & { sync?: { brief: ReturnType<typeof inboxBrief> } } => {
+  /** The brief (possibly none), checked as heard now. */
+  const briefOf = (e: InboxLaneEvent, client: InboxClient): Promise<ReturnType<typeof inboxBrief>> => {
     const replyTo = e.type === "inbox.posted" ? e.entry.replyTo : undefined;
-    const check = laneCheck(e, client, live);
+    const check = laneCheck(e);
     if (!replyTo || placed.has(replyTo)) {
       if (check) return check.then((c) => briefWith(e, client, c));
-      const brief = inboxBrief(e, (id) => placed.get(id), client.identity.agent);
-      return Object.assign(Promise.resolve(brief), { sync: { brief } });
+      return Promise.resolve(inboxBrief(e, (id) => placed.get(id), client.identity.agent));
     }
     read ??= client
       .entries(true)

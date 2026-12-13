@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/dates.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dates.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Named dates (AUI-565): a day its owner names once in their workspace ("Back from the trip" on 2027-02-16) that snoozes
  * and waits on their boards follow. A wait follows one by its name (a time.wait's `date`); when the date moves, the
@@ -32,7 +32,7 @@ export const findDate = (dates: readonly NamedDate[], name: string): NamedDate |
 };
 
 /** "Back from the trip (2027-02-16, an estimate)", for lists and refusals. */
-export const dateLine = (d: NamedDate) => `${d.name} (${d.date}${d.why ? `: ${d.why}` : ""})`;
+const dateLine = (d: NamedDate) => `${d.name} (${d.date}${d.why ? `: ${d.why}` : ""})`;
 
 /** The named dates, one a line, or how to add one. */
 export function datesText(dates: readonly NamedDate[]): string {
@@ -41,7 +41,7 @@ export function datesText(dates: readonly NamedDate[]): string {
 }
 
 /** The refusal for a name that is no named date: the names there are. */
-export const unknownDate = (name: string, dates: readonly NamedDate[]) =>
+const unknownDate = (name: string, dates: readonly NamedDate[]) =>
   new Usage(`No named date "${name.replace(/^@/, "")}". ${dates.length ? `Named dates: ${dates.map(dateLine).join("; ")}.` : "There are none yet."} Add one: board dates set '<name>' <YYYY-MM-DD>`);
 
 /** The commands whose `--until` may name a date: the board's snooze, and a time step's add or edit. */
@@ -49,9 +49,15 @@ const takesNamedDate = (argv: readonly string[]) => argv[0] === "snooze" || (arg
 
 /**
  * The command as the board takes it: `--until <name>` (or `@<name>`) a named date's time, with `--date <name>`. A time
- * (anything that reads as one), `none`, or a command that takes no date is left as it is: the plain path never reads
+ * (an ISO one, as the board takes it), `none`, or a command that takes no date is left as it is: the plain path never reads
  * the workspace. A name that is no named date is refused with the names there are.
  */
+/**
+ * A time as the board reads one (apps/board cli-commands.ts ISO_TIME): `new Date` would take a name like "Sprint 12" for
+ * one too.
+ */
+const ISO_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-](\d{2}):?(\d{2}))?)?$/i;
+
 export async function withNamedDates(argv: string[], load: () => Promise<NamedDate[]>): Promise<string[]> {
   if (!takesNamedDate(argv)) return argv;
   const at = argv.findIndex((a, i) => (a === "--until" && i + 1 < argv.length) || a.startsWith("--until="));
@@ -59,7 +65,7 @@ export async function withNamedDates(argv: string[], load: () => Promise<NamedDa
   const eq = argv[at]!.startsWith("--until=");
   const value = eq ? argv[at]!.slice("--until=".length) : argv[at + 1]!;
   const named = value.startsWith("@");
-  if (!named && (value.trim().toLowerCase() === "none" || !Number.isNaN(new Date(value).getTime()))) return argv;
+  if (!named && (value.trim().toLowerCase() === "none" || ISO_TIME.test(value.trim()))) return argv;
   const dates = await load();
   const d = findDate(dates, value);
   if (!d) throw unknownDate(value, dates);

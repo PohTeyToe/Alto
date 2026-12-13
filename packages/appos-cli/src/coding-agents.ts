@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts), Codex (as
  * `board codex` runs it, codex-wake.ts) or Antigravity's CLI (as `board antigravity` runs it, antigravity-wake.ts). In
@@ -32,7 +32,7 @@ export const INSTALL: Record<Exclude<CodingAgent, "antigravity">, string[]> = {
 };
 
 /** Where an agent is: its program, and whether it is the Codex app's (no codex on the PATH). */
-export type Located = { bin: string; app?: true };
+type Located = { bin: string; app?: true };
 
 const executable = (path: string) => {
   try {

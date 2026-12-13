@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/redact.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/redact.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board redact <message id> --text-file <path | ->` (AUI-374): a secret pasted into a message by mistake, out of every
  * copy the board (or the workspace, for a session's message) keeps. The secret is read from a file or stdin, never the
@@ -21,7 +21,7 @@ const MIN_SECRET = 8;
 const MAX_SECRET = 4096;
 
 /** A place a message may be: a board (message.redact) or the workspace (session.redact). */
-export type RedactPlace =
+type RedactPlace =
   | { kind: "board"; prefix: string; client: Pick<Attached["client"], "command"> }
   | { kind: "workspace"; prefix: typeof INBOX_LANE; client: Pick<WorkspaceClient, "sessionCommand"> };
 

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board install codex`: the board plugin in Codex, on and with its hooks trusted, in one command that needs no screen.
  * Codex runs a plugin's hooks only once a person trusts them, and the only place to do that is `/hooks` in its TUI, so a
@@ -21,7 +21,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BOARD_HOOK_PREFIX, trustedHash, withTrustedHooks } from "./codex-toml.ts";
 
-export const BOARD_PLUGIN = "board@agentbase";
+const BOARD_PLUGIN = "board@agentbase";
 const CODEX_APP = "/Applications/Codex.app/Contents/Resources/codex";
 /** The Codex app's program on this platform: macOS only, so elsewhere there is none to look for. */
 export const codexAppOn = (platform: NodeJS.Platform = process.platform): string | undefined => (platform === "darwin" ? CODEX_APP : undefined);
@@ -49,7 +49,7 @@ export function findCodex(env: NodeJS.ProcessEnv = process.env, app: string | un
 }
 
 /** The checkout this CLI runs from: its root holds the marketplace (`.agents/plugins/marketplace.json`). */
-export function checkoutRoot(): string {
+function checkoutRoot(): string {
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   if (!existsSync(join(root, ".agents", "plugins", "marketplace.json"))) throw new CodexError(`This board CLI isn't running from a checkout of assistant-ui/board (no .agents/plugins/marketplace.json in ${root}).`);
   return resolve(root);
@@ -68,11 +68,11 @@ function run(bin: string, args: string[], env: NodeJS.ProcessEnv): Promise<Ran> 
   });
 }
 
-export type CodexHook = { key: string; eventName?: string; currentHash: string; trustStatus: string; pluginId?: string | null };
+type CodexHook = { key: string; eventName?: string; currentHash: string; trustStatus: string; pluginId?: string | null };
 type Listed = { codexHome?: string; hooks: CodexHook[]; errors: string[] };
 
 /** One `codex app-server` over stdio: initialize, initialized, then hooks/list for `cwd`. */
-export function listHooks(bin: string, env: NodeJS.ProcessEnv, cwd: string, timeoutMs = 30_000): Promise<Listed> {
+function listHooks(bin: string, env: NodeJS.ProcessEnv, cwd: string, timeoutMs = 30_000): Promise<Listed> {
   return new Promise((done, fail) => {
     const child = spawn(bin, ["app-server"], { env, stdio: ["pipe", "pipe", "pipe"] });
     let buffer = "";

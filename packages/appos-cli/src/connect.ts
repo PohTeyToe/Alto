@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -39,7 +39,7 @@ export const APPOS_INSTALL = "npm i -g --allow-remote=all 'https://appos.assista
 const shellWord = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 /** The command that connects a session: to this board (its URL), or to what is attached already. */
-export const connectCommand = (url?: string) => `board connect${url ? ` ${shellWord(url)}` : ""}`;
+const connectCommand = (url?: string) => `board connect${url ? ` ${shellWord(url)}` : ""}`;
 
 /**
  * The one line an owner pastes into a running agent (Claude Code, Codex, any agent with a shell), as plain text.
@@ -57,7 +57,7 @@ export function durationMs(text: string): number | undefined {
 }
 
 /** The command a stream goes on with: the same one, which reads on from the position it kept. */
-export const streamCommand = (forText: string) => `board stream --for ${forText}`;
+const streamCommand = (forText: string) => `board stream --for ${forText}`;
 
 /**
  * How a session hears the board already, so `board connect` starts nothing: the plugin's (its monitor, or the Codex
@@ -76,7 +76,7 @@ const ALREADY: Record<Hearing, string> = {
 };
 
 /** The board plugin in the session, as its SessionStart hook noted it (join.ts PluginHere): its harness and when its monitor starts. */
-export type PluginSeen = { harness: string; monitor?: string };
+type PluginSeen = { harness: string; monitor?: string };
 
 /** The skill that starts the plugin's monitor ("board:connect"), when its monitor waits for one (join.ts joinSkill's twin, Node-free). */
 const skillOf = (monitor: string | undefined) => (monitor?.startsWith("on-skill-invoke:") ? monitor.slice("on-skill-invoke:".length) : undefined);

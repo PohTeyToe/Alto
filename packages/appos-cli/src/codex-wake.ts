@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board codex`: Codex, with the board's events put into its thread, so an idle Codex agent hears the board the way a
  * Claude Code session hears it from the plugin's monitor. A prototype (AUI-256), beside the Codex plugin, which it
@@ -28,7 +28,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { Usage } from "./args.ts";
-import { attached } from "./boards.ts";
+import { NONE, attached } from "./boards.ts";
 import { saveSessionState, sessionState } from "./config.ts";
 import { findCodex } from "./codex.ts";
 import { AppServerError, connectAppServer, deliver, isTopLevel, type AppServer, type ThreadInfo } from "./codex-app-server.ts";
@@ -47,7 +47,7 @@ const TOKEN_ENV = "BOARD_CODEX_REMOTE_TOKEN";
 const HEADLESS_THREAD = { approvalPolicy: "never", sandbox: "workspace-write", config: { sandbox_workspace_write: { network_access: true } } };
 const CONNECT_MS = 20_000;
 
-export type CodexWakeOptions = {
+type CodexWakeOptions = {
   headless?: boolean;
   /** Codex's home (CODEX_HOME) for the app server and the TUI. */
   codexHome?: string;
@@ -94,7 +94,7 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
   // identity.ts for every board command Codex runs). A named agent (BOARD_AGENT) stays: that one is chosen on purpose.
   for (const name of ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE", "BOARD_SESSION"]) delete env[name];
   env.BOARD_HARNESS = "codex";
-  if (!attached().length) throw new Usage("No board is attached here. Run: board attach <url>   (the URL is in the board's \"Connect an agent\" dialog)");
+  if (!attached().length) throw new Usage(NONE);
   const bin = findCodex(env);
   const cwd = options.cwd ?? process.cwd();
   const extra = options.extra ?? [];

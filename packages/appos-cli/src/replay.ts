@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/replay.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/replay.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Restarts and catch-up (appOS docs/appos-cli.md, "Restarts and catch-up"; the appOS CLI only, edition.ts). A restart is a session's stream starting again
  * after it stopped (a resumed session, the CLI or Claude Code crashing, the machine sleeping), and every restart
@@ -20,11 +20,11 @@ import { join } from "node:path";
 import { configDir, readJson, writeJson } from "./config.ts";
 
 export const REPLAY_MS = 30_000;
-export const REPLAY_MAX = 10;
+const REPLAY_MAX = 10;
 export const ALIVE_MS = 10_000;
 export const MISSED_MAX = 20;
-export const RECAP_MAX = 2000;
-export const RECAPS_KEPT_MS = 7 * 24 * 3600_000;
+const RECAP_MAX = 2000;
+const RECAPS_KEPT_MS = 7 * 24 * 3600_000;
 /** Logs of sessions long gone go too. */
 const LOGS_KEPT_MS = 7 * 24 * 3600_000;
 
@@ -45,7 +45,7 @@ export function span(ms: number): string {
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 }
 
-export type Restart = {
+type Restart = {
   /** When the old stream stopped: its last sign of life. */
   stoppedAt: number;
   /** The block to print first: its opening line, then each line marked. Empty when it printed nothing in its last REPLAY_MS. */
@@ -102,7 +102,7 @@ const pruneIn = (dir: string, keptMs: number, now: number) => {
 const pruneLogs = (now: number) => pruneIn(logDir(), LOGS_KEPT_MS, now);
 
 /** Where recaps go: `~/.cache/appos/recaps` (XDG_CACHE_HOME moves it). */
-export const recapDir = (env: NodeJS.ProcessEnv = process.env) => join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "appos", "recaps");
+const recapDir = (env: NodeJS.ProcessEnv = process.env) => join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "appos", "recaps");
 
 /** A recap's one line, in place of the events it holds. */
 export const recapLine = (downMs: number, count: number, path: string) =>
