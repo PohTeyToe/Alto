@@ -5,8 +5,8 @@
 //   nothing.
 // - One app holds each role per person, or none, and then appOS's built-in one serves it. The person picks it in
 //   appOS's Settings, under Roles, and nowhere else: no app can ask for a role or prompt for one.
-// - In appOS as shipped, only an app whose DID is under an allowlisted developer (ROLE_DEVELOPERS) may hold a role.
-//   Any other app that declares one needs developer mode, a switch in the same Settings section.
+// - In appOS as shipped, only the apps ROLE_APPS lists for a role, by their exact DID, may hold it. Any other app that
+//   declares one needs developer mode, a switch in the same Settings section.
 //
 // "ai-gateway": the app that serves other apps' AI calls with the person's provider keys. The host sends it each call
 // in the AI SDK gateway's wire protocol (workers/cloud/ai.ts), with the calling app's identity, which the host proves
@@ -26,14 +26,17 @@ export type RoleName = keyof typeof ROLES;
 export const isRole = (v: unknown): v is RoleName => typeof v === "string" && Object.hasOwn(ROLES, v);
 
 /**
- * The developers whose apps may hold a role without developer mode, as the start of their DIDs: a did:web app's DID
- * names the domain its signing key is published at, so the prefix is the developer. A did:key app has no developer.
+ * The first-party apps that may hold each role without developer mode, by exact DID. Not a prefix: Mint gives every
+ * store's apps DIDs on appOS's own host (did:web:<host>:mint:<store>:<app>), so a host prefix would let any Mint
+ * publisher's app hold a role, and an AI gateway sees every app's prompts.
  */
-export const ROLE_DEVELOPERS = ["did:web:appos.assistant-ui.workers.dev:"] as const;
+export const ROLE_APPS: Record<RoleName, readonly string[]> = {
+  "ai-gateway": ["did:web:appos.assistant-ui.workers.dev:apps:aigateway"],
+};
 
-/** Whether `did` may hold a role here: an allowlisted developer's app, or any app in developer mode. */
-export function mayHoldRole(did: string, devMode: boolean): boolean {
-  return devMode || ROLE_DEVELOPERS.some((p) => did.startsWith(p));
+/** Whether `did` may hold `role` here: one ROLE_APPS lists for it, or any app in developer mode. */
+export function mayHoldRole(role: RoleName, did: string, devMode: boolean): boolean {
+  return devMode || ROLE_APPS[role].includes(did);
 }
 
 /** appos.roles: the roles it names that appOS knows, once each; anything else is ignored (a newer appOS may know it). */
@@ -47,7 +50,7 @@ export function parseRoles(v: unknown): RoleName[] | undefined {
 export interface RolesState {
   /** Each role's holder by DID; a role that isn't here is the built-in one's. */
   holders: Partial<Record<RoleName, string>>;
-  /** Developer mode: any app that declares a role may hold it, not only ROLE_DEVELOPERS' apps. */
+  /** Developer mode: any app that declares a role may hold it, not only the apps ROLE_APPS lists. */
   devMode: boolean;
 }
 

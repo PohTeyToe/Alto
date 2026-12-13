@@ -588,7 +588,7 @@ export class Workspace extends DurableObject<Env> {
     else {
       kv.delete("roles-dev");
       const holders = this.roles().holders;
-      for (const [role, app] of Object.entries(holders)) if (!mayHoldRole(app, false)) delete holders[role as RoleName];
+      for (const [role, app] of Object.entries(holders)) if (!mayHoldRole(role as RoleName, app, false)) delete holders[role as RoleName];
       kv.put("roles", holders);
     }
     return this.roles();

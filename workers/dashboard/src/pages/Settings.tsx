@@ -127,7 +127,7 @@ const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.swbn";
 
 /**
  * Roles (src/lib/roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
- * The list offers installed apps that declare the role, and of those only allowlisted developers' unless developer
+ * The list offers installed apps that declare the role, and of those only the ones appOS lists for it unless developer
  * mode is on. Signed in only: the account keeps the choice, and the cloud sends each call to the holder.
  */
 function RolesSection() {
@@ -161,7 +161,7 @@ function RolesSection() {
         (Object.keys(ROLES) as RoleName[]).map((role) => {
           const holder = state.holders[role];
           const declaring = apps.filter((a) => a.roles?.includes(role) && a.bundleId.startsWith("did:"));
-          const offered = declaring.filter((a) => mayHoldRole(a.bundleId, state.devMode));
+          const offered = declaring.filter((a) => mayHoldRole(role, a.bundleId, state.devMode));
           const needDev = declaring.length - offered.length;
           const shown = holder && !offered.some((a) => a.bundleId === holder) ? (apps.find((a) => a.bundleId === holder)?.name ?? "An app not installed here") : undefined;
           return (
@@ -200,7 +200,7 @@ function RolesSection() {
         </label>
       )}
       {signedIn && state && (
-        <p className="settings-hint">Lets any app that says it can do a job hold it, not only apps from developers appOS allows. Turning it off gives those jobs back to appOS.</p>
+        <p className="settings-hint">Lets any app that says it can do a job hold it, not only the ones appOS picked. Turning it off gives those jobs back to appOS.</p>
       )}
       {error && (
         <p className="settings-hint" role="alert">

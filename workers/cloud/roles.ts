@@ -27,7 +27,7 @@ export function rolesOf(exports: any, user: string): Promise<RolesState> {
 
 /**
  * Settings' PUT /roles { role, app } (app null: the built-in one): `app` must be a DID whose newest build in the cloud
- * declares the role (appos.roles), and one this person may give a role (mayHoldRole: an allowlisted developer's, or
+ * declares the role (appos.roles), and one this person may give a role (mayHoldRole: one listed for the role, or
  * any in developer mode). Answers the roles after, or a refusal.
  */
 export async function pickHolder(exports: any, user: string, role: unknown, app: unknown): Promise<RolesState | Response> {
@@ -36,7 +36,7 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   if (app === null) return workspace.setRole(role, null);
   if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID, or null for appOS's own.", 400);
   const state: RolesState = await workspace.roles();
-  if (!mayHoldRole(app, state.devMode)) return fail("not-allowed", "Only apps from developers appOS allows can hold a role. Turn on developer mode to pick any app.", 403);
+  if (!mayHoldRole(role, app, state.devMode)) return fail("not-allowed", "Only apps appOS lists for this role can hold it. Turn on developer mode to pick any app.", 403);
   const latest: Deployed | null = await exports.AppStore.getByName(app).latest();
   if (!latest) return fail("not-uploaded", "Open this app in appOS once, signed in, so the cloud has it.", 409);
   if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (appos.roles).", 403);
