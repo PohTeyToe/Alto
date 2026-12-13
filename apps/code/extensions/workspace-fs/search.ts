@@ -48,6 +48,8 @@ function queryRegExp(query: TextQuery): RegExp {
 /** A glob as VS Code writes them (`**`, `*`, `?`, `{a,b}`, `[a-z]`) as a regular expression over a whole relative path. */
 function globRegExp(glob: string): RegExp {
   let out = "";
+  // Braces open in the glob: a comma inside one is an alternative (the regex's own groups, as for `**/`, aren't braces).
+  let braces = 0;
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
     if (c === "*" && glob[i + 1] === "*") {
@@ -56,9 +58,13 @@ function globRegExp(glob: string): RegExp {
       i += slash ? 2 : 1;
     } else if (c === "*") out += "[^/]*";
     else if (c === "?") out += "[^/]";
-    else if (c === "{") out += "(?:";
-    else if (c === "}") out += ")";
-    else if (c === "," && out.lastIndexOf("(?:") > out.lastIndexOf(")")) out += "|";
+    else if (c === "{") {
+      braces++;
+      out += "(?:";
+    } else if (c === "}" && braces) {
+      braces--;
+      out += ")";
+    } else if (c === "," && braces) out += "|";
     else if (c === "[") {
       const end = glob.indexOf("]", i + 1);
       if (end < 0) out += "\\[";

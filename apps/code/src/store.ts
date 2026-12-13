@@ -204,16 +204,20 @@ export async function remove(db: IDBDatabase, path: string, options: { recursive
 }
 
 /**
- * Moves a file or folder (with everything in it) to `to`. `emptyOnly`: a folder it replaces must be empty (NotEmpty), as
- * rename(2) has it, checked as it's replaced.
+ * Moves a file or folder (with everything in it) to `to`. `emptyOnly`: as rename(2) has it, checked as it's replaced
+ * (a save may land there after a check outside): a folder it replaces must be empty (NotEmpty), and a file replaces
+ * only a file, a folder only a folder (FileIsADirectory, FileNotADirectory).
  */
 export async function rename(db: IDBDatabase, from: string, to: string, options: { overwrite: boolean; emptyOnly?: boolean }): Promise<void> {
   await transact(db, [FILES], "readwrite", async (t) => {
     const files = t.objectStore(FILES);
     const entry = await get(files, from);
     if (from === "/" || !entry) throw new StoreError("FileNotFound", from);
-    if (await get(files, to)) {
+    const replaced = await get(files, to);
+    if (replaced) {
       if (!options.overwrite) throw new StoreError("FileExists", to);
+      if (options.emptyOnly && replaced.type === DIRECTORY && entry.type !== DIRECTORY) throw new StoreError("FileIsADirectory", to);
+      if (options.emptyOnly && replaced.type !== DIRECTORY && entry.type === DIRECTORY) throw new StoreError("FileNotADirectory", to);
       if (options.emptyOnly && (await hasChildren(files, to))) throw new StoreError("NotEmpty", to);
       await removeTree(files, to);
     }

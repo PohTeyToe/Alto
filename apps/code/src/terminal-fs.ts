@@ -145,10 +145,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     },
     async rename(from, to) {
       const [source, target] = [at(from), at(to)];
-      const moving = await guard(() => stat(db, source));
-      const replaced = await stat(db, target).catch(() => undefined);
-      if (replaced?.type === DIRECTORY && moving.type !== DIRECTORY) throw errno("EISDIR", target);
-      if (replaced && replaced.type !== DIRECTORY && moving.type === DIRECTORY) throw errno("ENOTDIR", target);
+      // What it replaces is checked in the move's own transaction (emptyOnly): a file saved there meanwhile stays.
       await guard(() => rename(db, source, target, { overwrite: true, emptyOnly: true }));
       forget(target);
       // Files open under the old path go on, under the new one.
