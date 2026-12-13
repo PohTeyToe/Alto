@@ -659,11 +659,29 @@ function backendPath(input: string | Request): string {
   return path;
 }
 
-async function bodyBytes(body: BodyInit | null | undefined): Promise<ArrayBuffer | undefined> {
-  if (body === null || body === undefined) return undefined;
-  const buf = await new Response(body).arrayBuffer();
-  if (buf.byteLength > MAX_BODY) throw new CloudError("too-big", "Request bodies are capped at 1 MB.", 413);
-  return buf;
+/**
+ * A body's bytes, with the type its encoding gives it (a FormData's multipart boundary, a URLSearchParams' form type,
+ * a Blob's own type): the same encoding, so the type matches the bytes. Ends early when the signal aborts.
+ */
+async function bodyBytes(
+  body: BodyInit | null | undefined,
+  signal: AbortSignal | null | undefined,
+): Promise<{ bytes?: ArrayBuffer; type?: string | null }> {
+  if (body === null || body === undefined) return {};
+  const encoded = new Response(body);
+  const read = encoded.arrayBuffer();
+  const bytes = signal
+    ? await Promise.race([
+        read,
+        new Promise<never>((_, reject) => {
+          const stop = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+          if (signal.aborted) stop();
+          else signal.addEventListener("abort", stop, { once: true });
+        }),
+      ])
+    : await read;
+  if (bytes.byteLength > MAX_BODY) throw new CloudError("too-big", "Request bodies are capped at 1 MB.", 413);
+  return { bytes, type: encoded.headers.get("content-type") };
 }
 
 /**
@@ -682,10 +700,17 @@ export const backend = {
     const req = typeof input === "string" ? undefined : input;
     const method = (init.method ?? req?.method ?? "GET").toUpperCase();
     const headers = new Headers(init.headers ?? req?.headers);
-    const body = await bodyBytes(init.body !== undefined ? init.body : req && !["GET", "HEAD"].includes(method) ? await req.arrayBuffer() : undefined);
     const signal = init.signal ?? req?.signal;
     signal?.throwIfAborted();
+    const encoded = await bodyBytes(
+      init.body !== undefined ? init.body : req && !["GET", "HEAD"].includes(method) ? req.body : undefined,
+      signal,
+    );
+    const body = encoded.bytes;
+    if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
     const pt = await bridge();
+    // Cancelled while the body was read or the bridge opened: nothing is sent. From here to the post, no await.
+    signal?.throwIfAborted();
     const id = ++nextId;
     return new Promise<Response>((resolve, reject) => {
       pending.set(id, { head: resolve, fail: reject });
