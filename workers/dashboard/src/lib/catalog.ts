@@ -127,7 +127,8 @@ async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
  * The App Store's Open: the app, served by the store's host (src/lib/hosted.ts), so nothing is downloaded. It is the
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
  * as it changes. A members-only app's feed lists its builds at their public address by hash (workers/dashboard/store-uploads.ts
- * uploadsFeed), so it opens the same way. Downloaded and installed whole only where the build has no signed file list.
+ * uploadsFeed), so it opens the same way. Downloaded and installed whole only when the build is on a host that
+ * doesn't serve apps (servedFrom).
  */
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.

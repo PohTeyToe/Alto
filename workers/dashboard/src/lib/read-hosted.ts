@@ -44,7 +44,7 @@ type ReadOptions = {
 
 /**
  * Streams the start of the signed bundle at `url`. Throws a BundleRangeError with code "unsigned" for a
- * bundle that isn't signed, and "no-list" for one signed without the file list (both can only be read whole).
+ * bundle that isn't signed, and "no-list" for one signed without the file list (neither installs).
  * When `cached` matches the signed head's DID and build hash, skips prefetching small files (the sandbox already holds them).
  */
 export async function readBundleAt(url: string, options: ReadOptions = {}): Promise<BundleAt> {

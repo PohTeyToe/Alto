@@ -5,8 +5,8 @@
 // checked, so the app opens offline once it has run.
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
-// the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
-// range: it installs as before (installHosted answers null).
+// the same URL and checked like an install (appBytes). A bundle signed without a file list is refused: it is signed
+// again (appos resign).
 import { appWithBundleId, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash } from "./swbn/verify";
 import { sha512Hex } from "./swbn/digest";
@@ -258,7 +258,7 @@ export async function installHosted(
   source: AppSource = { kind: "url", value: url },
   did?: string,
   { followsUrl = false, expectedHash }: { followsUrl?: boolean; expectedHash?: string } = {},
-): Promise<AppSummary | null> {
+): Promise<AppSummary> {
   const read = await readHosted(url, did);
   if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
   if (expectedHash && expectedHash !== read.hash) throw new Error("The bundle does not match the published hash.");

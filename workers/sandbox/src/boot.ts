@@ -396,7 +396,7 @@ async function verifyWholeSigned(
   const bundle = new RangeBundle(source, head);
   const manifest = bootManifestInfo(await rangeManifest(bundle));
   const verified = await verifyRangeHead(head, manifest, { ...options, fetcher: browserDidFetch });
-  return { head, bundle, verified, swbn: undefined };
+  return { head, bundle, verified };
 }
 /**
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
@@ -528,7 +528,6 @@ async function loadRange(
         primaryPath,
         identity: verified.identity,
       },
-      undefined,
       ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
       bindingDelta(origin, known),
     );
@@ -742,7 +741,7 @@ async function handle(origin: string, message: unknown) {
       // The release it must be newer than: the parent's (whether it is an update is the parent's to ask; whether it may
       // run here is checkRan's).
       const current: Release | undefined = data.current === undefined ? undefined : asRelease(data.current);
-      const [{ head, bundle, verified, swbn }, originMeta] = await Promise.all([
+      const [{ head, bundle, verified }, originMeta] = await Promise.all([
         verifyWholeSigned(bytes, { previous, newerThan: current }),
         readOriginMeta(db),
       ]);
@@ -761,7 +760,6 @@ async function handle(origin: string, message: unknown) {
             primaryPath: head.list.primary,
             identity: verified.identity,
           },
-          swbn,
           ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
         );
       }
@@ -864,7 +862,6 @@ async function handle(origin: string, message: unknown) {
         primaryPath: res.head.list.primary,
         identity: res.verified.identity,
       },
-      res.swbn,
       ranAfter(ran, release, res.verified.bundleHash, res.verified.manifest.minimumBuild),
       bindingDelta(origin, known),
     );

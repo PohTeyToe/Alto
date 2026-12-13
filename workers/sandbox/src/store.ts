@@ -63,21 +63,18 @@ function putBinding(metaStore: IDBObjectStore, binding?: OriginBinding) {
 }
 
 /**
- * Makes this origin a range-loaded bundle: whatever it held goes. `swbn`: the
- * whole bundle, kept (under meta.bundleHash) for one signed without a file list, whose list comes from it (wholeHead).
- * `ran`: the builds the copy ran, this one included (release.ts ranAfter), kept in the same write.
+ * Makes this origin a range-loaded bundle: whatever it held goes, a whole bundle kept for one signed without a file
+ * list included (installed before those were refused; the read of one still stored stays). `ran`: the builds the copy ran, this one included (release.ts ranAfter), kept in the same write.
  */
 export async function writeRange(
   db: IDBDatabase,
   meta: RangeMeta,
-  swbn?: Uint8Array,
   ran?: RanBuilds,
   binding?: OriginBinding,
 ): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(BUNDLES).clear();
-  if (swbn) tx.objectStore(BUNDLES).put(swbn, meta.bundleHash);
   const metaStore = tx.objectStore(META);
   metaStore.delete(URL_BUNDLE_KEY);
   metaStore.delete(REMOTE_KEY);
