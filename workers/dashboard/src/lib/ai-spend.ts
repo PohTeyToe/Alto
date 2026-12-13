@@ -23,8 +23,8 @@ const price = (input: number, output: number, cacheRead = input / 10): ModelPric
 /**
  * Anthropic's list prices (platform.claude.com/docs/en/about-claude/pricing, read December 13, 2026). A
  * model id matches the longest key it starts with, so dated or suffixed ids
- * price as their family. Haiku 5.5 prompts over 100K tokens cost 5x; calls
- * here are capped well below that in practice, so it is not modeled.
+ * price as their family. A model in LONG_PROMPT_PRICES costs more once a prompt (all its input tokens, cache reads
+ * and writes too) passes the threshold.
  */
 export const AI_PRICES: Record<string, ModelPrice> = {
   "claude-fable-5-2": price(8, 40, 0.2),
@@ -57,10 +57,17 @@ const UNKNOWN_MODEL_PRICE: ModelPrice = (() => {
   return { input: max("input"), output: max("output"), cacheRead: max("cacheRead"), cacheWrite: max("cacheWrite") };
 })();
 
-function priceOf(model: string): ModelPrice {
+/** Haiku 5.5: a request whose prompt is over 100,000 tokens is priced at $0.50 / $2.50, every field 5x. */
+const LONG_PROMPT_PRICES: Record<string, { above: number; price: ModelPrice }> = {
+  "claude-haiku-5-5": { above: 100_000, price: price(0.5, 2.5) },
+};
+
+function priceOf(model: string, promptTokens = 0): ModelPrice {
   let best: string | undefined;
   for (const k of Object.keys(AI_PRICES)) if (model.startsWith(k) && (!best || k.length > best.length)) best = k;
-  return best ? AI_PRICES[best] : UNKNOWN_MODEL_PRICE;
+  if (!best) return UNKNOWN_MODEL_PRICE;
+  const long = LONG_PROMPT_PRICES[best];
+  return long && promptTokens > long.above ? long.price : AI_PRICES[best];
 }
 
 /** The AI SDK's LanguageModelV4 usage (a finish part's, or a generate result's), loosely. */
@@ -74,7 +81,6 @@ const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 
 /** A call's cost in micro-dollars (millionths of a dollar), rounded up. */
 export function costMicros(model: string, usage: AiUsage | undefined): number {
   if (!usage) return 0;
-  const p = priceOf(model);
   const input = usage.inputTokens;
   const output = usage.outputTokens;
   let fresh: number, read: number, write: number;
@@ -87,6 +93,7 @@ export function costMicros(model: string, usage: AiUsage | undefined): number {
     read = write = 0;
   }
   const out = typeof output === "object" && output ? n(output.total) : n(output);
+  const p = priceOf(model, fresh + read + write);
   // $/1M tokens times tokens is micro-dollars.
   return Math.ceil(fresh * p.input + read * p.cacheRead + write * p.cacheWrite + out * p.output);
 }

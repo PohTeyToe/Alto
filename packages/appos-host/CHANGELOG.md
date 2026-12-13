@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.36
+
+- A Haiku 5.5 call whose prompt (all its input tokens, cache reads and writes too) is over 100,000 tokens is priced at
+  Anthropic's long-prompt rate: $0.50 in, $2.50 out, $0.05 cache reads, $0.625 cache writes per million tokens.
+
 ## 0.0.35
 
 - A model the price table doesn't know (or an id in another form, such as Bedrock's) is held and charged at the
