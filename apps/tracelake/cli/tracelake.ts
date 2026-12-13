@@ -242,7 +242,8 @@ async function importAll(remote: Remote, files: LocalFile[], options: { machine:
         } catch (error) {
           if (error instanceof Full) {
             report.full = error.message;
-            report.left = pendingRaw(files, held, options.since);
+            // held is from before this run: what it sent is part of that count, and no longer to send.
+            report.left = Math.max(0, pendingRaw(files, held, options.since) - report.raw);
             return report;
           }
           throw error;
@@ -314,6 +315,13 @@ function remoteOver(call: (path: string, init?: RequestInit) => Promise<Response
 
 const configFile = () => join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "tracelake", "config.json");
 
+/** The file tracelake imports into, as login keeps it (owner-only: it names where this machine's sessions go). */
+function saveConfig(config: { file: string; grant?: "file" }) {
+  const path = configFile();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+}
+
 function die(message: string, code = 1): never {
   process.stderr.write(`${message}\n`);
   process.exit(code);
@@ -369,9 +377,7 @@ async function login(raw: string) {
   }
   const remote = remoteAt(found.url);
   await signingIn(signInAt(found.url), () => remote.held(machineName())).catch((error: unknown) => die(`That file didn't answer as a Tracelake: ${error instanceof Error ? error.message : String(error)}`));
-  const config = configFile();
-  mkdirSync(dirname(config), { recursive: true });
-  writeFileSync(config, `${JSON.stringify({ file: found.url }, null, 2)}\n`, { mode: 0o600 });
+  saveConfig({ file: found.url });
   const user = await (await auth(found.url)).whoami();
   say(`Signed in${user ? ` as ${userName(user)}` : ""}: tracelake imports into ${found.url}.`);
 }
@@ -393,9 +399,7 @@ async function loginToFile(address: string, say: (line: string) => void) {
     }
   }
   await remote.held(machineName()).catch((error: unknown) => die(`That file didn't answer as a Tracelake: ${error instanceof Error ? error.message : String(error)}`));
-  const config = configFile();
-  mkdirSync(dirname(config), { recursive: true });
-  writeFileSync(config, `${JSON.stringify({ file: resource, grant: "file" }, null, 2)}\n`, { mode: 0o600 });
+  saveConfig({ file: resource, grant: "file" });
   say(`Signed in to this file only: tracelake imports into ${address}. Run: tracelake import`);
 }
 
