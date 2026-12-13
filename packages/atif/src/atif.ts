@@ -51,11 +51,14 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
   if (sorted.length) fm.total_duration_ms = sorted[sorted.length - 1]![0] - sorted[0]![0];
   tr.final_metrics = { ...fm, ...reported };
   if (!tr.status) {
-    const last = t.steps[t.steps.length - 1];
+    // From the last user or agent step: a system step after the reply (a note, a local command) leaves it as it was.
+    const last = [...t.steps].reverse().find((s) => s.source === "agent" || s.source === "user");
     const reason = last?.source === "agent" ? last.stop_reason : undefined;
     tr.status = reason === "completed" || reason === "cancelled" || reason === "context_limit" ? reason : reason && ["max_tokens", "errored", "timed_out", "refused"].includes(reason) ? "failed" : "running";
-    // Still mid-turn with nothing new for INTERRUPTED_MS: the agent was stopped (killed, cut off), not working.
-    if (tr.status === "running" && sorted.length && Date.now() - sorted[sorted.length - 1]![0] > INTERRUPTED_MS) tr.status = "interrupted";
+    // A turn left open (a user turn with no reply, a tool call with no result or no reply after it) with nothing new
+    // for INTERRUPTED_MS: the agent was stopped (killed, cut off), not working.
+    const open = last?.source === "user" || (last?.source === "agent" && reason === "tools");
+    if (tr.status === "running" && open && sorted.length && Date.now() - sorted[sorted.length - 1]![0] > INTERRUPTED_MS) tr.status = "interrupted";
   }
   return t;
 }
