@@ -53,7 +53,7 @@ const APPS = new Set(["board"]);
 
 export const HELP = `appos: the appOS CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to appOS apps, the Board first.
 
-  appos attach <url|address> [--as <name>] [--on-demand]
+  appos attach <url|address> [--as <name>]
                                   Attach a file (its URL or its address in appOS) here, signing you in when needed.
                                   A board goes to the Board's commands; a file of an app with an MCP server runs as
                                   its app's name (--as: another), its tools as appos <name> <tool> --<arg> <value>.
@@ -196,7 +196,7 @@ const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive
  * command. A board, or a URL this can't tell is anything else: undefined, and the Board module attaches it as before.
  */
 async function attachFile(argv: string[], io: Out): Promise<number | undefined> {
-  const parsed = parseArgs(argv, ["on-demand"]);
+  const parsed = parseArgs(argv);
   const url = parsed._[0];
   if (!url || !/^https?:\/\//.test(url)) return undefined;
   const named = flag(parsed, "as");
@@ -220,8 +220,11 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   if (!found || isBoard(found.app)) return undefined;
   const surface = await signedIn(found.url, () => surfaceOf(found.url));
   if (!surface) throw new Usage(`That file's app serves no agent surface (GET <file>/agent): nothing for an agent to attach to.`);
-  if (surface.surface === "cli" && surface.command === "board") return undefined;
-  const command = named ?? (surface.surface === "cli" ? surface.command : undefined) ?? commandOf(found.app);
+  if (surface.surface === "cli") {
+    if (surface.command === "board") return undefined;
+    throw new Usage(`That file's app serves commands of its own, which this CLI doesn't run yet (only the Board's).`);
+  }
+  const command = named ?? commandOf(found.app);
   if (!command) throw new Usage(`That file's app has no name to run it by here: attach it with --as <name>.`);
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(command)) throw new Usage(`${JSON.stringify(command).slice(0, 40)} isn't a name: lowercase letters, digits and dashes, starting with a letter.`);
   const all = files();
@@ -232,12 +235,11 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
     app: found.app,
     command,
     surface: surface.surface,
-    endpoint: surface.surface === "mcp" ? surface.mcp : surface.cli,
-    follow: has(parsed, "on-demand") ? "on-demand" : "always",
+    endpoint: surface.mcp,
     attachedAt: all[command]?.attachedAt ?? Date.now(),
   };
   saveFiles({ ...all, [command]: entry });
-  io.out(`Attached it as ${command}${entry.follow === "on-demand" ? " (on demand)" : ""}. Its tools: appos ${command} --help`);
+  io.out(`Attached it as ${command}. Its tools: appos ${command} --help`);
   return 0;
 }
 
@@ -245,6 +247,6 @@ function listFiles(argv: string[], io: Out): number {
   const all = Object.values(files());
   if (argv.includes("--json")) io.out(JSON.stringify({ files: all }));
   else if (!all.length) io.out("No files attached here but boards (appos board boards lists those).");
-  else for (const f of all) io.out(`${f.command}  ${f.surface}  ${f.follow}  ${f.url}`);
+  else for (const f of all) io.out(`${f.command}  ${f.surface}  ${f.url}`);
   return 0;
 }

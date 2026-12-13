@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 export type Surface =
   | { surface: "mcp"; mcp: string }
-  | { surface: "cli"; cli: string; command?: string; hooks: string[]; contract?: number };
+  | { surface: "cli"; cli: string; command?: string };
 
 /** A file attached here that isn't a board: its CLI URL, its app, the command it runs as and how. */
 export type FileEntry = {
@@ -24,8 +24,6 @@ export type FileEntry = {
   surface: Surface["surface"];
   /** Where its MCP server or its commands are. */
   endpoint: string;
-  /** Every session follows it, or only after `appos connect <command>`. */
-  follow: "always" | "on-demand";
   attachedAt: number;
 };
 
@@ -100,14 +98,13 @@ export async function surfaceOf(file: string, retried = false): Promise<Surface 
   }
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`${new URL(file).origin} didn't say how to reach this file (${response.status}).`);
-  const body = (await response.json().catch(() => null)) as { surface?: unknown; mcp?: unknown; cli?: unknown; command?: unknown; hooks?: unknown; contract?: unknown } | null;
+  const body = (await response.json().catch(() => null)) as { surface?: unknown; mcp?: unknown; cli?: unknown; command?: unknown } | null;
   if (body?.surface === "mcp") return { surface: "mcp", mcp: `${file.replace(/\/+$/, "")}/mcp` };
   if (body?.surface === "cli") {
     const cli = endpointOf(body.cli, file, "cli");
     if (!cli) throw new Error(`This file names its commands somewhere other than its own origin: not taken.`);
     const command = typeof body.command === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(body.command) ? body.command : undefined;
-    const hooks = Array.isArray(body.hooks) ? body.hooks.filter((h): h is string => typeof h === "string").slice(0, 20) : [];
-    return { surface: "cli", cli, ...(command && { command }), hooks, ...(typeof body.contract === "number" && { contract: body.contract }) };
+    return { surface: "cli", cli, ...(command && { command }) };
   }
   return undefined;
 }
