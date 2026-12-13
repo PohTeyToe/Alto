@@ -1541,6 +1541,8 @@ export const appos = {
    * the app to decode into its own format. The file is local and the link
    * reopens it, so fill the file only when it is new. It came from a link:
    * treat it as untrusted input.
+   * @deprecated Nothing makes file links any more (a live file's link, appos.shareFile, replaced them). It goes in the
+   * release after 0.0.24, with the shell's #d= and bare /a/<did> branches (ShareOpen, FILE_LINK_DATA, dataStartPath).
    */
   launchData() {
     const d = launchedData;

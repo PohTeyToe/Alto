@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `appos.launchData()` is deprecated: nothing makes file links (`#d=`) any more. It goes in the next release, with the
+  shell's opening of those links and of a bare `/a/<did>`.
 - The SDK's sheets name the app as appOS does, from its manifest (`short_name`, `name`), else its page's `<title>`.
   `appos.setName()` is deprecated: drop the call (it still names the sheets while it stays).
 - `appos.share(id)` opens appOS's Share sheet for the file (as `appos.openShare(id)`) and resolves once it shows. It no
