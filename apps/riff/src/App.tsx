@@ -35,7 +35,8 @@ function mainSubjectTitle(subjects: readonly { title: string; spans: { start: nu
 export default function App() {
   const recording = useRecording();
   if (!recording) return null;
-  return <SessionView recording={recording} />;
+  // A read-only tab that takes over gets a new Recording, and a fresh view of it.
+  return <SessionView key={String(recording.readOnly)} recording={recording} />;
 }
 
 const exportDate = new Intl.DateTimeFormat([], { month: "short", day: "numeric" });
@@ -43,6 +44,7 @@ const exportDate = new Intl.DateTimeFormat([], { month: "short", day: "numeric" 
 function SessionView({ recording }: { recording: Recording }) {
   const state = useRecordingState(recording);
   const session = recording.session;
+  const readOnly = recording.readOnly;
   const { runs, transcript, partial, processed, updaterModel, subjectsText, failing } = state;
   const file = useMemo(() => parse(subjectsText), [subjectsText]);
   // The stretch being talked about now ends at the latest thing heard.
@@ -125,16 +127,21 @@ function SessionView({ recording }: { recording: Recording }) {
             <span ref={setSelectionSlot} className="contents" />
           </>
         }
-        trailing={<RecordButton status={status} level={level} clock={clock} onStart={record} onStop={stop} />}
+        trailing={readOnly ? undefined : <RecordButton status={status} level={level} clock={clock} onStart={record} onStop={stop} />}
         notices={
           <>
+            {readOnly && (
+              <p role="status" className="flex basis-full justify-end text-xs text-muted-foreground">
+                This recording is open in another tab. This tab follows it, and takes over when that one closes.
+              </p>
+            )}
             {/* Under the record button, so it is never hidden behind the controls floating over the timeline. */}
             {notice && !error && (
               <p role="status" className="flex basis-full justify-end text-xs text-muted-foreground">
                 {notice}
               </p>
             )}
-            {failing && !error && (
+            {failing && !error && !readOnly && (
               <div className="pointer-events-auto flex basis-full justify-end">
                 <UpdaterAlert failing={failing} onRetry={() => session.retry()} />
               </div>
@@ -149,7 +156,7 @@ function SessionView({ recording }: { recording: Recording }) {
         footer={
           <CommandBar
             runs={runs}
-            disabled={subjects.length === 0}
+            disabled={readOnly || subjects.length === 0}
             onCommand={(instruction) => {
               if (!session.reorganize("a command from the person running the session.", instruction)) {
                 throw new Error("The agent is already reworking the map; try again when it finishes.");
@@ -163,7 +170,7 @@ function SessionView({ recording }: { recording: Recording }) {
           processed,
           runs,
           speakerName: DEFAULT_SPEAKER_NAME,
-          actions: <ModelPicker onPick={(model) => session.setUpdaterModel(model)} value={updaterModel} />,
+          actions: readOnly ? undefined : <ModelPicker onPick={(model) => session.setUpdaterModel(model)} value={updaterModel} />,
         }}
       >
         {({ jumpTo, openSubject }) => (

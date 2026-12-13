@@ -3,6 +3,9 @@
 // live file's id. The Session (session.ts) runs here in the page: it mutates the state in place, so the state sits
 // behind a proxy that marks it dirty; the page re-renders from snapshots,
 // and the record is saved a moment after each change.
+//
+// One tab runs a recording: it holds the recording's Web Lock, runs the updater and saves. Another tab of the same
+// recording shows it read-only, follows the running tab's saves, and takes over once that tab closes.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { appos } from "@assistant-ui/appos";
 import type { SessionState } from "@shared/protocol";
@@ -14,6 +17,9 @@ const SAVE_MS = 500;
 const RENDER_MS = 50;
 
 type RecordingRecord = { id: string; createdAt: number; state: SessionState };
+
+/** The running tab says "saved" here after each save, so a read-only tab of the same recording can follow it. */
+const saves = new BroadcastChannel("riff-saves");
 
 let dbPromise: Promise<IDBDatabase> | undefined;
 function db() {
@@ -79,22 +85,34 @@ export class Recording {
   private alarm: ReturnType<typeof setTimeout> | undefined;
   private readonly state: SessionState;
 
+  /**
+   * `readOnly`: another tab runs this recording. This one never runs the updater or saves, and shows what the running
+   * tab saves (follow).
+   */
   constructor(
     readonly id: string,
     readonly createdAt: number,
     restored: SessionState | undefined,
+    readonly readOnly = false,
   ) {
     const raw = restoreSessionState(restored);
     this.snapshot = plain(raw);
     this.state = watch(raw, () => this.changed());
     this.session = new Session(this.state, {
       setAlarm: (at) => {
+        if (this.readOnly) return;
         clearTimeout(this.alarm);
         this.alarm = setTimeout(() => void this.session.tick(), Math.max(0, at - Date.now()));
       },
     });
     // Segments may have arrived just before the page closed.
     this.session.schedule();
+  }
+
+  /** A read-only tab: shows the state the running tab saved. */
+  follow(state: SessionState) {
+    this.snapshot = restoreSessionState(state);
+    this.listeners.forEach((fn) => fn());
   }
 
   private changed() {
@@ -107,9 +125,11 @@ export class Recording {
     this.saveTimer = setTimeout(() => void this.save(), SAVE_MS);
   }
 
-  save() {
+  async save() {
     clearTimeout(this.saveTimer);
-    return tx("readwrite", (s) => s.put({ id: this.id, createdAt: this.createdAt, state: plain(this.state) } satisfies RecordingRecord));
+    if (this.readOnly) return;
+    await tx("readwrite", (s) => s.put({ id: this.id, createdAt: this.createdAt, state: plain(this.state) } satisfies RecordingRecord));
+    saves.postMessage(this.id);
   }
 
   subscribe = (fn: () => void) => {
@@ -125,9 +145,13 @@ export class Recording {
   }
 }
 
-async function openRecording(id: string): Promise<Recording> {
-  const rec = (await tx("readonly", (s) => s.get(id))) as RecordingRecord | undefined;
-  return new Recording(id, rec?.createdAt ?? Date.now(), rec?.state);
+async function readRecord(id: string) {
+  return (await tx("readonly", (s) => s.get(id))) as RecordingRecord | undefined;
+}
+
+async function openRecording(id: string, readOnly: boolean): Promise<Recording> {
+  const rec = await readRecord(id);
+  return new Recording(id, rec?.createdAt ?? Date.now(), rec?.state, readOnly);
 }
 
 /** This frame's file: its live file id in appOS, or "dev" when Riff runs on its own (pnpm dev). */
@@ -139,25 +163,52 @@ async function currentFileId(): Promise<string> {
   }
 }
 
-/** The recording this frame runs, once loaded. */
+/**
+ * The recording this frame shows, once loaded. The tab holding the recording's Web Lock runs it; any other tab gets
+ * it read-only, follows the running tab's saves, and runs it itself once the lock comes free (that tab closed).
+ */
 export function useRecording(): Recording | undefined {
   const [rec, setRec] = useState<Recording>();
   useEffect(() => {
     let live = true;
     let opened: Recording | undefined;
-    void currentFileId()
-      .then(openRecording)
-      .then((r) => {
-        opened = r;
-        if (live) setRec(r);
-        else r.dispose();
-      });
+    let release = () => {};
+    const show = (r: Recording) => {
+      opened?.dispose();
+      opened = r;
+      if (live) setRec(r);
+      else r.dispose();
+    };
+    const follow = async ({ data }: MessageEvent) => {
+      if (!opened?.readOnly || data !== opened.id) return;
+      const saved = await readRecord(opened.id);
+      if (saved && opened.readOnly) opened.follow(saved.state);
+    };
+    saves.addEventListener("message", follow);
+    // Holds the lock until this frame lets the recording go (or is already gone when the lock comes).
+    const run = async (id: string) => {
+      const held = new Promise<void>((resolve) => (release = resolve));
+      if (!live) return;
+      show(await openRecording(id, false));
+      return held;
+    };
+    void currentFileId().then(async (id) => {
+      // Without Web Locks (an old browser), every tab runs the recording, as before.
+      if (!navigator.locks) return void run(id);
+      const name = `riff:${id}`;
+      const first = await navigator.locks.request(name, { ifAvailable: true }, (lock) => (lock ? run(id).then(() => true) : false));
+      if (first || !live) return;
+      show(await openRecording(id, true));
+      await navigator.locks.request(name, () => (live ? run(id) : undefined));
+    });
     const flush = () => void opened?.save();
     window.addEventListener("pagehide", flush);
     return () => {
       live = false;
+      saves.removeEventListener("message", follow);
       window.removeEventListener("pagehide", flush);
       opened?.dispose();
+      release();
     };
   }, []);
   return rec;
