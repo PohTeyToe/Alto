@@ -14,7 +14,7 @@ import { validRef } from "../src/refs";
 import { objectsToSend, packOf, TooManyObjects } from "./fetch";
 import { PackIntake } from "./intake";
 import { ReadTooMuch, type PackObjects } from "./objects";
-import type { Reach } from "./reach";
+import { targetOf, type Reach } from "./reach";
 import type { SqlFs } from "./sqlfs";
 
 const enc = new TextEncoder();
@@ -344,8 +344,7 @@ async function lsRefs(s: Server, args: string[]): Promise<Uint8Array[]> {
 async function peeled(s: Server, oid: string): Promise<string> {
   let at = oid;
   for (let i = 0; i < 8 && (await s.repo.typeOf(at)) === "tag"; i++) {
-    const text = dec.decode((await s.repo.readObject(at)).bytes);
-    at = /^object ([0-9a-f]{40})/m.exec(text)?.[1] ?? at;
+    at = targetOf((await s.repo.readObject(at)).bytes) ?? at;
   }
   return at;
 }

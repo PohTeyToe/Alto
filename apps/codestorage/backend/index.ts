@@ -43,7 +43,7 @@ const PACK_AT = 10_000;
 const PACK_BATCH = 2_000;
 const PACK_BATCH_BYTES = 16 * 1024 * 1024;
 import { PackIntake, UNFINISHED_MS } from "./intake";
-import { parseBundleHead } from "../src/bundle";
+import { bundleHead, parseBundleHead } from "../src/bundle";
 
 type Role = "owner" | "editor" | "viewer";
 interface Caller {
@@ -463,7 +463,7 @@ export class Repo extends DurableObject<Env> {
         if (!refs.length) return new Response(null, { status: 204 });
         const plan = await objectsToSend(repo, this.#objects, refs.map(([oid]) => oid), []);
         const pack = packOf(repo, this.#objects, plan, false).stream.getReader();
-        const head = new TextEncoder().encode(`# v2 git bundle\n${refs.map(([oid, ref]) => `${oid} ${ref}\n`).join("")}\n`);
+        const head = bundleHead(refs);
         const body = new ReadableStream<Uint8Array>(
           {
             start: (controller) => controller.enqueue(head),

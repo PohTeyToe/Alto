@@ -457,7 +457,7 @@ async function downloadBundle() {
   try {
     const bytes = await repo.exportBundle();
     if (!bytes) return say("Commit something first.");
-    const file = `${meta.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "repository"}.bundle`;
+    const file = `${slugOf(meta.name)}.bundle`;
     download(file, bytes);
     say(`Saved ${file}. Clone it with: git clone ${file}`, 6000);
   } catch (e) {
@@ -533,6 +533,9 @@ const STATUS_TEXT: Record<Status, string> = {
   modified: "text-amber-600 dark:text-amber-400",
   deleted: "text-red-600 dark:text-red-400",
 };
+const StatusWord = ({ status }: { status: Status }) => (
+  <span className={cn("font-medium", STATUS_TEXT[status])}>{status === "added" ? "Added" : status === "modified" ? "Modified" : "Deleted"}</span>
+);
 const STATUS_BADGE: Record<Status, string> = {
   added: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   modified: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
@@ -893,7 +896,7 @@ function Files({ dir, rows }: { dir: string; rows: Row[] }) {
           () => openPath(r.path, !r.folder),
           r.status ? (
             <>
-              <span className={cn("font-medium", STATUS_TEXT[r.status])}>{r.status === "added" ? "Added" : r.status === "modified" ? "Modified" : "Deleted"}</span>, not committed
+              <StatusWord status={r.status} />, not committed
             </>
           ) : info ? (
             <button type="button" title={info.subject} className={cn(LINK, "hover:text-foreground")} onClick={() => openCommit(info.oid)}>
@@ -902,7 +905,7 @@ function Files({ dir, rows }: { dir: string; rows: Row[] }) {
           ) : (
             ""
           ),
-          info ? <When ms={info.time} /> : r.status ? <span className={cn("font-medium", STATUS_TEXT[r.status])}>{r.status === "added" ? "Added" : r.status === "modified" ? "Modified" : "Deleted"}</span> : "",
+          info ? <When ms={info.time} /> : r.status ? <StatusWord status={r.status} /> : "",
           r.status,
         );
       })}
@@ -1853,7 +1856,7 @@ async function insightsView(): Promise<ReactNode> {
       <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
         {tile("Commits", `${act.commits.toLocaleString("en")}${act.more ? "+" : ""}`, `on ${branch}`)}
         {tile("Contributors", act.contributors.length.toLocaleString("en"), "by email")}
-        {tile("First commit", Number.isFinite(first) ? new Date(first).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "–", Number.isFinite(first) ? ago(first) : "")}
+        {tile("First commit", Number.isFinite(first) ? dayOf(first) : "–", Number.isFinite(first) ? ago(first) : "")}
         {tile("Latest commit", last ? ago(last) : "–", last ? fullDate(last) : "")}
       </div>
       <Box head={<strong className="font-medium">Commits over time</strong>}>

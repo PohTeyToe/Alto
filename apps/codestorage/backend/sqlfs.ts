@@ -17,6 +17,7 @@
 // object and lists the packs), and asking SQLite each time made every call
 // cost as much as the repository has files.
 
+import { clean, fail, stats, utf8 } from "../src/fs";
 import { checkNewRef, GITDIR, StoreFull } from "../src/refs";
 
 /** The slice of a Durable Object's SQLite this needs. */
@@ -36,27 +37,6 @@ const PACK_ROOM = 1_000;
 
 /** How a file is cut into rows: part `idx` holds its bytes from idx × PART. */
 export const PART = 1024 * 1024;
-const fail = (code: string, path: string) => Object.assign(new Error(`${code}: ${path}`), { code });
-const clean = (p: string) => `/${p}`.replace(/\/+/g, "/").replace(/\/$/, "") || "/";
-const utf8 = (opts: unknown) => opts === "utf8" || (opts as { encoding?: string } | undefined)?.encoding === "utf8";
-
-function stats(type: "file" | "dir", size: number) {
-  return {
-    type,
-    mode: type === "file" ? 0o100644 : 0o40000,
-    size,
-    ino: 0,
-    mtimeMs: 0,
-    ctimeMs: 0,
-    uid: 1,
-    gid: 1,
-    dev: 1,
-    isFile: () => type === "file",
-    isDirectory: () => type === "dir",
-    isSymbolicLink: () => false,
-  };
-}
-
 /** Every file's size by path, and each folder's children with how many files are under each. */
 class Index {
   files = new Map<string, number>();

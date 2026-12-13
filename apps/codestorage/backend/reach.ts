@@ -71,7 +71,7 @@ function parentsOf(bytes: Uint8Array): string[] {
 }
 
 /** What an annotated tag points at. */
-const targetOf = (bytes: Uint8Array) => {
+export const targetOf = (bytes: Uint8Array) => {
   const id = ascii.decode(bytes.subarray(7, 47));
   return bytes[0] === 0x6f /* object */ && OID.test(id) ? id : undefined;
 };

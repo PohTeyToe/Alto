@@ -48,8 +48,11 @@ export function parseBundle(bytes: Uint8Array): Bundle {
   return { refs, pack };
 }
 
+/** A v2 bundle's header: the signature, one line per ref, then the blank line before the pack. */
+export const bundleHead = (refs: [string, string][]) => new TextEncoder().encode(`# v2 git bundle\n${refs.map(([oid, ref]) => `${oid} ${ref}\n`).join("")}\n`);
+
 export function buildBundle(refs: [string, string][], pack: Uint8Array): Uint8Array {
-  const head = new TextEncoder().encode(`# v2 git bundle\n${refs.map(([oid, ref]) => `${oid} ${ref}\n`).join("")}\n`);
+  const head = bundleHead(refs);
   const out = new Uint8Array(head.length + pack.length);
   out.set(head);
   out.set(pack, head.length);

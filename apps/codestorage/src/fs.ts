@@ -8,12 +8,12 @@ import { checkNewRef } from "./refs";
 
 type Save = (puts: Map<string, Uint8Array>, dels: Set<string>) => Promise<void>;
 
-const fail = (code: string, path: string) => Object.assign(new Error(`${code}: ${path}`), { code });
-const clean = (p: string) => (`/${p}`.replace(/\/+/g, "/").replace(/\/$/, "") || "/");
+export const fail = (code: string, path: string) => Object.assign(new Error(`${code}: ${path}`), { code });
+export const clean = (p: string) => (`/${p}`.replace(/\/+/g, "/").replace(/\/$/, "") || "/");
 const parentOf = (p: string) => p.slice(0, p.lastIndexOf("/")) || "/";
-const utf8 = (opts: unknown) => opts === "utf8" || (opts as { encoding?: string } | undefined)?.encoding === "utf8";
+export const utf8 = (opts: unknown) => opts === "utf8" || (opts as { encoding?: string } | undefined)?.encoding === "utf8";
 
-function stats(type: "file" | "dir", size: number) {
+export function stats(type: "file" | "dir", size: number) {
   return {
     type,
     mode: type === "file" ? 0o100644 : 0o40000,

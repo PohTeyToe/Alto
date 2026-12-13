@@ -3,6 +3,7 @@
 // made it. Every number a mark shows is also in text or a table.
 import { cn } from "appos-ui";
 import { useRef, useState } from "react";
+import { formatSize } from "./content";
 import type { Activity, Contributor, LanguageBytes } from "./git";
 import { languageColor } from "./languages";
 import { Avatar, plural, When } from "./ui";
@@ -24,8 +25,6 @@ function shares(langs: LanguageBytes[], top: number) {
 }
 
 const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
-const sizeText = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
-
 /** One thin bar split by language, and its legend. */
 export function LanguageBar({ langs, top = 6, bytes = false }: { langs: LanguageBytes[]; top?: number; bytes?: boolean }) {
   const parts = shares(langs, top);
@@ -43,7 +42,7 @@ export function LanguageBar({ langs, top = 6, bytes = false }: { langs: Language
             <span aria-hidden className="size-2 rounded-full" style={{ background: p.color }} />
             <span className="font-medium">{p.name}</span>
             <span className="text-muted-foreground">{percent(p.share)}</span>
-            {bytes && <span className="text-muted-foreground">{sizeText(p.bytes)}</span>}
+            {bytes && <span className="text-muted-foreground">{formatSize(p.bytes)}</span>}
           </li>
         ))}
       </ul>
