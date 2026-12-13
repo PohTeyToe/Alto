@@ -15,7 +15,7 @@
 export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib/swbn/identity";
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
 export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
-export { RESERVED_METHODS, RUNTIME_VERSION, backendModules } from "../../workers/cloud/runtime";
+export { RESERVED_METHODS, backendModules } from "../../workers/cloud/runtime";
 export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
 export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/lib/live-workers/hosts";
 export {
@@ -73,7 +73,7 @@ export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobEx
 export { fileBlobObjects } from "./file-blobs";
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 17;
+export const KIT_VERSION = 18;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host

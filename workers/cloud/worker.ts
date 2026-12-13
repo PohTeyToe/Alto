@@ -169,7 +169,10 @@ export interface Env {
   AUI_AUDIENCE: string;
   /** The shell origins (space-separated) whose page may use app backends. */
   APPOS_SHELL_ORIGINS: string;
-  /** Secret: 32 random bytes (base64) that encrypt users' AI keys (workers/cloud/ai-account.ts). */
+  /**
+   * Secret: 32 random bytes (base64) that seal users' AI keys and their connections' credentials
+   * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable.
+   */
   APPOS_AI_KEYS_SECRET?: string;
   /** appOS's GitHub App (cloud/github-account.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
@@ -2719,9 +2722,10 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's), for
-   * the Files app and the owner's warning. The quota itself is the facet's
-   * (runtime.ts sealCtx): over it, only writes that grow the file are refused, so a full file can still be opened
-   * and cleaned up (assistant-ui/appOS#69).
+   * the Files app and the owner's warning. The size is the app's word: __apposSize runs in its facet, where its code
+   * can replace the method. The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
+   * only writes that grow the file are refused, so a full file can still be opened and cleaned up
+   * (assistant-ui/appOS#69).
    */
   async #measure() {
     if (this.#writes++ % 25 === 0 && this.#running()) {
@@ -3541,11 +3545,8 @@ export class AppRunner extends DurableObject<Env> {
     }
     headers.set("x-appos-signed", "1");
     const res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" })));
-    const out = new Response(res.body, res);
-    out.headers.delete("set-cookie");
-    for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
     // An event stream ends when the URL does, as an agent's ends with its token, or when the file is closed to the web.
-    return this.#track(["web"], out, exp * 1000);
+    return this.#webAnswer(res, grant.at, exp * 1000);
   }
 
   /**
@@ -3661,7 +3662,8 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta || meta.deleted !== undefined || !limit || meta.app !== call.app || meta.className !== call.target.className || !running.backend?.classes.includes(meta.className)) {
       return signedOut();
     }
-    if (!(await this.#openWebGrant())) return signedOut();
+    const grant = await this.#openWebGrant();
+    if (!grant) return signedOut();
     if (this.#over("open-web-rate", 60_000, LIMITS.openWebPerMinute)) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
     const tooBig = () => fail("too-big", `Requests to this file are capped at ${limit} bytes.`, 413);
     const write = request.method !== "GET" && request.method !== "HEAD";
@@ -3697,11 +3699,24 @@ export class AppRunner extends DurableObject<Env> {
       return tooBig();
     }
     if (write) this.#noteChange();
+    // An event stream ends when the file is closed to the web (#openWebCall).
+    return this.#webAnswer(res, grant.at);
+  }
+
+  /**
+   * The app's answer to an open-web or signed-URL request, without its cookies or x-appos-* headers, tracked so closing
+   * the file to the web ends it. A close (or a close and reopen) while the app was answering cut the streams there
+   * were then, not this one, so the grant is read again here: if it is gone or another, the answer is dropped.
+   */
+  #webAnswer(res: Response, at: number, until?: number): Response {
+    if (this.#kv.get<{ at: number }>("open-web")?.at !== at) {
+      res.body?.cancel().catch(() => {});
+      return signedOut();
+    }
     const out = new Response(res.body, res);
     out.headers.delete("set-cookie");
     for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
-    // An event stream ends when the file is closed to the web (#openWebCall).
-    return this.#track(["web"], out);
+    return this.#track(["web"], out, until);
   }
 
   // --- Agents: OAuth grants on this file (workers/cloud/agents.ts)

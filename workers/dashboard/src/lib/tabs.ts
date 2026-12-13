@@ -204,15 +204,6 @@ export function appsInUse(): boolean {
   return awake.size > 0 || openingPinned.size > 0;
 }
 
-/** Explicitly hibernates a background tab (no-op if currently visible or held by active work). */
-export function hibernateTab(id: string): boolean {
-  if (!awake.has(id) || isProtected(id)) return false;
-  awake.delete(id);
-  scheduleIdleTrim();
-  emitAwake();
-  return true;
-}
-
 /**
  * Keeps `id` awake while background work is in flight (AI streaming, voice capture, file/permission dialogs).
  * Releasing stamps `used` so the tab gets a normal idle window afterward.

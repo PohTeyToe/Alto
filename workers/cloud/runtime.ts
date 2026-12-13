@@ -1,6 +1,6 @@
 // The modules the Worker Loader gets for an app backend: the app's own
-// verified module (app.js) and a small platform module (appos.js) that
-// wraps each declared class. The wrapper gives the class `env.appos`, runs
+// verified module (app.js), a small platform module (appos.js) that
+// wraps each declared class, and the built-ins it imports (appos-prims.js). The wrapper gives the class `env.appos`, runs
 // requests with the caller the supervisor verified, and adds the
 // __appos* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
@@ -712,8 +712,6 @@ function wrap(Base, name) {
       return this.#ctx.storage.sql.exec("SELECT total_changes() AS n").one().n;
     }
   };
-  // The platform's methods stay its own: app code can't put others on this prototype.
-  freeze(Wrapped.prototype);
   return Wrapped;
 }
 
@@ -734,20 +732,12 @@ export const ERROR = Error;
 `;
 
 /**
- * The platform's runtime, as a version: a hash of everything backendModules ships but the app (appos.js and
- * appos-prims.js, and what it fills them with that is the same on every call) and the compatibility date. A host names
- * its builds by it; the cloud's loader ids hash their whole config instead (configVersion).
- */
-export const RUNTIME_VERSION = versionOf([RUNTIME, PRIMS, JSON.stringify(RESERVED_METHODS), String(AGENT_NAME), FACET_UNATTACHED, COMPATIBILITY_DATE]);
-
-/**
- * A Worker Loader config as a version, for its loader id: every field but the bindings (env, globalOutbound, tails),
+ * A Worker Loader config as a version, for its loader id: the config as given, which callers pass without its bindings,
  * so any change to the modules, the generated exports, the quota, the compatibility date or flags or the limits starts
  * new isolates, and a warm one built from an older config is never reused. Nobody has to remember a bump.
  */
 export function configVersion(config: Record<string, unknown>): string {
-  const { env: _e, globalOutbound: _g, tails: _t, ...rest } = config;
-  return versionOf([JSON.stringify(rest)]);
+  return versionOf([JSON.stringify(config)]);
 }
 
 /** FNV-1a, twice over (two offsets), as 16 hex digits: synchronous, so the version is a plain constant. */

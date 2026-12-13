@@ -38,7 +38,7 @@ export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean =>
   return roles.includes("owner") || roles.includes("editor");
 };
 
-/** The part of env.appos this package reads. A host runtime from before RUNTIME_VERSION 13 (when it was a number) has neither field. */
+/** The part of env.appos this package reads. An older host runtime may have neither field. */
 interface AppOSEnv {
   appos?: {
     origins?: readonly string[];

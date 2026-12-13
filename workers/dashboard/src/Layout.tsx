@@ -17,7 +17,6 @@ import { AppHost, activeAppId } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
 import { useLayoutMode } from "./canvas/layoutMode";
-import { isBuiltinId } from "./terminal/bridge";
 
 const Canvas = lazy(() => import("./canvas/Canvas").then((m) => ({ default: m.Canvas })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
@@ -245,7 +244,6 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
       aria-selected={active}
       data-id={id}
       data-tab-id={id}
-      data-hibernated={!active && !isBuiltinId(id) && !awake ? "" : undefined}
       onPointerMove={(e) => {
         if (e.pointerType === "mouse" && e.buttons === 0 && !active) hover(id, () => id);
       }}
