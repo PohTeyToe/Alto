@@ -1,10 +1,10 @@
 // Search in the workspace on this device: what Quick Open and the Search view find in appos-device: folders. The
 // workbench searches other schemes only through an extension's providers (extension.ts registers them); this is their
-// matching, kept free of `vscode` so the unit tests run it. The workbench applies the include and exclude globs to
+// matching. The workbench applies the include and exclude globs to
 // what comes back, and Quick Open ranks the files itself.
 
 /** A text search as the Search view sends it (vscode.TextSearchQuery2). */
-export interface TextQuery {
+interface TextQuery {
   pattern: string;
   isRegExp?: boolean;
   isCaseSensitive?: boolean;
@@ -18,7 +18,7 @@ export interface Position {
   character: number;
 }
 
-export interface TextMatch {
+interface TextMatch {
   start: Position;
   end: Position;
   /** The lines the match is on, as the Search view shows them, and where the match is in them. */
@@ -40,7 +40,7 @@ export function fuzzyMatches(pattern: string, path: string): boolean {
 }
 
 /** The query as a global regular expression. Throws for a pattern that isn't one, which the Search view shows. */
-export function queryRegExp(query: TextQuery): RegExp {
+function queryRegExp(query: TextQuery): RegExp {
   const source = query.isRegExp ? query.pattern : query.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(query.isWordMatch ? `\\b(?:${source})\\b` : source, query.isCaseSensitive ? "gm" : "gim");
 }

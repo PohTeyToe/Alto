@@ -16,15 +16,15 @@ const MAX_STEPS = 40;
 /** Times the model is asked again when it stops without a page. */
 const NUDGES = 2;
 
-export type Progress = (line: string) => void;
-export type Summary = { markdown: string; title: string; url: string; headSha: string };
+type Progress = (line: string) => void;
+type Summary = { markdown: string; title: string; url: string; headSha: string };
 
 function truncate(s: string): string {
   return s.length <= MAX_TOOL_OUTPUT ? s : `${s.slice(0, MAX_TOOL_OUTPUT)}\n… (${s.length - MAX_TOOL_OUTPUT} more bytes cut; narrow the command with head, sed -n or grep)`;
 }
 
 /** Runs the agent over files already laid out as /pr; answers the accepted page. */
-export async function runAgent(
+async function runAgent(
   model: LanguageModel,
   files: Record<string, string>,
   task: string,

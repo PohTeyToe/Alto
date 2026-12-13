@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 
 /** The unkernel this source is for: the version in package.json, whose suffix is its commit. */
-export const UNKERNEL_VERSION = "0.3.0-261130-3ef745b";
+const UNKERNEL_VERSION = "0.3.0-261130-3ef745b";
 export const UNKERNEL_COMMIT = "3ef745b6d1bbe3c0af1f96cb0ed5591bf7ea2d56";
 const APORTS_COMMIT = "c3ef5d10e6ef6528852c51f0564963e2f8c1be19";
 
@@ -72,7 +72,7 @@ const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
  * The distro image's packages under a GPL (packageList, written by image.ts): each with the aports commit it was built
  * from, whose folder for it (APKBUILD, patches) and the upstream sources it names are its source.
  */
-export function gplPackages(list: string): { name: string; version: string; origin: string; commit: string; license: string }[] {
+function gplPackages(list: string): { name: string; version: string; origin: string; commit: string; license: string }[] {
   if (!existsSync(list)) return [];
   return readFileSync(list, "utf8")
     .split("\n")

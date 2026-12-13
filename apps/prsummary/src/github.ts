@@ -9,7 +9,7 @@ import { appos, CloudError } from "@assistant-ui/appos";
 export const APPOS_TOKEN = "appos";
 
 /** Codes from appos.github that mean "no GitHub through appOS here": the pasted token takes over. */
-export const UNAVAILABLE = new Set(["not-connected", "reconnect", "denied", "not-declared", "no-shell", "timeout"]);
+const UNAVAILABLE = new Set(["not-connected", "reconnect", "denied", "not-declared", "no-shell", "timeout"]);
 
 export const isUnavailable = (e: unknown) => e instanceof CloudError && UNAVAILABLE.has(e.code);
 

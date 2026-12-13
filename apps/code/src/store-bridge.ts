@@ -12,13 +12,13 @@ type Calls = typeof CALLS;
 type Call = keyof Calls;
 type Args<K extends Call> = Calls[K] extends (db: IDBDatabase, ...args: infer A) => unknown ? A : never;
 
-export interface StoreRequest {
+interface StoreRequest {
   type: "store";
   id: string;
   call: Call;
   args: unknown[];
 }
-export interface StoreReply {
+interface StoreReply {
   type: "store";
   id: string;
   result?: unknown;
@@ -29,7 +29,7 @@ export interface StoreReply {
 const PATHS: Record<Call, number> = { stat: 1, readDirectory: 1, readFile: 1, createDirectory: 1, writeFile: 1, remove: 1, rename: 2, pathsUnder: 1, filesUnder: 1 };
 
 /** Whether `path` is `root` or in it: a plain absolute path, with no "." or ".." segment to leave it by. */
-export function inFolder(path: unknown, root: string): boolean {
+function inFolder(path: unknown, root: string): boolean {
   if (typeof path !== "string" || !path.startsWith("/") || path.split("/").some((segment, i) => (i > 0 && !segment) || segment === "." || segment === "..")) return false;
   return path === root || path.startsWith(`${root}/`);
 }

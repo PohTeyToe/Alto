@@ -46,7 +46,7 @@ const isPlain = (value: unknown): value is Options =>
  * set merges when it can: arrays concatenate, Maps and plain objects join, key by key. Two parts setting the same
  * key to anything else, at any depth, is a mistake, which throws naming the option. An undefined option is left out.
  */
-export function mergeOptions(parts: readonly Options[], at = ""): Options {
+function mergeOptions(parts: readonly Options[], at = ""): Options {
   const merged: Options = {};
   for (const part of parts) {
     for (const [key, value] of Object.entries(part)) {

@@ -31,7 +31,7 @@ export interface Workspace {
 }
 
 /** One command of the script, as esbuild build options. */
-export interface Step {
+interface Step {
   command: string;
   /** Relative to the workspace. */
   output: string;
@@ -89,7 +89,7 @@ function tailwindStep(args: string[]): { input: string; output: string; minify: 
 }
 
 /** The `build` script's commands. Only esbuild and tailwindcss run here, joined by `&&`. */
-export function parseBuildScript(script: string): Step[] {
+function parseBuildScript(script: string): Step[] {
   const commands: string[][] = [[]];
   // shell-quote reads an unset variable as "", which would quietly drop a flag; nothing sets them here. A lone "$"
   // comes as the name "" and stays "$".
@@ -139,7 +139,7 @@ function tailwindFile(id: string, base: string): string | undefined {
 }
 
 /** The words in source files that could be class names: Tailwind keeps the ones that are. */
-export function candidates(files: Iterable<[string, Uint8Array]>): string[] {
+function candidates(files: Iterable<[string, Uint8Array]>): string[] {
   const words = new Set<string>();
   for (const [path, data] of files) {
     if (!SCANNED.test(path)) continue;
