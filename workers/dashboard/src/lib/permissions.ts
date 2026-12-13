@@ -211,14 +211,33 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
 }
 
 /**
- * The AI and provider grants this device holds that were made signed out, by app: the only ones that may go to an
- * account (syncAi), to the first that signs in here. One kept from before this list, or made while the sign-in couldn't
- * be read, may be another person's, and never goes up.
+ * The AI and provider grants this device holds that were made signed out, by app and capability: the only ones that
+ * may go to an account (syncAi). Each is null until the first account signs in here, which claims it (its user id)
+ * before any upload, so a failed upload is retried to that account only, never to the next person's. One kept from
+ * before this list, or made while the sign-in couldn't be read, may be another person's, and never goes up.
  */
 const SIGNED_OUT_KEY = "permission-signed-out";
+type SignedOut = Record<string, Partial<Record<Capability, string | null>>>;
 
-export async function signedOutGrants(): Promise<Record<string, Capability[]>> {
-  return ((await req((await store("readonly", META)).get(SIGNED_OUT_KEY))) as Record<string, Capability[]> | undefined) ?? {};
+async function readSignedOut(s: IDBObjectStore): Promise<SignedOut> {
+  const raw = ((await req(s.get(SIGNED_OUT_KEY))) as Record<string, Capability[] | Partial<Record<Capability, string | null>>> | undefined) ?? {};
+  // A list (the first form of this record) is caps not yet claimed.
+  return Object.fromEntries(Object.entries(raw).map(([did, v]) => [did, Array.isArray(v) ? Object.fromEntries(v.map((c) => [c, null])) : v]));
+}
+
+/** Claims this device's unclaimed signed-out grants for the user, then gives the ones that are theirs, by app. */
+export async function claimSignedOutGrants(userId: string): Promise<Record<string, Capability[]>> {
+  const s = await store("readwrite", META);
+  const tagged = await readSignedOut(s);
+  const mine: Record<string, Capability[]> = {};
+  for (const [did, caps] of Object.entries(tagged)) {
+    for (const [cap, owner] of Object.entries(caps) as [Capability, string | null][]) {
+      if (owner === null) caps[cap] = userId;
+      if ((owner ?? userId) === userId) (mine[did] ??= []).push(cap);
+    }
+  }
+  await req(s.put(tagged, SIGNED_OUT_KEY));
+  return mine;
 }
 
 /** Drops one of this device's AI or provider grants (with its scopes, and AI's limit): the account holds it now. */
@@ -239,10 +258,11 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
   else delete all[did];
   await req(s.put(all, KEY));
   if (inAccount(cap)) {
-    const tagged = ((await req(s.get(SIGNED_OUT_KEY))) as Record<string, Capability[]> | undefined) ?? {};
-    const caps = (tagged[did] ?? []).filter((c) => c !== cap);
-    if (grant && signedOut) caps.push(cap);
-    if (caps.length) tagged[did] = caps;
+    const tagged = await readSignedOut(s);
+    const caps = { ...tagged[did] };
+    delete caps[cap];
+    if (grant && signedOut) caps[cap] = null;
+    if (Object.keys(caps).length) tagged[did] = caps;
     else delete tagged[did];
     await req(s.put(tagged, SIGNED_OUT_KEY));
   }

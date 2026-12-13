@@ -6,7 +6,7 @@
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
 import { accountResource } from "./account-resource";
-import { clearDeviceGrant, deviceGrants, deviceScopes, signedOutGrants } from "./permissions";
+import { clearDeviceGrant, deviceGrants, deviceScopes, claimSignedOutGrants } from "./permissions";
 import { allLimits } from "./ai-budget";
 import { DEFAULT_LIMIT } from "./ai-spend";
 import { CapabilityError } from "./capabilities/errors";
@@ -50,18 +50,21 @@ export async function putAiPolicy(did: string, policy: CloudPolicy | null | unde
 
 /**
  * Signed in, once per page: the AI and provider grants this device made signed out (each app's AI grant and limit, its
- * GitHub and Atmosphere grants with the scopes the person was shown; src/lib/permissions.ts signedOutGrants) move to
- * the account where it has none for the app, and leave the device as the account takes each: they go to the first
- * account that signs in here and no other. Grants made under an account are never on the device (inAccount), so a
+ * GitHub and Atmosphere grants with the scopes the person was shown; src/lib/permissions.ts claimSignedOutGrants) move
+ * to the account where it has none for the app, and leave the device as the account takes each: the first account that
+ * signs in here claims them before any request, and a failed upload is retried to it alone. Grants made under an account are never on the device (inAccount), so a
  * Reset made on another device is never undone from here. The key on this device never goes there unasked: only
  * Settings saves it.
  */
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
   synced ??= (async () => {
-    if ((await loadAccount()).status !== "signed-in") return;
+    const account = await loadAccount();
+    if (account.status !== "signed-in") return;
+    const tagged = await claimSignedOutGrants(account.user.id);
+    if (!Object.keys(tagged).length) return;
     const { loadCloudConnections, pushPolicy } = await import("./connections-account");
-    const [cloud, conns, tagged, grants, scopes, limits] = await Promise.all([loadCloudAi(true), loadCloudConnections(true), signedOutGrants(), deviceGrants(), deviceScopes(), allLimits()]);
+    const [cloud, conns, grants, scopes, limits] = await Promise.all([loadCloudAi(true), loadCloudConnections(true), deviceGrants(), deviceScopes(), allLimits()]);
     if (!cloud || !conns) return;
     await Promise.allSettled(
       Object.entries(tagged).flatMap(([did, caps]) =>

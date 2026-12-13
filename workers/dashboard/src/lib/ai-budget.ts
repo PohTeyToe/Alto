@@ -31,11 +31,16 @@ export async function limitOf(did: string): Promise<SpendLimit> {
   return l === undefined ? DEFAULT_LIMIT : l;
 }
 
-/** Sets the app's daily limit: signed in, in the account, with its grant (none there yet: nothing to set). */
+/**
+ * Sets the app's daily limit: signed in, in the account, with its grant (none there yet: nothing to set). An account
+ * that can't be read throws, so the editor says so rather than closing as if saved.
+ */
 export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
   if (await signedIn()) {
     const { loadCloudAi, putAiPolicy } = await import("./ai-account");
-    const policy = (await loadCloudAi())?.apps[did]?.policy;
+    const summary = (await loadCloudAi()) ?? (await loadCloudAi(true));
+    if (!summary) throw new Error("Couldn't reach your account. The limit wasn't changed.");
+    const policy = summary.apps[did]?.policy;
     if (policy) await putAiPolicy(did, { ...policy, limit });
     changed(did, "limit");
     return;
