@@ -37,8 +37,14 @@ export class Directory {
     );
   }
 
+  /** When the person's kept membership was last written (a sign-in, or accounts' answer); null when none is kept. */
+  membershipAt(user: string): number | null {
+    const r = this.sql.exec(`SELECT at FROM membership WHERE user = ?`, user).toArray()[0];
+    return r ? (r.at as number) : null;
+  }
+
   /**
-   * Whether the person is a member now, by their latest sign-in and today's extra members: what an agent's refresh asks
+   * Whether the person is a member now, by their latest sign-in (or accounts' latest answer) and today's extra members: what an agent's refresh asks
    * (oauth-routes.ts). Undefined for someone with no sign-in kept yet (all before this was kept), who is let through.
    */
   memberNow(user: string, extraMembers: string): boolean | undefined {

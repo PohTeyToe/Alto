@@ -68,6 +68,7 @@ import {
 } from "./token";
 import { json } from "./answers";
 import { MEMBERS_ONLY } from "./auth";
+import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
 
 interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */
@@ -81,6 +82,8 @@ interface OAuthDeps {
   /** The signed-in person, from the request's accounts token. */
   person(): Promise<{ sub: string; name?: string; handle?: string } | undefined>;
   log(event: string, fields: Record<string, unknown>): void;
+  /** Asks accounts about a person (accounts-membership.ts); unset until the cloud's client key is in place. */
+  accounts?: (user: string) => Promise<AccountsAnswer | undefined>;
 }
 
 /**
@@ -602,15 +605,31 @@ async function decideDevice(r: Record<string, unknown>, runner: { stub: any; cla
 
 const NOT_A_MEMBER = "You are no longer an appOS member, so this agent's access ended.";
 
+/** A kept membership older than this is asked about again at accounts, when the cloud can ask. */
+const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
+
 /**
  * While appOS is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
  * no longer one, by their latest sign-in (handles.ts memberNow) and today's list. A refresh has no sign-in of its own,
- * so this is what stops an ex-member's agent. Someone with no sign-in kept yet passes.
+ * so this is what stops an ex-member's agent. When what's kept is over an hour old (or nothing is), accounts is asked
+ * again and its answer kept: a disabled or deleted account is no member. Accounts out of reach: what's kept decides,
+ * and someone with nothing kept passes.
  */
 async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): Promise<boolean> {
   const members = request.headers.get(MEMBERS_ONLY);
   if (members === null) return false;
-  return (await deps.exports.Directory.getByName("all").memberNow(user, members)) === false;
+  const dir = deps.exports.Directory.getByName("all");
+  if (deps.accounts) {
+    const at: number | null = await dir.membershipAt(user);
+    if (at === null || Date.now() - at > MEMBERSHIP_FRESH_MS) {
+      const answer = await deps.accounts(user);
+      if (answer) {
+        await dir.noteMembership(user, membershipFrom(answer));
+        deps.log("oauth-refresh-membership-asked", { status: answer.status });
+      }
+    }
+  }
+  return (await dir.memberNow(user, members)) === false;
 }
 
 /** POST /oauth/token: authorization_code (PKCE S256) and refresh_token, for public clients. */

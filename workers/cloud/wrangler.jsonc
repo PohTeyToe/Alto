@@ -36,6 +36,9 @@
     "AUI_ISSUER": "https://accounts.assistant-ui.com",
     // The dashboard's origin client: its tokens name its origin as audience.
     "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev",
+    // The cloud's own client at accounts (accounts-membership.ts): its key, AUI_CLIENT_KEY, is a secret the
+    // worker-key workflow (.github/workflows/worker-key.yml) registers and writes.
+    "ACCOUNTS_CLIENT_ID": "appos-cloud",
     // The only page that may send app backend requests (an app's handle,
     // relayed by the shell). App origins have no path to AppEntry.
     // The first is the address the cloud writes into the URLs it makes (files' addresses, webhooks, CLI URLs).

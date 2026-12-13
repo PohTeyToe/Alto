@@ -97,6 +97,7 @@ import {
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { OAuthClients } from "./oauth-clients";
 import { oauthRoute } from "./oauth-routes";
+import { accountsMembership } from "./accounts-membership";
 import { OAUTH, capRole, parseResource, parseResourcePath, resourceMetadataUrl, underResource, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
@@ -173,6 +174,10 @@ export interface Env {
   AUI_ISSUER: string;
   /** The dashboards' resources (space-separated): each one's origin client id. */
   AUI_AUDIENCE: string;
+  /** The cloud's own client at accounts, which asks it about people again (accounts-membership.ts). */
+  ACCOUNTS_CLIENT_ID?: string;
+  /** Secret: that client's Ed25519 key, which the worker-key job registers and writes. Unset: refreshes read kept sign-ins only. */
+  AUI_CLIENT_KEY?: string;
   /** The shell origins (space-separated) whose page may use app backends. */
   APPOS_SHELL_ORIGINS: string;
   /**
@@ -1438,6 +1443,9 @@ export class Directory extends DurableObject<Env> {
   }
   memberNow(user: string, extraMembers: string): boolean | undefined {
     return this.#dir.memberNow(user, extraMembers);
+  }
+  membershipAt(user: string): number | null {
+    return this.#dir.membershipAt(user);
   }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
@@ -5068,6 +5076,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       origin: shellOrigins(this.env)[0] ?? "",
       exports: this.ctx.exports,
       keys: () => platformKeys(this.ctx.exports),
+      accounts: accountsMembership(this.env, log),
       fetchDoc: (u, max) => getPublicWith(this.env, u, max, 5000, false),
       ownHost: (h) => {
         const hostOf = (o: string | undefined) => {
