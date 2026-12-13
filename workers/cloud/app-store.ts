@@ -17,10 +17,10 @@ import {
   storedDeployed,
   type DeployResult,
 } from "./deploy";
-import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { bundleObject } from "../dashboard/src/lib/bundle-url";
 import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
-import { wholeHead } from "../dashboard/src/lib/swbn/range";
+import { FILES_ATTRIBUTE, MAX_HEAD, wholeHead } from "../dashboard/src/lib/swbn/range";
+import { parseSignedBundle } from "../dashboard/src/lib/swbn/integrity";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release";
 import { instanceName, type InstanceTarget } from "./routing";
@@ -483,7 +483,13 @@ export class AppStore extends DurableObject<Env> {
    * instance: each instance decides on its own upgrades (AppRunner).
    */
   async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
-    return this.#keep(await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly }), did, bytes, list);
+    const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
+    // An App Store build must carry its signed file list: the shell opens no other (sandbox boot.ts). One sent in parts
+    // is refused without it as it starts (verifyDeployRange).
+    if (list && !parseSignedBundle(bytes).blockAttributes.has(FILES_ATTRIBUTE)) {
+      throw new DeployError("This build was signed without a file list, so appOS won't open it. Sign it again with a current appos (appos resign).", "no-list");
+    }
+    return this.#keep(result, did, bytes, list);
   }
 
   /**
@@ -852,7 +858,7 @@ export class AppStore extends DurableObject<Env> {
         }
         return false;
       };
-      // A bundle sent whole: its hash as its signed list names it (no list: the put refuses it anyway).
+      // A bundle sent whole: its hash as its signed list names it (no list: put refuses it).
       const wholeHash = async (bytes: Uint8Array) => {
         try {
           return hex((await wholeHead(bytes)).list.wbn);
