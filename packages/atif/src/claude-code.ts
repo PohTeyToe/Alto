@@ -29,7 +29,7 @@
 //
 // The winning path: the last line in the file is where the session is now (a rewind appends its new branch), and its
 // chain of parents back to the first line is the trajectory. A compaction boundary has no parentUuid but a
-// logicalParentUuid, which the chain follows. Lines the chain doesn't pass but that belong to a step on it are
+// logicalParentUuid, which the chain follows when it is an earlier line (else the line before the boundary). Lines the chain doesn't pass but that belong to a step on it are
 // kept: the other blocks of a message on it, and the results of parallel tool calls (each result's parent is its own
 // tool call, so the chain passes only one of them). What is left off is a rewound or retried branch.
 //
@@ -262,11 +262,16 @@ function winningPath(recs: Rec[]): Set<Rec> {
   const at = new Map(stepLines.map((r, i) => [r, i]));
   const chain = new Set<string>();
   // A parent the file doesn't hold (a compaction boundary's logical parent often isn't written) bridges to the step
-  // line before it in the file, which was the head when it was written (the draft's bridge rule).
+  // line before it in the file, which was the head when it was written (the draft's bridge rule). So does a logical
+  // parent written after the boundary, or already on the chain: some boundaries name an attachment or user line a few
+  // lines on, and following it would walk back onto the chain and end it there.
   for (let r: Rec | undefined = stepLines[stepLines.length - 1]; r && !chain.has(r.o.uuid); ) {
     chain.add(r.o.uuid);
-    const parent: string | undefined = str(r.o.parentUuid) ?? str(r.o.logicalParentUuid);
-    r = parent ? (byUuid.get(parent) ?? stepLines[at.get(r)! - 1]) : undefined;
+    const direct = str(r.o.parentUuid);
+    const parent: string | undefined = direct ?? str(r.o.logicalParentUuid);
+    const held: Rec | undefined = parent ? byUuid.get(parent) : undefined;
+    const bridge: boolean = !held || (!direct && (held.n > r.n || chain.has(parent!)));
+    r = parent ? (bridge ? stepLines[at.get(r)! - 1] : held) : undefined;
   }
   const messages = new Set<string>();
   const calls = new Set<string>();
