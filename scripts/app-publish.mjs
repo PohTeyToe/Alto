@@ -20,7 +20,7 @@
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
 // appos.cliLine's one line fetches it.
 //
-// Signed with ~/.config/appos/keys/appos-<app>.pem (also the nomOS secret APPOS_<APP>_KEY), or --key <file>.
+// Signed with ~/.config/appos/keys/<owner>-<app>.pem, named for the DID (below), or --key <file>.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -58,7 +58,13 @@ const flag = (flagName) => {
   const i = args.indexOf(flagName);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const key = resolve(flag("--key") ?? join(homedir(), `.config/appos/keys/appos-${name}.pem`));
+// A key is named for whose DID it signs as: appos-<app> for did:web:appos.assistant-ui.workers.dev:apps:<app> (and a
+// did:key), simonfarshid-<app> for did:web:simonfarshid.com:apps:<app>; its nomOS secret is APPOS_<APP>_KEY or
+// APPOS_SIMONFARSHID_<APP>_KEY.
+const owner = /^did:web:([a-z0-9-]+)\./.exec(did ?? "")?.[1] ?? "appos";
+const key = resolve(flag("--key") ?? join(homedir(), `.config/appos/keys/${owner}-${name}.pem`));
+const keySecret = owner === "appos" ? `${ENV}_KEY` : `APPOS_${owner.toUpperCase()}_${name.toUpperCase()}_KEY`;
+const noKey = `app publish ${name}: no key at ${key} (the nomOS secret ${keySecret} holds it).`;
 
 /** Builds the app into its dist/ as `version` and `build`; returns a runner of node with the env it built with. */
 function buildAs(version, build) {
@@ -77,12 +83,13 @@ function buildAs(version, build) {
   return node;
 }
 
+if (args.includes("--check") && !existsSync(key)) console.error(noKey);
 if (args.includes("--if-changed") || args.includes("--check")) {
   if (!(await changedSinceNewest(did, app, title, buildAs)) || args.includes("--check")) process.exit(0);
 }
 
 if (!existsSync(key)) {
-  console.error(`app publish ${name}: no key at ${key} (the nomOS secret ${ENV}_KEY holds it).`);
+  console.error(noKey);
   process.exit(1);
 }
 
