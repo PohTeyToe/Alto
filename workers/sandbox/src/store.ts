@@ -23,8 +23,7 @@ const META = "meta";
 /** Stored unsigned .wbn bytes keyed by their SHA-512. */
 const BUNDLES = "bundles";
 /**
- * The builds this copy ran (release.ts RanBuilds): its floor, and the highest build with its hash. Only goes up; erasing
- * the origin takes it (boot.ts checkRan). A record from before, when this key held the highest release, reads as none.
+ * The builds this copy ran (release.ts RanBuilds). Only goes up; erasing the origin takes it (boot.ts checkRan). A record from before, when this key held the highest release, reads as none.
  */
 const HIGHEST_KEY = "highest";
 /** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
