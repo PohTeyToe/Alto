@@ -445,14 +445,45 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. They are
-   * AES-GCM sealed with APPOS_AI_KEYS_SECRET (ai-keys.ts), bound to this store. Secrets stored before Dec 13 are plain
-   * `values`: they are read as they are, and the publisher's next upload seals them.
+   * AES-GCM sealed with APPOS_AI_KEYS_SECRET (ai-keys.ts), bound to this store. A row stored plain before Dec 13 is
+   * sealed the first time it is read (#sealPlain), and read as it is if that fails.
    */
   async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
     const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
     if (!s) return { rev: 0, values: {} };
-    if (!s.sealed) return { rev: s.rev, values: s.values ?? {} };
+    if (!s.sealed) {
+      await this.#sealPlain(s).catch(() => false);
+      return { rev: s.rev, values: s.values ?? {} };
+    }
     return { rev: s.rev, values: JSON.parse(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#secretsBound(), s.sealed)) };
+  }
+
+  /**
+   * One-off (Dec 13): the secrets row's form, sealing a plain one when `write`. "failed": it stays plain. Never
+   * answers or logs a secret or its name.
+   */
+  async sealSecrets(write: boolean): Promise<"none" | "plain" | "sealed" | "failed"> {
+    const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
+    if (!s) return "none";
+    if (s.sealed) return "sealed";
+    if (!write) return "plain";
+    return (await this.#sealPlain(s).catch(() => false)) ? "sealed" : "failed";
+  }
+
+  /**
+   * Seals a plain secrets row, keeping its rev and iat so the loaded Worker's id doesn't change. Written only once the
+   * sealed form opens to the same text, and only if the row is still that plain one; true when the row is sealed.
+   */
+  async #sealPlain(s: StoredSecrets): Promise<boolean> {
+    const key = await keysKey(this.env.APPOS_AI_KEYS_SECRET);
+    const plain = JSON.stringify(s.values ?? {});
+    const sealed = await sealKey(key, this.#secretsBound(), plain);
+    if ((await openKey(key, this.#secretsBound(), sealed)) !== plain) return false;
+    const kv = this.ctx.storage.kv;
+    const now = kv.get<StoredSecrets>("secrets");
+    if (!now || now.sealed || now.rev !== s.rev || now.iat !== s.iat) return !!now?.sealed;
+    kv.put("secrets", { rev: s.rev, iat: s.iat, sealed } satisfies StoredSecrets);
+    return true;
   }
 
   /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
