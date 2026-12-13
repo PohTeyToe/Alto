@@ -13,6 +13,9 @@
 //
 // Per app (its id), in the order its messages came, on this device only: nothing of it goes to the cloud.
 //
+// A private contract with the Board (its apps/board/src/ui/keep-frame.ts is the page's side), so appos-client has no
+// call for it, and this header is its description. It becomes an SDK function when a second app needs it.
+//
 // The page's device key (`appos:keep-key`, AUI-512; the Board's key that signs its owner's words for their agent),
 // apart from the rest:
 //
