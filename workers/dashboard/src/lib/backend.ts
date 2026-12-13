@@ -430,7 +430,7 @@ export interface TrashEntry {
 export async function newLiveWorker(
   app: BackendApp,
   name: string,
-  { home = false, host, title, folder }: { home?: boolean; host?: string; title?: string; folder?: string } = {},
+  { home = false, host, title, folder }: { home?: boolean | "if-free"; host?: string; title?: string; folder?: string } = {},
 ): Promise<LiveWorkerEntry & { host: string }> {
   const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder });
   const body = (await res.json().catch(() => null)) as (LiveWorkerEntry & { host: string; error?: string; message?: string }) | null;

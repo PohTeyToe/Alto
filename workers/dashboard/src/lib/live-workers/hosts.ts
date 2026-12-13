@@ -210,7 +210,9 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
  * A new LiveWorker of class `name` on the user's default host (or the one the user
  * picked in the shell's New); the app has no say.
  * `home` (the shell only, never an app's own create): the user's home file of
- * this app there, the one that exists or a new one.
+ * this app there, the one that exists or a new one. "if-free" (New): a new file
+ * always, the home file only while there is none (the cloud; other hosts make a
+ * plain file).
  */
 export async function createLiveWorker(
   app: HostedApp,
@@ -223,16 +225,15 @@ export async function createLiveWorker(
     signal,
     title,
     folder,
-  }: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string } = {},
+  }: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string } = {},
 ): Promise<Response> {
-  const mark = home ? { home: true as const } : {};
   // `host`: one the user picked (the shell's New); else the default.
   const host = hosts.get(on ?? defaultHost);
   if (on && on !== CLOUD && !host) return json({ error: "no-host", message: `${on} isn't one of your hosts.` }, 503);
   if (host) {
     let id: string;
     try {
-      ({ id } = await host.create(app, name, { home }));
+      ({ id } = await host.create(app, name, { home: home === true }));
     } catch (e) {
       // A host's refusal ({ code, status }) or no answer at all.
       const { code, status } = e as { code?: unknown; status?: unknown };
@@ -241,14 +242,14 @@ export async function createLiveWorker(
         ? json({ error: code, message }, status)
         : json({ error: "no-host", message: `${host.id} didn't answer: ${message}` }, 503);
     }
-    return json({ id, name, role: "owner", host: host.id, ...mark, url: await cloud.link(id) }, 201);
+    return json({ id, name, role: "owner", host: host.id, ...(home === true && { home: true }), url: await cloud.link(id) }, 201);
   }
   // ?name=: what the new file is called (the name the user gave in New, else the app's; then " (2)", …), and
   // ?folder=: where in their files (the cloud's Drive; the top when absent).
   const label = title ?? app.name;
-  const q = [home ? "home" : "", label ? `name=${encodeURIComponent(label)}` : "", folder ? `folder=${encodeURIComponent(folder)}` : ""].filter(Boolean).join("&");
+  const q = [home === "if-free" ? "home=if-free" : home ? "home" : "", label ? `name=${encodeURIComponent(label)}` : "", folder ? `folder=${encodeURIComponent(folder)}` : ""].filter(Boolean).join("&");
   const res = await cloud.fetch(`/actors/${name}${q ? `?${q}` : ""}`, { method: "POST", headers, signal });
   if (!res.ok) return res;
-  const made = (await res.json()) as { id: string; name: string; role: Role };
-  return json({ ...made, host: CLOUD, ...mark, url: await cloud.link(made.id) }, res.status);
+  const made = (await res.json()) as { id: string; name: string; role: Role; home?: true };
+  return json({ ...made, host: CLOUD, url: await cloud.link(made.id) }, res.status);
 }

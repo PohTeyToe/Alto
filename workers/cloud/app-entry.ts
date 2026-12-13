@@ -192,8 +192,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       if (!record.backend?.classes.includes(target.className)) {
         return fail("no-class", `This app declares no LiveWorker ${target.className}.`, 404);
       }
-      // ?home: the user's home file of this app, the one there is or a new one (marked once it exists).
-      if (url.searchParams.has("home")) {
+      // ?home: the user's home file of this app, the one there is or a new one (marked once it exists). ?home=if-free
+      // (New): always a new file, marked the home file only while there is none.
+      if (url.searchParams.has("home") && url.searchParams.get("home") !== "if-free") {
         const home = await this.ctx.exports.AppStore.getByName(claims.aud).homeOf(claims.sub);
         if (home) return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
       }
@@ -249,7 +250,10 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // Two first opens at once: the one marked first is the home file.
       const home = await this.ctx.exports.AppStore.getByName(claims.aud).setHome(claims.sub, instance.className, instance.name);
       const status = home.name === instance.name ? 201 : 200;
-      return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true }, status);
+      // New (?home=if-free) asked for a new file: with another already the home file, this one is a plain file.
+      if (status === 201 || url.searchParams.get("home") !== "if-free") {
+        return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true }, status);
+      }
     }
     if (res.status === 101 && res.webSocket) {
       const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());

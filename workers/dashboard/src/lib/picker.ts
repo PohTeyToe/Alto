@@ -126,7 +126,8 @@ export async function newOnHost(app: InstalledApp, host: string, kind?: string, 
   const cls = kind ?? classes[0];
   if (!cls) throw new CloudError("no-class", `${app.name} has no files on hosts.`);
   const home = app.home ? marksHome(app, classes, cls, host, await listLiveWorkers(backendApp(app))) : false;
-  return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}) })).id;
+  // New makes a file: never the home file there is, whatever an older list said (home "if-free").
+  return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home: "if-free" as const }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}) })).id;
 }
 
 /** What the dialog browses: the cloud's folders and each file's name and folder there; signed out, none (and `signedIn` false). */

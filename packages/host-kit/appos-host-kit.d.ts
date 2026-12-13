@@ -196,7 +196,7 @@ export declare function createLiveWorker(
   app: HostedApp,
   name: string,
   cloud: CloudSide,
-  opts?: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string },
+  opts?: { home?: boolean | "if-free"; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string },
 ): Promise<Response>;
 
 // --- The shell's host client (workers/dashboard/src/lib/live-workers/host-client.ts)
