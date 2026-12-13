@@ -54,7 +54,10 @@ const fail = (error: string, message: string, status: number, headers: Record<st
   json({ error, message }, status, headers);
 const TOO_BIG = `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`;
 const tooBig = () => fail("too-big", TOO_BIG, 413);
-/** The most a request carrying a file may be: its text, every byte escaped in JSON, and room for the rest. */
+/**
+ * The most a request carrying a file may be: its text with every byte escaped to two in JSON (quotes, backslashes,
+ * newlines), and room for the rest. Text heavy in control characters (six bytes escaped) can be refused below 512 KB.
+ */
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 2 + 4096;
 const FILE_ROUTE = new RegExp(`^/files/(${FILE_ID_RE.source.slice(1, -1)})(/connect)?$`);
 
