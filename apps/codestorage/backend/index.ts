@@ -34,7 +34,7 @@ import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, NoPlaceForBody, perSe
 import { BUSY, HEAVY, heavy, inTurn, negotiations, NoTurn, pushes, sending, type Place } from "./gate";
 import { objectsToSend, packOf } from "./fetch";
 import { Reach, StillWalking } from "./reach";
-import { Budget, PackObjects, READ, ReadTooMuch, TooBigToRead, withBudget } from "./objects";
+import { Budget, PackObjects, READ_BUDGET, ReadTooMuch, TooBigToRead, withBudget } from "./objects";
 import { advertise, asksForPack, concat, hasCommands, PushBody, receivePack, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
 import { SqlFs } from "./sqlfs";
 import { PackIntake, UNFINISHED_MS } from "./intake";
@@ -264,7 +264,7 @@ export class Repo extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     try {
       // What it reads counted against a budget of its own (objects.ts), an answer sent as it's made included.
-      return await withBudget(new Budget(READ.budget), () => this.#fetch(request));
+      return await withBudget(new Budget(READ_BUDGET), () => this.#fetch(request));
     } finally {
       (await this.#repo?.catch(() => undefined))?.reset();
     }

@@ -67,8 +67,8 @@ type Unit = "day" | "week" | "month" | "year";
 const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleDateString("en", { timeZone: "UTC", ...o });
 
 /** Commits per day, week, month or year, whichever gives a readable number of columns from the first commit to now. */
-export function bucketize(days: [number, number][], now = Date.now()): { unit: Unit; buckets: Bucket[] } {
-  const today = Math.floor(now / DAY);
+function bucketize(days: [number, number][]): { unit: Unit; buckets: Bucket[] } {
+  const today = Math.floor(Date.now() / DAY);
   const first = Math.min(days[0]?.[0] ?? today, today);
   const span = today - first + 1;
   const unit: Unit = span <= 31 ? "day" : span <= 7 * 53 ? "week" : span <= 31 * 120 ? "month" : "year";
@@ -117,8 +117,8 @@ function ticks(max: number): number[] {
 }
 
 /** Columns of commits per period, with a tooltip on each and a table under it. */
-export function CommitsChart({ activity, now = Date.now() }: { activity: Activity; now?: number }) {
-  const { unit, buckets } = bucketize(activity.days, now);
+export function CommitsChart({ activity }: { activity: Activity }) {
+  const { unit, buckets } = bucketize(activity.days);
   const max = Math.max(0, ...buckets.map((b) => b.commits));
   const ts = ticks(max);
   const top = ts[ts.length - 1]!;

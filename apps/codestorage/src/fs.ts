@@ -50,17 +50,6 @@ export class RepoFs {
     for (const [path, data] of files) this.put(clean(path), data);
   }
 
-  /** Every file, for tests and export. */
-  entries(): [string, Uint8Array][] {
-    return [...this.files];
-  }
-
-  get size() {
-    let n = 0;
-    for (const d of this.files.values()) n += d.byteLength;
-    return n;
-  }
-
   /** Saves what changed since the last flush. */
   async flush() {
     if (!this.puts.size && !this.dels.size) return;

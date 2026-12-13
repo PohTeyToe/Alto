@@ -39,7 +39,7 @@ export function pkt(data: string | Uint8Array): Uint8Array {
   return concat([enc.encode((body.byteLength + 4).toString(16).padStart(4, "0")), body]);
 }
 export const FLUSH = enc.encode("0000");
-export const DELIM = enc.encode("0001");
+const DELIM = enc.encode("0001");
 
 /** A data line's `text` is its bytes decoded (its newline off) when first asked for: a line nobody reads costs no string. */
 type Line = { kind: "data"; readonly text: string; bytes: Uint8Array } | { kind: "flush" } | { kind: "delim" };
@@ -49,11 +49,11 @@ type Line = { kind: "data"; readonly text: string; bytes: Uint8Array } | { kind:
  * read, so a body of nothing but `0004` (4 bytes a line) would make millions of them. git's fetch of every ref of
  * assistant-ui's mirror is some 11,700 wants. A push's commands are read in place instead (pushCommands).
  */
-export const PKT_LINES_MAX = 100_000;
+const PKT_LINES_MAX = 100_000;
 /** The most refs one push may update: each is a command, an object and a write while it's taken in. */
-export const PUSH_REFS_MAX = 100_000;
+const PUSH_REFS_MAX = 100_000;
 /** The most a push's commands may be, up to their flush: PUSH_REFS_MAX of them with long refs. */
-export const PUSH_COMMANDS_MAX = 16 * 1024 * 1024;
+const PUSH_COMMANDS_MAX = 16 * 1024 * 1024;
 
 /** A pkt-line's length (itself included) from its four hex digits at `at`; -1 when they aren't four hex digits. */
 function pktLength(bytes: Uint8Array, at: number): number {
@@ -85,7 +85,7 @@ const REPORT_HEAD = 64 * 1024;
  * pkt-lines from `at` up to and including the first flush (or the end); where they stopped. GitError past `most` of
  * them (PKT_LINES_MAX), or for one that isn't a pkt-line.
  */
-export function readLines(bytes: Uint8Array, at = 0, most = PKT_LINES_MAX): { lines: Line[]; end: number } {
+function readLines(bytes: Uint8Array, at = 0, most = PKT_LINES_MAX): { lines: Line[]; end: number } {
   const lines: Line[] = [];
   while (at + 4 <= bytes.byteLength) {
     if (lines.length >= most) throw new GitError(`more than ${most} pkt-lines`);
@@ -127,7 +127,7 @@ function commandShaped(bytes: Uint8Array, at: number, end: number): boolean {
  * no flush when `whole`. Not `whole` (the start of a body, for a refusal's report): what came before a line cut off or
  * not a pkt-line, never an error.
  */
-export function pushCommands(body: Uint8Array, whole = true): { commands: Command[]; caps: string[]; end: number | null } {
+function pushCommands(body: Uint8Array, whole = true): { commands: Command[]; caps: string[]; end: number | null } {
   const commands: Command[] = [];
   let caps: string[] = [];
   const stop = (why: string) => {
@@ -171,7 +171,7 @@ export class PushBody {
 
   constructor(private fs: SqlFs) {}
 
-  /** A body that came whole (a test's, a bench's). */
+  /** A body that came whole (the bench's). */
   static of(fs: SqlFs, body: Uint8Array): PushBody {
     const b = new PushBody(fs);
     b.take(body);
@@ -222,13 +222,13 @@ export class PushBody {
 }
 
 /** `data` on side-band channel `band` (1 the pack or report, 2 progress, 3 an error). */
-export function sideband(data: Uint8Array, band = 1): Uint8Array[] {
+function sideband(data: Uint8Array, band = 1): Uint8Array[] {
   const out: Uint8Array[] = [];
   for (let at = 0; at < data.byteLength; at += MAX_PKT_DATA - 1) out.push(pkt(concat([new Uint8Array([band]), data.subarray(at, at + MAX_PKT_DATA - 1)])));
   return out;
 }
 
-export class GitError extends Error {}
+class GitError extends Error {}
 
 interface Server {
   repo: Repo<SqlFs>;

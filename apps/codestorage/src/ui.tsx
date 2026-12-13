@@ -34,8 +34,8 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number, number][] = [
 ];
 
 /** "3 days ago", "last week", "yesterday": how long ago `ms` was. */
-export function ago(ms: number, now = Date.now()): string {
-  const s = Math.round((ms - now) / 1000);
+export function ago(ms: number): string {
+  const s = Math.round((ms - Date.now()) / 1000);
   const a = Math.abs(s);
   if (a < 45) return "just now";
   const [unit, size] = UNITS.find(([, , below]) => a < below)!;

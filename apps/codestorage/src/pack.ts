@@ -97,13 +97,13 @@ export const DEFLATE_COST = 32;
  * What a byte of the pack fetched from where it's stored costs, besides reading it (READ_COST): a part is copied out
  * of SQLite whole, so a delta whose base is far behind it costs that part again once it's let go.
  */
-export const FETCH_COST = 1;
+const FETCH_COST = 1;
 
 /** Parts of the pack held at once (PackReader): the walk reads them in order, and bases are mostly near their deltas. */
 const PARTS_HELD = 8;
 
 /** What a byte of a blob too big to hold costs to name as it inflates, besides inflating it: sha1.ts runs at about 430 MB/s. */
-export const HASH_COST = 7;
+const HASH_COST = 7;
 
 /** How much of a blob too big to hold is made at a time. */
 const WINDOW = 256 * 1024;
@@ -116,7 +116,6 @@ const BLOB = 3;
 const OFS_DELTA = 6;
 const REF_DELTA = 7;
 const enc = new TextEncoder();
-const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 // Sizes in MB to a tenth: an object's rounded up, the limit's down, so one over it never reads as the same.
 const mb = (n: number, round: (x: number) => number) => `${round((n / MB) * 10) / 10} MB`;
 const bad = (why: string) => new PackError(`bad pack: ${why}`);
@@ -144,10 +143,10 @@ export interface PackSource {
 }
 
 /** A pack held whole, as one part. */
-export const bytesSource = (bytes: Uint8Array): PackSource => ({ size: bytes.byteLength, partSize: Math.max(1, bytes.byteLength), part: () => bytes });
+const bytesSource = (bytes: Uint8Array): PackSource => ({ size: bytes.byteLength, partSize: Math.max(1, bytes.byteLength), part: () => bytes });
 
 /** A pack's bytes by place, from its source, PARTS_HELD parts held at a time; `fetched` is told of each part fetched, by its size. */
-export class PackReader {
+class PackReader {
   #held = new Map<number, Uint8Array>();
   #last = -1;
   #lastPart: Uint8Array = new Uint8Array();
@@ -201,13 +200,12 @@ export class PackReader {
  * collects a buffer let go late, and counts it against the Worker's memory meanwhile. In local workerd, 128 deltas on
  * one base that each made 16 MB, each in a buffer of its own, raised its memory by 134 MB (the review saw a gigabyte);
  * made in these, by 41 MB. Each is a little larger than the object it was made for, so an object a few bytes larger
- * fits; at most `most` bytes of them wait to be taken again. `allocated` is what it set aside in all.
+ * fits; at most `most` bytes of them wait to be taken again.
  */
 class Pool {
   private free: ArrayBuffer[] = [];
   private freeBytes = 0;
   private mine = new WeakSet<ArrayBuffer>();
-  allocated = 0;
   constructor(private most: number) {}
 
   /** `n` bytes, not zeroed. */
@@ -225,7 +223,6 @@ class Pool {
     }
     const b = new ArrayBuffer(n + (n >> 4));
     this.mine.add(b);
-    this.allocated += b.byteLength;
     return new Uint8Array(b, 0, n);
   }
 
@@ -522,12 +519,6 @@ function sortByKey(n: number, keys: Uint8Array, keyAt: (i: number) => number): U
   return order;
 }
 
-/** The object ids an index (git's .idx, version 2) holds, in order. */
-export function oidsOf(idx: Uint8Array): string[] {
-  const n = new DataView(idx.buffer, idx.byteOffset + 8 + 255 * 4, 4).getUint32(0);
-  return Array.from({ length: n }, (_, i) => hex(idx.subarray(8 + 256 * 4 + i * 20, 8 + 256 * 4 + (i + 1) * 20)));
-}
-
 /** A growable list of 32-bit numbers. */
 class List {
   a = new Uint32Array(64);
@@ -551,19 +542,18 @@ type Held = Base & { refs: number; whole?: Uint8Array };
  * it inflates and never held, so a delta on it is refused. No chain of deltas is deeper than DEPTH_MAX; a larger
  * object, a deeper chain, a delta whose base isn't in the pack (a thin pack), a pack that makes more than `budget` (see
  * the top), or one that's malformed throws PackError. Besides the object being made and its base, objects stay in
- * memory for deltas to build on up to `keep` bytes (default `max`); one let go is made again when a delta needs it.
- * `objects` is how many it holds, `spent` what it made, as the budget counts it, and `allocated` the bytes of buffers it
- * set aside for objects of POOL_MIN and more.
+ * memory for deltas to build on up to `max` bytes; one let go is made again when a delta needs it.
  */
 export async function indexPack(
   input: Uint8Array | PackSource,
-  { max, blobMax = max, keep = max, budget = PACK_BUDGET }: { max: number; blobMax?: number; keep?: number; budget?: number },
-): Promise<{ idx: Uint8Array; objects: number; spent: number; allocated: number; entries: PackEntries }> {
+  { max, blobMax = max }: { max: number; blobMax?: number },
+): Promise<{ idx: Uint8Array; entries: PackEntries }> {
+  const keep = max;
   let spent = 0;
   /** Counts `bytes` and `objects` against the budget, before the work. */
   const spend = (bytes: number, objects = 0) => {
     spent += bytes + objects * OBJECT_COST;
-    if (spent > budget) throw overBudget();
+    if (spent > PACK_BUDGET) throw overBudget();
   };
   // Each part fetched from where the pack is stored is counted: a pack held whole is one part, fetched once.
   const pack = new PackReader(input instanceof Uint8Array ? bytesSource(input) : input, (bytes) => spend(FETCH_COST * bytes));
@@ -594,7 +584,7 @@ export async function indexPack(
   // chain of deltas it is (0 for a whole object), and its id once known. An
   // entry takes at least 9 bytes of the pack (a header byte, the least zlib) and OBJECT_COST of the budget, so a count
   // past either is never set aside.
-  let cap = Math.max(1, Math.min(count, Math.floor((end - 12) / 9) + 1, Math.floor(budget / OBJECT_COST) + 1));
+  let cap = Math.max(1, Math.min(count, Math.floor((end - 12) / 9) + 1, Math.floor(PACK_BUDGET / OBJECT_COST) + 1));
   let starts = new Uint32Array(cap);
   let kinds = new Uint8Array(cap);
   let bases = new Int32Array(cap);
@@ -970,11 +960,7 @@ export async function indexPack(
     end,
     types,
     depths,
-    baseOf: (i) => {
-      if (kinds[i] === OFS_DELTA) return ids.subarray(bases[i] * 20, bases[i] * 20 + 20);
-      if (kinds[i] !== REF_DELTA) return undefined;
-      return ids.subarray(bases[i] * 20, bases[i] * 20 + 20);
-    },
+    baseOf: (i) => (kinds[i] >= OFS_DELTA ? ids.subarray(bases[i] * 20, bases[i] * 20 + 20) : undefined),
   };
   // What the pool and the walk hold goes now: `entries` lives on while the pack is stored, and with it everything this
   // call's closures share: the pool's free buffers (up to 2 × `max`), the objects kept and held for deltas (up to
@@ -983,7 +969,7 @@ export async function indexPack(
   kept.clear();
   holding.clear();
   window = undefined;
-  return { idx: out, objects: u, spent, allocated: pool.allocated, entries };
+  return { idx: out, entries };
 }
 
 /** Each entry of a pack indexPack took in, by its place: what a server's object store keeps of each (backend/objects.ts). */

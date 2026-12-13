@@ -177,11 +177,6 @@ export class SqlFs {
     this.sql.exec(`DELETE FROM git_unfinished WHERE path = ?`, path);
   }
 
-  /** The files being written a part at a time, not finished yet. */
-  unfinishedSync(): string[] {
-    return this.sql.exec(`SELECT path FROM git_unfinished`).toArray().map((r) => r.path as string);
-  }
-
   /** Files being written that started before `before` (ms), dropped: their writer stopped. A query of an index when there are none. */
   sweepSync(before: number) {
     for (const r of this.sql.exec(`SELECT path FROM git_unfinished WHERE at < ?`, before).toArray()) this.dropPartsSync(r.path as string);

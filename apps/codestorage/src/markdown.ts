@@ -50,7 +50,7 @@ const slug = (text: string) =>
     .replace(/\s/g, "-") || "section";
 
 /** `href` against `dir`, as a path in the repository ("" is its root); undefined when it leaves the repository. */
-export function resolvePath(dir: string, href: string): string | undefined {
+function resolvePath(dir: string, href: string): string | undefined {
   const bare = href.split(/[?#]/)[0];
   let text = bare;
   try {

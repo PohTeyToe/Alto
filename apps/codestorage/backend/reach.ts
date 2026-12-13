@@ -19,26 +19,26 @@
 // it behind (the app's own commits moved a ref, or a repository from before the set) does so in a turn of its own.
 // Never outside the gate.
 //
-// Rows changed are held in memory and written, with the refs they're of, in one transaction every CHECKPOINT rows and
+// Rows changed are held in memory and written, with the refs they're of, in one transaction every CHECKPOINT_ROWS rows and
 // when the work stops: work cut off (its request's budget spent, or its LiveWorker aborted) loses only what came after
 // the last write, and the next goes on from there. It stops while its request still has RESERVE of its budget to answer
 // with; a question it hasn't reached the answer to by then is told to ask again (StillWalking). So a history of any
 // length is walked in parts.
 import { OID, type Repo } from "../src/git";
 import { ifThere } from "./fetch";
-import { bytesOf, hexOf, READ, ReadTooMuch, type PackObjects } from "./objects";
+import { bytesOf, hexOf, READ_BUDGET, ReadTooMuch, type PackObjects } from "./objects";
 import type { Sql, SqlFs } from "./sqlfs";
 
 /** How many rows change between writes. */
-export const CHECKPOINT = { rows: 20_000 };
+const CHECKPOINT_ROWS = 20_000;
 /**
- * What a commit read costs besides its read's own (its row, inflate and bytes), in READ.budget's unit: its rows
- * looked up and written, and the work around them. With its read's, about 21 µs in node, as READ.budget's unit runs
+ * What a commit read costs besides its read's own (its row, inflate and bytes), in READ_BUDGET's unit: its rows
+ * looked up and written, and the work around them. With its read's, about 21 µs in node, as READ_BUDGET's unit runs
  * (2.9 GB/s).
  */
-export const REACH_COST = 52 * 1024;
+const REACH_COST = 52 * 1024;
 /** How much of its budget a request keeps from the work, to answer with. */
-const RESERVE = () => READ.budget / 4;
+const RESERVE = READ_BUDGET / 4;
 
 /** The walk of what the refs reach isn't done yet: ask again in a moment. */
 export class StillWalking extends Error {
@@ -214,7 +214,7 @@ export class Reach {
       }
       for (;;) {
         if (!gone.length && !todo.length) return true;
-        if (this.store.left() < RESERVE()) return false;
+        if (this.store.left() < RESERVE) return false;
         if (todo.length) {
           // Walked first: new commits count what they meet (a fast-forward's old tip, say) before anything is let go,
           // so nothing they reach is taken out on the way.
@@ -232,7 +232,7 @@ export class Reach {
           if (r.walked) for (const p of await this.#holds(repo, oid)) release(p);
           changed.set(oid, null);
         }
-        if (changed.size >= CHECKPOINT.rows) write();
+        if (changed.size >= CHECKPOINT_ROWS) write();
       }
     } finally {
       write();

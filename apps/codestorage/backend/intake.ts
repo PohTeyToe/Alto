@@ -42,11 +42,6 @@ export class PackIntake {
     fs.beginSync(this.#path, now);
   }
 
-  /** How many bytes came. */
-  get size() {
-    return this.#size;
-  }
-
   /** More of the pack, as it came. */
   write(bytes: Uint8Array) {
     if (this.#bad || !bytes.byteLength) return;
