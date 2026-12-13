@@ -16,10 +16,6 @@ concurrency:
   group: worker-key
   cancel-in-progress: false
 
-env:
-  NODE_VERSION: "26"
-  PNPM_VERSION: "12.28.0"
-
 jobs:
   rotate:
     runs-on: ubuntu-latest
@@ -30,9 +26,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          pnpm-version: ${{ env.PNPM_VERSION }}
       - run: >-
           node scripts/worker-key.mjs
           --client https://appos.assistant-ui.workers.dev

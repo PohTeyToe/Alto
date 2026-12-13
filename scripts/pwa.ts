@@ -21,7 +21,7 @@ function walk(dir: string): string[] {
 }
 
 /** The service worker's source for a build: its precache list and version. */
-export function serviceWorker(bundle: OutputBundle, publicDir: string): string {
+function serviceWorker(bundle: OutputBundle, publicDir: string): string {
   // workers/dashboard/public/apps/ holds the published apps' DID documents and icons and the
   // catalog: served, never precached, and no reason for a shell update.
   const publicFiles = walk(publicDir)

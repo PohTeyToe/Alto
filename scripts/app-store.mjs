@@ -19,7 +19,7 @@ const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
  * The newest build of the app the cloud holds, as { version, build }; undefined for none. Its hash isn't asked for: the
  * cloud names a members-only app's to members alone (workers/dashboard/store.ts), and nobody signs in here.
  */
-export async function newestBuild(did) {
+async function newestBuild(did) {
   const res = await fetch(`${CLOUD}/bundles/${encodeURIComponent(did)}/latest`);
   if (res.status === 404) return undefined;
   if (!res.ok) throw new Error(`The appOS cloud's newest build of ${did} answered ${res.status}.`);
@@ -69,7 +69,7 @@ export async function changedSinceNewest(did, app, title, buildAs) {
  * The SHA-512 of the .wbn `appos publish <app> --no-build` would sign from the app's dist/ (`appos pack` packs it the same
  * way): what the cloud knows a build by, so an app built as its newest build is found there by it.
  */
-export function packedHash(app) {
+function packedHash(app) {
   const dir = mkdtempSync(join(tmpdir(), "app-pack-"));
   try {
     const out = join(dir, "app.wbn");

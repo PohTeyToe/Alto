@@ -6,11 +6,12 @@
 # and the job saves them at its end.
 name: Node and pnpm
 description: Puts Node and pnpm on PATH and installs the workspace.
+# The one place CI's Node and pnpm versions are named.
 inputs:
   node-version:
-    required: true
+    default: "26"
   pnpm-version:
-    required: true
+    default: "12.28.0"
 runs:
   using: composite
   steps:

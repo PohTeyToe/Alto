@@ -19,7 +19,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { packFiles } from "../workers/dashboard/src/lib/pack.ts";
 import { TOOL_DEFS } from "../workers/dashboard/src/lib/tool-defs.ts";
 import { bundleCli } from "./cli-bundle.ts";
 
@@ -28,13 +27,13 @@ import { bundleCli } from "./cli-bundle.ts";
  * (63 MiB), its extension runner's esbuild (4 MiB, gzipped), its terminal's Linux kernel (5 MiB, gzipped) and its
  * distro image (33 MiB).
  */
-export const MAX_UPLOAD = 128 * 1024 * 1024;
+const MAX_UPLOAD = 128 * 1024 * 1024;
 const PUSH_TIMEOUT_MS = 20_000;
 const CALL_TIMEOUT_MS = 60_000;
 const KEEP_BUNDLES = 20;
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-export function loadToken(file: string): string {
+function loadToken(file: string): string {
   if (existsSync(file)) {
     const existing = readFileSync(file, "utf8").trim();
     if (existing.length >= 32) return existing;
@@ -94,7 +93,7 @@ function readBody(req: IncomingMessage): Promise<Buffer> {
   });
 }
 
-export function createRelay(
+function createRelay(
   token: string,
   {
     cli,
@@ -149,21 +148,8 @@ export function createRelay(
 
   async function handlePush(req: IncomingMessage, res: ServerResponse, url: URL) {
     const body = await readBody(req);
-    let bundle: Uint8Array;
-    let slot = url.searchParams.get("slot") ?? undefined;
-    if ((req.headers["content-type"] ?? "").startsWith("application/json")) {
-      const parsed = JSON.parse(body.toString("utf8")) as {
-        slot?: string;
-        files?: { path: string; data: string }[];
-      };
-      if (!Array.isArray(parsed.files)) throw new Error("files[] missing");
-      bundle = packFiles(
-        parsed.files.map((f) => ({ path: f.path, body: Buffer.from(f.data, "base64") })),
-      );
-      slot ??= parsed.slot;
-    } else {
-      bundle = body;
-    }
+    const bundle = body;
+    const slot = url.searchParams.get("slot") ?? undefined;
     if (!slot) throw new Error("slot missing: name the app with ?slot=<name>");
     const push: StoredPush = { id: randomUUID(), slot: slot.slice(0, 200), bundle };
     keep(push);
