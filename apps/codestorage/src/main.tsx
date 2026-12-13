@@ -518,7 +518,7 @@ function setNaming(on: boolean) {
 const PAGE = "mx-auto grid w-full max-w-7xl content-start gap-4 px-gutter pt-5 pb-10";
 const NARROW = "mx-auto grid w-full max-w-3xl content-start gap-4 px-gutter pt-5 pb-10";
 const TOOLBAR = "flex flex-wrap items-center gap-2";
-const BOX = "overflow-hidden rounded-xl border border-foreground/[0.08] bg-background shadow-xs dark:bg-foreground/[0.02]";
+const BOX = cn(PANEL, "overflow-hidden p-0");
 const BOX_HEAD = "flex min-h-subbar flex-wrap items-center gap-2 border-b border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2";
 const BOX_BODY = "p-4";
 const LIST = "divide-y divide-foreground/[0.06]";
