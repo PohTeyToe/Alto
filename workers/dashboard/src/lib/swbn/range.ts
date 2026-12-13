@@ -366,6 +366,11 @@ export class HttpRangeSource implements RangeSource {
     this.#download = new Download(res.body);
   }
 
+  /** A whole response is still open, including when the server ignored a Range for the head. */
+  get streaming(): boolean {
+    return !!this.#download;
+  }
+
   stop() {
     this.#download?.stop();
     this.#download = undefined;

@@ -63,7 +63,8 @@ type ReadOptions = {
   /** The dashboard may already have a copy of a startup file. */
   supply?: (head: RangeHead, source: KeptSource) => Promise<void>;
   parts?: KeptPart[];
-  verifyStartup?: boolean;
+  /** Prefetch for an open, require the whole startup set for a queued update, or read just the metadata and icon. */
+  startup?: "prefetch" | "required" | "skip";
 };
 
 /**
@@ -73,13 +74,14 @@ type ReadOptions = {
  */
 export async function readBundleAt(url: string, options: ReadOptions = {}): Promise<BundleAt> {
   // Replaying a queued update must never wait for a missing range on the network.
-  if (options.parts) return readFrom(url, new KeptSource(undefined, options.parts), options);
-  const http = new HttpRangeSource(url, options.fetcher);
-  if (!options.cached) await http.start();
-  return readFrom(url, new KeptSource(http), options).finally(() => http.stop());
+  const http = options.parts ? undefined : new HttpRangeSource(url, options.fetcher);
+  if (!options.cached && options.startup !== "skip") await http?.start();
+  return readFrom(url, http, options).finally(() => http?.stop());
 }
 
-async function readFrom(url: string, source: KeptSource, { cached, onHead, onPicker, supply, verifyStartup }: ReadOptions): Promise<BundleAt> {
+async function readFrom(url: string, http: HttpRangeSource | undefined, options: ReadOptions): Promise<BundleAt> {
+  const { parts, cached, onHead, onPicker, supply, startup = "prefetch" } = options;
+  const source = new KeptSource(http, parts);
   const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
@@ -93,18 +95,21 @@ async function readFrom(url: string, source: KeptSource, { cached, onHead, onPic
     return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon, parts: [] };
   }
   onHead?.(head);
-  if (supply) await supply(head, source);
+  // A host that ignored the head range is already sending the startup files. Keep reading that response
+  // through the icon instead of asking the same host for a range and downloading the whole bundle again.
+  const metadataOnly = startup === "skip" && !http?.streaming;
+  if (supply && !metadataOnly) await supply(head, source);
   const bundle = new RangeBundle(source, head);
   // Start the sandbox's wider reads first. KeptSource shares in-flight ranges, so a manifest near the end of
   // one can use that request. Reading the manifest first would split the range into two requests.
-  const startup = Promise.all([
-    bundle.prefetch({ required: verifyStartup }),
+  const prefetch = metadataOnly ? Promise.resolve() : Promise.all([
+    bundle.prefetch({ required: startup === "required" }),
     head.list.startupEnd === undefined && bundle.prefetch({ want: (e) => e.length <= MAX_ICON_BYTES && /^(text\/html|application\/(manifest\+)?json|image\/)/.test(e.headers["content-type"] ?? ""), maxBytes: 1024 * 1024 }),
   ]);
   // In startup order the HTML and manifest can already be in the head read. Keep the same GET running.
-  const picker = head.list.startupEnd !== undefined && !verifyStartup && onPicker;
-  if (picker) void startup.catch(() => {}); // Observed below, even if it fails before the manifest arrives.
-  else await startup;
+  const picker = head.list.startupEnd !== undefined && startup === "prefetch" && onPicker;
+  if (picker) void prefetch.catch(() => {}); // Observed below, even if it fails before the manifest arrives.
+  else await prefetch;
   const { primary, files } = head.list;
   const texts = new Map<string, string>();
   const readText = async (path: string) => {
@@ -120,7 +125,7 @@ async function readFrom(url: string, source: KeptSource, { cached, onHead, onPic
   const info = { url, head, did, hash, manifest: manifestInfo(meta.manifest), name: meta.name };
   if (picker) {
     if (info.manifest.extension) picker({ ...info, ...(meta.icon && { iconFile: meta.icon }), parts: source.parts });
-    await startup;
+    await prefetch;
   }
   const icon = meta.icon && iconDataUrl(meta.icon.type, await bundle.file(meta.icon.file));
   return { ...info, icon, parts: source.parts };

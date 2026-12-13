@@ -97,7 +97,9 @@ type HostedRead = BundleAt & { startup?: Promise<BundleAt> };
 export async function readHosted(
   url: string,
   didHint?: string,
-  { trust, defer, stored, picker }: { trust?: Trust; defer?: boolean; stored?: StoredRanges; picker?: AbortSignal } = {},
+  { trust, defer, stored, picker, iconOnly }: {
+    trust?: Trust; defer?: boolean; stored?: StoredRanges; picker?: AbortSignal; iconOnly?: boolean;
+  } = {},
 ): Promise<HostedRead> {
   const fetcher = prefetchDid(didHint);
   if (stored && !fitsSeed(stored)) throw new Error("Invalid update ranges.");
@@ -109,7 +111,7 @@ export async function readHosted(
   // A file app can reach the same verification below while its startup bytes and icon are still arriving.
   const read = await new Promise<HostedRead>((resolve, reject) => {
     const startup = readBundleAt(url, {
-      parts, verifyStartup: defer || !!stored,
+      parts, startup: defer || stored ? "required" : iconOnly ? "skip" : "prefetch",
       supply: parts ? undefined : supplyReact,
       fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined,
       onPicker: picker && ((meta) => resolve({ ...meta, startup })),
@@ -118,7 +120,7 @@ export async function readHosted(
   });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   await verifyRangeHead(read.head, read.manifest, { fetcher, previous: trust?.identity });
-  if (!defer && !read.startup) keepSeed(read.hash, read.parts);
+  if (!defer && !read.startup && !iconOnly) keepSeed(read.hash, read.parts);
   return read;
 }
 
@@ -322,28 +324,27 @@ export async function installHosted(
   }
 }
 
-
-/**
- * On start: an app its host serves that has no icon (its first read was cut off before the icon arrived, and the read
- * of the icon alone failed too) gets it now, from the build it runs: read as an update is (readHosted: the head's
- * signatures, against the keys the app's DID lists and the ones it pinned), for its own DID and build, the icon's bytes
- * checked against that signed file list. One at a time. A build read once that has no icon
- * isn't read again (ICON_CHECKED, this device's); one whose host didn't answer is tried at the next start.
- */
+/** Hosted builds confirmed to have no icon. A failed download is retried on the next start. */
 const ICON_CHECKED = "appos:icon-checked";
+
+/** If the picker closed during installation, recover the icon from the same verified build, one app at a time. */
 export async function fillMissingIcons(): Promise<void> {
   let checked: string[] = [];
   try {
-    checked = JSON.parse(localStorage.getItem(ICON_CHECKED) ?? "[]") as string[];
+    const saved = JSON.parse(localStorage.getItem(ICON_CHECKED) ?? "[]");
+    if (Array.isArray(saved)) checked = saved;
   } catch {
     // Unreadable: read again.
   }
   for (const app of await listApps()) {
     if (app.icon || !app.bundleUrl || !app.bundleHash || checked.includes(app.bundleHash) || !navigator.onLine) continue;
     try {
-      const read = await readHosted(app.bundleUrl, app.bundleId, { trust: sandboxTrust(app) });
+      // Only the head, HTML, manifest and icon. Don't download the app's code or displace an opening app's seed.
+      const read = await readHosted(app.bundleUrl, app.bundleId, { trust: sandboxTrust(app), iconOnly: true });
       if (read.hash !== app.bundleHash || read.did !== app.bundleId) continue;
-      if (read.icon) await updateApp(app.id, { icon: read.icon }, { notify: true, when: (current) => !current.icon && current.bundleHash === read.hash });
+      if (read.icon) await updateApp(app.id, { icon: read.icon }, {
+        notify: true, when: (current) => !current.icon && current.bundleHash === read.hash && current.bundleId === read.did,
+      });
       else {
         checked = [...checked, read.hash].slice(-50);
         try {
