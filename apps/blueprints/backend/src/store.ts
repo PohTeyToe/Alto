@@ -435,7 +435,8 @@ export class Store {
    * proposal, or an edit he hasn't looked at) and how many went back to their author (`back`), its reads in the last
    * READS_DAYS days, and the gardener's record (its schedule reads both).
    */
-  list(now = Date.now()): (Omit<Blueprint, "text"> & { waiting: number; back: number; reads: number; summary: string })[] {
+  list(): (Omit<Blueprint, "text"> & { waiting: number; back: number; reads: number; summary: string })[] {
+    const now = Date.now();
     const open = new Map<string, { waiting: number; back: number }>();
     for (const r of this.#sql(`SELECT blueprint, status = 'returned' AS back, count(*) AS n FROM proposals WHERE ${WAITING} OR status = 'returned' GROUP BY blueprint, back`)) {
       const o = open.get(String(r.blueprint)) ?? { waiting: 0, back: 0 };
@@ -456,7 +457,8 @@ export class Store {
   }
 
   /** Someone read the blueprint as it is now (not an older version): a use, which the gardener's schedule counts. */
-  read(id: string, now = Date.now()) {
+  read(id: string) {
+    const now = Date.now();
     const day = Math.floor(now / DAY);
     this.#sql(`INSERT INTO reads (blueprint, day, n) VALUES (?, ?, 1) ON CONFLICT (blueprint, day) DO UPDATE SET n = n + 1`, id, day);
     this.#sql(`DELETE FROM reads WHERE blueprint = ? AND day <= ?`, id, day - READS_DAYS);
@@ -575,7 +577,8 @@ export class Store {
    * spec's applies at once as its next version (merged onto a newer version when they don't touch the same lines); a
    * philosophy's waits for the owner as a proposal. A new blueprint names its kind.
    */
-  edit(o: { blueprint?: unknown; kind?: unknown; text: unknown; reason: unknown; by: string; via: string; base?: unknown }, now = Date.now()): Proposal {
+  edit(o: { blueprint?: unknown; kind?: unknown; text: unknown; reason: unknown; by: string; via: string; base?: unknown }): Proposal {
+    const now = Date.now();
     const text = textOf(o.text);
     const reason = reasonOf(o.reason);
     const title = titleOf(text) ?? refuse(400, "no-title", 'A blueprint starts with its title, a "# " line.');
@@ -621,7 +624,8 @@ export class Store {
    * Its author's new text, after the owner's comment (or, for a proposal, before he got to it). A proposal waits for
    * him again; a returned edit applies at once as the next version. A constraint's is its new rule.
    */
-  revise(id: number, o: { text: unknown; reason: unknown; by: string; base?: unknown }, now = Date.now()): Proposal {
+  revise(id: number, o: { text: unknown; reason: unknown; by: string; base?: unknown }): Proposal {
+    const now = Date.now();
     const p = this.#openOne(id);
     const reason = reasonOf(o.reason);
     if (p.kind === "constraint") {
@@ -654,7 +658,8 @@ export class Store {
   }
 
   /** Its author answers in words; its text stays. A returned change is answered: pending again, or applied again. */
-  reply(id: number, o: { text: unknown; by: string }, now = Date.now()): Note {
+  reply(id: number, o: { text: unknown; by: string }): Note {
+    const now = Date.now();
     const p = this.proposal(id) ?? refuse(404, "not-found", "No such change.");
     if (p.status !== "pending" && p.status !== "returned" && p.status !== "applied") refuse(409, "closed", `This proposal is ${p.status}.`);
     const text = noteOf(o.text, "reply");
@@ -666,7 +671,8 @@ export class Store {
   }
 
   /** Its author takes back a proposal that waits (an edit is applied already: they edit again instead). */
-  withdraw(id: number, by: string, now = Date.now()): Proposal {
+  withdraw(id: number, by: string): Proposal {
+    const now = Date.now();
     const p = this.#openOne(id);
     if (p.edit) refuse(409, "applied", "This edit is applied already: revise it, or reply to Simon's comment.");
     const [row] = this.#sql(`UPDATE proposals SET status = 'withdrawn', decided = ?, updated = ? WHERE id = ? RETURNING *`, now, now, id);
@@ -681,7 +687,8 @@ export class Store {
    * proposal: it takes effect, as the blueprint's next version (merged onto the one there is now, unless they changed
    * the same lines), as the constraint it names, or as the blueprint's removal.
    */
-  acknowledge(id: number, revision: unknown, by: string, now = Date.now()): { proposal: Proposal; version?: number; constraint?: Constraint } {
+  acknowledge(id: number, revision: unknown, by: string): { proposal: Proposal; version?: number; constraint?: Constraint } {
+    const now = Date.now();
     const p = this.proposal(id) ?? refuse(404, "not-found", "No such proposal.");
     if (p.edit) {
       if (p.status !== "applied") refuse(409, "not-waiting", p.status === "returned" ? "This edit went back to its author with your comment: it waits for their answer." : `This edit is ${p.status === "acknowledged" ? "looked at already" : p.status}.`);
@@ -717,7 +724,8 @@ export class Store {
   }
 
   /** Simon closes a proposal without taking it; a note says why, if he gave one. */
-  reject(id: number, o: { revision?: unknown; note?: unknown; by: string }, now = Date.now()): Proposal {
+  reject(id: number, o: { revision?: unknown; note?: unknown; by: string }): Proposal {
+    const now = Date.now();
     const p = this.#openOne(id);
     if (p.edit) refuse(409, "applied", "This edit is applied already: comment to send it back to its author.");
     if (o.revision !== undefined) this.#sameRevision(p, o.revision);
@@ -730,7 +738,8 @@ export class Store {
   }
 
   /** Simon's comment on a proposal or an edit: it goes back to whoever made it, to answer. */
-  comment(id: number, o: { revision?: unknown; text: unknown; by: string }, now = Date.now()): Proposal {
+  comment(id: number, o: { revision?: unknown; text: unknown; by: string }): Proposal {
+    const now = Date.now();
     const p = this.proposal(id) ?? refuse(404, "not-found", "No such change.");
     if (p.status !== "pending" && p.status !== "returned" && p.status !== "applied") refuse(409, "closed", `This proposal is ${p.status}.`);
     if (o.revision !== undefined) this.#sameRevision(p, o.revision);
@@ -746,7 +755,8 @@ export class Store {
    * A constraint made, changed or removed (`remove`). The owner in person (`owner`): it takes effect at once. An agent:
    * a proposal that waits for him, with a reason.
    */
-  constrain(o: { blueprint: unknown; id?: unknown; text?: unknown; remove?: unknown; reason?: unknown; by: string; via: string; owner: boolean }, now = Date.now()): { proposal?: Proposal; constraint?: Constraint } {
+  constrain(o: { blueprint: unknown; id?: unknown; text?: unknown; remove?: unknown; reason?: unknown; by: string; via: string; owner: boolean }): { proposal?: Proposal; constraint?: Constraint } {
+    const now = Date.now();
     const blueprint = typeof o.blueprint === "string" ? o.blueprint.trim() : "";
     const bp = (ID.test(blueprint) && this.get(blueprint)) || undefined;
     if (!bp?.text) refuse(404, "not-found", `No blueprint ${blueprint.slice(0, 40)}.`);
@@ -773,7 +783,8 @@ export class Store {
    * A blueprint removed: its newest version is empty, it leaves the list, and its versions stay. The owner in person
    * (`owner`): at once, and what was still open on it closes. An agent: a proposal that waits for him, with a reason.
    */
-  remove(id: string, o: { reason?: unknown; by: string; via: string; owner: boolean }, now = Date.now()): { proposal?: Proposal; version?: number } {
+  remove(id: string, o: { reason?: unknown; by: string; via: string; owner: boolean }): { proposal?: Proposal; version?: number } {
+    const now = Date.now();
     const bp = this.get(id) ?? refuse(404, "not-found", `No blueprint ${id}.`);
     if (!bp.text) refuse(409, "removed", `${id} was removed already, in version ${bp.version}.`);
     if (o.owner) {

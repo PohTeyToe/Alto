@@ -139,7 +139,8 @@ export function originOf(o: Record<string, unknown>): From {
  * needs a note; fixed also needs a link; snoozed needs until (ms), when it comes back, and nothing else takes one. Keep,
  * gone since build 11, is refused with what to send instead.
  */
-export function parseMark(o: Record<string, unknown>, now = Date.now()): Omit<Mark, "at"> | { error: string } {
+export function parseMark(o: Record<string, unknown>): Omit<Mark, "at"> | { error: string } {
+  const now = Date.now();
   if (o.status === "keep") return { error: "Keep is gone: mark it park if it can wait, or in-progress if you're working on it." };
   if (!isState(o.status)) return { error: `status is one of ${STATES.join(", ")}.` };
   const note = typeof o.note === "string" ? o.note.trim() : "";
@@ -206,7 +207,8 @@ export class Items {
   }
 
   /** A new item, state `new`. */
-  add(post: { text: string; from?: From }, now = Date.now()): { id: string; added: boolean } {
+  add(post: { text: string; from?: From }): { id: string; added: boolean } {
+    const now = Date.now();
     const id = newId();
     const rows = this.#sql(`INSERT INTO items (id, at, text, src) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING RETURNING id`, id, now, post.text, JSON.stringify(post.from ?? {}));
     return { id, added: rows.length > 0 };
@@ -300,7 +302,8 @@ export class Items {
    * no links changes the state only, so the item keeps the reason it had). In-progress goes back to New an
    * hour from now unless marked again; snoozed at its until. The state it had, or undefined when there is no such item.
    */
-  mark(id: string, { until, ...mark }: Omit<Mark, "at">, by: By, now = Date.now()): State | undefined {
+  mark(id: string, { until, ...mark }: Omit<Mark, "at">, by: By): State | undefined {
+    const now = Date.now();
     const [row] = this.#sql(`SELECT state FROM items WHERE id = ?`, id);
     if (!row) return undefined;
     const back = mark.state === "in-progress" ? now + IN_PROGRESS_MS : mark.state === "snoozed" ? (until ?? null) : null;
@@ -322,7 +325,8 @@ export class Items {
   }
 
   /** Every item due by `now` back to New, set by Harvest itself, its mark saying why: each id and the state it had. */
-  back(now = Date.now()): { id: string; from: State }[] {
+  back(): { id: string; from: State }[] {
+    const now = Date.now();
     const due = this.#sql(`SELECT id, state FROM items WHERE back_at <= ?`, now);
     for (const r of due) {
       const note = r.state === "snoozed" ? "Its snooze ended." : "An hour in progress with no mark.";

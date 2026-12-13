@@ -118,7 +118,8 @@ export class Store {
     }));
   }
 
-  add(c: { slug: string; name: string; url: string; connection?: string }, now = Date.now()): void {
+  add(c: { slug: string; name: string; url: string; connection?: string }): void {
+    const now = Date.now();
     this.#sql(`INSERT INTO connections (slug, name, url, connection, status, tools, added_at) VALUES (?, ?, ?, ?, 'error', '[]', ?)`, c.slug, c.name, c.url, c.connection ?? null, now);
   }
 
@@ -150,8 +151,8 @@ export class Store {
     return { id, ...entry };
   }
 
-  recent(limit = LOG_SHOWN): LogEntry[] {
-    return this.#sql(`SELECT id, kind, connection, name, by, at, ok, ms, detail FROM log ORDER BY id DESC LIMIT ?`, limit).map((r) => ({
+  recent(): LogEntry[] {
+    return this.#sql(`SELECT id, kind, connection, name, by, at, ok, ms, detail FROM log ORDER BY id DESC LIMIT ?`, LOG_SHOWN).map((r) => ({
       id: Number(r.id),
       kind: "call",
       connection: String(r.connection),

@@ -47,7 +47,8 @@ export class Store {
     return this.#sql(`SELECT id, text, at FROM notes ORDER BY id`).map((r) => ({ id: Number(r.id), text: String(r.text), at: Number(r.at) }));
   }
 
-  add(text: string, now = Date.now()): Note {
+  add(text: string): Note {
+    const now = Date.now();
     const [row] = this.#sql(`INSERT INTO notes (text, at) VALUES (?, ?) RETURNING id`, text, now);
     return { id: Number(row!.id), text, at: now };
   }

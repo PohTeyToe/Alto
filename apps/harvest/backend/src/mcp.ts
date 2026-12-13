@@ -66,7 +66,8 @@ const SINCE = /^(\d+)([mhdw])$/;
 const UNIT = { m: 60e3, h: 3600e3, d: 86400e3, w: 604800e3 } as const;
 
 /** `since` as list takes it (the CLI's --since): 30m, 2h, 3d, 1w, or a date or time Date.parse reads. Undefined when it is neither. */
-function sinceOf(when: string, now = Date.now()): number | undefined {
+function sinceOf(when: string): number | undefined {
+  const now = Date.now();
   const rel = SINCE.exec(when.trim());
   if (rel) return now - Number(rel[1]) * UNIT[rel[2] as keyof typeof UNIT];
   const at = Date.parse(when);
@@ -74,9 +75,10 @@ function sinceOf(when: string, now = Date.now()): number | undefined {
 }
 
 /** `until` as mark takes it (the CLI's --until): 30m, 2h, 3d, 1w from now, or a date or time Date.parse reads. */
-function untilOf(when: string, now = Date.now()): number | undefined {
+function untilOf(when: string): number | undefined {
+  const now = Date.now();
   const rel = SINCE.exec(when.trim());
-  return rel ? now + Number(rel[1]) * UNIT[rel[2] as keyof typeof UNIT] : sinceOf(when, now);
+  return rel ? now + Number(rel[1]) * UNIT[rel[2] as keyof typeof UNIT] : sinceOf(when);
 }
 
 

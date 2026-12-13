@@ -563,7 +563,8 @@ export class Reviews {
   }
 
   /** An agent files a review: each hunch names a principle of the philosophy as it is now. Its change on the feed is `reviewed`. */
-  file(input: Record<string, unknown>, by: string, via: string, now = Date.now()): Review {
+  file(input: Record<string, unknown>, by: string, via: string): Review {
+    const now = Date.now();
     const subject = subjectOf(input.subject);
     const philosophy = judgedOf(input.philosophy);
     const principles = this.principles(philosophy.blueprint, philosophy.proposal);
@@ -598,7 +599,8 @@ export class Reviews {
   }
 
   /** The owner agrees or disagrees with one hunch's verdict (again: the new answer stands). */
-  answer(id: number, o: { hunch: unknown; agree: unknown; note?: unknown; by: string }, now = Date.now()): { answer: Answer; complete: boolean } {
+  answer(id: number, o: { hunch: unknown; agree: unknown; note?: unknown; by: string }): { answer: Answer; complete: boolean } {
+    const now = Date.now();
     const review = this.get(id) ?? fail404();
     const hunch = review.hunches.find((h) => h.id === o.hunch) ?? refuse("bad-hunch", "Name one of this review's hunches.");
     if (typeof o.agree !== "boolean") refuse("bad-answer", "agree is true or false.");
@@ -635,7 +637,8 @@ export class Reviews {
   }
 
   /** A hunch the owner had that the review didn't: one line, and its principle if any. It counts against trust. */
-  miss(id: number, o: { text: unknown; principle?: unknown; by: string }, now = Date.now()): Miss {
+  miss(id: number, o: { text: unknown; principle?: unknown; by: string }): Miss {
+    const now = Date.now();
     const review = this.get(id) ?? fail404();
     const line = text(o.text, "The hunch", 300, { line: true })!;
     const principle = text(o.principle, "Its principle", 160, { optional: true, line: true })?.replace(/\.$/, "");
