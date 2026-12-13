@@ -277,7 +277,7 @@ function addressToUrl(input) {
     const m = /^(\[[0-9a-f:.]+\]|[^/?#:\s]+)(:\d{1,5})?([/?#].*)?$/i.exec(text);
     if (m) {
       const [, host, port] = m;
-      const local = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /(^|\.)(localhost|local)$/i.test(host) || (!!port && !host.includes("."));
+      const local = host.startsWith("[") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /(^|\.)localhost$|\.local$/i.test(host) || (!!port && !host.includes("."));
       const url = local || /\.[a-z]{2,}$/i.test(host) ? webUrl(`${local ? "http" : "https"}://${text}`) : null;
       if (url) return url;
     }
