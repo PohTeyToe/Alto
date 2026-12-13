@@ -276,7 +276,7 @@ const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry
 const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[]>>();
 
 /** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
-function dropLiveWorkersCache(did: string) {
+export function dropLiveWorkersCache(did: string) {
   dropCloudTreeCache();
   for (const key of [...cachedLiveWorkers.keys(), ...pendingLiveWorkers.keys()]) {
     if (key.endsWith(`\0${did}`)) {

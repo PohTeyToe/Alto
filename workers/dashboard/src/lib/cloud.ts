@@ -564,6 +564,8 @@ export async function invites(): Promise<Invite[]> {
 /** Accepts (the file is theirs as the role it names) or declines (gone for both sides) one invite. */
 export async function answerInvite(i: Pick<Invite, "app" | "id">, accept: boolean): Promise<void> {
   await cloudJson("/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: i.app, id: i.id, accept }) });
+  // Accepted, the file is theirs now: the next /actors, Home's relist right after, must include it.
+  dropCloudTreeCache();
 }
 
 // --- Share links: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { answerInvite, invites, type Invite } from "../lib/cloud";
+import { dropLiveWorkersCache } from "../lib/backend";
 
 const AS = { editor: "an editor", viewer: "a viewer" } as const;
 
@@ -34,7 +35,11 @@ export function Invited({ account, onAccepted }: { account: unknown; onAccepted:
     try {
       await answerInvite(i, accept);
       setList((l) => l.filter((x) => keyOf(x) !== key));
-      if (accept) onAccepted();
+      if (accept) {
+        // The app's file list is read again, not its 5 s memo, so Home's relist shows the file.
+        dropLiveWorkersCache(i.app);
+        onAccepted();
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       // Withdrawn or expired meanwhile: it goes from the list, with why.
