@@ -453,7 +453,9 @@ export async function checkIdentity(
   let { keys, sources } = found;
   let offline = false;
   if (!found.reached) {
-    if (!prev) throw new PublisherUnavailableError(id);
+    // A signer the cached list lacks (a key rotated in since) can't be judged without the publisher: that's an outage,
+    // not a removed key.
+    if (!prev || !signers.some((s) => prev.keys.includes(s))) throw new PublisherUnavailableError(id);
     ({ keys, sources } = prev);
     offline = true;
   }
