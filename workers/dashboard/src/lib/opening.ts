@@ -43,7 +43,7 @@ export function useOpenings(): string[] {
   return useSyncExternalStore(subscribe, () => ids, () => ids);
 }
 
-/** Whether opening `id` waits for its app: an app's file whose frame isn't awake yet, in the tabs layout. */
+/** Whether opening `id` waits for its app: an app's file whose frame isn't awake yet. */
 function waits(id: string): boolean {
   return !isBuiltinId(id) && !isAwake(id);
 }
