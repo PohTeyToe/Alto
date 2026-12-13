@@ -2137,36 +2137,23 @@ export class AppRunner extends DurableObject<Env> {
     const writer = roles.some((r) => r === "owner" || r === "editor");
     const pushLimit = call.agent?.gitPush && writer && request.method === "POST" && target.path === "/git-receive-pack" ? this.#running()?.openWeb?.maxBody : undefined;
     const tooBig = (limit: number) => fail("too-big", limit === LIMITS.requestBytes ? "Request bodies are capped at 1 MB." : `Pushes to this file are capped at ${limit} bytes.`, 413);
-    let body: BodyInit | null | undefined;
-    // Streamed, cut at the push's limit: past it, the rest is read before the 413 (workers/cloud/bodies.ts).
-    let capped: ReturnType<typeof cappedStream> | undefined;
+    let body: BodyInit | ReturnType<typeof cappedStream> | null | undefined;
     if (pushLimit && pushLimit > LIMITS.requestBytes) {
-      if (Number(request.headers.get("content-length")) > pushLimit) return tooBig(pushLimit);
-      capped = request.body ? cappedStream(request.body, pushLimit) : undefined;
-      body = capped?.stream ?? null;
-      // A streamed body goes once: attach the facet first, so #withFacet's one retry never needs it again.
-      if (body) await this.#withFacet((facet) => facet.__apposSize());
+      body = await this.#streamIn(request, pushLimit);
+      if (body === "over") return tooBig(pushLimit);
     } else {
       body = await bodyBytes(request);
       if (body === undefined) return tooBig(LIMITS.requestBytes);
     }
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) await this.#changesFirst();
-    let res: Response;
+    let res: Response | "over";
     try {
-      res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, body, redirect: "manual" })));
-    } catch (e) {
-      await capped?.rest();
-      if (capped?.over()) return tooBig(pushLimit!);
-      throw e;
+      res = await this.#fetchIn(url, request.method, headers, body);
     } finally {
       if (ticket) this.#callerTickets.delete(ticket);
     }
-    if (capped?.over()) {
-      await res.body?.cancel().catch(() => {});
-      await capped.rest();
-      return tooBig(pushLimit!);
-    }
+    if (res === "over") return tooBig(pushLimit!);
     if (write) this.#noteChange();
     // An agent's event stream ends when its token does. Its WebSockets stay open past the token, and close when the
     // grant is revoked (#agentGone) or the person's access changes (#closeConnections).
@@ -2175,6 +2162,39 @@ export class AppRunner extends DurableObject<Env> {
       refused: () => (agent ? agentRefused() : fail("access-changed", "Your access to this file changed while it answered. Try again.", 403)),
     };
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, access, agent && call.agent ? call.agent.exp * 1000 : undefined);
+  }
+
+  /**
+   * A body to stream into the facet, cut at `limit` (workers/cloud/bodies.ts), for #fetchIn; "over" when its
+   * Content-Length already is. A streamed body goes once: the facet is attached first, so #withFacet's one retry never
+   * needs it again.
+   */
+  async #streamIn(request: Request, limit: number): Promise<ReturnType<typeof cappedStream> | null | "over"> {
+    if (Number(request.headers.get("content-length")) > limit) return "over";
+    if (!request.body) return null;
+    const capped = cappedStream(request.body, limit);
+    await this.#withFacet((facet) => facet.__apposSize());
+    return capped;
+  }
+
+  /** The facet's answer to a request with this body (bytes, or #streamIn's stream); "over" when the stream passed its limit, its rest read. */
+  async #fetchIn(url: URL, method: string, headers: Headers, body: BodyInit | ReturnType<typeof cappedStream> | null): Promise<Response | "over"> {
+    const capped = body && typeof body === "object" && "over" in body ? body : undefined;
+    const init = capped ? capped.stream : (body as BodyInit | null);
+    let res: Response;
+    try {
+      res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" })));
+    } catch (e) {
+      await capped?.rest();
+      if (capped?.over()) return "over";
+      throw e;
+    }
+    if (capped?.over()) {
+      await res.body?.cancel().catch(() => {});
+      await capped.rest();
+      return "over";
+    }
+    return res;
   }
 
   /** The shell's Delete, Restore and Delete now, and a CLI's Delete and Restore (appos drive rm, restore). Only the owner; shared people remove it from their Home instead. */
@@ -3662,31 +3682,17 @@ export class AppRunner extends DurableObject<Env> {
     const tooBig = () => fail("too-big", `Requests to this file are capped at ${limit} bytes.`, 413);
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) await this.#measure();
-    if (Number(request.headers.get("content-length")) > limit) return tooBig();
-    // Streamed, cut at the build's limit: past it, the rest is read before the 413 (workers/cloud/bodies.ts).
-    const capped = write && request.body ? cappedStream(request.body, limit) : undefined;
-    const body = capped?.stream ?? null;
-    // A streamed body goes once: attach the facet first, so #withFacet's one retry never needs it again.
-    if (capped) await this.#withFacet((facet) => facet.__apposSize());
+    // Streamed, cut at the build's limit: past it, the rest is read before the 413.
+    const body = write ? await this.#streamIn(request, limit) : null;
+    if (body === "over") return tooBig();
     if (write) await this.#changesFirst();
     // What changed in who may come in reaches the app before this request does.
     await this.#deliverAccess();
     const url = new URL(request.url);
     url.pathname = call.target.path;
     const headers = appHeaders(request.headers, { authorization: true });
-    let res: Response;
-    try {
-      res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, body, redirect: "manual" })));
-    } catch (e) {
-      await capped?.rest();
-      if (capped?.over()) return tooBig();
-      throw e;
-    }
-    if (capped?.over()) {
-      await res.body?.cancel().catch(() => {});
-      await capped.rest();
-      return tooBig();
-    }
+    const res = await this.#fetchIn(url, request.method, headers, body);
+    if (res === "over") return tooBig();
     if (write) this.#noteChange();
     // An event stream ends when the file is closed to the web (#openWebCall).
     return this.#webAnswer(res, grant.at);
