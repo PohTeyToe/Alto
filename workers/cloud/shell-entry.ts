@@ -406,7 +406,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /** The person a verified accounts token names, with the name and avatar it carries. */
-  async #person(request: Request): Promise<({ sub: string; handle?: string; staff?: boolean } & Profile) | undefined> {
+  async #person(request: Request): Promise<({ sub: string; handle?: string } & Profile) | undefined> {
     // `Bearer`, or `DPoP` with its proof: a CLI's login bound to a key (workers/cloud/auth.ts, verifyRequest).
     if (!/^(Bearer|DPoP) /.test(request.headers.get("authorization") ?? "")) return undefined;
     // This host's auth adapter (workers/cloud/auth.ts): assistant-ui accounts.
@@ -430,7 +430,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
-    return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle, staff: !!membership?.staff } : undefined;
+    return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 
   async #mint(request: Request, path: string, user: string): Promise<Response> {
@@ -783,24 +783,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!id) return fail("no-person", `No one has the handle @${handle}.`, 404);
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
-    }
-    // One-off, staff only (Dec 13): seals the app server secrets stored plain before Dec 13. { ids: AppStore object
-    // ids (Cloudflare's list of the namespace's objects), dry? }; answers counts only, never a secret or its name.
-    if (path === "/cli/secrets/seal" && request.method === "POST") {
-      if (!person?.staff) return fail("forbidden", "Staff only.", 403);
-      const body = (await jsonBody(request)) as { ids?: unknown; dry?: unknown } | null;
-      const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f]{64}$/.test(id)) : [];
-      const write = body?.dry === false;
-      const counts = { stores: ids.length, none: 0, plain: 0, sealed: 0, failed: 0 };
-      for (const id of ids) {
-        try {
-          counts[(await this.ctx.exports.AppStore.get(this.ctx.exports.AppStore.idFromString(id)).sealSecrets(write)) as "none" | "plain" | "sealed" | "failed"]++;
-        } catch {
-          counts.failed++;
-        }
-      }
-      log("secrets-seal", { write, ...counts });
-      return json({ dry: !write, ...counts });
     }
     // Mint (workers/cloud/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
     // /cli/mint/deploy?app=&note=&store= with the bundle as the body.
