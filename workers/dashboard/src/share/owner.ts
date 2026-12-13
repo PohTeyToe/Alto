@@ -38,8 +38,8 @@ interface SavedShare {
   access: Access;
 }
 
-/** "local": not shared, only simulated guests (demo mode). */
-type ShareStatus = "local" | "connecting" | "live" | "offline";
+/** "local": not shared, only simulated guests (demo mode). "replaced": another page shares it now (takeShareBack). */
+type ShareStatus = "local" | "connecting" | "live" | "offline" | "replaced";
 
 export interface ShareSession {
   frameId: string;
@@ -334,9 +334,10 @@ function connect(frameId: string) {
       if (e.code === 4000) end(frameId);
       return;
     }
-    // 4001: another page took over as owner. This one stops publishing and says so, and doesn't take it back.
+    // 4001: another page took over as owner. This one stops publishing and says so; the person can take it back.
     if (e.code === 4001) {
-      patch(frameId, { status: "offline", peers: [] });
+      patch(frameId, { status: "replaced", peers: [] });
+      syncShotTimer(frameId);
       return;
     }
     patch(frameId, { status: "offline", peers: [] });
@@ -532,6 +533,13 @@ export async function startShare(frameId: string, access: Access): Promise<void>
   sessions = { ...sessions, [frameId]: { frameId, id, key, access, status: "connecting", peers: [], ghosts: sessions[frameId]?.ghosts ?? [] } };
   emit();
   save();
+  connect(frameId);
+}
+
+/** Shares the frame from this page again after another page took it over (that one goes "replaced"). */
+export function takeShareBack(frameId: string) {
+  if (sessions[frameId]?.status !== "replaced") return;
+  patch(frameId, { status: "connecting" });
   connect(frameId);
 }
 

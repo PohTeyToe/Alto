@@ -18,6 +18,7 @@ import {
   startShare,
   stopGhost,
   stopShare,
+  takeShareBack,
   useCursors,
   useShares,
   type Cursor,
@@ -134,7 +135,16 @@ const guestsOf = (s: ShareSession): Peer[] => [...s.peers.filter((p) => p.role =
 
 function FrameBadge({ s, sx, sy }: { s: ShareSession; sx: number; sy: number }) {
   const guests = guestsOf(s);
-  const label = s.status === "local" ? "Demo" : s.status === "live" ? "Shared" : s.status === "connecting" ? "Sharing…" : "Offline";
+  const label =
+    s.status === "local"
+      ? "Demo"
+      : s.status === "live"
+        ? "Shared"
+        : s.status === "connecting"
+          ? "Sharing…"
+          : s.status === "replaced"
+            ? "Shared elsewhere"
+            : "Offline";
   return (
     <button
       className={`share-badge status-${s.status}`}
@@ -243,8 +253,19 @@ function ShareSheet({ frameId, session, onClose }: { frameId: string; session?: 
           </div>
           <p className="share-status">
             <span className={`share-dot status-${session.status}`} aria-hidden />
-            {session.status === "live" ? "Live" : session.status === "connecting" ? "Connecting…" : "Reconnecting…"}
+            {session.status === "live"
+              ? "Live"
+              : session.status === "connecting"
+                ? "Connecting…"
+                : session.status === "replaced"
+                  ? "Shared from another appOS page now. Guests see that page."
+                  : "Reconnecting…"}
           </p>
+          {session.status === "replaced" && (
+            <button className="share-primary" onClick={() => takeShareBack(frameId)}>
+              Share from this page
+            </button>
+          )}
         </>
       ) : signedOut ? (
         <button className="share-primary" onClick={() => signIn()}>
