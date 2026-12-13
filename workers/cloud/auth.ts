@@ -66,7 +66,8 @@ export interface AuthAdapter {
   /**
    * The person a request's `Authorization` names, `Bearer` or `DPoP`: a token bound to a DPoP key (`cnf.jkt`) stands
    * only with a proof from that key for this very request, so a copied one is no use. An unbound token stands as a
-   * bearer, as old CLIs' logins are. An adapter without it takes the bearer to verify().
+   * bearer, as old CLIs' logins are. The cloud verifies its sign-ins only this way (sharedVerify); an adapter without
+   * it (a personal host's) is never given to sharedVerify.
    */
   verifyRequest?(request: Request): Promise<Person | null>;
   /**
