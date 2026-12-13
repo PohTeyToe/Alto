@@ -4,6 +4,7 @@
 // for its workspace (seed.ts) and opens that, or the folder in ?folder=. In a frame of its own page with ?devhost=, it's the runner's Extension
 // Development Host (devhost.ts).
 import { appos, type LiveFile } from "@assistant-ui/appos";
+import { parentOrigin } from "../../../packages/appos-client/src/parent-origin.ts";
 import { askForClipboardOnPaste } from "./clipboard";
 import { devHostOf } from "./devhost";
 import { DEV_HOST_FOLDER } from "./options/store-port";
@@ -34,11 +35,9 @@ if (devHost) {
   await ensureDirectory(db, DEV_HOST_FOLDER);
   await startWorkbench(db, undefined, [], devHost);
 } else if (file === "site") {
-  // The parent appOS's sandbox checked (inject.ts, as the SDK reads it), never "*": a page that frames this one now
-  // could be any page. Without one (a sandbox from before it named the parent, Firefox's missing ancestorOrigins), no
-  // message goes.
-  const parentOrigin =
-    ((window as unknown as Record<string, unknown>)["appos:parent"] as string | undefined) ?? location.ancestorOrigins?.[0];
+  // The parent's origin by the SDK's rule (parent-origin.ts), never "*": a page that frames this one now could be any
+  // page. Without one, no message goes.
+  const parent = parentOrigin();
   const url = new URL(location.href);
   let workbench: Workbench | undefined;
   await serveEmbed(db, url.searchParams.get("folder"), {
@@ -51,7 +50,7 @@ if (devHost) {
       url.searchParams.delete("folder");
       location.replace(url);
     },
-    post: (message) => parentOrigin && window.parent.postMessage(message, parentOrigin),
+    post: (message) => parent && window.parent.postMessage(message, parent),
   });
 } else {
   // A file deleted in appOS takes its workspace with it. Deleting the app's last file erases the whole origin anyway.

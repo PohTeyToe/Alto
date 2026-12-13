@@ -74,24 +74,5 @@ export function readEmbedMessage(data: unknown): EmbeddedSession | "invalid" | n
   };
 }
 
-/**
- * The parent's origin, the way the SDK finds it (parentOrigin in appos-client): the parent appOS's sandbox checked when
- * it has one, since Firefox has no ancestorOrigins and an app page's referrer is its own boot page; else what the
- * browser says framed this page.
- */
-export function parentOrigin(): string | undefined {
-  if (window.parent === window) return undefined;
-  const checked = (window as unknown as Record<string, unknown>)["appos:parent"];
-  if (typeof checked === "string") return checked;
-  try {
-    const a = location.ancestorOrigins?.[0];
-    if (a) return a;
-  } catch {
-    /* not supported */
-  }
-  try {
-    return document.referrer ? new URL(document.referrer).origin : undefined;
-  } catch {
-    return undefined;
-  }
-}
+/** The parent's origin, by the SDK's rule. */
+export { parentOrigin } from "../../../../packages/appos-client/src/parent-origin.ts";

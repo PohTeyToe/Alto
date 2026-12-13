@@ -24,6 +24,7 @@
 import { updateRequiredText, upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
+import { parentOrigin } from "./parent-origin.ts";
 
 export { LanguageModel } from "./language-model.ts";
 export type {
@@ -55,25 +56,6 @@ export class CloudError extends Error {
 }
 
 // --- The shell, over postMessage
-
-function parentOrigin(): string | undefined {
-  if (window.parent === window) return undefined;
-  // In appOS's sandbox the page's agent (workers/sandbox/src/inject.ts) names the parent it checked: only that one, never
-  // whichever page frames this one now.
-  const checked = (window as unknown as Record<string, unknown>)["appos:parent"];
-  if (typeof checked === "string") return checked;
-  try {
-    const a = location.ancestorOrigins?.[0];
-    if (a) return a;
-  } catch {
-    /* not supported */
-  }
-  try {
-    return document.referrer ? new URL(document.referrer).origin : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /** Whether a message is the shell's: from this frame's parent, on the parent's origin as parentOrigin says it. */
 function fromShell(e: MessageEvent, origin = parentOrigin()): boolean {
