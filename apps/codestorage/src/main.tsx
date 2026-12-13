@@ -81,7 +81,8 @@ import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown } from "./markdown";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, loadDraft, loadFiles, openFs, putMeta, putMove, saveDraft, takeMove, type RepoMeta } from "./store";
-import { ago, Avatar, fullDate, plural, When } from "./ui";
+import { ago } from "appos-ui/ago";
+import { Avatar, fullDate, plural, When } from "./ui";
 
 appos.setName("CodeStorage");
 

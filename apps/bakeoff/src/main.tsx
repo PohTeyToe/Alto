@@ -23,7 +23,8 @@ import { AGENTS, EFFORTS, MODELS, defaultModel, type Agent, type Detail, type Ru
 import { baseOfQuery, defaultBase, type Base } from "./compare";
 import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";
-import { ago, errorText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
+import { ago } from "appos-ui/ago";
+import { errorText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
 
 /** The output's code (assistant-ui and Markdown), loaded when a run's output is first shown. */
 const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));

@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ago": "./src/ago.ts",
     "./diff": "./src/diff.tsx",
     "./diff-counts": "./src/diff-counts.ts",
     "./highlight": "./src/highlight.ts",

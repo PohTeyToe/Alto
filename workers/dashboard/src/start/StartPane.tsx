@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { ago } from "../components/HomeSheets";
+import { ago } from "appos-ui/ago";
 import { getApp, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, startLists, type Own } from "../lib/app-files";
 import { useAccount } from "../lib/cloud";

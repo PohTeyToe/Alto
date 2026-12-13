@@ -87,16 +87,6 @@ export function useSheet(onClose: () => void) {
   };
 }
 
-/** How long ago, tersely: "now", "5m", "3h", "2d", or a date. */
-export function ago(t: number): string {
-  const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
 /** One app on Home: its icon and name, opened by a click; its menu by a right-click or a long press. */
 export interface AppsItem {
   key: string;

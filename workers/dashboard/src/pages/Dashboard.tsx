@@ -1,8 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { ago } from "appos-ui/ago";
 import {
-  ago,
   AppGrid,
   BuiltinSheet,
   ConfirmDialog,

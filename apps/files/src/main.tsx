@@ -29,7 +29,8 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { daysLeft, fileMeta, formatSize, hostMeta, hostTiles, itemsIn, moveTargets, ownsFile, pathTo, where, ago, type SortBy } from "./group";
+import { daysLeft, fileMeta, formatSize, hostMeta, hostTiles, itemsIn, moveTargets, ownsFile, pathTo, where, type SortBy } from "./group";
+import { ago } from "appos-ui/ago";
 
 type View = { level: "hosts" } | { level: "host"; host: string; folder: string } | { level: "trash"; host: string };
 type Item = { label: string; run: () => void; danger?: boolean };

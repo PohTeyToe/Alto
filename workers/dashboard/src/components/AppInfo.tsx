@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
-import { ago } from "./HomeSheets";
+import { ago } from "appos-ui/ago";
 import { appFileName, bundleless, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
 import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp } from "../lib/apps";

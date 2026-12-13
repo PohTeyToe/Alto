@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useStatewire } from "statewire";
 import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
+import { ago } from "appos-ui/ago";
 import { COLORS, MAX_POINTS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 
 appos.setName("Draw");
@@ -246,23 +247,6 @@ function Board({ board }: { board: LiveWorker }) {
       )}
     </main>
   );
-}
-
-const RELATIVE = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 86400],
-  ["month", 30 * 86400],
-  ["week", 7 * 86400],
-  ["day", 86400],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-/** "5 minutes ago", "yesterday". */
-function ago(ms: number): string {
-  const s = Math.round((ms - Date.now()) / 1000);
-  const unit = UNITS.find(([, size]) => Math.abs(s) >= size);
-  return unit ? RELATIVE.format(Math.round(s / unit[1]), unit[0]) : "just now";
 }
 
 /** Your boards (each one you own or someone shared with you) and the ones opened here lately. One opens in its own tab. */

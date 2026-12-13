@@ -18,7 +18,8 @@ import manifest from "../manifest.json";
 import type { Commands, State } from "../backend/src/host";
 import type { Session } from "../backend/src/store";
 import { SessionPage } from "./viewer";
-import { agentName, ago, projectOf, size, tokens } from "./words";
+import { ago } from "appos-ui/ago";
+import { agentName, projectOf, size, tokens } from "./words";
 
 const NAME = manifest.name;
 document.title = NAME;

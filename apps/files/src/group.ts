@@ -2,6 +2,7 @@
 // saved host, in the shell's order; empty ones too, so the user sees every place their data could be), and in a
 // host, one folder's folders and files. The files are the host's: their names and folders are what the host keeps.
 import type { FileIndex, IndexedFile, IndexedFolder } from "@assistant-ui/appos";
+import { ago } from "appos-ui/ago";
 
 export interface HostTile {
   id: string;
@@ -71,16 +72,6 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-/** How long ago, tersely: "now", "5m", "3h", "2d", or a date. */
-export function ago(t: number): string {
-  const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 /** How a file is shared or stored, beyond its host (the host is the view it's in). */
