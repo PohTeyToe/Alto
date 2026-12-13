@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 6e42cc1824cf0e04aec01c5f7c26a83da4c3179c: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 644f29407e54246c9c5a147eb3bda1b29e8418fa: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -7,7 +7,7 @@ import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused } from "./client.ts";
-import { boards, configDir, dropSessionState, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
+import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
 import { agentIn, register, registerAt, runHook, stepForRun } from "./hooks.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
 import { movedEndingRefusal } from "./moved-ending.ts";
@@ -25,7 +25,7 @@ import { TomlError } from "./codex-toml.ts";
 import { settledSteps } from "./settled.ts";
 import { INBOX_LANE, InboxClient, copyId, entriesText, inboxClient, personalInbox, savePersonalInbox, sourceOf, type InboxEntry } from "./inbox.ts";
 import { WorkspaceClient, actorOfUrl, findWorkspace, workspaceText, type ProjectRef, type WorkspaceInfo } from "./workspace.ts";
-import { datesText, startOf as dayStart, withNamedDates, type Moved } from "./dates.ts";
+import { datesText, dayOf, startOf as dayStart, withNamedDates, type Moved } from "./dates.ts";
 import { STAYS_IN_SESSION, citeQuote, docHeader, sessionName, sessionText, sessionsText, severalOpen, withSection, type OpenSession, type Session, type SessionDoc, type SessionMessage, type SessionView } from "./session.ts";
 import { filePlaces, findAttachment } from "./attachment.ts";
 import { NO_WORKSPACE } from "./places.ts";
@@ -266,7 +266,8 @@ Events
                                    from there (next). Without --board, --from or --json it follows what is attached here
                                    as that changes: a board or your workspace attached later too, and with none yet
                                    it waits for one. --json: for a program that keeps its own position: each event
-                                   whole on its own line, from --from (else the head); no position saved, no heartbeat.
+                                   whole on its own line, from --from (else the head); no position saved, no heartbeat;
+                                   with --for it ends at its time too, without the paused line.
                                    A message's line has the message it replies to (replyTo, and its start quoted), the
                                    step it quotes (step: its number, asked: what it asked), its files (files: id,
                                    name, type, size; open one with board attachment get <id>) and the mode its author
@@ -891,34 +892,41 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
   const why = flag(args, "why");
   const r = await client.dateCommand(sub === "set" ? "workspace.date_set" : "workspace.date_remove", { name, ...(day && { date: day }), ...(why !== undefined && { why }) });
   const date = r.date ?? r.removed;
-  if (!date) {
-    print(io, args, { ok: true, changed: false, dates: r.dates }, () => `No named date "${name}": nothing to remove.`);
-    return 0;
-  }
-  // Each board of the workspace attached here: what follows the date there moves with it, or keeps its time.
-  const until = sub === "set" ? dayStart(date.date).toISOString() : null;
-  const linked = new Set((await client.workspaceInfo().catch(() => undefined))?.boards.map((b) => b.prefix) ?? []);
-  const boards = attached().filter((b) => !linked.size || linked.has(b.prefix));
-  const results = await Promise.all(
+  // Gone already (a remove run again after a board missed it): each board is told again, which moves nothing twice.
+  const dateName = date?.name ?? name;
+  // Each board of the workspace attached here (its prefix at its URL; another board here with that prefix is not it), or
+  // every attached board while it links none: what follows the date there moves with it, or keeps its time.
+  const until = sub === "set" && date ? dayStart(date.date).toISOString() : null;
+  const info = await client.workspaceInfo().catch(() => undefined);
+  const here = attached();
+  const sameUrl = (b: Attached, url: string) => b.entry.url.replace(/\/+$/, "") === url.replace(/\/+$/, "");
+  const links = info?.boards ?? [];
+  const boards = !info ? [] : links.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameUrl(b, l.url))) : here;
+  const results: ({ board: string; moved: Moved[] } | { board: string; error: string })[] = await Promise.all(
     boards.map((b) =>
-      b.client.command<{ moved: Moved[] }>("dates.move", { name: date.name, until }).then(
+      b.client.command<{ moved: Moved[] }>("dates.move", { name: dateName, until }).then(
         (x) => ({ board: b.prefix, moved: x.value.moved }),
         (e: unknown) => ({ board: b.prefix, error: e instanceof Error ? e.message : String(e) }),
       ),
     ),
   );
+  if (!info) results.push({ board: "Your workspace", error: "its boards couldn't be read" });
+  for (const l of links) if (here.some((b) => b.prefix === l.prefix && !sameUrl(b, l.url))) results.push({ board: l.prefix, error: "the board attached here with that prefix is another one" });
   const moved = results.flatMap((x) => ("moved" in x ? x.moved : []));
   const failed = results.filter((x): x is { board: string; error: string } => "error" in x);
-  const day10 = (t: string) => t.slice(0, 10);
-  print(io, args, { ok: true, changed: r.changed, date, ...(r.was && { was: r.was }), moved, ...(failed.length && { unmoved: failed }) }, () =>
+  if (!date && !moved.length && !failed.length) {
+    print(io, args, { ok: true, changed: false, dates: r.dates }, () => `No named date "${name}": nothing to remove.`);
+    return 0;
+  }
+  print(io, args, { ok: true, changed: r.changed, ...(date && { date }), ...(r.was && { was: r.was }), moved, ...(failed.length && { unmoved: failed }) }, () =>
     [
-      sub === "remove" ? `Removed '${date.name}' (${date.date}).` : r.was && r.was.date !== date.date ? `'${date.name}' is ${date.date} now (was ${r.was.date}).` : `'${date.name}' is ${date.date}${date.why ? ` (${date.why})` : ""}.`,
+      !date ? `No named date "${name}" in your workspace any more.` : sub === "remove" ? `Removed '${date.name}' (${date.date}).` : r.was && r.was.date !== date.date ? `'${date.name}' is ${date.date} now (was ${r.was.date}).` : `'${date.name}' is ${date.date}${date.why ? ` (${date.why})` : ""}.`,
       ...(moved.length
-        ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${day10(m.until)} (was ${day10(m.from)})` : `stays ${day10(m.from)}`}`), "Each task's agent is asked to check it still holds."]
+        ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${dayOf(m.until)} (was ${dayOf(m.from)})` : `stays ${dayOf(m.from)}`}`), "Each task's agent is asked to check it still holds."]
         : sub === "set" && r.changed && !r.was
-          ? [`Nothing follows it yet: board snooze <KEY> --until '${date.name}'`]
+          ? [`Nothing follows it yet: board snooze <KEY> --until '${dateName}'`]
           : []),
-      ...failed.map((f) => `${f.board}: not told (${f.error}). Run this again to move what follows it there.`),
+      ...failed.map((f) => `${f.board}: not told (${f.error}). Run this again to ${sub === "remove" ? "free" : "move"} what follows it there.`),
     ].join("\n"),
   );
   return failed.length ? 1 : 0;
@@ -1426,12 +1434,33 @@ async function moveBack(io: Out, args: Args, inbox: InboxClient, entry: InboxEnt
     print(io, args, { ok: true, entry: entry.id, placed: false }, () => `${entry.id} isn't placed: it waits in your Inbox.`);
     return 0;
   }
-  const board = boardFor({ board: p.board }, {});
-  await board.client.threadsCommand("deleteMessage", [p.copy]).catch((error: unknown) => {
-    if (!(error instanceof Refused && error.status === 404)) throw error;
-  });
+  let board = boardFor({ board: p.board }, {});
+  let task = p.task;
+  // A copy not on that board: deleted already (a retry), or its task moved and took it along (same id there), so the
+  // delete follows the task to where it is now. One there's no attached board for stays placed, and says so.
+  for (let hop = 0; hop < 5; hop++) {
+    const gone = await board.client.threadsCommand("deleteMessage", [p.copy]).then(
+      () => false,
+      (error: unknown) => {
+        if (!(error instanceof Refused && error.status === 404)) throw error;
+        return true;
+      },
+    );
+    if (!gone) break;
+    const to = await board.client.task(task).then(
+      () => undefined,
+      (e: unknown) => (e instanceof Refused && e.code === "moved" ? (e.data as { to?: string } | undefined)?.to : undefined),
+    );
+    if (!to) break;
+    try {
+      board = boardFor({ key: to }, {});
+    } catch {
+      throw new Usage(`${task} moved to ${to}, and the copy of ${entry.id} went with it: attach that board here (board attach <its URL>), then run this again. ${entry.id} stays placed until then.`);
+    }
+    task = to;
+  }
   await inbox.inboxCommand("inbox.unplace", { id: entry.id });
-  print(io, args, { ok: true, entry: entry.id, board: p.board, task: p.task, copy: p.copy }, () => `Moved ${entry.id} back from ${p.task}: the copy there is deleted, and it waits in your Inbox again.`);
+  print(io, args, { ok: true, entry: entry.id, board: board.prefix, task, copy: p.copy }, () => `Moved ${entry.id} back from ${task}: the copy there is deleted, and it waits in your Inbox again.`);
   return 0;
 }
 
@@ -1825,6 +1854,9 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
     ...(path.length && { project: path }),
     ...(settled.size && { settled: [...settled].map(([step, why]) => ({ step, why: why.slice(0, 1000) })) }),
   });
+  // The board answers a move it took before (a retry) with that task: one from another board that had this key once
+  // (a prefix detached and taken again) is not this one, and departing would lose this one.
+  if (arrived.createdAt !== task.createdAt) throw new Usage(`${to.prefix} took a task moved from another ${key} before (${arrived.key}, "${arrived.title.slice(0, 80)}"), and answers that one for this key: ${key} isn't moved, and is still here, whole.`);
   const { value: gone } = await depart({ to: arrived.key, ...(keep.length && { keep }) });
   const left = open.filter((s) => settled.has(s.id)).map((s) => `step ${task.steps.indexOf(s) + 1} arrived closed: ${settled.get(s.id)!}`);
   moved?.(arrived.key);
@@ -2201,6 +2233,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       if (!all[prefix]) throw new Usage(`No attached board has the prefix ${prefix}.`);
       delete all[prefix];
       saveBoards(all);
+      forgetPositions(prefix);
       io.out(`Detached ${prefix}.`);
       return 0;
     }
@@ -2482,7 +2515,8 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       process.once("SIGINT", () => controller.abort());
       process.once("SIGTERM", () => controller.abort());
       const lanesNow = () => (own ? [...attached().map((b) => b.prefix), ...(inboxClient(identityOf()) ? [INBOX_LANE] : [])] : [...chosen.map((b) => b.prefix), ...(inbox ? [INBOX_LANE] : [])]);
-      const paused = forMs === undefined || has(args, "json") ? undefined : pausing(io, forText!, forMs, lanesNow, controller);
+      // A program's stream (--json) ends at its time too, without the line that re-arms an agent's Monitor.
+      const paused = forMs === undefined ? undefined : pausing(io, forText!, forMs, lanesNow, controller, { board: flag(args, "board")?.toUpperCase(), quiet: has(args, "json") });
       let ended: Awaited<ReturnType<typeof stream>>;
       try {
         ended = await stream(chosen, {
@@ -2762,7 +2796,7 @@ async function untilAlone(session: string): Promise<boolean> {
  * this line is what re-arms it, every time. The deadline (BOARD_STREAM_UNTIL) goes along into the CLI that takes over
  * after an update, so a restart never outlives the watch.
  */
-function pausing(io: Out, forText: string, forMs: number, lanes: () => string[], controller: AbortController) {
+function pausing(io: Out, forText: string, forMs: number, lanes: () => string[], controller: AbortController, options: { board?: string; quiet?: boolean } = {}) {
   const carried = Number(process.env.BOARD_STREAM_UNTIL);
   const until = Math.min(Date.now() + forMs, carried > 0 ? carried : Infinity);
   process.env.BOARD_STREAM_UNTIL = String(until);
@@ -2778,11 +2812,11 @@ function pausing(io: Out, forText: string, forMs: number, lanes: () => string[],
   const line = (error?: string) => {
     const key = identityOf().agent ?? "member";
     const at = Object.fromEntries(lanes().flatMap((lane) => (position(lane, key) === undefined ? [] : [[lane, position(lane, key)!]])));
-    return pausedLine({ why: error !== undefined ? "failed" : why, forText, at, ...(error && { error }) });
+    return pausedLine({ why: error !== undefined ? "failed" : why, forText, ...(options.board && { board: options.board }), at, ...(error && { error }) });
   };
   // A crash that skips the stream's own end: said as the process exits (only a synchronous write lands then).
   const atExit = (code: number) => {
-    if (said) return;
+    if (said || options.quiet) return;
     said = true;
     writeSync(1, `${line(code ? `exit ${code}` : undefined)}\n`);
   };
@@ -2797,7 +2831,7 @@ function pausing(io: Out, forText: string, forMs: number, lanes: () => string[],
       if (said) return;
       const text = line(error);
       done();
-      io.out(text);
+      if (!options.quiet) io.out(text);
     },
     /** The CLI that takes over says it. */
     handOver: done,

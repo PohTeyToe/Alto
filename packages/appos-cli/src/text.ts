@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 6e42cc1824cf0e04aec01c5f7c26a83da4c3179c: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 644f29407e54246c9c5a147eb3bda1b29e8418fa: change it there, then pnpm -C packages/appos-cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -682,7 +682,8 @@ function briefOf(event: BoardEvent, board: string, names: Names, context?: Messa
       return { ...base, text: clip(`The PR on ${key} changed: ${(data.fields ?? []).join(", ")}.`, 200), next: `board show ${key}` };
     case "date.moved": {
       // A wait that moved with its named date (dates.move): the agent checks it still holds.
-      const day = (t: unknown) => (typeof t === "string" && !Number.isNaN(Date.parse(t)) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "?");
+      // The day where this machine is, as the CLI that moved it made the time (dates.ts startOf): UTC's is a day early east of it.
+      const day = (t: unknown) => (typeof t === "string" && !Number.isNaN(Date.parse(t)) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "?");
       const name = `'${clip(String(data.date ?? ""), 60)}'`;
       const moved = data.until === null ? `${name} is gone: ${key}'s wait stays until ${day(data.from)} as a plain date` : `${key}'s wait moved with ${name} to ${day(data.until)} (was ${day(data.from)})`;
       return { ...base, text: clip(`${moved}. Is it still right? Keep it, or change it.`, 300), next: `board show ${key}` };
