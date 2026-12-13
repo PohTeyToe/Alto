@@ -5,7 +5,7 @@
 // folder of its own while the site builds, and copies them into the built site: first the package (no secret near the
 // build), then the signature, in a step of its own that runs no installed package (only this file and src/release.ts,
 // on node's own crypto).
-//   node scripts/site.mjs <out dir>          packs, and signs too when APPOS_CLI_RELEASE_KEY is set
+//   node scripts/site.mjs <out dir>          packs
 //   node scripts/site.mjs --sign <out dir>   signs what is there: APPOS_CLI_RELEASE_KEY (the key's PEM)
 // The release build is APPOS_CLI_BUILD (the commit's time, as the deploy runner and Deploy workflow set it: one per
 // release, counting up along main). With no build or no
@@ -16,7 +16,7 @@
 // signature), so installed CLIs see nothing to update and the site's files don't change. Otherwise, or when the live
 // release can't be read, it's a new release: stamp and build are the commit's time.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -44,6 +44,7 @@ function tgz(dir) {
   for (const path of files) {
     const data = readFileSync(join(dir, path));
     const name = `package/${path}`;
+    // Installed CLIs read only this plain name (src/self-update.ts fileIn): no prefix, pax or long-name entries.
     if (Buffer.byteLength(name) > 100) throw new Error(`${name}: longer than a tar name holds`);
     const h = Buffer.alloc(512);
     field(h, 0, 100, name);
@@ -152,7 +153,5 @@ if (signOnly) {
     const build = buildOf(process.env);
     writeFileSync(join(out, "appos-cli.json"), `${JSON.stringify({ ...release, ...(build !== undefined && { build }), sha256: sha256Of(bytes) }, null, 2)}\n`);
     console.log(`Packed appos-cli ${release.version}${release.stamp ? ` (stamp ${release.stamp})` : ""}${build ? `, release build ${build}` : ""} into ${out}.`);
-    if (pem && build !== undefined) sign(out, pem);
   }
-  if (!existsSync(join(out, "appos-cli.tgz"))) process.exit(1);
 }

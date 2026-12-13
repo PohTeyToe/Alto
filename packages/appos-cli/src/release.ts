@@ -26,7 +26,7 @@ export const RELEASE_KEYS: readonly string[] = [
 ];
 
 /** The domain of a release signature: never a Board CLI release's (`board-cli-release/2`), nor anything else signed. */
-export const RELEASE_DOMAIN = "appos-cli-release/1";
+const RELEASE_DOMAIN = "appos-cli-release/1";
 
 /** Which release a package is, as its signature names it. */
 export type Release = { name: string; version: string; stamp?: number; build: number };
@@ -34,14 +34,13 @@ export type Release = { name: string; version: string; stamp?: number; build: nu
 /** The SHA-256 of a package's bytes, hex. */
 export const sha256Of = (tgz: Uint8Array) => createHash("sha256").update(tgz).digest("hex");
 
-/** The bytes a release signature signs (above): the same for a package's bytes or its SHA-256. */
-export function releaseMessage(tgz: Uint8Array | { sha256: string }, release: Release): Buffer {
-  const sha256 = tgz instanceof Uint8Array ? sha256Of(tgz) : tgz.sha256;
-  return Buffer.from(JSON.stringify([RELEASE_DOMAIN, release.name, release.version, release.stamp ?? null, release.build, sha256]));
+/** The bytes a release signature signs (above). */
+function releaseMessage(tgz: Uint8Array, release: Release): Buffer {
+  return Buffer.from(JSON.stringify([RELEASE_DOMAIN, release.name, release.version, release.stamp ?? null, release.build, sha256Of(tgz)]));
 }
 
-/** The release signature of a package (base64), with the release key's private half (PEM, or a key object). */
-export function signRelease(tgz: Uint8Array | { sha256: string }, release: Release, privateKey: string | KeyObject): string {
+/** The release signature of a package (base64), with the release key's private half. */
+export function signRelease(tgz: Uint8Array, release: Release, privateKey: KeyObject): string {
   if (!Number.isInteger(release.build) || release.build <= 0) throw new Error(`A release needs its build number (a whole number above 0), not ${String(release.build)}.`);
   return sign(null, releaseMessage(tgz, release), privateKey).toString("base64");
 }

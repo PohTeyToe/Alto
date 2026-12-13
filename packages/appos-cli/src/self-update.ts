@@ -98,11 +98,13 @@ export function fromSite(raw: string, site: string): boolean {
 
 // ── The package ──
 
-/** One file of a .tgz, by its path under the package's folder (npm takes the first folder, whatever its name). */
+/**
+ * One file of a .tgz, by its path under the package's folder (npm takes the first folder, whatever its name). Only the
+ * plain 100-byte tar name is read: scripts/site.mjs, which writes every release this CLI installs, writes no other.
+ */
 export function fileIn(tgz: Uint8Array, path: string): Buffer | undefined {
   const tar = gunzipSync(tgz, { maxOutputLength: 4 * MAX_PACKAGE_BYTES });
   let found: Buffer | undefined;
-  let long: string | undefined;
   for (let at = 0; at + 512 <= tar.length; ) {
     const header = tar.subarray(at, at + 512);
     if (header.every((b) => b === 0)) break;
@@ -110,13 +112,8 @@ export function fileIn(tgz: Uint8Array, path: string): Buffer | undefined {
     const size = Number.parseInt(text(124, 12).trim() || "0", 8);
     if (!Number.isFinite(size) || size < 0) break;
     const type = text(156, 1);
-    const prefix = text(345, 155);
-    const name = long ?? (prefix ? `${prefix}/${text(0, 100)}` : text(0, 100));
-    long = undefined;
-    const body = tar.subarray(at + 512, at + 512 + size);
-    if (type === "x") long = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(body.toString("utf8"))?.[1];
-    else if (type === "L") long = body.toString("utf8").replace(/\0[\s\S]*$/, "");
-    else if ((type === "0" || type === "") && name.replace(/^[^/]+\//, "") === path && name.includes("/")) found = Buffer.from(body);
+    const name = text(0, 100);
+    if ((type === "0" || type === "") && name.replace(/^[^/]+\//, "") === path && name.includes("/")) found = Buffer.from(tar.subarray(at + 512, at + 512 + size));
     at += 512 + Math.ceil(size / 512) * 512;
   }
   return found;
