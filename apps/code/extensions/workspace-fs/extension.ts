@@ -16,14 +16,14 @@ const NEW_TERMINAL_COMMAND = "workspaceFs.newLinuxTerminal";
 export function activate(context: vscode.ExtensionContext) {
   const changed = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   const fire = (type: vscode.FileChangeType, ...uris: vscode.Uri[]) => changed.fire(uris.map((uri) => ({ type, uri })));
+  // The page gives every window this port, the Extension Development Host's too (src/options/store-port.ts).
   const port = context.messagePassingProtocol;
+  if (!port) throw new Error("workspace-fs has no port to the page.");
   // The terminal's Linux changes files on the page (src/terminal-fs.ts), which tells this provider so it can report them.
-  const store = port && storeOverPort(port, (type, path) => fire(type, vscode.Uri.from({ scheme: SCHEME, path })));
-  const terminals = port && terminalsOverPort(port);
+  const store = storeOverPort(port, (type, path) => fire(type, vscode.Uri.from({ scheme: SCHEME, path })));
+  const terminals = terminalsOverPort(port);
   /** Runs a store call, with its errors as the FileSystemErrors the workbench understands. */
-  const run = async <T>(uri: vscode.Uri, fn: (s: NonNullable<typeof store>) => Promise<T>): Promise<T> => {
-    // A workbench started without the page's port (README, "Code") can't reach the workspace.
-    if (!store) throw vscode.FileSystemError.Unavailable(uri);
+  const run = async <T>(uri: vscode.Uri, fn: (s: typeof store) => Promise<T>): Promise<T> => {
     try {
       return await fn(store);
     } catch (error) {
@@ -94,7 +94,7 @@ export function activate(context: vscode.ExtensionContext) {
   };
 
   // Linux (src/terminal.ts): each terminal relays its keys, output, size and close to a shell on the page.
-  const linux = (open: NonNullable<typeof terminals>["open"]): vscode.ExtensionTerminalOptions => {
+  const linux = (open: typeof terminals["open"]): vscode.ExtensionTerminalOptions => {
     const output = new vscode.EventEmitter<string>();
     const exit = new vscode.EventEmitter<number | void>();
     let shell: ReturnType<typeof open> | undefined;
@@ -115,12 +115,12 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     changed,
-    { dispose: () => store?.dispose() },
-    { dispose: () => terminals?.dispose() },
-    vscode.window.registerTerminalProfileProvider(TERMINAL_PROFILE, { provideTerminalProfile: () => terminals && new vscode.TerminalProfile(linux(terminals.open)) }),
+    store,
+    terminals,
+    vscode.window.registerTerminalProfileProvider(TERMINAL_PROFILE, { provideTerminalProfile: () => new vscode.TerminalProfile(linux(terminals.open)) }),
     // With no process host on the web the workbench never opens the default profile itself: its Ctrl+` only shows the
     // panel, and New Terminal asks which profile. This command (package.json binds those keys to it) opens Linux.
-    vscode.commands.registerCommand(NEW_TERMINAL_COMMAND, () => terminals && vscode.window.createTerminal(linux(terminals.open)).show()),
+    vscode.commands.registerCommand(NEW_TERMINAL_COMMAND, () => vscode.window.createTerminal(linux(terminals.open)).show()),
     vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true }),
     vscode.workspace.registerFileSearchProvider2(SCHEME, fileSearch),
     vscode.workspace.registerTextSearchProvider2(SCHEME, textSearch),
