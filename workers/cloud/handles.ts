@@ -44,10 +44,6 @@ export class Directory {
   }
 
   /**
-   * Whether the person is a member now, by their latest sign-in (or accounts' latest answer) and today's extra members: what an agent's refresh asks
-   * (oauth-routes.ts). Undefined for someone with no sign-in kept yet (all before this was kept), who is let through.
-   */
-  /**
    * Whether two people share an accounts org, as their latest sign-ins named them (auth.ts Membership orgs). A share
    * between them needs no invite. Someone with no sign-in kept, or no orgs, shares none.
    */
@@ -65,6 +61,10 @@ export class Directory {
     return orgsOf(b).some((o) => mine.has(o));
   }
 
+  /**
+   * Whether the person is a member now, by their latest sign-in (or accounts' latest answer) and today's extra members: what an agent's refresh asks
+   * (oauth-routes.ts). Undefined for someone with no sign-in kept yet (all before this was kept), who is let through.
+   */
   memberNow(user: string, extraMembers: string): boolean | undefined {
     const r = this.sql.exec(`SELECT staff, email, verified FROM membership WHERE user = ?`, user).toArray()[0];
     if (!r) return undefined;
