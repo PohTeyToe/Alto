@@ -20,7 +20,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { defaultManifest, linksManifest } from "./default-manifest.ts";
+import { defaultManifest } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
 import { startupInput } from "./startup.ts";
 
@@ -91,7 +91,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
    * manifest written for an app without one.
    */
   const manifestFor = (html: string): { href: string; source?: string } | undefined => {
-    if (!writeManifest || linksManifest(html)) return undefined;
+    if (!writeManifest || manifestPath(html, "/index.html")) return undefined;
     const pub = config.publicDir;
     const own = pub ? ["manifest.webmanifest", "manifest.json"].find((f) => existsSync(join(pub, f))) : undefined;
     if (own) return { href: `${config.base}${own}` };

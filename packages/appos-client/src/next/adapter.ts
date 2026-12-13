@@ -50,7 +50,7 @@ import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { manifestPath } from "../../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { defaultManifest, linksManifest } from "../default-manifest.ts";
+import { defaultManifest, unescapeHtml } from "../default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";
 
@@ -219,7 +219,6 @@ function serverEnv(files: EnvFile[]): Map<string, Set<string>> {
   return env;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 /** `text` with its JS string escapes read (`\u003c`, `\/`, `\"`...), whatever a tool chose to escape. */
 const unescapeJs = (text: string) =>
   text.replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\r\n|[\n\r\u2028\u2029])|([^]))/g, (_, cp, u, x, newline, c) => {
@@ -228,11 +227,6 @@ const unescapeJs = (text: string) =>
     if (newline) return "";
     return { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", 0: "\0" }[c as string] ?? c;
   });
-/** `text` with its HTML character references read (`&lt;`, `&#x27;`, `&#60;`). */
-const unescapeHtml = (text: string) =>
-  text.replace(/&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (_, hex, dec, name) =>
-    name ? ENTITIES[name] : String.fromCodePoint(Math.min(parseInt(hex ?? dec, hex ? 16 : 10), 0x10ffff)),
-  );
 
 /**
  * Each way a shipped file can hold a value: as written, and with JS string
@@ -447,7 +441,7 @@ async function writeApp(
     const link = `<link rel="manifest" href="${linked}">`;
     for (const file of htmlFiles(out)) {
       const html = readFileSync(file, "utf8");
-      if (linksManifest(html)) continue;
+      if (manifestPath(html, "/index.html")) continue;
       const head = /<head[^>]*>/i.exec(html);
       writeFileSync(file, head ? html.replace(head[0], head[0] + link) : link + html);
     }

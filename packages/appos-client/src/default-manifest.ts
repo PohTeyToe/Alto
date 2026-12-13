@@ -10,18 +10,20 @@ interface DefaultManifest {
   start_url: string;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** `text` with its HTML character references read (`&lt;`, `&#x27;`, `&#60;`). */
+export const unescapeHtml = (text: string) =>
+  text.replace(/&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (_, hex, dec, name) =>
+    name ? ENTITIES[name] : String.fromCodePoint(Math.min(parseInt(hex ?? dec, hex ? 16 : 10), 0x10ffff)),
+  );
 
 /**
  * The manifest for an app with none: named for its page's <title>, else its package.json name (without an npm scope),
  * else `fallback`; it starts at "/".
  */
 export function defaultManifest(projectDir: string, html: string, fallback: string): DefaultManifest {
-  const title = /<title[^>]*>([^<]*)<\/title>/i
-    .exec(html)?.[1]
-    .replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, e: string) => ENTITIES[e])
-    .replace(/\s+/g, " ")
-    .trim();
+  const raw = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
+  const title = raw === undefined ? undefined : unescapeHtml(raw).replace(/\s+/g, " ").trim();
   return { name: title || packageName(projectDir) || fallback, start_url: "/" };
 }
 
@@ -34,11 +36,4 @@ function packageName(projectDir: string): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-/** Whether an HTML page links a web app manifest (<link rel="manifest">). */
-export function linksManifest(html: string): boolean {
-  return (html.match(/<link\b[^>]*>/gi) ?? []).some((tag) =>
-    (/\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "").toLowerCase().split(/\s+/).includes("manifest"),
-  );
 }
