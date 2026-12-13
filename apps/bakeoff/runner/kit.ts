@@ -12,10 +12,12 @@ const KIT_FILES = import.meta.glob(
     "./packages/appos-client/GUIDE.md",
     "./packages/appos-client/package.json",
     "./packages/appos-client/src/**/*",
-    // The SDK only: the build tools (appos(), the Next.js adapter, pack()) import appOS's workers/dashboard/src/lib by a path out of the
-    // package, which breaks once an agent copies them into its repository. The kit's CLI packs and signs instead.
-    "!./packages/appos-client/src/{vite,pack,default-manifest}.ts",
+    // The SDK only: the build tools (appos(), the Next.js adapter, pack() and its bin, the startup plugin) import appOS's
+    // workers/dashboard/src/lib by a path out of the package, which breaks once an agent copies them into its
+    // repository, and Linux shells (linux/) need appOS's own build. The kit's CLI packs and signs instead.
+    "!./packages/appos-client/src/{vite,pack,pack-cli,default-manifest,startup}.ts",
     "!./packages/appos-client/src/next/**",
+    "!./packages/appos-client/src/linux/**",
     "./packages/appos-statewire/package.json",
     "./packages/appos-statewire/src/**/*",
     "./apps/baseline/**/*",
