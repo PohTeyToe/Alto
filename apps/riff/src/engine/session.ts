@@ -311,7 +311,8 @@ export class Session {
   private createRun(reason: string, retry = false) {
     const last = this.state.runs.at(-1);
     if (retry && last && last.status === "error" && last.id === this.failedRun) {
-      Object.assign(last, { startedAt: Date.now(), endedAt: undefined, reason, reasoning: "", edits: [], status: "running", calls: [], error: undefined, errorCode: undefined, tries: (last.tries ?? 1) + 1 });
+      // Its edits stay in the map and its calls were paid for: the next try adds to both.
+      Object.assign(last, { startedAt: Date.now(), endedAt: undefined, reason, reasoning: "", status: "running", error: undefined, errorCode: undefined, tries: (last.tries ?? 1) + 1 });
       return last.id;
     }
     const run: AgentRun = {
