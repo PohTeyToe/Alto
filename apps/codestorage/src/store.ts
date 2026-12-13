@@ -14,10 +14,6 @@ const DB = "codestorage";
 export interface RepoMeta {
   id: string;
   name: string;
-  createdAt: number;
-  updatedAt: number;
-  /** The repository is on the server (the file's LiveWorker), not here. */
-  server?: true;
   /** Moved to the server: the file that holds it now. Nothing of it is left here. */
   movedTo?: string;
 }
@@ -80,13 +76,10 @@ export async function loadFiles(id: string): Promise<[string, Uint8Array][]> {
 /** The repository `id`'s files, saved in one transaction per flush. */
 export async function openFs(id: string): Promise<RepoFs> {
   return new RepoFs(async (puts, dels) => {
-    const t = (await db()).transaction(["git", "repos"], "readwrite");
+    const t = (await db()).transaction("git", "readwrite");
     const git = t.objectStore("git");
     for (const path of dels) git.delete([id, path]);
     for (const [path, data] of puts) git.put({ repo: id, path, data });
-    const repos = t.objectStore("repos");
-    const meta = repos.get(id) as IDBRequest<RepoMeta | undefined>;
-    meta.onsuccess = () => void (meta.result && repos.put({ ...meta.result, updatedAt: Date.now() }));
     await done(t);
     channel.postMessage({ type: "saved", id });
   }, await loadFiles(id));

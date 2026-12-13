@@ -2159,7 +2159,7 @@ async function adopt(from: string) {
   if (draft) await saveDraft({ ...draft, id });
   // Nothing of it stays on this device; its file says where it went.
   await deleteRepo(from);
-  await putMeta({ id: from, name: was?.name ?? NEW_NAME, createdAt: was?.createdAt ?? Date.now(), updatedAt: Date.now(), movedTo: id });
+  await putMeta({ id: from, name: was?.name ?? NEW_NAME, movedTo: id });
   say(`Moved ${was?.name ?? "the repository"} to the server.`, 4000);
 }
 
@@ -2480,7 +2480,7 @@ async function start() {
     id = "dev";
   }
   const had = await getMeta(id);
-  meta = had ?? { id, name: NEW_NAME, createdAt: Date.now(), updatedAt: Date.now() };
+  meta = had ?? { id, name: NEW_NAME };
   // A file in the appOS cloud: its LiveWorker holds the repository. Anything else keeps it on this device.
   if (file?.kind === "cloud" && file.actor) {
     worker = await appos.liveWorkers.open(file.actor);
@@ -2497,7 +2497,6 @@ async function start() {
       meta = { ...meta, name: typed };
       if (canWrite) await server.setName(typed).catch(() => {});
     }
-    meta = { ...meta, server: true };
     await putMeta(meta);
     if (!Object.keys(refs.branches).length) {
       const from = await takeMove();
