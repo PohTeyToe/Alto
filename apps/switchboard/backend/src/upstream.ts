@@ -74,15 +74,22 @@ export function connectionFetch(connections: Connections | undefined, id: string
 /** A remote MCP server at `url`, reached with `fetch` (a connection's, from connectionFetch), connected once and reused until closed. */
 export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: FetchLike }): Upstream {
   /** One session with the server, and how many requests are using it now. */
-  type Session = { client: Promise<Client>; users: number; retired: boolean };
+  type Session = { client: Promise<Client>; transport: StreamableHTTPClientTransport; users: number; retired: boolean };
   let current: Session | undefined;
   const connect = (): Session => {
     if (current) return current;
+    const transport = new StreamableHTTPClientTransport(new URL(url), { fetch: fetcher });
     const session: Session = {
+      transport,
       client: (async () => {
         // The Workers-safe validator (no code generation), whichever condition the bundle was built for.
         const c = new Client({ name: "switchboard", version: "1.0.0" }, { versionNegotiation: { mode: "auto" }, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
-        await c.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: fetcher }));
+        try {
+          await c.connect(transport);
+        } catch (e) {
+          void c.close().catch(() => {});
+          throw e;
+        }
         return c;
       })().catch((e) => {
         if (current === session) current = undefined;
@@ -93,7 +100,14 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
     };
     return (current = session);
   };
-  const close = (session: Session) => void session.client.then((c) => c.close()).catch(() => {});
+  // Client.close() only aborts the transport; terminateSession() is what sends the session's DELETE to the server.
+  const close = (session: Session) =>
+    void session.client
+      .then(async (c) => {
+        await session.transport.terminateSession().catch(() => {});
+        await c.close();
+      })
+      .catch(() => {});
   /** No new request takes this session; it closes once the requests still on it are done. */
   const retire = (session: Session) => {
     if (current === session) current = undefined;
