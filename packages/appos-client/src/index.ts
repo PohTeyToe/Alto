@@ -1622,9 +1622,12 @@ export const appos = {
     /**
      * The Files app only: deletes a file. Its owner's goes to Trash where its host has one ("trash") and for good
      * elsewhere ("delete"); anyone else's leaves their view on this device ("remove") and stays for its owner.
+     * `expect`: what the caller showed the person. When the shell would now do something else (the file's app was
+     * installed meanwhile, say), it does nothing and rejects with CloudError "changed", whose `details.kind` is what
+     * it would do now.
      */
-    async delete(key: string): Promise<"trash" | "delete" | "remove"> {
-      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key }, 60_000)).kind;
+    async delete(key: string, { expect }: { expect?: "trash" | "delete" | "remove" } = {}): Promise<"trash" | "delete" | "remove"> {
+      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(expect ? { expect } : {}) }, 60_000)).kind;
     },
     /** The Files app only: opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {

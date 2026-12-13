@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `appos.files.delete(key, { expect })` (the Files app only): `expect` is what the caller showed the person, `"trash"`,
+  `"delete"` or `"remove"`. When the shell would now do something else (the file's app was installed in another tab
+  while the menu was open, say), it does nothing and rejects with CloudError `"changed"`, whose `details.kind` is what
+  it would do now. Without `expect`, nothing changes.
 - OS roles: one app per person does a job for every other app, picked in appOS Settings under Roles and nowhere
   else. The first is `ai-gateway`, which serves every app's AI calls. An app declares the roles it can fill in its
   manifest (`"appos": { "roles": ["ai-gateway"] }`); as shipped, appOS offers only the apps it lists for a role by DID, and
