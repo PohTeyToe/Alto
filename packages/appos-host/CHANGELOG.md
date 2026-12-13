@@ -1,5 +1,16 @@
 # @assistant-ui/appos-host
 
+## 0.0.44
+
+- `@assistant-ui/appos-host/loader`: `loadApp(iframe, options)`, the loader alone, for a page that is an app's whole
+  shell and answers its requests itself (README, "Your own shell"). `embedApp` is now `loadApp` plus its answers, and
+  behaves as before.
+- `loadApp` takes a start `path`, a `hash` that pins a URL of one build (only it runs, and a new build's URL takes its
+  place in this page's record), and `range: false` for a host the sandbox can't read: the page reads it whole, sends its
+  bytes, and still opens it directly next time.
+- The boot page's wait (`bootTimeoutMs`) counts only time the page is in view, and `bootTries` loads it again before it
+  counts as not answering.
+
 ## 0.0.43
 
 - An embed's hello answer names the app (the bundle's manifest name, else its title), for the SDK's sheets.
