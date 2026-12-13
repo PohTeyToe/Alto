@@ -80,6 +80,13 @@ function sinceOf(when: string): number | undefined {
   return Number.isNaN(at) ? undefined : at;
 }
 
+/** An until as mark and post's mark take it: text through untilOf, a number as is; one it can't read is refused, never dropped. */
+function untilArg(until: unknown): { at?: number } | { error: string } {
+  if (until === undefined || typeof until === "number") return { at: until };
+  const at = typeof until === "string" ? untilOf(until) : undefined;
+  return at === undefined ? { error: `until is 30m, 2h, 3d, 1w or a date (2026-12-01), not ${String(until).slice(0, 40)}.` } : { at };
+}
+
 /** `until` as mark takes it (the CLI's --until): 30m, 2h, 3d, 1w from now, or a date or time Date.parse reads. */
 function untilOf(when: string): number | undefined {
   const now = Date.now();
@@ -146,10 +153,8 @@ const HarvestHost = resource((file: HarvestFile) => {
       let start: Omit<Mark, "at"> | undefined;
       if (kind?.mark !== undefined) {
         const m = kind.mark as Record<string, unknown> | null;
-        const until = typeof m?.until === "string" ? untilOf(m.until) : m?.until;
-        // An until it can't read never parks an item for good: the post is refused.
-        if (typeof m?.until === "string" && until === undefined) throw new StatewireReject(`mark.until is 30m, 2h, 3d, 1w or a date (2026-12-01), not ${m.until.slice(0, 40)}.`, { code: "bad-mark" });
-        const parsed = m && typeof m === "object" ? parseMark({ ...m, ...(until !== undefined && { until }) }) : { error: "mark is { status, note?, links?, until? }." };
+        const until = untilArg(m?.until);
+        const parsed = !m || typeof m !== "object" ? { error: "mark is { status, note?, links?, until? }." } : "error" in until ? until : parseMark({ ...m, until: until.at });
         if ("error" in parsed) throw new StatewireReject(`mark: ${parsed.error}`, { code: "bad-mark" });
         start = parsed;
       }
@@ -260,9 +265,9 @@ const HarvestHost = resource((file: HarvestFile) => {
           },
           annotations: { idempotentHint: true },
           execute: ({ id, status, note, links, until }, { commands }) => {
-            const at = until === undefined ? undefined : untilOf(until);
-            if (until !== undefined && at === undefined) throw new Error(`until is 30m, 2h, 3d, 1w or a date (2026-12-01), not ${until.slice(0, 40)}.`);
-            return commands.mark(id, status, note, links, at);
+            const at = untilArg(until);
+            if ("error" in at) throw new Error(at.error);
+            return commands.mark(id, status, note, links, at.at);
           },
         }),
         wait_for_events: waitForEvents(),

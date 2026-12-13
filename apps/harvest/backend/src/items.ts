@@ -30,6 +30,8 @@ export type Severity = (typeof SEVERITIES)[number];
 
 /** States an item is done in: put back in New from one of them, it came back. */
 const CLOSED: readonly State[] = ["fixed", "park", "kill", "invalid"];
+/** The states an item goes back to New from by itself: in-progress after an hour, snoozed at its until, park at its until when it has one. Every door schedules the return after such a mark. */
+export const RETURNS: readonly State[] = ["in-progress", "snoozed", "park"];
 /** The states the dashboard counts as open: waiting for someone to fix or decide it. */
 export const OPEN: readonly State[] = ["new", "in-progress", "needs-owner"];
 

@@ -27,7 +27,7 @@
 //   in-progress an hour after its last mark, a snoozed one at its until. Its
 //   status is then Harvest's own (changedBy "harvest"), and `marked` says so.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { Items, PREVIEW_CHARS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./items";
+import { Items, PREVIEW_CHARS, RETURNS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./items";
 import { canWrite, fileEvents, type FileEvents } from "appos-statewire/server";
 import type { StatewireHost } from "statewire/host";
 import { harvestHost } from "./mcp";
@@ -106,8 +106,7 @@ export class Harvest extends DurableObject<Env> {
     // Its first status is set before anyone hears of it: `posted` says it.
     if (mark) {
       this.#items.mark(done.id, mark, "agent");
-      // Its return to New is scheduled as a mark's is: in-progress after an hour, snoozed or parked at its until.
-      if (mark.state === "in-progress" || mark.state === "snoozed" || mark.state === "park") void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
+      if (RETURNS.includes(mark.state)) void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
     }
     this.#tell("posted", done.id, "post", undefined, caller);
     return done;
@@ -118,7 +117,7 @@ export class Harvest extends DurableObject<Env> {
     const from = this.#items.mark(id, mark, by);
     if (from === undefined) return false;
     this.#tell("marked", id, "mark", { from }, caller);
-    if (mark.state === "in-progress" || mark.state === "snoozed") void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
+    if (RETURNS.includes(mark.state)) void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
     return true;
   }
 
