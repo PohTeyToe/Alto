@@ -12,7 +12,7 @@ import { resource } from "@assistant-ui/tap";
 import { useEffect, useRef } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { canWrite, statewireFile } from "appos-statewire/server";
-import { MAX_STROKES, validStroke, type BoardState, type Stroke } from "../src/board";
+import { MAX_STROKES, strokeOf, type BoardState, type Stroke } from "../src/board";
 
 /** Where @statewire/cloudflare kept a board's state before. */
 const OLD_SNAPSHOT = "statewire:snapshot";
@@ -33,7 +33,11 @@ class Strokes {
   migrate(snapshot: unknown) {
     if (this.#sql(`SELECT 1 FROM draw_meta WHERE key = 'migrated'`).length) return;
     const old = (snapshot as Partial<BoardState> | undefined)?.strokes;
-    if (Array.isArray(old)) for (const s of old) if (validStroke(s)) this.add(s);
+    if (Array.isArray(old))
+      for (const s of old as (Stroke | undefined)[]) {
+        const kept = strokeOf(s);
+        if (kept) this.add({ ...kept, ...(typeof s?.by === "string" ? { by: s.by } : {}) });
+      }
     this.#sql(`INSERT INTO draw_meta (key, value) VALUES ('migrated', ?)`, String(Date.now()));
   }
 
@@ -89,18 +93,20 @@ const BoardHost = resource((store: Strokes) => {
     return () => clearTimeout(timer);
   }, [state]);
   const commands = useStatewireCommands({
-    draw(stroke: Stroke) {
+    draw(sent: Stroke) {
       const me = writer(this);
-      if (!validStroke(stroke)) throw new StatewireReject("Not a stroke.");
+      const stroke = strokeOf(sent);
+      if (!stroke) throw new StatewireReject("Not a stroke.");
       // A draw that lands after its own commit would show the stroke live again until it expires.
       if (state.strokes.some((s) => s.id === stroke.id)) return;
       // One stroke in progress per person: a new one replaces the last.
       state.live[me] = { ...stroke, by: me, at: Date.now() };
       expire.current?.();
     },
-    commit(stroke: Stroke) {
+    commit(sent: Stroke) {
       const me = writer(this);
-      if (!validStroke(stroke)) throw new StatewireReject("Not a stroke.");
+      const stroke = strokeOf(sent);
+      if (!stroke) throw new StatewireReject("Not a stroke.");
       delete state.live[me];
       if (state.strokes.some((s) => s.id === stroke.id)) return;
       if (state.strokes.length >= MAX_STROKES) throw new StatewireReject("This board is full. Clear it to keep drawing.");
