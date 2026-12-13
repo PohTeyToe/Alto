@@ -84,7 +84,7 @@ export async function writeRange(
   if (ran) metaStore.put(ran, HIGHEST_KEY);
   metaStore.put(meta, RANGE_KEY);
   putBinding(metaStore, binding);
-  return done(tx);
+  return commit(db, tx);
 }
 
 interface UrlBundleMeta {
@@ -121,7 +121,7 @@ export async function writeUrlBundle(
   metaStore.delete(RANGE_KEY);
   metaStore.put(meta, URL_BUNDLE_KEY);
   putBinding(metaStore, binding);
-  return done(tx);
+  return commit(db, tx);
 }
 
 /**
@@ -162,7 +162,7 @@ export async function writeRemote(db: IDBDatabase, remote: RemoteMeta, binding?:
   metaStore.delete(RANGE_KEY);
   metaStore.put(remote, REMOTE_KEY);
   putBinding(metaStore, binding);
-  return done(tx);
+  return commit(db, tx);
 }
 
 export function parseBundle(bytes: Uint8Array): ParsedBundle {
@@ -224,14 +224,84 @@ function done(tx: IDBTransaction): Promise<void> {
  * and META (the bundle, URL bundle or app from a URL it holds, the parent, the bound app, the builds it ran and, on the
  * keep origin, kept salts). Version 2: no origin in use holds a version 1 one (AUI-856 made every label new).
  */
-export function openStore(): Promise<IDBDatabase> {
+export async function openStore(): Promise<IDBDatabase> {
   const open = indexedDB.open(DB_NAME, 2);
   open.onupgradeneeded = () => {
     open.result.createObjectStore(RESPONSES, { keyPath: "path" });
     open.result.createObjectStore(META);
     open.result.createObjectStore(BUNDLES);
   };
-  return req(open);
+  const db = await req(open);
+  await restoreMeta(db).catch(() => {});
+  return db;
+}
+
+/**
+ * META's copy in Cache Storage (AUI-798). WebKit keeps a cross-site frame's IndexedDB and localStorage in memory only:
+ * Safari, and the iPhone and Mac apps' web views, lose them whenever they quit, while the frame's Cache Storage (where
+ * the app's checked files are, range.ts) is usually kept. So the copy's record (the app it checked, the builds it ran,
+ * its parent) would go at every quit, and the app be read, checked and its publisher asked again, or refused offline.
+ * Every META write is copied here (commit), and a META that opens empty is filled from it (restoreMeta).
+ *
+ * It is this origin's own storage, which the app's code can write as it can IndexedDB, and every reader of META treats
+ * it as the app's to write already (boot.ts checks a stored head against the parent's Trust; sw.ts against the build the
+ * parent names): the copy changes no check. An unsigned bundle's record stays out, as its files are only in IndexedDB.
+ * Erasing the origin takes it with the rest (erase.ts).
+ */
+const META_COPY = "appos-meta";
+const metaCopyUrl = () => `${location.origin}/__appos/meta-copy`;
+
+const BYTES = "$bytes";
+function encodeMeta(entries: [string, unknown][]): string {
+  return JSON.stringify(entries, (_key, value: unknown) => {
+    if (!(value instanceof Uint8Array)) return value;
+    let binary = "";
+    for (let i = 0; i < value.length; i += 0x8000) binary += String.fromCharCode(...value.subarray(i, i + 0x8000));
+    return { [BYTES]: btoa(binary) };
+  });
+}
+
+function decodeMeta(text: string): [string, unknown][] {
+  const parsed: unknown = JSON.parse(text, (_key, value: unknown) => {
+    const bytes = (value as Record<string, unknown> | null)?.[BYTES];
+    if (typeof bytes !== "string" || Object.keys(value as object).length !== 1) return value;
+    return Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0));
+  });
+  return Array.isArray(parsed) ? parsed.filter((e): e is [string, unknown] => Array.isArray(e) && e.length === 2 && typeof e[0] === "string") : [];
+}
+
+/** Commits a META write, then copies META to Cache Storage. A copy that fails leaves the last one: it only speeds a reopen. */
+async function commit(db: IDBDatabase, tx: IDBTransaction): Promise<void> {
+  await done(tx);
+  await copyMeta(db).catch(() => {});
+}
+
+async function copyMeta(db: IDBDatabase): Promise<void> {
+  if (typeof caches === "undefined") return;
+  const store = db.transaction(META).objectStore(META);
+  const [keys, values] = await Promise.all([req(store.getAllKeys()), req(store.getAll())]);
+  const entries = keys.flatMap((k, i): [string, unknown][] => (typeof k === "string" && k !== URL_BUNDLE_KEY ? [[k, values[i]]] : []));
+  await (await caches.open(META_COPY)).put(metaCopyUrl(), new Response(encodeMeta(entries), { headers: { "content-type": "application/json" } }));
+}
+
+/** Fills an empty META from its copy (META_COPY): the browser dropped this origin's IndexedDB, and kept its caches. */
+async function restoreMeta(db: IDBDatabase): Promise<void> {
+  if (typeof caches === "undefined") return;
+  if ((await req(db.transaction(META).objectStore(META).count())) > 0) return;
+  // caches.open would make the cache: an origin that never had one keeps none.
+  if (!(await caches.has(META_COPY))) return;
+  const hit = await (await caches.open(META_COPY)).match(metaCopyUrl());
+  if (!hit) return;
+  const entries = decodeMeta(await hit.text());
+  if (!entries.length) return;
+  const tx = db.transaction(META, "readwrite");
+  const store = tx.objectStore(META);
+  // Only into a META still empty: another page of this origin may have written since.
+  const count = store.count();
+  count.onsuccess = () => {
+    if (count.result === 0) for (const [key, value] of entries) store.put(value, key);
+  };
+  await done(tx);
 }
 
 /** The stored unsigned .wbn for the current URL bundle, or the .swbn of a signed one kept whole (writeRange). */
@@ -307,7 +377,7 @@ export async function writeBinding(db: IDBDatabase, binding: OriginBinding): Pro
   if (!binding.parent && !binding.bound && !binding.chain) return;
   const tx = db.transaction(META, "readwrite");
   putBinding(tx.objectStore(META), binding);
-  return done(tx);
+  return commit(db, tx);
 }
 
 /**
@@ -325,7 +395,7 @@ export async function readKeptSalt(db: IDBDatabase, owner: string): Promise<stri
 export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string): Promise<void> {
   const tx = db.transaction(META, "readwrite");
   tx.objectStore(META).put(salt, saltKey(owner));
-  return done(tx);
+  return commit(db, tx);
 }
 
 /** A slow publisher's answer must not replace a newer read or apply to a different build. */
@@ -339,7 +409,7 @@ export async function writeIdentity(db: IDBDatabase, checked: RangeMeta, identit
   const store = tx.objectStore(META);
   const range = (await req(store.get(RANGE_KEY))) as RangeMeta | undefined;
   if (stillChecking(range, checked)) store.put({ ...range, identity } satisfies RangeMeta, RANGE_KEY);
-  return done(tx);
+  return commit(db, tx);
 }
 
 /**
@@ -352,7 +422,7 @@ export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<vo
   const store = tx.objectStore(META);
   const range = (await req(store.get(RANGE_KEY))) as RangeMeta | undefined;
   if (range?.hash === hash) store.put({ ...range, hash: "" } satisfies RangeMeta, RANGE_KEY);
-  return done(tx);
+  return commit(db, tx);
 }
 
 /**
@@ -367,7 +437,7 @@ export async function clearBundle(db: IDBDatabase, checked?: RangeMeta): Promise
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(BUNDLES).clear();
-  await done(tx);
+  await commit(db, tx);
   return true;
 }
 
