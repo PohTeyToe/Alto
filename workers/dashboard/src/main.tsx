@@ -24,65 +24,84 @@ const Accounts = lazy(() => import("./pages/Accounts").then((m) => ({ default: m
 const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 
-// Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
-restoreReturnHash();
-watchShellErrors();
-pinViewport();
-startPwa();
-warmSandbox();
+// appOS Desktop is gone (Dec 12, 2026), but installed copies still open this page and hand it a bridge to the Mac (a
+// shell among it). The page never uses one: in Desktop (its bridge, or Electron's user agent) it says so and starts
+// nothing, no app loads, so a stale Desktop.app gives no page of appOS a way in.
+const inDesktop = "apposDesktop" in window || /\bElectron\//.test(navigator.userAgent);
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary
-      fallback={(error) => (
-        <div className="app-message" role="alert">
-          <h2>appOS stopped</h2>
-          <p>{errorText(error)}</p>
-          <button onClick={() => location.reload()}>Reload</button>
-        </div>
-      )}
-    >
-      <BrowserRouter>
-        <Suspense fallback={null}>
-          <Routes>
-            {/* appOS's consent page for agents: no shell around it either. */}
-            <Route path="oauth/authorize" element={<Authorize />} />
-            <Route path="oauth/device" element={<Authorize device />} />
-            {/* Where a custom connection's server sends its sign-in window back (src/lib/connections-account.ts): no shell around it. */}
-            <Route path="settings/connections" element={<ConnectionSignIn />} />
-            <Route element={<Layout />}>
-              <Route index element={<Dashboard />} />
-              {/* An open file, then the page its app is on (src/lib/app-url.ts). */}
-              <Route path="apps/:id/*" element={<AppRoute />} />
-              <Route path="a/:did/:id" element={<ShareOpen />} />
-              <Route path="a/:did" element={<ShareOpen />} />
-              <Route path="f/:id" element={<FileOpen />} />
-              <Route path="dev" element={<Dev />} />
-              <Route path="dev/:id" element={<Dev />} />
-              <Route path="settings" element={<Settings />} />
-              <Route path="settings/github" element={<Settings />} />
-              <Route path="settings/atproto" element={<Settings />} />
-              <Route path="accounts" element={<Accounts />} />
-              {/* A file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
-              <Route path=":handle/*" element={<PathOpen />} />
-              {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen sends any other non-address home. */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </Suspense>
-      </BrowserRouter>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+if (inDesktop) {
+  createRoot(document.getElementById("root")!).render(
+    <div className="app-message" role="alert">
+      <h2>appOS Desktop is gone</h2>
+      <p>Use appOS in your browser at {location.origin}. You can delete the Desktop app.</p>
+    </div>,
+  );
+  window.apposStarted = true;
+} else {
+  start();
+}
 
-// The entry and its imports ran. The inline startup check can leave this page alone.
-window.apposStarted = true;
+function start() {
+  // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
+  restoreReturnHash();
+  watchShellErrors();
+  pinViewport();
+  startPwa();
+  warmSandbox();
 
-requestAnimationFrame(() => {
-  startUpdateChecks();
-  void startHosts();
-  // Signed in: this device's AI key and each app's AI grant and limit reach the account.
-  void loadAccount().then((a) => {
-    if (a.status === "signed-in") void syncAi();
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <ErrorBoundary
+        fallback={(error) => (
+          <div className="app-message" role="alert">
+            <h2>appOS stopped</h2>
+            <p>{errorText(error)}</p>
+            <button onClick={() => location.reload()}>Reload</button>
+          </div>
+        )}
+      >
+        <BrowserRouter>
+          <Suspense fallback={null}>
+            <Routes>
+              {/* appOS's consent page for agents: no shell around it either. */}
+              <Route path="oauth/authorize" element={<Authorize />} />
+              <Route path="oauth/device" element={<Authorize device />} />
+              {/* Where a custom connection's server sends its sign-in window back (src/lib/connections-account.ts): no shell around it. */}
+              <Route path="settings/connections" element={<ConnectionSignIn />} />
+              <Route element={<Layout />}>
+                <Route index element={<Dashboard />} />
+                {/* An open file, then the page its app is on (src/lib/app-url.ts). */}
+                <Route path="apps/:id/*" element={<AppRoute />} />
+                <Route path="a/:did/:id" element={<ShareOpen />} />
+                <Route path="a/:did" element={<ShareOpen />} />
+                <Route path="f/:id" element={<FileOpen />} />
+                <Route path="dev" element={<Dev />} />
+                <Route path="dev/:id" element={<Dev />} />
+                <Route path="settings" element={<Settings />} />
+                <Route path="settings/github" element={<Settings />} />
+                <Route path="settings/atproto" element={<Settings />} />
+                <Route path="accounts" element={<Accounts />} />
+                {/* A file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
+                <Route path=":handle/*" element={<PathOpen />} />
+                {/* Only a path that :handle/* doesn't take (one starting //) lands here; PathOpen sends any other non-address home. */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+
+  // The entry and its imports ran. The inline startup check can leave this page alone.
+  window.apposStarted = true;
+
+  requestAnimationFrame(() => {
+    startUpdateChecks();
+    void startHosts();
+    // Signed in: this device's AI key and each app's AI grant and limit reach the account.
+    void loadAccount().then((a) => {
+      if (a.status === "signed-in") void syncAi();
+    });
   });
-});
+}
