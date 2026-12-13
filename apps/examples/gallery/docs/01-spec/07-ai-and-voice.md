@@ -59,7 +59,7 @@ if ((await appos.LanguageModel.availability()) === "available") {
 - appOS's additions, which change none of the standard fields:
   - `model` on `create()`.
   - `maxOutputTokens` on `create()` and `prompt()`: the most one model call writes, thinking included. 4,096 unless set, up to the model's most.
-  - `stopWhen(step)` on `prompt()`: runs after each step that called tools, with `{ index, text, calls: [{ name, input, output, error? }] }`. True ends the prompt there: it answers the text so far, and the conversation keeps the calls and their results.
+  - `stopWhen(step)` on `prompt()`: runs after each step that called tools, with `{ index, text, calls: [{ name, input, output, error? }] }`. True ends the prompt there: it answers the text so far, and the conversation keeps the calls and their results. A prompt without it rejects once the model calls tools 32 times in a row without answering; with it, the loop runs until `stopWhen` or the model ends it.
   - `session.usage`: `inputTokens` (cached ones included), `cacheReadTokens`, `cacheWriteTokens`, `outputTokens`, `reasoningTokens` and `costUsd` so far.
   - A `usage` event after each model call (`e.usage`, with the `model` that answered), and a `reasoning` event as the model thinks (`e.delta`).
 - It never sets the page's global `LanguageModel`.
@@ -69,14 +69,14 @@ if ((await appos.LanguageModel.availability()) === "available") {
 - The `model` id on `create()` is a hint. The provider maps it, or uses its default.
 - Calls go out from appOS, not the app's frame. The app never sees a key.
 - Each model call's `usage` event carries what it cost: `e.usage.costUsd` at the list price of `e.usage.model`, the model that answered, as the spend limit counts it.
-- Errors carry a `code`. `not-configured`: no AI key is set up; appOS itself then offers "Set up AI", which opens Settings, so the app needs no button for it. `denied`: the user turned AI off for this app. `over-limit`: the app spent its daily limit; appOS shows a notice with "Raise limit". `rate-limited`: a gateway refused the call for now.
+- Errors carry a `code`. `not-configured`: no AI key is set up; appOS itself then offers "Set up AI", which opens Settings, so the app needs no button for it. `denied`: the user turned AI off for this app. `over-limit`: the app spent its daily limit; appOS shows a notice with "Raise limit". `rate-limited`: a gateway refused the call for now. `refused`: the model refused to answer, after appOS's refusal fallback (Anthropic's, on every Claude model but Haiku) had its turn.
 
 ## Spend limits
 
 - Each app has a daily limit, per UTC day, on every path: the app's page, and its server in the cloud (a Next.js route handler).
 - A finished call costs its token usage (input, cache reads and writes, output) at the model's list price. appOS keeps one price table. A model it doesn't know costs as much as the dearest one.
 - A call that ends before it finishes, because the app stopped it, the client went away or the provider cut it off, still counts: its prompt and what it streamed, estimated from their length. A call the provider refuses before answering costs nothing.
-- A call starts only while the app's spend today, plus what its running calls may cost (their prompt and output limit), is under its limit. A higher `maxOutputTokens` holds more of the limit while the call runs. Calls started together can't all go over: the last one can go over by what one call costs.
+- A call starts only when what it may cost (its prompt and output limit) fits in what the app's limit has left today, after its spend and what its running calls may cost. A call that doesn't fit gets a lower output limit, down to 256 tokens; below that it fails with `over-limit`. A higher `maxOutputTokens` holds more of the limit while the call runs.
 - Signed in, the account meters both paths together. Signed out, appOS meters the app's calls on that device.
 - There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. A call writes at most 4,096 output tokens unless it asks for more (`maxOutputTokens`), up to the model's most.
 - An app embedded on another site (@assistant-ui/appos-host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's appOS account isn't used: an embed has no appOS sign-in.
