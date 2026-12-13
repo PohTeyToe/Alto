@@ -186,7 +186,11 @@ export function fileEvents(sql: Sql): FileEvents {
     },
     attach(next) {
       emitters = next;
-      for (const [name, data, by] of waiting.splice(0)) tell(name, data, by);
+      // One at a time, so a tell() that throws leaves the rest for the next attach.
+      while (waiting.length) {
+        const [name, data, by] = waiting.shift()!;
+        tell(name, data, by);
+      }
       return () => {
         if (emitters === next) emitters = undefined;
       };
