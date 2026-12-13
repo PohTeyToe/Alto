@@ -123,6 +123,8 @@ export interface Attachment {
 /**
  * A file's name in the workspace: its name in lowercase letters, digits and dashes (accents dropped), at most
  * WORKSPACE_LIMITS.slugChars, and unique among `taken` with -2, -3, …. "file" when nothing is left of it.
+ * Switchboard keeps a copy (apps/switchboard/backend/src/store.ts), since an app's bundle can't import the cloud's:
+ * change both.
  */
 export function slugFor(name: string, taken: ReadonlySet<string>): string {
   const base =

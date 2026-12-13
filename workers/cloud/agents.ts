@@ -95,6 +95,15 @@ export class AgentGrants {
   #all(): AgentGrant[] {
     return [...this.kv.list<AgentGrant>({ prefix: PREFIX })].map(([, g]) => asRead(g));
   }
+  /** Room for one more grant of `user`'s: every grant that no longer lives goes, and their least recently used over OAUTH.grantsPerUser. */
+  #makeRoom(user: string): AgentGrant[] {
+    const all = this.#all();
+    const evicted = all.filter((g) => !this.#live(g));
+    const mine = all.filter((g) => g.user === user && this.#live(g)).sort((a, b) => (a.used ?? a.at) - (b.used ?? b.at));
+    evicted.push(...mine.slice(0, Math.max(0, mine.length - OAUTH.grantsPerUser + 1)));
+    for (const g of evicted) this.kv.delete(PREFIX + g.id);
+    return evicted;
+  }
   #put(g: AgentGrant) {
     this.kv.put(PREFIX + g.id, g);
   }
@@ -136,11 +145,7 @@ export class AgentGrants {
     const secret = "deviceCode" in input ? "" : newSecret();
     const hash = "deviceCode" in input ? input.deviceCode.hash : await sha256B64(secret);
     // From here on, no await: read, decide, write.
-    const all = this.#all();
-    const evicted = all.filter((g) => !this.#live(g));
-    const mine = all.filter((g) => g.user === input.user && this.#live(g)).sort((a, b) => (a.used ?? a.at) - (b.used ?? b.at));
-    evicted.push(...mine.slice(0, Math.max(0, mine.length - OAUTH.grantsPerUser + 1)));
-    for (const g of evicted) this.kv.delete(PREFIX + g.id);
+    const evicted = this.#makeRoom(input.user);
     if ("deviceCode" in input) {
       const { deviceCode, ...rest } = input;
       this.#put({ ...rest, id, at: Date.now(), code: { hash, challenge: "", redirect: "", expiresAt: deviceCode.expiresAt, device: true } });
@@ -164,10 +169,7 @@ export class AgentGrants {
       this.#put(next);
       return { grant: next, evicted: [] };
     }
-    const evicted = all.filter((g) => !this.#live(g));
-    const mine = all.filter((g) => g.user === input.user && this.#live(g)).sort((a, b) => (a.used ?? a.at) - (b.used ?? b.at));
-    evicted.push(...mine.slice(0, Math.max(0, mine.length - OAUTH.grantsPerUser + 1)));
-    for (const g of evicted) this.kv.delete(PREFIX + g.id);
+    const evicted = this.#makeRoom(input.user);
     const grant: AgentGrant = { ...input, id: newGrantId(), via: "mcp", at: Date.now() };
     this.#put(grant);
     return { grant, evicted };

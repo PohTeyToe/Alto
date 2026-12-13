@@ -1601,7 +1601,7 @@ export class Workspace extends DurableObject<Env> {
 }
 
 /** Ends the grant a workspace agent's attachment links on its file. */
-async function unlinkFile(exports: any, f: Attachment, workspaceGrant: string) {
+async function unlinkFile(exports: any, f: Pick<Attachment, "app" | "id" | "grant">, workspaceGrant: string) {
   const ref = parseLiveWorkerId(f.id);
   if (!ref || ref.host !== "cloud") return;
   await exports.AppRunner.getByName(instanceName(f.app, { kind: "actor", className: ref.name, name: ref.key, path: "/" }))
@@ -4846,7 +4846,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const made: Attachment | { error: string; message: string } = await ws.attach(agent.id, { app, id: str("id"), kind: ref.name, grant: link.grant, role: link.role, name: link.name });
     if ("error" in made) {
       // The agent went meanwhile, or has too many files: the grant just linked goes too.
-      await unlinkFile(exports, { app, id: str("id"), kind: ref.name, grant: link.grant, role: link.role, name: link.name, slug: "", at: 0 }, agent.id);
+      await unlinkFile(exports, { app, id: str("id"), grant: link.grant }, agent.id);
       return fail(made.error, made.message, made.error === "too-many" ? 429 : 404);
     }
     log("workspace-attach", { app });
@@ -4854,7 +4854,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
-    return leaving(request, () => this.#answer(request), () => streamedOn.has(request));
+    return leaving(request, () => this.#answer(request));
   }
 
   async #answer(request: Request): Promise<Response> {
@@ -4941,10 +4941,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
           : fail("not-found", "Unknown bundle.", 404);
       }
-      // Served from BUNDLES, on its own domain (AUI-868): where links and feeds made before point.
-      if ((request.method === "GET" || request.method === "HEAD") && m[2]) {
-        return new Response(null, { status: 301, headers: { Location: bundleUrl(did, m[2]), "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*" } });
-      }
+      // GET and HEAD of a bundle by hash: the dashboard worker redirects them to BUNDLES itself (toBundle).
       if (request.method === "POST" && !m[2]) {
         if (!(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);
         return store.fetch(
