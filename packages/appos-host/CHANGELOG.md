@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `LoadedBundle` (what `loadBundle` answers) drops `key`, which nothing read since the origin label came from the page's
+  origin (0.0.14); `loadBundle` stays.
 - `VerifiedIdentity` drops `offline`, `handle` and `sources`, which nothing read: a publisher that can't be reached is
   always a `publisher-unavailable` error (before, with a kept identity, an answer marked offline that every caller
   turned away), `handle` was never set, and `sources` was never read. An identity without `sources` is accepted.

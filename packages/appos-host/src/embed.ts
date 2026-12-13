@@ -44,7 +44,7 @@
 //   app  -> host  appos:location, appos:restart (it opens again where it was), appos:open-settings, appos:voice
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
-import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, ownSandbox, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { innerBundle, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
@@ -208,8 +208,6 @@ export interface LoadedBundle {
   /** The DID (signed) or the URL (unsigned). */
   id: string;
   signed: boolean;
-  /** The origin label: hash of the DID or URL. */
-  key: string;
   name: string;
   icon?: string;
   /** The release its signed manifest names (appos.version, appos.build): what a copy that runs it ran (Trust.highest). */
@@ -246,7 +244,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
     if (new URL(id).origin !== location.origin) {
       throw new EmbedError("unsigned", `An unsigned bundle must come from this site (${location.origin}). Sign it (appos sign) to embed it from ${new URL(id).origin}.`);
     }
-    return { bytes, hash, build: await sha512Hex(view), id, signed: false, key: await labelForUrl(id), ...nameOf(view) };
+    return { bytes, hash, build: await sha512Hex(view), id, signed: false, ...nameOf(view) };
   }
   let signed;
   try {
@@ -258,7 +256,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
   if (!parseDid(signed.webBundleId)) {
     throw new EmbedError("bad-identity", `"${signed.webBundleId}" is not a DID appOS runs (did:key, did:web, did:plc).`);
   }
-  return { bytes, hash, build: await sha512Hex(innerBundle(view)), id: signed.webBundleId, signed: true, key: await labelForId(signed.webBundleId), ...nameOf(signed.bundle) };
+  return { bytes, hash, build: await sha512Hex(innerBundle(view)), id: signed.webBundleId, signed: true, ...nameOf(signed.bundle) };
 }
 
 const isRemote = (src: EmbedOptions["src"]): src is RemoteSrc => typeof src === "object" && src !== null && "remote" in src;
@@ -406,7 +404,6 @@ async function openBundle(
           seed: [],
           id: cached.did,
           signed: true,
-          key: await labelForId(cached.did),
           name: cached.name ?? "This app",
           icon: cached.icon,
           permissions: cached.manifest.permissions,
@@ -439,7 +436,6 @@ async function ranged(read: BundleAt): Promise<RangedBundle> {
         ),
     id: read.did,
     signed: true,
-    key: await labelForId(read.did),
     name: read.name ?? "This app",
     icon: read.icon,
     permissions: read.manifest.permissions,
