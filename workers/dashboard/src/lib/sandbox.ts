@@ -507,8 +507,9 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
  * If the app's private sandbox origin already holds this exact bundle, the
  * iframe goes straight to the app's URL and the service worker serves it.
  * Otherwise it loads the boot page, which skips the bundle transfer when the
- * stored hash matches. Either way the frame stays hidden until the app's own
- * document has loaded. Returns a cleanup function.
+ * stored hash matches. Either way the frame stays hidden until the app shows:
+ * at its first paint after DOMContentLoaded (with `paints`, a pane), else once
+ * its document has loaded. Returns a cleanup function.
  */
 export function launch(
   iframe: HTMLIFrameElement,
@@ -613,10 +614,8 @@ export function launch(
     }, PAINT_WAIT_MS);
   };
 
-  const COLD_SEED_WAIT_MS = 2500;
   interface ColdSeed {
     done?: { start: number; bytes: ArrayBuffer }[] | null;
-    promise: Promise<{ start: number; bytes: ArrayBuffer }[] | undefined>;
     abort: AbortController;
   }
   let verifyKeys = false;
@@ -634,14 +633,9 @@ export function launch(
     // supplyReact) on the shell's preconnected CDN socket in parallel with boot.html.
     if (app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)) {
       const seedAbort = new AbortController();
-      const entry: ColdSeed = {
-        abort: seedAbort,
-        promise: Promise.resolve(undefined),
-      };
-      entry.promise = prefetchColdSeed(app.bundleUrl, seedAbort.signal).then((parts) => {
-        if (seedAbort.signal.aborted) return undefined;
-        entry.done = parts ?? null;
-        return parts;
+      const entry: ColdSeed = { abort: seedAbort };
+      void prefetchColdSeed(app.bundleUrl, seedAbort.signal).then((parts) => {
+        if (!seedAbort.signal.aborted) entry.done = parts ?? null;
       });
       coldSeed = entry;
     }
@@ -689,16 +683,10 @@ export function launch(
           coldSeed = undefined;
           seed = current.done ?? undefined;
         } else {
-          // boot.html is ready before the shell's preconnected stream finished: let boot.html register sw.js and fetch
-          // did.json in parallel while the stream finishes (preserving the 223 kB local supplyReact injection).
-          frame.post({ type: "appos:prepare", did: app.bundleId, worker: true });
-          seed = await Promise.race([
-            current.promise,
-            new Promise<undefined>((r) => setTimeout(r, COLD_SEED_WAIT_MS)),
-          ]);
-          if (coldSeed === current) coldSeed = undefined;
-          if (seed === undefined) current.abort.abort();
-          if (disposed || gen !== bootGen) return;
+          // boot.html is ready before the stream finished: it reads the startup bytes itself, at once. Waiting for the
+          // stream cost a slow connection up to its whole length, then threw a partial stream away (review 776).
+          coldSeed = undefined;
+          current.abort.abort();
         }
       }
       frame.post(

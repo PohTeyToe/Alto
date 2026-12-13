@@ -612,13 +612,11 @@ async function handle(origin: string, message: unknown) {
   if (busy) return;
 
   if (data?.type === "appos:prepare") {
-    const { did, worker } = message as { did?: unknown; worker?: unknown };
+    const { did } = message as { did?: unknown };
     if (preparing || typeof did !== "string" || !did) return;
     preparing = true;
     if (!(await owns(did)) || busy) return;
-    // A committed launch passes `worker: true` so sw.js registers while the parent finishes streaming coldSeed;
-    // speculative prepare frames omit it, since the shell may still drop them before opening.
-    if (worker === true) workerReady().catch(() => {});
+    // Only the publisher lookup: the worker registers on appos:open/load, since the shell may still drop this frame.
     prepared = { did, at: performance.now(), fetcher: prefetchDid(did) };
     return;
   }

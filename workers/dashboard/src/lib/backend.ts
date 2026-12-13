@@ -184,13 +184,13 @@ const LIVE_WORKERS_TTL_MS = 5_000;
 const cachedLiveWorkers = new Map<string, { at: number; entries: LiveWorkerEntry[] }>();
 const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[]>>();
 
-function dropLiveWorkersCache(did?: string) {
-  if (!did) {
-    cachedLiveWorkers.clear();
-    return;
-  }
-  for (const key of cachedLiveWorkers.keys()) {
-    if (key.endsWith(`\0${did}`)) cachedLiveWorkers.delete(key);
+/** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
+function dropLiveWorkersCache(did: string) {
+  for (const key of [...cachedLiveWorkers.keys(), ...pendingLiveWorkers.keys()]) {
+    if (key.endsWith(`\0${did}`)) {
+      cachedLiveWorkers.delete(key);
+      pendingLiveWorkers.delete(key);
+    }
   }
 }
 
@@ -210,7 +210,8 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
     const res = await routeLiveWorker(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app)).catch(() => undefined);
     if (!res?.ok) return [];
     const entries = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
-    cachedLiveWorkers.set(cacheKey, { at: Date.now(), entries });
+    // Only a list nothing changed under: a drop while it ran forgot it.
+    if (pendingLiveWorkers.get(cacheKey) === run) cachedLiveWorkers.set(cacheKey, { at: Date.now(), entries });
     return entries;
   })().finally(() => {
     if (pendingLiveWorkers.get(cacheKey) === run) pendingLiveWorkers.delete(cacheKey);
@@ -256,6 +257,8 @@ export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | 
   };
   const side = cloudSide(app);
   const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
+  // Closing to the web, members, links, room: the person's own change, so the file list is read again.
+  if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
   const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
   if (!res.ok || !out) throw new CloudError(out?.error ?? "error", out?.message ?? `The host answered ${res.status}.`);
   return out;
