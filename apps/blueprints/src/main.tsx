@@ -19,11 +19,10 @@ import { appos } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, Textarea } from "appos-ui";
 import { History } from "lucide-react";
-import { DiffRows, LineCounts, patchLines, tally, type DiffLine } from "appos-ui/diff";
+import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "appos-ui/diff";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
-import { unified } from "../backend/src/diff";
 import type { Proposal } from "../backend/src/store";
 import { inline, render } from "./markdown";
 import { call, Colophon, errorText, go, Header, keepPlace, Link, liveWorker, onNavigate, Page, plural, post, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Tag, Time } from "./page";
@@ -609,7 +608,7 @@ function HistoryScreen({ s }: { s: HistoryShown }) {
 function VersionScreen({ s }: { s: Extract<Shown, { name: "version" }> }) {
   const { id, version, page: data } = s;
   const meta = data.history.find((v) => v.version === version);
-  const lines = useMemo(() => patchLines(unified(data.previous ?? "", data.text ?? "")), [data.previous, data.text]);
+  const lines = useMemo(() => lineDiff(data.previous ?? "", data.text ?? ""), [data.previous, data.text]);
   return (
     <Screen header={<Header title={`${data.blueprint?.title ?? id}, version ${version}`} back={`/b/${id}/history`} />}>
       {meta && (
@@ -627,9 +626,13 @@ function VersionScreen({ s }: { s: Extract<Shown, { name: "version" }> }) {
           )}
         </Colophon>
       )}
-      <div className="overflow-hidden rounded-surface border">
-        <DiffRows lines={lines} />
-      </div>
+      {lines ? (
+        <div className="overflow-hidden rounded-surface border">
+          <DiffRows lines={lines} />
+        </div>
+      ) : (
+        <Quiet>Too large to show as a diff.</Quiet>
+      )}
     </Screen>
   );
 }

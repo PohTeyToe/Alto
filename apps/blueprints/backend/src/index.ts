@@ -258,7 +258,7 @@ export class Blueprints extends DurableObject<Env> {
         id,
         version,
         text,
-        ...(version > 1 && { previous: store.versionText(id, version - 1) }),
+        ...(v !== null && version > 1 && { previous: store.versionText(id, version - 1) }),
         ...(!blueprint.text && { removed: true }),
         constraints: store.constraints(id),
         open: store.proposals({ status: "open", blueprint: id }).map((p) => this.#view(p)),
