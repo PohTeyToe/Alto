@@ -31,6 +31,12 @@ let live: LiveText | undefined;
 let editor: HTMLTextAreaElement | null = null;
 let picker: HTMLInputElement | null = null;
 
+/**
+ * False while a live file's text isn't known yet (its cloud copy hasn't come; this device's copy shows meanwhile): an
+ * empty-looking document then may not be empty, so Import opens a new one.
+ */
+let known = true;
+
 /** What the page shows. A new object on every change, which redraws it. */
 let view = { text, editing, started, message };
 const redraws = new Set<() => void>();
@@ -55,12 +61,34 @@ function nameFile() {
   }
 }
 
+/** Where `offset` in `was` is in `now`: past the stretch that changed, it moves with the text around it. */
+function moved(was: string, now: string, offset: number) {
+  const n = Math.min(was.length, now.length);
+  let from = 0;
+  while (from < n && was[from] === now[from]) from++;
+  let end = 0;
+  while (end < n - from && was[was.length - 1 - end] === now[now.length - 1 - end]) end++;
+  if (offset <= from) return offset;
+  if (offset >= was.length - end) return offset + now.length - was.length;
+  // Inside what changed: the end of the new text there.
+  return now.length - end;
+}
+
+/** Puts the document's text in the text box, the selection kept on the text it was on. */
+function showInEditor(el: HTMLTextAreaElement) {
+  const was = el.value;
+  if (was === text) return;
+  const { selectionStart, selectionEnd } = el;
+  el.value = text;
+  el.setSelectionRange(moved(was, text, selectionStart), moved(was, text, selectionEnd));
+}
+
 function setEditing(on: boolean) {
   if (editing && !on) void flush();
   editing = on;
   // A text box already showing takes the text (one that opens starts with it, focused: editorRef).
   if (on && editor) {
-    if (editor.value !== text) editor.value = text;
+    showInEditor(editor);
     editor.focus();
   }
   redraw();
@@ -82,11 +110,7 @@ function applyRemote(incoming: string) {
   text = incoming;
   void saveDoc(id, text);
   nameFile();
-  if (editing && editor) {
-    const { selectionStart, selectionEnd } = editor;
-    editor.value = text;
-    editor.setSelectionRange(Math.min(selectionStart, text.length), Math.min(selectionEnd, text.length));
-  }
+  if (editing && editor) showInEditor(editor);
   redraw();
 }
 
@@ -107,7 +131,12 @@ function typed(value: string) {
 
 /** Puts `incoming` here when this document is empty, else in a new file. */
 async function place(incoming: string) {
-  if (!text.trim()) {
+  // Not before the document is read: until then, empty here doesn't mean empty.
+  const read = await ready.then(
+    () => true,
+    () => false,
+  );
+  if (read && known && !text.trim()) {
     text = incoming;
     await saveDoc(id, text);
     live?.save(text);
@@ -210,7 +239,11 @@ async function start() {
       await saveDoc(id, text);
     } else {
       // Slow or offline: show what this device has, and take the cloud's text when it comes.
-      void file.loaded().then((t) => applyRemote(t));
+      known = false;
+      void file.loaded().then((t) => {
+        known = true;
+        applyRemote(t);
+      });
     }
   } else if (rec) text = rec.text;
   else {
@@ -292,4 +325,4 @@ function Markdown() {
 }
 
 createRoot(document.getElementById("root")!).render(<Markdown />);
-void start();
+const ready = start();
