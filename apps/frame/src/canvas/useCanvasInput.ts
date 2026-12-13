@@ -470,13 +470,15 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       editor.setViewport({ ...v, x: v.x - e.deltaX * scale, y: v.y - e.deltaY * scale });
     }
 
-    // Safari reports trackpad pinches as gesture events instead of ctrl+wheel.
+    // Safari reports trackpad pinches as gesture events instead of ctrl+wheel. On a touch screen it sends them too,
+    // alongside the two touch pointers that already pinch, so those are left to the pointers.
     function onGestureStart(e: Event) {
       e.preventDefault();
       gestureStartZoom = editor.getState().viewport.zoom;
     }
     function onGestureChange(e: Event) {
       e.preventDefault();
+      if (touches.size > 1) return;
       const ge = e as GestureEvent;
       editor.setViewport(zoomAround(editor.getState().viewport, local(ge), gestureStartZoom * ge.scale));
     }
