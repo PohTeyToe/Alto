@@ -4973,12 +4973,26 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   /**
    * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
    * rename, move, mkdir, folder (rename or move one), rmdir. POST /drive/migrate { dry?, names? }: names the files
-   * they owned before the Drive (names: an app's name by DID, else the class), dry by default. It only ever ran by hand:
-   * no page, CLI or other repo (nomOS, the Board, appos-examples) calls it. A dry run on Simon's account on Dec 12, 2026
-   * found 0 of his 54 files unnamed; other accounts can't be counted from outside (a file without a Drive entry still
-   * lists in Home, without a name or an address). Remove it on Jan 12, 2027, with AppStore.ownedBy, Drive.migrate and
-   * Tree.migrate, unless someone reports a file in Home with no name.
+   * they owned before the Drive (names: an app's name by DID, else the class), dry by default. Home's list (GET /actors)
+   * runs it for the person when one of their files has no Drive entry, with an info event "drive migrate ran: n files"
+   * (a dry run on Simon's account on Dec 12, 2026 found 0 of his 54). Remove the route, that check, AppStore.ownedBy,
+   * Drive.migrate and Tree.migrate on Jan 12, 2027 if no such event has fired by then.
    */
+  /** The Drive migration for `user`: names each file they own that their Drive doesn't know yet (written when `write`). */
+  async #migrateDrive(user: string, names: Record<string, unknown>, write: boolean): Promise<Assignment[]> {
+    const apps = (await this.ctx.exports.Inbox.getByName(user).apps()) as string[];
+    const files: Unnamed[] = [];
+    for (const did of apps) {
+      const owned: ReturnType<AppStore["ownedBy"]> = await this.ctx.exports.AppStore.getByName(did).ownedBy(user);
+      for (const f of owned) {
+        files.push({ id: f.id, app: did, base: f.title ?? baseName(names[did], parseLiveWorkerId(f.id)!.name), order: f.order, ...(f.deleted !== undefined ? { trashed: f.deleted } : {}) });
+      }
+    }
+    const assigned: Assignment[] = await this.ctx.exports.Drive.getByName(user).migrate(files, write);
+    log("drive-migrate", { write, n: assigned.length, renamed: assigned.filter((a) => a.name !== a.from).length });
+    return assigned;
+  }
+
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
     if (path === "/drive" && request.method === "GET") return json(await drive.list());
@@ -4991,18 +5005,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (path === "/drive/migrate" && request.method === "POST") {
       const names = (body?.names && typeof body.names === "object" ? body.names : {}) as Record<string, unknown>;
-      const apps = (await this.ctx.exports.Inbox.getByName(user).apps()) as string[];
-      const files: Unnamed[] = [];
-      for (const did of apps) {
-        const owned: ReturnType<AppStore["ownedBy"]> = await this.ctx.exports.AppStore.getByName(did).ownedBy(user);
-        for (const f of owned) {
-          files.push({ id: f.id, app: did, base: f.title ?? baseName(names[did], parseLiveWorkerId(f.id)!.name), order: f.order, ...(f.deleted !== undefined ? { trashed: f.deleted } : {}) });
-        }
-      }
       const write = body?.dry === false;
-      const assigned: Assignment[] = await drive.migrate(files, write);
-      log("drive-migrate", { write, n: assigned.length, renamed: assigned.filter((a) => a.name !== a.from).length });
-      return json({ dry: !write, assigned });
+      return json({ dry: !write, assigned: await this.#migrateDrive(user, names, write) });
     }
     return fail("not-found", "Not found", 404);
   }
@@ -5348,7 +5352,18 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const files = per.flat();
       const directory = this.ctx.exports.Directory.getByName("all");
       // Their handle starts their files' paths (claimed here the first time, as on /me).
-      const [mine, handle]: [ReturnType<Drive["list"]>, string] = await Promise.all([this.ctx.exports.Drive.getByName(user).list(), directory.claim(user, person!.handle)]);
+      const [listed, handle]: [ReturnType<Drive["list"]>, string] = await Promise.all([this.ctx.exports.Drive.getByName(user).list(), directory.claim(user, person!.handle)]);
+      let mine = listed;
+      // A file of theirs the Drive doesn't know (made before the Drive, Nov 26): their Drive's migration names it, once,
+      // and the list is read again. An info event says it ran (nomOS's error log), so the route's removal can be judged.
+      const known = new Set(mine.files.map((d) => `${d.app} ${d.id}`));
+      if (files.some((f) => f.owner === user && !known.has(`${f.app.did} ${f.id}`))) {
+        const assigned = await this.#migrateDrive(user, {}, true).catch(() => [] as Assignment[]);
+        if (assigned.length) {
+          log("client-error", { app: "appos-shell", code: "console-warn", message: `drive migrate ran: ${assigned.length} files`, route: "/actors", count: 1 });
+          mine = await this.ctx.exports.Drive.getByName(user).list();
+        }
+      }
       const folderOf = new Map(mine.folders.map((f) => [f.id, f]));
       const pathIn = (d: DriveFile) => {
         const out = [d.name];
