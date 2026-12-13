@@ -387,8 +387,9 @@ function makeAppos(state) {
       const info = state.info;
       if (!info) throw new Error("env.appos.identity is ready once the first request arrives.");
       const current = als.getStore();
-      // A request from the open web or at a signed URL (no user the platform vouches for): nobody, never the owner.
-      if (current?.web || current?.signed) return Object.freeze({ app: info.app, user: undefined, roles: Object.freeze([]) });
+      // A request from the open web or at a signed URL, or a WebSocket's event with no person behind it (no user the
+      // platform vouches for): nobody, never the owner.
+      if (current?.web || current?.signed || current?.socket) return Object.freeze({ app: info.app, user: undefined, roles: Object.freeze([]) });
       const user = current?.user ?? info.owner;
       const roles = current?.roles ?? (user === info.owner ? ["owner"] : []);
       return Object.freeze({ app: info.app, user, roles: Object.freeze([...roles]) });
@@ -588,7 +589,9 @@ function wrap(Base, name) {
         if (typeof accept === "function") {
           ctx.acceptWebSocket = (ws, tags) => {
             const store = als.getStore();
-            const mine = [...(store?.user ? ["appos.user:" + store.user] : []), ...(store?.grant ? ["appos.grant:" + store.grant] : [])];
+            // Its roles too: a role change closes it (__apposCloseUser), so they hold while it is open, and its messages
+            // run as that person (#socket).
+            const mine = [...(store?.user ? ["appos.user:" + store.user, "appos.roles:" + (store.roles ?? []).join(",")] : []), ...(store?.grant ? ["appos.grant:" + store.grant] : [])];
             return apply(accept, ctx, [ws, mine.length ? [...(tags ?? []), ...mine] : tags]);
           };
         }
@@ -640,6 +643,34 @@ function wrap(Base, name) {
         try { ws.close(4403, "access revoked"); n++; } catch {}
       }
       return n;
+    }
+    // A hibernated WebSocket's events run as the person who opened it (its tags, set at accept), never as nobody's
+    // default (the owner).
+    webSocketMessage(ws, message) {
+      return this.#socket(super.webSocketMessage, ws, [ws, message]);
+    }
+    webSocketClose(ws, code, reason, wasClean) {
+      return this.#socket(super.webSocketClose, ws, [ws, code, reason, wasClean]);
+    }
+    webSocketError(ws, error) {
+      return this.#socket(super.webSocketError, ws, [ws, error]);
+    }
+    #socket(fn, ws, args) {
+      if (typeof fn !== "function") return undefined;
+      let tags = [];
+      try {
+        if (typeof this.#ctx.getTags === "function") tags = this.#ctx.getTags(ws) ?? [];
+      } catch {}
+      const tag = (p) => {
+        for (let i = 0; i < tags.length; i++) if (typeof tags[i] === "string" && tags[i].startsWith(p)) return tags[i].slice(p.length);
+        return undefined;
+      };
+      const user = tag("appos.user:");
+      const grant = tag("appos.grant:");
+      const store = user
+        ? { user, roles: (tag("appos.roles:") ?? "").split(",").filter(Boolean), ...(grant && GRANT_RE.test(grant) ? { grant } : {}) }
+        : { user: undefined, roles: [], socket: true };
+      return als.run(store, () => apply(fn, this, args));
     }
     __apposAttach(platform, info) {
       this.__apposState.platform = platform;
