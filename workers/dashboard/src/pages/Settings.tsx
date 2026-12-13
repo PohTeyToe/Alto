@@ -13,7 +13,7 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
-import { CAPABILITIES, PROVIDERS, allGrants, grantsOf, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
+import { CAPABILITIES, PROVIDERS, allGrants, grantsOf, isProvider, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
   finishConnect,
@@ -434,8 +434,8 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
           <span>{CAPABILITIES[cap].label}</span>
           <span className="settings-saved">
             <span className="settings-hint">{GRANT_LABEL[grants[cap]!]}</span>
-            {/* The Atmosphere account's yes names the kinds of records: only its own prompt gives it (Reset, then the app asks). */}
-            {!(cap === "atproto" && grants[cap] !== "granted") && (
+            {/* A provider's yes carries the scopes its prompt names: only that prompt gives it (Reset, then the app asks). */}
+            {!(isProvider(cap) && grants[cap] !== "granted") && (
               <button
                 type="button"
                 className="ghost"
