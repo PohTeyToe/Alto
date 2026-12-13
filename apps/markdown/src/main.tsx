@@ -8,6 +8,7 @@
 import "./styles.css";
 import { appos, type LiveText } from "@assistant-ui/appos";
 import { copyText, Button } from "appos-ui";
+import { findAgain } from "appos-ui/find-again";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeDoc } from "./link";
@@ -65,15 +66,6 @@ function nameFile() {
   }
 }
 
-/** How much unchanged text on each side of a selection finds it again in a document changed around it. */
-const CONTEXT = [40, 20, 10, 5];
-
-/** Where `part` is in `text`, when it is there exactly once; else -1. */
-function once(text: string, part: string) {
-  const at = text.indexOf(part);
-  return at >= 0 && text.indexOf(part, at + 1) < 0 ? at : -1;
-}
-
 /**
  * Where the selection `start`–`end` in `was` is in `now`. Outside the stretch that changed, it moves with the text
  * around it; text put in right at its start goes before it, not into it (a caret stays before such text). Inside the
@@ -91,12 +83,8 @@ function moved(was: string, now: string, start: number, end: number): [number, n
     offset < from || (offset === from && !(isStart && start < end && to === from)) ? offset : offset >= to ? offset + now.length - was.length : undefined;
   const [a, b] = [at(start, true), at(end, false)];
   if (a !== undefined && b !== undefined) return [a, b];
-  for (const k of CONTEXT) {
-    const before = was.slice(Math.max(0, start - k), start);
-    const around = before + was.slice(start, end) + was.slice(end, end + k);
-    const found = once(now, around);
-    if (found >= 0 && once(was, around) >= 0) return [found + before.length, found + before.length + end - start];
-  }
+  const found = findAgain(was, now, start, end);
+  if (found !== undefined) return [found, found + end - start];
   const close = (offset: number | undefined) => offset ?? now.length - same;
   return [close(a), close(b)];
 }

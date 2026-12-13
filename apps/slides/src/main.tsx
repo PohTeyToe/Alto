@@ -7,6 +7,7 @@ import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, cn } from "appos-ui";
 import { Markdown } from "appos-ui/markdown";
+import { findAgain } from "appos-ui/find-again";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
@@ -32,35 +33,18 @@ function stretch(a: string, b: string) {
 
 /**
  * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
- * inside, found again by the text it had and around it (CONTEXT). Not found once, it closes up where the change ends.
+ * inside, found again by the text it had and around it (findAgain). Not found once, it closes up where the change ends.
  */
 function kept(was: string, now: string, start: number, end: number): [number, number] {
   const d = stretch(was, now);
   const outside = (i: number) => (i <= d.from ? i : i >= d.to ? i + d.toB - d.to : undefined);
   const [from, to] = [outside(start), outside(end)];
   if (from !== undefined && to !== undefined) return [from, to];
-  for (const k of CONTEXT) {
-    const before = was.slice(Math.max(0, start - k), start);
-    const around = before + was.slice(start, end) + was.slice(end, end + k);
-    const at = once(now, around);
-    if (at >= 0 && once(was, around) >= 0) return [at + before.length, at + before.length + end - start];
-  }
+  const found = findAgain(was, now, start, end);
+  if (found !== undefined) return [found, found + end - start];
   const at = Math.min(start, d.toB);
   return [at, at];
 }
-
-/**
- * Where `part` is in `text`, when it is there exactly once; else -1. A stretch found again has to be once in the deck
- * it came from too: text that was twice there (two rows alike) and is once now only because the other one changed is
- * the other row, not this one.
- */
-function once(text: string, part: string) {
-  const at = text.indexOf(part);
-  return at >= 0 && text.indexOf(part, at + 1) < 0 ? at : -1;
-}
-
-/** How much unchanged text on each side of the person's typing finds it again in a deck changed around it: the most that is still there. */
-const CONTEXT = [40, 20, 10, 5];
 
 /**
  * The person's typing (`mine`, over `base`) laid over the file as it is now (`theirs`, which someone else changed since
@@ -79,15 +63,8 @@ function rebase(base: string, mine: string, theirs: string): { text: string; mov
   if (m.to <= t.from) return merged(mine.slice(0, m.toB) + base.slice(m.to, t.from) + theirs.slice(t.from));
   if (t.to <= m.from) return merged(theirs.slice(0, t.toB) + base.slice(t.to, m.from) + mine.slice(m.from), t.toB + m.from - t.to);
   // Their changes on both sides of the typing: find what the person changed, with the text around it, once in theirs.
-  for (const k of CONTEXT) {
-    const before = base.slice(Math.max(0, m.from - k), m.from);
-    const after = base.slice(m.to, m.to + k);
-    const was = before + base.slice(m.from, m.to) + after;
-    const at = once(theirs, was);
-    if (at >= 0 && once(base, was) >= 0) {
-      return merged(theirs.slice(0, at + before.length) + mine.slice(m.from, m.toB) + theirs.slice(at + was.length - after.length), at + before.length);
-    }
-  }
+  const at = findAgain(base, theirs, m.from, m.to);
+  if (at !== undefined) return merged(theirs.slice(0, at) + mine.slice(m.from, m.toB) + theirs.slice(at + m.to - m.from), at);
   return merged(mine);
 }
 
