@@ -20,7 +20,7 @@
 //   run(list)               checks them; throws with what failed
 //   names(list)             the units, as one line
 import { execFile, execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -61,7 +61,8 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
   }
   /** The trailer each landed commit gets, when a run is named. */
   const TRAILER = argv.length ? ["--trailer", `Run: ${argv[1]}`] : [];
-  const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  // The on-disk spelling: a worktree reached through ~/Code on a case-insensitive disk would give tsc two names per file (TS1149).
+  const ROOT = realpathSync.native(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim());
   process.chdir(ROOT);
   const run = (cmd, args, env) => exec(cmd, args, { cwd: ROOT, env });
 

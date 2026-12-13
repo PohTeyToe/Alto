@@ -6,22 +6,17 @@
 // root config (package.json, the lockfile, pnpm-workspace.yaml, any tsconfig) checks them all. They run side by side.
 //   node scripts/typecheck-changed.mjs <base> [<head>]   what base..head changed (head: the working tree); all of them
 //                                                        when base isn't a commit here
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { changedFiles as gitChanged, exec as run } from "../packages/appos-land/land.mjs";
 
 // The on-disk spelling: a worktree reached through ~/Code on a case-insensitive disk would give tsc two names per file (TS1149).
 const ROOT = realpathSync.native(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim());
 
-/** A command's exit code and output; never throws. */
-export function exec(cmd, args, env) {
-  return new Promise((resolve) => {
-    execFile(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, maxBuffer: 64 << 20 }, (err, stdout, stderr) =>
-      resolve({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, out: `${stdout}${stderr}`, stdout }),
-    );
-  });
-}
+/** A command's exit code and output, from the repo's root; never throws. */
+const exec = (cmd, args, env) => run(cmd, args, { cwd: ROOT, env });
 
 /** The workspace's package folders (pnpm-workspace.yaml), "." the root's. */
 function workspacePackages() {
@@ -104,12 +99,7 @@ export async function typecheck(list) {
 
 export const names = (list) => list.map((p) => p.name).join(", ") || "nothing";
 
-export async function changedFiles(from, to) {
-  const args = to ? ["diff", "--name-only", "--no-renames", from, to] : ["diff", "--name-only", "--no-renames", from];
-  const r = await exec("git", args);
-  if (r.code !== 0) throw new Error(`git diff failed:\n${r.out.trim()}`);
-  return r.stdout.split("\n").filter(Boolean);
-}
+const changedFiles = (from, to) => gitChanged(from, to, ROOT);
 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
