@@ -240,6 +240,12 @@ export const DIFF_ROWS = 2000;
  */
 export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
   const [chunks, setChunks] = useState(1);
+  // Another diff opens at its first chunk again.
+  const [shownLines, setShownLines] = useState(lines);
+  if (shownLines !== lines) {
+    setShownLines(lines);
+    setChunks(1);
+  }
   // Both number columns as wide as the largest number.
   const width = useMemo(() => {
     let most = 0;
