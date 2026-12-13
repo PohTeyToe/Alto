@@ -23,10 +23,10 @@ export type McpFile = Pick<FileEntry, "url" | "command" | "endpoint">;
  */
 type McpCaller = { name: string; version: string };
 
-async function connectOnce(file: McpFile, caller: McpCaller, fetcher: typeof fetch): Promise<Client> {
+async function connectOnce(file: McpFile, caller: McpCaller): Promise<Client> {
   const client = new Client(caller, { versionNegotiation: { mode: "auto" } });
-  const token = await bearer({ url: file.url, name: file.command }, fetcher);
-  await client.connect(new StreamableHTTPClientTransport(new URL(file.endpoint), { fetch: fetcher, requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+  const token = await bearer({ url: file.url, name: file.command });
+  await client.connect(new StreamableHTTPClientTransport(new URL(file.endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
   return client;
 }
 
@@ -34,14 +34,14 @@ async function connectOnce(file: McpFile, caller: McpCaller, fetcher: typeof fet
  * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too (appOS apps/harvest/cli).
  * A token the server refused (expired, revoked): once more with a new one. Signed out: SignedOut, as auth.ts says it.
  */
-export async function connect(file: McpFile, caller: McpCaller, fetcher: typeof fetch = fetch): Promise<Client> {
+export async function connect(file: McpFile, caller: McpCaller): Promise<Client> {
   try {
-    return await connectOnce(file, caller, fetcher);
+    return await connectOnce(file, caller);
   } catch (error) {
     if (error instanceof SignedOut) throw error;
     forgetToken({ url: file.url, name: file.command });
     try {
-      return await connectOnce(file, caller, fetcher);
+      return await connectOnce(file, caller);
     } catch (again) {
       if (again instanceof SignedOut) throw again;
       throw new Error(`${file.command}'s MCP server didn't answer (${error instanceof Error ? error.message : String(error)}).`);
