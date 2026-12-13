@@ -7,7 +7,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed without a file list is refused: it is signed
 // again (appos resign).
-import { appWithBundleId, listApps, manifestFields, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { appWithBundleId, listApps, manifestFields, sandboxTrust, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash } from "./swbn/verify";
 import { sha512Hex } from "./swbn/digest";
 import { req, store } from "./db";
@@ -325,7 +325,9 @@ export async function installHosted(
 
 /**
  * On start: an app its host serves that has no icon (its first read was cut off before the icon arrived, and the read
- * of the icon alone failed too) gets it now, from the build it runs. One at a time. A build read once that has no icon
+ * of the icon alone failed too) gets it now, from the build it runs: read as an update is (readHosted: the head's
+ * signatures, against the keys the app's DID lists and the ones it pinned), for its own DID and build, the icon's bytes
+ * checked against that signed file list. One at a time. A build read once that has no icon
  * isn't read again (ICON_CHECKED, this device's); one whose host didn't answer is tried at the next start.
  */
 const ICON_CHECKED = "appos:icon-checked";
@@ -339,7 +341,7 @@ export async function fillMissingIcons(): Promise<void> {
   for (const app of await listApps()) {
     if (app.icon || !app.bundleUrl || !app.bundleHash || checked.includes(app.bundleHash) || !navigator.onLine) continue;
     try {
-      const read = await readBundleAt(app.bundleUrl);
+      const read = await readHosted(app.bundleUrl, app.bundleId, { trust: sandboxTrust(app) });
       if (read.hash !== app.bundleHash || read.did !== app.bundleId) continue;
       if (read.icon) await updateApp(app.id, { icon: read.icon }, { notify: true, when: (current) => !current.icon && current.bundleHash === read.hash });
       else {
