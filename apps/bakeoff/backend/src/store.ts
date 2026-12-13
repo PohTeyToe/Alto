@@ -233,8 +233,9 @@ export class Store {
     // Build 7: a convert run's source (the run it converts) and its app.
     // Build 8: whether a run copied in from another file (copy) is still arriving.
     // Build 11: a craft run's job, where a run runs, and a craft run's progress.
-    // Later: the ticket of the claim that took a run, so a claim sent again after a lost answer gets the same run.
-    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"], ["runs", "craft TEXT"], ["runs", "place TEXT"], ["runs", "progress TEXT"], ["runs", "ticket TEXT"]]) {
+    // Later: the ticket of the claim that took a run, so a claim sent again after a lost answer gets the same run; and
+    // of the last log call, so one sent again after a lost answer adds nothing twice.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"], ["runs", "craft TEXT"], ["runs", "place TEXT"], ["runs", "progress TEXT"], ["runs", "ticket TEXT"], ["runs", "log_ticket TEXT"]]) {
       try {
         sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
@@ -406,7 +407,13 @@ export class Store {
     return Number(this.#sql(`SELECT count(*) AS n FROM log WHERE run = ?`, id)[0]!.n);
   }
 
-  log(id: number, entries: readonly Omit<Entry, "at">[]): Entry[] {
+  /** Adds entries to a run's output, now. With the ticket of the last call (sent again after a lost answer), none. */
+  log(id: number, entries: readonly Omit<Entry, "at">[], ticket?: string): Entry[] {
+    if (ticket) {
+      const [r] = this.#sql(`SELECT log_ticket FROM runs WHERE id = ?`, id);
+      if (r?.log_ticket === ticket) return [];
+      this.#sql(`UPDATE runs SET log_ticket = ? WHERE id = ?`, ticket, id);
+    }
     const now = Date.now();
     return this.append(
       id,

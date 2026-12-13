@@ -189,7 +189,7 @@ export type Sent = Omit<Entry, "at">;
  */
 async function sendLog(file: Pick<Bakeoff, "call">, id: number, entries: Sent[], model?: string): Promise<{ refused: number; why?: string }> {
   try {
-    await file.call("log", { id, entries, ...(model && { model }) });
+    await file.call("log", { id, entries, ...(model && { model }), ticket: randomUUID() });
     return { refused: 0 };
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
@@ -476,7 +476,7 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
       }
       if (lost) {
         say(`Run ${id}: the file refused ${lost} entries of output: ${why}`);
-        await file.call("log", { id, entries: [{ kind: "note", text: cut(redact(`${lost} ${lost === 1 ? "entry" : "entries"} of the agent's output didn't reach this run: the file refused ${lost === 1 ? "it" : "them"} (${why}).`), LIMITS.entry) }] }).catch(() => {});
+        await file.call("log", { id, entries: [{ kind: "note", text: cut(redact(`${lost} ${lost === 1 ? "entry" : "entries"} of the agent's output didn't reach this run: the file refused ${lost === 1 ? "it" : "them"} (${why}).`), LIMITS.entry) }], ticket: randomUUID() }).catch(() => {});
       }
     }).catch((e: unknown) => void say(`Run ${id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
   return { pending, flush, model: (said: string) => void (model = said) };

@@ -67,7 +67,7 @@ export type Commands = {
   progress(id: number, report: Report): { answers: (Answer & { id: string })[] };
   addImage(id: number, name: string, part: number, data: string): { size: number };
   addApp(id: number, part: number, data: string, app?: { name: string; did: string }): { size: number };
-  log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
+  log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string): { entries: number };
   addFiles(id: number, files: File[], removed?: string[]): { files: number };
   addTrace(id: number, parts: TracePart[]): { chars: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
@@ -460,12 +460,13 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (run) show(run);
       return { run: run ?? null };
     },
-    log(id: number, entries: Omit<Entry, "at">[], model?: string) {
+    log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string) {
       writer(this, "report on runs");
       let run = running(id);
       const clean = cleanEntries(run.id, entries);
+      if (ticket !== undefined) text(ticket, 100, "A log call's ticket");
       if (model !== undefined && text(model, 100, "A model").trim() && model !== run.model) show((run = file.runs.setModel(run.id, model)));
-      const added = file.runs.log(run.id, clean);
+      const added = file.runs.log(run.id, clean, ticket);
       const detail = mounted.get(run.id);
       if (detail) remount(run.id, { ...detail, log: [...detail.log, ...added] });
       return { entries: detail ? detail.log.length + added.length : file.runs.entries(run.id) };
@@ -702,10 +703,11 @@ const BakeoffHost = resource((file: BakeoffFile) => {
                 },
               },
               model: { type: "string" },
+              ticket: { type: "string", description: "New for each call, the same when it is sent again after a lost answer: the entries aren't added twice." },
             },
             required: ["id", "entries"],
           },
-          execute: ({ id, entries, model }, { commands }) => commands.log(id, entries as Omit<Entry, "at">[], model),
+          execute: ({ id, entries, model, ticket }, { commands }) => commands.log(id, entries as Omit<Entry, "at">[], model, ticket as string | undefined),
         }),
         add_files: tool({
           description: `For a runner: adds or replaces files of a running run's repository, and removes the paths in removed: while the agent works, its working tree so far; at its end, the repository at its last commit. A file has its text, or skipped (binary, or past ${LIMITS.fileText} characters). Send them in batches under 1 MB.`,
