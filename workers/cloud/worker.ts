@@ -4973,8 +4973,11 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   /**
    * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
    * rename, move, mkdir, folder (rename or move one), rmdir. POST /drive/migrate { dry?, names? }: names the files
-   * they owned before the Drive (names: an app's name by DID, else the class), dry by default. Nothing in the repo calls
-   * it: remove it on Jan 12, 2027, with AppStore.ownedBy, Drive.migrate and Tree.migrate.
+   * they owned before the Drive (names: an app's name by DID, else the class), dry by default. It only ever ran by hand:
+   * no page, CLI or other repo (nomOS, the Board, appos-examples) calls it. A dry run on Simon's account on Dec 12, 2026
+   * found 0 of his 54 files unnamed; other accounts can't be counted from outside (a file without a Drive entry still
+   * lists in Home, without a name or an address). Remove it on Jan 12, 2027, with AppStore.ownedBy, Drive.migrate and
+   * Tree.migrate, unless someone reports a file in Home with no name.
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
