@@ -24,6 +24,7 @@
 // Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID
 // document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the line that installs it.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { basename, join, relative, resolve } from "node:path";
 import { deviceToken, signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
@@ -200,6 +201,6 @@ async function main() {
 }
 
 await main().catch((error: unknown) => {
-  logFailure("mint", process.argv.slice(2), crashText(error));
+  logFailure("mint", process.argv.slice(2), crashText(error, fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "")));
   throw error;
 });

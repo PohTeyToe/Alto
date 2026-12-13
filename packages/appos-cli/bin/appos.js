@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { appos } from "../dist/appos.js";
+import { fileURLToPath } from "node:url";
 import { crashText, logFailure } from "./failure-log.js";
 
 // A reader that stops early (`appos board tasks | head`) is not an error.
@@ -16,7 +17,7 @@ appos(argv).then(
     process.exitCode = code;
   },
   (error) => {
-    logFailure("appos", argv, crashText(error));
+    logFailure("appos", argv, crashText(error, fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "")));
     throw error;
   },
 );
