@@ -42,7 +42,13 @@ class Strokes {
   }
 
   all(): Stroke[] {
-    return this.#sql(`SELECT stroke FROM strokes ORDER BY seq`).map((r) => JSON.parse(String(r.stroke)) as Stroke);
+    // Each as its checked fields and who drew it: a stroke stored before strokeOf kept its sender's extra fields in its
+    // row, which stays as it is; they go no further than here. One that isn't a stroke at all is left out.
+    return this.#sql(`SELECT stroke FROM strokes ORDER BY seq`).flatMap((r) => {
+      const stored = JSON.parse(String(r.stroke)) as Stroke;
+      const kept = strokeOf(stored);
+      return kept ? [{ ...kept, ...(typeof stored.by === "string" ? { by: stored.by } : {}) }] : [];
+    });
   }
 
   add(stroke: Stroke) {
