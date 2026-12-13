@@ -137,21 +137,31 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
     file.events.emit("called", logged, by);
   };
 
-  /** A connection that failed: its error on the page, out of the catalog, and its client closed. */
-  const markFailed = async (slug: string, error: string) => {
+  /**
+   * Whether an answer from `u` still speaks for the connection: false once a change or removal replaced or forgot the
+   * upstream it came from (its requests may still finish), so an old address or sign-in is never heard from again.
+   */
+  const current = (slug: string, u: Upstream | undefined) => upstreams.get(slug) === u;
+
+  /** A connection that failed through `u`: its error on the page, out of the catalog, and its client closed. */
+  const markFailed = async (slug: string, error: string, u: Upstream | undefined) => {
+    if (!current(slug, u)) return;
     store.read(slug, { error });
     await forget(slug);
   };
 
   /** Reads a connection's tools into the catalog; answers how many, or why not. */
   const read = async (slug: string) => {
+    let u: Upstream | undefined;
     try {
-      const tools = await upstreamOf(connection(slug)).tools();
+      u = upstreamOf(connection(slug));
+      const tools = await u.tools();
+      if (!current(slug, u)) return { slug, tools: 0, error: "The connection changed while it was read." };
       store.read(slug, { tools });
       return { slug, tools: tools.length };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      await markFailed(slug, error);
+      await markFailed(slug, error, u);
       return { slug, tools: 0, error };
     } finally {
       changed();
@@ -215,14 +225,17 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       const by = typeof this.caller.auth === "string" ? this.caller.auth : "unknown";
       const at = Date.now();
       let result: CallToolResult;
+      let u: Upstream | undefined;
       try {
-        result = await upstreamOf(c).call(String(input.tool), args);
+        u = upstreamOf(c);
+        result = await u.call(String(input.tool), args);
       } catch (e) {
         const error = e instanceof UpstreamError ? e.message : `${c.name} failed: ${e instanceof Error ? e.message : String(e)}`;
         record({ kind: "call", connection: c.slug, name: String(input.tool), by, at, ok: false, ms: Date.now() - at, detail: detailOf(args, error) }, this.caller);
-        // The server no longer takes the key or sign-in: the page says to connect it again, and its tools leave the catalog.
-        if (e instanceof UpstreamError && e.code === "unauthorized") {
-          await markFailed(c.slug, e.message);
+        // The server no longer takes the key or sign-in: the page says to connect it again, and its tools leave the
+        // catalog (unless the connection was changed meanwhile, and the refusal was for its old address or sign-in).
+        if (e instanceof UpstreamError && e.code === "unauthorized" && current(c.slug, u)) {
+          await markFailed(c.slug, e.message, u);
           changed();
         }
         throw new StatewireReject(error, { code: "connection" });
