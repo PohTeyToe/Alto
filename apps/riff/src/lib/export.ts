@@ -2,7 +2,10 @@ import type { Segment } from "@shared/protocol";
 import { formatOffset } from "@/lib/format";
 import { lineFor, type TimelineBlock } from "@/lib/timeline";
 
-/** The points as Markdown, under their subjects, each with the transcript line it came from quoted verbatim. */
+/**
+ * The points as Markdown, under their subjects, each with the transcript line it came from quoted verbatim. As the
+ * timeline and the share image show them: a done point ticked (`- [x]`), a discarded one struck through.
+ */
 export function pointsAsMarkdown(blocks: readonly TimelineBlock[], selected: ReadonlySet<string>, transcript: readonly Segment[]) {
   const parts: string[] = [];
   let lastSubjectId: string | undefined;
@@ -18,8 +21,9 @@ export function pointsAsMarkdown(blocks: readonly TimelineBlock[], selected: Rea
     lastSubjectId = block.subject.id;
     for (const point of points) {
       const indent = point.sub ? "  " : "";
-      const text = point.state ? `~~${point.text}~~ (${point.state})` : point.text;
-      parts.push(`${indent}- [${point.at !== undefined ? formatOffset(point.at) : "?"}] ${text}`);
+      const text = point.state === "discarded" ? `~~${point.text}~~ (discarded)` : point.text;
+      const tick = point.state === "done" ? "[x] " : "";
+      parts.push(`${indent}- ${tick}[${point.at !== undefined ? formatOffset(point.at) : "?"}] ${text}`);
       const line = transcript[lineFor(transcript, point)];
       if (line) parts.push(`${indent}  > [${formatOffset(line.start)}] ${line.text}`);
     }
