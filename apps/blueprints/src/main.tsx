@@ -204,22 +204,27 @@ async function act(p: Proposal, path: string, body: unknown) {
   if (shown?.name !== "blueprint") return;
   const was = shown.waiting;
   const id = shown.page.id;
+  /** Still on this change: gone elsewhere meanwhile (Back, another change), its answer moves and replaces nothing. */
+  const here = () => shown?.name === "blueprint" && shown.page.id === id && shown.front?.proposal.id === p.id;
   patch({ busy: true, failed: undefined });
   try {
     await post(`/proposals/${p.id}/${path}`, body);
     const { waiting } = await call<{ waiting: Summary[] }>("/blueprints");
+    if (!here()) return;
     const next = nextOf(was, waiting, p.id);
     if (next) open(next);
     else go("/", true);
   } catch (e) {
+    if (!here()) return;
     const failed = errorText(e);
     // It may have changed meanwhile (revised, decided elsewhere): read it again, keep the words typed.
     const asking = shown?.name === "blueprint" ? shown.asking : undefined;
     try {
-      setShown({ ...(await blueprintShown(id, p.id)), asking, failed });
+      const fresh = await blueprintShown(id, p.id);
+      if (here()) setShown({ ...fresh, asking, failed });
     } catch {
       // The failure above says enough.
-      patch({ busy: false, failed });
+      if (here()) patch({ busy: false, failed });
     }
   }
 }
@@ -400,13 +405,23 @@ function ReviewBar({ s, lines, nextHunk }: { s: BlueprintShown; lines: readonly 
 }
 
 /** A constraint made, changed or removed by you, at once; then the blueprint read again. */
-async function saveRule(id: string, r: { id?: number; text?: string; remove?: boolean }) {
+async function saveRule(id: string, r: { id?: number; text?: string; remove?: boolean; was?: string }) {
   patch({ busy: true, failed: undefined });
   try {
-    await post("/constraints", { blueprint: id, ...(r.id !== undefined && { id: r.id }), ...(r.remove ? { remove: true } : { text: r.text }) });
+    await post("/constraints", { blueprint: id, ...(r.id !== undefined && { id: r.id, was: r.was }), ...(r.remove ? { remove: true } : { text: r.text }) });
     setShown(await blueprintShown(id));
   } catch (e) {
-    patch({ busy: false, failed: errorText(e) });
+    const failed = errorText(e);
+    // Changed meanwhile: read again, the words typed kept, now against the rule as it is (said in the failure).
+    const rule = shown?.name === "blueprint" && shown.page.id === id ? shown.rule : undefined;
+    try {
+      const fresh = await blueprintShown(id);
+      if (shown?.name !== "blueprint" || shown.page.id !== id || !rule) return;
+      const now = rule.id === undefined ? undefined : fresh.page.constraints.find((c) => c.id === rule.id);
+      setShown({ ...fresh, rule: rule.id !== undefined && !now ? undefined : { ...rule, ...(now && { was: now.text }) }, failed });
+    } catch {
+      patch({ busy: false, failed });
+    }
   }
 }
 
@@ -419,7 +434,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) void saveRule(s.page.id, { id: rule.id, text: rule.text.trim() });
+        if (ready) void saveRule(s.page.id, { id: rule.id, text: rule.text.trim(), was: rule.was });
       }}
     >
       <Textarea
@@ -444,7 +459,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
           {s.busy ? "Saving" : rule.id === undefined ? "Add" : "Save"}
         </Button>
         {rule.id !== undefined && (
-          <Button type="button" variant="destructive" disabled={s.busy} className="max-sm:flex-1" onClick={() => void saveRule(s.page.id, { id: rule.id, remove: true })}>
+          <Button type="button" variant="destructive" disabled={s.busy} className="max-sm:flex-1" onClick={() => void saveRule(s.page.id, { id: rule.id, remove: true, was: rule.was })}>
             Remove
           </Button>
         )}
@@ -472,7 +487,7 @@ function Constraints({ s }: { s: BlueprintShown }) {
             <li key={c.id} className="flex items-start justify-between gap-3 border-l-2 border-brand/60 pl-3">
               <span className="text-message">{inline(c.text)}</span>
               {!rule && (
-                <Button variant="ghost" size="sm" className="-my-0.5 text-muted-foreground" onClick={() => patch({ rule: { id: c.id, text: c.text }, failed: undefined })}>
+                <Button variant="ghost" size="sm" className="-my-0.5 text-muted-foreground" onClick={() => patch({ rule: { id: c.id, text: c.text, was: c.text }, failed: undefined })}>
                   Change
                 </Button>
               )}
@@ -556,10 +571,10 @@ function BlueprintScreen({ s }: { s: BlueprintShown }) {
 // History and versions.
 
 /** You remove a blueprint: it leaves the list at once, and its versions stay. */
-async function removeBlueprint(id: string) {
+async function removeBlueprint(id: string, version: number | undefined) {
   patchHistory({ busy: true, failed: undefined });
   try {
-    await post(`/blueprints/${id}/remove`, {});
+    await post(`/blueprints/${id}/remove`, version === undefined ? {} : { version });
     go("/", true);
   } catch (e) {
     patchHistory({ busy: false, failed: errorText(e) });
@@ -612,7 +627,7 @@ function HistoryScreen({ s }: { s: HistoryShown }) {
               <p>{`Remove ${title}? It leaves your list, and its versions stay here.`}</p>
               {s.failed && <p className="text-sm text-destructive">{s.failed}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button variant="destructive" disabled={s.busy} className="max-sm:flex-1" onClick={() => void removeBlueprint(id)}>
+                <Button variant="destructive" disabled={s.busy} className="max-sm:flex-1" onClick={() => void removeBlueprint(id, data.blueprint?.version)}>
                   {s.busy ? "Removing" : "Remove"}
                 </Button>
                 <Button variant="outline" className="max-sm:flex-1" onClick={() => patchHistory({ removing: false, failed: undefined })}>

@@ -770,7 +770,7 @@ export class Store {
    * A constraint made, changed or removed (`remove`). The owner in person (`owner`): it takes effect at once. An agent:
    * a proposal that waits for him, with a reason.
    */
-  constrain(o: { blueprint: unknown; id?: unknown; text?: unknown; remove?: unknown; reason?: unknown; by: string; via: string; owner: boolean }): { proposal?: Proposal; constraint?: Constraint } {
+  constrain(o: { blueprint: unknown; id?: unknown; text?: unknown; remove?: unknown; was?: unknown; reason?: unknown; by: string; via: string; owner: boolean }): { proposal?: Proposal; constraint?: Constraint } {
     const now = Date.now();
     const blueprint = typeof o.blueprint === "string" ? o.blueprint.trim() : "";
     const bp = (ID.test(blueprint) && this.get(blueprint)) || undefined;
@@ -778,6 +778,8 @@ export class Store {
     const target = o.id === undefined || o.id === null ? undefined : Number(o.id);
     const existing = target === undefined ? undefined : this.constraint(target);
     if (target !== undefined && existing?.blueprint !== blueprint) refuse(404, "no-constraint", `${blueprint} has no constraint ${String(o.id).slice(0, 20)}.`);
+    // `was`: the rule as its changer read it; changed since (another window, an agent's proposal taken), refused.
+    if (typeof o.was === "string" && existing && existing.text !== o.was) refuse(409, "changed", `The constraint changed while you had it open. It reads now: ${existing.text}`);
     const remove = o.remove === true;
     if (remove && target === undefined) refuse(400, "no-constraint", "Name the constraint to remove (id).");
     const text = remove ? "" : ruleOf(o.text);
@@ -798,10 +800,12 @@ export class Store {
    * A blueprint removed: its newest version is empty, it leaves the list, and its versions stay. The owner in person
    * (`owner`): at once, and what was still open on it closes. An agent: a proposal that waits for him, with a reason.
    */
-  remove(id: string, o: { reason?: unknown; by: string; via: string; owner: boolean }): { proposal?: Proposal; version?: number } {
+  remove(id: string, o: { version?: unknown; reason?: unknown; by: string; via: string; owner: boolean }): { proposal?: Proposal; version?: number } {
     const now = Date.now();
     const bp = this.get(id) ?? refuse(404, "not-found", `No blueprint ${id}.`);
     if (!bp.text) refuse(409, "removed", `${id} was removed already, in version ${bp.version}.`);
+    // `version`: the one its remover read; a newer one came in since, refused, so it's looked at first.
+    if (o.version !== undefined && o.version !== null && Number(o.version) !== bp.version) refuse(409, "changed", `Version ${bp.version} came in while you had this open: look at it first.`);
     if (o.owner) {
       const reason = typeof o.reason === "string" && o.reason.trim() ? reasonOf(o.reason) : "Removed";
       const version = this.#version(id, bp.kind, "", { by: o.by, reason }, now);
