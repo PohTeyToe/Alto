@@ -1023,7 +1023,7 @@ export function launch(
               let p = await loadCloudProvider(provider);
               if (!p?.connected) p = await loadCloudProvider(provider, true);
               if (p && !p.configured) throw new ConnectionError("not-configured", PROVIDER_REFUSALS[provider]["not-configured"]);
-              if (!p?.connected) throw new ConnectionError("not-connected", `Connect ${words.name} in appOS Settings first.`);
+              if (!p?.connected) throw new ConnectionError("not-connected", PROVIDER_REFUSALS[provider]["not-connected"]);
               const denied = new ConnectionError("denied", PROVIDER_REFUSALS[provider].denied);
               // A yes is for the scopes its prompt named (GitHub's write, the Atmosphere's kinds of records): an app
               // that now declares more is asked again, with the prompt that names them.
