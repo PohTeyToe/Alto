@@ -118,8 +118,7 @@ import { providerOf } from "./providers";
 import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
-import { formatKey, fromBase64, parseKey } from "../dashboard/src/lib/swbn/keys";
-import { verifyOne } from "../dashboard/src/lib/swbn/integrity";
+import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
@@ -1223,24 +1222,17 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * Takes the app out of the App Store (DELETE /store/<DID>): its feed, and every build it holds with its bytes. Its
-   * publisher asks: `key` (ed25519:<base64url>), one the DID's document lists now, signed removalProof(did, at) as
-   * `signature`, within PROOF_MS. So an app is removed before its DID document goes. Refused while the app has files:
+   * publisher asks: a key the DID's document lists now signed removalProof(did, at) as `signature`, within PROOF_MS
+   * (signedByDid, as for an upload). So an app is removed before its DID document goes. Refused while the app has files:
    * their LiveWorkers run its builds.
    */
-  async remove(did: string, key: string, at: number, signature: Uint8Array): Promise<{ removed: number } | { error: string; message: string; status: number }> {
+  async remove(did: string, at: number, signature: Uint8Array): Promise<{ removed: number } | { error: string; message: string; status: number }> {
     const sql = this.ctx.storage.sql;
     const records = sql.exec(`SELECT record FROM bundles`).toArray().map((r) => JSON.parse(r.record as string) as Deployed);
-    // Read and checked as every signature is (keys.ts, integrity.ts), and named in its one form for checkIdentity.
-    const parsed = parseKey(key);
-    const ok = !!parsed && Math.abs(Date.now() - at) <= PROOF_MS && (await verifyOne(parsed, signature, new TextEncoder().encode(removalProof(did, at))));
-    if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key the app's DID lists.", status: 403 };
-    // The DID's keys as its document lists them now, as for a publish; never keys seen on stored builds, which anyone's
+    // The DID's keys as its document lists them now, as for an upload; never keys seen on stored builds, which anyone's
     // upload can bring, and no cached list when the document doesn't answer.
-    try {
-      await checkIdentity(did, [formatKey(parsed)], await labelForId(did), { fetcher: didFetcher(this.env, this.ctx.exports) });
-    } catch (e) {
-      return { error: "no-proof", message: e instanceof Error ? e.message : String(e), status: 403 };
-    }
+    const ok = Math.abs(Date.now() - at) <= PROOF_MS && (await signedByDid(did, removalProof(did, at), signature, didFetcher(this.env, this.ctx.exports)));
+    if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key the app's DID lists.", status: 403 };
     if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
     const head = this.published()[0];
     if (head?.build !== undefined) this.ctx.storage.kv.put("store-floor", Math.max(head.build, this.ctx.storage.kv.get<number>("store-floor") ?? 0));
@@ -4966,9 +4958,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       try {
         signature = fromBase64(q.get("sig") ?? "");
       } catch {
-        return fail("no-proof", "Send ?key=&at=&sig=.", 403);
+        return fail("no-proof", "Send ?at=&sig=.", 403);
       }
-      const r = await this.ctx.exports.AppStore.getByName(did).remove(did, q.get("key") ?? "", Number(q.get("at")), signature);
+      const r = await this.ctx.exports.AppStore.getByName(did).remove(did, Number(q.get("at")), signature);
       return "error" in r ? fail(r.error, r.message, r.status) : json(r);
     }
     // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
