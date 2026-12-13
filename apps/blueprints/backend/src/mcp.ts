@@ -182,11 +182,12 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
           description: "One change: its whole text, its conversation (the owner's comments, your replies), and its unified diff (an edit's: what it changed; a proposal's: what acknowledging it now would change).",
           parameters: { type: "object", properties: { id }, required: ["id"] },
           annotations: { readOnlyHint: true },
-          execute: ({ id: n }) => {
-            const p = file.store.proposal(n);
-            if (!p) throw new Error("No such proposal.");
-            return file.view(p) as Record<string, unknown>;
-          },
+          execute: ({ id: n }) =>
+            run(() => {
+              const p = file.store.proposal(n);
+              if (!p) throw new Refusal(404, "not-found", `No proposal ${n}.`);
+              return file.view(p) as Record<string, unknown>;
+            }),
         }),
         edit: tool({
           description: "A blueprint's whole new text (or a new blueprint's, starting with its # title) and why, in one line. A spec's applies at once (status applied, its version); a philosophy's waits for the owner (status pending). A text never holds a constraint (propose_constraint). Answers its number.",
