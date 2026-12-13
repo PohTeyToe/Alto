@@ -4,15 +4,9 @@ import { useMemo } from "react";
 import { isReviewBlockLang, type ReviewBlockLang } from "../../src/review-blocks";
 import { cn } from "./lib/utils";
 import { ReviewBlockView } from "./review-blocks";
+import { sanitizer } from "./sanitize";
 
-DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-  if (node.tagName === "A" && node.getAttribute("href")) {
-    node.setAttribute("target", "_blank");
-    node.setAttribute("rel", "noopener noreferrer");
-  }
-});
-
-const clean = (html: string) => DOMPurify.sanitize(html, { FORBID_TAGS: ["style", "form", "button", "textarea", "select"], ADD_ATTR: ["target"] });
+const clean = sanitizer(DOMPurify);
 
 type Part = { kind: "md"; tokens: Token[] } | { kind: "block"; lang: ReviewBlockLang; body: string };
 
