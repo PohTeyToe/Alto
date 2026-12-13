@@ -93,6 +93,9 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
     // Opened by this click, so the browser lets it; it goes to the server's sign-in once the cloud names it.
     const popup = window.open("about:blank", "_blank", "popup,width=560,height=720");
     if (!popup) return setError("Your browser blocked the sign-in window. Allow pop-ups for appOS, then try again.");
+    // The server's pages get no handle on this tab (they could send it anywhere): the answer comes back on a
+    // BroadcastChannel (connections-account.ts finishSignIn), and this tab keeps its handle on the window.
+    popup.opener = null;
     run(() => addWithSignIn(prompt.target, popup, prompt.signIn));
   };
   return (
