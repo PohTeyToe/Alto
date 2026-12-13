@@ -525,9 +525,9 @@ export function liveWorkerStartPath(liveWorker: string, key: string): string {
 // for <name> (or reopens it) and hands the app <data> at launch
 // (appos.launchData()). The data stays in the fragment, so no server sees it.
 
-/** What a file link's #d may carry: base64url, up to 256 KB of it. */
 // Dec 12 2026: file links (#d=) have no maker left. This, dataStartPath, ShareOpen's #d= and bare /a/<did> branches
 // and appos.launchData() go in the client release after 0.0.24, which deprecates launchData.
+/** What a file link's #d may carry: base64url, up to 256 KB of it. */
 export const FILE_LINK_DATA = /^#d=([A-Za-z0-9_-]{1,262144})$/;
 
 /** The app path a file link lands on: the SDK reads it (appos.launchData()). */
