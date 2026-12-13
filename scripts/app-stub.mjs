@@ -17,11 +17,13 @@
 //
 // An app with no LiveWorker in its manifest gets its page alone, on a local file (appos.liveFile() has no actor).
 //
-// It listens on the app's dev port, or the next free one, and prints the page's URL. A check script can import
-// startStub(app, { env }) instead, which answers { url, close }: env is the LiveWorker's, as `appos secrets` sets it in
-// the cloud.
+// It listens on the app's dev port, or the next free one, and prints the page's URL. The LiveWorker's env is the app's
+// apps/<app>/.env, if it has one (git ignores it): the secrets `appos secrets` gives it in the cloud, Google Calendar
+// Connector's GOOGLE_* for a dummy Google, say. A check script can import startStub(app, { env }) instead, which
+// answers { url, close }.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseEnv } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -154,6 +156,7 @@ if (import.meta.main) {
     console.error("pnpm app:stub <app>: an app in apps/ (blueprints, harvest, riff)");
     process.exit(2);
   }
-  const { url } = await startStub(app);
+  const dotenv = join(repo, "apps", app, ".env");
+  const { url } = await startStub(app, { env: existsSync(dotenv) ? parseEnv(readFileSync(dotenv, "utf8")) : {} });
   console.log(`${app} on ${url}`);
 }
