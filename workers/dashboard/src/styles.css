@@ -370,7 +370,7 @@ body {
   flex: 1;
   min-height: 0;
   display: flex;
-  /* Home, Dev and Docs scroll here, never the document. */
+  /* Home and Dev scroll here, never the document. */
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -562,18 +562,6 @@ a.ghost:hover {
   cursor: grabbing !important;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
 
 @media (max-width: 520px) {
@@ -1208,6 +1196,20 @@ input.sharing-manual {
   visibility: hidden;
 }
 
+/* The built-in pages in a pane: the App Store (store/) and an app's start page (start/). */
+.store-pane,
+.start-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.store,
+.start {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 16px calc(32px + var(--safe-bottom));
+}
+
 .app-host.active .app-pane.active {
   visibility: visible;
 }
@@ -1430,13 +1432,6 @@ input.sharing-manual {
 h1,
 h2 {
   letter-spacing: -0.02em;
-}
-
-.apps h2 {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  margin: 0 0 8px;
 }
 
 .muted {
@@ -1901,14 +1896,12 @@ button.file-row-open {
   padding: 0;
   margin-right: 4px;
 }
-.home-found {
-  margin-bottom: 24px;
-}
-/* Home's apps (decision 26). */
+/* Home's apps. */
 .home-grid {
   margin-top: 16px;
 }
 .home-found {
+  margin-bottom: 24px;
   --icon: 60px;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 20px 4px;
@@ -1965,7 +1958,7 @@ button.file-row-open {
   color: var(--muted);
 }
 
-/* Sheets: an app's files, a folder, the folder picker, confirms. */
+/* Sheets: the built-ins, Trash, confirm and Open by URL sheets (HomeSheets.tsx), and the canvas's Share sheet. */
 .sheet {
   width: min(420px, calc(100vw - 32px));
 }
@@ -1974,16 +1967,10 @@ button.file-row-open {
   font-size: 16px;
 }
 .sheet-text,
-.sheet-empty,
-.sheet-hint {
+.sheet-empty {
   margin: 12px 0 0;
   font-size: 13px;
   color: var(--muted);
-}
-.sheet-hint {
-  margin: 16px 0 0;
-  font-size: 12px;
-  text-align: center;
 }
 .sheet form {
   margin-top: 20px;
@@ -2036,16 +2023,6 @@ button.file-row-open {
   font-size: 12px;
   color: var(--muted);
 }
-.file-delete {
-  flex: none;
-  width: 28px;
-  justify-content: center;
-  padding: 0;
-  margin-right: 4px;
-}
-.file-delete:hover {
-  color: var(--danger);
-}
 .trash .file-list li {
   gap: 4px;
   padding-right: 4px;
@@ -2072,32 +2049,6 @@ button.file-row-open {
   border-color: var(--danger);
   background: var(--danger);
   color: #fff;
-}
-.folder-name {
-  width: 100%;
-  margin: -4px 0 0;
-  padding: 4px 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  text-align: center;
-}
-.folder-name:hover {
-  border-color: var(--border);
-}
-.folder-name:focus {
-  outline: none;
-  border-color: var(--muted);
-}
-.folder-grid {
-  --icon: 60px;
-  margin-top: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 20px 4px;
 }
 .picker-new {
   display: flex;
@@ -2238,17 +2189,14 @@ button.file-row-open {
 
 .connection-key .permission-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
 }
 
 .connection-key input {
   width: 100%;
   box-sizing: border-box;
-}
-
-.connection-key .permission-actions {
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 /* The shell's Open and New dialogs (src/components/FilePicker.tsx), as a save sheet: the name, then where (the
@@ -2694,10 +2642,10 @@ input.picker-folder-name:focus-visible {
   gap: 8px;
 }
 
-.ai-limit-notice {
+.ai-limit-notice,
+.voice-notice {
   position: fixed;
   left: 50%;
-  bottom: calc(16px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 50;
   display: flex;
@@ -2713,26 +2661,13 @@ input.picker-folder-name:focus-visible {
   font-size: 13px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
 }
+.ai-limit-notice {
+  bottom: calc(16px + var(--safe-bottom));
+}
 
 /* --- "ElevenLabs refused the key … Dictating on this device for now." (src/components/VoiceNotice.tsx) */
 .voice-notice {
-  position: fixed;
-  left: 50%;
   top: calc(56px + var(--safe-top));
-  transform: translateX(-50%);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 8px 8px 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--fg);
-  font-size: 13px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
 }
 
 .voice-notice span {

@@ -106,7 +106,7 @@ export function AppRoute() {
     // Built-in terminals and browsers (desktop shell) are not live files.
     if (isBuiltinId(id)) return;
     void getLiveFile(id).then((g) => {
-      // Selecting its tab uses it too: opening the app comes back to it (decision 26).
+      // Selecting its tab uses it too: opening the app comes back to it.
       if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
     });
   }, [id]);

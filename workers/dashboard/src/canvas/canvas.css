@@ -2,7 +2,6 @@
 
 :root {
   --canvas-bg: #f4f4f3;
-  --canvas-dot: rgb(0 0 0 / 0.09);
   --window-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.05);
   --window-shadow-focus: 0 1px 3px rgb(0 0 0 / 0.06), 0 12px 40px rgb(0 0 0 / 0.11);
   --window-ring: rgb(0 0 0 / 0.08);
@@ -16,7 +15,6 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --canvas-bg: #050505;
-    --canvas-dot: rgb(255 255 255 / 0.08);
     --window-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.35);
     --window-shadow-focus: 0 1px 3px rgb(0 0 0 / 0.5), 0 12px 40px rgb(0 0 0 / 0.6);
     --window-ring: rgb(255 255 255 / 0.08);
@@ -40,9 +38,7 @@
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
-  background-color: var(--canvas-bg);
-  /* A dot grid that moves and scales with the camera. */
-  background-image: radial-gradient(circle at 1px 1px, var(--canvas-dot) 1px, transparent 1.2px);
+  /* Every canvas has a bg-* class (annotate.css); textures move and scale with the camera. */
   background-size: var(--grid) var(--grid);
   background-position: var(--gx) var(--gy);
   z-index: 1;
@@ -331,14 +327,6 @@
 }
 
 /* The built-in Terminal (src/terminal). */
-.terminal-pane {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
 .app-host .terminal-pane:not(.active) {
   visibility: hidden;
 }
@@ -400,15 +388,6 @@
 }
 
 .canvas-home kbd,
-.canvas-launcher kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--subtle);
-  color: var(--muted);
-  font: inherit;
-  font-size: 11px;
-}
 
 /* The launcher (Launcher.tsx): Home in a panel over the canvas. */
 .canvas-launcher-backdrop {

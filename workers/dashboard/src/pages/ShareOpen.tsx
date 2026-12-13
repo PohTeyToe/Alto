@@ -27,7 +27,7 @@ import { bundleUrl } from "../lib/bundle-url";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
-// Opening it just runs it (decision 19): the LiveWorker becomes a live file
+// Opening it just runs it: the LiveWorker becomes a live file
 // in Recent, or the one this device already has, and opens in a tab. No
 // install step. `h` names the build to fetch when this device has no copy
 // of the app; it is a hint, never a requirement, and the newest build the

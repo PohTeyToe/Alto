@@ -89,7 +89,7 @@ function StorageRow({ app, file, bytes }: { app: AppSummary; file: HomeFile; byt
   );
 }
 
-/** App info's Files: what Home's file list was, per app (decision 26). */
+/** App info's Files: what Home's file list was, per app. */
 interface AppFilesProps {
   files: HomeFile[];
   onOpen: (f: HomeFile) => void;

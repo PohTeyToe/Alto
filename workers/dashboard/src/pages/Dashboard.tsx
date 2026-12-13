@@ -84,7 +84,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 let lastView: "apps" | "files" = "apps";
 
 /**
- * Home: the user's apps (decision 26), and behind Recent files, their files
+ * Home: the user's apps, and behind Recent files, their files
  * from every host the shell is signed in to and this device, newest first
  * (src/lib/files.ts). `query` filters both by name (the canvas launcher's
  * search, src/canvas/Launcher.tsx).

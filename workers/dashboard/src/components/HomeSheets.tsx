@@ -118,7 +118,7 @@ export interface AppsItem {
 }
 
 /**
- * Home's apps (decision 26): every app here, the built-ins and the App
+ * Home's apps: every app here, the built-ins and the App
  * Store. Opening one goes into it, or to its start page for a file-based app (src/lib/files.ts, openApp).
  */
 export function AppGrid({ items, className = "" }: { items: AppsItem[]; className?: string }) {
@@ -329,7 +329,7 @@ export function ConfirmDialog({
   );
 }
 
-/** "Open by URL": an app a server hosts, with a Web App Manifest (decision 17). */
+/** "Open by URL": an app a server hosts, with a Web App Manifest. */
 export function OpenUrlSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (url: string) => Promise<void> }) {
   const sheet = useSheet(onClose);
   const [url, setUrl] = useState("");

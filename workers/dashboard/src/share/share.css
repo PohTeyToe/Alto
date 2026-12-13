@@ -103,8 +103,7 @@
   box-shadow: 0 0 0 3px rgb(48 164 108 / 0.18);
 }
 
-.status-local .share-dot,
-.share-dot.status-local {
+.status-local .share-dot {
   background: #8e4ec6;
 }
 
@@ -296,17 +295,9 @@
   color: var(--fg);
 }
 
-.share-viewer .canvas {
-  touch-action: none;
-}
-
 .share-viewer .canvas-window-body {
   user-select: none;
   -webkit-user-select: none;
-}
-
-.share-viewer.can-edit .canvas-window-title {
-  cursor: grab;
 }
 
 .share-viewer:not(.can-edit) .canvas-window-title {

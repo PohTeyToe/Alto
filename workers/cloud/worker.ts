@@ -5181,7 +5181,7 @@ async function objectBody(request: Request, max: number): Promise<Record<string,
 }
 
 /**
- * Whether `app` names an app the shell's AI serves: by its DID, or, an app opened from a URL (decision 17), by its
+ * Whether `app` names an app the shell's AI serves: by its DID, or, an app opened from a URL, by its
  * normalized URL, the identity its grant and limit are kept under on the device too. Such an app has no cloud backend,
  * so only the shell's own calls name it.
  */

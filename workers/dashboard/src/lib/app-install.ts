@@ -1,6 +1,6 @@
 // appos.install(bundle): an app hands appOS a signed bundle it made or holds (Bakeoff's Play: an app an agent built), and
 // appOS asks the person, in its own prompt, whether to install and open it. The bytes come from the frame, so no URL is
-// needed: nothing in a file can be fetched by a browser (decision 18), so
+// needed: nothing in a file can be fetched by a browser, so
 // an install link (?install=<url>) can't name a bundle a LiveWorker keeps.
 //
 // The installed app is any other app: its own sandbox origin from its DID, its manifest's appos.network for its

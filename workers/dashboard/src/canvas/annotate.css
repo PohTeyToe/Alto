@@ -20,7 +20,6 @@
   --whiteboard-dot: rgb(0 0 0 / 0.16);
   --soft: #f2f0eb;
   --soft-vignette: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(80 60 30 / 0.06) 100%);
-  --soft-blend: multiply;
   --sticky-ink: rgb(38 34 24 / 0.88);
   --sticky-yellow: #fdf0a6;
   --sticky-pink: #fcd5df;
@@ -41,7 +40,6 @@
     --whiteboard-dot: rgb(255 255 255 / 0.13);
     --soft: #1b1b1f;
     --soft-vignette: radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.025) 0%, transparent 50%, rgb(0 0 0 / 0.35) 100%);
-    --soft-blend: multiply;
     --sticky-ink: rgb(32 29 22 / 0.9);
     --sticky-yellow: #ddd08a;
     --sticky-pink: #dcb3c0;
@@ -52,7 +50,7 @@
   }
 }
 
-/* Backgrounds. Textures pan and zoom with the camera like the dot grid
+/* Backgrounds. Textures pan and zoom with the camera
    (--grid is 24 world px on screen); the vignette stays with the screen. */
 
 /* The default: calm, like a wallpaper. Warm paper with a faint grain in
@@ -63,7 +61,7 @@
   background-size: 100% 100%, calc(var(--grid) * 10.6667);
   background-position: 0 0, var(--gx) var(--gy);
   background-repeat: no-repeat, repeat;
-  background-blend-mode: normal, var(--soft-blend);
+  background-blend-mode: normal, multiply;
 }
 .canvas.bg-whiteboard {
   background-color: var(--whiteboard);
@@ -107,6 +105,7 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .canvas-note.note-pen .note-ink {
@@ -125,10 +124,6 @@
 
 .canvas-note.note-pen .note-hit {
   pointer-events: all;
-}
-
-.canvas-note .note-ink {
-  pointer-events: none;
 }
 
 .note-text {
@@ -428,7 +423,6 @@
   height: 16px;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--window-ring-focus);
-  background-color: var(--canvas-bg);
 }
 
 .canvas-bg-swatch.bg-plain {

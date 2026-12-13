@@ -1,4 +1,4 @@
-// Opening an app from a URL in the dashboard (decision 17; src/lib/remote.ts
+// Opening an app from a URL in the dashboard (src/lib/remote.ts
 // for the rules). Its manifest is read straight from its server
 // (readRemoteManifest), which must send CORS; the app record has no bundle:
 // its sandbox origin's service worker serves the URL's server.

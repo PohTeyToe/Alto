@@ -1,4 +1,4 @@
-// Live files: the user's files on this device (decision 19). A live file is one
+// Live files: the user's files on this device. A live file is one
 // instance of an app: a file on this device, or a LiveWorker on one of the
 // user's hosts that this device has opened. It references the app's code
 // (the signed bundle in `apps`). Home lists every file (src/lib/files.ts):
