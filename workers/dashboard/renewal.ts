@@ -1,6 +1,6 @@
 // A browser's sign-in renews here, in the Worker: the access token and the refresh token are host-only, HttpOnly
-// cookies (aui-auth), and a request whose access token is due spends the refresh token at accounts and answers with
-// new cookies. accounts rotates the refresh token on every use; a spent one that comes back after its 60-second
+// cookies (aui-auth), and a request whose access token is due or doesn't verify spends the refresh token at accounts
+// and answers with new cookies. accounts rotates the refresh token on every use; a spent one that comes back after its 60-second
 // grace counts as theft and ends that browser's sign-in (the token's whole chain; the person's other sign-ins stay).
 // A browser can send a spent one: a request that took its cookies before a renewal answered and went out after it (a
 // tab that slept), or an answer whose cookies never reached the jar (LIFE-3042: 95 s later, from a Board tab).
@@ -13,7 +13,7 @@
 //   gets it in a cookie;
 // - the newer token was used too (the request is stale): the request goes on without a refresh token and leaves the
 //   browser's cookies alone, so the newer ones it holds stay.
-// A request whose access token is fresh renews nothing and never reads the record. Tabs renewing at once present the
+// A request whose access token is fresh (not due, and it verifies) renews nothing and never reads the record. Tabs renewing at once present the
 // same token: accounts answers the second with the first's answer inside its grace, and both are written down alike.
 
 import { REFRESH_MARGIN_MS, type TokenCookieNames } from "aui-auth";
