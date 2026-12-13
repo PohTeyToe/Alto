@@ -4,7 +4,7 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/s
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { FRAME_TOKEN_KEY, KEEP_LABEL, SW_PATH, originLabel } from "./config";
+import { FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
 import { eraseOrigin } from "./erase";
@@ -236,7 +236,22 @@ async function navigate(
   reply(origin, { type: "appos:loaded", ...loaded });
   await Promise.all([taken, warm ? warmServiceWorker(reg, loaded.hash, warm) : undefined]);
   markFrame(origin);
-  location.replace(path ?? loaded.primaryPath);
+  location.replace(checkedOpen(loaded, path ?? loaded.primaryPath));
+}
+
+/**
+ * The app's page by the service worker's quick open (sw.ts quickOpen), for the build this page checked: the worker
+ * opens it only if this origin still serves that build, and serves the page from the record it checked, so a page of
+ * another build on this origin (a popup of the old one) can't write its own records back in between. A record that
+ * changed answers appos:empty, and the parent boots again.
+ */
+function checkedOpen(loaded: Loaded, path: string): string {
+  if (!loaded.bundleHash) return path;
+  const signers = (loaded.identity as { signers?: unknown } | undefined)?.signers;
+  const keys = Array.isArray(signers) ? signers.filter((k): k is string => typeof k === "string") : [];
+  const query = new URLSearchParams({ bundle: loaded.bundleHash, path });
+  for (const k of keys) query.append("key", k);
+  return `${OPEN_PATH}?${query}`;
 }
 
 /**
