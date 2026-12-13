@@ -9,6 +9,7 @@ import {
   currentSetupNotice,
   dismissSetupNotice,
   onPrompts,
+  PROVIDERS,
   type Prompt,
   type SetupNotice,
 } from "../lib/permissions";
@@ -155,7 +156,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
 function SetupDialog({ notice }: { notice: SetupNotice }) {
   const ref = useRef<HTMLDialogElement>(null);
   // A provider to connect: its name, where a sentence starts and inside one.
-  const provider = notice.kind && (notice.kind === "github" ? { title: "GitHub", name: "GitHub", use: "use your GitHub" } : { title: "Your Atmosphere account", name: "your Atmosphere account", use: "publish to your Atmosphere account" });
+  const provider = notice.kind && PROVIDERS[notice.kind];
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -189,7 +190,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
           Not now
         </button>
         <button type="button" autoFocus onClick={open}>
-          {provider ? (notice.kind === "github" ? "Connect GitHub" : "Connect account") : "Set up AI"}
+          {provider ? provider.connect : "Set up AI"}
         </button>
       </div>
     </dialog>

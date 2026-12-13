@@ -61,6 +61,31 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
   },
 };
 
+/**
+ * A provider's words, for every place the shell names it: the prompt, the Connect notice, Settings and the refusals an
+ * app's call gets (src/lib/sandbox.ts). `name` sits inside a sentence, `title` starts one.
+ */
+export const PROVIDERS: Record<ProviderCapability, { name: string; title: string; use: string; connect: string; undeclared: string; unset: string; off: string }> = {
+  github: {
+    name: "GitHub",
+    title: "GitHub",
+    use: "use your GitHub",
+    connect: "Connect GitHub",
+    undeclared: "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it.",
+    unset: "GitHub isn't set up on this appOS yet.",
+    off: "GitHub is turned off for this app. Turn it on in appOS Settings.",
+  },
+  atproto: {
+    name: "your Atmosphere account",
+    title: "Your Atmosphere account",
+    use: "publish to your Atmosphere account",
+    connect: "Connect account",
+    undeclared: "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
+    unset: "Atmosphere accounts aren't set up on this appOS yet.",
+    off: "The Atmosphere account is turned off for this app. Turn it on in appOS Settings.",
+  },
+};
+
 /** The Atmosphere prompt's words, naming the kinds of records the app declares ("repo:<collection>" each): all it may publish. */
 export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.replace("of the kinds it names", `of these kinds: ${scopes.map((s) => s.replace(/^repo:/, "")).join(", ")}`);
 
@@ -68,7 +93,9 @@ export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.r
 export const GITHUB_WRITE_DETAIL =
   "appOS makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as appOS's GitHub App allows. It never sees your GitHub sign-in.";
 
-export const isCapability = (v: unknown): v is Capability => typeof v === "string" && v in CAPABILITIES;
+// Own keys only: `in` is also true for what every object inherits ("toString", "constructor").
+export const isCapability = (v: unknown): v is Capability => typeof v === "string" && Object.hasOwn(CAPABILITIES, v);
+export const isProvider = (v: unknown): v is ProviderCapability => v === "github" || v === "atproto";
 
 const KEY = "permissions";
 
@@ -101,7 +128,6 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
   else delete all[did];
   await req(s.put(all, KEY));
   // A decision, or "Ask next time": the app may ask again.
-  dismissedOnOpen.delete(`${did} ${cap}`);
   dismissed.delete(`${did} ${cap}`);
   if (cap === "ai") forgetAiNotNow(did);
   for (const fn of listeners) fn(did, cap, fromAccount);
@@ -111,7 +137,6 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
 
 export interface Prompt {
   id: number;
-  did: string;
   appName: string;
   icon?: string;
   appKey: string;
@@ -161,16 +186,16 @@ export function requestPermission(
     if (grant && !(again && grant === "granted")) return grant === "granted";
     if (dismissed.has(k)) return false;
     // A provider's decisions live in the account (src/lib/connections-account.ts): one made on another device holds here too.
-    if ((cap === "github" || cap === "atproto") && !again) {
+    if (isProvider(cap) && !again) {
       const known = await (await import("./connections-account")).accountGrant(cap, did);
       if (known) {
         await setGrant(did, cap, known, true);
         return known === "granted";
       }
     }
-    const scopes = cap === "github" || cap === "atproto" ? connectionsOf(app)?.[cap]?.scopes : undefined;
+    const scopes = isProvider(cap) ? connectionsOf(app)?.[cap]?.scopes : undefined;
     const [answer, limit] = await new Promise<[Grant | undefined, SpendLimit | undefined]>((resolve) => {
-      queue.push({ id: ++seq, did, appName: shownName(app.name), icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
+      queue.push({ id: ++seq, appName: shownName(app.name), icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
       changed();
     });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), first, so the grant syncs with it.
@@ -181,22 +206,6 @@ export function requestPermission(
   })().finally(() => pending.delete(k));
   pending.set(k, p);
   return p;
-}
-
-/** `${did} ${cap}` whose open-time prompt (askOnOpen) the user dismissed in this page: not asked again as the app opens. */
-const dismissedOnOpen = new Set<string>();
-
-/**
- * Asks for `cap` as the app opens (the local network, for an app that declares it), unless it has an answer or the
- * user dismissed this prompt already: a dismissal holds until they decide or pick "Ask next time" (setGrant), so other
- * grant changes and later opens don't bring it back.
- */
-export async function askOnOpen(app: Parameters<typeof requestPermission>[0], cap: Capability): Promise<void> {
-  const did = app.bundleId;
-  const k = `${did} ${cap}`;
-  if (dismissedOnOpen.has(k) || (await grantsOf(did))[cap]) return;
-  await requestPermission(app, cap);
-  if (!(await grantsOf(did))[cap]) dismissedOnOpen.add(k);
 }
 
 /**

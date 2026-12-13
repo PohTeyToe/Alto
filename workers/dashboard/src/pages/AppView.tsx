@@ -40,7 +40,7 @@ import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
-import { askOnOpen, forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
+import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StorePane } from "../store/StorePane";
@@ -341,7 +341,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
   navigateNow.current = navigate;
   // The mic, the clipboard and the local network go into the frame only once the app has the grant (frameAllowFor in
   // src/lib/permissions.ts); appos.voice needs no delegation. The app asks for the clipboard when it needs it; an app
-  // that declares the local network is asked about as it opens, before it launches, and not again once dismissed (askOnOpen).
+  // that declares the local network is asked about as it opens, before it launches, and not again once dismissed (requestPermission).
   // The frame launches once they're read: its allow counts only when it navigates. Grants belong to the signer (`did`),
   // so the frame launches only with the grants of the bundle it runs: an update signed by another key reads (and asks)
   // them afresh, and its frame never gets the old signer's.
@@ -363,7 +363,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
     const read = () => void grantsOf(bundleDid).then((g) => !cancelled && setHeld({ did: bundleDid, grants: g }));
     // The open read this signer's grants already; another signer (an update) is asked about the local network here.
     if (heldDid !== bundleDid)
-      void (app.permissions?.includes("local-network") ? askOnOpen(app, "local-network") : Promise.resolve()).then(read);
+      void (app.permissions?.includes("local-network") ? requestPermission(app, "local-network") : Promise.resolve()).then(read);
     const off = onPermissionsChanged((changed) => {
       if (changed === bundleDid) read();
     });
@@ -403,7 +403,7 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
           finalGrants = await grantsOf(readyApp.bundleId);
         }
         if (readyApp?.permissions?.includes("local-network")) {
-          await askOnOpen(readyApp, "local-network");
+          await requestPermission(readyApp, "local-network");
           if (cancelled) return;
           finalGrants = await grantsOf(readyApp.bundleId);
           if (cancelled) return;

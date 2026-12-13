@@ -13,7 +13,7 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
-import { CAPABILITIES, allGrants, grantsOf, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
+import { CAPABILITIES, PROVIDERS, allGrants, grantsOf, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
   finishConnect,
@@ -102,13 +102,11 @@ export function Settings() {
       </section>
       <ProviderSection
         id="github"
-        name="GitHub"
         title="GitHub"
         hint="Connect GitHub once; apps that use it ask you first, and appOS makes their GitHub calls as you. Apps never see your GitHub sign-in. Read-only unless you allow an app more."
       />
       <ProviderSection
         id="atproto"
-        name="your Atmosphere account"
         title="Atmosphere"
         hint="Connect your Atmosphere account (Bluesky and other AT Protocol apps use it) once; apps that publish to it ask you first, naming the kinds of records, and appOS publishes for them as you. Apps can't read anything in the account and never see your sign-in. The account's server ends the sign-in after two weeks; connect again then."
         handle
@@ -124,7 +122,8 @@ export function Settings() {
  * ask to use it; appOS makes their calls and they never see the sign-in. The provider sends the browser back to
  * /settings/<id>, where this finishes the sign-in.
  */
-function ProviderSection({ id, name, title, hint, handle }: { id: ProviderCapability; name: string; title: string; hint: string; /** Connect takes the account's handle. */ handle?: boolean }) {
+function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; title: string; hint: string; /** Connect takes the account's handle. */ handle?: boolean }) {
+  const { name } = PROVIDERS[id];
   const account = useAccount();
   const signedIn = account.status === "signed-in";
   const [p, setP] = useState<CloudProvider | null>(null);

@@ -10,7 +10,7 @@
 //   (appos.connections.add), removed in Settings.
 import { shownName } from "./shown-name";
 import { loadAccount } from "./cloud";
-import { onPermissionsChanged, grantsOf, type Grant, type ProviderCapability } from "./permissions";
+import { onPermissionsChanged, grantsOf, isProvider, type Grant, type ProviderCapability } from "./permissions";
 import { listApps } from "./apps";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { connectionsOf, type ConnectionsInfo } from "./swbn/manifest";
@@ -299,7 +299,7 @@ export async function finishSignIn(query: URLSearchParams): Promise<{ ok: boolea
 // this device's build's scopes (or none, for an app not installed here) in place of the ones the person allowed.
 let following: Promise<void> = Promise.resolve();
 onPermissionsChanged((did, cap, fromAccount) => {
-  if (fromAccount || (cap !== "github" && cap !== "atproto")) return;
+  if (fromAccount || !isProvider(cap)) return;
   following = following.then(async () => {
     const grant = (await grantsOf(did))[cap];
     if (!grant) return pushPolicy(cap, did, null);
