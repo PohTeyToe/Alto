@@ -1,5 +1,5 @@
 // Which build a Desktop release is, and which old release files it may delete, from what the feed folder holds: the
-// live feed (latest.json, signed) and the versioned zips. Shared by release.cjs and its test (release-files.test.cjs).
+// live feed (latest.json, signed) and the versioned zips. Used by release.cjs.
 const ZIP_RE = /^appOS-Desktop-.+-b(\d+)\.zip$/;
 
 /** The builds of the versioned zips among `files`. */
