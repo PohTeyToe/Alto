@@ -548,7 +548,9 @@ export class Repo extends DurableObject<Env> {
         }
         throw e;
       }
-      let total = this.#uploaded(id) + part.byteLength;
+      // A part sent again replaces the one before, so that one doesn't count.
+      const again = Number(this.#rows(`SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM uploads WHERE id = ? AND n = ?`, id, Number(step))[0]?.n ?? 0);
+      let total = this.#uploaded(id) - again + part.byteLength;
       if (total > UPLOAD_MAX) {
         drop();
         return error(413, "too-big", `Uploads are at most ${UPLOAD_MAX / MB} MB.`);
@@ -573,7 +575,7 @@ export class Repo extends DurableObject<Env> {
       // Parts 0 to the last, each there: one dropped (or never sent) would make another file than the one sent.
       if (!parts || Number(this.#rows(`SELECT MAX(n) AS n FROM uploads WHERE id = ?`, id)[0]!.n) !== parts - 1) {
         drop();
-        return error(400, "missing-parts", `This upload's parts aren't all here (an upload is kept an hour, and at most ${UPLOADS_OPEN} at once): send it again.`);
+        return error(400, "missing-parts", `This upload's parts aren't all here (an upload is kept an hour, and at most ${UPLOADS_OPEN} at once and ${UPLOAD_MAX / MB} MB in all, so another upload may have taken its room): send it again.`);
       }
       const part = (n: number) => new Uint8Array(this.#rows(`SELECT data FROM uploads WHERE id = ? AND n = ?`, id, n)[0]!.data as ArrayBuffer);
       try {
