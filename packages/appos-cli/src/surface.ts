@@ -33,7 +33,7 @@ const filesFile = () => join(configDir(), "files.json");
 export const files = (): Record<string, FileEntry> => readJson<{ files?: Record<string, FileEntry> }>(filesFile(), {}).files ?? {};
 export const saveFiles = (all: Record<string, FileEntry>) => writeJson(filesFile(), { files: all });
 
-export const NOTHING_THERE = "No file at that address you can open.";
+const NOTHING_THERE = "No file at that address you can open.";
 
 /** A file's app and CLI URL, from its CLI URL, the page's URL appOS opened it at, or its address (looked up as you). */
 export async function lookupFile(raw: string, fetcher: typeof fetch = fetch): Promise<{ url: string; app: string; id: string }> {

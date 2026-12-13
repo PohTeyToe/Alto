@@ -28,7 +28,7 @@ const CLI_PATH = "/api/cloud/cli/";
 
 type Token = { token: string; expiresAt: number };
 const tokensFile = () => join(configDir(), "tokens.json");
-export const cachedToken = (url: string): Token | undefined => readJson<Record<string, Token>>(tokensFile(), {})[url];
+const cachedToken = (url: string): Token | undefined => readJson<Record<string, Token>>(tokensFile(), {})[url];
 export function saveToken(url: string, token: Token | undefined): void {
   const all = readJson<Record<string, Token>>(tokensFile(), {});
   if (token) all[url] = token;
@@ -57,7 +57,7 @@ export const hostOf = (url: string) => new URL(url).origin;
 export const BOARD_APP = "did:web:assistant-ui.com:apps:board";
 
 /** The app a URL names: an actor's CLI URL's (`…/api/cloud/cli/app/<DID>/…`) or a page's (`/a/<DID>/…`); else the Board. */
-export function appIn(url: string): string {
+function appIn(url: string): string {
   const path = new URL(url).pathname;
   const named = /\/api\/cloud\/cli\/app\/([^/]+)/.exec(path) ?? /^\/a\/([^/]+)\//.exec(path);
   try {
@@ -93,7 +93,7 @@ export async function discoverIssuer(host: string, fetcher: typeof fetch = fetch
 }
 
 /** How long a renewal that got no answer waits before its one retry. */
-export const REFRESH_RETRY_MS = 1000;
+const REFRESH_RETRY_MS = 1000;
 /** The token endpoint's answers that end a login: the refresh token itself was refused. */
 const REFUSALS = new Set(["invalid_grant", "invalid_token", "access_denied"]);
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));

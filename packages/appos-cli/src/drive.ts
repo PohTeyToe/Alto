@@ -25,8 +25,8 @@ const ROUTE = "/api/cloud/cli/drive";
 type Out = { out: (text: string) => void; err: (text: string) => void };
 type Deps = { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> };
 
-export type DriveFolder = { id: string; name: string; parent: string };
-export type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; trashed?: number };
+type DriveFolder = { id: string; name: string; parent: string };
+type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; trashed?: number };
 export type Drive = { folders: DriveFolder[]; files: DriveFile[] };
 
 export class DriveRefused extends Error {
@@ -38,7 +38,7 @@ export class DriveRefused extends Error {
 }
 
 /** The cloud host: --host, else APPOS_CLOUD_URL, else appOS's cloud. */
-export const cloudHost = (given: string | undefined, env: NodeJS.ProcessEnv = process.env) => hostOrigin(given ?? env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD);
+const cloudHost = (given: string | undefined, env: NodeJS.ProcessEnv = process.env) => hostOrigin(given ?? env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD);
 
 async function call(host: string, init: RequestInit, deps: Deps): Promise<unknown> {
   const fetcher = deps.fetch ?? fetch;
@@ -59,13 +59,13 @@ async function call(host: string, init: RequestInit, deps: Deps): Promise<unknow
   return answer;
 }
 
-export async function readDrive(host: string, deps: Deps = {}): Promise<Drive> {
+async function readDrive(host: string, deps: Deps = {}): Promise<Drive> {
   const answer = (await call(host, { method: "GET" }, deps)) as Partial<Drive> | null;
   return { folders: Array.isArray(answer?.folders) ? answer.folders : [], files: Array.isArray(answer?.files) ? answer.files : [] };
 }
 
 /** A folder's path from the top ("" for the top), each name joined by "/". */
-export function folderPath(drive: Drive, id: string): string {
+function folderPath(drive: Drive, id: string): string {
   const byId = new Map(drive.folders.map((f) => [f.id, f]));
   const names: string[] = [];
   const seen = new Set<string>();
@@ -76,7 +76,7 @@ export function folderPath(drive: Drive, id: string): string {
   return names.join("/");
 }
 
-export const filePath = (drive: Drive, file: DriveFile) => [folderPath(drive, file.folder), file.name].filter(Boolean).join("/");
+const filePath = (drive: Drive, file: DriveFile) => [folderPath(drive, file.folder), file.name].filter(Boolean).join("/");
 
 const key = (path: string) =>
   path
@@ -90,7 +90,7 @@ const key = (path: string) =>
  * The file <which> names among those not in Trash (`inTrash`: among those in it): its id, else its path, else its name
  * when only one file has it.
  */
-export function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
+function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
   const live = drive.files.filter((f) => (f.trashed !== undefined) === inTrash);
   const byId = live.find((f) => f.id === which);
   if (byId) return byId;
@@ -136,20 +136,20 @@ async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore
 }
 
 /** Moves one of the person's files to Trash, where it stays 30 days. */
-export async function trashFile(host: string, which: string, deps: Deps = {}): Promise<DriveFile> {
+async function trashFile(host: string, which: string, deps: Deps = {}): Promise<DriveFile> {
   const file = findFile(await readDrive(host, deps), which);
   await fileCall(host, file, "_delete", { title: file.name }, deps);
   return file;
 }
 
 /** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/drive.ts restore). */
-export async function restoreFile(host: string, which: string, deps: Deps = {}): Promise<{ file: DriveFile; name: string }> {
+async function restoreFile(host: string, which: string, deps: Deps = {}): Promise<{ file: DriveFile; name: string }> {
   const file = findFile(await readDrive(host, deps), which, true);
   const answer = (await fileCall(host, file, "_restore", {}, deps)) as { title?: unknown } | null;
   return { file, name: typeof answer?.title === "string" ? answer.title : file.name };
 }
 
-export async function renameFile(host: string, which: string, name: string, deps: Deps = {}): Promise<{ from: DriveFile; to: DriveFile }> {
+async function renameFile(host: string, which: string, name: string, deps: Deps = {}): Promise<{ from: DriveFile; to: DriveFile }> {
   if (!name.trim()) throw new Usage("Give the new name: appos drive rename <file> <new name>.");
   const from = findFile(await readDrive(host, deps), which);
   try {

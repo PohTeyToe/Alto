@@ -62,8 +62,8 @@ const run: Run = (bin, args) =>
   });
 
 /** The marketplace and plugin names (the package's .claude-plugin/marketplace.json). */
-export const MARKETPLACE = "appos";
-export const PLUGIN_ID = "appos@appos";
+const MARKETPLACE = "appos";
+const PLUGIN_ID = "appos@appos";
 
 const setupFile = () => join(configDir(), "setup.json");
 export type SetupState = { at: number; plugin?: boolean; shim?: string };
@@ -85,7 +85,7 @@ export function onPath(name: string, env: NodeJS.ProcessEnv = process.env): stri
 }
 
 /** The shim's text: runs `appos board …`, and says so when appos is gone (npm doesn't remove a file it didn't install). */
-export const SHIM = `#!/bin/sh
+const SHIM = `#!/bin/sh
 # The board command of the appOS CLI (appos setup): the Board's commands, as appos board runs them.
 command -v appos >/dev/null 2>&1 || { echo "board: the appOS CLI isn't installed any more (this is its board shim). Remove $0, or install it again." >&2; exit 127; }
 exec appos board "$@"
@@ -95,7 +95,7 @@ exec appos board "$@"
  * Where the shim goes: the folder the `appos` being run is in (npm's global bin), when that folder is on the PATH and
  * writable. Undefined otherwise.
  */
-export function shimDir(env: NodeJS.ProcessEnv = process.env, argv1 = process.argv[1]): string | undefined {
+function shimDir(env: NodeJS.ProcessEnv = process.env, argv1 = process.argv[1]): string | undefined {
   const appos = onPath("appos", env);
   if (!appos) return undefined;
   const dir = dirname(appos);
@@ -122,7 +122,7 @@ export function installShim(env: NodeJS.ProcessEnv = process.env, argv1 = proces
 }
 
 /** The Board CLI's plugin, which appos's takes the place of. */
-export const BOARD_PLUGIN_ID = "board@agentbase";
+const BOARD_PLUGIN_ID = "board@agentbase";
 
 /** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run appos then. */
 export function boardIsAppos(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -136,7 +136,7 @@ export function boardIsAppos(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 /** Takes the board plugin out of Claude Code (user scope), where it is: a note when it did, else undefined. */
-export async function removeBoardPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv } = {}): Promise<string | undefined> {
+async function removeBoardPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv } = {}): Promise<string | undefined> {
   const env = options.env ?? process.env;
   const claude = env.BOARD_CLAUDE || onPath("claude", env);
   if (!claude) return undefined;
@@ -145,7 +145,7 @@ export async function removeBoardPlugin(options: { run?: Run; env?: NodeJS.Proce
 }
 
 /** Puts the appos plugin in Claude Code for every session (user scope). */
-export async function installPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv; cliDir?: string } = {}): Promise<{ ok: boolean; note: string }> {
+async function installPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv; cliDir?: string } = {}): Promise<{ ok: boolean; note: string }> {
   const env = options.env ?? process.env;
   const exec = options.run ?? run;
   const claude = env.BOARD_CLAUDE || onPath("claude", env);

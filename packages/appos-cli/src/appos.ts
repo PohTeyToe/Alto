@@ -50,7 +50,7 @@ export const OWN = new Set([
 ]);
 
 /** The apps' commands this CLI has built in. */
-export const APPS = new Set(["board"]);
+const APPS = new Set(["board"]);
 
 export const HELP = `appos: the appOS CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to appOS apps, the Board first.
 

@@ -25,7 +25,7 @@ import { configDir, readJson } from "./config.ts";
 import { siteOf } from "./self-update.ts";
 
 /** The actions a host sign-in asks for: what `appos host` does, and nothing else. */
-export const HOST_SCOPES = ["apps:list", "files:create"] as const;
+const HOST_SCOPES = ["apps:list", "files:create"] as const;
 const SCOPE = ["openid", "profile", "offline_access", ...HOST_SCOPES].join(" ");
 const ACTIONS = "/api/cloud/cli/host";
 const MAX_BUNDLE = 64 * 1024 * 1024;
@@ -50,7 +50,7 @@ export function hostOrigin(raw: string | undefined): string {
 const loginFile = (host: string) => defaultCredentialsFile(host, `${host} host`);
 
 /** The host sign-in (aui-auth/cli) for a personal host: the host is its own provider. */
-export async function hostLogin(host: string, deps: Deps = {}) {
+async function hostLogin(host: string, deps: Deps = {}) {
   const fetcher = deps.fetch ?? fetch;
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher));
   if (issuer !== host) throw new Usage(`${host} signs in through ${issuer}: host actions are for a personal host, one that is its own sign-in (a Mac's).`);
@@ -58,7 +58,7 @@ export async function hostLogin(host: string, deps: Deps = {}) {
 }
 
 /** The hosts with a host sign-in on this machine (from the hosts this CLI has looked up). */
-export function signedInHosts(): string[] {
+function signedInHosts(): string[] {
   const hosts = Object.keys(readJson<Record<string, unknown>>(join(configDir(), "hosts.json"), {}));
   return hosts.filter((h) => existsSync(loginFile(h))).sort();
 }
@@ -82,12 +82,12 @@ export class HostRefused extends Error {
   }
 }
 
-export type HostApp = { did: string; version?: string; build?: number; classes: string[]; home?: true };
+type HostApp = { did: string; version?: string; build?: number; classes: string[]; home?: true };
 
 /** An app's short name, from its DID: `did:web:…:apps:bakeoff` → bakeoff. */
 const shortName = (did: string) => did.split(":").pop()!.toLowerCase();
 
-export async function hostApps(host: string, deps: Deps = {}): Promise<HostApp[]> {
+async function hostApps(host: string, deps: Deps = {}): Promise<HostApp[]> {
   const answer = (await call(host, "GET", "/apps", undefined, {}, deps)) as { apps?: HostApp[] };
   return Array.isArray(answer.apps) ? answer.apps.filter((a) => typeof a?.did === "string" && Array.isArray(a.classes)) : [];
 }
@@ -113,10 +113,10 @@ async function readBundle(source: { url: string } | { file: string }, deps: Deps
   return bytes;
 }
 
-export type Made = { id: string; app: string; name: string; home?: true; link: string };
+type Made = { id: string; app: string; name: string; home?: true; link: string };
 
 /** A new file of an app on a host (files:create); the bundle goes first when one was given. */
-export async function newFile(host: string, app: string, options: { className?: string }, deps: Deps = {}): Promise<Made> {
+async function newFile(host: string, app: string, options: { className?: string }, deps: Deps = {}): Promise<Made> {
   const source = bundleSource(app);
   let did: string;
   let hash: string | undefined;

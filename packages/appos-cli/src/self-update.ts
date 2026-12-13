@@ -35,22 +35,22 @@ import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
 import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
 /** An appOS CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
-export type Cli = { version: string; stamp?: number; contract?: number };
+type Cli = { version: string; stamp?: number; contract?: number };
 
 /** The package name this installs, and nothing else. */
-export const PACKAGE = "appos-cli";
+const PACKAGE = "appos-cli";
 /** The appOS site this CLI updates from (APPOS_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
 export const siteOf = (env: NodeJS.ProcessEnv = process.env) => (env.APPOS_SITE || DEFAULT_SITE).replace(/\/+$/, "");
 /** The line that installs this CLI from the site, on a machine without it. */
 export const installLine = (site = siteOf()) => `npm i -g --allow-remote=all '${site}/appos-cli.tgz'`;
 /** How often a command starts a check at most; one that `appos agent` or a refusal forces, at most once a minute. */
-export const CHECK_EVERY_MS = 3600_000;
-export const FORCED_EVERY_MS = 60_000;
+const CHECK_EVERY_MS = 3600_000;
+const FORCED_EVERY_MS = 60_000;
 /** A failed install of one CLI is tried again (in the background) after a day. */
-export const RETRY_FAILED_MS = 24 * 3600_000;
+const RETRY_FAILED_MS = 24 * 3600_000;
 /** A lock older than this is a holder that died mid-update. */
-export const LOCK_STALE_MS = 10 * 60_000;
+const LOCK_STALE_MS = 10 * 60_000;
 const MAX_PACKAGE_BYTES = 50 * 1024 * 1024;
 
 const checkFile = () => join(configDir(), "update-check.json");
@@ -70,7 +70,7 @@ export const cliName = (cli: Cli) =>
   cli.stamp === undefined ? cli.version : `${cli.version} (${new Date(cli.stamp * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })})`;
 
 /** The CLI in `cliDir` now (another process may have updated it since this one started); undefined mid-install. */
-export function onDisk(cliDir = CLI_DIR): Cli | undefined {
+function onDisk(cliDir = CLI_DIR): Cli | undefined {
   try {
     const version = (JSON.parse(readFileSync(join(cliDir, "package.json"), "utf8")) as { version?: unknown }).version;
     if (typeof version !== "string") return undefined;
@@ -138,7 +138,7 @@ export function packageOf(tgz: Uint8Array): (Cli & { name: string }) | undefined
 // ── What the site serves ──
 
 /** The site's offer: the CLI it serves, the package's URL and, for a release, its build number and signature (release.ts). */
-export type Offer = { from: string; url: string; cli: Cli; build?: number; signature?: string };
+type Offer = { from: string; url: string; cli: Cli; build?: number; signature?: string };
 
 const timed = (ms: number): typeof fetch => (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
 
@@ -210,7 +210,7 @@ const failedIn = (state: CheckState): Failed[] => (Array.isArray(state.failed) ?
 const sameRelease = (a: Cli & { build?: number }, b: Offer) => a.version === b.cli.version && a.stamp === b.cli.stamp && a.build === b.build;
 
 /** Whether a check is due (the last one started `every` ago or more); if so, it is marked started now. */
-export function claimCheck(now = Date.now(), every = CHECK_EVERY_MS): boolean {
+function claimCheck(now = Date.now(), every = CHECK_EVERY_MS): boolean {
   const state = readJson<CheckState>(checkFile(), {});
   if (typeof state.at === "number" && state.at <= now && now - state.at < every) return false;
   try {
@@ -222,7 +222,7 @@ export function claimCheck(now = Date.now(), every = CHECK_EVERY_MS): boolean {
   return true;
 }
 
-export type Spawner = (command: string, args: string[]) => void;
+type Spawner = (command: string, args: string[]) => void;
 const detached: Spawner = (command, args) => {
   const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
   child.on("error", () => {});
@@ -280,7 +280,7 @@ export const runNpm: Npm = (args) =>
     });
   });
 
-export type UpdateResult =
+type UpdateResult =
   | { done: "updated"; from: Cli; to: Cli; source: string; release: { build: number; sha256: string }; notes: string[] }
   | { done: "current"; cli: Cli; notes: string[] }
   | { done: "skipped"; why: string; notes: string[] }

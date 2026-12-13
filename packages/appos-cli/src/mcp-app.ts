@@ -21,7 +21,7 @@ export type McpFile = Pick<FileEntry, "url" | "command" | "endpoint">;
  * of its own from disk, so a CLI bundled into one file from it (the harvest CLI, Bakeoff's runner) runs anywhere; each
  * puts its own version in at its build.
  */
-export type McpCaller = { name: string; version: string };
+type McpCaller = { name: string; version: string };
 
 async function connectOnce(file: McpFile, caller: McpCaller, fetcher: typeof fetch): Promise<Client> {
   const client = new Client(caller, { versionNegotiation: { mode: "auto" } });
@@ -50,7 +50,7 @@ export async function connect(file: McpFile, caller: McpCaller, fetcher: typeof 
 }
 
 /** The arguments typed after the tool, by its schema: `--name value` (or `--name=value`); a flag alone is true. */
-export function argumentsOf(argv: readonly string[], tool: Tool): Record<string, unknown> {
+function argumentsOf(argv: readonly string[], tool: Tool): Record<string, unknown> {
   const properties = tool.inputSchema?.properties ?? {};
   const out: Record<string, unknown> = {};
   for (let i = 0; i < argv.length; i++) {
@@ -83,7 +83,7 @@ export function argumentsOf(argv: readonly string[], tool: Tool): Record<string,
 }
 
 /** The tools, as `appos <command> --help` lists them. */
-export function toolsText(command: string, tools: readonly Tool[]): string {
+function toolsText(command: string, tools: readonly Tool[]): string {
   if (!tools.length) return `${command} has no tools.`;
   const lines = [`appos ${command} <tool> --<argument> <value>`, ""];
   for (const tool of tools) {
