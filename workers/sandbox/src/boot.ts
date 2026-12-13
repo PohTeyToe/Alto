@@ -342,7 +342,7 @@ async function owns(id: unknown): Promise<boolean> {
 
 
 /**
- * Refuses a build this copy may not run: below its floor, another bundle as a build that ran, or no build. `ran` is
+ * Refuses a build this copy may not run: below its floor, another bundle as a build that ran, or none once one ran. `ran` is
  * the origin's own record (OriginMeta.ran, release.ts RanBuilds). Who is trusted with it: the app is, with its own
  * copy's storage (it could only hurt itself); the page around it (the parent, the host) is not. So the floor lives
  * here, out of the parent's reach: a parent that sends no record, or an old one, still can't put a lower build in,

@@ -10,7 +10,7 @@
 // "version" is what App info shows. "appos.build" (a positive integer that
 // goes up with every published build) orders builds: the sandbox remembers
 // the highest build each copy ran and refuses lower ones (release.ts RanBuilds).
-// A bundle without appos.build is refused.
+// A bundle without appos.build (from before builds) orders as build 0.
 // "appos.minimumBuild" (from 1 up to appos.build): a copy that has run this
 // build may be replaced by any build from minimumBuild up, the publisher's
 // way to roll a bad build back. Without it, the build itself is the floor.

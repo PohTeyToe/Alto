@@ -6,7 +6,7 @@
 //      that signer is pinned here or endorsed by a pinned key (identity.ts);
 //   4. the DID runs on this origin: each caller checks that before it asks
 //      (the sandbox's labelFor);
-//   5. the bundle has a build, not
+//   5. the build (none is 0) is not
 //      lower than the highest this origin ran, and for an update higher
 //      than the one stored now (release.ts has the ordering).
 // The parent (appOS) only delivers bytes; it cannot skip any of this.

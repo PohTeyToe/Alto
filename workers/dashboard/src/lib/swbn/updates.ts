@@ -8,7 +8,7 @@
 //   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.swbn" } ] }
 // `src` may be relative to the updates.json URL. appOS picks the highest
 // build above the installed one (release.ts; an entry without a build is
-// skipped). Where a file was fetched
+// build 0). Where a file was fetched
 // from says nothing about trust: the bundle still has to pass the sandbox's
 // install checks (signature, the DID's keys, key pins, label, a higher build).
 //
@@ -153,6 +153,7 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
     const e = entry as { version?: unknown; build?: unknown; src?: unknown; hash?: unknown } | null;
     if (!e || typeof e !== "object" || typeof e.version !== "string") continue;
     const build = parseBuild(e.build);
+    if (e.build !== undefined && build === undefined) continue;
     if (releaseError({ version: e.version, build })) continue;
     if (typeof e.src !== "string") continue;
     let resolved: string;

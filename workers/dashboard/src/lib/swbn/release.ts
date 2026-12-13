@@ -5,9 +5,8 @@
 //                               published build
 //
 // Ordering (anti-rollback, "is this an update?", the cloud's upgrade
-// rules) compares builds, never display versions. Every bundle has a build:
-// one without is refused. A record kept from before builds reads as build
-// 0, below every build.
+// rules) compares builds, never display versions. A bundle or record from
+// before builds reads as build 0, below every build; publishing stamps one.
 //
 // No DOM, no network: the dashboard, the sandbox and the cloud share this
 // file.
@@ -36,9 +35,12 @@ export function isDisplayVersion(v: unknown): v is string {
   return typeof v === "string" && v.length >= 1 && v.length <= MAX_VERSION_LENGTH && !/[\u0000-\u001f\u007f]/.test(v);
 }
 
-/** Why a bundle's release is not acceptable, or undefined: it needs appos.build; its version is display text. */
+/**
+ * Why a bundle's release is not acceptable, or undefined. Its version is display text. A bundle without appos.build
+ * (signed before builds) still opens and orders as build 0; publishing stamps one (appos publish, Mint, the Store).
+ */
 export function releaseError(r: Release): string | undefined {
-  if (parseBuild(r.build) === undefined) return `appos.build must be a whole number from 1 to ${MAX_BUILD}.`;
+  if (r.build !== undefined && parseBuild(r.build) === undefined) return `appos.build must be a whole number from 1 to ${MAX_BUILD}.`;
   if (r.version !== undefined && !isDisplayVersion(r.version)) {
     return `The manifest version must be 1 to ${MAX_VERSION_LENGTH} characters.`;
   }
@@ -130,6 +132,7 @@ export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: s
   if (!ran) return undefined;
   const build = parseBuild(release.build);
   if (build === undefined) {
+    if (ran.floor === undefined && !ran.top) return undefined;
     return { message: `This is ${releaseLabel(release)}, which has no build: this copy has run builds, and goes back to none of those.`, code: "rollback" };
   }
   if (ran.floor !== undefined && build < ran.floor) {
