@@ -18,7 +18,7 @@
 //
 // The sign-in is the appOS CLI's (packages/appos-cli/src/auth.ts): a device login with appOS, kept in
 // ~/.config/aui/credentials, so a machine whose Board CLI is signed in is signed in here too. Mint never hands out a
-// signing key: it holds each app's and signs every build itself. MINT_HOST points it at another appOS (tests); MINT_TOKEN, an accounts access token for it,
+// signing key: it holds each app's and signs every build itself. MINT_HOST points it at another appOS (a dev server's); MINT_TOKEN, an accounts access token for it,
 // stands in for the sign-in (a CI job's).
 //
 // Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID
@@ -64,7 +64,7 @@ function parse(argv: string[]) {
 }
 
 async function token(): Promise<string> {
-  // An accounts access token from elsewhere (a CI job's, a test's), instead of this machine's sign-in.
+  // An accounts access token from elsewhere (a CI job's), instead of this machine's sign-in.
   if (process.env.MINT_TOKEN) return process.env.MINT_TOKEN;
   try {
     return await deviceToken(HOST);
