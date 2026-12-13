@@ -26,13 +26,12 @@
 // file holds only the appOS connection's id. A file made when Switchboard kept keys itself loses them when it opens
 // (store.ts): its connections wait to be connected again.
 import { resource } from "@assistant-ui/tap";
-import { statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
+import { canWrite, statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool, toolResult } from "toolport";
 import { LOG_DETAIL_CHARS, LOG_SHOWN, MAX_CONNECTIONS, parseConnectionUrl, slugFor, type Connection, type LogEntry, type Store } from "./store";
-import type { FetchLike } from "@modelcontextprotocol/client";
 import { connectionFetch, mcpUpstream, NOT_CONNECTED, UpstreamError, type CallToolResult, type Connections, type Upstream } from "./upstream";
 
 /** A connection on the page: its tools by name only (their schemas are the agents'). */
@@ -63,13 +62,9 @@ export interface SwitchboardFile {
   events: FileEvents;
   /** The LiveWorker's env.appos.connections, read on each use: ready once the first request arrives. */
   connections: () => Connections | undefined;
-  /** How the file reaches a connection: a remote MCP server by default (upstream.ts); tests give their own. */
-  upstream?: (c: { url: string; fetch: FetchLike }) => Upstream;
 }
 
-const rolesOf = (claims: unknown) => (claims as AppOSClaims | undefined)?.roles ?? [];
-const isOwner = (claims: unknown) => rolesOf(claims).includes("owner");
-const canCall = (claims: unknown) => rolesOf(claims).some((r) => r === "owner" || r === "editor");
+const isOwner = (claims: unknown) => ((claims as AppOSClaims | undefined)?.roles ?? []).includes("owner");
 
 /** Why a connection can't be reached yet, when it has no appOS connection. */
 const waiting = (c: Connection) => (c.connection ? undefined : NOT_CONNECTED);
@@ -94,7 +89,7 @@ const LOG_ENTRY = {
   type: "object",
   properties: {
     id: { type: "integer" },
-    kind: { type: "string", enum: ["call", "event"] },
+    kind: { type: "string", enum: ["call"] },
     connection: { type: "string" },
     name: { type: "string" },
     by: { type: "string" },
@@ -117,7 +112,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
     if (why) throw new UpstreamError(why, "unauthorized");
     let u = upstreams.get(c.slug);
     if (!u) {
-      u = (file.upstream ?? mcpUpstream)({ url: c.url, fetch: connectionFetch(file.connections(), c.connection) });
+      u = mcpUpstream({ url: c.url, fetch: connectionFetch(file.connections(), c.connection) });
       upstreams.set(c.slug, u);
     }
     return u;
@@ -142,6 +137,12 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
     file.events.emit("called", logged, by);
   };
 
+  /** A connection that failed: its error on the page, out of the catalog, and its client closed. */
+  const markFailed = async (slug: string, error: string) => {
+    store.read(slug, { error });
+    await forget(slug);
+  };
+
   /** Reads a connection's tools into the catalog; answers how many, or why not. */
   const read = async (slug: string) => {
     try {
@@ -150,8 +151,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       return { slug, tools: tools.length };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      store.read(slug, { error });
-      await forget(slug);
+      await markFailed(slug, error);
       return { slug, tools: 0, error };
     } finally {
       changed();
@@ -209,7 +209,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       return { removed: c.slug, ...(c.connection && { connection: c.connection }) };
     },
     async call(input: { connection: string; tool: string; arguments?: Record<string, unknown> }) {
-      if (!canCall(this.caller.claims)) throw new StatewireReject("Only the file's owner and editors call tools through this Switchboard.", { code: "forbidden" });
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors call tools through this Switchboard.", { code: "forbidden" });
       const c = connection(input?.connection);
       const args = input?.arguments ?? {};
       const by = typeof this.caller.auth === "string" ? this.caller.auth : "unknown";
@@ -220,7 +220,11 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       } catch (e) {
         const error = e instanceof UpstreamError ? e.message : `${c.name} failed: ${e instanceof Error ? e.message : String(e)}`;
         record({ kind: "call", connection: c.slug, name: String(input.tool), by, at, ok: false, ms: Date.now() - at, detail: detailOf(args, error) }, this.caller);
-        if (e instanceof UpstreamError && e.code === "unauthorized") await forget(c.slug);
+        // The server no longer takes the key or sign-in: the page says to connect it again, and its tools leave the catalog.
+        if (e instanceof UpstreamError && e.code === "unauthorized") {
+          await markFailed(c.slug, e.message);
+          changed();
+        }
         throw new StatewireReject(error, { code: "connection" });
       }
       const failed = result.isError === true;
@@ -229,7 +233,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       return result;
     },
     async refresh(input: { slug: string }) {
-      if (!canCall(this.caller.claims)) throw new StatewireReject("Only the file's owner and editors refresh connections.", { code: "forbidden" });
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors refresh connections.", { code: "forbidden" });
       return read(connection(input?.slug).slug);
     },
   });

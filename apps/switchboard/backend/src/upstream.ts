@@ -2,20 +2,20 @@
 // names, the log and the endpoint never know which kind answers.
 //
 //   tools()                      the connection's tool list (MCP tools/list, every page)
-//   call(name, args, signal)     one tool call; the result exactly as the connection answered it
+//   call(name, args)             one tool call; the result exactly as the connection answered it
 //
 // v1 has one kind, a remote MCP server reached over Streamable HTTP through its appOS connection (mcpUpstream): appOS
 // holds the connection's key or sign-in and attaches it on the way out, so nothing here ever holds one. A runner (a
 // machine that offers tools the cloud can't reach: stdio servers, a private network) is the next kind, behind the same
 // two calls.
-import { Client, StreamableHTTPClientTransport, type CallToolResult, type FetchLike, type Tool } from "@modelcontextprotocol/client";
+import { Client, ProtocolError, SdkError, SdkErrorCode, SdkHttpError, StreamableHTTPClientTransport, type CallToolResult, type FetchLike, type Tool } from "@modelcontextprotocol/client";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/client/validators/cf-worker";
 
 export type { CallToolResult, Tool };
 
 export interface Upstream {
-  tools(signal?: AbortSignal): Promise<Tool[]>;
-  call(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<CallToolResult>;
+  tools(): Promise<Tool[]>;
+  call(name: string, args: Record<string, unknown>): Promise<CallToolResult>;
   close(): Promise<void>;
 }
 
@@ -86,12 +86,14 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
     });
     return client;
   };
-  // One retry on a fresh connection: a server that dropped its session answers the next request with an error.
+  // One retry on a fresh connection, only when the server says the session is gone (MCP's 404 for an unknown session
+  // id): it answered without running the request, so sending it again can't run a tool twice. A timeout, a dropped
+  // answer or the server's own error may come after the call reached it, so they are never sent again.
   const withClient = async <T>(work: (c: Client) => Promise<T>): Promise<T> => {
     try {
       return await work(await connect());
     } catch (e) {
-      if (e instanceof UpstreamError && e.code !== "protocol") throw e;
+      if (!(SdkHttpError.isInstance(e) && e.status === 404)) throw wrap(e);
       const stale = client;
       client = undefined;
       await (await stale?.catch(() => undefined))?.close().catch(() => {});
@@ -103,18 +105,18 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
     }
   };
   return {
-    tools: (signal) =>
+    tools: () =>
       withClient(async (c) => {
         const tools: Tool[] = [];
         let cursor: string | undefined;
         do {
-          const page = await c.listTools(cursor ? { cursor } : {}, { timeout: LIST_MS, ...(signal && { signal }) });
+          const page = await c.listTools(cursor ? { cursor } : {}, { timeout: LIST_MS });
           tools.push(...page.tools);
           cursor = page.nextCursor;
         } while (cursor && tools.length < MAX_TOOLS);
         return tools.slice(0, MAX_TOOLS);
       }),
-    call: (name, args, signal) => withClient(async (c) => (await c.callTool({ name, arguments: args }, { timeout: CALL_MS, ...(signal && { signal }) })) as CallToolResult),
+    call: (name, args) => withClient(async (c) => (await c.callTool({ name, arguments: args }, { timeout: CALL_MS })) as CallToolResult),
     close: async () => {
       const c = client;
       client = undefined;
@@ -126,5 +128,7 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
 function wrap(e: unknown): Error {
   if (e instanceof UpstreamError) return e;
   const message = e instanceof Error ? e.message : String(e);
+  if (ProtocolError.isInstance(e)) return new UpstreamError(`The server answered with an error: ${message}`, "protocol");
+  if (SdkError.isInstance(e) && e.code === SdkErrorCode.RequestTimeout) return new UpstreamError("The server didn't answer in time.", "unreachable");
   return new UpstreamError(`The server didn't answer as an MCP server: ${message}`, /fetch failed|network|ENOTFOUND|ECONNREFUSED/i.test(message) ? "unreachable" : "protocol");
 }

@@ -5,8 +5,7 @@
 // made when Switchboard kept keys itself has them in a `key` column: opening it deletes them and the column, and each
 // such connection waits to be connected again.
 //
-// The log is one table for everything that passes through the file: v1 writes `call` entries; incoming events from
-// connections will be `event` entries in the same table (the event half).
+// The log is the calls that passed through the file.
 import type { Tool } from "./upstream";
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -30,9 +29,9 @@ export type Connection = {
 
 export type LogEntry = {
   id: number;
-  kind: "call" | "event";
+  kind: "call";
   connection: string;
-  /** The tool called (or, later, the event's name). */
+  /** The tool called. */
   name: string;
   /** Who: the person behind the agent that called. */
   by: string;
@@ -119,12 +118,6 @@ export class Store {
     }));
   }
 
-  /** The id of the connection's appOS connection, when it has one. */
-  connectionOf(slug: string): string | undefined {
-    const [row] = this.#sql(`SELECT connection FROM connections WHERE slug = ?`, slug);
-    return row?.connection == null ? undefined : String(row.connection);
-  }
-
   add(c: { slug: string; name: string; url: string; connection?: string }, now = Date.now()): void {
     this.#sql(`INSERT INTO connections (slug, name, url, connection, status, tools, added_at) VALUES (?, ?, ?, ?, 'error', '[]', ?)`, c.slug, c.name, c.url, c.connection ?? null, now);
   }
@@ -160,7 +153,7 @@ export class Store {
   recent(limit = LOG_SHOWN): LogEntry[] {
     return this.#sql(`SELECT id, kind, connection, name, by, at, ok, ms, detail FROM log ORDER BY id DESC LIMIT ?`, limit).map((r) => ({
       id: Number(r.id),
-      kind: r.kind === "event" ? "event" : "call",
+      kind: "call",
       connection: String(r.connection),
       name: String(r.name),
       by: String(r.by),

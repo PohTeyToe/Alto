@@ -31,7 +31,7 @@ async function connect(worker: LiveWorker, url: string, label: string): Promise<
 /** Removes a connection in appOS that the file doesn't use (one it replaced or removed, or one it refused to take). The file is already right without it, so a failure shows nothing. */
 const forget = (id: string | undefined) => (id ? appos.connections.remove(id).then(() => {}, () => {}) : Promise.resolve());
 
-function Switchboard({ worker, title }: { worker: LiveWorker; title?: string }) {
+function Switchboard({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands } = useStatewire<State | undefined, Commands>({ transport });
   const [problem, setProblem] = useState<string>();
@@ -47,7 +47,7 @@ function Switchboard({ worker, title }: { worker: LiveWorker; title?: string }) 
 
   return (
     <>
-      <Endpoint title={title} />
+      <Endpoint worker={worker} />
       {problem && <p className="pb-2 text-meta text-destructive">{problem}</p>}
       <section aria-label="Connections" className="pt-4">
         <h2 className={kicker}>Connections</h2>
@@ -67,18 +67,15 @@ function Switchboard({ worker, title }: { worker: LiveWorker; title?: string }) 
   );
 }
 
-/** The address agents use: this file's address plus /mcp, found among the app's files by its name. */
-function Endpoint({ title }: { title?: string }) {
+/** The address agents use: this file's address plus /mcp. */
+function Endpoint({ worker }: { worker: LiveWorker }) {
   const [address, setAddress] = useState<string>();
   useEffect(() => {
-    void appos.files
-      .recent({ limit: 20 })
-      .then((files) => {
-        const mine = files.find((f) => f.name === title && f.address.startsWith("https://")) ?? (files.length === 1 ? files[0] : undefined);
-        if (mine?.address.startsWith("https://")) setAddress(`${mine.address.replace(/\.switchboard$/, "")}/mcp`);
-      })
+    void worker
+      .info()
+      .then(({ address }) => address && setAddress(`${address}/mcp`))
       .catch(() => {});
-  }, [title]);
+  }, [worker]);
   const command = address && `claude mcp add --transport http switchboard ${address}`;
   return (
     <section aria-label="Endpoint" className="border-b py-4">
@@ -199,31 +196,29 @@ function LogRow({ e }: { e: LogEntry }) {
   );
 }
 
-function Page({ worker, title, problem }: { worker?: LiveWorker; title?: string; problem?: string }) {
+function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   return (
     <div className="text-body">
       <header className="sticky top-0 z-10 flex h-bar items-center border-b bg-background px-gutter">
         <h1 className="text-title">Switchboard</h1>
       </header>
-      <main className="mx-auto max-w-3xl px-gutter">{worker ? <Switchboard worker={worker} title={title} /> : <p className="py-6 text-center text-muted-foreground">{problem}</p>}</main>
+      <main className="mx-auto max-w-3xl px-gutter">{worker ? <Switchboard worker={worker} /> : <p className="py-6 text-center text-muted-foreground">{problem}</p>}</main>
     </div>
   );
 }
 
 /** The file appOS opened the app on, or the person's home file. */
-async function start(): Promise<{ worker?: LiveWorker; title?: string; problem?: string }> {
+async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
-  let title: string | undefined;
   try {
     const file = await appos.liveFile();
     id = file?.actor ?? (await appos.files.open({ kind: "Switchboard" }))?.ids[0];
-    title = file?.title;
   } catch (e) {
     return { problem: `Open Switchboard from appOS. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a Switchboard file from appOS's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id), title };
+    return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }
