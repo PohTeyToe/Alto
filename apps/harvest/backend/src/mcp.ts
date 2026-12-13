@@ -51,8 +51,12 @@ export interface HarvestFile {
   items: Items;
   /** The file's events, `posted` and `marked` (appos-statewire's fileEvents): every change through any door raises one. */
   events: FileEvents;
-  /** Adds an item and raises `posted` with `by`; with a key, updates the item of that source and key instead, if there is one. Answers its id, and whether it is new. */
-  add(post: { text: string; from: From; source?: Source; key?: string; facts?: Facts }, by: StatewireHost.Caller): { id: string; created: boolean };
+  /**
+   * Adds an item and raises `posted` with `by`; with a key, updates the item of that source and key instead, if there
+   * is one. `mark`: the status a new one starts in (a known case's park), set before anyone hears of it. Answers its id,
+   * and whether it is new.
+   */
+  add(post: { text: string; from: From; source?: Source; key?: string; facts?: Facts; mark?: Omit<Mark, "at"> }, by: StatewireHost.Caller): { id: string; created: boolean };
   /** An agent's triage (items.ts Items.mark), and raises `marked`, with `by`. false when there is no such item. */
   mark(id: string, mark: Omit<Mark, "at">, by: StatewireHost.Caller): boolean;
   /** Each change, through any door: a new item, a status change, a return to New. Returns the function that stops it. */
@@ -126,7 +130,7 @@ const HarvestHost = resource((file: HarvestFile) => {
 
   const commands = useStatewireCommands({
     /** A new item, its card and where it came from (repo, commit, run, cwd) the caller's word; with a source's key, that item updated if it is there. Answers its id, and created. */
-    post(text: string, card?: string, origin?: Record<string, unknown>, kind?: { source?: unknown; key?: unknown; facts?: unknown }) {
+    post(text: string, card?: string, origin?: Record<string, unknown>, kind?: { source?: unknown; key?: unknown; facts?: unknown; mark?: unknown }) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors post here.", { code: "forbidden" });
       if (typeof text !== "string" || !text.trim()) throw new StatewireReject("Send some text.", { code: "empty" });
       if (new TextEncoder().encode(text).byteLength > MAX_BYTES) throw new StatewireReject("An item is at most 1 MB.", { code: "too-big" });
@@ -139,7 +143,15 @@ const HarvestHost = resource((file: HarvestFile) => {
       const facts = parseFacts(kind?.facts);
       if ("error" in facts) throw new StatewireReject(facts.error, { code: "bad-facts" });
       const caseKey = kind?.key as string | undefined;
-      return file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) }, source, ...(caseKey && { key: caseKey }), ...(Object.keys(facts).length && { facts }) }, this.caller);
+      let start: Omit<Mark, "at"> | undefined;
+      if (kind?.mark !== undefined) {
+        const m = kind.mark as Record<string, unknown> | null;
+        const until = typeof m?.until === "string" ? untilOf(m.until) : m?.until;
+        const parsed = m && typeof m === "object" ? parseMark({ ...m, ...(until !== undefined && { until }) }) : { error: "mark is { status, note?, links?, until? }." };
+        if ("error" in parsed) throw new StatewireReject(`mark: ${parsed.error}`, { code: "bad-mark" });
+        start = parsed;
+      }
+      return file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) }, source, ...(caseKey && { key: caseKey }), ...(Object.keys(facts).length && { facts }), ...(start && { mark: start }) }, this.caller);
     },
     /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; items.ts parseMark). */
     mark(id: string, status: string, note?: string, links?: string[], until?: number) {
@@ -185,10 +197,16 @@ const HarvestHost = resource((file: HarvestFile) => {
                   p95: { type: "integer", description: "A slow-frame group's 95th percentile, ms." },
                 },
               },
+              mark: {
+                type: "object",
+                description: "The status a new item starts in, as mark takes it (a known error case's park, with its note and until): set before anyone hears of it. Left out of an update.",
+                properties: { status: { type: "string", enum: STATES }, note: { type: "string" }, links: { type: "array", items: { type: "string" } }, until: { type: "string" } },
+                required: ["status"],
+              },
             },
             required: ["text"],
           },
-          execute: ({ text, card, repo, commit, run, cwd, source, key, facts }, { commands }) => commands.post(text, card, { repo, commit, run, cwd }, { source, key, facts }),
+          execute: ({ text, card, repo, commit, run, cwd, source, key, facts, mark }, { commands }) => commands.post(text, card, { repo, commit, run, cwd }, { source, key, facts, mark }),
         }),
         list: tool({
           description: `Items, newest first, each with its whole text, its status (changed and changedBy: when and by whom it was last set), and its last mark's note and links. A page holds what fits in about ${LIST_CHARS.toLocaleString("en-US")} characters; pass its next as before for the next one. An item longer than that comes alone, cut (size is its whole length): list it again by id with from, the characters read so far, for the rest.`,

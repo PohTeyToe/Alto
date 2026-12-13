@@ -97,15 +97,18 @@ export class Harvest extends DurableObject<Env> {
    * A new item (MCP's post, by its caller); the MCP server hears it. With a key, the item of that source and key is
    * updated instead when it's there: no event (its status didn't change), but the page's head moves.
    */
-  #add(post: { text: string; from: From; source?: Source; key?: string; facts?: Facts }, caller?: Caller): { id: string; created: boolean } {
-    if (post.key === undefined) {
-      const id = this.#items.add(post);
-      this.#tell("posted", id, "post", undefined, caller);
-      return { id, created: true };
+  #add({ mark, ...post }: { text: string; from: From; source?: Source; key?: string; facts?: Facts; mark?: Omit<Mark, "at"> }, caller?: Caller): { id: string; created: boolean } {
+    const done = post.key === undefined ? { id: this.#items.add(post), created: true } : this.#items.upsert({ ...post, source: post.source ?? "review", key: post.key });
+    if (!done.created) {
+      for (const changed of this.#changed) changed();
+      return done;
     }
-    const done = this.#items.upsert({ ...post, source: post.source ?? "review", key: post.key });
-    if (done.created) this.#tell("posted", done.id, "post", undefined, caller);
-    else for (const changed of this.#changed) changed();
+    // Its first status is set before anyone hears of it: `posted` says it.
+    if (mark) {
+      this.#items.mark(done.id, mark, "agent");
+      if (mark.until !== undefined) void this.#arm().catch((e) => console.error("harvest: scheduling the next return to New failed", e));
+    }
+    this.#tell("posted", done.id, "post", undefined, caller);
     return done;
   }
 
