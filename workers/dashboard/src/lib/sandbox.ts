@@ -545,7 +545,17 @@ export function launch(
   // Data ports (`appos:backend`, `appos:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
   // capability ports (`appos:ai`, `appos:voice`) stop immediately.
   const dataPorts: (() => void)[] = [];
-  const capPorts: (() => void)[] = [];
+  // A call leaves the set when it ends (`ended`), so a tab kept open doesn't keep every past call.
+  const capPorts = new Set<() => void>();
+  const capPort = (serve: (ended: () => void) => () => void) => {
+    const stop = serve(() => capPorts.delete(stop));
+    capPorts.add(stop);
+  };
+  const stopCapPorts = () => {
+    const all = [...capPorts];
+    capPorts.clear();
+    for (const close of all) close();
+  };
   // What the backend calls last found about the person's access (onAccess).
   let problem: AccessProblem | null = null;
   const found = (next: AccessProblem | null) => {
@@ -717,7 +727,8 @@ export function launch(
       trust = next;
       if (!revoked) return;
       frame.clear("about:blank");
-      for (const close of [...capPorts.splice(0), ...dataPorts.splice(0)]) close();
+      stopCapPorts();
+      for (const close of dataPorts.splice(0)) close();
       boot(true);
     });
   };
@@ -911,12 +922,13 @@ export function launch(
           port.close();
           break;
         }
-        capPorts.push(
+        capPort((ended) =>
           serveAi(port, a.bundleId, {
             allowed: () => requestPermission(a, "ai"),
             onNotConfigured: () => askToSetUpAi(a),
             onOverLimit: () => askToRaiseLimit(a),
             hold,
+            ended,
           }),
         );
         break;
@@ -929,7 +941,7 @@ export function launch(
           port.close();
           break;
         }
-        capPorts.push(serveVoice(port, a.bundleId, () => requestPermission(a, "microphone"), undefined, hold));
+        capPort((ended) => serveVoice(port, a.bundleId, () => requestPermission(a, "microphone"), hold, ended));
         break;
       }
       case "appos:github":
@@ -1252,7 +1264,7 @@ export function launch(
     offApps();
     offSelection?.();
     embeds?.dispose();
-    for (const close of capPorts.splice(0)) close();
+    stopCapPorts();
     clearTimeout(timer);
     clearTimeout(wait);
     frame.dispose();

@@ -9,10 +9,11 @@
 //
 // Port protocol. App → shell: { op: "start", options: { language?,
 // keyterms? } }, { op: "stop" }. Shell → app: { event: "listening",
-// provider, onDevice }, { event: "level", level }, { event: "partial",
+// provider, onDevice, downloading? }, { event: "level", level }, { event: "partial",
 // text, start } (text "" clears it), { event: "final", text, start, end,
 // speaker? }, { event: "error", code, message }, { event: "end" }. Times
-// are seconds since listening started.
+// are seconds since listening started. On the app's stop, the words heard so
+// far still arrive as finals before "end".
 import { CapabilityError } from "./errors";
 import { loadAiSettings, type VoiceChoice } from "./settings";
 
@@ -46,8 +47,8 @@ interface VoiceProvider {
   label: string;
   /** Null when it can run here, else why not. */
   unavailable(): Promise<string | null>;
-  /** Starts listening; returns a stop function. */
-  start(ctx: VoiceContext, options: VoiceOptions): Promise<() => void>;
+  /** Starts listening; returns a stop function, which resolves once the last words heard were emitted. */
+  start(ctx: VoiceContext, options: VoiceOptions): Promise<() => Promise<void>>;
 }
 
 /** Where the user picks and sets up transcription; every message that needs them there names it. */
@@ -83,6 +84,8 @@ const START_TIMEOUT_MS = 5000;
 /** A recognizer that ends this soon after starting, having heard nothing, QUICK_ENDS times in a row, isn't working. */
 const QUICK_END_MS = 1000;
 const QUICK_ENDS = 3;
+/** How long a stopped provider gets to deliver the words it heard last. */
+const STOP_WAIT_MS = 1500;
 
 function within<T>(p: Promise<T>, ms: number, otherwise: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +129,8 @@ const device: VoiceProvider = {
     let local = probe.local;
     const downloading = probe.downloading;
     let stopped = false;
+    /** Stopping: the recognizer running delivers its last results, and no new one starts. */
+    let finished: (() => void) | undefined;
     let partialStart: number | null = null;
     let current: SpeechRecognitionLike | undefined;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -193,6 +198,7 @@ const device: VoiceProvider = {
       rec.addEventListener("end", () => {
         if (!mine()) return;
         clearTimeout(watchdog);
+        if (finished) return finished();
         if (!retryOnline) {
           quickEnds = !heard && (ctx.now() - began) * 1000 < QUICK_END_MS ? quickEnds + 1 : 0;
           if (quickEnds >= QUICK_ENDS)
@@ -217,11 +223,16 @@ const device: VoiceProvider = {
     };
     begin();
     if (!stopped) ctx.emit({ event: "listening", provider: device.id, onDevice: local, ...(downloading ? { downloading: true } : {}) });
-    return () => {
-      stopped = true;
-      clearTimeout(watchdog);
-      current?.stop();
-    };
+    let stopping: Promise<void> | undefined;
+    return () =>
+      (stopping ??= within(new Promise<void>((resolve) => {
+        finished = resolve;
+        clearTimeout(watchdog);
+        current?.stop();
+      }), STOP_WAIT_MS, undefined).finally(() => {
+        stopped = true;
+        current?.abort();
+      }));
   },
 };
 
@@ -256,6 +267,8 @@ const elevenlabs: VoiceProvider = {
     let stopped = false;
     let ws: WebSocket | undefined;
     let failures = 0;
+    /** Set while stopping: the final commit's answer arrived. */
+    let committed: (() => void) | undefined;
 
     const connect = async () => {
       const res = await fetch(TOKEN_URL, { method: "POST", headers: { "xi-api-key": key } });
@@ -318,6 +331,7 @@ const elevenlabs: VoiceProvider = {
           else if (m.text?.trim()) ctx.emit({ event: "final", text: m.text.trim(), start: partialStart ?? ctx.now(), end: ctx.now() });
           partialStart = null;
           ctx.emit({ event: "partial", text: "", start: ctx.now() });
+          committed?.();
         } else if (m.error) {
           console.warn("[voice] ElevenLabs:", m.message_type);
         }
@@ -338,15 +352,19 @@ const elevenlabs: VoiceProvider = {
       throw err;
     }
     ctx.emit({ event: "listening", provider: elevenlabs.id, onDevice: false });
-    return () => {
-      stopped = true;
-      const s = ws;
-      if (s?.readyState === WebSocket.OPEN) {
-        s.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: SAMPLE_RATE }));
-        setTimeout(() => s.close(), 1500);
-      } else s?.close();
-      source.disconnect();
-    };
+    let stopping: Promise<void> | undefined;
+    // Commit what was said since the last pause and wait (up to STOP_WAIT_MS) for its transcript before closing.
+    return () =>
+      (stopping ??= (async () => {
+        stopped = true;
+        source.disconnect();
+        const s = ws;
+        if (s?.readyState === WebSocket.OPEN) {
+          s.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: SAMPLE_RATE }));
+          await within(new Promise<void>((resolve) => (committed = resolve)), STOP_WAIT_MS, undefined);
+        }
+        s?.close();
+      })());
   },
 };
 
@@ -444,47 +462,32 @@ async function openMic(): Promise<Mic> {
   };
 }
 
-/** What serveVoice runs on; tests pass their own. */
-interface VoiceDeps {
-  providers: VoiceProvider[];
-  /** The user's pick in Settings → AI & voice. */
-  choice(): Promise<VoiceChoice>;
-  openMic(): Promise<Mic>;
-  /** Tells the user something the app can't: a fallback, and where to fix it. */
-  notice(message: string): void;
-}
-
-const defaultDeps: VoiceDeps = {
-  providers: VOICE_PROVIDERS,
-  choice: async () => (await loadAiSettings()).voice ?? "device",
-  openMic,
-  notice: showVoiceNotice,
-};
-
 const FALLBACK = "Dictating on this device for now.";
 
 /**
  * The provider the user picked, or on this device when the pick can't run (no ElevenLabs key): dictation keeps
  * working, and the shell's notice says why and where to fix it.
  */
-async function pickProvider(deps: VoiceDeps): Promise<{ provider: VoiceProvider; fallback?: VoiceProvider }> {
-  const byId = (id: VoiceChoice) => deps.providers.find((v) => v.id === id);
-  const choice = await deps.choice();
+async function pickProvider(): Promise<{ provider: VoiceProvider; fallback?: VoiceProvider }> {
+  const byId = (id: VoiceChoice) => VOICE_PROVIDERS.find((v) => v.id === id);
+  const choice = (await loadAiSettings()).voice ?? "device";
   const p = byId(choice) ?? byId("device")!;
   const d = p.id === "device" ? undefined : byId("device");
   const fallback = d && !(await d.unavailable()) ? d : undefined;
   const why = await p.unavailable();
   if (!why) return { provider: p, fallback };
   if (fallback) {
-    deps.notice(`${why} ${FALLBACK}`);
+    showVoiceNotice(`${why} ${FALLBACK}`);
     return { provider: fallback };
   }
   throw new CapabilityError(p.id === "device" ? "unavailable" : "not-configured", why);
 }
 
 /** Serves one transcription session on `port`. `allowed` runs the mic permission check (and prompt). */
-export function serveVoice(port: MessagePort, did: string, allowed: () => Promise<boolean>, deps: VoiceDeps = defaultDeps, hold?: () => () => void): () => void {
+export function serveVoice(port: MessagePort, did: string, allowed: () => Promise<boolean>, hold?: () => () => void, ended?: () => void): () => void {
   let cleanup: (() => void) | undefined;
+  /** The running provider's stop, once it listens: the app's stop waits on it for the last words. */
+  let finish: (() => Promise<void>) | undefined;
   let over = false;
   const send = (e: VoiceEvent) => {
     if (!over) port.postMessage(e);
@@ -498,18 +501,27 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
     cleanup = undefined;
     port.close();
     live.get(did)?.delete(stop);
+    ended?.();
   };
   const stop = () => end();
   port.onmessage = async (e: MessageEvent) => {
     const msg = e.data as { op?: string; options?: unknown };
-    if (msg?.op === "stop") return end();
+    if (msg?.op === "stop") {
+      const f = finish;
+      finish = undefined;
+      if (f && !over) await f().catch(() => {});
+      return end();
+    }
     if (msg?.op !== "start" || cleanup) return;
     const disposers: (() => void)[] = hold ? [hold()] : [];
     cleanup = () => disposers.splice(0).reverse().forEach((d) => d());
     try {
       if (!(await allowed())) throw new CapabilityError("denied", "The microphone is turned off for this app. Turn it on in appOS Settings.");
-      const { provider, fallback } = await pickProvider(deps);
-      const mic = await deps.openMic();
+      // Stopped (or the frame closed) while the prompt was up: the mic never opens.
+      if (over) return;
+      const { provider, fallback } = await pickProvider();
+      if (over) return;
+      const mic = await openMic();
       if (over) return mic.close();
       disposers.push(() => mic.close());
       const track = mic.stream.getAudioTracks()[0];
@@ -527,17 +539,18 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
         fail: (code, message) => end({ code, message }),
       };
       const options = readOptions(msg.options);
-      let stopProvider: () => void;
+      let stopProvider: () => Promise<void>;
       try {
         stopProvider = await provider.start(ctx, options);
       } catch (err) {
         // The key the user set was refused: dictate on this device, and say where to fix the key.
         if (!(fallback && err instanceof CapabilityError && err.code === "not-configured") || over) throw err;
-        deps.notice(`${err.message} ${FALLBACK}`);
+        showVoiceNotice(`${err.message} ${FALLBACK}`);
         stopProvider = await fallback.start(ctx, options);
       }
-      if (over) return stopProvider();
-      disposers.push(stopProvider);
+      if (over) return void stopProvider();
+      disposers.push(() => void stopProvider());
+      finish = stopProvider;
       if (!live.has(did)) live.set(did, new Set());
       live.get(did)!.add(stop);
     } catch (err) {

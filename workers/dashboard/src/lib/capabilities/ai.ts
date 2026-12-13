@@ -61,6 +61,8 @@ export interface AiHooks {
   onOverLimit?: () => void;
   /** Keeps the calling tab awake while a stream is running. */
   hold?: () => () => void;
+  /** The call is over (answered, failed or aborted). */
+  ended?: () => void;
 }
 
 /**
@@ -101,7 +103,7 @@ async function modelFor(
  * { done } or { error }, out. { abort } from the app stops it. `allowed`
  * runs the permission check (and prompt) first.
  */
-export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigured, onOverLimit, hold }: AiHooks): () => void {
+export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigured, onOverLimit, hold, ended }: AiHooks): () => void {
   const abort = new AbortController();
   let releaseHold: (() => void) | undefined;
   const send = (m: unknown) => {
@@ -151,6 +153,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
       doneHold?.();
       if (releaseHold === doneHold) releaseHold = undefined;
       port.close();
+      ended?.();
     }
   };
   port.start();
