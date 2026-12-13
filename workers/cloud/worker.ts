@@ -1837,7 +1837,7 @@ interface Pending {
 
 export class AppRunner extends DurableObject<Env> {
   /**
-   * The build the facet was started on, kept in storage too: whether a facet can outlive this instance of its
+   * The build the facet was started on (its runtime config's version and the app's bundle hash), kept in storage too: whether a facet can outlive this instance of its
    * supervisor (hibernated WebSockets, a code reset) isn't known, and one that did must still be ended as "upgraded".
    */
   #facetBuild?: string | null;
@@ -2547,25 +2547,28 @@ export class AppRunner extends DurableObject<Env> {
   async #facet(): Promise<FacetStub> {
     const running = this.#running()!;
     const meta = this.#meta()!;
-    if (this.#facetHash && this.#facetHash !== running.bundleHash) {
+    const config = (code: string) => ({
+      compatibilityDate: COMPATIBILITY_DATE,
+      compatibilityFlags: ["nodejs_als"],
+      mainModule: "appos.js",
+      modules: backendModules(code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
+      limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
+    });
+    // The build a facet runs is its runtime's config and the app's bundle: a facet that outlived a deploy of another
+    // runtime (its loaded modules, appos-prims.js among them) is ended like one of an older bundle.
+    const build = `${configVersion(config(""))}:${running.bundleHash}`;
+    if (this.#facetHash && this.#facetHash !== build) {
       this.#endFacet("upgraded");
     } else if (this.#attached && this.#budget.restartDue(this.#busy)) {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
       this.#endFacet("The LiveWorker restarted; try again.");
     }
-    this.#facetHash = running.bundleHash;
+    this.#facetHash = build;
     const facet = this.ctx.facets.get("app", async () => {
       // The runtime starts the facet: on its own too (its isolate evicted, an abort), under a supervisor that attached
       // the one before. This one has nothing attached yet.
       this.#attached = false;
-      const config = (code: string) => ({
-        compatibilityDate: COMPATIBILITY_DATE,
-        compatibilityFlags: ["nodejs_als"],
-        mainModule: "appos.js",
-        modules: backendModules(code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
-        limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
-      });
       // The whole config is in the id (the app's code as its bundle's hash): a warm isolate loaded from any other one,
       // another wrapper, quota or cap, is not reused.
       const worker = this.env.LOADER.get(`appos:${configVersion(config(""))}:${running.bundleHash}`, async () => {
@@ -2673,7 +2676,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   #noteChange() {
     // Only the facet running now, never one this would start or restart (#facet): the answer may still be streaming.
-    if (!this.#attached || this.#facetHash !== this.#running()?.bundleHash || this.#budget.restartDue(this.#busy)) return;
+    if (!this.#attached || !this.#facetHash?.endsWith(`:${this.#running()?.bundleHash}`) || this.#budget.restartDue(this.#busy)) return;
     void (async () => {
       const n: unknown = await this.#withFacet((facet) => facet.__apposWrites());
       if (typeof n !== "number" || n === this.#changes) return;
