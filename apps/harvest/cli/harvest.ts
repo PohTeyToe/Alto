@@ -32,11 +32,11 @@ import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../pa
 import { connect, type McpFile } from "../../../packages/appos-cli/src/mcp-app.ts";
 import pkg from "./package.json" with { type: "json" };
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
+import { MAX_BYTES, STATES, type Listed } from "../backend/src/items.ts";
 
-const MAX_BYTES = 1024 * 1024;
 /** Who calls Harvest's MCP server: this CLI, its version put in at its build (vite inlines package.json). */
 const CALLER = { name: "harvest", version: pkg.version };
-const STATUSES = "new in-progress snoozed park kill fixed invalid needs-owner";
+const STATUSES = STATES.join(" ");
 const COMMANDS = ["list", "show", "mark", "login"];
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const USAGE = `usage:
@@ -55,7 +55,6 @@ const USAGE = `usage:
                                     (Share in appOS, Copy link)
 statuses: ${STATUSES}`;
 
-type Listed = { id: string; created: string; status: string; card?: string; text: string; size: number; note?: string; links?: string[]; until?: string };
 type Result = { content?: { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
 const configFile = () => join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "harvest", "config.json");
@@ -172,6 +171,23 @@ const listAll = (query: Record<string, unknown>) =>
     }
   });
 
+/** One item with its whole text: an item too long for one answer comes cut, so the rest is read `from` where it stopped. */
+const showOne = (id: string) =>
+  withHarvest(async (client) => {
+    const read = async (from?: number) => ((await call(client, "list", { id, from })) as { items: Listed[] }).items[0];
+    const item = await read();
+    if (!item) return undefined;
+    // size and from count characters as SQLite does: code points.
+    for (let got = [...item.text].length; got < item.size; ) {
+      const rest = await read(got);
+      const more = rest ? [...rest.text].length : 0;
+      if (!more) break;
+      item.text += rest!.text;
+      got += more;
+    }
+    return item;
+  });
+
 /**
  * `harvest login <link>`: the file at the link (its CLI URL, its page's URL, or its address, looked up as you), signed
  * in to as the appOS CLI signs in (a device login only at a terminal), and saved as the file to post to.
@@ -251,7 +267,7 @@ async function main(argv: string[]) {
     only("json");
     const id = words[1]!;
     if (!ID.test(id)) die(`${id} isn't an item's id (h_…).`, 2);
-    const [item] = await listAll({ id });
+    const item = await showOne(id);
     if (!item) die(`No item ${id} in this Harvest.`);
     if (json) return void process.stdout.write(`${JSON.stringify(item, null, 2)}\n`);
     return print([item]);

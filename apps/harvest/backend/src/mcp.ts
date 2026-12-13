@@ -49,8 +49,8 @@ export interface HarvestFile {
   items: Items;
   /** The file's events, `posted` and `marked` (appos-statewire's fileEvents): every change through any door raises one. */
   events: FileEvents;
-  /** Adds an item, and raises `posted` when it is new, with `by`. */
-  add(post: { text: string; from: From }, by: StatewireHost.Caller): { id: string; added: boolean };
+  /** Adds an item, raises `posted` with `by`, and answers its id. */
+  add(post: { text: string; from: From }, by: StatewireHost.Caller): string;
   /** An agent's triage (items.ts Items.mark), and raises `marked`, with `by`. false when there is no such item. */
   mark(id: string, mark: Omit<Mark, "at">, by: StatewireHost.Caller): boolean;
   /** Each change, through any door: a new item, a status change, a return to New. Returns the function that stops it. */
@@ -127,7 +127,7 @@ const HarvestHost = resource((file: HarvestFile) => {
       const key = typeof card === "string" ? card.trim() : card;
       if (key !== undefined && (typeof key !== "string" || !key || key.length > CARD_CHARS))
         throw new StatewireReject(`card is a card's key (AUI-420), up to ${CARD_CHARS} characters.`, { code: "bad-card" });
-      return { id: file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) } }, this.caller).id };
+      return { id: file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) } }, this.caller) };
     },
     /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; items.ts parseMark). */
     mark(id: string, status: string, note?: string, links?: string[], until?: number) {
@@ -163,11 +163,12 @@ const HarvestHost = resource((file: HarvestFile) => {
           execute: ({ text, card, repo, commit, run, cwd }, { commands }) => commands.post(text, card, { repo, commit, run, cwd }),
         }),
         list: tool({
-          description: `Items, newest first, each with its whole text, its status (changed and changedBy: when and by whom it was last set), and its last mark's note and links. A page holds what fits in about ${LIST_CHARS.toLocaleString("en-US")} characters; pass its next as before for the next one. An item longer than that comes alone, cut (size is its whole length).`,
+          description: `Items, newest first, each with its whole text, its status (changed and changedBy: when and by whom it was last set), and its last mark's note and links. A page holds what fits in about ${LIST_CHARS.toLocaleString("en-US")} characters; pass its next as before for the next one. An item longer than that comes alone, cut (size is its whole length): list it again by id with from, the characters read so far, for the rest.`,
           parameters: {
             type: "object",
             properties: {
               id: { type: "string", description: "Only this item (h_…): harvest show." },
+              from: { type: "integer", description: "With id: the item's text from this character on (0-based), to read the rest of an item that came cut." },
               status: { type: "string", enum: STATES, description: "Only items in this status." },
               card: { type: "string", description: "Only items posted with this card." },
               since: { type: "string", description: "Only items that arrived since: 30m, 2h, 3d, 1w, or a date or time (2026-11-20)." },
@@ -176,7 +177,7 @@ const HarvestHost = resource((file: HarvestFile) => {
             },
           },
           annotations: { readOnlyHint: true },
-          execute: ({ id, status, card, since, changedSince, before }) => {
+          execute: ({ id, from: start, status, card, since, changedSince, before }) => {
             const when = (name: string, v: string | undefined) => {
               const at = v === undefined ? undefined : sinceOf(v);
               if (v !== undefined && at === undefined) throw new Error(`${name} is 30m, 2h, 3d, 1w or a date (2026-11-20), not ${v.slice(0, 40)}.`);
@@ -185,7 +186,8 @@ const HarvestHost = resource((file: HarvestFile) => {
             const from = when("since", since);
             const changed = when("changedSince", changedSince);
             if (before !== undefined && !(Number.isSafeInteger(before) && before >= 0)) throw new Error("before is a page's next.");
-            return file.items.listed({ ...(id !== undefined && { id }), ...(status !== undefined && { state: status }), ...(card !== undefined && { card }), since: from, changedSince: changed, before }, LIST_CHARS);
+            if (start !== undefined && (id === undefined || !(Number.isSafeInteger(start) && start >= 0))) throw new Error("from is a character offset, with id.");
+            return file.items.listed({ ...(id !== undefined && { id }), ...(start !== undefined && { from: start }), ...(status !== undefined && { state: status }), ...(card !== undefined && { card }), since: from, changedSince: changed, before }, LIST_CHARS);
           },
         }),
         mark: tool({

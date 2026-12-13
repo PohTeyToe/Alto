@@ -7,11 +7,11 @@
 //   Through appOS, signed in (the page):
 //     GET  /items?state=<state>&before=<n>   newest first
 //     GET  /items/<id>                       one, its whole text
-//     POST /items/<id> { state, note?, links? }   triage (owner, editor)
+//     POST /items/<id> { state, note?, links?, until? }   triage (owner, editor)
 //     /sw/stream, /sw/frames                 the file's state ({ head }, mcp.ts) over Statewire: it moves with every
 //                                            change, and the page reads again when it does
 //   Through appOS, signed in, for agents: the file's address + /mcp, its MCP
-//     server (backend/mcp.ts), which the manifest declares (appos.mcp) and the
+//     server (backend/src/mcp.ts), which the manifest declares (appos.mcp) and the
 //     platform hands to onMcp(): post, list and mark as tools; `posted`, an
 //     event for each new item, and `marked`, one for each status change
 //     through any door (the page too, and the returns to New). The `harvest`
@@ -88,10 +88,10 @@ export class Harvest extends DurableObject<Env> {
   }
 
   /** A new item (MCP's post, by its caller); the MCP server hears it. */
-  #add(post: { text: string; from: From }, caller?: Caller): { id: string; added: boolean } {
-    const added = this.#items.add(post);
-    if (added.added) this.#tell("posted", added.id, "post", undefined, caller);
-    return added;
+  #add(post: { text: string; from: From }, caller?: Caller): string {
+    const id = this.#items.add(post);
+    this.#tell("posted", id, "post", undefined, caller);
+    return id;
   }
 
   /** A triage through any door (the page, MCP's mark, by its caller); the MCP server hears it. false: no such item. */
@@ -115,7 +115,7 @@ export class Harvest extends DurableObject<Env> {
     await this.#arm();
   }
 
-  /** The file's Statewire host (backend/mcp.ts): its MCP server for the platform's /mcp, and the page's state at /sw. Built on its first request. */
+  /** The file's Statewire host (backend/src/mcp.ts): its MCP server for the platform's /mcp, and the page's state at /sw. Built on its first request. */
   #serve(request: Request): Promise<Response> {
     this.#host ??= harvestHost(
       {
@@ -162,7 +162,7 @@ export class Harvest extends DurableObject<Env> {
         if (!canWrite(roles)) return error(403, "forbidden", "Only the file's owner and editors triage.");
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) return error(400, "bad-mark", `Send { state, note }: state one of ${states}.`);
-        const mark = parseMark({ status: body.state, note: body.note, links: body.links });
+        const mark = parseMark({ status: body.state, note: body.note, links: body.links, until: body.until });
         if ("error" in mark) return error(400, "bad-mark", mark.error);
         // The page's requests carry no via; a CLI's or an agent's token does.
         const by: By = request.headers.get("x-appos-via") ? "agent" : "page";

@@ -106,6 +106,8 @@ export type Told = { event: "posted"; item: Listed } | { event: "marked"; item: 
 export interface Query {
   /** Only this item (harvest show). */
   id?: string;
+  /** With id: its text from this character on (0-based, in characters as size counts them), for an item a list cut. */
+  from?: number;
   state?: State;
   /** Only items posted with this --card. */
   card?: string;
@@ -207,15 +209,15 @@ export class Items {
   }
 
   /** A new item, state `new`. */
-  add(post: { text: string; from?: From }): { id: string; added: boolean } {
+  add(post: { text: string; from?: From }): string {
     const now = Date.now();
     const id = newId();
-    const rows = this.#sql(`INSERT INTO items (id, at, text, src) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING RETURNING id`, id, now, post.text, JSON.stringify(post.from ?? {}));
-    return { id, added: rows.length > 0 };
+    this.#sql(`INSERT INTO items (id, at, text, src) VALUES (?, ?, ?, ?)`, id, now, post.text, JSON.stringify(post.from ?? {}));
+    return id;
   }
 
   /** Newest first, with each text's first `chars`. */
-  #select({ id, state, card, since, changedSince, before }: Query, chars: number, limit: number): Record<string, unknown>[] {
+  #select({ id, from = 0, state, card, since, changedSince, before }: Query, chars: number, limit: number): Record<string, unknown>[] {
     const where: string[] = [];
     const args: unknown[] = [];
     if (id !== undefined) {
@@ -243,18 +245,17 @@ export class Items {
       args.push(before);
     }
     return this.#sql(
-      `SELECT seq, id, at, state, substr(text, 1, ${chars}) AS text, length(text) AS size, src, mark, state_at, state_by, back_at FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY seq DESC LIMIT ?`,
+      `SELECT seq, id, at, state, substr(text, ${from + 1}, ${chars}) AS text, length(text) AS size, src, mark, state_at, state_by, back_at FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY seq DESC LIMIT ?`,
       ...args,
       limit,
     );
   }
 
   /** Newest first, one page; every state unless one is named. */
-  list({ limit = PAGE, ...query }: Query & { limit?: number } = {}): Page {
-    const n = Math.max(1, Math.min(PAGE, Math.floor(limit)));
-    const rows = this.#select(query, PREVIEW_CHARS, n + 1);
-    const more = rows.length > n;
-    const page = rows.slice(0, n);
+  list(query: Query = {}): Page {
+    const rows = this.#select(query, PREVIEW_CHARS, PAGE + 1);
+    const more = rows.length > PAGE;
+    const page = rows.slice(0, PAGE);
     const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<State, number>;
     for (const r of this.#sql(`SELECT state, count(*) AS n FROM items GROUP BY state`)) if (isState(r.state)) counts[r.state] = Number(r.n);
     return { items: page.map(itemOf), ...(more && { next: Number(page[page.length - 1]!.seq) }), counts };
