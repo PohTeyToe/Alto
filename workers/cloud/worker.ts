@@ -8,7 +8,7 @@
 //               path to it.
 //   ShellEntry  the dashboard worker, for /api/cloud/* on the dashboard
 //               (token minting, bundle upload and download, notifications),
-//               with the person's assistant-ui access token when signed in
+//               with the person's assistant-ui access token when signed in.
 //
 // Durable Objects:
 //   AppRunner   the supervisor of one instance; the app's class runs inside
