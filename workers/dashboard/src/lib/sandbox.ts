@@ -92,6 +92,7 @@ function mayAct(appId: string, now = Date.now()): boolean {
 }
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
+const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
 
 /**
  * Whether the person just clicked or typed in `iframe`: this page has transient user activation (a click or key press
@@ -267,6 +268,9 @@ async function cloudRequest(
       // appos.share(id): the shell's one Share sheet for the file, the same for every app.
       const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
       if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the appOS cloud are shared here.");
+      // Only a file of this app's: the one it runs, or another of its files the person has.
+      const own = liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(app.id)).some((g) => g.actor === liveWorker);
+      if (!own) throw new CloudError("no-file", "That isn't one of this app's files.");
       window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker } }));
       return {};
     }
@@ -1187,6 +1191,12 @@ export function launch(
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
         const reply = (body: Record<string, unknown>) =>
           post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
+        // The Share sheet, like Settings, opens only from the person's click or key press in the app.
+        if (msg.type === "appos:share-sheet" && !clickedIn(iframe)) {
+          pushLog(app.id, { level: "warn", text: `appos.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
+          reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
+          break;
+        }
         const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
         void cloudRequest(app, liveFile, msg, embed, currentApp)
           .then(reply, (e: unknown) =>

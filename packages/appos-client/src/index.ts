@@ -1003,7 +1003,8 @@ const liveWorkers = {
 /**
  * Shares LiveWorker `id`: opens appOS's Share sheet for it, the people on it with their role and the link each joined
  * by, and, for its owner, inviting people and the share links (new, copy, revoke). The same sheet for every app;
- * resolves once it is shown.
+ * resolves once it is shown. `id` is one of this app's files. Call it from the person's click or key press in the app,
+ * within a few seconds of it: without one it rejects with code "needs-user-gesture" and nothing opens.
  */
 async function share(id: string): Promise<void> {
   await ask("appos:share-sheet", { actor: id });
