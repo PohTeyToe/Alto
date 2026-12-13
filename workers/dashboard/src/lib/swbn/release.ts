@@ -140,24 +140,29 @@ export function minimumBuildError(minimumBuild: unknown, build: number | undefin
 /**
  * What a copy's origin keeps of the builds that ran there (workers/sandbox/src/store.ts, boot.ts), which only goes up:
  * `floor`, the lowest build it may run now (the highest of each stored build's appos.minimumBuild, or its build), and
- * `top`, the highest build that ran with the hash of its .wbn, so that build number names one bundle. `legacy`: the
+ * `top`, the highest build that ran with the hash of its .wbn, so that build number names one bundle; `last`, the build
+ * stored last with its hash, so that a build below `top` that ran after a rollback names one bundle too. `legacy`: the
  * highest dot-version that ran, for apps without builds, which keep the old ordering and nothing else.
  */
 export interface RanBuilds {
   floor?: number;
   top?: { build: number; hash: string };
+  last?: { build: number; hash: string };
   legacy?: string;
 }
 
 /** A RanBuilds as stored, or undefined for anything else (an older record's shape among them). */
 export function asRanBuilds(raw: unknown): RanBuilds | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const r = raw as { floor?: unknown; top?: { build?: unknown; hash?: unknown } | null; legacy?: unknown };
+  type Pin = { build?: unknown; hash?: unknown } | null | undefined;
+  const r = raw as { floor?: unknown; top?: Pin; last?: Pin; legacy?: unknown };
+  const pin = (p: Pin) => (p && parseBuild(p.build) !== undefined && typeof p.hash === "string" ? { build: p.build as number, hash: p.hash } : undefined);
   const floor = parseBuild(r.floor);
-  const top = r.top && parseBuild(r.top.build) !== undefined && typeof r.top.hash === "string" ? { build: r.top.build as number, hash: r.top.hash } : undefined;
+  const top = pin(r.top);
+  const last = pin(r.last);
   const legacy = typeof r.legacy === "string" && parseVersion(r.legacy) ? r.legacy : undefined;
   if (floor === undefined && !top && legacy === undefined) return undefined;
-  return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(legacy !== undefined ? { legacy } : {}) };
+  return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(last ? { last } : {}), ...(legacy !== undefined ? { legacy } : {}) };
 }
 
 /** Why a copy that ran `ran` refuses `release` (its .wbn's SHA-512, hex, `hash`), with the code; undefined if it may run it. */
@@ -177,7 +182,7 @@ export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: s
   if (ran.floor !== undefined && build < ran.floor) {
     return { message: `This is ${releaseLabel(release)}: this copy runs no build below ${ran.floor} now. Downgrades are refused.`, code: "rollback" };
   }
-  if (ran.top && ran.top.build === build && ran.top.hash !== hash) {
+  if ((ran.top?.build === build && ran.top.hash !== hash) || (ran.last?.build === build && ran.last.hash !== hash)) {
     return { message: `Build ${build} already ran here as another bundle: a build number names one bundle.`, code: "same-build" };
   }
   return undefined;
@@ -193,5 +198,5 @@ export function ranAfter(ran: RanBuilds | undefined, release: Release, hash: str
   }
   const floor = Math.max(ran?.floor ?? 0, minimumBuild ?? build);
   const top = ran?.top && ran.top.build > build ? ran.top : { build, hash };
-  return { ...ran, floor, top };
+  return { ...ran, floor, top, last: { build, hash } };
 }

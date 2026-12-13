@@ -350,7 +350,8 @@ async function owns(id: unknown): Promise<boolean> {
  *
  * Who is trusted with it: the app is, with its own copy's storage (it could only hurt itself); the page around it (the
  * parent, the host) is not. So the floor lives here, out of the parent's reach: a parent that sends no record, or an
- * old one, still can't put a lower build in, nor another bundle under a build number that ran. Erasing the copy (or a
+ * old one, still can't put a lower build in, nor another bundle under the highest build that ran or the one stored last
+ * (release.ts RanBuilds). Erasing the copy (or a
  * takeover, which erases it) takes the floor with it, as it takes the data the floor protects.
  */
 function ranFromMeta(meta: Pick<OriginMeta, "ran" | "range">): RanBuilds | undefined {
