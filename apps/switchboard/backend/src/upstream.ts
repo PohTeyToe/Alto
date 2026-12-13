@@ -73,39 +73,59 @@ export function connectionFetch(connections: Connections | undefined, id: string
 
 /** A remote MCP server at `url`, reached with `fetch` (a connection's, from connectionFetch), connected once and reused until closed. */
 export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: FetchLike }): Upstream {
-  let client: Promise<Client> | undefined;
-  const connect = () => {
-    client ??= (async () => {
-      // The Workers-safe validator (no code generation), whichever condition the bundle was built for.
-      const c = new Client({ name: "switchboard", version: "1.0.0" }, { versionNegotiation: { mode: "auto" }, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
-      await c.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: fetcher }));
-      return c;
-    })().catch((e) => {
-      client = undefined;
-      throw wrap(e);
-    });
-    return client;
+  /** One session with the server, and how many requests are using it now. */
+  type Session = { client: Promise<Client>; users: number; retired: boolean };
+  let current: Session | undefined;
+  const connect = (): Session => {
+    if (current) return current;
+    const session: Session = {
+      client: (async () => {
+        // The Workers-safe validator (no code generation), whichever condition the bundle was built for.
+        const c = new Client({ name: "switchboard", version: "1.0.0" }, { versionNegotiation: { mode: "auto" }, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() });
+        await c.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: fetcher }));
+        return c;
+      })().catch((e) => {
+        if (current === session) current = undefined;
+        throw wrap(e);
+      }),
+      users: 0,
+      retired: false,
+    };
+    return (current = session);
   };
-  const drop = async () => {
-    const stale = client;
-    client = undefined;
-    await (await stale?.catch(() => undefined))?.close().catch(() => {});
+  const close = (session: Session) => void session.client.then((c) => c.close()).catch(() => {});
+  /** No new request takes this session; it closes once the requests still on it are done. */
+  const retire = (session: Session) => {
+    if (current === session) current = undefined;
+    session.retired = true;
+    if (!session.users) close(session);
   };
-  // One retry on a fresh connection, only when the server says the session is gone (MCP's 404 for an unknown session
-  // id): it answered without running the request, so sending it again can't run a tool twice. A timeout, a dropped
-  // answer or the server's own error may come after the call reached it, so they are never sent again. Any other
-  // transport failure (some servers answer a lost session with 400) drops the client, so the next call starts afresh.
-  const withClient = async <T>(work: (c: Client) => Promise<T>): Promise<T> => {
+  const on = async <T>(session: Session, work: (c: Client) => Promise<T>): Promise<T> => {
+    session.users++;
     try {
-      return await work(await connect());
+      return await work(await session.client);
+    } finally {
+      if (!--session.users && session.retired) close(session);
+    }
+  };
+  // One retry on a fresh session, only when the server says the session is gone (MCP's 404 for an unknown session
+  // id): it answered without running the request, so sending it again can't run a tool twice. A timeout, a dropped
+  // answer or the server's own error may come after the call reached it, so they are never sent again. Any transport
+  // failure (some servers answer a lost session with 400) retires the session the request used: later requests start a
+  // new one, and requests still running on it finish there before it closes.
+  const withClient = async <T>(work: (c: Client) => Promise<T>): Promise<T> => {
+    const first = connect();
+    try {
+      return await on(first, work);
     } catch (e) {
       if (!SdkError.isInstance(e)) throw wrap(e);
-      await drop();
+      retire(first);
       if (!(SdkHttpError.isInstance(e) && e.status === 404)) throw wrap(e);
+      const second = connect();
       try {
-        return await work(await connect());
+        return await on(second, work);
       } catch (again) {
-        if (SdkError.isInstance(again)) await drop();
+        if (SdkError.isInstance(again)) retire(second);
         throw wrap(again);
       }
     }
@@ -123,7 +143,9 @@ export function mcpUpstream({ url, fetch: fetcher }: { url: string; fetch: Fetch
         return tools.slice(0, MAX_TOOLS);
       }),
     call: (name, args) => withClient(async (c) => (await c.callTool({ name, arguments: args }, { timeout: CALL_MS })) as CallToolResult),
-    close: drop,
+    close: async () => {
+      if (current) retire(current);
+    },
   };
 }
 
