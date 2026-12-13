@@ -34,7 +34,11 @@ if (devHost) {
   await ensureDirectory(db, DEV_HOST_FOLDER);
   await startWorkbench(db, undefined, [], devHost);
 } else if (file === "site") {
-  const parentOrigin = location.ancestorOrigins?.[0] ?? "*";
+  // The parent appOS's sandbox checked (inject.ts, as the SDK reads it), never "*": a page that frames this one now
+  // could be any page. Without one (a sandbox from before it named the parent, Firefox's missing ancestorOrigins), no
+  // message goes.
+  const parentOrigin =
+    ((window as unknown as Record<string, unknown>)["appos:parent"] as string | undefined) ?? location.ancestorOrigins?.[0];
   const url = new URL(location.href);
   let workbench: Workbench | undefined;
   await serveEmbed(db, url.searchParams.get("folder"), {
@@ -47,7 +51,7 @@ if (devHost) {
       url.searchParams.delete("folder");
       location.replace(url);
     },
-    post: (message) => window.parent.postMessage(message, parentOrigin),
+    post: (message) => parentOrigin && window.parent.postMessage(message, parentOrigin),
   });
 } else {
   // A file deleted in appOS takes its workspace with it. Deleting the app's last file erases the whole origin anyway.
