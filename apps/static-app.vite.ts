@@ -1,7 +1,8 @@
 // The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
 // manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
 // APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
-// the app's folder name. `backend`: the app's LiveWorker, built after the UI into
+// the app's folder name. `server`: the app's appos.server module (`export default { fetch }`), built after the UI into
+// dist/_appos/server.js, as manifest.json's appos.server names it. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an appOS
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
 // lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
@@ -36,7 +37,7 @@ export function backendReactShim(): Plugin {
   };
 }
 
-export function staticApp(root: string, port: number, { backend, startup = [] }: { backend?: string; startup?: string[] } = {}) {
+export function staticApp(root: string, port: number, { backend, server, startup = [] }: { backend?: string; server?: string; startup?: string[] } = {}) {
   const name = basename(root);
   const env = (key: string) => process.env[`APPOS_${name.toUpperCase()}_${key}`];
   const outDir = resolve(root, "dist");
@@ -79,9 +80,10 @@ export function staticApp(root: string, port: number, { backend, startup = [] }:
     };
   }
 
-  function backendModule(backend: string): Plugin {
+  /** One module of the app's code that runs in the cloud: its LiveWorker (backend.js) or its server (_appos/server.js). */
+  function backendModule(backend: string, fileName = "backend.js"): Plugin {
     return {
-      name: `${name}-backend`,
+      name: `${name}-${fileName}`,
       apply: "build",
       async closeBundle() {
         const path = resolve(root, backend);
@@ -97,7 +99,7 @@ export function staticApp(root: string, port: number, { backend, startup = [] }:
             target: "es2022",
             minify: true,
             copyPublicDir: false,
-            lib: { entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, formats: ["es"], fileName: () => "backend.js" },
+            lib: { entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, formats: ["es"], fileName: () => fileName },
             rolldownOptions: { external: [/^cloudflare:/, /^node:/] },
           },
         });
@@ -108,7 +110,7 @@ export function staticApp(root: string, port: number, { backend, startup = [] }:
   return defineConfig({
     root,
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), startupAssets(startup), ...(backend ? [backendModule(backend)] : [])],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_appos/server.js")] : [])],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true },
   });
