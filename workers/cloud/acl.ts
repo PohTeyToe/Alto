@@ -7,7 +7,8 @@
 // the link's id, so the owner can copy a live link again from any device.
 // The two keys from before links (one per role, kv invite:<role>) became
 // links of their own, with no expiry, and keep working until revoked or
-// rotated.
+// rotated. A rotation keeps a link's lifetime, so the link that replaces one
+// of them never expires either (makeLink).
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { randomId, timingSafeEqual } from "./b64";
@@ -26,7 +27,7 @@ export interface Link {
   keyHash: string;
   by: string;
   at: number;
-  /** null: never (only the links from before links). */
+  /** null: never (the links from before links, and the links rotated from them). */
   expiresAt: number | null;
   revokedAt?: number;
   /** The key from before links: kept in kv invite:<role>, not derived. */

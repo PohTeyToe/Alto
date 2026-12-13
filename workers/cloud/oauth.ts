@@ -1,6 +1,6 @@
 // appOS as an OAuth 2.1 authorization server for agents: MCP clients, CLIs and git. Pure parts:
 // the metadata, client checks (Client ID Metadata Documents and dynamic registration), redirect URIs, PKCE, the
-// resource a token is for, and the shapes of codes and refresh tokens. workers/cloud/worker.ts wires them up; the grants
+// resource a token is for, and the shapes of codes and refresh tokens. workers/cloud/oauth-routes.ts wires them up; the grants
 // themselves live with each file (AppRunner), so revoking one is immediate.
 //
 // The issuer is the dashboard's origin (the first shell origin). A token is for one file: its `resource` is a URL at

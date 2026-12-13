@@ -1,9 +1,11 @@
-// App tokens: what an app's frame shows the cloud to act as its user.
+// App tokens: what the cloud acts on for an app's user.
 //
 // The dashboard (shell) asks the cloud for one with the person's
-// assistant-ui access token; the cloud signs it with its platform key and
-// the shell hands it to the app over postMessage. Apps never see the
-// assistant-ui token or any key.
+// assistant-ui access token, and the cloud signs it with its platform key.
+// The shell keeps it and adds it itself to each request the app's frame sends
+// through it (workers/dashboard/src/lib/backend.ts): the frame never sees it,
+// nor the assistant-ui token or any key. A CLI signed in by device login gets
+// its own (via: "cli").
 //
 //   header  { alg: "EdDSA", typ: "appos-app+jwt", kid }
 //   payload { iss: "appos-cloud", sub: <user id>, aud: <app DID>,
@@ -12,8 +14,9 @@
 //             name?, img? (the person's profile, for env.appos.profiles()),
 //             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts) }
 //
-// A token is good only for its app's own origin: the cloud checks lbl
-// against the label of the host the request arrived on (routing.ts).
+// The cloud checks that lbl is the label of the app the token names (aud),
+// and that a browser's request comes from a shell origin, a CLI's from no
+// browser at all (routing.ts checkShell).
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { OAUTH } from "./oauth";
@@ -103,8 +106,8 @@ export class TokenError extends Error {
 
 /**
  * Verifies an app token's signature, type, issuer, scope and lifetime.
- * Says nothing about which origin it may be used from; the caller checks
- * `lbl` against the request's host and `aud` against the app it names.
+ * Says nothing about where it may be used from: the caller checks `lbl`
+ * against `aud`'s label and the request's origin (routing.ts checkShell).
  */
 export async function verifyAppToken(
   token: string,
@@ -142,7 +145,7 @@ export async function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<
 
 /** A file token: an agent's access to one file, for its person, through the grant they consented to. */
 export const FILE_TOKEN_TYPE = "appos-file+jwt";
-/** An authorization request the consent page holds while its person decides (workers/cloud/oauth.ts). */
+/** An authorization request the consent page holds while its person decides (workers/cloud/oauth-routes.ts). */
 export const AUTHZ_REQUEST_TYPE = "appos-authz+jwt";
 
 interface FileTokenClaims {
