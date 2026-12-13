@@ -88,9 +88,6 @@ export class Reach {
     private store: PackObjects,
     private transaction: <T>(fn: () => T) => T = (fn) => fn(),
   ) {
-    // CodeStorage 0.0.14 kept the set in generations, found again whole when a ref went: its tables go, and the set is
-    // made again as for a repository from before.
-    for (const t of ["git_reach", "git_reach_todo", "git_reach_state"]) sql.exec(`DROP TABLE IF EXISTS ${t}`);
     sql.exec(`CREATE TABLE IF NOT EXISTS git_reached (oid BLOB PRIMARY KEY, refs INTEGER NOT NULL, walked INTEGER NOT NULL) WITHOUT ROWID`);
     // What's left to walk, and to take out, found without a scan.
     sql.exec(`CREATE INDEX IF NOT EXISTS git_reached_todo ON git_reached (oid) WHERE walked = 0`);
