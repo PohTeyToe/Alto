@@ -109,9 +109,36 @@ export async function surfaceOf(file: string, retried = false): Promise<Surface 
   return undefined;
 }
 
-/** The command a file of `app` runs as, by default: the last part of a did:web (`did:web:…:apps:harvest` → harvest). */
+/** The hosts whose apps are appOS's own: only theirs take a bare name (`harvest`), so no other app can take one of them. */
+const FIRST_PARTY = ["appos.assistant-ui.workers.dev", "assistant-ui.com"];
+
+/**
+ * The command a file of `app` runs as, by default. One of appOS's own apps (`did:web:<FIRST_PARTY>:apps:harvest`): the
+ * last part, `harvest`. Any other app's is qualified, so it never takes an own app's name: a Mint app's by its store
+ * (`…:mint:acme:harvest` → acme-harvest), another host's by its first label (`did:web:example.com:apps:draw` →
+ * example-draw). Undefined when that isn't a name; `--as` names it then.
+ */
 export function commandOf(app: string): string | undefined {
   if (!app.startsWith("did:web:")) return undefined;
-  const last = decodeURIComponent(app.split(":").at(-1) ?? "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-  return /^[a-z][a-z0-9-]{0,31}$/.test(last) ? last : undefined;
+  const part = (p: string | undefined) => {
+    try {
+      return decodeURIComponent(p ?? "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+    } catch {
+      return "";
+    }
+  };
+  const parts = app.slice("did:web:".length).split(":");
+  const host = (() => {
+    try {
+      return decodeURIComponent(parts[0] ?? "").toLowerCase();
+    } catch {
+      return "";
+    }
+  })();
+  const last = part(parts.at(-1));
+  let name: string;
+  if (FIRST_PARTY.includes(host) && parts.length === 3 && parts[1] === "apps") name = last;
+  else if (parts.length === 4 && parts[1] === "mint") name = `${part(parts[2])}-${last}`;
+  else name = `${part(host.split(".")[0])}-${last}`;
+  return /^[a-z][a-z0-9-]{0,31}$/.test(name) ? name : undefined;
 }
