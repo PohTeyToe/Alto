@@ -397,6 +397,29 @@ async function storeUpload(request: Request, env: Env): Promise<Response> {
 }
 
 /**
+ * The headers an answer app code wrote keeps at appOS's origin: what describes the body and its caching, a redirect,
+ * a WebSocket's handshake, and the app's own x- headers. The rest go: a browser acts on some for the whole origin
+ * (NEL and Report-To send the shell's errors to the app's publisher, Set-Login, Alt-Svc, Refresh, Link), and cookies
+ * (withoutCookies) are the shell's.
+ */
+const APP_ANSWER_HEADERS = new Set([
+  "content-type", "content-length", "content-encoding", "content-language", "content-disposition", "content-range",
+  "accept-ranges", "cache-control", "expires", "etag", "last-modified", "vary", "location", "retry-after",
+  "www-authenticate", "date", "age", "upgrade", "connection", "sec-websocket-accept", "sec-websocket-protocol",
+  "sec-websocket-extensions",
+]);
+
+function appAnswer(answer: Response): Response {
+  const res = withoutCookies(answer);
+  const drop = [...res.headers.keys()].filter((k) => !APP_ANSWER_HEADERS.has(k) && !k.startsWith("x-"));
+  if (!drop.length) return res;
+  const headers = new Headers(res.headers);
+  for (const k of drop) headers.delete(k);
+  if (res.status === 101) return new Response(null, { status: 101, headers, webSocket: res.webSocket });
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/**
  * /api/cloud/app/* to the cloud's AppEntry: what apps send through their
  * backend handle, relayed by this page with the app's token. Only this
  * origin's own page may send them (an app frame is another site), and
@@ -749,7 +772,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (pathname.startsWith("/api/cloud/app/")) {
     // App code's answer: never a cookie at this origin (the cloud drops them too), a WebSocket's 101 included.
-    res = withoutCookies(await appBackend(request, env));
+    res = appAnswer(await appBackend(request, env));
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/api/auth/")) {
@@ -758,7 +781,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = await share(request, env, ctx);
     if (res.status === 101) return res;
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
-    res = withoutCookies(await cli(request, env));
+    res = appAnswer(await cli(request, env));
     if (res.status === 101) return res;
     addressed = true;
   } else if (isHookPath(pathname)) {
@@ -769,7 +792,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (isStoreUploadPath(pathname)) {
     res = await storeUpload(request, env);
   } else if (isFilesPath(pathname)) {
-    res = await files(request, env);
+    res = appAnswer(await files(request, env));
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/api/cloud/")) {
@@ -800,7 +823,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
     res = await mintFile(request, env);
   } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
-    res = withoutCookies(await address(request, env));
+    res = appAnswer(await address(request, env));
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/__appos/")) {
