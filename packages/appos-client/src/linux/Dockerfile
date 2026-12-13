@@ -11,7 +11,7 @@ COPY --from=unkernel guest/distro/alpine/rootfs /src
 RUN bash -c '. /stage.sh && install_tree /src /out'
 
 FROM scratch AS root
-# The minirootfs unkernel's Alpine image pins (guest/distro/alpine/pins.sh); build.ts checks its SHA-256.
+# The minirootfs unkernel's Alpine image pins (guest/distro/alpine/pins.sh); image.ts checks its SHA-256.
 ADD alpine-minirootfs.tar.gz /
 ARG PACKAGES
 # The name the guest keeps this image's root changes under on the data disk (/data/distros/<name>/).

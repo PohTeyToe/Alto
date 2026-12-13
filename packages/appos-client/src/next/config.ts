@@ -109,7 +109,8 @@ function pluginName(plugin: unknown): string {
  * rules, aliases and plugins its `webpack()` adds, read by calling it on an
  * empty config, or one line for the whole webpack() when that throws.
  */
-export function skippedTransforms(config: NextConfig, projectDir: string, turbopack = !!process.env.TURBOPACK): string[] {
+export function skippedTransforms(config: NextConfig, projectDir: string): string[] {
+  const turbopack = !!process.env.TURBOPACK;
   const skipped = (loaders: string[]) => loaders.filter((l) => !MIRRORED_LOADERS.has(l));
   const isSet = (v: unknown) => !!v && !(typeof v === "object" && Object.keys(v).length === 0);
   const found = [
@@ -166,11 +167,8 @@ function definedCode(definitions: unknown, prefix = ""): [string, string | undef
  * `unread`: a warning for each part that couldn't be read here, a webpack()
  * that throws or a DefinePlugin runtimeValue.
  */
-export function definedValues(
-  config: NextConfig,
-  projectDir: string,
-  turbopack = !!process.env.TURBOPACK,
-): { values: [string, string][]; code: [string, string][]; unread: string[] } {
+export function definedValues(config: NextConfig, projectDir: string): { values: [string, string][]; code: [string, string][]; unread: string[] } {
+  const turbopack = !!process.env.TURBOPACK;
   const found = new Map<string, string>();
   const code = new Map<string, string>();
   const unread = new Set<string>();

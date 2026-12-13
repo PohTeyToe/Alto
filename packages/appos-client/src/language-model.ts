@@ -19,16 +19,10 @@
 // CloudError and its `code` ("not-configured", "denied", "over-limit", …); an aborted or destroyed one with an
 // "AbortError" DOMException, as in the browser. This never sets the page's global LanguageModel.
 
-/** One AI SDK LanguageModelV4 stream part, loosely: what the shell's port sends. */
-type StreamPart = { type: string; [k: string]: unknown };
-type ShellCall = (options: Record<string, unknown>, model?: string, signal?: AbortSignal) => ReadableStream<StreamPart>;
+// index.ts and this file import each other: each uses the other's exports only when called, never as it loads.
+import { aiCall, appos, type StreamPart } from "./index.ts";
 
-let shell: { call: ShellCall; permission: () => Promise<string>; inShell: () => boolean } | undefined;
-
-/** appos-client's index hands over its shell port; kept apart so this file imports nothing. */
-export function bindShell(s: NonNullable<typeof shell>) {
-  shell = s;
-}
+const inShell = () => typeof window !== "undefined" && window.parent !== window;
 
 export type Availability = "unavailable" | "downloadable" | "downloading" | "available";
 type Role = "system" | "user" | "assistant";
@@ -206,9 +200,9 @@ export class LanguageModel extends EventTarget {
     } catch {
       return "unavailable";
     }
-    if (!shell?.inShell()) return "unavailable";
+    if (!inShell()) return "unavailable";
     try {
-      return (await shell.permission()) === "denied" ? "unavailable" : "available";
+      return (await appos.permissions.query("ai")) === "denied" ? "unavailable" : "available";
     } catch {
       return "unavailable";
     }
@@ -222,7 +216,6 @@ export class LanguageModel extends EventTarget {
 
   static async create(options: CreateOptions = {}): Promise<LanguageModel> {
     if (options.signal?.aborted) throw abortError(options.signal.reason);
-    if (!shell) throw new Error("appos-client isn't loaded.");
     checkIO(options.expectedInputs, ["text", "image"], "input");
     checkIO(options.expectedOutputs, ["text"], "output");
     for (const t of options.tools ?? []) {
@@ -406,7 +399,7 @@ export class LanguageModel extends EventTarget {
       let finish: StreamPart | undefined;
       let model: string | undefined;
       // An abort ends the stream (aiCall errors it with the signal's reason).
-      const reader = shell!.call({ ...call, prompt: messages }, s.model, signal).getReader();
+      const reader = aiCall({ ...call, prompt: messages }, s.model, signal).getReader();
       try {
         for (;;) {
           const { done, value: p } = await reader.read();

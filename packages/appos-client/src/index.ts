@@ -23,7 +23,7 @@
 // The shown page reads it with appos.onSelection(fn).
 import { updateRequiredText, upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
-import { LanguageModel, bindShell } from "./language-model.ts";
+import { LanguageModel } from "./language-model.ts";
 
 export { LanguageModel } from "./language-model.ts";
 export type {
@@ -128,8 +128,6 @@ interface Hello {
   version: string;
   /** appos.build, when the app has builds: what orders versions. */
   build?: number;
-  /** SHA-512 of the app's inner .wbn, hex: the build this frame runs. */
-  hash: string;
   /** The live file this frame runs (the wire name is still `grain`). Missing when this frame was opened without a file. */
   grain?: LiveFile;
   /** Local live files of this app deleted since it last ran. */
@@ -1293,11 +1291,6 @@ export function aiCall(options: Record<string, unknown>, model?: string, signal?
   });
 }
 
-bindShell({
-  call: aiCall,
-  permission: () => permissions.query("ai"),
-  inShell: () => typeof window !== "undefined" && window.parent !== window,
-});
 
 export type VoiceEvent =
   | { event: "listening"; provider: string; onDevice: boolean; downloading?: boolean }

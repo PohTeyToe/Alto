@@ -12,14 +12,13 @@ export interface LinuxOptions {
   mounts: NonNullable<CreateKernelOptions["mounts"]>;
   /** Where each shell starts. */
   cwd: string;
-  /** Where the build put linux/ (vite.ts); the page's own origin by default. */
-  base?: string;
 }
 
 /** A new shell of `size`; `status` gets lines to show before the shell's own output (booting, a missing disk). */
 type LinuxShells = (size: { cols: number; rows: number }, status: (text: string) => void) => Promise<Pty>;
 
-export function linuxShells({ name, mounts, cwd, base = new URL("/linux/", location.href).href }: LinuxOptions): LinuxShells {
+export function linuxShells({ name, mounts, cwd }: LinuxOptions): LinuxShells {
+  const base = new URL("/linux/", location.href).href;
   let kernel: Promise<WorkerKernel> | undefined;
   const boot = async () => {
     const started = performance.now();

@@ -124,7 +124,6 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
         did,
         version: current.version ?? "0",
         ...(current.build !== undefined ? { build: current.build } : {}),
-        hash: current.remote ? "" : await appHash(current),
         // The file this frame runs, and local live files deleted since the app last ran.
         ...(liveFile
           ? {

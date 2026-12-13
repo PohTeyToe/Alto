@@ -2,8 +2,8 @@
 // adapter puts first in every page's <head>. appOS serves the bundle's files
 // (GET only), so this answers what a Next server would:
 // - The sandbox's service worker hands this page every request to a route
-//   handler (the manifest's appos.server.routes). They go to the app's Web
-//   LiveWorker in the appOS cloud through the backend handle; with no cloud
+//   handler (the manifest's appos.server.routes). They go to the app's server
+//   Worker in the appOS cloud through the backend handle; with no cloud
 //   (signed out, or embedded by another site) the page runs the same module
 //   itself (/_appos/server.js, `export default { fetch }`).
 // - Requests to the Vercel AI Gateway with appOS's key, from that module

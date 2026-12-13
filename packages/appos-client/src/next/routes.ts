@@ -1,5 +1,6 @@
 // Next.js route paths ("/api/items/[id]", "/docs/[...slug]", "/[[...all]]")
-// as matchers, shared by the page shim and the in-page server.
+// as matchers, shared by the server runtime (next/runtime.ts) and the sandbox's
+// service worker (workers/sandbox/src/sw.ts).
 
 type Params = Record<string, string | string[]>;
 

@@ -97,7 +97,7 @@ function build({ name, packages, dir }: LinuxConfig) {
   const image = join(out, `${name}.erofs`);
   copyFileSync(join(context, `${name}.erofs`), image);
   writeHeader(image, id, name);
-  writeFileSync(packageList({ dir }), `# ${id}: package version origin aports-commit license (build.ts)\n${readFileSync(join(context, "packages.txt"), "utf8")}`);
+  writeFileSync(packageList({ dir }), `# ${id}: package version origin aports-commit license (image.ts)\n${readFileSync(join(context, "packages.txt"), "utf8")}`);
   rmSync(tree);
   console.log(`\n${id} → ${image}: ${statSync(image).size} bytes`);
 }
