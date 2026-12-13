@@ -371,10 +371,11 @@ export interface AppTokenClaims {
   sub: string;
   aud: string;
   lbl: string;
-  scope: string;
   iat: number;
   exp: number;
-  jti: string;
+  /** Only on a token minted before Dec 13 2026: nothing reads them. */
+  scope?: string;
+  jti?: string;
   name?: string;
   img?: string;
   via?: "cli";

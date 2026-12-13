@@ -9,10 +9,11 @@
 //
 //   header  { alg: "EdDSA", typ: "appos-app+jwt", kid }
 //   payload { iss: "appos-cloud", sub: <user id>, aud: <app DID>,
-//             lbl: <origin label of the app DID>, scope: "instances",
-//             iat, exp (iat + 1 h), jti,
+//             lbl: <origin label of the app DID>, iat, exp (iat + 1 h),
 //             name?, img? (the person's profile, for env.appos.profiles()),
 //             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts) }
+//
+// One minted before Dec 13 2026 also carries scope: "instances" and a jti, which nothing read; it still verifies.
 //
 // The cloud checks that lbl is the label of the app the token names (aud),
 // and that a browser's request comes from a shell origin, a CLI's from no
@@ -23,7 +24,6 @@ import { OAUTH } from "./oauth";
 
 export const TOKEN_ISSUER = "appos-cloud";
 const TOKEN_TYPE = "appos-app+jwt";
-const TOKEN_SCOPE = "instances";
 export const TOKEN_LIFETIME_S = 60 * 60;
 /** Clock skew allowed on iat/exp. */
 const SKEW_S = 60;
@@ -33,10 +33,11 @@ export interface AppTokenClaims {
   sub: string;
   aud: string;
   lbl: string;
-  scope: string;
   iat: number;
   exp: number;
-  jti: string;
+  /** Only on a token minted before Dec 13 2026 ("instances", and a random id): nothing reads them. */
+  scope?: string;
+  jti?: string;
   /** The person's display name and avatar URL, as accounts had them when the token was minted. */
   name?: string;
   img?: string;
@@ -91,13 +92,12 @@ export async function mintAppToken(
     sub: claims.sub,
     aud: claims.aud,
     lbl: claims.lbl,
-    scope: TOKEN_SCOPE,
     ...(cleanName(claims.name) ? { name: cleanName(claims.name) } : {}),
     ...(cleanImage(claims.img) ? { img: cleanImage(claims.img) } : {}),
     ...(claims.via === "cli" ? { via: "cli" as const } : {}),
     ...(typeof claims.sid === "string" ? { sid: claims.sid } : {}),
   };
-  return signPlatformJwt(key, TOKEN_TYPE, payload, TOKEN_LIFETIME_S, now);
+  return signWithPlatformKey(key, TOKEN_TYPE, payload, TOKEN_LIFETIME_S, now);
 }
 
 export class TokenError extends Error {
@@ -105,7 +105,7 @@ export class TokenError extends Error {
 }
 
 /**
- * Verifies an app token's signature, type, issuer, scope and lifetime.
+ * Verifies an app token's signature, type, issuer and lifetime.
  * Says nothing about where it may be used from: the caller checks that `lbl`
  * is `aud`'s label, and that the request comes from a shell origin or no
  * browser (routing.ts checkShell). `lbl` is the app's sandbox label, which
@@ -117,7 +117,7 @@ export async function verifyAppToken(
   now = Date.now(),
 ): Promise<AppTokenClaims> {
   const c = (await verifyPlatformJwt(token, keys, TOKEN_TYPE, TOKEN_LIFETIME_S, now)) as Partial<AppTokenClaims>;
-  if (c.iss !== TOKEN_ISSUER || c.scope !== TOKEN_SCOPE) throw new TokenError("wrong issuer or scope");
+  if (c.iss !== TOKEN_ISSUER) throw new TokenError("wrong issuer");
   if (typeof c.sub !== "string" || !c.sub || typeof c.aud !== "string" || typeof c.lbl !== "string") {
     throw new TokenError("missing claims");
   }
@@ -170,15 +170,26 @@ interface FileTokenClaims {
 }
 
 /** Signs `payload` (with iat, exp = iat + lifetimeS and a jti added) as a JWT of type `typ` with the platform key. */
-export async function signPlatformJwt<T extends object>(
+export function signPlatformJwt<T extends object>(
   key: SigningKey,
   typ: string,
   payload: T,
   lifetimeS: number,
   now = Date.now(),
-): Promise<{ token: string; claims: T & { iat: number; exp: number; jti: string } }> {
+): Promise<{ token: string; claims: T & { jti: string; iat: number; exp: number } }> {
+  return signWithPlatformKey(key, typ, { ...payload, jti: toBase64Url(crypto.getRandomValues(new Uint8Array(12))) }, lifetimeS, now);
+}
+
+/** signPlatformJwt without the jti: an app token's (mintAppToken), which no one reads one of. */
+async function signWithPlatformKey<T extends object>(
+  key: SigningKey,
+  typ: string,
+  payload: T,
+  lifetimeS: number,
+  now: number,
+): Promise<{ token: string; claims: T & { iat: number; exp: number } }> {
   const iat = Math.floor(now / 1000);
-  const claims = { ...payload, iat, exp: iat + lifetimeS, jti: toBase64Url(crypto.getRandomValues(new Uint8Array(12))) };
+  const claims = { ...payload, iat, exp: iat + lifetimeS };
   const input = `${json({ alg: "EdDSA", typ, kid: key.kid })}.${json(claims)}`;
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key.privateKey, enc.encode(input)));
   return { token: `${input}.${toBase64Url(sig)}`, claims };
