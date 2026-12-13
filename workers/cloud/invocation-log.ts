@@ -12,6 +12,25 @@ export interface TracedInvocation {
 
 const LOGGED_OUTCOMES = new Set(["exceededCpu", "exceededMemory", "exception"]);
 
+/**
+ * What the runtime throws in an invocation whose answer's reader went away: an event stream's client left (a page closed,
+ * a CLI stopped, a deploy or restart cut the connection). Workers fails the invocation with it in production: the
+ * body's pump meets a write to a reader that disconnected, and fails with that after cancelling the app's stream. In
+ * wrangler dev the pump is dropped instead, and the invocation ends fine (ER-3342).
+ */
+export const READER_GONE = "Network connection lost.";
+
+/**
+ * Whether `e` is an event stream (the request asked for text/event-stream) that ended only because its reader went
+ * away: no error of the app's, so the Tail logs no app-exception for it, and its app-invocation line only for its CPU.
+ * Any other exception, or this one on any other request, stays an error.
+ */
+export function readerGone(e: TracedInvocation & { exceptions?: { message?: string }[] }): boolean {
+  const headers = (e.event as { request?: { headers?: Record<string, unknown> } } | null | undefined)?.request?.headers;
+  const accept = headers?.accept;
+  return typeof accept === "string" && accept.includes("text/event-stream") && !!e.exceptions?.length && e.exceptions.every((x) => x.message === READER_GONE);
+}
+
 /** The path a traced invocation answered (no query: it may carry tokens), or the RPC method it ran. */
 export function routeOf(event: unknown): string | undefined {
   const e = event as { request?: { url?: unknown }; rpcMethod?: unknown } | null | undefined;

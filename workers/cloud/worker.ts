@@ -40,7 +40,7 @@ import { FileQuota, LiveFile } from "./livefile";
 import { HookRelay } from "./relay";
 import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
-import { invocationLine, logText, routeOf, type TracedInvocation } from "./invocation-log";
+import { invocationLine, logText, readerGone, routeOf, type TracedInvocation } from "./invocation-log";
 import { readJson } from "./bodies";
 import { gatewayResponse, isApposGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
@@ -709,8 +709,10 @@ export class Tail extends WorkerEntrypoint<Env> {
         if (l.level === "error") log("app-error", { app, message: logText(l.message), ...(route && { route }) });
         else log("app-log", { app, level: l.level, message: logText(l.message) });
       }
-      for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message, ...(route && { route }) });
-      const invocation = invocationLine(e, LIMITS.cpuMs);
+      // A stream its client left is no error of the app's (invocation-log.ts readerGone).
+      const gone = readerGone(e);
+      for (const x of gone ? [] : (e.exceptions ?? [])) log("app-exception", { app, message: x.message, ...(route && { route }) });
+      const invocation = invocationLine(gone ? { ...e, outcome: "ok" } : e, LIMITS.cpuMs);
       if (invocation) log("app-invocation", { app, ...invocation });
     }
   }
