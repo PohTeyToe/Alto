@@ -118,7 +118,8 @@ import { providerOf } from "./providers";
 import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
-import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
+import { formatKey, fromBase64, parseKey } from "../dashboard/src/lib/swbn/keys";
+import { verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
@@ -1229,22 +1230,14 @@ export class AppStore extends DurableObject<Env> {
   async remove(did: string, key: string, at: number, signature: Uint8Array): Promise<{ removed: number } | { error: string; message: string; status: number }> {
     const sql = this.ctx.storage.sql;
     const records = sql.exec(`SELECT record FROM bundles`).toArray().map((r) => JSON.parse(r.record as string) as Deployed);
-    let raw: Uint8Array | undefined;
-    try {
-      raw = key.startsWith("ed25519:") ? fromBase64(key.slice(8)) : undefined;
-    } catch {
-      /* not a key */
-    }
-    const ok =
-      raw?.length === 32 &&
-      signature.length === 64 &&
-      Math.abs(Date.now() - at) <= PROOF_MS &&
-      (await crypto.subtle.verify("Ed25519", await crypto.subtle.importKey("raw", raw as BufferSource, "Ed25519", false, ["verify"]), signature as BufferSource, new TextEncoder().encode(removalProof(did, at))));
+    // Read and checked as every signature is (keys.ts, integrity.ts), and named in its one form for checkIdentity.
+    const parsed = parseKey(key);
+    const ok = !!parsed && Math.abs(Date.now() - at) <= PROOF_MS && (await verifyOne(parsed, signature, new TextEncoder().encode(removalProof(did, at))));
     if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key the app's DID lists.", status: 403 };
     // The DID's keys as its document lists them now, as for a publish; never keys seen on stored builds, which anyone's
     // upload can bring, and no cached list when the document doesn't answer.
     try {
-      await checkIdentity(did, [key], await labelForId(did), { fetcher: didFetcher(this.env, this.ctx.exports) });
+      await checkIdentity(did, [formatKey(parsed)], await labelForId(did), { fetcher: didFetcher(this.env, this.ctx.exports) });
     } catch (e) {
       return { error: "no-proof", message: e instanceof Error ? e.message : String(e), status: 403 };
     }
