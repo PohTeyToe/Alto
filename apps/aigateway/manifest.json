@@ -9,6 +9,7 @@
     "did": "did:web:appos.assistant-ui.workers.dev:apps:aigateway",
     "update": "https://appos.assistant-ui.workers.dev/apps/aigateway/updates.json",
     "home": true,
+    "apis": ["files"],
     "actors": { "Gateway": { "main": "backend.js" } },
     "roles": ["ai-gateway"],
     "network": ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com"]
