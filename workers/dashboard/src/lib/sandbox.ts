@@ -43,6 +43,7 @@ import { bootTarget, runsOn } from "./origins";
 import { KEEP_LABEL } from "../../../sandbox/src/config";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart } from "./dbcr";
+import { brokerHello } from "./dbat";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to appOS, "" on a shell with no one
@@ -190,6 +191,8 @@ async function cloudRequest(
       removed,
       // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
       ...(embed ? { embedded: { app: embed.by }, selection: embed.selection.get() } : {}),
+      // DBAT: where this host's broker is (src/lib/dbat.ts), for the app's own token (appos.dbat.token()).
+      ...(brokerHello() ? { dbat: brokerHello() } : {}),
     };
   }
   if (msg.type === "appos:removed-done") {

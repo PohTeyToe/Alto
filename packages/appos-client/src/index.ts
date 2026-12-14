@@ -25,6 +25,7 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { parentOrigin } from "./parent-origin.ts";
+import { askBroker, DbatError, type BrokerInfo } from "./dbat.ts";
 
 export { LanguageModel } from "./language-model.ts";
 export type {
@@ -152,6 +153,8 @@ interface Hello {
   selection?: EmbeddedSelection | null;
   /** A site runs this frame (appos-host's embed), not appOS (appos.onSite). */
   site?: true;
+  /** Where the host's DBAT broker is (appos.dbat.token()): its frame name in the shell and the host's origin. */
+  dbat?: BrokerInfo;
 }
 
 /** What is selected in an app (appos.setSelection): the words, and where they are. */
@@ -294,6 +297,8 @@ async function openFiles(arg: string | { multiple?: boolean; kind?: string } = {
 }
 
 let hello: Promise<Hello> | undefined;
+/** This app's DBAT token (appos.dbat.token()), until a minute before it runs out. */
+let dbatKept: { token: string; until: number } | undefined;
 
 async function readBootHello(): Promise<Hello | undefined> {
   if (typeof window === "undefined") return undefined;
@@ -1955,6 +1960,33 @@ export const appos = {
             frame.src = `${base}/claim`;
           }),
       );
+    },
+  },
+  /**
+   * Experimental. DBAT (DID-Bound App Tokens): a short token from the person's host for this app alone, which the app
+   * presents to its own backend (one outside appOS too). The host's broker, a frame the shell shows beside the app,
+   * hands it straight to this app's origin after checking it against the app's DID, so the shell never holds it.
+   *   - `token()`: `{ token, expires_in }`, a JWT whose `aud` is this app's DID, `iss` the host's origin, `sub` the
+   *     person there and `origin` this app's origin, signed with a key at the host's
+   *     `/.well-known/openid-configuration` jwks_uri. Kept until a minute before it runs out. When the broker needs a
+   *     tap (Safari, a new shell), it shows its own button and this waits for it. Rejects with a CloudError: "no-broker"
+   *     (this appOS has no host to ask, or it's signed out), "login_required", "consent_required", "wrong_origin",
+   *     "timeout".
+   */
+  dbat: {
+    async token(): Promise<{ token: string; expires_in: number }> {
+      const now = Date.now();
+      if (dbatKept && dbatKept.until > now) return { token: dbatKept.token, expires_in: Math.floor((dbatKept.until - now) / 1000) + 60 };
+      const info = (await getHello()).dbat;
+      if (!info) throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
+      const proof = await originProof();
+      try {
+        const t = await askBroker(info, proof);
+        dbatKept = { token: t.token, until: Date.now() + Math.max(0, t.expires_in - 60) * 1000 };
+        return t;
+      } catch (e) {
+        throw e instanceof DbatError ? new CloudError(e.code === "no_broker" ? "no-broker" : e.code, e.message) : e;
+      }
     },
   },
   /**

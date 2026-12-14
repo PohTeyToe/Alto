@@ -38,10 +38,11 @@ import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { connectorPage } from "./connector-pages";
 import { clientMetadata } from "./client-metadata";
+import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  CLOUD?: {
+  CLOUD?: DbatCloud & {
     fetch(request: Request): Promise<Response>;
     /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
     renewalGet(id: string): Promise<string | null>;
@@ -61,6 +62,8 @@ interface Env {
   APPOS_MEMBERS_ONLY?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
+  APPOS_SANDBOXES?: string;
 }
 
 const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/api/cloud/files/");
@@ -174,6 +177,10 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
   ctx.waitUntil(handling.catch(() => {}));
   const { result: res, setCookies } = await handling;
   if (!res) return null;
+  // Signed out (aui-auth answered its redirect): the broker cookie's sign-in ends too, its refresh cookies with it.
+  if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
+    setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
+  }
   const set = res.headers.getSetCookie();
   if (setCookies.length === set.length && setCookies.every((c, i) => c === set[i])) return res;
   const out = new Response(res.body, res);
@@ -419,7 +426,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
   if (no && session) noteRefusedSignIn(request, session, env, ctx);
-  return withCookies(no ?? (await appFile(request, env)), setCookies);
+  // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
+  const broker = env.CLOUD && isPageLoad(request) && signInReady(env) ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
+  return withCookies(no ?? (await appFile(request, env)), [...setCookies, ...broker]);
 }
 
 /**
@@ -801,6 +810,29 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
   }
 }
 
+/** A sign-in as DBAT needs it: its access token and its session id at accounts. */
+const dbatSession = (s: { accessToken: string; principal: { sessionId?: string } } | null) =>
+  s?.principal.sessionId ? { accessToken: s.accessToken, sid: s.principal.sessionId } : null;
+
+/** Members-only's extra members, for the cloud's own check of a sign-in; undefined when anyone may sign in. */
+const extraMembers = (env: Env) => (env.APPOS_MEMBERS_ONLY ? (env.STORE_EXTRA_MEMBERS ?? "") : undefined);
+
+/** DBAT's routes (dbat.ts), with this request's sign-in and the cloud's record. */
+function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatDeps {
+  return {
+    cloud,
+    sandboxes: (env.APPOS_SANDBOXES ?? "https://{key}.apps.auiusercontent.com").split(",").map((t) => t.trim()).filter(Boolean),
+    members: extraMembers(env),
+    session: async () => {
+      if (!signInReady(env)) return { session: null, setCookies: [] };
+      const { session, setCookies } = await sessionOf(request, env, ctx);
+      // Signed out is no refusal here: the sign-in page sends them to sign in.
+      const no = env.APPOS_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
+      return { session: no ? null : dbatSession(session), setCookies, refusal: no };
+    },
+  };
+}
+
 export default {
   /** Every answer leaves here: whatever of the request's body nothing read is read first (workers/cloud/bodies.ts). */
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
@@ -812,6 +844,13 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   // The Google Calendar connector's developer site (connector-pages.ts): its own headers, no session, no shell.
   const developer = connectorPage(requestUrl, request.method);
   if (developer) return developer;
+  // DBAT (dbat.ts): the broker sets its own headers (any shell frames it; every other page of it, none).
+  if (isDbatPath(pathname)) {
+    const res = env.CLOUD ? await dbatRoute(request, dbatDeps(request, env, ctx, env.CLOUD)) : Response.json({ error: "no-cloud" }, { status: 404 });
+    const out = new Response(res!.body, res!);
+    out.headers.set("X-Content-Type-Options", "nosniff");
+    return out;
+  }
   let res: Response;
   // An answer app code wrote (a file's address, an app backend, a file, a hook, a CLI call), or the cloud's refusal of
   // one: never the shell's page. A browser that sends no Sec-Fetch-Site passes the routes' browser checks.
@@ -900,7 +939,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env)));
+    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env), `${requestUrl.origin}/dbat/frame`));
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     h.set("Cache-Control", "no-cache");

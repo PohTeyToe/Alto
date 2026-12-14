@@ -1,5 +1,12 @@
 # @assistant-ui/appos
 
+## Unreleased
+
+- `appos.dbat.token()` (experimental): a DID-bound token from the host this app runs on, `{ token, expires_in }`, for
+  this app only (`aud` its DID, `origin` its origin, 10 minutes), from the host's broker frame window to window; the
+  shell never holds it. A backend checks it with the host's `/.well-known/openid-configuration` `jwks_uri`. Rejects
+  with `"no-broker"` on a shell without one, else with the broker's error.
+
 ## 0.0.33
 
 - `appos.relay.url()`'s label is the whole SHA-256 of `"appos:relay\n" + DID`, 52 base32 characters, as every appOS
