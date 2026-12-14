@@ -1,6 +1,10 @@
 # @assistant-ui/appos
 
-## Unreleased
+## 0.0.33
+
+- `appos.relay.url()`'s label is the whole SHA-256 of `"appos:relay\n" + DID`, 52 base32 characters, as every appOS
+  label now is: each app's relay has a new address, so register its new `/callback` with the provider.
+  `appos.relay.claim()` sends `{ did, chain }`, and the relay checks both before the person's tap reaches its storage.
 
 - `appos.relay` (experimental) follows the DID-Bound Code Relay (DBCR): every app has a relay of its own,
   `appos.relay.url()` (async: `https://<label>.relay.auiusercontent.com`, from the app's DID), and there is no shared

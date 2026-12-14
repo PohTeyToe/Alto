@@ -30,7 +30,7 @@ The host brings a salt, as appOS does. The app's origin's label is
 
 ```
 chain = chainOf(host origin, copyKey(salt, did))     base64url SHA-256 of ["appos:chain", parent, key]
-label = labelInChain(did, chain)                     base32 SHA-256 of ["appos:chained", chain, did], 26 characters
+label = labelInChain(did, chain)                     base32 SHA-256 of ["appos:chained", chain, did], all 52 characters
 ```
 
 (`workers/dashboard/src/lib/swbn/identity.ts`). The sandbox's boot page checks that label before it stores the app,

@@ -17,7 +17,8 @@ interface ParsedBundle {
   records: StoredResponse[];
 }
 
-const DB_NAME = "appos-sandbox";
+/** The sandbox's own records on an app's origin, beside the app's databases. */
+export const DB_NAME = "appos-sandbox";
 const RESPONSES = "responses";
 const META = "meta";
 /** Stored unsigned .wbn bytes keyed by their SHA-512. */
@@ -377,6 +378,19 @@ export async function writeBinding(db: IDBDatabase, binding: OriginBinding): Pro
   if (!binding.parent && !binding.bound && !binding.chain) return;
   const tx = db.transaction(META, "readwrite");
   putBinding(tx.objectStore(META), binding);
+  return commit(db, tx);
+}
+
+/** move.ts: set once this origin's data has moved, in (on a copy's new origin) or out (on its old one). */
+const MOVED_KEY = "moved";
+
+export async function readMoved(db: IDBDatabase): Promise<boolean> {
+  return (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) === true;
+}
+
+export async function writeMoved(db: IDBDatabase): Promise<void> {
+  const tx = db.transaction(META, "readwrite");
+  tx.objectStore(META).put(true, MOVED_KEY);
   return commit(db, tx);
 }
 

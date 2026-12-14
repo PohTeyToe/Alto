@@ -6,7 +6,7 @@ with the code handed only to the app that asked. Every app has a relay of its ow
 own first-party cookies on the relay.
 
 ```
-https://<label>.relay.auiusercontent.com     label = lowercase base32(SHA-256("appos:relay\n" + DID))[:26]
+https://<label>.relay.auiusercontent.com     label = lowercase base32(SHA-256("appos:relay\n" + DID)), all 52 characters
 ```
 
 `appos.relay.url()` (`@assistant-ui/appos`, experimental) gives it; `appos relay --key <key>` prints it. Its
@@ -40,12 +40,15 @@ redeem it with its own PKCE secret. `/start` computes the label from the DID and
    `dbcr=ok` or `dbcr_error=<error>` in the app page's address (`appos.relay.returned()`).
 5. **Claim.** The app frames `GET /claim` (`appos.relay.claim(relay, iframe)`; appOS's frames carry
    `allow-storage-access-by-user-activation`). The frame posts `{ type: "dbcr:ready" }`; the app answers
-   `{ type: "dbcr:claim", chain }`, and the frame takes the app's origin from the browser (`event.origin`). On the
-   person's tap it asks for storage access when it has none, then `POST /claim { origin, chain }` (its own request:
-   `x-dbcr-claim`, same-origin). The relay checks that `origin` is a trusted web shim's (`SANDBOXES`) with
-   `labelInChain(did, chain)` as its label, as a backend does for CORS. Then the cookie goes and the frame posts
-   `{ type: "dbcr:result", did, claim_state, result: { code } }` to that origin only. Anyone else gets
-   `{ type: "dbcr:error", error: "wrong_origin" }` and the result stays; `none` and `expired` when there's nothing.
+   `{ type: "dbcr:claim", did, chain }`, and the frame takes the app's origin from the browser (`event.origin`).
+   Before anything touches storage, `POST /claim/check { origin, did, chain }` (no cookies) checks that this relay is
+   `did`'s (`relayLabel(did)` is its name, or a domain's record names `did`) and that `origin` is a trusted web shim's
+   (`SANDBOXES`) with `labelInChain(did, chain)` as its label, as a backend does for CORS; otherwise the frame posts
+   `{ type: "dbcr:error", error: "wrong_origin" }` and its button stays off. On the person's tap it asks for storage
+   access when it has none, then `POST /claim { origin, did, chain }` (its own request: `x-dbcr-claim`, same-origin),
+   which makes the same checks before it reads the cookie, and hands over the result only if it is `did`'s. Then the
+   cookie goes and the frame posts `{ type: "dbcr:result", did, claim_state, result: { code } }` to that origin only.
+   Anyone else gets `wrong_origin` and the result stays; `none` and `expired` when there's nothing.
 6. **The exchange.** The app checks `claim_state`, and its backend redeems the code with its verifier and client
    secret, with `redirect_uri=<relay>/callback`.
 

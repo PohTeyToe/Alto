@@ -9,9 +9,11 @@
 //   POST /go         that click: the flow in __Host-dbcr-flow, then the provider, with this relay's /callback and state
 //   GET  /callback   Hold: the provider's return. The result in __Host-dbcr-result (5 minutes, once), and Return: the tab
 //                    to redirect_uri with dbcr=ok or an OAuth error, and the shell's state. Never the code
-//   GET  /claim      Claim: the frame the app embeds. dbcr:ready, dbcr:claim { chain }, then on the person's tap storage
-//                    access and the result to the frame's parent only when its origin is the bound DID's
-//   POST /claim      that frame's own request: the result for that origin and chain, and the cookie is gone
+//   GET  /claim      Claim: the frame the app embeds. dbcr:ready, dbcr:claim { did, chain }; only once this relay is
+//                    the DID's and the frame's parent is the DID's origin on that chain (POST /claim/check, no cookie)
+//                    does the person's tap ask for storage access, and the result goes to that parent only
+//   POST /claim      that frame's own request: the same checks first, then the result if it is that DID's, and the
+//                    cookie is gone
 //
 // A relay serves one app: a name under RELAY_SUFFIX is the label of exactly one DID, and /start refuses any other. A
 // developer's own domain serves the app its signed record names (POST /_relay/name, `appos relay`).
@@ -81,18 +83,24 @@ async function appOf(host: string, env: Env): Promise<{ did?: string; label?: st
   const suffix = `.${env.RELAY_SUFFIX}`;
   if (host.endsWith(suffix)) {
     const label = host.slice(0, -suffix.length);
-    return /^[a-z2-7]{26}$/.test(label) ? { label } : {};
+    return /^[a-z2-7]{52}$/.test(label) ? { label } : {};
   }
   const r = await names(env, host).record();
   return r ? { did: r.did } : {};
 }
 
+/** Whether this relay is `did`'s: its name the DID's relay label, or a domain whose record names the DID. */
+async function serves(host: string, did: string, env: Env): Promise<{ ok: boolean; claimed: boolean }> {
+  const own = await appOf(host, env);
+  const ok = !!parseDid(did) && (own.label ? own.label === (await relayLabel(did)) : own.did === did);
+  return { ok, claimed: !!(own.label || own.did) };
+}
+
 /** Refuses every app but this relay's own. */
 async function mustServe(host: string, did: string, env: Env) {
   if (!parseDid(did)) throw new Refusal("This request doesn't name an app by its DID.");
-  const own = await appOf(host, env);
-  const ok = own.label ? own.label === (await relayLabel(did)) : own.did === did;
-  if (!ok) throw new Refusal(own.label || own.did ? "This relay belongs to another app: each app signs in through its own." : "No app has this relay.", 403);
+  const { ok, claimed } = await serves(host, did, env);
+  if (!ok) throw new Refusal(claimed ? "This relay belongs to another app: each app signs in through its own." : "No app has this relay.", 403);
 }
 
 /** Who the app is, from its DID alone: never words the app sends. */
@@ -371,13 +379,23 @@ function startPage(ask: Ask): Response {
 const CLAIM_SCRIPT = `
 const button = document.getElementById("claim"), status = document.getElementById("status");
 const say = (t) => (status.textContent = t);
-let origin, chain;
-addEventListener("message", (e) => {
-  if (origin || e.source !== parent || parent === window || e.data?.type !== "dbcr:claim" || typeof e.data.chain !== "string") return;
-  // The browser says which origin framed this: the check below is against it, never words the parent sends.
+let origin, claim;
+addEventListener("message", async (e) => {
+  if (origin || e.source !== parent || parent === window || e.data?.type !== "dbcr:claim" || typeof e.data.did !== "string" || typeof e.data.chain !== "string") return;
+  // The browser says which origin framed this: the checks are against it, never words the parent sends.
   origin = e.origin;
-  chain = e.data.chain;
-  button.disabled = false;
+  claim = { origin, did: e.data.did, chain: e.data.chain };
+  // This relay must be the DID's, and the parent the DID's origin on that chain, before anything touches storage.
+  let r;
+  try {
+    r = await fetch("/claim/check", { method: "POST", credentials: "omit", headers: { "content-type": "application/json", "x-dbcr-claim": "1" }, body: JSON.stringify(claim) });
+  } catch {}
+  if (r?.ok) {
+    button.disabled = false;
+  } else {
+    say(r ? "This sign-in is for another app." : "Couldn't reach the relay. Start again.");
+    parent.postMessage({ type: "dbcr:error", error: r ? "wrong_origin" : "unreachable" }, origin);
+  }
 });
 if (parent !== window) parent.postMessage({ type: "dbcr:ready" }, "*");
 button.addEventListener("click", async () => {
@@ -393,7 +411,7 @@ button.addEventListener("click", async () => {
   say("");
   let r, body = {};
   try {
-    r = await fetch("/claim", { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-dbcr-claim": "1" }, body: JSON.stringify({ origin, chain }) });
+    r = await fetch("/claim", { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-dbcr-claim": "1" }, body: JSON.stringify(claim) });
     body = await r.json().catch(() => ({}));
   } catch {}
   if (r?.ok && body.result) {
@@ -447,29 +465,43 @@ function callback(req: Request): Response {
   return redirect(returnTo(flow.redirect_uri, flow.shell_state), [clear, setCookie(RESULT, held, RESULT_MS, "None")]);
 }
 
-async function claim(req: Request, env: Env): Promise<Response> {
+/**
+ * The DID a claim is for, when it checks out without any storage: this relay is the DID's (relayLabel, or a domain's
+ * record), and the frame's parent, as the browser named it, is that DID's origin on a web shim this relay trusts, its
+ * label the DID's on the claim's chain, as a backend checks for CORS. Undefined otherwise.
+ */
+async function claimant(body: { origin?: unknown; did?: unknown; chain?: unknown } | null, host: string, env: Env): Promise<string | undefined> {
+  const did = body?.did;
+  if (typeof did !== "string" || !isChain(body?.chain) || typeof body.origin !== "string") return undefined;
+  if (!(await serves(host, did, env)).ok) return undefined;
+  const label = await labelInChain(did, body.chain).catch(() => undefined);
+  if (!label) return undefined;
+  const origin = body.origin;
+  const ok = env.SANDBOXES.split(",").some((t) => {
+    try {
+      return t.includes("{key}") && new URL(t.trim().replace("{key}", label)).origin === origin;
+    } catch {
+      return false;
+    }
+  });
+  return ok ? did : undefined;
+}
+
+async function claim(req: Request, env: Env, check: boolean): Promise<Response> {
   // The claim page's own request: a custom header (a preflight for anyone else's) and the browser's word it's ours.
   const site = req.headers.get("sec-fetch-site");
   if (req.headers.get("x-dbcr-claim") !== "1" || (site && site !== "same-origin")) return json({ error: "forbidden" }, 403);
-  const body = (await req.json().catch(() => null)) as { origin?: unknown; chain?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { origin?: unknown; did?: unknown; chain?: unknown } | null;
+  // Before the cookie is read: anyone else gets nothing, and the result stays.
+  const did = await claimant(body, new URL(req.url).hostname, env);
+  if (!did) return json({ error: "wrong_origin" }, 403);
+  if (check) return json({ ok: true });
   const held = readCookie<Held>(req, RESULT);
   if (!held) return json({ error: "none" }, 404);
   const clear = setCookie(RESULT, undefined, 0, "None");
   if (!(Date.now() - held.at <= RESULT_MS)) return json({ error: "expired" }, 410, [clear]);
-  // The frame's parent, as the browser named it, must be the bound DID's origin on a web shim this relay trusts: its
-  // label is the DID's on that chain, as a backend checks for CORS. Anyone else gets nothing, and the result stays.
-  const label = isChain(body?.chain) ? await labelInChain(held.did, body.chain).catch(() => undefined) : undefined;
-  const ok =
-    !!label &&
-    typeof body?.origin === "string" &&
-    env.SANDBOXES.split(",").some((t) => {
-      try {
-        return t.includes("{key}") && new URL(t.trim().replace("{key}", label)).origin === body.origin;
-      } catch {
-        return false;
-      }
-    });
-  if (!ok) return json({ error: "wrong_origin" }, 403);
+  // The result is for the app that started the sign-in: another app's claim leaves it.
+  if (held.did !== did) return json({ error: "wrong_origin" }, 403);
   return json({ did: held.did, claim_state: held.claim_state, result: held.result }, 200, [clear]);
 }
 
@@ -494,7 +526,8 @@ export default {
       if (url.pathname === "/go" && req.method === "POST") return await start(req, env, new URLSearchParams(await req.text()));
       if (url.pathname === "/callback" && req.method === "GET") return callback(req);
       if (url.pathname === "/claim" && req.method === "GET") return claimPage();
-      if (url.pathname === "/claim" && req.method === "POST") return await claim(req, env);
+      if (url.pathname === "/claim" && req.method === "POST") return await claim(req, env, false);
+      if (url.pathname === "/claim/check" && req.method === "POST") return await claim(req, env, true);
       if (url.pathname === "/" && req.method === "GET") return await home(host, env);
       if (url.pathname === "/_relay/name") {
         if (req.method === "GET") {

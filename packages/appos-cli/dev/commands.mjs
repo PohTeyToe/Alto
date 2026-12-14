@@ -1170,7 +1170,7 @@ async function secrets(target, opts) {
 
 // --- appOS Relay: the app's own DBCR relay and a domain of the developer's own (workers/relay/README.md)
 
-/** The label of a DID's relay: lowercase base32 of SHA-256("appos:relay\n" + DID), 26 characters. */
+/** The label of a DID's relay: lowercase base32 of SHA-256("appos:relay\n" + DID), all 52 characters. */
 function relayLabel(did) {
   const hash = crypto.createHash("sha256").update(`appos:relay\n${did}`).digest();
   const abc = "abcdefghijklmnopqrstuvwxyz234567";
@@ -1183,7 +1183,8 @@ function relayLabel(did) {
       bits -= 5;
     }
   }
-  return out.slice(0, 26);
+  if (bits > 0) out += abc[(value << (5 - bits)) & 31];
+  return out;
 }
 
 /**

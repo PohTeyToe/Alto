@@ -1894,7 +1894,7 @@ export const appos = {
    * provider's code and hands it only to this app's origin, so the shell never sees it. The app keeps its PKCE verifier
    * and redeems the code itself (its backend, with its client secret).
    *   - `url()`: this app's own relay, `https://<label>.relay.auiusercontent.com` (label: lowercase base32 of SHA-256 of
-   *     "appos:relay\n" + its DID, 26 characters). Its `/callback` is the redirect URI to register with the provider.
+   *     "appos:relay\n" + its DID, all 52 characters). Its `/callback` is the redirect URI to register with the provider.
    *     A relay serves one app; a developer may serve it from a domain of their own instead.
    *   - `start(relay, { authorize, claimState })`: from the person's tap. `authorize` is the provider's whole sign-in
    *     URL (client_id, scope, code_challenge…); the relay sets its redirect_uri and state. `claimState` is the app's
@@ -1912,7 +1912,7 @@ export const appos = {
     async url(): Promise<string> {
       const { did } = await originProof();
       const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`appos:relay\n${did}`)));
-      return `https://${base32(hash).slice(0, 26)}.relay.auiusercontent.com`;
+      return `https://${base32(hash)}.relay.auiusercontent.com`;
     },
     async start(relay: string, { authorize, claimState }: { authorize: string; claimState: string }): Promise<void> {
       const base = new URL(relay).origin;
@@ -1933,13 +1933,13 @@ export const appos = {
     claim(relay: string, frame: HTMLIFrameElement): Promise<{ did: string; claim_state: string; result: { code: string } & Record<string, unknown> }> {
       const base = new URL(relay).origin;
       return originProof().then(
-        ({ chain }) =>
+        ({ did, chain }) =>
           new Promise((resolve, reject) => {
             const onMessage = (e: MessageEvent) => {
               if (e.source !== frame.contentWindow || e.origin !== base) return;
               const d = e.data as { type?: string; did?: string; claim_state?: string; result?: { code?: unknown }; error?: string } | null;
-              // The browser names this origin to the relay's frame; the chain proves it's this app's.
-              if (d?.type === "dbcr:ready") frame.contentWindow?.postMessage({ type: "dbcr:claim", chain }, base);
+              // The browser names this origin to the relay's frame; the DID and chain prove it's this app's.
+              if (d?.type === "dbcr:ready") frame.contentWindow?.postMessage({ type: "dbcr:claim", did, chain }, base);
               else if (d?.type === "dbcr:result" && typeof d.result?.code === "string") {
                 removeEventListener("message", onMessage);
                 resolve({ did: String(d.did), claim_state: String(d.claim_state ?? ""), result: d.result as { code: string } });
