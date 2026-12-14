@@ -36,7 +36,7 @@
 //   app  -> host  anything else: onMessage
 import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
-import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
+import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, EMBED_CACHE_PREFIX, type TrustStore } from "./copies.ts";
 import { innerBundle, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
@@ -253,8 +253,6 @@ interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
   seed: KeptPart[];
 }
 
-const EMBED_CACHE_PREFIX = "appos:embed:v1:";
-
 interface EmbedCacheEntry extends CachedBundleMeta {
   /** Primary document path once the sandbox has stored this build: lets repeat visits open directly and offline. */
   primaryPath?: string;
@@ -307,12 +305,15 @@ function writeEmbedCache(key: string, read: BundleAt, primaryPath?: string) {
   }
 }
 
-/** What this page keeps of a bundle it read whole from a URL of one build, once the sandbox stored it. */
-function writeWholeCache(key: string, b: LoadedBundle, primaryPath: string) {
+/**
+ * What this page keeps of a bundle it read whole from a URL, once the sandbox stored it: the stored hash, for opening it
+ * without the network. `primaryPath` only from a URL of one build, which then opens directly next time.
+ */
+function writeWholeCache(key: string, b: LoadedBundle, primaryPath?: string) {
   try {
     const manifest = { ...(b.permissions && { permissions: b.permissions }), ...(b.release && { version: b.release.version, ...(b.release.build !== undefined && { build: b.release.build }) }) };
     const icon = b.icon && b.icon.length <= 32 * 1024 ? b.icon : undefined;
-    localStorage.setItem(key, JSON.stringify({ did: b.id, hash: b.build, manifest, name: b.name, icon, primaryPath, stored: b.hash } satisfies EmbedCacheEntry));
+    localStorage.setItem(key, JSON.stringify({ did: b.id, hash: b.build, manifest, name: b.name, icon, ...(primaryPath && { primaryPath }), stored: b.hash } satisfies EmbedCacheEntry));
   } catch {
     // Storage blocked or full.
   }
@@ -695,7 +696,8 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
           // Read by range: the sandbox can read this host.
           markUnread(new URL(bundle.url).origin, false);
         }
-        else if (bundle.signed && pinned?.hash === bundle.build) writeWholeCache(cacheKey, bundle, data.primaryPath);
+        // A whole one from a URL that can change: its stored hash only, for an open without the network.
+        else if (bundle.signed) writeWholeCache(cacheKey, bundle, pinned?.hash === bundle.build ? data.primaryPath : undefined);
       }
     },
     onBootError: (d) => {

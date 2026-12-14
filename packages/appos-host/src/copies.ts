@@ -161,6 +161,31 @@ export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): P
   return typeof kept === "string" && SALT_RE.test(kept) ? kept : salt;
 }
 
+/** Where an embedding page keeps what it read of an app's bundle at a URL (loader.ts's embed cache). */
+export const EMBED_CACHE_PREFIX = "appos:embed:v1:";
+
+/**
+ * An applied update is the copy the sandbox holds now, whole (stored under `hash`, the SHA-256 of its bytes): this
+ * page's records of the app say so, so an open without the network asks for that build by it, not the one it replaced.
+ * A URL of one build (its record keyed by the DID) opens it directly; a URL that can change is read again when online.
+ */
+function noteApplied(did: string, answer: Record<string, unknown>, manifest: ReturnType<typeof readManifest>) {
+  const { hash, bundleHash, primaryPath } = answer;
+  if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || typeof bundleHash !== "string" || !/^[0-9a-f]{128}$/.test(bundleHash)) return;
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => !!k?.startsWith(EMBED_CACHE_PREFIX));
+    for (const key of keys) {
+      const entry = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> | null;
+      if (entry?.did !== did) continue;
+      const pinned = key.startsWith(`${EMBED_CACHE_PREFIX}did:`) && typeof primaryPath === "string" && primaryPath.startsWith("/");
+      const { primaryPath: _old, ...rest } = entry;
+      localStorage.setItem(key, JSON.stringify({ ...rest, hash: bundleHash, manifest, stored: hash, ...(pinned && { primaryPath }) }));
+    }
+  } catch {
+    // Storage blocked or full: the next online open reads the URL again.
+  }
+}
+
 export interface StageOptions {
   sandbox?: string;
   salt?: string;
@@ -195,6 +220,7 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   if (apply && answer.applied === true) {
     const confirmed = await confirmTrust(id, trust, asTrust(answer.trust), false);
     await keepTrust(store, origin, { ...confirmed, highest: release });
+    noteApplied(id, answer, manifest);
   }
   return { ...release, applied: answer.applied === true };
 }
