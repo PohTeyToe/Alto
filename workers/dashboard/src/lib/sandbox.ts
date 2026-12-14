@@ -1358,12 +1358,8 @@ export function launch(
       case "appos:share-file":
       case "appos:sign-in":
       case "appos:check-update":
-      case "appos:dbat-broker": {
-      // appos.dbat.token() or .fetch() for a file on another host: that host's broker, framed here the first time.
-      const dbat = await brokerHelloFor(liveFile?.actor);
-      return dbat ? { dbat } : {};
-    }
-    case "appos:dbat-build": {
+      case "appos:dbat-broker":
+      case "appos:dbat-build": {
         // The appos-client SDK in the frame (packages/appos-client). Answers go
         // to this app's own origin only.
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
