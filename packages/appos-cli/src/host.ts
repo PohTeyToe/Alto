@@ -10,6 +10,10 @@
  *                               a new file of the app (files:create): an app the host keeps, by its DID or name, or an
  *                               app's signed bundle (a .swbn URL, an install link, or a file), which goes to the host
  *                               first, so a file can be made of an app the host has never run
+ *   appos host push <host> <bundle>
+ *                               a newer build of an app (files:create, the same POST bundles `new` sends first): a signed
+ *                               bundle the host checks as the shell's upload and keeps, making no file; the app's files
+ *                               there move to it when appOS opens them
  *   appos host logout <host>    ends the sign-in on the host and forgets it here
  *   appos hosts                 the hosts this machine has a host sign-in for
  *
