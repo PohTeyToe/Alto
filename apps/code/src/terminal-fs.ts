@@ -31,6 +31,8 @@ interface Open {
   dirty: boolean;
   /** Removed or replaced while open: nothing is written back. */
   gone: boolean;
+  /** A rename of it (or over it) under way: settles once its path and `gone` are final. */
+  moving?: Promise<void>;
 }
 
 const attrOf = (entry: Entry): FsAttr => ({ type: entry.type === DIRECTORY ? "dir" : "file", size: entry.size, mtimeMs: entry.mtime, ctimeMs: entry.ctime });
@@ -55,6 +57,8 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
   };
 
   const flush = async (file: Open) => {
+    // A rename under way decides where it's written, or whether: wait for it, then write at the path it leaves.
+    while (file.moving) await file.moving;
     if (!file.dirty || file.gone) return;
     file.dirty = false;
     // The path it's written at: a rename may move the file on while the write is under way.
@@ -148,9 +152,10 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     async rename(from, to) {
       const [source, target] = [at(from), at(to)];
       if (source === target) return void (await guard(() => stat(db, source)));
-      // Open files move before the move's transaction starts, so a flush (close, fsync) begun meanwhile queues after it:
-      // what it replaces writes nothing back, and files open under the old path go on under the new one. A move that
-      // fails puts them back.
+      // Open files move before the move's transaction starts: what it replaces writes nothing back, and files open
+      // under the old path go on under the new one. A move that fails puts them back. A flush (close, fsync) begun
+      // meanwhile waits for the move to settle, so it writes at the path the file ends up at, never at the target of a
+      // move that failed.
       const replaced = openUnder(target);
       const moved = openUnder(source);
       const place = (files: Open[], from: string, to: string) => {
@@ -162,6 +167,9 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
         open.delete(file.path);
       }
       place(moved, source, target);
+      let settle!: () => void;
+      const settled = new Promise<void>((resolve) => (settle = resolve));
+      for (const file of [...replaced, ...moved]) file.moving = settled;
       try {
         // What it replaces is checked in the move's own transaction (emptyOnly): a file saved there meanwhile stays.
         await guard(() => rename(db, source, target, { overwrite: true, emptyOnly: true }));
@@ -173,6 +181,9 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
           open.set(file.path, file);
         }
         throw error;
+      } finally {
+        for (const file of [...replaced, ...moved]) if (file.moving === settled) file.moving = undefined;
+        settle();
       }
       changed(DELETED, source);
       changed(CREATED, target);
