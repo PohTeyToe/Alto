@@ -22,6 +22,8 @@ const startOfToday = () => {
   d.setHours(0, 0, 0, 0);
   return d;
 };
+/** The days a read starting now is for, both ends as instants: a time zone change can move either. */
+const daysKey = () => `${startOfToday().toISOString()} ${daysAfter(startOfToday(), DAYS).toISOString()}`;
 /** Local midnight `days` days after `d`'s: by calendar date, so a day of 23 or 25 hours (a clock change) counts as one. */
 const daysAfter = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 
@@ -33,18 +35,21 @@ const localDate = (key: string) => {
 
 /** The day an event starts on, here: an all-day event's date as written, a timed one's in local time. */
 const eventDay = (e: CalendarEvent) => (e.allDay ? e.start.slice(0, 10) : dayKey(new Date(e.start)));
-/** The event overlaps [from, to), the days the list was read for: an all-day one by date (its end date is the day after). */
-const within = (e: CalendarEvent, from: Date, to: Date) =>
-  e.allDay
-    ? e.end.slice(0, 10) > dayKey(from) && e.start.slice(0, 10) < dayKey(to)
-    : new Date(e.end).getTime() > from.getTime() && new Date(e.start).getTime() < to.getTime();
+/** The days a list was read for, [from, to): as instants, and as the dates they were here then (a later change of time
+ * zone moves the instants' dates, not the days read). */
+type Range = { from: number; to: number; first: string; end: string };
+const rangeOf = (from: Date, to: Date): Range => ({ from: from.getTime(), to: to.getTime(), first: dayKey(from), end: dayKey(to) });
 
-/** The events that overlap [from, to), in the order they're shown: by the day they start on here, then by time. One rule
- * for a list read and an event read again, so opening an event moves nothing else (an all-day event's dates are its
+/** The event overlaps the days read: an all-day one by date (its end date is the day after). */
+const within = (e: CalendarEvent, r: Range) =>
+  e.allDay ? e.end.slice(0, 10) > r.first && e.start.slice(0, 10) < r.end : new Date(e.end).getTime() > r.from && new Date(e.start).getTime() < r.to;
+
+/** The events that overlap the days read, in the order they're shown: by the day they start on here, then by time. One
+ * rule for a list read and an event read again, so opening an event moves nothing else (an all-day event's dates are its
  * calendar's, which Google may count in another time zone than this one). */
-function tidy(list: CalendarEvent[], from: Date, to: Date): CalendarEvent[] {
+function tidy(list: CalendarEvent[], r: Range): CalendarEvent[] {
   const at = (e: CalendarEvent) => `${eventDay(e)} ${e.allDay ? "" : new Date(e.start).toISOString()}`;
-  return list.filter((e) => within(e, from, to)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
+  return list.filter((e) => within(e, r)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
 }
 
 function dayTitle(key: string): string {
@@ -151,18 +156,21 @@ function Calendar() {
   /** Google has events past the ones listed (the read stopped at MAX_EVENTS). */
   const [more, setMore] = useState(false);
   const [problem, setProblem] = useState<Problem>();
-  /** Today's local midnight, as an instant, the latest read was for: past midnight, or in another time zone, it's read
+  /** The days the latest read was for, as instants: past midnight, or in another time zone (either end), it's read
    * again, so Today is today's here. */
   const loadedFor = useRef<string>(undefined);
   /** The latest read of the list, and the one shown: an earlier read answering late (Try again twice) is dropped. */
   const reads = useRef(0);
   const shown = useRef(0);
   /** The days the shown list was read for: an event read again that moved out of them leaves the list. */
-  const range = useRef<[Date, Date]>(undefined);
+  const range = useRef<Range>(undefined);
+  /** Events read again, by id, with the list read that was the latest when each read began: one that began after a list
+   * read began is newer than that list, and stays over it when it answers later. */
+  const reread = useRef(new Map<string, { asked: number; event: CalendarEvent | null }>());
   const load = useCallback(async () => {
     const from = startOfToday();
     const to = daysAfter(from, DAYS);
-    loadedFor.current = from.toISOString();
+    loadedFor.current = daysKey();
     const mine = ++reads.current;
     try {
       const r = await fetch(`/api/events?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })}`);
@@ -170,8 +178,13 @@ function Calendar() {
       if (mine !== reads.current) return;
       if (r.ok && Array.isArray(body.events)) {
         shown.current = mine;
-        range.current = [from, to];
-        setEvents(tidy(body.events, from, to));
+        range.current = rangeOf(from, to);
+        for (const [id, r] of reread.current) if (r.asked < mine) reread.current.delete(id);
+        const list = (body.events as CalendarEvent[]).flatMap((e) => {
+          const again = reread.current.get(e.id);
+          return !again ? [e] : again.event ? [again.event] : [];
+        });
+        setEvents(tidy(list, range.current));
         // The connector says when Google has more; one from before it did: a full read is taken as cut short.
         setMore(typeof body.more === "boolean" ? body.more : body.events.length >= MAX_EVENTS);
         setProblem(undefined);
@@ -185,7 +198,7 @@ function Calendar() {
   // Past local midnight, or in another time zone (checked each minute, and on coming back to the page), the days move on.
   useEffect(() => {
     const back = () => {
-      if (document.visibilityState === "visible" && loadedFor.current !== startOfToday().toISOString()) void load();
+      if (document.visibilityState === "visible" && loadedFor.current !== daysKey()) void load();
     };
     const timer = setInterval(back, 60_000);
     document.addEventListener("visibilitychange", back);
@@ -197,13 +210,14 @@ function Calendar() {
     };
   }, [load]);
   /** An event read again: in place of the listed one, at its own time (it may have moved, even out of the days listed,
-   * or be gone). Not if the list was read again since the event's read began: that list is newer. */
+   * or be gone). Not if the list shown began its read after the event's did: that list is newer. */
   const onRead = useCallback<OnRead>((id) => {
-    const asked = shown.current;
+    const asked = reads.current;
     return (event) => {
-      if (asked !== shown.current || !range.current) return;
-      const [from, to] = range.current;
-      setEvents((list) => list && tidy(list.flatMap((e) => (e.id !== id ? [e] : event ? [event] : [])), from, to));
+      if (asked < shown.current || !range.current) return;
+      reread.current.set(id, { asked, event });
+      const r = range.current;
+      setEvents((list) => list && tidy(list.flatMap((e) => (e.id !== id ? [e] : event ? [event] : [])), r));
     };
   }, []);
   // Waiting for the person to connect (in the connector's page shown here): look again now and then.
