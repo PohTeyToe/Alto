@@ -247,8 +247,11 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const latest = useRef(state);
   /** A save whose answer never came: the file may hold it, which the next deck heard tells (holds). */
   const unsure = useRef<string>(undefined);
-  /** The draft overrode someone else's change (rebase's `lost`): its next save says so, and the deck keeps their version. */
-  const replacing = useRef(false);
+  /**
+   * The draft overrode others' changes made after this revision (rebase's `lost`): its next save says so, and the deck
+   * keeps their version.
+   */
+  const replacing = useRef<number>(undefined);
   /** The revisions this page saved: one a later save replaced is this person's edit, lost, to tell them of. */
   const wrote = useRef(new Set<number>());
   /** The replacing save whose notice the person closed (its revision). */
@@ -278,10 +281,11 @@ function Deck({ worker }: { worker: LiveWorker }) {
     const sent = unsure.current;
     unsure.current = undefined;
     const was = sent !== undefined && holds(base.current.text, sent, now) ? sent : base.current.text;
+    const over = base.current.rev;
     base.current = { text: now, rev: s.rev };
     if (mine.current === undefined) return;
     const merged = rebase(was, mine.current, now);
-    if (merged.lost) replacing.current = true;
+    if (merged.lost) replacing.current = Math.min(replacing.current ?? over, over);
     if (merged.text === mine.current) return;
     moveCaret.current = merged.move;
     edit(merged.text);
@@ -320,7 +324,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
       .then(
         (saved) => {
           landed = true;
-          if (overrides) replacing.current = false;
+          if (replacing.current === overrides) replacing.current = undefined;
           wrote.current.add(saved.rev);
           if (saved.rev > base.current.rev) base.current = { text: value, rev: saved.rev };
           setProblem(undefined);
@@ -420,7 +424,10 @@ function Deck({ worker }: { worker: LiveWorker }) {
   if (!state) return null;
 
   // This person's edit, replaced by someone else's typing over the same lines at the same time: say so, and offer it back.
-  const lost = state.replaced && wrote.current.has(state.replaced.rev) && heardOf !== state.replaced.over ? state.replaced : undefined;
+  // Any revision it wrote after the one the winning typing was laid over, up to the one replaced, may be in it.
+  const was = state.replaced;
+  const lost =
+    was && heardOf !== was.over && !wrote.current.has(was.over) && [...wrote.current].some((w) => w > (was.from ?? was.rev - 1) && w <= was.rev) ? was : undefined;
   const close = () => {
     setHeardOf(lost?.over);
     setYours(undefined);
@@ -429,9 +436,17 @@ function Deck({ worker }: { worker: LiveWorker }) {
     commands.replaced().then(
       (r) => {
         if (r.rev !== lost?.rev) return;
-        // Over the deck as it is now: that save replaces the other edit in turn, and says so.
-        replacing.current = true;
-        edit(r.text);
+        // Just the lines the winning save replaced, laid over the deck as it is now: what changed since stays. That save
+        // replaces the other edit in turn, and says so.
+        const back = r.won === undefined ? undefined : rebase(lf(r.won), lf(r.text), mine.current ?? base.current.text);
+        if (!back || back.lost) {
+          setYours(r.text);
+          setProblem("Those lines changed again since, so yours can't go back on their own: copy what you need from your version below.");
+          return;
+        }
+        const from = lost!.over - 1;
+        replacing.current = Math.min(replacing.current ?? from, from);
+        edit(back.text);
         save();
         close();
       },

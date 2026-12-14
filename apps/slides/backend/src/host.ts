@@ -18,8 +18,9 @@
 // into the person's typing first (main.tsx, rebase), and a save over a stale revision is refused here, so the page
 // merges the newer deck and saves again. An agent's change to another part of the deck stays; where both changed the
 // same stretch, the person's typing wins and the agent hears `changed`. A save that wins that way says so (write's
-// `replacing`): the version it replaced is kept (the last one only), and the state names its revision, so the page that
-// wrote it tells its person and offers it back, and an agent reads it whole. That is why the one-slide commands change only their slide's part of the
+// `replacing`, the revision its typing was laid over): the version it replaced is kept (the last one only) with the one
+// that won, and the state names the revisions in between, so a page that wrote one tells its person and can put back
+// just their lines (the replaced version laid over the deck as it is then), and an agent reads it whole. That is why the one-slide commands change only their slide's part of the
 // deck. Its events live in the file's SQLite too (appos-statewire's fileEvents), so a cursor resumes after the
 // LiveWorker restarts or upgrades. A command names its caller (`by`), so the MCP session that made a change doesn't
 // hear it back. Hooks come from "react", which this package's build
@@ -32,14 +33,20 @@ import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
 import { SEPARATOR, split, titleOf } from "./deck";
 
-/** The last version a save replaced (a page's typing won over a change made meanwhile): its revision, and the one over it. */
-export type Replaced = { rev: number; over: number; at: number };
+/**
+ * The last version a save replaced (a page's typing won over a change made meanwhile): its revision, the one over it,
+ * and the revision the typing was laid over (`from`): the changes after it, up to `rev`, are the ones replaced.
+ */
+export type Replaced = { rev: number; over: number; from: number; at: number };
 export type State = { text: string; rev: number; at: number; replaced?: Replaced };
 export type Commands = {
-  /** `replacing`: the page's typing overrode a change made since it began (main.tsx, rebase), so the deck's version is kept. */
-  write(text: string, rev?: number, replacing?: boolean): { rev: number };
-  /** The version the last replacing save replaced, whole. */
-  replaced(): { rev: number; text: string };
+  /**
+   * `replacing`: the page's typing overrode changes made since revision `replacing` (main.tsx, rebase), so the deck's
+   * version is kept. `true` (a page from before) is the last revision's change only.
+   */
+  write(text: string, rev?: number, replacing?: number | boolean): { rev: number };
+  /** The version the last replacing save replaced, whole, and the deck that save wrote (`won`; none on one kept before). */
+  replaced(): { rev: number; text: string; won?: string };
   setSlide(slide: number, markdown: string): { rev: number };
   addSlide(markdown: string, after?: number): { rev: number; slide: number };
   removeSlide(slide: number): { rev: number };
@@ -58,32 +65,44 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS deck (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS replaced (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, over INTEGER NOT NULL, at INTEGER NOT NULL)`);
+    // Files from before a replaced version kept where the typing began and the deck that won.
+    try {
+      sql(`SELECT won FROM replaced LIMIT 0`);
+    } catch {
+      sql(`ALTER TABLE replaced ADD COLUMN won TEXT`);
+      sql(`ALTER TABLE replaced ADD COLUMN from_rev INTEGER`);
+    }
   }
 
   get(): State {
     const [row] = this.#sql(`SELECT text, rev, at FROM deck WHERE id = 1`);
     const state: State = row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
-    const [r] = this.#sql(`SELECT rev, over, at FROM replaced WHERE id = 1`);
-    if (r) state.replaced = { rev: Number(r.rev), over: Number(r.over), at: Number(r.at) };
+    const [r] = this.#sql(`SELECT rev, over, from_rev, at FROM replaced WHERE id = 1`);
+    if (r) state.replaced = { rev: Number(r.rev), over: Number(r.over), from: r.from_rev == null ? Number(r.rev) - 1 : Number(r.from_rev), at: Number(r.at) };
     return state;
   }
 
   /** The version replaced last, whole. */
-  replaced(): { rev: number; over: number; text: string } | undefined {
-    const [r] = this.#sql(`SELECT text, rev, over FROM replaced WHERE id = 1`);
-    return r ? { text: String(r.text), rev: Number(r.rev), over: Number(r.over) } : undefined;
+  replaced(): { rev: number; over: number; text: string; won?: string } | undefined {
+    const [r] = this.#sql(`SELECT text, rev, over, won FROM replaced WHERE id = 1`);
+    return r ? { text: String(r.text), rev: Number(r.rev), over: Number(r.over), ...(r.won != null && { won: String(r.won) }) } : undefined;
   }
 
-  /** Keeps `text`, revision `rev`, as the version a save (revision `over`) replaced: the last one only. */
-  keepReplaced(text: string, rev: number, over: number, now = Date.now()): Replaced {
+  /**
+   * Keeps `text`, revision `rev`, as the version a save (revision `over`, `won` its deck) replaced, typed over revision
+   * `from`: the last one only.
+   */
+  keepReplaced(text: string, rev: number, over: number, won: string, from: number, now = Date.now()): Replaced {
     this.#sql(
-      `INSERT INTO replaced (id, text, rev, over, at) VALUES (1, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text, rev = excluded.rev, over = excluded.over, at = excluded.at`,
+      `INSERT INTO replaced (id, text, rev, over, won, from_rev, at) VALUES (1, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text, rev = excluded.rev, over = excluded.over, won = excluded.won, from_rev = excluded.from_rev, at = excluded.at`,
       text,
       rev,
       over,
+      won,
+      from,
       now,
     );
-    return { rev, over, at: now };
+    return { rev, over, from, at: now };
   }
 
   put(text: string, now = Date.now()): State {
@@ -153,7 +172,7 @@ const SlidesHost = resource((file: SlidesFile) => {
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
 
   /** Every change goes through here, as `ctx`'s caller: checked, kept, shown and announced. */
-  function save(ctx: StatewireHost.Ctx, text: string, rev?: number, replacing = false): { rev: number } {
+  function save(ctx: StatewireHost.Ctx, text: string, rev?: number, replacing?: number | boolean): { rev: number } {
     mustWrite(ctx);
     if (typeof text !== "string") reject("Send the deck's Markdown as `text`.", "invalid");
     if (text.length > MAX_CHARS) reject(`A deck is at most ${MAX_CHARS} characters. Split it into two files.`, "too-long");
@@ -164,20 +183,21 @@ const SlidesHost = resource((file: SlidesFile) => {
     state.text = saved.text;
     state.rev = saved.rev;
     state.at = saved.at;
-    const replaced = replacing && was.rev > 0;
-    if (replaced) state.replaced = file.deck.keepReplaced(was.text, was.rev, saved.rev, saved.at);
+    const from = typeof replacing === "number" && Number.isFinite(replacing) ? Math.min(Math.max(0, Math.floor(replacing)), was.rev - 1) : replacing === true ? was.rev - 1 : undefined;
+    const replaced = from !== undefined && was.rev > 0;
+    if (replaced) state.replaced = file.deck.keepReplaced(was.text, was.rev, saved.rev, saved.text, from, saved.at);
     file.events.emit("changed", { rev: saved.rev, slides: split(text).length, ...(replaced ? { replaced: was.rev } : {}) }, ctx.caller);
     return { rev: saved.rev };
   }
 
   const commands = useStatewireCommands({
-    write(text: string, rev?: number, replacing?: boolean) {
-      return save(this, text, rev, replacing === true);
+    write(text: string, rev?: number, replacing?: number | boolean) {
+      return save(this, text, rev, typeof replacing === "number" || replacing === true ? replacing : undefined);
     },
     replaced() {
       const r = file.deck.replaced();
       if (!r) reject("No version has been replaced.", "not-found");
-      return { rev: r!.rev, text: r!.text };
+      return { rev: r!.rev, text: r!.text, ...(r!.won !== undefined && { won: r!.won }) };
     },
     // The one-slide commands change only that slide's part of the deck, byte for byte everywhere else, so the page can
     // lay a person's typing elsewhere in the deck over them (main.tsx, rebase).
@@ -235,7 +255,8 @@ const SlidesHost = resource((file: SlidesFile) => {
           parameters: { type: "object", properties: {} },
           annotations: { readOnlyHint: true },
           execute: () => {
-            const replaced = file.deck.replaced();
+            const r = file.deck.replaced();
+            const replaced = r && { rev: r.rev, over: r.over, text: r.text };
             return {
               text: state.text,
               rev: state.rev,
