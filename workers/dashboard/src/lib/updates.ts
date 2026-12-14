@@ -41,7 +41,7 @@ import {
 import { runningApps } from "./logs";
 import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "./cloud";
 import { bundleUrl } from "./bundle-url";
-import { appManifest, isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
+import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
 import { addedHosts, hostsText } from "./swbn/network";
 import { askNetworkUpdate } from "./network-question";
 import { shownName } from "./shown-name";
@@ -581,7 +581,7 @@ export async function updateToFloor(app: InstalledApp, floor: number | undefined
       const named = (await new LiveWorkerHostClient(saved).files()).find((f) => f.id === actor)?.app;
       const bundle = named?.did === app.bundleId ? named.bundle : undefined;
       // The build here, as appForHostFile knows it: a whole install keeps its bytes, not bundleHash.
-      const own = app.bundleHash ?? (app.bundle?.byteLength ? await bundleHash(app.bundle).catch(() => undefined) : undefined);
+      const own = await appHash(app).catch(() => undefined);
       // The host names its build by URL, not number: installHostBuild reads it, and installs only a newer one. One it
       // found no newer is none.
       if (!bundle || (own && bundle.endsWith(`/${own}`)) || hostNotNewer.has(`${app.id} ${bundle}`)) return none;
@@ -595,6 +595,9 @@ export async function updateToFloor(app: InstalledApp, floor: number | undefined
     all.find((r) => r.status === "updated") ?? all.find((r) => r.status === "found") ?? all.find((r) => r.status === "unknown") ?? none
   );
 }
+
+/** Host builds (`<app id> <url>`) installHostBuild read and found no newer than the app's: updateToFloor's none. */
+const hostNotNewer = new Set<string>();
 
 /** How long an open waits for a host to name its build before it launches the one here. */
 const HOST_BUILD_MS = 5000;
@@ -650,9 +653,6 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
  * swaps in now; if not, a whole build is queued for the next launch (as a feed's), and a range read is left for the
  * next open of the host's file.
  */
-/** Host builds (`<app id> <url>`) installHostBuild read and found no newer than the app's: updateToFloor's none. */
-const hostNotNewer = new Set<string>();
-
 function installHostBuild(id: string, url: string, now: () => boolean): Promise<CheckResult> {
   return after(id, async () => {
     const app = await getApp(id);
