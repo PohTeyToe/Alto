@@ -17,7 +17,7 @@ import {
 import { openRemoteApp } from "../lib/remote-apps";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
-import { useAccount } from "../lib/cloud";
+import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
 import type { TrashEntry } from "../lib/backend";
@@ -76,6 +76,7 @@ export function Dashboard() {
   const [liveFiles, setLiveFiles] = useState<LiveFile[]>([]);
   const [liveWorkers, setLiveWorkers] = useState<Map<string, LiveWorkerEntry[]>>(new Map());
   const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
+  const [trashElsewhere, setTrashElsewhere] = useState<CloudTrashed[]>([]);
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -178,6 +179,7 @@ export function Dashboard() {
         if (mine !== run) return;
         setLiveWorkers(m.actors);
         setTrash(m.trash);
+        setTrashElsewhere(m.trashElsewhere);
         setOthers(m.others);
         setNamed(m.named);
       }, () => {});
@@ -192,7 +194,7 @@ export function Dashboard() {
     };
   }, [account, relist, liveWorkersActive]);
 
-  const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash), [apps, trash]);
+  const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash, trashElsewhere), [apps, trash, trashElsewhere]);
   const files = useMemo(
     () => homeFiles([...(apps?.values() ?? [])], liveFiles, liveWorkers, new Set([...hidden, ...trashed.map((t) => t.key)]), others, named),
     [apps, liveFiles, liveWorkers, hidden, trashed, others, named],

@@ -822,16 +822,24 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/actors" && request.method === "GET") {
       // The user's LiveWorkers of every app, each with its app (its newest build here, for a device without it),
       // its name and folder (their Drive; a shared one's name is its owner's), and their folders.
+      // And their Trash in every app, so a device without an app still lists (and restores) its deleted files.
       const per = await Promise.all(
         ((await this.ctx.exports.Inbox.getByName(user).apps()) as string[]).map(async (did) => {
           const store = this.ctx.exports.AppStore.getByName(did);
-          const [liveWorkers, latest]: [ReturnType<AppStore["liveWorkersOf"]>, Deployed | null] = await Promise.all([store.liveWorkersOf(user), store.latest()]);
-          if (!latest) return [];
+          const [liveWorkers, trashed, latest]: [ReturnType<AppStore["liveWorkersOf"]>, ReturnType<AppStore["trashOf"]>, Deployed | null] = await Promise.all([
+            store.liveWorkersOf(user),
+            store.trashOf(user),
+            store.latest(),
+          ]);
+          if (!latest) return { files: [], trash: [] };
           const src = bundleUrl(did, latest.bundleHash);
-          return liveWorkers.map(({ owner, ...a }) => ({ ...a, owner: owner ?? user, app: { did, src } }));
+          return {
+            files: liveWorkers.map(({ owner, ...a }) => ({ ...a, owner: owner ?? user, app: { did, src } })),
+            trash: trashed.map((t) => ({ id: t.id, ...(t.title ? { title: t.title } : {}), deleted: t.deleted, app: { did, src } })),
+          };
         }),
       );
-      const files = per.flat();
+      const files = per.flatMap((p) => p.files);
       const directory = this.ctx.exports.Directory.getByName("all");
       // Their handle starts their files' paths (claimed here the first time, as on /me).
       const [mine, handle]: [ReturnType<Drive["list"]>, string] = await Promise.all([this.ctx.exports.Drive.getByName(user).list(), directory.claim(user, person!.handle)]);
@@ -866,6 +874,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({
         handle,
         folders: mine.folders,
+        trash: per.flatMap((p) => p.trash),
         files: files.map(({ owner, ...f }) => {
           const d = named.get(`${f.app.did} ${f.id}`);
           return {

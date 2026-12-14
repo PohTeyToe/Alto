@@ -11,7 +11,7 @@ import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type AppRef, type HostFile } from "./live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, type TrashEntry } from "./backend";
-import { CloudError, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
+import { CloudError, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder, type CloudTrashed } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, newLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
@@ -161,6 +161,8 @@ export interface HostFolder extends CloudFolder {
 export async function listAllLiveWorkers(): Promise<{
   actors: Map<string, LiveWorkerEntry[]>;
   trash: Map<string, TrashEntry[]>;
+  /** The cloud Trash's files of apps not on this device. */
+  trashElsewhere: CloudTrashed[];
   others: HostFile[];
   named: Map<string, HostName>;
   folders: HostFolder[];
@@ -183,11 +185,12 @@ export async function listAllLiveWorkers(): Promise<{
       }),
   );
   const all = await listed;
-  inTrash = new Set(lists.flatMap(([, , t]) => t.map((e) => e.id)));
+  const trashElsewhere = all[0]!.trash.filter((t) => !installed.has(t.app.did));
+  inTrash = new Set([...lists.flatMap(([, , t]) => t.map((e) => e.id)), ...trashElsewhere.map((t) => t.id)]);
   const named = new Map(all.flatMap((x) => x.files).filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path }]));
   // The cloud's are the first list; other hosts keep no folders yet.
   const folders = all[0]!.hostFolders;
-  return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])), others: await others, named, folders };
+  return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])), trashElsewhere, others: await others, named, folders };
 }
 
 /** The cloud Trash as last listed here: opening an app never goes to a file in it. */
@@ -262,22 +265,39 @@ export interface TrashFile {
   app: AppSummary;
   title: string;
   deleted: number;
+  /** Its app isn't on this device: `app` is a stand-in, and Restore or Delete forever installs it from here first. */
+  install?: AppRef;
 }
 
-export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>): TrashFile[] {
+/** What an app not on this device is called in Trash: the cloud keeps no app names. */
+const NOT_HERE = "App not on this device";
+
+export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>, elsewhere: CloudTrashed[] = []): TrashFile[] {
   const byId = new Map(apps.map((a) => [a.id, a]));
   const out: TrashFile[] = [];
   for (const [appId, entries] of trash) {
     const app = byId.get(appId);
     if (app) for (const e of entries) out.push({ key: e.id, app, title: e.title || app.name, deleted: e.deleted });
   }
+  for (const e of elsewhere) {
+    const app = { id: "", key: e.app.did, bundleId: e.app.did, name: NOT_HERE, size: 0, addedAt: 0 } as AppSummary;
+    out.push({ key: e.id, app, title: e.title || "Untitled", deleted: e.deleted, install: e.app });
+  }
   return out.sort((a, b) => b.deleted - a.deleted);
+}
+
+/** The installed app of a file in Trash: installed now when it isn't on this device (as opening one of its files does). */
+async function trashApp(t: TrashFile): Promise<InstalledApp> {
+  const id = t.install ? (await installRef(t.install)).id : t.app.id;
+  if (t.install) dropCloudTreeCache();
+  const app = await getApp(id);
+  if (!app) throw new Error("That app is gone.");
+  return app;
 }
 
 /** Restore: back on Home, with its title. */
 export async function restoreFile(t: TrashFile): Promise<void> {
-  const app = await getApp(t.app.id);
-  if (!app) throw new Error("That app is gone.");
+  const app = await trashApp(t);
   await liveWorkerCall(backendApp(app), t.key, "_restore");
   inTrash.delete(t.key);
   await createLiveFile(app, { kind: "cloud", actor: t.key, from: "home", ...(t.title !== app.name ? { title: t.title } : {}) });
@@ -285,8 +305,7 @@ export async function restoreFile(t: TrashFile): Promise<void> {
 
 /** Delete now: gone for good, before its 30 days. */
 export async function purgeFile(t: TrashFile): Promise<void> {
-  const app = await getApp(t.app.id);
-  if (!app) throw new Error("That app is gone.");
+  const app = await trashApp(t);
   await liveWorkerCall(backendApp(app), t.key, "_purge");
 }
 
@@ -441,7 +460,7 @@ export function fileIndex(files: HomeFile[], savedHosts: string[], folders: Host
  */
 export async function loadFileTree(): Promise<{ files: HomeFile[]; folders: HostFolder[]; trash: TrashFile[] }> {
   const [apps, liveFiles, hidden, all] = await Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), listAllLiveWorkers()]);
-  const trash = trashFiles(apps, all.trash);
+  const trash = trashFiles(apps, all.trash, all.trashElsewhere);
   return { files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash };
 }
 
