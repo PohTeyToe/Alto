@@ -38,10 +38,11 @@ let setShown: (s: Shown) => void = () => {};
 let reread: () => void = () => {};
 /** The blueprint on screen, changed by `patch` (the review bar's field, a constraint, an action, its failure). */
 function patch(p: Partial<BlueprintShown>) {
-  if (shown?.name !== "blueprint") return;
+  if (shown?.name !== "blueprint") return caughtUp();
   // What's typed to send back or reject with is kept until it's sent or cancelled: appOS may put the tab to sleep.
   if ("asking" in p && shown.front) keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
   setShown({ ...shown, ...p });
+  caughtUp();
 }
 
 /** The file open here, for what's kept of a reply (appos-ui/kept), by proposal. */
@@ -58,6 +59,7 @@ function withKept(s: Shown): Shown {
 }
 function patchHistory(p: Partial<HistoryShown>) {
   if (shown?.name === "history") setShown({ ...shown, ...p });
+  caughtUp();
 }
 
 /**
@@ -69,6 +71,15 @@ function patchHistory(p: Partial<HistoryShown>) {
 let reading = false;
 let again = false;
 let missed = false;
+/** A change heard while the screen held still (held): read once it doesn't, before the next decision is made on it. */
+let held = false;
+const holding = (s: Shown) => s.name === "problem" || (s.name === "blueprint" && !!(s.busy || s.asking || s.rule)) || (s.name === "history" && !!(s.busy || s.removing));
+function caughtUp() {
+  if (held && shown && !holding(shown)) {
+    held = false;
+    void refresh();
+  }
+}
 async function refresh() {
   if (reading) {
     again = true;
@@ -90,7 +101,10 @@ async function readIn() {
     missed = true;
     return;
   }
-  if (s.name === "problem" || (s.name === "blueprint" && (s.busy || s.asking || s.rule)) || (s.name === "history" && (s.busy || s.removing))) return;
+  if (holding(s)) {
+    held = s.name !== "problem";
+    return;
+  }
   let next: Shown;
   try {
     next = await liveRead(s, routeOf(location));
