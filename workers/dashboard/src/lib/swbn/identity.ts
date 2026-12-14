@@ -582,7 +582,8 @@ export async function checkIdentity(
         ? `This bundle is not signed by the key its DID (${id}) names.`
         : keys.length === 0
           ? did.method === "plc"
-            ? `${id}'s document (${did.url}) has no Ed25519 key at #appos, so nothing may sign it.`
+            ? `${id}'s document (${did.url}) has no Ed25519 key at #appos, so nothing may sign it. ` +
+              "Its publisher adds one with a PLC operation that sets verificationMethods.appos to the signing key's did:key."
             : `${id} lists no Ed25519 keys in ${did.url}, so nothing may sign it.`
           : `${id} does not list the key that signed this bundle (${signers.join(", ")}).`,
     );
