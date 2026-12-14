@@ -288,7 +288,8 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       setTree((t) => t && { ...t, folders: [...t.folders, made] });
       setMaking(false);
       setActive(0);
-      setPlace({ host: place.host, folder: made.id });
+      // Into it, unless the person went to another folder while it was made.
+      setPlace((p) => (p && p.host === place.host && p.folder === place.folder ? { host: place.host, folder: made.id } : p));
       // Back to the name: Enter now makes the file in the new folder.
       nameField.current?.focus();
     } catch (e) {
