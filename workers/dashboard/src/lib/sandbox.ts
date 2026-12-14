@@ -12,7 +12,7 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
-import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
+import { parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
@@ -42,7 +42,7 @@ import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
-import { addShellPart, askToLeave, signInWith } from "./dbcr";
+import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor } from "./dbat";
 import { onShellHost } from "../../../../packages/appos-client/src/dbat";
 
@@ -100,18 +100,11 @@ function mayAct(appId: string, now = Date.now()): boolean {
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app, within a few seconds of it.";
 
-/** A page appos.signInRedirect may take the tab to: https (http on a loopback host), with no credentials or fragment, off appOS's own origin. */
-function signInPage(raw: unknown): URL | undefined {
-  if (typeof raw !== "string" || raw.length > 8192) return undefined;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return undefined;
-  }
-  if (url.username || url.password || url.hash || url.origin === location.origin) return undefined;
-  const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  return url.protocol === "https:" || (url.protocol === "http:" && loopback) ? url : undefined;
+/** This host's own start of a sign-in for the app `did`'s file: /dbcr/<DID>/start?flow=… on this origin, and nothing else. */
+function hostSignIn(raw: unknown, did: string): URL | undefined {
+  const url = typeof raw === "string" && raw.length <= 8192 ? URL.parse(raw) : null;
+  if (!url || url.origin !== location.origin || url.pathname !== `/dbcr/${did}/start` || url.hash || [...url.searchParams.keys()].join() !== "flow") return undefined;
+  return url;
 }
 const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
 
@@ -1270,9 +1263,9 @@ export function launch(
         break;
       }
       case "appos:sign-in-redirect": {
-        // appos.signInRedirect(url): DBCR's Go (workers/relay; appos.relay.start). The whole tab goes to the relay's
-        // /start, from the person's tap in the app only, with the shell's part (src/lib/dbcr.ts): its client metadata,
-        // its /dbcr/callback, and a state naming this window, which opens again there.
+        // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/oauth-signin.ts): the whole tab goes to this host's
+        // /dbcr/<the app's DID>/start, from the person's tap in the app only, with the shell's part (src/lib/dbcr.ts): its
+        // /dbcr/callback, and a state naming this window, which opens again there.
         const msg = event.data as { id?: unknown; url?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
         if (!declares(app.apis, "sign-in")) {
@@ -1287,28 +1280,25 @@ export function launch(
           post({ type: "appos:sign-in-redirect:reply", id, error: "rate-limited", message: RATE_LIMITED });
           break;
         }
-        const url = signInPage(msg.url);
+        // Only this host's start of a sign-in for this app, which goes on to the provider without the shell seeing where.
+        const url = hostSignIn(msg.url, app.bundleId);
         if (!url) {
-          post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in page is https, off appOS's own origin." });
+          post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts at this host's /dbcr/<the app's DID>/start." });
           break;
         }
-        // appOS's own question, in the shell's own dialog (PermissionPrompts): the host the tab goes to, so an app can't
-        // send the person to a look-alike page unseen, and who the sign-in is with only when the shell checked it
-        // (signInWith). Continue's own click takes the tab there.
-        // And the file the sign-in is for, on its host, as the connection dialog names it.
+        // appOS's own question, in the shell's own dialog (PermissionPrompts), naming the app and the file the sign-in is
+        // for, on its host, as the connection dialog names it. Continue's own click takes the tab there.
         const forFile = async () => {
           if (!liveFile) return undefined;
           const name = (await getLiveFile(liveFile.id))?.title || liveFile.title || app.name;
           const host = liveFile.actor ? parseLiveWorkerId(liveFile.actor)?.host : DEVICE;
           return host ? { name, host: host === DEVICE ? "this device" : hostLabel(host) } : undefined;
         };
-        void Promise.all([signInWith(url, app.bundleId), forFile().catch(() => undefined)]).then(([provider, file]) => askToLeave({
+        void forFile().catch(() => undefined).then((file) => askToLeave({
           appName: app.name,
           icon: app.icon,
           appKey: app.key,
-          ...(provider ? { provider } : {}),
           ...(file ? { file } : {}),
-          host: url.host,
           go: () => {
             // Back to this very address: the app's window on the same file.
             addShellPart(url, location.href);

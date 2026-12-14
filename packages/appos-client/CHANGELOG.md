@@ -4,9 +4,15 @@
 
 - `appos.dbat.fetch()` shows the same sheets as `backend.fetch` for what the person can act on: Sign in when they're
   signed out of the host, and a file's pending or denied upgrade.
-- `appos.relay.start()`: the app's DID document must list the provider in a service entry `{ "type": "AppOSSignIn",
-  "serviceEndpoint": ["https://accounts.google.com"] }`. The relay refuses any provider it doesn't list, and every one
-  when the entry is missing.
+- Experimental: host-owned sign-in. `liveWorker.oauth(client)` answers where the file's sign-in to a provider stands
+  (`OAuthState`: `needs-client` with the host's `redirectUri` and `setClient`, `signed-out` with `signIn()` and the
+  last try's `error`, or `signed-in` with `signOut()`); `client` (`OAuthClient`) names the provider's endpoints, scopes
+  and the config names of its client id and secret, never the values. Google's code goes to the host's
+  `https://<host>/dbcr/<app DID>/callback` and on to the file's backend, which redeems it; the backend asks for a
+  token with `env.appos.oauth(client).token()`. The page never sees a code or a token, and no frame or third-party
+  cookie is involved, so it works in Safari.
+- Removed `appos.relay` and `appos.signInRedirect` (experimental): `liveWorker.oauth` replaces them. The manifest's
+  `"sign-in"` now covers `liveWorker.oauth`.
 
 ## 0.0.34
 

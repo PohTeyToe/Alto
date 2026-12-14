@@ -1,13 +1,14 @@
 // Mail's page: your mail, read-only. Folders and labels, a list, a search, and the message you open with its thread.
 // Everything comes from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which reads your Gmail through its publisher's
-// Google OAuth client or your own; this page never sees a token. Sign in with Google goes through appOS Relay
-// (apps/shared/google/SignIn.tsx): no address to copy. Nothing here sends, archives, labels
+// Google OAuth client or your own; this page never sees a token. Sign in with Google is the host's
+// (apps/shared/google/SignIn.tsx: liveWorker.oauth(gmail)). Nothing here sends, archives, labels
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, Input } from "appos-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { gmail } from "../../shared/google/clients";
 import { callDirect } from "../../shared/direct";
 import { ago } from "appos-ui/ago";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
@@ -291,7 +292,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
             </div>
           )}
           <p className="px-gutter py-3 text-meta text-muted-foreground">
-            {`${status.google?.account ?? "Gmail"}, read-only.`}
+            {`${status.accounts?.[0]?.account ?? "Gmail"}, read-only.`}
           </p>
         </section>
         {open ? <Reader worker={worker} id={open} onOpen={setOpen} onBack={() => setOpen(undefined)} /> : <div className="hidden flex-1 items-center justify-center text-muted-foreground md:flex">Pick a message.</div>}
@@ -317,7 +318,7 @@ function Accounts({ worker, status, onChange, onDone }: { worker: LiveWorker; st
       </header>
       <main className="mx-auto max-w-2xl px-gutter py-4">
         <p>Mail reads your mail, read-only. It never sends, archives, labels or marks anything read.</p>
-        <GoogleSetup worker={worker} google={status.google} words={WORDS} onChange={onChange} onDisconnected={keptClear} />
+        <GoogleSetup worker={worker} client={gmail} {...(status.accounts?.[0] && { account: status.accounts[0].account })} words={WORDS} onChange={onChange} onSignedOut={() => Promise.all([keptClear(), callDirect(worker, "forgetKept")])} />
       </main>
     </div>
   );

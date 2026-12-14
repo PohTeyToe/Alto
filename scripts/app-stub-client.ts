@@ -2,10 +2,10 @@
 // stood in for, since no shell is around the page. The backend is the stub server's /__appos, the file the page runs
 // is the stub's LiveWorker, and the shell's chrome takes no room. Another app's page (appos.embed), what the page
 // says is selected (appos.setSelection) and each backend call, by the way it went (`calls`: "shell" for backend.fetch,
-// "direct" for appos.dbat.fetch), are kept on window.apposStub, for a check to read. A relay sign-in stays on the page:
-// relay.start keeps where it would go (`relayStarted`), and relay.claim answers with what a check puts in `claim` within 30 s
-// (as a relay's claim page hands it over), else "none". Anything else that asks the shell fails as it does outside appOS.
-import { appos, backend, CloudError, LiveWorker, type LiveFile, type Selection } from "../packages/appos-client/src/index.ts";
+// "direct" for appos.dbat.fetch), are kept on window.apposStub, for a check to read. A sign-in (liveWorker.oauth) takes
+// the tab to the stub's own /dbcr/<DID>/start, as outside appOS. Anything else that asks the shell fails as it does
+// outside appOS.
+import { appos, backend, LiveWorker, type LiveFile, type Selection } from "../packages/appos-client/src/index.ts";
 
 export * from "../packages/appos-client/src/index.ts";
 export { default } from "../packages/appos-client/src/index.ts";
@@ -26,8 +26,6 @@ const stub = {
   embeds: [] as { app: string; path: string }[],
   selection: null as Selection | null,
   calls: [] as { via: "shell" | "direct"; method: string; path: string; body?: string }[],
-  relayStarted: null as { relay: string; authorize: string; claimState: string } | null,
-  claim: null as Awaited<ReturnType<typeof appos.relay.claim>> | null,
 };
 Object.assign(window, { apposStub: stub });
 
@@ -44,14 +42,6 @@ appos.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof ap
 // The stub's LiveWorker takes the page's requests as its owner (app-stub.mjs), so the page holds that role, as open() says.
 appos.liveWorkers.open = async (id) => Object.assign(new LiveWorker(id), { roles: ["owner" as const] });
 appos.markSpace = async () => 0;
-appos.relay.start = async (relay, { authorize, claimState }) => {
-  stub.relayStarted = { relay, authorize, claimState };
-};
-appos.relay.claim = async () => {
-  for (let i = 0; i < 300 && !stub.claim; i++) await new Promise((done) => setTimeout(done, 100));
-  if (!stub.claim) throw new CloudError("none", "No sign-in was waiting.");
-  return stub.claim;
-};
 if (localId && __APPOS_STUB_ACTOR__)
   appos.newLiveFile = async () => {
     location.search = "";

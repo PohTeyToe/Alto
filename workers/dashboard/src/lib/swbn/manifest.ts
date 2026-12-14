@@ -127,8 +127,8 @@ export interface ManifestInfo extends BootManifestInfo {
  * not a grant: a call to an API it doesn't list fails at once with code "not-declared" (notDeclared), and the shell
  * asks nothing. Each is one of two kinds, by whether there is anything for the person to judge:
  *   "declared"  a capability the app has once it lists it, with no prompt, as appos.network, appos.actors,
- *               appos.server and appos.storage are: "sign-in" (appos.signInRedirect: the tab to the app's sign-in page, after appOS's
- *               question naming its origin), "files" (the Open and New dialogs, the app's own list of its
+ *               appos.server and appos.storage are: "sign-in" (liveWorker.oauth's signIn: the tab to the file's host's sign-in start,
+ *               after appOS's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
  *               files, the Files app's every-file calls) and "install" (handing appOS an app to install, which asks
  *               the person itself).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (appos.LanguageModel, and the app's

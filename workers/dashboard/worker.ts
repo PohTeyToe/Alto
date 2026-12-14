@@ -14,6 +14,7 @@
 // itself. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle, and
 // an app's own with its DBAT token, from its origin (app-direct.ts).
+import { DBCR_FLOW_HEADER, FLOW_COOKIE, cookieOf } from "../cloud/oauth-signin";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
 import { csp } from "./csp";
@@ -555,7 +556,7 @@ async function appBackend(request: Request, env: Env, direct: string | undefined
 }
 
 /** /api/cloud/* to the cloud, as the signed-in person (or anonymously). */
-async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string, string> = {}): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
   // A build's files, as a sandbox asks for those it lacks: public, no session or cookies.
@@ -591,6 +592,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return withCookies(no, setCookies);
   }
   const headers = pickHeaders(request, ["content-type", "content-length"]);
+  for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
   // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.
   const forward = new Request(url, { method: request.method, headers, body: write ? request.body : undefined });
@@ -876,6 +878,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   // An answer app code wrote (a file's address, an app backend, a file, a hook, a CLI call), or the cloud's refusal of
   // one: never the shell's page. A browser that sends no Sec-Fetch-Site passes the routes' browser checks.
   let addressed = false;
+  let signInPage = false;
   const needsSignIn =
     pathname.startsWith("/api/auth/") ||
     // Bundles by hash are public (share links open apps for anyone).
@@ -925,6 +928,13 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = iss
       ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
       : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+  } else if (request.method === "GET" && /^\/dbcr\/[^/]+\/(start|callback)$/.test(pathname)) {
+    // Host-owned sign-in (workers/cloud/oauth-signin.ts): the way to a provider's page for an app's file, and the way
+    // back with its code, which the cloud routes to the file's backend. With the session, as /api/cloud, and the flow
+    // cookie; its answers keep the cloud's own headers (a redirect, the flow cookie, a page's CSP, no referrer).
+    const flow = cookieOf(request.headers.get("cookie"), FLOW_COOKIE);
+    res = await cloud(new Request(new URL(`/api/cloud${pathname}${requestUrl.search}`, requestUrl), request), env, ctx, flow ? { [DBCR_FLOW_HEADER]: flow } : {});
+    signInPage = true;
   } else if (pathname === "/atproto-client.json") {
     // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
     res = Response.json(atprotoClientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
@@ -959,8 +969,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const out = new Response(res.body, res);
   const h = out.headers;
   h.set("X-Content-Type-Options", "nosniff");
-  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("X-Frame-Options", "DENY");
+  if (signInPage) return out;
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (addressed) {
     // Served at appOS's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
