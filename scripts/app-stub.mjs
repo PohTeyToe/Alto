@@ -115,6 +115,8 @@ export async function startStub(app, { env = {} } = {}) {
     const { op, client, input } = JSON.parse(body.toString("utf8") || "{}");
     const def = oauth.oauthDefinition(client);
     if (typeof def === "string") return sendJson(res, 400, { error: "bad-client", message: def });
+    const refused = oauth.networkRefusal(def, manifest.appos.network);
+    if (refused) return sendJson(res, 400, { error: "bad-client", message: refused });
     const redirectUri = oauth.redirectUriFor(url, manifest.appos.did);
     const state = async () => {
       const r = await worker.__apposOAuth("state", def, {});
@@ -124,7 +126,7 @@ export async function startStub(app, { env = {} } = {}) {
     if (op === "set-client") {
       const c = oauth.clientInput(def, input);
       if (typeof c === "string") return sendJson(res, 400, { error: "bad-request", message: c });
-      oauthClients.set(def.clientId, c);
+      oauthClients.set(def.clientId, oauth.keptClient(def, c));
       return state();
     }
     if (op === "forget-client" || op === "sign-out") {
