@@ -9,6 +9,7 @@ import {
   onAppsChanged,
   publisherLabel,
   sourceLabel,
+  updateApp,
   type AppSummary,
   type InstalledApp,
   type VerifiedSummary,
@@ -40,8 +41,7 @@ import {
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { appForHostFile, appForOpen, checkForUpdate, updateNow } from "../lib/updates";
-import { browserDidFetch } from "../lib/swbn/did-fetch";
-import { buildFloorFromDidDocument, parseDid } from "../lib/swbn/identity";
+import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppWithFiles, updateLiveFile, type LiveFile } from "../lib/live-files";
@@ -721,6 +721,8 @@ function TooOld({ app, detail, onUpdated }: { app: InstalledApp; detail: string;
       if (!live) return;
       setState(r === "updated" ? "updating" : r ? "update" : "none");
       if (r === "updated") onUpdated();
+      // App info keeps what this found: an update to take, or an app that can no longer open.
+      else void updateApp(app.id, { problem: r ? `This version of ${app.name} is too old to open. Update it.` : `${app.name} can no longer open.` }).catch(() => {});
     });
     return () => {
       live = false;
@@ -762,15 +764,10 @@ async function updateReaching(app: InstalledApp): Promise<boolean | "updated"> {
   return floor === undefined || (found.build ?? 0) >= floor;
 }
 
-/** The floor `did`'s document sets (buildFloorFromDidDocument), read from its publisher as the sandbox reads it. */
+/** The floor `did`'s document sets, read from its publisher as the sandbox reads it (allowedKeys). */
 async function didFloor(did: string): Promise<number | undefined> {
-  try {
-    if (parseDid(did)?.method !== "web" && parseDid(did)?.method !== "plc") return undefined;
-    const res = await browserDidFetch(`/__appos/did?id=${encodeURIComponent(did)}`);
-    return res.ok ? buildFloorFromDidDocument(await res.json(), did) : undefined;
-  } catch {
-    return undefined;
-  }
+  const id = parseDid(did);
+  return id && id.method !== "key" ? (await allowedKeys(id)).floor : undefined;
 }
 
 /**

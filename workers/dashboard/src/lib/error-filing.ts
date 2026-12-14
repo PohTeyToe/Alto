@@ -86,6 +86,9 @@ const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="app
  */
 export const noLongerOpens = (code: unknown): boolean => code === "verify" || code === "identity" || code === "gone";
 
+/** What reportOpenRefusal files as app-retired: an app that can no longer open, and a build below its DID floor. */
+const retired = (code: unknown): boolean => noLongerOpens(code) || code === "below-floor";
+
 /**
  * An app this shell refused to open, filed under the app as code "open-refused/<reason>" (the boot page's or the
  * shell's code, "unknown" without one), so one broken release is one case with a count. The message names the shell's
@@ -96,9 +99,10 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "
   if (!navigator.onLine) return;
   // A string code only: a DOMException's is a number.
   const reason = (typeof code === "string" && code ? code : "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40);
-  // An app that can no longer open is how things are, not a fault: filed under its own code, app-retired, which nomOS
-  // counts as info on the cloud's log and a person's host alike, with no words from the check.
-  if (noLongerOpens(code)) {
+  // An app that can no longer open (or whose build its publisher put below the floor) is how things are, not a fault:
+  // filed under its own code, app-retired, which nomOS counts as info on the cloud's log and a person's host alike,
+  // with no words from the check.
+  if (retired(code)) {
     fileAppErrorReport(app, actor, { code: "app-retired", message: `${app.name} can no longer open: ${reason} (shell ${shellBuild()})` });
     return;
   }

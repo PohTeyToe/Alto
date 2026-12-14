@@ -924,7 +924,7 @@ export function launch(
     }
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
     // App info shows what's kept: for an app that can no longer open, the words the person gets, not the check's.
-    const shownProblem = noLongerOpens(code) ? `${app.name} can no longer open.` : code === "below-floor" ? `This version of ${app.name} is too old to open. Update it.` : problem;
+    const shownProblem = noLongerOpens(code) ? `${app.name} can no longer open.` : code === "below-floor" ? `This version of ${app.name} is too old to open.` : problem;
     if (persist) void updateApp(app.id, { problem: shownProblem, sandbox: undefined });
     onError(problem, code);
     reveal();
