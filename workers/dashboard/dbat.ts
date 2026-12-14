@@ -39,7 +39,8 @@ export interface DbatCloud {
   dbatClose(value: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
-  dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean }): Promise<MintResult>;
+  /** `current`: the sign-in this request carried in this host's own shell (null: none); undefined in another site's. */
+  dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult>;
 }
 
 export interface DbatSession {
@@ -61,6 +62,8 @@ export interface DbatDeps {
   members?: string;
   /** What fetches a shell's CIMD (a test's stub). */
   fetch?: typeof fetch;
+  /** This host's name as its pages show it to the person (the broker's button, the sign-in's question): "appOS" by default. */
+  hostName?: string;
   /** Where this host signs a person in, back to `back` (a path here) after: appOS's /api/auth/login by default. */
   loginUrl?: (back: string) => string;
 }
@@ -182,18 +185,22 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
   if (typeof who === "string") return json({ error: who }, STATUS[who]);
   const cookie = cookieOf(request, via === "refresh" ? REFRESH_COOKIE : BROKER_COOKIE);
   const parsed = via === "refresh" ? parseRefreshCookie(cookie) : parseBrokerCookie(cookie);
-  const once = async (c: string): Promise<MintResult | undefined> =>
-    deps.cloud.dbatMint({ via, cookie: c, requester: who.requester, issuer: host.origin, ownShell: who.ownShell }).catch(() => undefined);
-  let r: MintResult | undefined = cookie && parsed ? await once(cookie) : { ok: false, error: via === "refresh" ? "no_refresh" : "login_required" };
-  if (!r) return json({ error: "temporarily_unavailable" }, 503);
   const set: string[] = [];
-  // The broker cookie missing or ended while the person is signed in here: in this host's own shell (the only page whose
-  // broker requests carry the SameSite=Lax sign-in), a new one, once. It heals a cookie a race or an older record ended.
-  if (!r.ok && r.error === "login_required" && via === "broker" && site === "same-origin") {
-    const { session, setCookies } = await deps.session().catch(() => ({ session: null, setCookies: [] as string[] }));
-    const next = session ? await deps.cloud.dbatOpen(session.accessToken, session.sid, deps.members).catch(() => undefined) : undefined;
+  // In this host's own shell (the only page whose broker requests carry the SameSite=Lax sign-in), each token checks
+  // the sign-in itself: one revoked at accounts can't renew, so the broker ends now, not when the cookie runs out.
+  const signedIn = who.ownShell ? await deps.session().catch(() => ({ session: null, setCookies: [] as string[] })) : undefined;
+  if (signedIn) set.push(...signedIn.setCookies);
+  const current = signedIn ? (signedIn.session?.sid ?? null) : undefined;
+  const once = async (c: string): Promise<MintResult | undefined> =>
+    deps.cloud.dbatMint({ via, cookie: c, requester: who.requester, issuer: host.origin, ownShell: who.ownShell, ...(current !== undefined ? { current } : {}) }).catch(() => undefined);
+  let r: MintResult | undefined = cookie && parsed ? await once(cookie) : { ok: false, error: via === "refresh" ? "no_refresh" : "login_required" };
+  if (!r) return json({ error: "temporarily_unavailable" }, 503, set);
+  // The broker cookie missing or ended while the person is signed in here: in this host's own shell, a new one, once.
+  // It heals a cookie a race, an older record or a sign-in since replaced ended.
+  if (!r.ok && r.error === "login_required" && via === "broker" && signedIn?.session) {
+    const next = await deps.cloud.dbatOpen(signedIn.session.accessToken, signedIn.session.sid, deps.members).catch(() => undefined);
     if (next) {
-      set.push(...setCookies, brokerCookie(next));
+      set.push(brokerCookie(next));
       r = (await once(next)) ?? r;
     }
   }
@@ -338,10 +345,13 @@ button.addEventListener("click", async (e) => {
 if (parent !== window) parent.postMessage({ type: "dbat:ready" }, "*");
 `;
 
-function brokerPage(host: URL, setCookies: string[]): Response {
+/** The name a host's pages show: its own (DbatDeps.hostName), cut to a line, or "appOS". */
+const hostNameOf = (deps: DbatDeps) => (deps.hostName?.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) || "appOS");
+
+function brokerPage(host: URL, setCookies: string[], name: string): Response {
   return page(
-    "appOS",
-    `<div id="ui" class="row" hidden><button id="go" disabled>Continue with appOS</button><span class="muted">${esc(host.host)}</span><span class="muted" id="status" role="status"></span></div>`,
+    name,
+    `<div id="ui" class="row" hidden><button id="go" disabled>Continue with ${esc(name)}</button><span class="muted">${esc(host.host)}</span><span class="muted" id="status" role="status"></span></div>`,
     { frame: true, script: BROKER_SCRIPT, setCookies },
   );
 }
@@ -367,6 +377,7 @@ const refused = (message: string, status = 400) => page("Can't continue", `<h1>C
  * own and the person hasn't yet; then back to the shell. GET shows; POST is the Allow button.
  */
 async function signin(request: Request, deps: DbatDeps): Promise<Response> {
+  const hn = hostNameOf(deps);
   const host = new URL(request.url);
   const form = request.method === "POST" ? new URLSearchParams(await request.text().catch(() => "")) : undefined;
   const q = form ?? host.searchParams;
@@ -375,9 +386,9 @@ async function signin(request: Request, deps: DbatDeps): Promise<Response> {
   const own = id.origin === host.origin;
   if (own && id.href !== ownClientId(host)) return refused("This sign-in names an unknown page.");
   const doc = own ? undefined : await cimdOf(id, host, deps.fetch ?? fetch);
-  if (!own && !doc) return refused(`${id.origin} doesn't describe itself (its client metadata), so appOS won't send you there.`);
+  if (!own && !doc) return refused(`${id.origin} doesn't describe itself (its client metadata), so ${hn} won't send you there.`);
   const back = backTo(q.get("redirect_uri"), id, doc, host);
-  if (!back) return refused("That return address isn't one the page lists, so appOS won't send you there.");
+  if (!back) return refused(`That return address isn't one the page lists, so ${hn} won't send you there.`);
   const { session, setCookies, refusal } = await deps.session();
   if (refusal) return refusal;
   if (!session) {
@@ -398,8 +409,8 @@ async function signin(request: Request, deps: DbatDeps): Promise<Response> {
     // neither sends (SameSite=Strict) nor reads.
     const site = request.headers.get("sec-fetch-site");
     const token = cookieOf(request, CONSENT_COOKIE);
-    if ((site !== null && site !== "same-origin") || !token || token !== form.get("go")) return refused("Allow from appOS's own page.", 403);
-    if (!(await deps.cloud.dbatApprove(session.accessToken, id.origin, deps.members).catch(() => false))) return refused("appOS couldn't save that. Try again.", 503);
+    if ((site !== null && site !== "same-origin") || !token || token !== form.get("go")) return refused(`Allow from ${hn}'s own page.`, 403);
+    if (!(await deps.cloud.dbatApprove(session.accessToken, id.origin, deps.members).catch(() => false))) return refused(`${hn} couldn't save that. Try again.`, 503);
     cookies.push(`${CONSENT_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`);
     return go(back);
   }
@@ -411,8 +422,8 @@ async function signin(request: Request, deps: DbatDeps): Promise<Response> {
     .map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`)
     .join("");
   return page(
-    `Use appOS in ${name}`,
-    `<h1><span id="name">${esc(name)}</span> wants to open your apps with your appOS account</h1>
+    `Use ${hn} in ${name}`,
+    `<h1><span id="name">${esc(name)}</span> wants to open your apps with your ${esc(hn)} account</h1>
 <p>It runs at <code id="origin">${esc(id.origin)}</code>. Each app you open there gets a short token for itself only; ${esc(name)} never sees an app's token or your sign-in.</p>
 <form method="post" action="/dbat/signin">${fields}<div class="row"><button id="allow" type="submit">Allow</button><a class="button secondary" id="cancel" href="${esc(cancel.href)}">Cancel</a></div></form>`,
     // Allow's answer is a redirect to the shell: browsers check form-action against it too.
@@ -447,7 +458,7 @@ export async function dbatRoute(request: Request, deps: DbatDeps): Promise<Respo
       const { session, setCookies, refusal } = await deps.session();
       cookies = [...setCookies, ...(refusal ? [] : await syncBrokerCookie(request, session, deps.cloud, deps.members))];
     }
-    return brokerPage(url, cookies);
+    return brokerPage(url, cookies, hostNameOf(deps));
   }
   if (p === "/dbat/token") return mint(request, deps, "refresh");
   if (p === "/dbat/refresh") return mint(request, deps, "broker");

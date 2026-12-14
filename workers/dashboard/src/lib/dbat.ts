@@ -243,18 +243,6 @@ async function localNetworkState(): Promise<PermissionState | undefined> {
   }
 }
 
-/** Hosts whose broker page this page's CSP refused (a broker at a path it doesn't allow, csp.ts). */
-const cspBlocked = new Set<string>();
-if (typeof document !== "undefined")
-  document.addEventListener("securitypolicyviolation", (e) => {
-    if (e.effectiveDirective !== "frame-src") return;
-    try {
-      cspBlocked.add(new URL(e.blockedURI).origin);
-    } catch {
-      // Not a URL: nothing to keep.
-    }
-  });
-
 /** Whether the unreachable-host sheet was shown for `host` in this session (Continue or Cancel): it isn't again. */
 const askedKey = (host: string) => `appos:connect-asked:${host}`;
 function askedThisSession(host: string): boolean {
@@ -272,9 +260,13 @@ function noteAsked(host: string): void {
   }
 }
 
+/** Whether this browser keeps this page from the person's local network (its permission not granted), so a host there can't be reached until they allow it. */
+const localNetworkKeptOut = (network: PermissionState | undefined) => network === "prompt" || network === "denied";
+
 /**
  * "Connect <host>" for a host whose broker never spoke here, only when this browser is what keeps it out: Chrome's
- * local network check (a home server on a tailnet, its permission not granted) or the shell's CSP. A host that is
+ * local network check (a home server on a tailnet, its permission not granted). The shell's CSP lets every host's
+ * /dbat/frame in (csp.ts), and frameRemote frames a broker nowhere else, so the CSP never keeps one out. A host that is
  * offline or slow gets no sheet ("offline": the app shows its plain offline state), and the sheet shows once per host
  * per session, Cancel included. Continue's click asks the host from this page (which brings up the browser's
  * question), then frames its broker again; "reached" once the broker speaks, so the app asks again (and a host that
@@ -282,8 +274,7 @@ function noteAsked(host: string): void {
  */
 async function reachHost(host: string): Promise<"reached" | "declined" | "offline"> {
   const network = await localNetworkState();
-  const keptOut = cspBlocked.has(host) || network === "prompt" || network === "denied";
-  if (!keptOut) return "offline";
+  if (!localNetworkKeptOut(network)) return "offline";
   if (askedThisSession(host)) return "declined";
   noteAsked(host);
   const blocked = network === "denied";
@@ -300,7 +291,6 @@ async function reachHost(host: string): Promise<"reached" | "declined" | "offlin
           () => false,
         );
         if (!answered) return false;
-        cspBlocked.delete(host);
         remote.get(host)?.destroy();
         remote.delete(host);
         retryAfter.delete(host);
@@ -327,6 +317,5 @@ export async function hostOffline(actor: string | undefined): Promise<boolean> {
   if (onShellHost(actor)) return false;
   const host = fileHost(actor, location.origin);
   if (!host || remoteWord.has(host) || missedLately(host)) return false;
-  const network = await localNetworkState();
-  return !(cspBlocked.has(host) || network === "prompt" || network === "denied");
+  return !localNetworkKeptOut(await localNetworkState());
 }

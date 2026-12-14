@@ -562,7 +562,8 @@ export interface DbatCloud {
   dbatClose(value: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
-  dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean }): Promise<MintResult>;
+  /** `current`: the sign-in the request carried in the host's own shell (null: none); undefined in another site's. */
+  dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult>;
 }
 export interface DbatSession {
   accessToken: string;
@@ -574,6 +575,8 @@ export interface DbatDeps {
   sandboxes: string[];
   members?: string;
   fetch?: typeof fetch;
+  /** This host's name as its pages show it (the broker's button, the sign-in's question): "appOS" by default. */
+  hostName?: string;
   loginUrl?: (back: string) => string;
 }
 export declare const isDbatPath: (p: string) => boolean;

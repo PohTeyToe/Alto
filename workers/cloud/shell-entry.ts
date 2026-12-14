@@ -36,7 +36,7 @@ import { addressPath } from "../dashboard/src/lib/address";
 import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, mintAppToken, type SigningKey } from "./token";
-import { closeBroker, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
+import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import { fail, json } from "./answers";
 import type { AppStore } from "./app-store";
 import { Drive, type DriveOp, type Env, HASH, LIMITS, type Profile, STORE_CATALOG, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
@@ -441,10 +441,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return sub ? this.#dbatStore(sub).approved(origin) : false;
   }
 
-  /** A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/dbat.ts mintFor). */
-  async dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean }): Promise<MintResult> {
+  /**
+   * A token for a requester the dashboard checked, from a refresh or broker cookie (workers/cloud/dbat.ts mintFor), each
+   * checking the sign-in it came from (cloudDbatStore): `current` is the sign-in the request carried in this host's own
+   * shell (null: none), undefined in another site's.
+   */
+  async dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult> {
     if (!shellOrigins(this.env).includes(input.issuer)) return { ok: false, error: "invalid_request" };
-    const r = await mintFor(this.#dbatStore, (await this.#dbatKey()).signing, input);
+    const { current, ...mint } = input;
+    const r = await mintFor((sub) => cloudDbatStore(this.#dbatStore(sub), current), (await this.#dbatKey()).signing, mint);
     if (r.ok) log("dbat-token", { via: input.via, kind: "client_id" in input.requester ? "shell" : "app" });
     else log("dbat-refused", { via: input.via, error: r.error });
     return r;
