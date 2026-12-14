@@ -20,6 +20,14 @@ import "./buffer";
 import "./styles.css";
 import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   copyText,
   Button,
   cn,
@@ -77,6 +85,7 @@ import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
 import { cleanPath, DEFAULT_BRANCH, isSubmodule, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
 import { highlight } from "appos-ui/highlight";
+import { keep, kept } from "appos-ui/kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown, scrollToSection } from "./markdown";
@@ -158,8 +167,11 @@ let draftTimer: ReturnType<typeof setTimeout> | undefined;
 let page: { place: string; node: ReactNode } = { place: "", node: null };
 let bar: { n: number; items: { path: string; status: Status }[] } | undefined;
 let started = false;
+/** An upload waits on this question: it would replace files with changes not committed yet. */
+let asking: { paths: string[]; answer: (a: Answer) => void } | undefined;
+type Answer = "replace" | "both" | "cancel";
 
-const snapshot = () => ({ status, naming, view, page, bar, started, name: meta?.name ?? "", branches: branchNames.length, moved: !!meta?.movedTo });
+const snapshot = () => ({ status, naming, view, page, bar, started, asking, name: meta?.name ?? "", branches: branchNames.length, moved: !!meta?.movedTo });
 let shown = snapshot();
 const redraws = new Set<() => void>();
 function redraw() {
@@ -340,6 +352,7 @@ async function undo(p: string) {
 
 function discard() {
   edits++;
+  keepEdit(undefined);
   changes = new Map();
   message = "";
   editing = false;
@@ -419,9 +432,60 @@ function download(name: string, bytes: Uint8Array, type = "application/octet-str
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-async function stageFiles(files: Map<string, Uint8Array>, into: string, label: string) {
-  if (!files.size) return say("There were no files to add.");
-  for (const [p, data] of files) changes.set(into ? `${into}/${p}` : p, data);
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);
+
+/** Asks whether an upload replaces `paths`, files with changes not committed yet, goes beside them, or doesn't happen. */
+function ask(paths: string[]): Promise<Answer> {
+  return new Promise((resolve) => {
+    asking = {
+      paths,
+      answer: (a) => {
+        asking = undefined;
+        redraw();
+        resolve(a);
+      },
+    };
+    redraw();
+  });
+}
+
+/** `p` renamed "name (copy).ext", or "(copy 2)" and on, to a path nothing has: no committed file, change or upload. */
+async function copyPath(p: string, taken: Map<string, Uint8Array>): Promise<string> {
+  const dir = parentDir(p);
+  const name = baseName(p);
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  const there = await committed(dir);
+  for (let n = 1; ; n++) {
+    const next = `${dir ? `${dir}/` : ""}${stem} (copy${n > 1 ? ` ${n}` : ""})${ext}`;
+    if (!taken.has(next) && changes.get(next) == null && !there.has(baseName(next))) return next;
+  }
+}
+
+/** Stages uploaded files; a file with changes not committed yet is replaced only once the person says so. False: cancelled. */
+async function stageFiles(files: Map<string, Uint8Array>, into: string, label: string): Promise<boolean> {
+  if (!files.size) {
+    say("There were no files to add.");
+    return false;
+  }
+  const at = new Map([...files].map(([p, data]) => [into ? `${into}/${p}` : p, data]));
+  const clash = [...at].filter(([p, data]) => {
+    const had = changes.get(p);
+    return had != null && !sameBytes(had, data);
+  });
+  if (clash.length) {
+    const answer = await ask(clash.map(([p]) => p));
+    if (answer === "cancel") {
+      say("Nothing was uploaded.");
+      return false;
+    }
+    if (answer === "both")
+      for (const [p, data] of clash) {
+        at.delete(p);
+        at.set(await copyPath(p, at), data);
+      }
+  }
+  for (const [p, data] of at) changes.set(p, data);
   if (!message) message = label;
   draftSoon();
   say(`${files.size} ${files.size === 1 ? "file" : "files"} ready to commit.`);
@@ -432,6 +496,7 @@ async function stageFiles(files: Map<string, Uint8Array>, into: string, label: s
     creating = undefined;
     editing = false;
   });
+  return true;
 }
 
 /** A repository named "New repository" takes the name of what was imported into it. */
@@ -445,8 +510,7 @@ const imports = {
     const [file] = await pick({ accept: ".zip,application/zip" });
     if (!file) return;
     try {
-      await stageFiles(filesFromZip(new Uint8Array(await file.arrayBuffer())), into, `Import ${file.name}`);
-      await nameAfter(file.name);
+      if (await stageFiles(filesFromZip(new Uint8Array(await file.arrayBuffer())), into, `Import ${file.name}`)) await nameAfter(file.name);
     } catch (e) {
       fail(e);
     }
@@ -457,8 +521,7 @@ const imports = {
     const top = (files[0]!.webkitRelativePath || files[0]!.name).split("/")[0]!;
     try {
       // Into an empty repository the folder is the project; into a folder of one, it keeps its name.
-      await stageFiles(await filesFromPick(files, { keepTop: !!head }), into, `Import ${top}`);
-      if (!head) await nameAfter(top);
+      if ((await stageFiles(await filesFromPick(files, { keepTop: !!head }), into, `Import ${top}`)) && !head) await nameAfter(top);
     } catch (e) {
       fail(e);
     }
@@ -1230,12 +1293,29 @@ function CodeBlock({ text, html }: { text: string; html?: string }) {
 }
 
 /** A text box for a file: ⌘S keeps it, Tab types a tab. */
-function Editor({ text, label, placeholder, onDone, autoFocus = true, ref }: { text: string; label: string; placeholder?: string; onDone: (text: string) => Promise<void>; autoFocus?: boolean; ref?: React.Ref<HTMLTextAreaElement> }) {
+function Editor({
+  text,
+  label,
+  placeholder,
+  onDone,
+  onInput,
+  autoFocus = true,
+  ref,
+}: {
+  text: string;
+  label: string;
+  placeholder?: string;
+  onDone: (text: string) => Promise<void>;
+  onInput?: (text: string) => void;
+  autoFocus?: boolean;
+  ref?: React.Ref<HTMLTextAreaElement>;
+}) {
   return (
     <Textarea
       ref={ref}
       autoFocus={autoFocus}
       defaultValue={text}
+      onInput={onInput && ((e) => onInput(e.currentTarget.value))}
       spellCheck={false}
       aria-label={label}
       placeholder={placeholder}
@@ -1277,6 +1357,15 @@ async function fileView(p: string): Promise<ReactNode> {
   );
 }
 
+/** The file being edited and its text, kept (appos-ui/kept) until Done or Cancel: one per repository. */
+type KeptEdit = { branch: string; path: string; was: string; text: string };
+const editKey = () => `codestorage:edit:${id}`;
+const keepEdit = (edit: KeptEdit | undefined) => keep(editKey(), edit);
+function keptEdit(p?: string): KeptEdit | undefined {
+  const k = kept<KeptEdit>(editKey());
+  return k && k.branch === branch && (p === undefined || k.path === p) ? k : undefined;
+}
+
 const Editing = ({ children }: { children: ReactNode }) => <span className="flex items-center gap-2 text-muted-foreground [&_svg]:size-4">{children}</span>;
 
 async function fileBox(p: string, data: Uint8Array | null, st: Status | undefined): Promise<ReactNode> {
@@ -1298,11 +1387,15 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
       </Box>
     );
   const text = asText(data);
+  // An edit left open when appOS put the tab to sleep (or the page went): its editor again, with what was typed.
+  const left = keptEdit(p);
+  if (text !== undefined && left && canWrite) editing = true;
   if (text !== undefined && editing) {
     let area: HTMLTextAreaElement | null = null;
     const done = async (value: string) => {
       // Untouched (a text box reads CRLF as LF): nothing to stage. A later edit or Cancel came first: it stands.
       if (value !== text.replace(/\r\n?/g, "\n") && !(await stageText(p, value, data))) return;
+      keepEdit(undefined);
       editing = false;
       await render();
     };
@@ -1318,7 +1411,8 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
               </span>
             </Editing>
             <Grow />
-            <Button variant="ghost" size="sm" onClick={() => (edits++, (editing = false), void render())}>
+            {left && left.was !== text.replace(/\r\n?/g, "\n") && <span className={NOTE}>The file changed since you began this edit.</span>}
+            <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(undefined), (editing = false), void render())}>
               Cancel
             </Button>
             <Button size="sm" title="Keep this edit with your changes (⌘S)" onClick={() => void done(area?.value ?? text)}>
@@ -1327,7 +1421,13 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           </>
         }
       >
-        <Editor ref={(e) => void (area = e)} text={text} label={`Edit ${p}`} onDone={done} />
+        <Editor
+          ref={(e) => void (area = e)}
+          text={left?.text ?? text}
+          label={`Edit ${p}`}
+          onDone={done}
+          onInput={(value) => keepEdit({ branch, path: p, was: text.replace(/\r\n?/g, "\n"), text: value })}
+        />
       </Box>
     );
   }
@@ -2481,6 +2581,44 @@ const Notice = () => (
   </div>
 );
 
+/** Before an upload replaces files with changes not committed yet: replace them, keep both, or upload nothing. */
+function UploadAsk({ paths, answer }: { paths: string[]; answer: (a: Answer) => void }) {
+  const one = paths.length === 1;
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && answer("cancel")}>
+      <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{one ? `Replace your changes to ${baseName(paths[0]!)}?` : `Replace your changes to ${paths.length} files?`}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="grid gap-2">
+              <p>{one ? "This file has changes you haven't committed. The upload would replace them." : "These files have changes you haven't committed. The upload would replace them."}</p>
+              {!one && (
+                <ul className="max-h-40 overflow-y-auto font-mono text-meta">
+                  {paths.map((p) => (
+                    <li key={p} className="truncate">
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p>{`Keep both puts the upload beside ${one ? "it" : "each"}, named "(copy)".`}</p>
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="outline" onClick={() => answer("both")}>
+            Keep both
+          </AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={() => answer("replace")}>
+            Replace
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 const subscribe = (r: () => void) => (redraws.add(r), () => void redraws.delete(r));
 
 function CodeStorage() {
@@ -2496,6 +2634,7 @@ function CodeStorage() {
         </div>
       </main>
       {v.bar && <CommitBar key={v.bar.n} items={v.bar.items} />}
+      {v.asking && <UploadAsk paths={v.asking.paths} answer={v.asking.answer} />}
     </div>
   );
 }
@@ -2593,6 +2732,11 @@ async function start() {
   }
   void nameFile();
   started = true;
+  const left = keptEdit();
+  if (left) {
+    path = left.path;
+    isFile = true;
+  }
   await render();
   if (local && file && !meta.movedTo && !meta.moveAsked) await moveToServer(true);
 }
