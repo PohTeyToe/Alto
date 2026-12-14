@@ -3,7 +3,8 @@
 //
 // An app takes part when its signed manifest names an update manifest
 // (appos.update). Other apps (made here, dev apps, did:key apps without
-// one) update only by being installed or pushed again.
+// one) update only by being installed or pushed again, or, opened on a
+// host's file, to the newer build that host names (appForHostFile).
 //
 // Channels: the manifest may name more feeds (appos.channels, like beta).
 // App info picks one per device, or a custom feed URL; the URL rules and
@@ -47,6 +48,9 @@ import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { readCapped } from "./swbn/did-fetch";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
+import { LiveWorkerHostClient } from "./live-workers/host-client";
+import { loadHosts } from "./live-workers/saved-hosts";
+import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import {
   UpdateError,
   channelFeed,
@@ -492,6 +496,66 @@ export function installCloudBuild(id: string, hash: string): Promise<CheckResult
       checkUpdate({ did: read.did, hash: read.hash, release: got }, app);
       await saveHosted(read, app.source ?? { kind: "url", value: url }, { updating: app });
       return { status: "updated", version: got.version, build: got.build };
+    } catch (error) {
+      return recordFailure(id, error);
+    }
+  });
+}
+
+/** How long an open waits for a host to name its build before it launches the one here. */
+const HOST_BUILD_MS = 5000;
+
+/**
+ * An app with no update feed, opened on a host's file: the build that host names for its files now (GET /files
+ * `app.bundle`, the newest it keeps), installed first when it is newer than this one, as any update (signed as this
+ * app by a key its DID lists now, a higher build, read by range). A publisher's own copy on its own host (`appos host
+ * push`) updates only this way: without it, a device keeps the build it first opened, and so does the host's file,
+ * which moves only to the build a device opens it with. Only before a launch with no copy running; any failure
+ * launches the build here.
+ */
+export async function appForHostFile(app: InstalledApp, actor: string): Promise<InstalledApp> {
+  const ref = parseLiveWorkerId(actor);
+  if (!ref || ref.host === CLOUD || takesUpdates(app) || runningApps().includes(app.id) || !navigator.onLine) return app;
+  const saved = (await loadHosts()).hosts.find((h) => h.id === ref.host);
+  if (!saved) return app;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((done) => (timer = setTimeout(done, HOST_BUILD_MS)));
+  const named = await Promise.race([new LiveWorkerHostClient(saved).files().then((files) => files.find((f) => f.id === actor)?.app, () => undefined), late]);
+  clearTimeout(timer);
+  const bundle = named?.did === app.bundleId ? named.bundle : undefined;
+  // The build it runs already (a host names a bundle by its hash): nothing to read.
+  const have = app.bundleHash ?? (app.bundle?.byteLength ? await bundleHash(app.bundle).catch(() => undefined) : undefined);
+  if (!bundle || (have && bundle.endsWith(`/${have}`))) return app;
+  const result = await installHostBuild(app.id, bundle);
+  return result.status === "updated" ? ((await getApp(app.id)) ?? app) : app;
+}
+
+/**
+ * Installs the build of this app at a host's `url` when it is newer than the one here (appForHostFile): read by range
+ * where it is served (hosted.ts), else downloaded whole.
+ */
+function installHostBuild(id: string, url: string): Promise<CheckResult> {
+  return after(id, async () => {
+    const app = await getApp(id);
+    if (!app) return { status: "skipped" };
+    try {
+      if (servedFrom(url)) {
+        const read = await readHosted(url, app.bundleId, { trust: sandboxTrust(app) });
+        const got = releaseOf(read.manifest);
+        if (read.did === app.bundleId && compareReleases(got, releaseOf(app)) <= 0) return { status: "none" };
+        checkUpdate({ did: read.did, hash: read.hash, release: got }, app);
+        await saveHosted(read, app.source ?? { kind: "url", value: url }, { updating: app });
+        return { status: "updated", version: got.version, build: got.build };
+      }
+      const res = await fetch(url, { credentials: "omit" });
+      if (!res.ok) throw new UpdateError(`The host answered ${res.status} for its build.`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (isSigned(bytes) && compareReleases(releaseOf(readManifest(parseSignedBundle(bytes).bundle)), releaseOf(app)) <= 0) return { status: "none" };
+      await checkBundle(bytes, app);
+      const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const staged = await stage(app, bundle, true);
+      await swapIn(app, bundle, staged);
+      return { status: "updated", version: staged.version, build: staged.build };
     } catch (error) {
       return recordFailure(id, error);
     }
