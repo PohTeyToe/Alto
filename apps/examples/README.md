@@ -163,3 +163,9 @@ The gallery is a Cloudflare Worker with static assets (`wrangler.jsonc`): `pnpm 
 `wrangler deploy`. The Worker answers each example's `/api/` routes (`gallery/worker.ts`); everything else is
 `dist/`, which also serves the Docs pages' Markdown as it is at `/docs/<path>`, listed in `/docs/index.json` (Bakeoff's
 runner copies them into its agents' kit). Optionally `wrangler secret put ANTHROPIC_API_KEY` for real AI answers.
+
+The gallery as an appOS app (the App Store's "appOS examples", Mint store `assistant-ui`, app `examples`) is a deploy
+of its own, and goes out with every deploy that changes what the page runs, such as an `@assistant-ui/appos-host`
+bump: `pnpm build:app`, then with appOS's Mint CLI (`apps/mint/cli/mint.ts`) `mint deploy dist-app/gallery.wbn --app
+examples` and `mint promote examples <deploy id>`. Installed copies keep running the build before until then: after
+appOS moved app origins to 52-character labels, a gallery app built before appos-host 0.0.49 couldn't open its examples.
