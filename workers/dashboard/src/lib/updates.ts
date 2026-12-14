@@ -532,13 +532,13 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
   if (!bundle || (have && bundle.endsWith(`/${have}`))) return app;
   // Past HOST_INSTALL_MS the build here launches, and an install that has not begun to swap queues its build for
   // the next open instead (Update ready), so a host that stalls its bundle never holds the file closed.
-  let late = false;
+  let pastDeadline = false;
   let swapping = false;
-  const install = installHostBuild(app.id, bundle, () => (swapping = !late));
+  const install = installHostBuild(app.id, bundle, () => (swapping = !pastDeadline));
   const ended = new Promise<undefined>((done) => (timer = setTimeout(done, HOST_INSTALL_MS)));
   const result = await Promise.race([install, ended]);
   clearTimeout(timer);
-  late = !result;
+  pastDeadline = !result;
   // Begun to swap: the stored build is changing, so this open waits for it (stage and swapIn are bounded).
   const done = result ?? (swapping ? await install : undefined);
   return done?.status === "updated" ? ((await getApp(app.id)) ?? app) : app;
