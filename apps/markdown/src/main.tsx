@@ -153,6 +153,16 @@ function attach(file: LiveText) {
   });
 }
 
+/**
+ * Takes the live file just made from this document. Its text is this device's when it was shared, so text here that
+ * differs is newer (saved in another window, or typed while the link was made) and goes to the live file.
+ */
+async function adopt(file: LiveText) {
+  attach(file);
+  const shared = await file.loaded();
+  if (started && !saveTimer && text !== shared) file.save(text);
+}
+
 function typed(value: string) {
   text = value;
   clearTimeout(saveTimer);
@@ -204,10 +214,7 @@ async function copyLink() {
     else {
       url = (await appos.shareFile(text)).url;
       const file = await appos.liveText();
-      if (file) {
-        attach(file);
-        await file.loaded();
-      }
+      if (file) await adopt(file);
       // This document open in another window joins the live file too, or what it saves stays on this device only.
       channel.postMessage({ type: "shared", id });
     }
@@ -265,9 +272,8 @@ async function join() {
   const file = await appos.liveText().catch(() => undefined);
   if (!file) return;
   if (live) return file.close();
-  attach(file);
-  // Typing not yet saved goes to the live file with its save; else the live file's text shows.
-  applyRemote(await file.loaded());
+  // Typing not yet saved goes to the live file with its save.
+  await adopt(file);
 }
 
 async function start() {
