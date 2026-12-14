@@ -564,6 +564,8 @@ export interface DbatCloud {
   dbatClose(value: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
+  /** The sign-in `sid` whose access token this is proved live now (a top-level visit). */
+  dbatSeen?(accessToken: string, sid: string, members?: string): Promise<void>;
   /** `current`: the sign-in the request carried in the host's own shell (null: none); undefined in another site's. */
   dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult>;
 }
@@ -573,7 +575,8 @@ export interface DbatSession {
 }
 export interface DbatDeps {
   cloud: DbatCloud;
-  session(): Promise<{ session: DbatSession | null; setCookies: string[]; refusal?: Response | null }>;
+  /** `unsure`: no session, but not for certain (it couldn't be renewed now): a token then fails retryably, and nothing ends. */
+  session(): Promise<{ session: DbatSession | null; setCookies: string[]; refusal?: Response | null; unsure?: boolean }>;
   sandboxes: string[];
   members?: string;
   fetch?: typeof fetch;

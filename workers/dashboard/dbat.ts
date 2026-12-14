@@ -39,6 +39,8 @@ export interface DbatCloud {
   dbatClose(value: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
+  /** The sign-in `sid` whose access token this is proved live now (a top-level visit): the cloud's DBAT_SEEN_MS. */
+  dbatSeen?(accessToken: string, sid: string, members?: string): Promise<void>;
   /** `current`: the sign-in this request carried in this host's own shell (null: none); undefined in another site's. */
   dbatMint(input: { via: "refresh" | "broker"; cookie: string; requester: Requester; issuer: string; ownShell: boolean; current?: string | null }): Promise<MintResult>;
 }
@@ -53,9 +55,10 @@ export interface DbatDeps {
   cloud: DbatCloud;
   /**
    * The sign-in on this request (asked only for top-level and same-origin requests: a frame in another site's page gets
-   * no SameSite=Lax cookie), the cookies its renewal sets, and members-only's refusal of it.
+   * no SameSite=Lax cookie), the cookies its renewal sets, and members-only's refusal of it. `unsure`: no session, but
+   * not for certain (the request has a sign-in that couldn't be renewed: accounts unreachable, say), so nothing ends.
    */
-  session(): Promise<{ session: DbatSession | null; setCookies: string[]; refusal?: Response | null }>;
+  session(): Promise<{ session: DbatSession | null; setCookies: string[]; refusal?: Response | null; unsure?: boolean }>;
   /** The web shims apps run on, `{key}` for the label. */
   sandboxes: string[];
   /** Members-only's extra members, for the cloud's own check of a sign-in (workers/cloud/auth.ts MEMBERS_ONLY). */
@@ -100,7 +103,11 @@ export async function syncBrokerCookie(request: Request, session: DbatSession | 
     if (held) await cloud.dbatClose(value!).catch(() => {});
     return [brokerCookie("", 0)];
   }
-  if (held && held.tag === (await sidTag(session.sid)) && Date.now() - held.iat * 1000 < BROKER_RENEW_MS) return [];
+  if (held && held.tag === (await sidTag(session.sid)) && Date.now() - held.iat * 1000 < BROKER_RENEW_MS) {
+    // The sign-in proved live by this visit: brokers in other sites' shells go on (workers/cloud/dbat-sessions.ts).
+    await cloud.dbatSeen?.(session.accessToken, session.sid, members).catch(() => {});
+    return [];
+  }
   const next = await cloud.dbatOpen(session.accessToken, session.sid, members).catch(() => undefined);
   return next ? [brokerCookie(next)] : [];
 }
@@ -188,7 +195,10 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
   const set: string[] = [];
   // In this host's own shell (the only page whose broker requests carry the SameSite=Lax sign-in), each token checks
   // the sign-in itself: one revoked at accounts can't renew, so the broker ends now, not when the cookie runs out.
-  const signedIn = who.ownShell ? await deps.session().catch(() => ({ session: null, setCookies: [] as string[] })) : undefined;
+  // Only a definite answer ends a sign-in: one that couldn't be resolved (accounts unreachable) fails this token alone,
+  // retryably.
+  const signedIn = who.ownShell ? await deps.session().catch(() => undefined) : undefined;
+  if (who.ownShell && (!signedIn || signedIn.unsure)) return json({ error: "temporarily_unavailable" }, 503, signedIn?.setCookies ?? []);
   if (signedIn) set.push(...signedIn.setCookies);
   const current = signedIn ? (signedIn.session?.sid ?? null) : undefined;
   const once = async (c: string): Promise<MintResult | undefined> =>

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { DBAT_TABLES, DbatRecord, mintFor, openBroker, type DbatSql, type Requester } from "./dbat-record.ts";
+import { DBAT_TABLES, DbatRecord, mintFor, openBroker, parseBrokerCookie, type DbatSql, type Requester } from "./dbat-record.ts";
 import { cloudDbatStore, DBAT_SEEN_MS, type SeenStore } from "./dbat-sessions.ts";
 import { generatePlatformKey, importSigningKey } from "./token.ts";
 
@@ -43,6 +43,12 @@ function personStore(): SeenStore & { seenMap: Map<string, number> } {
   };
 }
 
+/** The record's key for a broker cookie: its secret's hash, as the record keeps it. */
+async function brokerHash(cookie: string): Promise<string> {
+  const secret = parseBrokerCookie(cookie)!.secret;
+  return Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))).toString("base64url");
+}
+
 async function setup() {
   const person = personStore();
   const key = await generatePlatformKey();
@@ -75,11 +81,16 @@ test("own shell: a sign-in revoked at accounts (none on the request, or another)
   }
 });
 
-test("another site's shell: live while the sign-in was proved within DBAT_SEEN_MS, ended after", async () => {
-  const { broker, mint } = await setup();
+test("another site's shell: a sign-in not proved for a day is refused, not ended, and a visit lets it go on", async () => {
+  const { person, broker, mint } = await setup();
   const t0 = Date.now();
   assert.ok((await mint(broker, undefined, () => t0 + DBAT_SEEN_MS - 60_000)).ok);
-  assert.deepEqual(await mint(broker, undefined, () => t0 + DBAT_SEEN_MS + 60_000), { ok: false, error: "login_required" });
+  const later = () => t0 + DBAT_SEEN_MS + 60_000;
+  assert.deepEqual(await mint(broker, undefined, later), { ok: false, error: "login_required" });
+  // Not ended: the sign-in's record is still there, and a top-level visit (dbatSeen) proves it again.
+  assert.equal(await person.sidOf("broker", await brokerHash(broker)), "ses_1");
+  person.seenMap.set("ses_1", later());
+  assert.ok((await mint(broker, undefined, later)).ok);
 });
 
 test("a broker from before the seen record counts as live, as before", async () => {

@@ -436,6 +436,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return true;
   }
 
+  /** A top-level visit proved the sign-in `sid` live (workers/cloud/dbat-sessions.ts DBAT_SEEN_MS). */
+  async dbatSeen(accessToken: string, sid: string, members?: string): Promise<void> {
+    const sub = await this.#dbatPerson(accessToken, members).catch(() => undefined);
+    if (sub) await this.#dbatStore(sub).seen(sid);
+  }
+
   async dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean> {
     const sub = await this.#dbatPerson(accessToken, members).catch(() => undefined);
     return sub ? this.#dbatStore(sub).approved(origin) : false;
