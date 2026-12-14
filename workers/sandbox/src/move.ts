@@ -20,7 +20,9 @@
 // where it is unset, so what the app already wrote on the new origin wins. Not Cache Storage (the sandbox's copies of the
 // app's files, and caches), cookies, sessionStorage, the service worker or the companion origin's storage (the
 // extension host's, which it rebuilds). The old origin keeps its data, marked moved, so it is handed over once; erasing
-// the new copy (appos:erase, a takeover) erases the old one too.
+// the new copy (appos:erase, a takeover) erases the old one too. Until a boot settles the move (moveIn marks it), the
+// service worker turns down the parent's quick opens (sw.ts quickOpen), so every open goes through the boot page and
+// tries again.
 //
 // Remove after Mar 15, 2027, with MOVE_PATH: a copy not opened by then starts fresh.
 import { labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
