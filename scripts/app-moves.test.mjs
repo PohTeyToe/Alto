@@ -241,3 +241,27 @@ test("CodeStorage: a repository kept on this device moves into its file, in plac
     await close();
   }
 });
+
+test("Riff: a recording saved in the first build's parts opens whole, as items", async () => {
+  const { url, storage, close } = await startStub("riff");
+  const state = { subjectsText: '{"subjects":[],"timeline":[]}', transcript: [{ id: "s1", speaker: 0, text: "Saved in parts «سلام» 🎙️", start: 0, end: 1000 }, { id: "s2", speaker: 0, text: "Second line", start: 1000, end: 2000 }], partial: null, runs: [], processed: 2, updaterModel: "claude-haiku-5-5", failing: null };
+  const text = JSON.stringify(state);
+  storage.sql.exec(`CREATE TABLE parts (version TEXT NOT NULL, i INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (version, i))`);
+  storage.sql.exec(`INSERT INTO parts VALUES ('v1', 0, ?), ('v1', 1, ?)`, text.slice(0, 40), text.slice(40));
+  storage.kv.put("current", { version: "v1", parts: 2 });
+  storage.kv.put("rev", 3);
+  try {
+    await inBrowser(async (page) => {
+      await page.goto(`${url}/`);
+      const head = (await rpc(page, "read")).result;
+      assert.equal(head.lines, 2);
+      const { parts } = (await rpc(page, "page", head.rev, null)).result;
+      const line = (key) => JSON.parse(parts.filter(([k]) => k === key).map(([, , t]) => t).join(""));
+      assert.equal(line("line:0").text, "Saved in parts «سلام» 🎙️");
+      assert.equal(line("line:1").text, "Second line");
+      assert.equal(storage.kv.get("current"), undefined);
+    });
+  } finally {
+    await close();
+  }
+});
