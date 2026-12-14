@@ -2,7 +2,7 @@
 // (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
-import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, takesSalt, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { SALT_RE, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
 import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
@@ -83,9 +83,9 @@ export function copyId(app: string | URL | { remote: string | URL }): string {
   return id;
 }
 
-/** The origin of the copy of `id` (copyId) in a frame of `parent`: a signed app's salted with `salt`; any other app takes no salt. */
+/** The origin of the copy of `id` (copyId) in a frame of `parent`: salted with `salt` where it takes one (takesSalt). */
 async function originOf(id: string, parent: string, sandbox: string | undefined, salt: string | undefined): Promise<{ origin: string; key?: string }> {
-  const key = salt && id.startsWith("did:") ? await copyKey(salt, id) : undefined;
+  const key = salt && takesSalt(id) ? await copyKey(salt, id) : undefined;
   const label = key ? await labelInChain(id, await chainOf(parent, key)) : await labelIn(id, parent);
   return { origin: sandboxOrigin(templateOf(sandbox), label), key };
 }
@@ -94,7 +94,7 @@ async function originOf(id: string, parent: string, sandbox: string | undefined,
  * The origin `app` runs on in a frame of the page at `parent` (its origin; default this page's), as embedApp puts it
  * there: one origin per app and page, the whole label (52 base32 characters). `app` as embedApp's `src` names it: a
  * signed app by its DID, an unsigned bundle by its URL, an app from a URL as `{ remote }`. `sandbox` and `salt` as
- * embedApp's; only a signed app takes the salt. For a page that talks to its app's frame by origin, or another shell
+ * embedApp's; only a signed app takes the salt (takesSalt). For a page that talks to its app's frame by origin, or another shell
  * that frames apps itself, so neither copies how the label is made.
  */
 export async function copyOrigin(app: string | URL | { remote: string | URL }, options: { parent?: string; sandbox?: string; salt?: string } = {}): Promise<string> {

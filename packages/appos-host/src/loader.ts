@@ -817,7 +817,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       if (stale()) return;
       if (!matchesDid(candidate.id)) throw new EmbedError("wrong-app", `This bundle is ${candidate.id}, not ${wantDid}.`);
       if (pinned?.hash && "build" in candidate && candidate.build !== pinned.hash) throw new EmbedError("wrong-build", `This bundle is another build than ${pinned.hash.slice(0, 12)}….`);
-      // Only a signed app takes the salt (copies.ts originOf).
+      // Only a signed app takes the salt (identity.ts takesSalt, which copyOf applies).
       const salt = checkedSalt;
       const { origin, boot } = await copyOf(candidate.id, options.sandbox, salt);
       if (stale()) return;

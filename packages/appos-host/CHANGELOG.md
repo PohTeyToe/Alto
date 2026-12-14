@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-- `copyOrigin(id, { parent?, sandbox?, salt? })`: the origin an app runs on in a frame of the page at `parent` (this
+- `copyOrigin(app, { parent?, sandbox?, salt? })`: the origin an app runs on in a frame of the page at `parent` (this
   page's by default), as `embedApp` puts it there, so a page or another shell that needs it stops computing the label
-  itself.
+  itself. `app` as `embedApp`'s `src` names it: a signed app's DID, an unsigned bundle's URL, or `{ remote }` for an app
+  from a URL. Only a signed app takes `salt`.
+- `embedApp` with a `salt` now runs an unsigned bundle (.wbn) unsalted, on its URL's origin for this page, as the
+  sandbox expects; it threw before.
 
 ## 0.0.48
 
