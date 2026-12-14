@@ -128,7 +128,8 @@ export class Host extends DurableObject<Env> {
       name,
       r.agent,
       r.title ?? null,
-      r.committedAt,
+      // In UTC, so its text sorts as its time does: git writes the committer's own offset.
+      Number.isFinite(Date.parse(r.committedAt)) ? new Date(Date.parse(r.committedAt)).toISOString() : r.committedAt,
       r.retractedAt ?? r.uploadedAt ?? "",
       r.uploader.id,
       r.retractedAt ? 1 : 0,

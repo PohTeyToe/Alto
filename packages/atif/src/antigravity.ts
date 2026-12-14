@@ -24,7 +24,7 @@
 // src/harbor/agents/installed/antigravity_cli.py at 88861296) reads agy 1.1.x transcripts, whose records differ; only
 // its mapping of run_command to a shell action carries over.
 import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, documentMeta, finish, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary } from "./atif.ts";
+import { NAMESPACE, documentMeta, finish, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, stretchTimes } from "./atif.ts";
 
 const CONVERTER = "antigravity-cli@1";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,11 +58,7 @@ function summarize(s: FileSummary, line: string): void {
     return;
   }
   s.lines++;
-  const at = str(o.created_at);
-  if (at) {
-    if (!s.first || at < s.first) s.first = at;
-    if (!s.last || at > s.last) s.last = at;
-  }
+  stretchTimes(s, str(o.created_at));
   const input = num(o.input_tokens);
   const output = num(o.output_tokens);
   if (input === undefined && output === undefined) return;
