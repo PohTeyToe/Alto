@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## Unreleased
+
+- `copyOrigin(id, { parent?, sandbox?, salt? })`: the origin an app runs on in a frame of the page at `parent` (this
+  page's by default), as `embedApp` puts it there, so a page or another shell that needs it stops computing the label
+  itself.
+
 ## 0.0.48
 
 - Every copy's label is now the whole SHA-256, 52 base32 characters instead of its first 26 (130 bits): a verifier

@@ -61,6 +61,22 @@ export function checkSalt(salt: string | undefined): string | undefined {
   return salt;
 }
 
+async function originOf(id: string, parent: string, sandbox: string | undefined, key: string | undefined): Promise<string> {
+  const label = key ? await labelInChain(id, await chainOf(parent, key)) : await labelIn(id, parent);
+  return sandboxOrigin(templateOf(sandbox), label);
+}
+
+/**
+ * The origin the app `id` (its DID, or an unsigned bundle's URL) runs on in a frame of the page at `parent` (its origin;
+ * default this page's), as embedApp puts it there: one origin per app and page, the whole label (52 base32 characters).
+ * `sandbox` and `salt` as embedApp's. For a page that talks to its app's frame by origin, or another shell that frames
+ * apps itself, so neither copies how the label is made.
+ */
+export async function copyOrigin(id: string, options: { parent?: string; sandbox?: string; salt?: string } = {}): Promise<string> {
+  const salt = checkSalt(options.salt);
+  return originOf(id, options.parent ?? location.origin, options.sandbox, salt ? await copyKey(salt, id) : undefined);
+}
+
 /**
  * Where `id` runs for this page: its origin and its boot page's address. With a salt, the fragment carries the app's key
  * from it (copyKey), never the salt: the app can read its boot pages' addresses. A salted origin is one the app can
@@ -68,8 +84,7 @@ export function checkSalt(salt: string | undefined): string | undefined {
  */
 export async function copyOf(id: string, sandbox: string | undefined, salt: string | undefined): Promise<{ origin: string; boot: string }> {
   const key = salt ? await copyKey(salt, id) : undefined;
-  const label = key ? await labelInChain(id, await chainOf(location.origin, key)) : await labelIn(id, location.origin);
-  const origin = sandboxOrigin(templateOf(sandbox), label);
+  const origin = await originOf(id, location.origin, sandbox, key);
   return { origin, boot: `${origin}${BOOT_PATH}${key ? writeFragment({ k: key }) : ""}` };
 }
 
