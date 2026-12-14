@@ -302,10 +302,12 @@ const MAX_CHARS = 100_000;
 /**
  * Moves the dumps this browser kept (a file on this device before it moved to the person's host, or the dump made
  * signed out with no file) into the file: its text after the file's own (or as it, when the file has none), and its
- * outputs. Each leaves this browser once it is in the file; one that won't fit stays.
+ * outputs. Each leaves this browser once it is in the file; one that won't fit stays. Run again after a move cut
+ * short, it adds only what the file lacks.
  */
 async function moveKept(keys: string[], state: State, commands: Source["commands"]) {
   let text = state.text;
+  const has = new Set(state.outputs.map((o) => JSON.stringify([o.kind, o.title, o.items])));
   for (const key of keys) {
     const dump = kept(key);
     if (!dump) continue;
@@ -313,8 +315,14 @@ async function moveKept(keys: string[], state: State, commands: Source["commands
     if (joined.length > MAX_CHARS) continue;
     if (joined !== text) await commands.write(joined);
     text = joined;
-    // Oldest first, so the newest ends up on top as it was.
-    for (const o of [...dump.outputs].reverse()) await commands.add(o.kind, o.title, o.items);
+    // Oldest first, so the newest ends up on top as it was. One the file has already (a move cut short, run again)
+    // isn't added twice.
+    for (const o of [...dump.outputs].reverse()) {
+      const same = JSON.stringify([o.kind, o.title, o.items]);
+      if (has.has(same)) continue;
+      await commands.add(o.kind, o.title, o.items);
+      has.add(same);
+    }
     localStorage.removeItem(key);
   }
 }
