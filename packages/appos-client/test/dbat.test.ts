@@ -4,7 +4,7 @@
 //   esbuild --bundle --platform=node --format=esm packages/appos-client/test/dbat.test.ts --outfile=/tmp/dbat.test.mjs && node --test /tmp/dbat.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { directFetch, directHost, fileHost, onShellHost } from "../src/dbat.ts";
+import { DbatError, directFetch, directHost, fileHost, onShellHost, withConnect } from "../src/dbat.ts";
 
 const SHELL = "https://appos.example";
 
@@ -62,4 +62,38 @@ test("onShellHost: a cloud file or none is the shell's host's (its signed-out sh
   assert.equal(onShellHost(undefined), true);
   assert.equal(onShellHost("cloud-Board-abc"), true);
   assert.equal(onShellHost("home.example.com-Mail-k1"), false);
+});
+
+test("a host that wants the person first: the shell connects it, and the token ask goes once more", async () => {
+  const calls: string[] = [];
+  const refuse = (code: string) => async () => {
+    calls.push(`ask:${code}`);
+    throw new DbatError(code);
+  };
+  const connect = (ok: boolean) => async () => (calls.push("connect"), ok);
+  const again = async () => (calls.push("again"), "token");
+
+  for (const code of ["login_required", "consent_required"]) {
+    calls.length = 0;
+    assert.equal(await withConnect(refuse(code), connect(true), again), "token");
+    assert.deepEqual(calls, [`ask:${code}`, "connect", "again"]);
+  }
+  // The person said no, or nothing to connect: the refusal stands, no second ask.
+  calls.length = 0;
+  await assert.rejects(withConnect(refuse("consent_required"), connect(false), again), (e: unknown) => e instanceof DbatError && e.code === "consent_required");
+  assert.deepEqual(calls, ["ask:consent_required", "connect"]);
+  // Another refusal isn't the person's to fix: no question.
+  for (const code of ["wrong_origin", "timeout", "no_broker"]) {
+    calls.length = 0;
+    await assert.rejects(withConnect(refuse(code), connect(true), again), (e: unknown) => e instanceof DbatError && e.code === code);
+    assert.deepEqual(calls, [`ask:${code}`]);
+  }
+  // A second refusal after connecting surfaces; it doesn't loop.
+  calls.length = 0;
+  await assert.rejects(withConnect(refuse("login_required"), connect(true), refuse("login_required")), (e: unknown) => e instanceof DbatError && e.code === "login_required");
+  assert.deepEqual(calls, ["ask:login_required", "connect", "ask:login_required"]);
+  // A good first ask asks nothing else.
+  calls.length = 0;
+  assert.equal(await withConnect(async () => "first", connect(true), again), "first");
+  assert.deepEqual(calls, []);
 });

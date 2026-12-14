@@ -27,7 +27,7 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { parentOrigin } from "./parent-origin.ts";
-import { askBroker, DbatError, directFetch, directHost, onShellHost, type BrokerInfo, type DbatToken } from "./dbat.ts";
+import { askBroker, DbatError, directFetch, directHost, onShellHost, withConnect, type BrokerInfo } from "./dbat.ts";
 import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
 
 export type { OAuthClient, OAuthState } from "./oauth.ts";
@@ -346,17 +346,17 @@ async function dbatToken(fresh = false): Promise<{ token: string; expires_in: nu
   if (!info) throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
   const proof = await originProof();
   try {
-    let t: DbatToken;
-    try {
-      t = await askBroker(info, proof);
-    } catch (e) {
-      // A file on another host that wants the person first: the shell asks them to connect it, then the ask goes again.
-      if (!(e instanceof DbatError) || (e.code !== "login_required" && e.code !== "consent_required") || !(await connectedHost())) throw e;
-      brokerAsked = undefined;
-      const again = await brokerOf(await getHello());
-      if (!again) throw e;
-      t = await askBroker(again, proof);
-    }
+    // A file on another host that wants the person first: the shell asks them to connect it, then the ask goes again.
+    const t = await withConnect(
+      () => askBroker(info, proof),
+      connectedHost,
+      async () => {
+        brokerAsked = undefined;
+        const again = await brokerOf(await getHello());
+        if (!again) throw new DbatError("no_broker");
+        return askBroker(again, proof);
+      },
+    );
     dbatKept = { token: t.token, until: Date.now() + Math.max(0, t.expires_in - 60) * 1000 };
     return t;
   } catch (e) {

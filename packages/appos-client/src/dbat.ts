@@ -96,6 +96,20 @@ export function askBroker(info: BrokerInfo, proof: { did: string; chain: string 
   });
 }
 
+/**
+ * A token ask that a host wanting the person first (login_required, consent_required) doesn't end: `connect` asks the
+ * shell to connect that host ("Connect <host>"), and once it says it did, `again` asks once more. Any other refusal, a
+ * connect that didn't happen, or a second refusal is the caller's.
+ */
+export async function withConnect<T>(first: () => Promise<T>, connect: () => Promise<boolean>, again: () => Promise<T>): Promise<T> {
+  try {
+    return await first();
+  } catch (e) {
+    if (!(e instanceof DbatError) || (e.code !== "login_required" && e.code !== "consent_required") || !(await connect())) throw e;
+    return again();
+  }
+}
+
 // ---- The app's own calls to its backend on the host, with its token (appos.dbat.fetch())
 
 /** Where the host serves app backends to an app's own calls (workers/dashboard/app-direct.ts). */
