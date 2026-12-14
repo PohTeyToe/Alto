@@ -156,6 +156,7 @@ await appos.openLiveFile(otherId);          // another of its files, in its tab
 
 - The app's first file is `primary`. It owns what the origin stored before files existed, so apps keep their data.
 - A cloud file is a LiveWorker someone shared: open it with `appos.liveWorkers.open(file.actor)`. See [LiveWorkers](08-live-workers.md).
+- **Browser storage is a cache.** localStorage and IndexedDB in an app's frame can go at any time: Safari clears them every time it quits, and every browser keeps them apart for each site the app is embedded in. Keep anything that must last in a file on a host: a LiveWorker (`appos.newLiveFile()`, `appos.liveWorkers.open(file.actor)`, [LiveWorkers](08-live-workers.md)) or a file shared by link (`appos.shareFile`, below). Rebuild the cache from there.
 - Deleting an app's last local file erases its origin's storage. Deleting one of several tells the app at its next launch (`onLiveFileRemoved`), since only it knows where that file's data is.
 - An app that lists its own files uses `appos.files.list()` and opens one with `appos.files.open(address)` ([List and Recent](#list-and-recent)). `appos.openLiveFile(id)` opens one by the id `liveFile()` gave it, as App info does. An id that isn't one of the app's files gets `no-file`.
 

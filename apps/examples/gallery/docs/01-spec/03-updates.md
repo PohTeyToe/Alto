@@ -137,7 +137,7 @@ appos.onUpgrade((from, to) => migrate(from, to));
 - `appos.ready()` asks appOS which build this frame runs and answers `{ version, build?, previousVersion? }`. Outside appOS it rejects with CloudError `no-shell`.
 - `appos.version` and `appos.build` are the same, undefined until `ready()` resolved.
 - `appos.previousVersion` is what this origin ran before, only on the first launch after an update: the version, or `version (build)` for an app with builds, so a new build with the same version counts. Undefined on every other launch.
-- The SDK keeps the last one in the app origin's `localStorage` (`appos:version`). Where that is blocked or was cleared, the launch sees no previous version, and `onUpgrade` doesn't run.
+- The SDK keeps the last one in the app origin's `localStorage` (`appos:version`). Where that is blocked or was cleared (Safari clears an app's localStorage every time it quits), the launch sees no previous version, and `onUpgrade` doesn't run.
 - `appos.onUpgrade(fn)` runs once with `from` and `to`, on that first launch: migrate local data there ([Cloud backends](04-cloud.md#versions)).
 
 ## Settings

@@ -70,8 +70,9 @@ You can build and install apps in my appOS at $APPOS_URL.
 
 An appOS app is a static web app: an index.html at the root plus any
 CSS, JS (ES modules), images and JSON. No server code. It runs on its own
-sandbox origin, so it may use fetch, localStorage and IndexedDB. Use relative
-or root paths (/main.js). For npm packages use an import map to
+sandbox origin, so it may use fetch, localStorage and IndexedDB, but only as
+a cache: Safari clears them when it quits. Keep data that must last in a
+LiveWorker (appos.newLiveFile()). Use relative or root paths (/main.js). For npm packages use an import map to
 https://esm.sh, or build with Vite and push the dist/ folder.
 
 To look like appOS's own apps, build the page with appos-ui
