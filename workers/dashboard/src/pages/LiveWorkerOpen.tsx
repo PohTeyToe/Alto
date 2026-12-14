@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { listApps } from "../lib/apps";
-import { loadAccount, ownCloudTree, signIn } from "../lib/cloud";
+import { CloudError, cloudTree, loadAccount, signIn } from "../lib/cloud";
 import { installRef, liveFileForLiveWorker } from "../lib/files";
 import { listLiveFiles } from "../lib/live-files";
 import { LiveWorkerHostClient } from "../lib/live-workers/host-client";
@@ -19,6 +19,7 @@ type State =
   | { kind: "opening" }
   | { kind: "add-host"; host: string }
   | { kind: "sign-in" }
+  | { kind: "unreachable"; host: string }
   | { kind: "error"; message: string; host?: string };
 
 /** What to type to add a host by its name in ids: https, except on this machine (a host in development). */
@@ -28,6 +29,8 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
   const navigate = useNavigate();
   const { search, hash } = useLocation();
   const [state, setState] = useState<State>({ kind: "opening" });
+  // Try again after the host or the cloud couldn't be reached.
+  const [attempt, setAttempt] = useState(0);
   const ref = parseLiveWorkerId(id)!;
   const here = `/apps/${id}${page ?? ""}${search}${hash}`;
 
@@ -38,10 +41,18 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
       // Opened here before: its live file.
       const had = (await listLiveFiles()).find((g) => g.actor === id && !g.actors);
       if (had) return go(had.id);
+      // Only the host's answer says a file isn't there: a lookup that failed (a network error, an outage) is tried again.
       let files: HostFile[];
       if (ref.host === CLOUD) {
-        if ((await loadAccount()).status !== "signed-in") return { kind: "sign-in" };
-        files = (await ownCloudTree()).files;
+        const account = await loadAccount(attempt > 0);
+        if (account.status === "unavailable") return account.unreachable ? { kind: "unreachable", host: CLOUD } : { kind: "error", message: "The appOS cloud is not available here." };
+        if (account.status !== "signed-in") return { kind: "sign-in" };
+        try {
+          files = (await cloudTree(account.user.id)).files;
+        } catch (e) {
+          if (e instanceof CloudError && e.code === "signed-out") return { kind: "sign-in" };
+          return { kind: "unreachable", host: CLOUD };
+        }
       } else {
         const saved = (await loadHosts()).hosts.find((h) => h.id === ref.host);
         if (!saved) return { kind: "add-host", host: ref.host };
@@ -50,7 +61,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
         } catch (e) {
           const status = (e as { status?: number }).status;
           if (status === 401 || status === 403) return { kind: "error", host: ref.host, message: `${ref.host} no longer takes this device's sign-in.` };
-          throw e;
+          return { kind: "unreachable", host: ref.host };
         }
       }
       const file = files.find((f) => f.id === id);
@@ -67,7 +78,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
     };
     // The link is read once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, attempt]);
 
   const add = (host: string) =>
     addHost(hostAddress(host), here).catch((e: unknown) => setState({ kind: "error", host, message: e instanceof Error ? e.message : String(e) }));
@@ -90,6 +101,17 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
         <p>It's on appOS cloud.</p>
         <button type="button" onClick={() => signIn(here)}>
           Sign in
+        </button>
+      </div>
+    );
+  }
+  if (state.kind === "unreachable") {
+    return (
+      <div className="share-open" role="alert">
+        <h2>Couldn't reach {state.host === CLOUD ? "appOS cloud" : state.host}</h2>
+        <p>The file may well be there. Try again in a moment.</p>
+        <button type="button" onClick={() => (setState({ kind: "opening" }), setAttempt((n) => n + 1))}>
+          Try again
         </button>
       </div>
     );
