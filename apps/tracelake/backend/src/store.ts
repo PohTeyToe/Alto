@@ -141,7 +141,7 @@ export class Store {
   }
 
   sessions(): Session[] {
-    return this.#sql(`SELECT * FROM sessions ORDER BY last DESC`).map(toSession);
+    return this.#sql(`SELECT * FROM sessions ORDER BY julianday(last) DESC`).map(toSession);
   }
 
   /** What the file holds from one machine: each file's size and the hash of its last raw bytes. */
