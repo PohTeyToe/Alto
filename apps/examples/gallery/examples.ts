@@ -6,6 +6,8 @@
 //              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.
 import type { ComponentType } from "react";
+import { version as appVersion } from "../../../packages/appos-client/package.json";
+import { version as hostVersion } from "../../../packages/appos-host/package.json";
 import { exampleFolders } from "../scripts/examples.ts";
 import { ESSENTIALS, type Essential } from "./essentials.ts";
 
@@ -76,6 +78,13 @@ const dotfiles = import.meta.glob<string>("../examples/*/*/{app,host}/.gitignore
 
 const PREFIX = "../examples/";
 
+/**
+ * A package.json as a copy of the example has it: in this repo it takes appOS's packages from the workspace
+ * ("workspace:*"), so the gallery runs main's; a copy takes them from npm, at main's versions.
+ */
+const published = (text: string) =>
+  text.replace(/"(@assistant-ui\/appos(-host)?)": "workspace:\*"/g, (_, name: string, host?: string) => `"${name}": "^${host ? hostVersion : appVersion}"`);
+
 /** The order of the phone's file picker: the code that embeds or is the app first, then the rest. */
 function rank(path: string): number {
   if (/^host\/src\/host\.tsx?$/.test(path) || /^app\/(main\.tsx?|src\/app\/page\.tsx)$/.test(path)) return 0;
@@ -100,7 +109,7 @@ function build(): Example[] {
         .filter(([k]) => k.startsWith(`${PREFIX}${folder}/${dir}/`))
         .map(([k, load]) => {
           const path = k.slice(`${PREFIX}${folder}/`.length);
-          return { path, load, essentials: ESSENTIALS[folder]?.[path] };
+          return { path, load: path.endsWith("package.json") ? () => load().then(published) : load, essentials: ESSENTIALS[folder]?.[path] };
         })
         .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
       return { dir, label, files, main: files.find((f) => f.essentials) ?? files[0] };

@@ -7,6 +7,6 @@
     "build": "appos-pack site --out dist/app.wbn"
   },
   "devDependencies": {
-    "@assistant-ui/appos": "^0.0.8"
+    "@assistant-ui/appos": "workspace:*"
   }
 }

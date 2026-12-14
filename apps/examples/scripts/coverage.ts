@@ -1,9 +1,8 @@
 // Which public exports of appOS's two packages the examples use: @assistant-ui/appos (what an app imports, and the
 // build tools that make it a bundle) and @assistant-ui/appos-host (what a site that embeds apps imports).
 //
-// The exports are read from the installed packages, as users get them: each entry of a package.json `exports` (".",
-// "./server", …), its declaration file (the `types` condition), and the names that file exports, `export *` followed.
-// Entries are named by their module specifier: "@assistant-ui/appos-host/react".
+// The exports are the packages' own in this repo (packages/appos-client, packages/appos-host), as main has them: each
+// entry of its public-exports.json (".", "./server", …), named by its module specifier: "@assistant-ui/appos-host/react".
 // An example uses a name when a file under examples/ imports it (`import { AppOSApp }`, `import type { … }`, a default
 // import) or names the entry itself as a string, as a Next.js config does for the adapter
 // (`import.meta.resolve("@assistant-ui/appos/next")` uses its default export).
@@ -14,8 +13,8 @@
 //
 //   node scripts/coverage.ts            report, and check against coverage.json (CI)
 //   node scripts/coverage.ts --update   write coverage.json from the examples now
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { parseSync } from "vite";
 
 export const PACKAGES = ["@assistant-ui/appos", "@assistant-ui/appos-host"];
@@ -37,61 +36,21 @@ const nameOf = (n: unknown) => {
   return node.name ?? node.value ?? "";
 };
 
-/** The names a declaration file exports, `export *` followed through relative files. */
-export function declaredNames(file: string, read: (file: string) => string | undefined, seen = new Set<string>()): Set<string> {
-  const names = new Set<string>();
-  if (seen.has(file)) return names;
-  seen.add(file);
-  const text = read(file);
-  if (text === undefined) throw new Error(`${file} isn't there`);
-  for (const node of parse(file, text)) {
-    if (node.type === "ExportDefaultDeclaration") names.add("default");
-    else if (node.type === "ExportAllDeclaration") {
-      if (node.exported) names.add(nameOf(node.exported));
-      else {
-        const from = (node.source as { value: string }).value;
-        if (!from.startsWith(".")) throw new Error(`${file}: export * from "${from}" can't be listed`);
-        const target = join(dirname(file), from).replace(/\.(ts|tsx|js)$/, "") + ".d.ts";
-        for (const n of declaredNames(target, read, seen)) if (n !== "default") names.add(n);
-      }
-    } else if (node.type === "ExportNamedDeclaration") {
-      for (const s of (node.specifiers as { exported: unknown }[]) ?? []) names.add(nameOf(s.exported));
-      const d = node.declaration as { type: string; id?: unknown; declarations?: { id: unknown }[] } | null;
-      if (d?.type === "VariableDeclaration") for (const v of d.declarations ?? []) names.add(nameOf(v.id));
-      else if (d?.id) names.add(nameOf(d.id));
-    }
-  }
-  return names;
-}
-
-/** An exports target's declaration file: its `types` condition, nested conditions included. */
-function typesOf(target: unknown): string | undefined {
-  if (typeof target === "string") return /\.d\.[cm]?ts$/.test(target) ? target : undefined;
-  if (!target || typeof target !== "object") return undefined;
-  const t = target as Record<string, unknown>;
-  if (typeof t.types === "string") return t.types;
-  for (const v of Object.values(t)) {
-    const found = typesOf(v);
-    if (found) return found;
-  }
-  return undefined;
-}
-
-/** Each entry of the installed package, by its specifier, and the names it exports. */
+/**
+ * Each entry of a package in this repo, by its specifier, and the names it exports: its public-exports.json, the names
+ * npm gets, which appOS's pre-push check (scripts/check-exports.mjs) holds equal to what the entries export, approved
+ * names and those pending a decision.
+ */
 export function packageExports(packageDir: string): { name: string; version: string; exports: Names } {
-  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as {
-    name: string;
-    version: string;
-    exports: Record<string, unknown>;
+  const { name, version } = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as { name: string; version: string };
+  const { approved, pending = {} } = JSON.parse(readFileSync(join(packageDir, "public-exports.json"), "utf8")) as {
+    approved: Names;
+    pending?: Record<string, Record<string, string>>;
   };
-  const read = (f: string) => (existsSync(f) ? readFileSync(f, "utf8") : undefined);
   const exports: Names = {};
-  for (const [entry, target] of Object.entries(manifest.exports)) {
-    const types = typesOf(target);
-    if (!types) throw new Error(`${manifest.name}: exports["${entry}"] names no types, so its names can't be listed`);
-    exports[`${manifest.name}${entry.slice(1)}`] = [...declaredNames(join(packageDir, types), read)].sort();
-  }
-  return { name: manifest.name, version: manifest.version, exports };
+  for (const entry of new Set([...Object.keys(approved), ...Object.keys(pending)]))
+    exports[`${name}${entry.slice(1)}`] = [...new Set([...(approved[entry] ?? []), ...Object.keys(pending[entry] ?? {})])].sort();
+  return { name, version, exports };
 }
 
 /** The entry a module specifier names, when it is one of PACKAGES' ("@assistant-ui/appos-host/server"). */
@@ -193,7 +152,7 @@ export function differences(report: Report, baseline: Names): string[] {
 
 function main() {
   const root = resolve(import.meta.dirname, "..");
-  const installed = PACKAGES.map((p) => packageExports(join(root, "node_modules", p)));
+  const installed = PACKAGES.map((p) => packageExports(realpathSync(join(root, "node_modules", p))));
   const packages = installed.map((p) => `${p.name}@${p.version}`);
   const exports: Names = Object.assign({}, ...installed.map((p) => p.exports));
   const files = sourceFiles(join(root, "examples")).map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") }));

@@ -7,6 +7,8 @@ appOS has two packages: [`@assistant-ui/appos`](https://www.npmjs.com/package/@a
 imports (its SDK, and `appos()`, the Next.js adapter and `pack()`, which build it into a bundle), and
 [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host), what a site that embeds apps
 imports (`<AppOSApp>`, `embedApp`, `./server`). Apps depend on the first, hosts and this gallery on the second.
+The gallery lives in appOS's repo (`apps/examples`), and every example, the gallery and its tests take both packages
+from the workspace (`"workspace:*"`), so they always run main's, and go live with it.
 
 ## Why
 
@@ -21,7 +23,8 @@ example uses yet.
 ## Run it
 
 ```sh
-pnpm install
+pnpm install      # at the repo's root: the gallery and every example are packages of appOS's workspace
+cd apps/examples
 pnpm dev          # packs every example's app, then serves the gallery on http://127.0.0.1:10195
 ```
 
@@ -60,7 +63,8 @@ examples/
     01-hello/        an example: an app alone
       README.md        title (the first "# " line) and what the example shows, rendered above it
       app/             the appOS app, a package of its own
-        package.json   its dependencies, at published versions, and its scripts: dev, build, typecheck
+        package.json   its dependencies (appOS's packages from the workspace, "workspace:*"; its Source tab
+                       shows them at main's published versions), and its scripts: dev, build, typecheck
         vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
                        alone, and gives the page a manifest named for its <title> (a Next.js app instead
                        has a next.config.ts that sets appOS's adapter, which packs dist/app.wbn on next build)
@@ -93,7 +97,7 @@ tests/               every example in a real embed (Playwright)
 Why folders rather than a field: the folders are the codebases, so what an example holds is what it is, and there is
 nothing to keep in step.
 
-The repo is a pnpm workspace: the gallery at the root, and each example's app and host packages of their own. The
+In appOS's pnpm workspace, the gallery (this folder) and each example's app and host are packages of their own. The
 examples are grouped by feature area, `examples/<nn>-<area>/<nn>-<slug>/`, and the sidebar is that tree: one folder
 per area, each example a file in it. The numbers order areas and examples; the rest of an example's folder name is its
 slug, unique across areas, in its URL (`#/hello`) and its bundle's (`/apps/hello.wbn`). `pnpm apps` runs each app's
@@ -115,8 +119,8 @@ model; `pnpm test` checks the copies match.
 
 ## Run one on its own
 
-Copy an example's folder anywhere, then install each of its packages (`pnpm install` in `app/`, and in `host/` if it
-has one). A host and an app:
+Copy an example's folder anywhere, set its `"workspace:*"` versions to npm's (as its Source tab in the gallery shows
+them), then install each of its packages (`pnpm install` in `app/`, and in `host/` if it has one). A host and an app:
 
 ```sh
 cd host
@@ -142,30 +146,35 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
    that hard, keep the example honest and write the problem down for vetting.
 5. Name its essential lines in `gallery/essentials.ts`: only the lines that teach the idea.
 6. Add a test to `tests/examples.spec.ts` that does what the README says.
-7. `pnpm install`, `pnpm apps <slug>`, look at it in `pnpm dev`, then `pnpm typecheck`, `pnpm test` and
-   `pnpm coverage`. If coverage went up, `pnpm coverage --update` and commit `coverage.json`.
+7. `pnpm install` (at the root), `pnpm apps <slug>`, look at it in `pnpm dev`, then `pnpm test` and `pnpm coverage`.
+   If coverage went up, `pnpm coverage --update` and commit `coverage.json`.
 
 ## Checks
 
-- `pnpm coverage`: the exports of the installed `@assistant-ui/appos` and `@assistant-ui/appos-host` (each entry's declaration file, read from
-  `node_modules`, so it matches the published version) against what `examples/` imports. It fails when the examples
-  use a different set than `coverage.json` lists: an export dropped, or a baseline left stale. CI runs it on every
-  push (`.github/workflows/check.yml`), with `pnpm typecheck` (the gallery, then each app and host by its own
-  tsconfig.json) and `pnpm test`.
+- `pnpm coverage`: the exports of `@assistant-ui/appos` and `@assistant-ui/appos-host` (each package's
+  `public-exports.json`, which appOS's pre-push check keeps equal to what it exports) against what `examples/` imports.
+  It fails when the examples use a different set than `coverage.json` lists: an export dropped, or a baseline left
+  stale. appOS's pre-push hook (`scripts/pre-push.sh`) runs it, and `pnpm test`, on every push to main, so a change
+  to either package that breaks an example's use of it doesn't land. `pnpm typecheck` (the gallery, then each app and
+  host by its own tsconfig.json) is there to run by hand.
 - `pnpm test:e2e`: every example, built and served as in production on its own port (10295), in Chromium, and light
-  and dark in WebKit too. `BASE_URL=<url>` tests a gallery already running. On demand in CI (`gh workflow run e2e.yml -R assistant-ui/appos-examples`).
+  and dark in WebKit too. `BASE_URL=<url>` tests a gallery already running. On demand in CI
+  (`gh workflow run examples-e2e.yml -R assistant-ui/appOS`, optionally `-f base_url=<url>`).
 - `node scripts/shots.ts <dir> <base URL>`: screenshots of every example's App and Source tabs, desktop (Chromium) and
   phone (WebKit).
 
 ## Deploy
 
-The gallery is a Cloudflare Worker with static assets (`wrangler.jsonc`): `pnpm build && pnpm build:worker`, then
-`wrangler deploy`. The Worker answers each example's `/api/` routes (`gallery/worker.ts`); everything else is
+The gallery is a Cloudflare Worker with static assets (`wrangler.jsonc`, `appos-examples`), deployed with appOS on
+every push to main: appOS's deploy (`scripts/deploy.mjs`, which its deploy runner runs) builds it with
+`pnpm deploy:build` and puts it live with the sandbox and the cloud, since its examples embed on main's sandbox. By
+hand: `pnpm deploy:build`, then `node scripts/deploy-worker.mjs apps/examples/wrangler.jsonc` from the repo's root.
+The Worker answers each example's `/api/` routes (`gallery/worker.ts`); everything else is
 `dist/`, which also serves the Docs pages' Markdown as it is at `/docs/<path>`, listed in `/docs/index.json` (Bakeoff's
 runner copies them into its agents' kit). Optionally `wrangler secret put ANTHROPIC_API_KEY` for real AI answers.
 
 The gallery as an appOS app (the App Store's "appOS examples", Mint store `assistant-ui`, app `examples`) is a deploy
-of its own, and goes out with every deploy that changes what the page runs, such as an `@assistant-ui/appos-host`
-bump: `pnpm build:app`, then with appOS's Mint CLI (`apps/mint/cli/mint.ts`) `mint deploy dist-app/gallery.wbn --app
-examples` and `mint promote examples <deploy id>`. Installed copies keep running the build before until then: after
+of its own, by hand, and goes out with every deploy that changes what the page runs, such as a change to
+`@assistant-ui/appos-host`: `pnpm build:app`, then with appOS's Mint CLI (`apps/mint/cli/mint.ts`) `mint deploy
+apps/examples/dist-app/gallery.wbn --app examples` and `mint promote examples <deploy id>`. Installed copies keep running the build before until then: after
 appOS moved app origins to 52-character labels, a gallery app built before appos-host 0.0.49 couldn't open its examples.

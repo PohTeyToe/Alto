@@ -10,7 +10,7 @@
   },
   "type": "module",
   "bin": {
-    "appos-pack": "./dist/appos-pack.js"
+    "appos-pack": "./src/pack-cli.ts"
   },
   "files": ["dist", "CHANGELOG.md"],
   "exports": {
@@ -20,6 +20,9 @@
     "./pack": "./src/pack.ts"
   },
   "publishConfig": {
+    "bin": {
+      "appos-pack": "./dist/appos-pack.js"
+    },
     "exports": {
       ".": {
         "types": "./dist/types/packages/appos-client/src/index.d.ts",

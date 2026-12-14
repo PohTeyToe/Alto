@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 // own port, never `pnpm dev`'s 10195, and never reused: a test always sees this checkout's build, not a gallery
 // someone left running.
 const PORT = 10295;
-const baseURL = process.env.BASE_URL ?? `http://127.0.0.1:${PORT}`;
+const baseURL = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: "tests",

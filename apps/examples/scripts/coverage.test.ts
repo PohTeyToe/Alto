@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { coverage, declaredNames, differences, packageExports, usedNames } from "./coverage.ts";
+import { coverage, differences, packageExports, usedNames } from "./coverage.ts";
 
 const root = join(import.meta.dirname, "..");
 
@@ -34,16 +34,7 @@ test("a namespace import or export * fails: the names it uses can't be listed", 
   assert.throws(() => usedNames("x.ts", `export * from "@assistant-ui/appos/server";`), /x\.ts: export \* from "@assistant-ui\/appos\/server": name what/);
 });
 
-test("declaration files' names, export * followed", () => {
-  const files: Record<string, string> = {
-    "/p/index.d.ts": `export { A, type B as C } from "./a.ts"; export * from "./b.ts"; export declare const D = 1; export default E;`,
-    "/p/b.d.ts": `export declare function F(): void; export interface G {} export default H;`,
-  };
-  assert.deepEqual([...declaredNames("/p/index.d.ts", (f) => files[f])].sort(), ["A", "C", "D", "F", "G", "default"]);
-  assert.throws(() => declaredNames("/p/missing.d.ts", (f) => files[f]), /\/p\/missing\.d\.ts isn't there/);
-});
-
-test("the installed packages list their entries and names", () => {
+test("the packages list their entries and names", () => {
   const app = packageExports(join(root, "node_modules/@assistant-ui/appos"));
   assert.match(app.version, /^\d+\.\d+\.\d+/);
   assert.ok(app.exports["@assistant-ui/appos"].includes("LanguageModel"));
