@@ -662,9 +662,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 }
 
 /**
- * An installed app that can no longer open (error-filing.ts noLongerOpens): its publisher retired it, or its signature
- * can't be checked. The person can only remove it, so that's what's offered; the check's words (a re-sign hint) show
- * only to a developer: developer mode, or an app from `appos dev`.
+ * An installed app that can no longer open (error-filing.ts noLongerOpens): this copy can't be verified anymore. The
+ * person can only remove it, so that's what's offered; the check's words (a re-sign hint) show only to a developer:
+ * developer mode, or an app from `appos dev`.
  */
 function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
   const [dev, setDev] = useState(app.id.startsWith("dev-"));
@@ -702,7 +702,7 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
   return (
     <div className="app-message" role="status" data-no-longer-opens>
       <h2>{app.name} can no longer open</h2>
-      <p>Its publisher retired it, or this copy can't be checked anymore. You can remove it from this device.</p>
+      <p>This copy can't be verified anymore, so appOS won't run it. You can remove it from this device.</p>
       {dev && <p>{detail}</p>}
       {failed && <p role="alert">{failed}</p>}
       <button className="danger" disabled={removing} aria-busy={removing} onClick={() => void ask()}>
@@ -718,8 +718,10 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
  * whose build can't be checked anymore (code "verify": signed before signed file lists, say), which any newer build
  * fixes (`floor` false). When
  * any source the shell updates from (its feed, its file's host, the cloud) has a build at or above that floor, the
- * person updates it (installed, then opened); only when every source answered and none does is it an app that can no
- * longer open, with Remove (NoLongerOpens). A source that couldn't be asked keeps Update, which asks again.
+ * person updates it (installed, then opened). When every source answered and none does, a copy that can't be checked
+ * is an app that can no longer open, with Remove (NoLongerOpens); one below the floor stays here with its data, since
+ * a newer build may still come: the pane says none is out yet, and Update asks again. So does a source that couldn't
+ * be asked.
  */
 function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; actor?: string; detail: string; floor: boolean; onUpdated: () => void }) {
   const [state, setState] = useState<"checking" | "update" | "updating" | "none">("checking");
@@ -730,16 +732,25 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
     found.current = r;
     return r;
   };
+  /** No source has a newer build: the end for a copy that can't be checked, a wait for one below the floor. */
+  const none = () => {
+    if (!floor) return setState("none");
+    setFailed(`No newer version of ${app.name} is available yet. Its data is kept. Try again later.`);
+    setState("update");
+  };
   useEffect(() => {
     let live = true;
     void look().then((r) => {
       if (!live) return;
-      setState(r.status === "updated" ? "updating" : r.status === "none" ? "none" : "update");
+      if (r.status === "none") none();
+      else setState(r.status === "updated" ? "updating" : "update");
       if (r.status === "unknown") setFailed(`Couldn't check for an update to ${app.name}. Try again in a moment.`);
       if (r.status === "updated") onUpdated();
-      // App info keeps what this found: an update to take, or an app that can no longer open. A source that couldn't
-      // be asked leaves it as the boot said ("too old to open"): the next open asks again.
-      else if (r.status !== "unknown") void updateApp(app.id, { problem: r.status === "found" ? `This version of ${app.name} is too old to open. Update it.` : `${app.name} can no longer open.` }).catch(() => {});
+      // App info keeps what this found: an update to take, or a copy that can't be checked and can no longer open.
+      // Otherwise (a source that couldn't be asked, no build at the floor yet) it stays as the boot said ("too old to
+      // open"): the next open asks again.
+      else if (r.status === "found") void updateApp(app.id, { problem: `This version of ${app.name} is too old to open. Update it.` }).catch(() => {});
+      else if (r.status === "none" && !floor) void updateApp(app.id, { problem: `${app.name} can no longer open.` }).catch(() => {});
     });
     return () => {
       live = false;
@@ -753,14 +764,14 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
     // Asked again when the first look didn't get through.
     const source = found.current?.status === "found" ? found.current : await look().catch((): FloorUpdate => ({ status: "unknown" }));
     if (source.status === "updated") return onUpdated();
-    if (source.status === "none") return setState("none");
+    if (source.status === "none") return none();
     const r = source.status === "found" ? await source.install().catch((e: unknown): { status: "failed"; error: string } => ({ status: "failed", error: errorMessage(e) })) : undefined;
     if (r?.status === "updated") return onUpdated();
     found.current = undefined;
     // That source had nothing newer after all (a host's build is named by URL only): ask the rest again.
     if (r?.status === "none") {
       const again = await look().catch((): FloorUpdate => ({ status: "unknown" }));
-      if (again.status === "none") return setState("none");
+      if (again.status === "none") return none();
     }
     setFailed(r?.status === "failed" ? r.error : `${app.name} didn't update. Try again in a moment.`);
     setState("update");

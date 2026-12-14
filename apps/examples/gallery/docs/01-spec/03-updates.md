@@ -44,6 +44,18 @@ To let share links find the feed, list it in the DID document too:
 }]
 ```
 
+## A minimum build
+
+That entry can also carry `"minimumBuild": 42`. Every copy of the app then refuses any build below 42.
+
+- **What it is for.** A build with a security bug stays signed forever. Sign-ins and host tokens are bound to the app's DID, not to a build, so without a floor any page could run the old build in a fresh copy and collect them. Set the floor once the fixed build is published.
+- **Who enforces it.** The copy's own origin. It reads the document from the publisher, never from the page around it, and keeps the floor in its own record, which only goes up. A fresh copy refuses an older build, and a running copy stops at its next read of the document.
+- **No "open anyway".** A choice would reach the sandbox through the page around it, and that page is who the floor guards against.
+- **What the person sees.** appOS moves the app to a build at or above the floor from its feed, its file's host or the cloud. If none has one yet, the app says this version is too old to open and stays installed with its data; Update asks again. appOS never tells the person to remove it.
+- **What it doesn't add.** The DID document already decides whether a copy runs: one that stops listing the signing key stops every copy ([Signing](02-signing.md#what-the-sandbox-checks)). The floor is the narrower tool, which stops old builds and keeps the app.
+
+Put the floor in the document only after the build that reaches it is published. `appos publish` and `appos sign` refuse a build below the document's floor.
+
 ## updates.json
 
 The feed lists builds, as in Chrome's Isolated Web Apps:
