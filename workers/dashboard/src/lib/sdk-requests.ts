@@ -7,6 +7,7 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "appos:open-grain",
   "appos:files-open",
   "appos:files-new",
+  "appos:move-file",
   "appos:files-list",
   "appos:files-recent",
   "appos:files-open-address",

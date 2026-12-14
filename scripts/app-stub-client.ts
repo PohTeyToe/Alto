@@ -13,7 +13,8 @@ export { default } from "../packages/appos-client/src/index.ts";
 /**
  * Whether the app has a LiveWorker (app-stub.mjs defines it): its file is then the stub's LiveWorker, else a local one.
  * ?local=<id> opens a local file of that id instead (a file kept on the device, as CodeStorage's v1 ones), and New
- * (appos.newLiveFile()) then opens the stub's LiveWorker as the new file.
+ * (appos.newLiveFile()) then opens the stub's LiveWorker as the new file. appos.moveLiveFile() moves it there, but with
+ * ?signedout, which keeps it on the device.
  */
 declare const __APPOS_STUB_ACTOR__: boolean;
 const localId = new URLSearchParams(location.search).get("local");
@@ -42,6 +43,14 @@ appos.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof ap
 // The stub's LiveWorker takes the page's requests as its owner (app-stub.mjs), so the page holds that role, as open() says.
 appos.liveWorkers.open = async (id) => Object.assign(new LiveWorker(id), { roles: ["owner" as const] });
 appos.markSpace = async () => 0;
+// Signed in, a local file moves to the stub's LiveWorker under its own id (appos.moveLiveFile); ?signedout keeps it here.
+const signedOut = new URLSearchParams(location.search).has("signedout");
+appos.moveLiveFile = async () => {
+  if (file.actor) return { actor: file.actor };
+  if (!__APPOS_STUB_ACTOR__ || signedOut) return null;
+  Object.assign(file, { kind: "cloud", actor: "stub" });
+  return { actor: "stub" };
+};
 if (localId && __APPOS_STUB_ACTOR__)
   appos.newLiveFile = async () => {
     location.search = "";

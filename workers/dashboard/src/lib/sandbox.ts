@@ -16,7 +16,7 @@ import { parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { DEVICE, hostLabel, newFromDialog, openHomeFile } from "./files";
+import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
@@ -217,6 +217,16 @@ async function cloudRequest(
       if (window.location.pathname === at) window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: made.id }));
       // Not `id`: that names the request its reply answers.
       return { file: made.id, kind: made.kind };
+    }
+    case "appos:move-file": {
+      // appos.moveLiveFile(): this file, on this device, moves to the host new files go to (files.ts moveToHost).
+      if (!liveFile) throw new CloudError("no-file", "This app runs no file to move.");
+      const actor = await moveToHost(current, liveFile.id, typeof msg.kind === "string" ? msg.kind : undefined);
+      if (!actor) return {};
+      // The rest of this launch (shares, access) sees the file where it is now.
+      liveFile.kind = "cloud";
+      liveFile.actor = actor;
+      return { actor };
     }
     case "appos:files-new": {
       // appos.files.create(): the shell's New dialog; only the file the user made reaches the app.

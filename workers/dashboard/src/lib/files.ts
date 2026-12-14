@@ -12,7 +12,7 @@ import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type AppR
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, purgeByDid, type TrashEntry } from "./backend";
 import { CloudError, dropCloudTreeCache, loadAccount, ownCloudTree, type CloudFolder, type CloudTrashed } from "./cloud";
-import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, newLiveFile, type Eraser, type LiveFile } from "./live-files";
+import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installFrom, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile } from "./picker";
@@ -404,6 +404,38 @@ export async function newFile(app: InstalledApp): Promise<string> {
     if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app)).id;
     throw e;
   }
+}
+
+/** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
+const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host"]);
+
+/**
+ * appos.moveLiveFile(): a file on this device moves to the host new files go to (the person's default host; the app
+ * has no say). A LiveWorker of `kind` (else the app's first class) is made there, and the live file becomes it under
+ * the same id; the app then moves in what its frame kept for the file (frame storage is only a cache: Safari wipes it
+ * at every quit). Answers the LiveWorker, or undefined while no host can take it (signed out, offline). A file already
+ * on a host answers its own. One move per file at a time, in every window: a second finds the first's.
+ */
+export async function moveToHost(app: InstalledApp, id: string, kind?: string): Promise<string | undefined> {
+  const classes = app.remote ? [] : classesOf(app);
+  if (kind !== undefined && !classes.includes(kind)) throw new CloudError("bad-request", `${app.name} has no kind of file named ${kind}.`);
+  const cls = kind ?? classes[0];
+  if (!cls) throw new CloudError("not-declared", `${app.name} has no LiveWorkers (appos.actors) to keep its files in.`);
+  const move = async () => {
+    const g = await getLiveFile(id);
+    if (!g || g.app !== app.id) throw new CloudError("no-file", "That file is gone.");
+    if (g.actor) return g.actor;
+    if (g.kind !== "local" || g.live || g.actors) throw new CloudError("bad-request", "Only a file on this device moves to a host.");
+    let actor: string;
+    try {
+      actor = (await newLiveWorker(backendApp(app), cls, g.title ? { title: g.title } : {})).id;
+    } catch (e) {
+      if (e instanceof CloudError && NO_HOST.has(e.code)) return undefined;
+      throw e;
+    }
+    return (await moveLiveFileTo(id, actor))?.actor;
+  };
+  return navigator.locks ? navigator.locks.request(`appos:move-file:${id}`, move) : move();
 }
 
 /**
