@@ -14,7 +14,8 @@ import {
   useLongPress,
 } from "../components/HomeSheets";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { useStoreAccess } from "../lib/catalog";
+import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { FILES_APP_DID } from "../lib/files-app";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
@@ -61,7 +62,8 @@ let lastView: "apps" | "files" = "apps";
 /**
  * Home: the user's apps, and behind Recent files, their files
  * from every host the shell is signed in to and this device, newest first
- * (src/lib/files.ts).
+ * (src/lib/files.ts). At the bottom, the dock: the App Store (its members
+ * only), the Files app, Settings and Trash.
  */
 export function Dashboard() {
   const [view, setViewState] = useState<"apps" | "files">(lastView);
@@ -324,31 +326,53 @@ export function Dashboard() {
 
   const shownFiles = files;
 
-  const appItems: AppsItem[] = [
-    ...[...(apps?.values() ?? [])].map(
-      (a): AppsItem => ({
-        key: a.id,
-        name: a.name,
-        icon: a.icon,
-        appKey: a.key,
-        update: a.updates?.available && releaseLabel(a.updates.available),
-        open: () => void launch(a.id),
-        press: () => press(a.id, () => findOpen(a.id)),
-        unpress: () => unpress(a.id),
-        hover: () => hover(a.id, () => findOpen(a.id)),
-        unhover: () => unhover(a.id),
-        menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
-      }),
-    ),
-    ...(store
-      ? [
-          {
-            key: "store",
-            ...BUILTIN_APPS.store,
-            open: () => navigate(`/apps/${STORE_ID}`),
-          },
-        ]
-      : []),
+  const appItem = (a: AppSummary): AppsItem => ({
+    key: a.id,
+    name: a.name,
+    icon: a.icon,
+    appKey: a.key,
+    update: a.updates?.available && releaseLabel(a.updates.available),
+    open: () => void launch(a.id),
+    press: () => press(a.id, () => findOpen(a.id)),
+    unpress: () => unpress(a.id),
+    hover: () => hover(a.id, () => findOpen(a.id)),
+    unhover: () => unhover(a.id),
+    menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
+  });
+
+  // The Files app is in the dock, not the grid: the one here, or for the App Store's members the store's, which the
+  // first click adds.
+  const filesApp = [...(apps?.values() ?? [])].find((a) => a.bundleId === FILES_APP_DID);
+  const noFiles = Boolean(apps) && !filesApp;
+  const [storeFiles, setStoreFiles] = useState<CatalogApp>();
+  useEffect(() => {
+    if (!store || !noFiles) return;
+    let stale = false;
+    void loadCatalog().then((list) => !stale && setStoreFiles(list.find((c) => c.id === FILES_APP_DID)), () => {});
+    return () => {
+      stale = true;
+    };
+  }, [store, noFiles]);
+
+  const appItems = [...(apps?.values() ?? [])].filter((a) => a !== filesApp).map(appItem);
+
+  const dockItems: AppsItem[] = [
+    ...(store ? [{ key: "store", ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) }] : []),
+    ...(filesApp
+      ? [appItem(filesApp)]
+      : store && storeFiles
+        ? [
+            {
+              key: "files",
+              name: storeFiles.name,
+              icon: storeFiles.icon,
+              appKey: storeFiles.id,
+              open: () => void storeApp(storeFiles).then((app) => openApp(app.id)).then(goFromHere(), fail),
+            },
+          ]
+        : []),
+    { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => navigate("/settings") },
+    { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) },
   ];
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
@@ -364,11 +388,6 @@ export function Dashboard() {
       <div className="home-head">
         <h2 id="home-title">{view === "apps" ? "Apps" : "Recent files"}</h2>
         <span className="home-head-actions">
-          {trashed.length > 0 && (
-            <button type="button" className="ghost home-trash" aria-haspopup="dialog" onClick={() => setSheet({ kind: "trash" })}>
-              Trash
-            </button>
-          )}
           {view === "apps" ? (
             <button type="button" className="ghost home-view" onClick={() => setView("files")}>
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
@@ -388,10 +407,7 @@ export function Dashboard() {
         </span>
       </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
-      {/* It waits for this device's apps: the App Store alone would show first and then move when the apps land ahead of it. */}
-      {(apps || error) && view === "apps" && appItems.length > 0 && (
-        <AppGrid items={appItems} className="home-grid" />
-      )}
+      {view === "apps" && appItems.length > 0 && <AppGrid items={appItems} className="home-grid" />}
       {apps && view === "apps" && apps.size === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
       {apps && showFiles && shownFiles.length === 0 && (
         <p className="home-empty">
@@ -451,6 +467,10 @@ export function Dashboard() {
           ))}
         </ul>
       )}
+
+      <div className="dock-area">
+        <AppGrid items={dockItems} className="dock" label="Dock" />
+      </div>
 
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {infoApp && (
