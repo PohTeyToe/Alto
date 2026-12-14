@@ -46,7 +46,14 @@ function client(token: string, signal?: AbortSignal) {
     // Calls through appOS can finish after Stop. Don't start another page or batch with their result.
     signal?.throwIfAborted();
     const res = await fetch(path.startsWith("http") ? path : API + path, { signal, headers: accept ? { ...headers, accept } : headers });
-    if (!res.ok) throw new Error(`GitHub ${res.status} for ${path}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      const text = (await res.text()).slice(0, 200);
+      // A rate limit is temporary, whatever its status: said apart from a 4xx about the file itself.
+      if (res.status === 429 || (res.status === 403 && (res.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(text)))) {
+        throw new Error(`GitHub rate limit (${res.status}) for ${path}: ${text}`);
+      }
+      throw new Error(`GitHub ${res.status} for ${path}: ${text}`);
+    }
     return (accept?.includes("raw") ? await res.text() : await res.json()) as T;
   }
   /** Every page, up to 30 of 100: the most GitHub lists of a PR's files (3,000). */
