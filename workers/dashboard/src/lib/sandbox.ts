@@ -185,10 +185,12 @@ async function cloudRequest(
     case "appos:new-grain": {
       // appos.newLiveFile(): the shell's New dialog (host, folder, name) when the app has LiveWorkers and a host to
       // make one on; else a file on this device, as Home's New makes it. Opens in its own tab.
+      const at = window.location.pathname;
       const id = await newFromDialog(current);
       if (!id) throw new CloudError("cancelled", "No file was made.");
       const made = (await getLiveFile(id))!;
-      window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: made.id }));
+      // Not over another tab the person went to while it was made: the app gets the file either way.
+      if (window.location.pathname === at) window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: made.id }));
       // Not `id`: that names the request its reply answers.
       return { file: made.id, kind: made.kind };
     }

@@ -217,8 +217,10 @@ export function Dashboard() {
   }, []);
 
   async function makeNew(appId: string) {
+    // Made either way; opened only when the person is still where they asked.
+    const open = goFromHere();
     const app = await getApp(appId);
-    if (app) go(await newFile(app));
+    if (app) open(await newFile(app));
   }
 
   /** Deletes a file (after the confirm); a refusal shows under its row. */
