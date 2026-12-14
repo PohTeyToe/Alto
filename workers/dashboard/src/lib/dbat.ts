@@ -90,7 +90,13 @@ export interface ConnectPrompt {
   id: number;
   /** The host's name. */
   host: string;
-  reason: "login_required" | "consent_required";
+  /**
+   * login_required, consent_required: the host's broker said so. unreachable: it never spoke here (the browser keeps
+   * this page from a host on the person's local network until they allow it, or the host is offline).
+   * `blocked`: the browser said no to the local network for this appOS, so only its site settings can change it.
+   */
+  reason: "login_required" | "consent_required" | "unreachable";
+  blocked?: boolean;
   /** Opens the host's sign-in: run from Continue's own click (a popup needs it). */
   go: () => void;
   answer: (went: boolean) => void;
@@ -113,10 +119,15 @@ const CONNECT_WAIT_MS = 20_000;
 export function connectHost(actor: string | undefined): Promise<boolean> {
   if (onShellHost(actor)) return Promise.resolve(false);
   const host = fileHost(actor, location.origin);
-  const word = host ? remoteWord.get(host) : undefined;
-  if (!host || !word) return Promise.resolve(false);
+  // A host found to have no broker at all: nothing the person can connect.
+  if (!host || missedLately(host)) return Promise.resolve(false);
+  const word = remoteWord.get(host);
   if (word === "ready") return Promise.resolve(true);
   let pending = connecting.get(host);
+  if (!pending && !word) {
+    pending = reachHost(host).finally(() => connecting.delete(host));
+    connecting.set(host, pending);
+  }
   if (!pending) {
     pending = (async () => {
       const broker = remote.get(host);
@@ -124,7 +135,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
       let signedIn: Promise<boolean> | undefined;
       const [went] = await connectPrompts.ask({
         host: new URL(host).host,
-        reason: word,
+        reason: word!,
         // The host's own sign-in, in a window of its own (appos-host's DbatBroker.signIn): opened from Continue's click.
         go: () => {
           signedIn = broker.signIn({ popup: true });
@@ -220,4 +231,55 @@ export function DbatBroker() {
       ? { position: "fixed", left: 0, right: 0, bottom: 0, width: "100%", height: 56, border: 0, zIndex: 2147483647, background: "Canvas" }
       : { position: "fixed", width: 0, height: 0, border: 0, visibility: "hidden" },
   });
+}
+
+/** Whether the browser lets this page reach the person's local network: "denied" once they said no. */
+async function localNetworkState(): Promise<PermissionState | undefined> {
+  try {
+    return (await navigator.permissions.query({ name: "local-network-access" as PermissionName })).state;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * "Connect <host>" for a host whose broker never spoke here: most often one on the person's own network (a home
+ * server on a tailnet), which Chrome keeps this page from framing until they allow appOS to reach their local network.
+ * Continue's click asks the host from this page (which brings up the browser's question), then frames its broker
+ * again; true once the broker speaks, so the app asks again (and a host that wants a sign-in gets this sheet with it).
+ */
+async function reachHost(host: string): Promise<boolean> {
+  const blocked = (await localNetworkState()) === "denied";
+  let reached: Promise<boolean> | undefined;
+  const [went] = await connectPrompts.ask({
+    host: new URL(host).host,
+    reason: "unreachable",
+    ...(blocked ? { blocked: true } : {}),
+    go: () => {
+      reached = (async () => {
+        // From the click: Chrome asks the person about the local network for a request this page makes itself.
+        const answered = await fetch(`${host}/.well-known/openid-configuration`, { credentials: "omit", cache: "no-store" }).then(
+          (r) => r.ok,
+          () => false,
+        );
+        if (!answered) return false;
+        remote.get(host)?.destroy();
+        remote.delete(host);
+        retryAfter.delete(host);
+        return !!frameRemote(host);
+      })();
+    },
+  });
+  if (!went || !reached) return false;
+  const said = await wordAfterSignIn<BrokerWord>(
+    reached,
+    (done) => {
+      remoteWord.delete(host);
+      wordWaiters.set(host, done);
+    },
+    CONNECT_WAIT_MS,
+  );
+  const spoke = said !== "closed" && said !== "timeout";
+  if (!spoke) wordWaiters.delete(host);
+  return spoke;
 }

@@ -348,7 +348,13 @@ async function targetOf(h: Hello, path: string): Promise<CallTarget> {
  */
 async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
   const target = await targetOf(h, path);
-  const to = directHost(target, await brokerOf(h, target));
+  let broker = await brokerOf(h, target);
+  // A host this appOS couldn't reach (a home server the browser keeps it from, say): "Connect <host>", then once more.
+  if (!broker && (await connectedHost(h, target))) {
+    stateOf(target).broker = undefined;
+    broker = await brokerOf(h, target);
+  }
+  const to = directHost(target, broker);
   if (!to) {
     // The shell's own host names no broker while nobody is signed in: the same sheet as the shell's.
     if (target.host === hostOrigin(parentOrigin()) && !h.site) explain(new CloudError("signed-out", "Sign in to appOS Cloud first.", 401), liveWorkerPathOf(path));

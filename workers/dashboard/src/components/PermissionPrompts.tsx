@@ -525,11 +525,15 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
         <h2 id="connect-host-title">Connect {prompt.host}</h2>
       </div>
       <p className="notice">
-        {prompt.reason === "login_required"
-          ? `An app here opened a file on ${prompt.host}. Sign in there so it can reach the file.`
-          : `An app here opened a file on ${prompt.host}. Let this appOS use your account there so it can reach the file.`}
+        {prompt.reason === "unreachable"
+          ? prompt.blocked
+            ? `An app here opened a file on ${prompt.host}, which is on your local network. Your browser blocks this appOS from your local network: allow Local network access for this site in the browser's site settings, then Continue.`
+            : `An app here opened a file on ${prompt.host}, which this appOS can't reach yet. If your browser asks, allow it to reach devices on your local network.`
+          : prompt.reason === "login_required"
+            ? `An app here opened a file on ${prompt.host}. Sign in there so it can reach the file.`
+            : `An app here opened a file on ${prompt.host}. Let this appOS use your account there so it can reach the file.`}
       </p>
-      <p className="notice">A window opens on {prompt.host}, and closes when you're done.</p>
+      {prompt.reason !== "unreachable" && <p className="notice">A window opens on {prompt.host}, and closes when you're done.</p>}
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
