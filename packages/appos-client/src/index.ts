@@ -304,11 +304,26 @@ let dbatKept: { token: string; until: number } | undefined;
 /** The build the cloud runs for this app's own calls (appos.dbat.fetch()), as the shell said once it held it. */
 let dbatBuild: Promise<string> | undefined;
 
+let brokerAsked: Promise<BrokerInfo | undefined> | undefined;
+/**
+ * Where the broker of this frame's file's host is: the hello's (the shell's own host, or a site's), or for a file on
+ * another host, the shell's answer the first time the app needs it (appos:dbat-broker): a host whose broker no app call
+ * needs is never looked up. Undefined when there is none.
+ */
+async function brokerOf(h: Hello): Promise<BrokerInfo | undefined> {
+  if (h.dbat || h.site || onShellHost(h.grain?.actor)) return h.dbat;
+  brokerAsked ??= ask<{ dbat?: BrokerInfo }>("appos:dbat-broker", {}, 15_000).then(
+    (r) => r.dbat,
+    () => undefined,
+  );
+  return brokerAsked;
+}
+
 /** This app's DBAT token from the host's broker: the kept one unless `fresh`. */
 async function dbatToken(fresh = false): Promise<{ token: string; expires_in: number }> {
   const now = Date.now();
   if (!fresh && dbatKept && dbatKept.until > now) return { token: dbatKept.token, expires_in: Math.floor((dbatKept.until - now) / 1000) + 60 };
-  const info = (await getHello()).dbat;
+  const info = await brokerOf(await getHello());
   if (!info) throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
   const proof = await originProof();
   try {
@@ -2015,7 +2030,7 @@ export const appos = {
       if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
       const h = await getHello();
       // The host the file names, never the page's word for it.
-      const to = directHost(h, parentOrigin());
+      const to = directHost({ ...h, dbat: await brokerOf(h) }, parentOrigin());
       if (!to) {
         // The shell's own host names no broker while nobody is signed in: the same sheet as backend.fetch's.
         if (onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", "Sign in to appOS Cloud first.", 401), liveWorkerPathOf(path));

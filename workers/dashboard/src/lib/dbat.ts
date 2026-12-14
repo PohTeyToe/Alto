@@ -4,7 +4,7 @@
 // is from its hello (sandbox.ts): its frame name and this origin, the only origin it accepts an answer from.
 //
 // A file on another host (one the shell is signed in to, host-client.ts) has its own host's broker: framed here the
-// first time an app opens such a file (brokerHelloFor), found as a site finds it (appos-host's unstable_dbatBroker:
+// first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (appos-host's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useRef, useState, createElement } from "react";
 import { useAccount } from "./cloud";
@@ -33,7 +33,7 @@ const remote = new Map<string, HostBroker>();
 export async function brokerHelloFor(actor: string | undefined): Promise<{ frame: string; host: string } | undefined> {
   if (onShellHost(actor)) return brokerHello();
   const host = fileHost(actor, location.origin);
-  if (!host) return undefined;
+  if (!host || missedLately(host)) return undefined;
   let broker = remote.get(host);
   if (!broker) {
     const me = clientMetadata(location.origin);
@@ -44,7 +44,35 @@ export async function brokerHelloFor(actor: string | undefined): Promise<{ frame
     }
     remote.set(host, broker);
   }
-  return hostBrokerHello(broker);
+  const hello = await hostBrokerHello(broker);
+  // A host with no broker (none yet, or its metadata unreachable) isn't asked again for a while, in any window.
+  if (!hello) {
+    broker.destroy();
+    remote.delete(host);
+    noteMiss(host);
+  }
+  return hello;
+}
+
+/** How long a host found without a broker isn't looked up again. */
+const MISS_MS = 6 * 60 * 60 * 1000;
+const missKey = (host: string) => `appos:dbat-miss:${host}`;
+
+function missedLately(host: string): boolean {
+  try {
+    const at = Number(localStorage.getItem(missKey(host)));
+    return at > 0 && Date.now() - at < MISS_MS;
+  } catch {
+    return false;
+  }
+}
+
+function noteMiss(host: string): void {
+  try {
+    localStorage.setItem(missKey(host), String(Date.now()));
+  } catch {
+    // Storage blocked: looked up again on the next app that needs it.
+  }
 }
 
 /**

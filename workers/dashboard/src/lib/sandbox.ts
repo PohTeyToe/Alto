@@ -43,7 +43,8 @@ import { bootTarget, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart, askToLeave, signInWith } from "./dbcr";
-import { brokerHelloFor } from "./dbat";
+import { brokerHello, brokerHelloFor } from "./dbat";
+import { onShellHost } from "../../../../packages/appos-client/src/dbat";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to appOS, "" on a shell with no one
@@ -191,8 +192,10 @@ async function cloudRequest(
       removed,
       // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
       ...(embed ? { embedded: { app: embed.by }, selection: embed.selection.get() } : {}),
-      // DBAT: where the broker of the file's host is (src/lib/dbat.ts), for the app's own token (appos.dbat.token()).
-      ...(await brokerHelloFor(liveFile?.actor).then((dbat) => (dbat ? { dbat } : {}))),
+      // DBAT: where this host's broker is (src/lib/dbat.ts), for the app's own token (appos.dbat.token()). A file on
+      // another host gets its host's broker only when the app first needs it (appos:dbat-broker): looking it up costs
+      // that host a request, and most apps never make a direct call.
+      ...(onShellHost(liveFile?.actor) && brokerHello() ? { dbat: brokerHello() } : {}),
     };
   }
   if (msg.type === "appos:removed-done") {
@@ -362,6 +365,11 @@ async function cloudRequest(
       // The app asks for its newest build now (appos.checkForUpdate): its feed, applied at once (updates.ts updateNow).
       const result = await updateNow(app.id);
       return { ...result };
+    }
+    case "appos:dbat-broker": {
+      // appos.dbat.token() or .fetch() for a file on another host: that host's broker, framed here the first time.
+      const dbat = await brokerHelloFor(liveFile?.actor);
+      return dbat ? { dbat } : {};
     }
     case "appos:dbat-build":
       // appos.dbat.fetch(): the build the app's own calls to the cloud name, held by the cloud first. Only that: the
@@ -1350,7 +1358,12 @@ export function launch(
       case "appos:share-file":
       case "appos:sign-in":
       case "appos:check-update":
-      case "appos:dbat-build": {
+      case "appos:dbat-broker": {
+      // appos.dbat.token() or .fetch() for a file on another host: that host's broker, framed here the first time.
+      const dbat = await brokerHelloFor(liveFile?.actor);
+      return dbat ? { dbat } : {};
+    }
+    case "appos:dbat-build": {
         // The appos-client SDK in the frame (packages/appos-client). Answers go
         // to this app's own origin only.
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
