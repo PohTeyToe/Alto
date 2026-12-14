@@ -2,6 +2,7 @@
 // else's change (kept), typing over a deck that moved (rebase, holds), and, where the typing won over someone's lines,
 // just those lines (lineRanges, conflicts) and putting them back (restore).
 import { beginAt, findAgain } from "appos-ui/find-again";
+import { lineHunks } from "appos-ui/line-hunks";
 
 /** Where `b` differs from `a`, as one stretch: from `from` in both, to `to` in `a` and `toB` in `b`. */
 export function stretch(a: string, b: string) {
@@ -72,59 +73,6 @@ export function holds(was: string, sent: string, now: string): boolean {
 
 /** A stretch of the deck the page's base has (start to end), kept up to date as the base moves (shiftRanges). */
 export type Range = { from: number; to: number };
-/** Where `b` differs from `a` in whole lines: `a`'s from `from` to `to` became `b`'s from `fromB` to `toB`. */
-export type Hunk = { from: number; to: number; fromB: number; toB: number };
-
-/** The most line pairs compared one by one; past it, what lies between the common start and end is one change. */
-const MAX_PAIRS = 4_000_000;
-
-/** `text`'s lines, each with its line break. */
-const linesOf = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-
-/** Where `b` differs from `a`, line by line (a longest common run of lines), in order. */
-export function lineHunks(a: string, b: string): Hunk[] {
-  const la = linesOf(a);
-  const lb = linesOf(b);
-  let head = 0;
-  while (head < la.length && head < lb.length && la[head] === lb[head]) head++;
-  let tail = 0;
-  while (tail < la.length - head && tail < lb.length - head && la[la.length - 1 - tail] === lb[lb.length - 1 - tail]) tail++;
-  const n = la.length - head - tail;
-  const m = lb.length - head - tail;
-  if (!n && !m) return [];
-  const offsets = (lines: string[]) => {
-    const at = [0];
-    for (const line of lines) at.push(at.at(-1)! + line.length);
-    return at;
-  };
-  const oa = offsets(la);
-  const ob = offsets(lb);
-  const hunk = (i: number, i2: number, j: number, j2: number): Hunk => ({ from: oa[i]!, to: oa[i2]!, fromB: ob[j]!, toB: ob[j2]! });
-  if (!n || !m || n * m > MAX_PAIRS) return [hunk(head, head + n, head, head + m)];
-  // lcs[i * (m + 1) + j]: the longest common run of lines from line head+i of a and head+j of b on.
-  const lcs = new Uint32Array((n + 1) * (m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      lcs[i * (m + 1) + j] = la[head + i] === lb[head + j] ? lcs[(i + 1) * (m + 1) + j + 1]! + 1 : Math.max(lcs[(i + 1) * (m + 1) + j]!, lcs[i * (m + 1) + j + 1]!);
-    }
-  }
-  const hunks: Hunk[] = [];
-  let [i, j, si, sj] = [0, 0, 0, 0];
-  const close = () => {
-    if (i > si || j > sj) hunks.push(hunk(head + si, head + i, head + sj, head + j));
-  };
-  while (i < n || j < m) {
-    if (i < n && j < m && la[head + i] === lb[head + j]) {
-      close();
-      [i, j] = [i + 1, j + 1];
-      [si, sj] = [i, j];
-    } else if (j >= m || (i < n && lcs[(i + 1) * (m + 1) + j]! >= lcs[i * (m + 1) + j + 1]!)) i++;
-    else j++;
-  }
-  close();
-  return hunks;
-}
-
 /** Whether a hunk's stretch from `from` to `to` meets a range: overlaps it, or, either empty, touches it. */
 const meets = (from: number, to: number, r: Range) => (from < r.to && r.from < to) || ((from === to || r.from === r.to) && from <= r.to && r.from <= to);
 
