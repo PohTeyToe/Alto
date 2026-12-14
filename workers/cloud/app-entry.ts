@@ -206,6 +206,16 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // The platform's, as the x-appos-client-* headers are (forwardedHeaders): app code never sees them in its URL.
     url.search = withoutParams(url.search, CLIENT_PARAMS);
     if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli");
+    if (target.kind === "network") {
+      // The shell runs this build on the person's device: what it may reach is theirs to allow (server-network.ts).
+      if (claims.via === "cli") return fail("shell-only", "Only appOS itself says which build a person runs.", 403);
+      if (request.method !== "POST") return fail("method", "POST.", 405);
+      const store = this.ctx.exports.AppStore.getByName(claims.aud);
+      const record: Deployed | null = HASH.test(hash) ? await store.get(hash) : null;
+      if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
+      await store.allowServerNetwork(claims.sub, record.network);
+      return json({ allowed: true });
+    }
     let instance: InstanceTarget;
     if (target.kind === "create") {
       // A new LiveWorker in the cloud with a fresh key, owned by the caller.
@@ -465,8 +475,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * The app's server Worker: its appos.server module, the build the client runs,
    * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
    * secrets as env, the verified user as x-appos-user, and the network its
-   * manifest lists plus appOS's AI gateway (Gateway, props.user). A build whose network adds hosts to the one the
-   * person's own appOS shell runs is refused, unless their shell named it (`fromShell`: AppStore.serverNetwork).
+   * manifest lists plus appOS's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
+   * runs only a build whose network adds no host to what they allowed (server-network.ts).
    */
   async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean): Promise<Response> {
     const started = Date.now();
@@ -478,7 +488,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return known ? fail("no-server", "This app declares no appos.server.", 404) : fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
     }
     const { record, code } = stored;
-    const added: string[] = await store.serverNetwork(claims.sub, { version: record.version, build: record.build, network: record.network }, fromShell);
+    const added: string[] = fromShell ? [] : await store.unallowedServerHosts(claims.sub, record.network);
     if (added.length) {
       return fail(
         "network-unapproved",
