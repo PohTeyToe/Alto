@@ -104,6 +104,8 @@ export interface AppsItem {
   appKey: string;
   /** "Update available", with a badge. */
   update?: string;
+  /** One line under the name, in Home's list (AppList). */
+  description?: string;
   open: () => void;
   /** A press that may become a click: starts what opening takes (src/lib/opening.ts). */
   press?: () => void;
@@ -113,7 +115,8 @@ export interface AppsItem {
   hover?: () => void;
   /** Mouse left the tile without pressing. */
   unhover?: () => void;
-  menu?: (x: number, y: number) => void;
+  /** The app's menu at (x, y); `alignRight` puts its right edge there (a button's menu). */
+  menu?: (x: number, y: number, alignRight?: boolean) => void;
 }
 
 /**
@@ -160,51 +163,96 @@ export function AppGrid({ items, className = "", label = "Apps" }: { items: Apps
   const longPress = useLongPress();
   return (
     <ul className={`app-grid ${className}`.trim()} aria-label={label}>
-      {items.map((a) => {
-        const lp = longPress.handlers(a.menu);
-        return (
+      {items.map((a) => (
         <li key={a.key}>
-          <button
-            type="button"
-            className="app-icon"
-            aria-description={a.update ? "Update available" : undefined}
-            onClick={(e) => {
-              if (longPress.swallowClick()) return e.preventDefault();
-              a.open();
-            }}
-            onContextMenu={(e) => {
-              if (!a.menu) return;
-              e.preventDefault();
-              const r = e.currentTarget.getBoundingClientRect();
-              a.menu(e.clientX || r.left + r.width / 2, e.clientY || r.bottom);
-            }}
-            onPointerMove={(e) => {
-              lp.onPointerMove(e);
-              if (e.pointerType === "mouse" && e.buttons === 0) a.hover?.();
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType === "mouse" && e.buttons === 0) a.unhover?.();
-            }}
-            onPointerDown={(e) => {
-              if (e.button === 0) a.press?.();
-              lp.onPointerDown(e);
-            }}
-            onPointerUp={lp.onPointerUp}
-            onPointerCancel={() => {
-              lp.onPointerCancel();
-              a.unhover?.();
-              a.unpress?.();
-            }}
-          >
+          <button type="button" className="app-icon" aria-description={a.update ? "Update available" : undefined} {...openHandlers(a, longPress)}>
             <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
             {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
             <span className="app-label">{a.name}</span>
           </button>
         </li>
-        );
-      })}
+      ))}
     </ul>
   );
+}
+
+/**
+ * Home's apps as list rows (the design system's ListRow): the icon in a 36px outlined tile, the name, one line under
+ * it, and More for the app's menu. Two columns where there is room.
+ */
+export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: string }) {
+  const longPress = useLongPress();
+  return (
+    <ul className="app-list" aria-label={label}>
+      {items.map((a) => (
+        <li key={a.key} className="app-row">
+          <button type="button" className="app-row-open" aria-description={a.update ? "Update available" : undefined} {...openHandlers(a, longPress)}>
+            <span className="app-row-media">
+              <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+            </span>
+            <span className="app-row-text">
+              <span className="app-row-title">{a.name}</span>
+              {(a.update || a.description) && (
+                <span className={a.update ? "app-row-desc update" : "app-row-desc"}>{a.update ? `Update available: ${a.update}` : a.description}</span>
+              )}
+            </span>
+          </button>
+          {a.menu && (
+            <button
+              type="button"
+              className="app-row-more"
+              aria-label={`More for ${a.name}`}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                a.menu!(r.right, r.bottom + 4, true);
+              }}
+            >
+              <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden>
+                <circle cx="4" cy="9" r="1.4" fill="currentColor" />
+                <circle cx="9" cy="9" r="1.4" fill="currentColor" />
+                <circle cx="14" cy="9" r="1.4" fill="currentColor" />
+              </svg>
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** An app's open, menu (right-click, long press) and warm-up (press, hover) on whatever opens it. */
+function openHandlers(a: AppsItem, longPress: ReturnType<typeof useLongPress>) {
+  const lp = longPress.handlers(a.menu);
+  return {
+    onClick: (e: React.MouseEvent) => {
+      if (longPress.swallowClick()) return e.preventDefault();
+      a.open();
+    },
+    onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+      if (!a.menu) return;
+      e.preventDefault();
+      const r = e.currentTarget.getBoundingClientRect();
+      a.menu(e.clientX || r.left + r.width / 2, e.clientY || r.bottom);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      lp.onPointerMove(e);
+      if (e.pointerType === "mouse" && e.buttons === 0) a.hover?.();
+    },
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse" && e.buttons === 0) a.unhover?.();
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button === 0) a.press?.();
+      lp.onPointerDown(e);
+    },
+    onPointerUp: lp.onPointerUp,
+    onPointerCancel: () => {
+      lp.onPointerCancel();
+      a.unhover?.();
+      a.unpress?.();
+    },
+  };
 }
 
 /** Trash: the cloud files the user deleted, each with its days left, Restore and Delete now. */

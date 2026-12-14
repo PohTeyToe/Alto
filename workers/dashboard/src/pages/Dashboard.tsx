@@ -7,6 +7,7 @@ import { Invited } from "../components/Invited";
 import { useNavigate } from "react-router";
 import {
   AppGrid,
+  AppList,
   ConfirmDialog,
   Menu,
   OpenUrlSheet,
@@ -14,7 +15,7 @@ import {
   type AppsItem,
   type MenuItem,
 } from "../components/HomeSheets";
-import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { downloadApp, getApp, listApps, onAppsChanged, publisherLabel, type AppSummary } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { FILES_APP_DID } from "../lib/files-app";
@@ -60,6 +61,17 @@ const FILTERS: Record<Filter, { label: string; test: (a: AppSummary) => boolean 
   updates: { label: "Updates", test: (a) => Boolean(a.updates?.available) },
 };
 
+/** Home's apps as list rows or as the icon grid: kept on this device. */
+type View = "list" | "grid";
+const VIEW_KEY = "appos:home-view";
+const savedView = (): View => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list";
+  } catch {
+    return "list";
+  }
+};
+
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
 /**
@@ -82,6 +94,13 @@ export function Dashboard() {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [view, setView] = useState<View>(savedView);
+  const showAs = (v: View) => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {}
+  };
   const fileInput = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -253,12 +272,13 @@ export function Dashboard() {
     icon: a.icon,
     appKey: a.key,
     update: a.updates?.available && releaseLabel(a.updates.available),
+    description: publisherLabel(a).text,
     open: () => void launch(a.id),
     press: () => press(a.id, () => findOpen(a.id)),
     unpress: () => unpress(a.id),
     hover: () => hover(a.id, () => findOpen(a.id)),
     unhover: () => unhover(a.id),
-    menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
+    menu: (x, y, alignRight) => setMenu({ label: a.name, x, y, alignRight, items: appMenuItems(a) }),
   });
 
   // The Files app is in the dock, not the grid: the one here, or for the App Store's members the store's, which the
@@ -341,6 +361,21 @@ export function Dashboard() {
               </option>
             ))}
           </select>
+          <div className="home-view" role="group" aria-label="Show apps as">
+            <button type="button" aria-label="List" aria-pressed={view === "list"} onClick={() => showAs("list")}>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+                <path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </button>
+            <button type="button" aria-label="Grid" aria-pressed={view === "grid"} onClick={() => showAs("grid")}>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+                <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x="9" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+          </div>
           <button type="button" className="home-add" aria-haspopup="menu" onClick={addMenu}>
             <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
               <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -363,7 +398,7 @@ export function Dashboard() {
         </div>
       </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
-      {appItems.length > 0 && <AppGrid items={appItems} className="home-grid" />}
+      {appItems.length > 0 && (view === "grid" ? <AppGrid items={appItems} className="home-grid" /> : <AppList items={appItems} />)}
       {apps && allApps.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
       {apps && allApps.length > 0 && appItems.length === 0 && <p className="home-empty">No apps match.</p>}
 

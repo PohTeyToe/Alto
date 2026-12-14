@@ -2148,13 +2148,44 @@ button.home-add {
 .home-tools select {
   flex: none;
 }
-/* Phones: the tools get their own row under the title, the search taking what's left. */
+/* List or grid: two icon buttons in one outlined field, the shown one filled. */
+.home-view {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: var(--fill);
+}
+.home-view button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+.home-view button:hover {
+  color: var(--fg);
+}
+.home-view button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+/* Phones: the tools go under the title, the search on a row of its own. */
 @media (max-width: 560px) {
   .home-tools {
     flex-basis: 100%;
+    flex-wrap: wrap;
   }
   input.home-search {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
   }
 }
 .files {
@@ -2225,9 +2256,108 @@ button.file-row-open {
   -webkit-user-select: none;
   user-select: none;
 }
-/* Home's apps. */
+/* Home's apps as the icon grid. */
 .home-grid {
   margin-top: 16px;
+}
+
+/* Home's apps as list rows (HomeSheets.tsx AppList), after the design system's ListRow: two columns, a 36px
+   outlined tile, the name and one muted line, then More. */
+.app-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 0 32px;
+}
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 68px;
+}
+button.app-row-open {
+  --icon: 36px;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.app-row-open:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.app-row-media {
+  flex: none;
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.app-row-media .icon-tile {
+  border-radius: 0;
+}
+.app-row-media .icon-tile::after {
+  content: none;
+}
+.app-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.app-row-title,
+.app-row-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-row-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.app-row-desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.app-row-desc.update {
+  color: var(--fg);
+}
+button.app-row-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+}
+button.app-row-more:hover,
+button.app-row-more[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--fg);
 }
 
 /* App info's Files: the app's files and where each is stored. */
