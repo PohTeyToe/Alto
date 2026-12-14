@@ -165,20 +165,11 @@
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:calendar",
       "name": "Calendar",
-      "description": "Today's and upcoming events from your Google Calendar, read through Google Calendar Connector: this app never sees your Google sign-in.",
+      "description": "Today's and upcoming events from your Google Calendar, read-only. You sign in to Google once in Calendar; your events go from Google to your file and nowhere else.",
       "icon": "calendar/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "calendar/updates.json",
       "bundle": "calendar/calendar.swbn"
-    },
-    {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:gcal",
-      "name": "Google Calendar Connector",
-      "description": "Connects your Google Calendar to appOS, read-only. Your Google sign-in stays in this app; the apps it lists ask it for your events and never see the sign-in.",
-      "icon": "gcal/icon.svg",
-      "publisher": "appos.assistant-ui.workers.dev",
-      "feed": "gcal/updates.json",
-      "bundle": "gcal/gcal.swbn"
     },
     {
       "id": "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples",
