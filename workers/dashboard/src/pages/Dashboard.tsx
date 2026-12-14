@@ -14,6 +14,7 @@ import {
   useLongPress,
 } from "../components/HomeSheets";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { forkApp, forkConfirm, forkRefusal } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { FILES_APP_DID } from "../lib/files-app";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
@@ -320,6 +321,7 @@ export function Dashboard() {
       ...(app.remote
         ? []
         : [{ label: "Download", run: () => void downloadApp(app.id).catch((e: Error) => setError(`Could not save ${app.name}: ${e.message}`)) }]),
+      ...(forkRefusal(app) ? [] : [{ label: "Fork…", run: () => setSheet({ kind: "confirm", ...forkConfirm(app), run: () => forkApp(app.id).then(() => {}) }) }]),
       { separator: true, label: "Remove", danger: true, run: () => void confirmRemoveApp(app).catch(fail) },
     ];
   }
