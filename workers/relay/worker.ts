@@ -5,8 +5,8 @@
 //
 //   GET  /start      Go: the tab, from the shell. did, claim_state, authorize (the provider's whole sign-in URL), and the
 //                    shell's part: shell (its CIMD URL), redirect_uri (one of its dbcr_redirect_uris), state. "<app> by
-//                    <developer> wants to sign in with <provider's host>", named from the DID and its document (which
-//                    must resolve), and the one real click, with a token in its form and in __Host-dbcr-go
+//                    <developer> wants to sign in with <provider's host>", named from the DID, whose document must resolve,
+//                    and the one real click, with a token in its form and in __Host-dbcr-go
 //   POST /go         that click (the token must match): the flow in __Host-dbcr-flow, with a hash of the authorize URL,
 //                    then the provider, with this relay's /callback and state
 //   GET  /callback   Hold: the provider's return. The result in __Host-dbcr-result (5 minutes, once), and Return: the tab
@@ -128,11 +128,10 @@ async function mustServe(host: string, did: string, env: Env) {
 
 /**
  * What the relay takes from the app's DID document, besides that it resolves and lists a signing key: an optional
- * service entry `{ "type": "AppOSRelay", "name": "<the app's name>", "serviceEndpoint": ["https://<provider origin>", …] }`.
- * `name` is what the start page calls the app; `serviceEndpoint` the providers' origins `authorize` may be on.
+ * service entry `{ "type": "AppOSRelay", "serviceEndpoint": ["https://<provider origin>", …] }` (identity.ts
+ * RELAY_SERVICE_TYPE), the providers' origins `authorize` may be on. The start page names the app from its DID (named).
  */
 interface AppDoc {
-  name?: string;
   providers?: string[];
 }
 
@@ -146,17 +145,14 @@ const shown = (v: unknown) => {
 };
 
 function relayService(raw: unknown): AppDoc {
-  const e = relayServiceOf(raw);
-  if (!e) return {};
-  const providers = relayProviders(e.serviceEndpoint);
-  const name = shown(e.name);
-  return { ...(name && { name }), ...(providers.length && { providers }) };
+  const providers = relayProviders(relayServiceOf(raw)?.serviceEndpoint);
+  return providers.length ? { providers } : {};
 }
 
 /**
  * The app's DID document, read from its publisher (did-fetch.ts, as appOS's cloud does) and kept five minutes. The relay
  * vouches for no app whose document is missing, isn't the DID's, or lists no key to sign its code. A did:key is its own
- * document, with no name.
+ * document, with no providers.
  */
 async function appDoc(did: string): Promise<AppDoc> {
   const id = parseDid(did);
@@ -174,13 +170,13 @@ async function appDoc(did: string): Promise<AppDoc> {
   return doc;
 }
 
-/** Who the app is: its document's name, else its DID's last part, and the DID's host. Never words the request sends. */
-function named(did: string, doc: AppDoc): { app: string; by: string } {
+/** Who the app is: its DID's last part and its host. Never words the request or the document send. */
+function named(did: string): { app: string; by: string } {
   const id = parseDid(did);
   if (id?.method === "web") {
     const last = id.path.at(-1);
-    let app = doc.name;
-    if (!app && last) {
+    let app: string | undefined;
+    if (last) {
       try {
         app = shown(decodeURIComponent(last));
       } catch {
@@ -189,7 +185,7 @@ function named(did: string, doc: AppDoc): { app: string; by: string } {
     }
     return { app: app ?? id.host, by: id.host };
   }
-  return { app: doc.name ?? "An app", by: did.length > 40 ? `${did.slice(0, 24)}…${did.slice(-8)}` : did };
+  return { app: "An app", by: did.length > 40 ? `${did.slice(0, 24)}…${did.slice(-8)}` : did };
 }
 
 // ---- The shell's CIMD
@@ -434,7 +430,7 @@ const json = (body: unknown, status = 200, setCookies: string[] = []) => {
 };
 
 function startPage(ask: Ask): Response {
-  const { app, by } = named(ask.did, ask.doc);
+  const { app, by } = named(ask.did);
   const to = ask.authorize.host;
   // Double-submit: the form's token must match this cookie, which a cross-site page (or a sandboxed frame, whose Origin
   // is "null" too) neither sends nor reads.

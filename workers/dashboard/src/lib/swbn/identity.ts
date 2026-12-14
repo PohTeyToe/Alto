@@ -221,9 +221,13 @@ export async function relayLabel(id: string): Promise<string> {
 /** An app's relays are `<relayLabel(did)>.<RELAY_SUFFIX>`. */
 export const RELAY_SUFFIX = "relay.auiusercontent.com";
 
+/** The type of the DID document's service entry that lists an app's sign-in providers (relayServiceOf). */
+export const RELAY_SERVICE_TYPE = "AppOSRelay";
+
 /**
  * The sign-in providers an app's DID document lists in its service entry `{ "type": "AppOSRelay", "serviceEndpoint":
- * ["https://<provider origin>", …] }`: the origins its relay takes `authorize` on (workers/relay). Bare https origins only.
+ * ["https://<provider origin>", …] }` (RELAY_SERVICE_TYPE): the origins its relay takes `authorize` on (workers/relay).
+ * Bare https origins only.
  */
 export function relayProviders(serviceEndpoint: unknown): string[] {
   const ends = Array.isArray(serviceEndpoint) ? serviceEndpoint : [serviceEndpoint];
@@ -233,13 +237,13 @@ export function relayProviders(serviceEndpoint: unknown): string[] {
   });
 }
 
-/** The AppOSRelay service entry of `did`'s own DID document, or undefined. */
-export function relayServiceOf(doc: unknown, did?: string): { name?: unknown; serviceEndpoint?: unknown } | undefined {
+/** The RELAY_SERVICE_TYPE service entry of `did`'s own DID document, or undefined. */
+export function relayServiceOf(doc: unknown, did?: string): { serviceEndpoint?: unknown } | undefined {
   const d = doc as { id?: unknown; service?: unknown } | null;
   if (!d || typeof d !== "object" || (did !== undefined && d.id !== did) || !Array.isArray(d.service)) return undefined;
-  for (const e of d.service as { type?: unknown; name?: unknown; serviceEndpoint?: unknown }[]) {
+  for (const e of d.service as { type?: unknown; serviceEndpoint?: unknown }[]) {
     const types = Array.isArray(e?.type) ? e.type : [e?.type];
-    if (types.includes("AppOSRelay")) return e;
+    if (types.includes(RELAY_SERVICE_TYPE)) return e;
   }
   return undefined;
 }

@@ -67,14 +67,15 @@ backend refuses it.
 
 ## The app's DID document
 
-An app may say more in a service entry of its DID document:
+An app may list the providers it signs in with in a service entry of its DID document:
 
 ```json
-{ "id": "<did>#relay", "type": "AppOSRelay", "name": "Mail", "serviceEndpoint": ["https://accounts.google.com"] }
+{ "id": "<did>#relay", "type": "AppOSRelay", "serviceEndpoint": ["https://accounts.google.com"] }
 ```
 
-`name` is what the relay's page calls the app. `serviceEndpoint` lists the origins of the providers it signs in with
-(https): with it, `/start` refuses an `authorize` anywhere else. Without the entry, any https provider.
+`serviceEndpoint` lists the providers' origins (https): with it, `/start` refuses an `authorize` anywhere else, and
+appOS's shell names the provider when the tab leaves for the relay. Without the entry, any https provider. The page
+names the app from its DID alone ("mail by example.com"), never from words in a document or a request.
 
 The spec keeps the cookies in the relay's own script so the relay could be a static page. This relay is a Worker and
 keeps them HttpOnly instead: it fetches the shell's CIMD server side (shells don't need CORS on it), checks the
