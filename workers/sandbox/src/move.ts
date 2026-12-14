@@ -20,14 +20,15 @@
 // where it is unset, so what the app already wrote on the new origin wins. Not Cache Storage (the sandbox's copies of the
 // app's files, and caches), cookies, sessionStorage, the service worker or the companion origin's storage (the
 // extension host's, which it rebuilds). The old origin keeps its data, marked moved, so it is handed over once; erasing
-// the new copy (appos:erase, a takeover) erases the old one too. Until a boot settles the move (moveIn marks it), the
-// service worker turns down the parent's quick opens (sw.ts quickOpen), so every open goes through the boot page and
-// tries again.
+// the new copy (appos:erase, a takeover) erases the old one too. While a move is due (store.ts moveDue: never tried,
+// or failed long enough ago, a few times at most), the service worker turns down the parent's quick opens (sw.ts
+// quickOpen), so the open goes through the boot page, which tries it. A boot that fails records it, so the app it then
+// opens (by that same quick open) and the next opens run as they are until the next try is due.
 //
 // Remove after Mar 15, 2027, with MOVE_PATH: a copy not opened by then starts fresh.
 import { labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
 import { MOVE_PATH, movedFrom, originLabel } from "./config";
-import { DB_NAME, openStore, readMoved, readOriginMeta, writeMoved } from "./store";
+import { DB_NAME, moveDue, openStore, readMoved, readOriginMeta, writeMoved, writeMoveFailed } from "./store";
 import { eraseOrigin } from "./erase";
 
 interface IndexDump {
@@ -335,13 +336,18 @@ export function fromOldOrigin(drop: boolean, onData?: () => void): Promise<boole
   });
 }
 
-/** Moves the old origin's data here, once: on the first boot that settles it (fromOldOrigin). */
+/**
+ * Moves the old origin's data here, once: on the first boot that settles it (fromOldOrigin). A failure is recorded, and
+ * a later boot tries again once it is due (store.ts moveDue: a few times, further apart each time); the app opens
+ * either way. Offline it doesn't try, and nothing is counted.
+ */
 export async function moveIn(say: (text: string) => void): Promise<void> {
   if (!movedFrom(location.origin)) return;
   const db = await openStore();
   try {
-    if (await readMoved(db)) return;
+    if (!navigator.onLine || !(await moveDue(db))) return;
     if (await fromOldOrigin(false, () => say("Bringing over this app's data…"))) await writeMoved(db);
+    else if (navigator.onLine) await writeMoveFailed(db);
   } finally {
     db.close();
   }

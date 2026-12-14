@@ -381,11 +381,44 @@ export async function writeBinding(db: IDBDatabase, binding: OriginBinding): Pro
   return commit(db, tx);
 }
 
-/** move.ts: set once this origin's data has moved, in (on a copy's new origin) or out (on its old one). */
+/**
+ * move.ts: true once this origin's data has moved, in (on a copy's new origin) or out (on its old one). On a new origin
+ * whose move failed, `{ tries, at }`: how many boots tried it, and when the last did (moveDue).
+ */
 const MOVED_KEY = "moved";
+
+interface MoveTries {
+  tries: number;
+  at: number;
+}
 
 export async function readMoved(db: IDBDatabase): Promise<boolean> {
   return (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) === true;
+}
+
+/** How many failed moves a copy tries before it stays as it is, and the wait after the first (x4 after each). */
+const MOVE_TRIES = 6;
+const MOVE_WAIT_MS = 60_000;
+
+/**
+ * Whether a boot should try this origin's move (again): not settled, and its last failure long enough ago (1 minute,
+ * then 4, 16… for MOVE_TRIES tries). Until then the app opens as it is, and the service worker takes quick opens.
+ */
+export async function moveDue(db: IDBDatabase, now = Date.now()): Promise<boolean> {
+  const v = (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) as true | Partial<MoveTries> | undefined;
+  if (v === true) return false;
+  if (!v || typeof v !== "object" || typeof v.tries !== "number" || typeof v.at !== "number") return true;
+  return v.tries < MOVE_TRIES && (now - v.at >= MOVE_WAIT_MS * 4 ** (v.tries - 1) || now < v.at);
+}
+
+/** Records a boot's failed move (moveDue). */
+export async function writeMoveFailed(db: IDBDatabase, now = Date.now()): Promise<void> {
+  const v = (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) as true | Partial<MoveTries> | undefined;
+  if (v === true) return;
+  const tries = (v && typeof v === "object" && typeof v.tries === "number" ? v.tries : 0) + 1;
+  const tx = db.transaction(META, "readwrite");
+  tx.objectStore(META).put({ tries, at: now } satisfies MoveTries, MOVED_KEY);
+  return commit(db, tx);
 }
 
 export async function writeMoved(db: IDBDatabase): Promise<void> {
