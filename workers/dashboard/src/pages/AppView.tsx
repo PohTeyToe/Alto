@@ -47,7 +47,8 @@ import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppWithFiles, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { loadRoles } from "../lib/roles-account";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
-import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
+import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
+import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
@@ -376,6 +377,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   // so the frame launches only with the grants of the bundle it runs: an update signed by another key reads (and asks)
   // them afresh, and its frame never gets the old signer's.
   const [held, setHeld] = useState<{ did: string; grants: Grants }>();
+  // The file is on a host on the person's own network: the frame gets the local network (withFileNetwork).
+  const [fileNetwork, setFileNetwork] = useState(false);
   const bundleDid = app?.bundleId;
   const grants = held && held.did === bundleDid ? held.grants : undefined;
   const grantsRead = grants !== undefined;
@@ -438,6 +441,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           finalGrants = await grantsOf(readyApp.bundleId);
           if (cancelled) return;
         }
+        const onNetwork = await fileOnLocalNetwork(g.actor);
+        if (cancelled) return;
+        setFileNetwork(onNetwork);
         setLiveFile(g);
         if (base) setInstalled(base);
         if (readyApp) setHeld({ did: readyApp.bundleId, grants: finalGrants });
@@ -470,7 +476,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 
   useEffect(() => {
     if (!app || !slot.current || !grantsRead) return;
-    const allow = frameAllowFor(app.permissions, grants, app.apis);
+    const allow = withFileNetwork(frameAllowFor(app.permissions, grants, app.apis), fileNetwork);
     const early = takeover ? undefined : takeStoreBoot(slot.current, app, allow);
     const iframe = early?.iframe ?? document.createElement("iframe");
     iframe.className = "app-frame";
@@ -560,8 +566,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 
   // A grant change applies on the next navigation without restarting a running app.
   useEffect(() => {
-    if (app && frame.current && grants) frame.current.allow = frameAllowFor(app.permissions, grants, app.apis);
-  }, [app, grants]);
+    if (app && frame.current && grants) frame.current.allow = withFileNetwork(frameAllowFor(app.permissions, grants, app.apis), fileNetwork);
+  }, [app, grants, fileNetwork]);
 
   // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back
   // (appos:navigate); the file's URL alone shows where the app is.

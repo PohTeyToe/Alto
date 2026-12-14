@@ -171,10 +171,12 @@ export interface ErrorReport {
 export interface LiveWorkerHost {
   readonly id: string;
   readonly alwaysOn?: boolean;
+  readonly localNetwork?: boolean;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
+  holdBuild?(app: HostedApp, again: boolean): Promise<string>;
   errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
   prepareErrorReports?(batches?: number): void;
 }
@@ -216,6 +218,8 @@ export interface HostSignIn {
   iss: boolean;
   /** It says it's always on (appos_always_on): New counts it as a server. */
   alwaysOn: boolean;
+  /** It says it's on the person's own network (appos_local_network): its apps' frames get the local network. */
+  localNetwork: boolean;
 }
 export interface HostAccount {
   name?: string;
@@ -246,6 +250,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   /** The host's name in actor ids: its URL's host. */
   readonly id: string;
   alwaysOn: boolean;
+  localNetwork: boolean;
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
