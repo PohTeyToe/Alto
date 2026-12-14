@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Copies of a `did:web` or `did:plc` app follow the feed its DID document names (the `AppOSUpdates` entry), re-read
+  with every identity check, over the manifest's `appos.update`. `appos.update` is the feed of a `did:key` app, and the
+  fallback when the document names none; `appos publish` warns when the two differ.
 - `appos.dbat.fetch()` shows the same sheets as `backend.fetch` for what the person can act on: Sign in when they're
   signed out of the host, and a file's pending or denied upgrade.
 - Experimental: host-owned sign-in. `liveWorker.oauth(client)` answers where the file's sign-in to a provider stands
