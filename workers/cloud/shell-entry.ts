@@ -13,7 +13,7 @@ import { oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
-import { toRunner } from "./runner-reset";
+import { cutAnswer, isDropped, toRunner } from "./runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -564,6 +564,11 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (e instanceof SignInUnavailable) {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
         return fail("sign-in-unavailable", "appOS couldn't check your sign-in just now. Try again.", 503);
+      }
+      // A call Cloudflare dropped on the way (runner-reset.ts isDropped): the next try goes through.
+      if (isDropped(e)) {
+        log("shell-cut", { path: new URL(request.url).pathname });
+        return cutAnswer();
       }
       log("shell-error", { path: new URL(request.url).pathname, error: e instanceof Error ? e.message.slice(0, 300) : String(e) });
       return fail("cloud-error", "The appOS cloud hit an error. Try again.", 500);

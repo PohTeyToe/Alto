@@ -27,6 +27,7 @@ import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
+import { cutAnswer, isDropped } from "../cloud/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
 import { hex } from "./src/lib/swbn/digest";
 import { renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
@@ -484,6 +485,20 @@ function appAnswer(answer: Response): Response {
 }
 
 /**
+ * A request to the cloud's AppEntry. A call Cloudflare dropped on the way (workers/cloud/runner-reset.ts isDropped)
+ * answers the retryable 503 the cloud answers for one; anything else throws as it came.
+ */
+async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request): Promise<Response> {
+  try {
+    return await app.fetch(request);
+  } catch (e) {
+    if (!isDropped(e)) throw e;
+    console.log(JSON.stringify({ src: "appos", event: "cloud-app-cut", method: request.method }));
+    return cutAnswer();
+  }
+}
+
+/**
  * /api/cloud/app/* to the cloud's AppEntry: what apps send through their
  * backend handle, relayed by this page with the app's token. Only this
  * origin's own page may send them (an app frame is another site), and
@@ -503,9 +518,7 @@ async function appBackend(request: Request, env: Env): Promise<Response> {
   const headers = new Headers(request.headers);
   headers.delete("cookie");
   const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://appos-cloud.internal");
-  return env.CLOUD_APP.fetch(
-    new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }),
-  );
+  return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
 
 /** /api/cloud/* to the cloud, as the signed-in person (or anonymously). */
@@ -636,7 +649,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
     if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
     if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the app token as a bearer." }, { status: 401, headers: noStore });
     const target = new URL(`/v1/${app[2]}${url.search}`, "https://appos-cloud.internal");
-    return env.CLOUD_APP.fetch(new Request(target, { method: request.method, headers: new Headers(h), body: write ? request.body : undefined, redirect: "manual" }));
+    return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers: new Headers(h), body: write ? request.body : undefined, redirect: "manual" }));
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   // The webhook relay's host side (workers/cloud/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address
@@ -691,7 +704,7 @@ async function address(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
   const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://appos-cloud.internal");
-  return env.CLOUD_APP.fetch(new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+  return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
 
 /**
