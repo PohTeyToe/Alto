@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AppIcon } from "./components/AppIcon";
+import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
@@ -124,9 +125,21 @@ export function Layout() {
         <AppTabs />
       </header>
       <main className={`main${inApp ? " in-app" : ""}`}>
-        <Suspense fallback={null}>
-          <Outlet />
-        </Suspense>
+        {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. */}
+        <ErrorBoundary
+          key={location.pathname}
+          fallback={(error) => (
+            <div className="app-message" role="alert">
+              <h2>This page stopped</h2>
+              <p>{errorText(error)}</p>
+              <button onClick={() => window.location.reload()}>Reload</button>
+            </div>
+          )}
+        >
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
         <AppHost side={side} />
       </main>
       <DropToInstall />
