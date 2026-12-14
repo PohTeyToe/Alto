@@ -225,8 +225,9 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
       <p>
         <code>id</code> is the app's DID: a <code>did:key</code> (one Ed25519 key, the default of the CLI and of apps
         made on the device), a <code>did:web</code> (keys from the site's <code>did.json</code>) or a{" "}
-        <code>did:plc</code> (keys from <code>plc.directory</code>). The keys that may sign are the Ed25519 and P-256
-        keys in the DID document's <code>assertionMethod</code>; a <code>did:key</code> is its own key.
+        <code>did:plc</code> (keys from <code>plc.directory</code>). The keys that may sign a <code>did:web</code> are the
+        Ed25519 keys in its document's <code>assertionMethod</code>; a <code>did:plc</code>'s is the one Ed25519 key{" "}
+        <code>&lt;did&gt;#appos</code> in its <code>verificationMethod</code>; a <code>did:key</code> is its own key.
       </p>
       <p>
         The DID decides where the app runs. Its origin label is the lowercase base32 of the SHA-256 of the DID's UTF-8,
