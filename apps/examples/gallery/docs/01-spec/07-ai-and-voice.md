@@ -61,7 +61,7 @@ if ((await appos.LanguageModel.availability()) === "available") {
   - `maxOutputTokens` on `create()` and `prompt()`: the most one model call writes, thinking included. 4,096 unless set, up to the model's most.
   - `stopWhen(step)` on `prompt()`: runs after each step that called tools, with `{ index, text, calls: [{ name, input, output, error? }] }`. True ends the prompt there: it answers the text so far, and the conversation keeps the calls and their results. A prompt without it rejects once the model calls tools 32 times in a row without answering; with it, the loop runs until `stopWhen` or the model ends it.
   - `session.usage`: `inputTokens` (cached ones included), `cacheReadTokens`, `cacheWriteTokens`, `outputTokens`, `reasoningTokens` and `costUsd` so far.
-  - A `usage` event after each model call (`e.usage`, with the `model` that answered), and a `reasoning` event as the model thinks (`e.delta`).
+  - A `usage` event after each model call (`e.usage`, with the `model` that answered and its `finishReason`, the AI SDK's: `"stop"`, `"length"`, `"content-filter"`, `"tool-calls"`, `"error"`, `"interrupted"` or `"other"`), and a `reasoning` event as the model thinks (`e.delta`). `"length"` means the answer was cut off at its output limit, which can be below `maxOutputTokens` near the spend limit (below).
 - It never sets the page's global `LanguageModel`.
 
 `appos.LanguageModel` is the one way an app calls a model.
@@ -76,7 +76,7 @@ if ((await appos.LanguageModel.availability()) === "available") {
 - Each app has a daily limit, per UTC day, on every path: the app's page, and its server in the cloud (a Next.js route handler).
 - A finished call costs its token usage (input, cache reads and writes, output) at the model's list price. appOS keeps one price table. A model it doesn't know costs as much as the dearest one.
 - A call that ends before it finishes, because the app stopped it, the client went away or the provider cut it off, still counts: its prompt and what it streamed, estimated from their length. A call the provider refuses before answering costs nothing.
-- A call starts only when what it may cost (its prompt and output limit) fits in what the app's limit has left today, after its spend and what its running calls may cost. A call that doesn't fit gets a lower output limit, down to 256 tokens; below that it fails with `over-limit`. A higher `maxOutputTokens` holds more of the limit while the call runs.
+- A call starts only when what it may cost (its prompt and output limit) fits in what the app's limit has left today, after its spend and what its running calls may cost. A call that doesn't fit gets a lower output limit, down to 256 tokens; below that it fails with `over-limit`. A call cut off at that lower limit ends with `finishReason: "length"` on its `usage` event. A higher `maxOutputTokens` holds more of the limit while the call runs.
 - Signed in, the account meters both paths together. Signed out, appOS meters the app's calls on that device.
 - There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. A call writes at most 4,096 output tokens unless it asks for more (`maxOutputTokens`), up to the model's most.
 - An app embedded on another site (@assistant-ui/appos-host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's appOS account isn't used: an embed has no appOS sign-in.
