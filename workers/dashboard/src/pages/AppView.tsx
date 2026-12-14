@@ -654,12 +654,28 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
     };
   }, []);
   const [asking, setAsking] = useState<{ title: string; text: string; action: string; local: string[] }>();
-  const ask = () => removeAppConfirm(app).then(setAsking, (e: Error) => setFailed(e.message));
+  // Removing erases the app's origin in a hidden sandbox frame first, which can take many seconds (its companion
+  // origin alone may take 10): the button says so meanwhile, or a closed dialog over an unchanged page reads as a
+  // Remove that did nothing.
+  const [removing, setRemoving] = useState(false);
+  const ask = () => removeAppConfirm(app).then(setAsking, (e: unknown) => setFailed(shownError(e)));
   const remove = async () => {
     const local = asking?.local;
     setAsking(undefined);
     setFailed(undefined);
-    await removeAppWithFiles(app.id, eraseAppData, local).catch((e: Error) => setFailed(e.message));
+    setRemoving(true);
+    const started = performance.now();
+    const seconds = () => Math.round((performance.now() - started) / 1000);
+    try {
+      await removeAppWithFiles(app.id, eraseAppData, local);
+      if (seconds() >= 5) fileShellError("remove-slow", `Removing an app that can no longer open took ${seconds()} s`);
+    } catch (e) {
+      setFailed(shownError(e));
+      const code = (e as { code?: unknown } | null)?.code;
+      fileShellError("remove-failed", `Removing an app that can no longer open failed (${typeof code === "string" ? code : "no code"}) after ${seconds()} s`);
+    } finally {
+      setRemoving(false);
+    }
   };
   return (
     <div className="app-message" role="status" data-no-longer-opens>
@@ -667,13 +683,16 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       <p>Its publisher retired it, or this copy can't be checked anymore. You can remove it from this device.</p>
       {dev && <p>{detail}</p>}
       {failed && <p role="alert">{failed}</p>}
-      <button className="danger" onClick={() => void ask()}>
-        Remove {app.name}
+      <button className="danger" disabled={removing} aria-busy={removing} onClick={() => void ask()}>
+        {removing ? `Removing ${app.name}…` : `Remove ${app.name}`}
       </button>
       {asking && <ConfirmDialog title={asking.title} text={asking.text} action={asking.action} onClose={() => setAsking(undefined)} onConfirm={() => void remove()} />}
     </div>
   );
 }
+
+/** What a failed remove says: its error's words, or a sentence when it threw something else. */
+const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message : "Couldn't remove it. Try again.");
 
 /**
  * Puts the app's page `path` in the URL in place of what's there (no history entry: the app's own move made one), while
