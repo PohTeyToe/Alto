@@ -4,7 +4,7 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/s
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";
+import { FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, labelMatches, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
 import { eraseOrigin } from "./erase";
@@ -285,7 +285,7 @@ async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
   if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost, *.localhost or 127.0.0.1), with no query.");
   const from = new URL(id).origin;
   if (from !== parent) throw new Error(`An unsigned bundle must come from the embedding site's own origin (${parent}), not ${from}.`);
-  if (!(await owns(id))) throw new Error(`${location.host} is not the origin of ${id} for ${parentOrigin()}.`);
+  if (!(await owns(id))) throw Object.assign(new Error(`${location.host} is not the origin of ${id} for ${parentOrigin()}.`), { code: "wrong-origin" });
   return id;
 }
 
@@ -385,13 +385,13 @@ async function labelFor(id: string): Promise<string | undefined> {
   const p = parentOrigin();
   if (label && key && id.startsWith("did:")) {
     const chain = await chainOf(p, key);
-    if (label === (await labelInChain(id, chain).catch(() => ""))) {
+    if (labelMatches(label, await labelInChain(id, chain).catch(() => ""))) {
       boundId = id;
       boundChain = chain;
       return labelIn(id);
     }
   }
-  if (label && label === (await labelIn(id, p).catch(() => ""))) return labelIn(id);
+  if (labelMatches(label, await labelIn(id, p).catch(() => ""))) return labelIn(id);
   throw new Error(`${id} doesn't run on this origin for ${p}: a page's copy of an app runs on the origin made for that page${key ? " and its salt" : ""}.`);
 }
 
@@ -698,8 +698,8 @@ async function handle(origin: string, message: unknown) {
       const base = normalizeAppUrl(url, DEV_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
       // An app from a URL takes no salt.
-      const ok = base === url && !!label && label === (await labelIn(base, origin));
-      if (!ok) throw new Error(`${location.host} is not the origin of ${String(url)} for ${origin}.`);
+      const ok = base === url && labelMatches(label, await labelIn(base, origin));
+      if (!ok) throw Object.assign(new Error(`${location.host} is not the origin of ${String(url)} for ${origin}.`), { code: "wrong-origin" });
       const startPath = appPath(start) ?? new URL(base).pathname;
       const db = await openStore();
       await writeRemote(db, { base, start: startPath }, bindingDelta(origin));

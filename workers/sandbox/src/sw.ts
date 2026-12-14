@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, movedFrom, originLabel } from "./config";
+import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, labelMatches, movedFrom, originLabel } from "./config";
 import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
@@ -81,7 +81,7 @@ async function servedMeta(database: IDBDatabase, navigate: boolean): Promise<Ori
 async function labelFor(id: string, meta: Pick<OriginMeta, "parent" | "bound">): Promise<string | undefined> {
   const own = await labelIn(id).catch(() => undefined);
   if (!own || !LABEL) return undefined;
-  if (meta.parent && LABEL === (await labelIn(id, meta.parent).catch(() => ""))) return own;
+  if (meta.parent && labelMatches(LABEL, await labelIn(id, meta.parent).catch(() => ""))) return own;
   if (meta.bound === id) return own;
   return undefined;
 }
@@ -276,7 +276,7 @@ async function remoteApp(meta: OriginMeta): Promise<RemoteMeta | undefined> {
   if (remote?.meta !== meta) {
     const r = meta.remote;
     const parent = meta.parent;
-    const ok = r && LABEL && parent && LABEL === (await labelIn(r.base, parent).catch(() => ""));
+    const ok = r && parent && labelMatches(LABEL, await labelIn(r.base, parent).catch(() => ""));
     remote = { meta, app: ok ? r : undefined };
   }
   return remote.app;

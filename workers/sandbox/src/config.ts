@@ -59,8 +59,21 @@ export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
  */
 export const KEEP_LABEL = "appos-keep";
 
-/** Whether a label is an app's: 52 base32 characters (identity.ts labelIn), never the keep or a companion origin's. */
-export const isAppLabel = (label: string | undefined) => !!label && /^[a-z2-7]{52}$/.test(label);
+/**
+ * Whether a label is an app's: 52 base32 characters (identity.ts labelIn), or 26, the first half of one, where a page
+ * built before AUI-941 still opens its apps (labelMatches); never the keep or a companion origin's.
+ */
+export const isAppLabel = (label: string | undefined) => !!label && /^(?:[a-z2-7]{26}|[a-z2-7]{52})$/.test(label);
+
+/**
+ * Whether this origin's `label` is `whole` (labelIn, labelInChain): the same, or its first 26 characters. A page
+ * running appos-host 0.0.47 or older (a site that hasn't updated, an installed app that bundles one: the examples
+ * gallery, assistant-ui.com's embeds) still opens its apps on the 26-character label, and they keep running there.
+ * Its copies' data stays there until a newer page opens the app, which moves it (move.ts). A proof of origin
+ * (sw.ts originProof) takes only the whole label: 26 characters of a chain can be made to collide.
+ */
+export const labelMatches = (label: string | undefined, whole: string): boolean =>
+  !!label && whole.length === 52 && (label === whole || (label.length === 26 && whole.startsWith(label)));
 
 /**
  * The page on an app's old origin that hands its data to the new one (move.ts): until AUI-941 a copy's label was the
@@ -110,7 +123,7 @@ export const COMPANION_PARAM = "appos-companion";
  * (apps/code/vite.config.ts).
  */
 export function companionPair(origin: string, suffixes: readonly string[], toApp: boolean): string | undefined {
-  const m = /^(https?:\/\/)([a-z2-7]{52})(-companion)?\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
+  const m = /^(https?:\/\/)([a-z2-7]{52}|[a-z2-7]{26})(-companion)?\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
   if (!m || !suffixes.includes(m[4]) || toApp !== !!m[3]) return undefined;
   return `${m[1]}${m[2]}${toApp ? "" : "-companion"}.${m[4]}${m[5] ?? ""}`;
 }
