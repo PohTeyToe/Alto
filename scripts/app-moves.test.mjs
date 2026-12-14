@@ -1,9 +1,9 @@
 // node --test scripts/app-moves.test.mjs (Playwright's WebKit: `pnpm exec playwright install webkit` once)
 // An app's frame storage is only a cache: Safari and the iPhone app wipe a cross-site frame's IndexedDB and
 // localStorage at every quit. Each app here keeps its data in its file's LiveWorker, and what an older build kept in
-// the frame moves into the file when the file opens signed in (appos.moveLiveFile). For each: data kept the old way
+// the frame moves into the file when the file opens signed in (the shell has moved it to a host). For each: data kept the old way
 // moves in and leaves the frame, and is still there after a quit (a new browser context: the frame's storage gone).
-// The apps run on scripts/app-stub.mjs: ?local=<id> opens a file on this device, ?signedout keeps it there.
+// The apps run on scripts/app-stub.mjs: ?local=<id> opens a file made on this device, ?signedout keeps it there.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { webkit } from "playwright";

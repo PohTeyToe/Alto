@@ -410,20 +410,23 @@ export async function newFile(app: InstalledApp): Promise<string> {
 const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host"]);
 
 /**
- * appos.moveLiveFile(): a file on this device moves to the host new files go to (the person's default host; the app
- * has no say). A LiveWorker of the app's first class is made there, and the live file becomes it under
- * the same id; the app then moves in what its frame kept for the file (frame storage is only a cache: Safari wipes it
- * at every quit). Answers the LiveWorker, or undefined while no host can take it (signed out, offline). A file already
- * on a host answers its own. One move per file at a time, in every window: a second finds the first's.
+ * A file on this device of an app with LiveWorkers moves to a host when it opens (sandbox.ts, at the app's hello): the
+ * host new files go to (the person's default host; the app has no say). A LiveWorker of the app's first class is made
+ * there, as New would have made it signed in, and the live file becomes it under the same id; an app that kept data
+ * for the file in its frame moves it in (frame storage is only a cache: Safari wipes it at every quit). Answers the
+ * LiveWorker, or undefined when the file stays on this device: the app has no LiveWorkers, or no host can take it
+ * now (signed out, offline). A file already on a host answers its own. One move per file at a time, in every window:
+ * a second finds the first's.
  */
 export async function moveToHost(app: InstalledApp, id: string): Promise<string | undefined> {
-  const cls = app.remote ? undefined : classesOf(app)[0];
-  if (!cls) throw new CloudError("not-declared", `${app.name} has no LiveWorkers (appos.actors) to keep its files in.`);
+  const cls = app.remote ? undefined : firstClass(app);
+  if (!cls || !(await canMakeOnHosts())) return undefined;
   const move = async () => {
     const g = await getLiveFile(id);
-    if (!g || g.app !== app.id) throw new CloudError("no-file", "That file is gone.");
+    if (!g || g.app !== app.id) return undefined;
     if (g.actor) return g.actor;
-    if (g.kind !== "local" || g.live || g.actors) throw new CloudError("bad-request", "Only a file on this device moves to a host.");
+    // A file shared by link (appos.shareFile) and a workspace are already where they belong.
+    if (g.kind !== "local" || g.live || g.actors) return undefined;
     let actor: string;
     try {
       actor = (await newLiveWorker(backendApp(app), cls, g.title ? { title: g.title } : {})).id;

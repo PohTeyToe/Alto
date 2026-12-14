@@ -14,7 +14,7 @@ import {
 } from "./cloud";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
-import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
+import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
@@ -153,6 +153,9 @@ function mustDeclare<E extends Error>(app: Pick<InstalledApp, "apis">, api: Api 
   if (api && !declares(app.apis, api)) throw refuse(notDeclared(api));
 }
 
+/** How long an app's hello waits for its file to move to a host; the SDK gives the whole hello 20 s. */
+const MOVE_WAIT_MS = 10_000;
+
 const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
 /** What the appos-client SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
@@ -173,6 +176,20 @@ async function cloudRequest(
     const [current, removed] = await Promise.all([readCurrent(), keep ? peekRemoved(app.id) : takeRemoved(app.id)]);
     // Never drain removed files on `<head>` preflight: an app on an older SDK sends its own appos:hello after startup.
     if (preflight && removed.length) return { preflightSkipped: true };
+    // A file on this device of an app with LiveWorkers moves to the person's host before the app learns which file it
+    // runs (files.ts moveToHost), so the app only ever opens file.actor. No host, or none that answers in time: it
+    // stays here for this launch.
+    if (liveFile && !embed && liveFile.kind === "local" && !liveFile.actor && !liveFile.live && !liveFile.actors) {
+      const actor = await Promise.race([
+        moveToHost(current, liveFile.id).catch(() => {
+          fileShellError("move-failed", "A file on this device didn't move to a host");
+          return undefined;
+        }),
+        new Promise<undefined>((r) => setTimeout(r, MOVE_WAIT_MS)),
+      ]);
+      // The rest of this launch (shares, access) sees the file where it is now.
+      if (actor) Object.assign(liveFile, { kind: "cloud", actor });
+    }
     return {
       did: current.bundleId,
       name: app.name,
@@ -226,16 +243,10 @@ async function cloudRequest(
       // Not `id`: that names the request its reply answers.
       return { file: made.id, kind: made.kind };
     }
-    case "appos:move-file": {
-      // appos.moveLiveFile(): this file, on this device, moves to the host new files go to (files.ts moveToHost).
-      if (!liveFile) throw new CloudError("no-file", "This app runs no file to move.");
-      const actor = await moveToHost(current, liveFile.id);
-      if (!actor) return {};
-      // The rest of this launch (shares, access) sees the file where it is now.
-      liveFile.kind = "cloud";
-      liveFile.actor = actor;
-      return { actor };
-    }
+    case "appos:move-file":
+      // Builds of Dec 14, 2026 asked for the move the hello now makes (appos.moveLiveFile(), never released): they get
+      // where the file is, at once. Remove on Jan 14, 2027, with its line in sdk-requests.ts.
+      return liveFile?.actor ? { actor: liveFile.actor } : {};
     case "appos:files-new": {
       // appos.files.create(): the shell's New dialog; only the file the user made reaches the app.
       const kind = typeof msg.kind === "string" ? msg.kind : undefined;

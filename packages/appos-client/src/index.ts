@@ -1780,7 +1780,14 @@ export const appos = {
   liveText,
   /** Moves this frame's file to the cloud as a live file; resolves to its link. */
   shareFile,
-  /** The live file this frame runs; undefined when this frame was opened without a file. */
+  /**
+   * The live file this frame runs; undefined when this frame was opened without a file. In an app with LiveWorkers
+   * (appos.actors) a file is a LiveWorker on the person's host: open `actor` with appos.liveWorkers.open(). appOS
+   * picks the host, and moves a file made on this device (signed out) to it the next time it opens with a host that
+   * takes it, under the same `id`. So `actor` is missing only while no host can (signed out, offline). A frame's own
+   * storage is only a cache (Safari wipes it at every quit): what the app kept there for `id` meanwhile, it moves
+   * into the LiveWorker when it finds both, then deletes it there.
+   */
   async liveFile(): Promise<LiveFile | undefined> {
     return (await getHello()).grain;
   },
@@ -1916,24 +1923,6 @@ export const appos = {
       if (e instanceof CloudError && e.code === "cancelled") return null;
       throw e;
     }
-  },
-  /**
-   * Moves the file this frame runs from this device to the person's host: the host where appOS puts their new files
-   * (the app has no say). appOS makes a LiveWorker of the app's first class in appos.actors there, and this file is
-   * that LiveWorker from then on, under the same liveFile().id. Answers its LiveWorker id: move what this frame
-   * kept for the file into it, then delete it here. A frame's own storage is only a cache (Safari wipes it at every
-   * quit), so an app with LiveWorkers moves a file on this device as soon as it can. Null while no host can take it
-   * (signed out, offline): the file stays on this device. A file already on a host answers its LiveWorker.
-   */
-  async moveLiveFile(): Promise<{ actor: string } | null> {
-    const { actor } = await ask<{ actor?: string }>("appos:move-file", {}, 30_000);
-    if (!actor) return null;
-    const grain = (await getHello()).grain;
-    if (grain) {
-      grain.kind = "cloud";
-      grain.actor = actor;
-    }
-    return { actor };
   },
   /**
    * Opens another of this app's files (its id from liveFile()) in its own tab, as App info does: an app that
