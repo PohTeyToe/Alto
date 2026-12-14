@@ -146,7 +146,7 @@ async function renameFile(f: IndexedFile) {
 
 async function moveFile(f: IndexedFile) {
   const to = await moveDialog(f.host, f.title);
-  if (to !== null && to !== (f.folder ?? "")) await run(() => appos.files.move(f.key, to), `Couldn't move ${f.title}`);
+  if (to !== null && to !== (f.folder ?? "")) await run(() => appos.files.move(f.key, to, { from: f.title }), `Couldn't move ${f.title}`);
 }
 
 type DeleteKind = "trash" | "delete" | "remove";
@@ -167,10 +167,11 @@ async function deleteFile(f: IndexedFile, kind = deleteKind(f), changed = false)
         : await confirmIt(`Delete ${f.title}?`, f.host === "device" ? "Its data on this device is deleted. This can't be undone." : `It's deleted from ${host?.label ?? f.hostLabel} for everyone who has access. This can't be undone.`, "Delete");
   if (!ok) return;
   try {
-    await appos.files.delete(f.key, { expect: kind, at: f.at });
+    await appos.files.delete(f.key, { expect: kind, at: f.at, from: f.title });
     say("");
   } catch (e) {
-    if (e instanceof CloudError && e.code === "changed") return deleteFile(f, e.details.kind as DeleteKind, true);
+    // What Delete does changed: ask again. A name that changed (renamed elsewhere) is said, and the list read again.
+    if (e instanceof CloudError && e.code === "changed" && e.details?.kind) return deleteFile(f, e.details.kind as DeleteKind, true);
     say(`Couldn't ${kind === "remove" ? "remove" : "delete"} ${f.title}: ${why(e)}`);
   }
   await load();

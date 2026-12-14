@@ -7,7 +7,7 @@
 // The DID is a did:web on appOS's own domain, so only appOS's key signs a
 // bundle that passes as it.
 import { getApp } from "./apps";
-import { CloudError, driveChange } from "./cloud";
+import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { DEVICE, deleteFile, deleteKind, fileIndex, liveFileForLiveWorker, loadAllFiles, loadFileTree, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
@@ -120,6 +120,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     ops.open(await liveFileForLiveWorker(made.app, made.id, "new", made.title));
     return {};
   }
+  // The name the Files app showed is checked against the cloud's names now, not a listing from moments ago.
+  if (typeof msg.from === "string") dropCloudTreeCache();
   const all = await loadAllFiles();
   const f = all.find((x) => x.key === msg.key && x.app.bundleId !== self);
   if (!f) throw gone();
@@ -139,14 +141,15 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         return { title: name };
       }
       const id = owned(f, "renamed");
-      const r = await driveChange({ op, app: f.app.bundleId, id, name: msg.name });
+      // The Drive checks the name again as it writes: another change may have landed since the read above.
+      const r = await driveChange({ op, app: f.app.bundleId, id, name: msg.name, ...(typeof msg.from === "string" ? { from: msg.from } : {}) });
       // Its tab and Home show the new name too.
       if (f.liveFile && r.file) await updateLiveFile(f.liveFile.id, { title: r.file.name });
       return { title: r.file?.name };
     }
     case "move": {
       const id = owned(f, "moved");
-      await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "" });
+      await driveChange({ op, app: f.app.bundleId, id, folder: str(msg.folder) ?? "", ...(typeof msg.from === "string" ? { from: msg.from } : {}) });
       return {};
     }
     case "delete": {

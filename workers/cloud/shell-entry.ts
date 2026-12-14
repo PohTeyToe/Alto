@@ -94,8 +94,10 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
   const app = str(body?.app);
   const id = str(body?.id);
   if ((op === "rename" || op === "move") && app && parseDid(app) && id) {
-    if (op === "rename") return { op, app, id, name: body!.name, ...(body!.auto === true ? { auto: true } : {}) };
-    return { op, app, id, folder: str(body!.folder) ?? ROOT };
+    // `from`: the name the person was shown; the change is refused when the file is called something else now.
+    const from = str(body!.from);
+    if (op === "rename") return { op, app, id, name: body!.name, ...(body!.auto === true ? { auto: true } : {}), ...(from !== undefined ? { from } : {}) };
+    return { op, app, id, folder: str(body!.folder) ?? ROOT, ...(from !== undefined ? { from } : {}) };
   }
   if (op === "mkdir") return { op, name: body!.name, parent: str(body!.parent) ?? ROOT };
   if (op === "folder" && id) return { op, id, ...(body!.name !== undefined ? { name: body!.name } : {}), ...(str(body!.parent) !== undefined ? { parent: str(body!.parent) } : {}) };

@@ -1616,9 +1616,9 @@ export const appos = {
     async rename(key: string, name: string, { from }: { from?: string } = {}): Promise<string> {
       return (await ask<{ title: string }>("appos:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
     },
-    /** The Files app only: moves a file into a folder on its host ("" for the top). */
-    async move(key: string, folder: string): Promise<void> {
-      await ask("appos:files-do", { op: "move", key, folder }, 60_000);
+    /** The Files app only: moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
+    async move(key: string, folder: string, { from }: { from?: string } = {}): Promise<void> {
+      await ask("appos:files-do", { op: "move", key, folder, ...(from !== undefined ? { from } : {}) }, 60_000);
     },
     /**
      * The Files app only: deletes a file. Its owner's goes to Trash where its host has one ("trash") and for good
@@ -1626,10 +1626,10 @@ export const appos = {
      * `expect`: what the caller showed the person. When the shell would now do something else (the file's app was
      * installed meanwhile, say), it does nothing and rejects with CloudError "changed", whose `details.kind` is what
      * it would do now. `at`: the file's `at` as listed; a file on this device made since under the same key (another
-     * one) stays, and it rejects with CloudError "no-file".
+     * one) stays, and it rejects with CloudError "no-file". `from`: as for rename().
      */
-    async delete(key: string, { expect, at }: { expect?: "trash" | "delete" | "remove"; at?: number } = {}): Promise<"trash" | "delete" | "remove"> {
-      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(expect ? { expect } : {}), ...(at !== undefined ? { at } : {}) }, 60_000)).kind;
+    async delete(key: string, { expect, at, from }: { expect?: "trash" | "delete" | "remove"; at?: number; from?: string } = {}): Promise<"trash" | "delete" | "remove"> {
+      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(expect ? { expect } : {}), ...(at !== undefined ? { at } : {}), ...(from !== undefined ? { from } : {}) }, 60_000)).kind;
     },
     /** The Files app only: opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {
