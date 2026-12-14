@@ -33,7 +33,7 @@ const remote = new Map<string, HostBroker>();
 export async function brokerHelloFor(actor: string | undefined): Promise<{ frame: string; host: string } | undefined> {
   if (onShellHost(actor)) return brokerHello();
   const host = fileHost(actor, location.origin);
-  if (!host || missedLately(host)) return undefined;
+  if (!host || missedLately(host) || (retryAfter.get(host) ?? 0) > Date.now()) return undefined;
   let broker = remote.get(host);
   if (!broker) {
     const me = clientMetadata(location.origin);
@@ -46,13 +46,22 @@ export async function brokerHelloFor(actor: string | undefined): Promise<{ frame
   }
   const hello = await hostBrokerHello(broker);
   if (!hello) {
-    // Asked again by the next app that needs it; a host that answered without a broker not for a while, in any window.
-    broker.destroy();
-    remote.delete(host);
-    if ((await brokerNamed(broker)) === false) noteMiss(host);
+    // Still loading (its metadata or its page): kept, so a late load serves the next ask. A host that said it has no
+    // broker isn't asked again for a while, in any window; one that gave no answer (offline, 5xx) after a minute.
+    const named = await Promise.race([brokerNamed(broker), new Promise<"pending">((done) => setTimeout(() => done("pending"), 0))]);
+    if (named === false || named === undefined) {
+      broker.destroy();
+      remote.delete(host);
+      if (named === false) noteMiss(host);
+      else retryAfter.set(host, Date.now() + RETRY_MS);
+    }
   }
   return hello;
 }
+
+/** A host that gave no answer to go by (offline, 5xx) is looked up again after RETRY_MS, in this window. */
+const retryAfter = new Map<string, number>();
+const RETRY_MS = 60_000;
 
 /** How long a host found without a broker isn't looked up again. */
 const MISS_MS = 6 * 60 * 60 * 1000;
