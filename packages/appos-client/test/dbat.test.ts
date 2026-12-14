@@ -3,7 +3,7 @@
 // Run: node --test packages/appos-client/test/dbat.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DbatError, directFetch, directHost, fileHost, onShellHost, withConnect } from "../src/dbat.ts";
+import { DbatError, directFetch, directHost, directSocket, fileHost, onShellHost, withConnect } from "../src/dbat.ts";
 
 const SHELL = "https://appos.example";
 
@@ -95,4 +95,37 @@ test("a host that wants the person first: the shell connects it, and the token a
   calls.length = 0;
   assert.equal(await withConnect(async () => "first", connect(true), again), "first");
   assert.deepEqual(calls, []);
+});
+
+test("an app's own socket: to the file's host, the token in a subprotocol, the build in the query, its own protocols kept", async () => {
+  const opened: { url: string; protocols: string[] }[] = [];
+  class FakeSocket {
+    binaryType = "blob";
+    constructor(url: URL, protocols: string[]) {
+      opened.push({ url: String(url), protocols });
+    }
+    get protocol() {
+      return "appos";
+    }
+  }
+  const real = globalThis.WebSocket;
+  (globalThis as { WebSocket: unknown }).WebSocket = FakeSocket;
+  try {
+    const b = { host: "https://home.example.com", token: async () => "tok", build: async () => "h".repeat(128), version: "1.2.0", buildNumber: 7 };
+    const ws = await directSocket(b, "/actor/home.example.com-Board-abc/live", ["chat.v1"]);
+    const u = new URL(opened[0]!.url);
+    assert.equal(u.origin + u.pathname, "wss://home.example.com/api/cloud/app/v1/actor/home.example.com-Board-abc/live");
+    assert.equal(u.searchParams.get("appos_b"), "7");
+    assert.equal(u.searchParams.get("appos_h"), "h".repeat(128));
+    assert.deepEqual(opened[0]!.protocols, ["appos", "appos.bearer.tok", "chat.v1"]);
+    assert.equal(ws.protocol, "");
+    assert.equal(ws.binaryType, "arraybuffer");
+    await assert.rejects(directSocket(b, "//evil.example/x", []), TypeError);
+    await assert.rejects(directSocket(b, "/actor/x", ["appos.bearer.mine"]), TypeError);
+    // Plain http only on this machine (fileHost), and then ws.
+    await directSocket({ ...b, host: "http://localhost:8787" }, "/whoami", []);
+    assert.equal(new URL(opened.at(-1)!.url).protocol, "ws:");
+  } finally {
+    (globalThis as { WebSocket: unknown }).WebSocket = real;
+  }
 });

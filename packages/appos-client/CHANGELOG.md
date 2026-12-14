@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Experimental: `appos.dbat.connect(path, protocols?)`, a WebSocket to the app's backend straight from its origin with
+  its own token (in the `appos.bearer.` subprotocol), so live connections don't pass through the shell either. The host
+  checks it as it checks `appos.dbat.fetch`.
 - Copies of a `did:web` or `did:plc` app follow the feed its DID document names (the `AppOSUpdates` entry), re-read
   with every identity check, over the manifest's `appos.update`. `appos.update` is the feed of a `did:key` app, and the
   fallback when the document names none; `appos publish` warns when the two differ.

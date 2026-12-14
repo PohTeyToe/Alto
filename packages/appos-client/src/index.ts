@@ -27,7 +27,7 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { parentOrigin } from "./parent-origin.ts";
-import { askBroker, DbatError, directFetch, directHost, onShellHost, withConnect, type BrokerInfo } from "./dbat.ts";
+import { askBroker, DbatError, directFetch, directHost, directSocket, onShellHost, withConnect, type BrokerInfo, type DirectBackend } from "./dbat.ts";
 import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
 
 export type { OAuthClient, OAuthState } from "./oauth.ts";
@@ -319,6 +319,38 @@ let hello: Promise<Hello> | undefined;
 let dbatKept: { token: string; until: number } | undefined;
 /** The build the cloud runs for this app's own calls (appos.dbat.fetch()), as the shell said once it held it. */
 let dbatBuild: Promise<string> | undefined;
+
+/**
+ * Where this frame's own calls go (appos.dbat.fetch, .connect): the host its file names, never the page's word for it,
+ * with the app's token and the build the host runs. Throws "no-broker" (with the Sign in sheet on the shell's own host)
+ * or "wrong-host".
+ */
+async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
+  const to = directHost({ ...h, dbat: await brokerOf(h) }, parentOrigin());
+  if (!to) {
+    // The shell's own host names no broker while nobody is signed in: the same sheet as backend.fetch's.
+    if (onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", "Sign in to appOS Cloud first.", 401), liveWorkerPathOf(path));
+    throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
+  }
+  if ("refused" in to) {
+    appos.reportError("dbat-wrong-host");
+    throw new CloudError("wrong-host", "This page's host isn't the one this file is on, so the app's calls don't go to it.");
+  }
+  return {
+    host: to.host,
+    token: async (fresh) => (await dbatToken(fresh)).token,
+    build: (again) => {
+      if (again || !dbatBuild) {
+        const asked = ask<{ hash: string }>("appos:dbat-build", again ? { again: true } : {}, 120_000).then((r) => r.hash);
+        asked.catch(() => dbatBuild === asked && (dbatBuild = undefined));
+        dbatBuild = asked;
+      }
+      return dbatBuild;
+    },
+    version: h.version,
+    ...(h.build !== undefined ? { buildNumber: h.build } : {}),
+  };
+}
 
 let brokerAsked: Promise<BrokerInfo | undefined> | undefined;
 /**
@@ -2109,33 +2141,8 @@ export const appos = {
       const encoded = await bodyBytes(init.body, init.signal);
       if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
       const h = await getHello();
-      // The host the file names, never the page's word for it.
-      const to = directHost({ ...h, dbat: await brokerOf(h) }, parentOrigin());
-      if (!to) {
-        // The shell's own host names no broker while nobody is signed in: the same sheet as backend.fetch's.
-        if (onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", "Sign in to appOS Cloud first.", 401), liveWorkerPathOf(path));
-        throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
-      }
-      if ("refused" in to) {
-        appos.reportError("dbat-wrong-host");
-        throw new CloudError("wrong-host", "This page's host isn't the one this file is on, so the app's calls don't go to it.");
-      }
-      const { host } = to;
       const res = await directFetch(
-        {
-          host,
-          token: async (fresh) => (await dbatToken(fresh)).token,
-          build: (again) => {
-            if (again || !dbatBuild) {
-              const asked = ask<{ hash: string }>("appos:dbat-build", again ? { again: true } : {}, 120_000).then((r) => r.hash);
-              asked.catch(() => dbatBuild === asked && (dbatBuild = undefined));
-              dbatBuild = asked;
-            }
-            return dbatBuild;
-          },
-          version: h.version,
-          ...(h.build !== undefined ? { buildNumber: h.build } : {}),
-        },
+        await directBackend(h, path),
         path,
         { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal },
       ).catch((e: unknown) => {
@@ -2149,6 +2156,16 @@ export const appos = {
         if (err) explain(err, liveWorkerPathOf(path));
       }
       return res;
+    },
+    /**
+     * Experimental. A WebSocket to this app's backend on the host (a path as `backend.connect` takes it), opened straight
+     * from this app's origin with its own token (in a subprotocol: a browser's WebSocket takes no headers), so the shell
+     * never sees it. The host checks the token as for `fetch`. `protocols`: the app's own subprotocols; the socket's
+     * `protocol` is the one the backend chose, or "" when it chose none. Rejects as `fetch` does.
+     */
+    async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
+      const h = await getHello();
+      return directSocket(await directBackend(h, path), path, typeof protocols === "string" ? [protocols] : protocols);
     },
   },
   /**

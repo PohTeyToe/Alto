@@ -173,6 +173,35 @@ export interface DirectBackend {
   buildNumber?: number;
 }
 
+/** The subprotocol a socket's token rides in, and the one the host answers when the app named none (routing.ts). */
+const BEARER_PROTOCOL = "appos.bearer.";
+const APP_PROTOCOL = "appos";
+/** An app's own subprotocol: a token, not the platform's. */
+const OWN_PROTOCOL = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
+
+/**
+ * A WebSocket to the app's backend, straight from this origin with the app's token: the token in a subprotocol
+ * (appos.bearer.<token>), the build as appos_v/appos_b/appos_h, as the shell dials the cloud. Its `protocol` reads ""
+ * when the backend chose none (the host then answers "appos").
+ */
+export async function directSocket(b: DirectBackend, path: string, protocols: readonly string[]): Promise<WebSocket> {
+  const url = backendUrlAt(b.host, path);
+  if (!url) throw new TypeError(`appos.dbat.connect takes a path like "/actor/<id>/x", not ${JSON.stringify(path)}.`);
+  const own = protocols.filter((p) => typeof p === "string" && OWN_PROTOCOL.test(p) && !p.startsWith(APP_PROTOCOL));
+  if (own.length !== protocols.length) throw new TypeError("appos.dbat.connect: subprotocols are tokens, and appos… is the platform's.");
+  const [token, hash] = await Promise.all([b.token(false), b.build(false).catch(() => undefined)]);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.searchParams.set("appos_v", encodeURIComponent(b.version));
+  if (b.buildNumber !== undefined) url.searchParams.set("appos_b", String(b.buildNumber));
+  if (hash) url.searchParams.set("appos_h", hash);
+  const ws = new WebSocket(url, [APP_PROTOCOL, `${BEARER_PROTOCOL}${token}`, ...own]);
+  ws.binaryType = "arraybuffer";
+  // The platform's subprotocol isn't the app's: it reads as none.
+  const native = Object.getOwnPropertyDescriptor(WebSocket.prototype, "protocol")?.get;
+  if (native) Object.defineProperty(ws, "protocol", { get: () => (native.call(ws) === APP_PROTOCOL ? "" : native.call(ws)) });
+  return ws;
+}
+
 /**
  * One call to the app's backend, straight from this origin with the app's token: the shell never sees it. Once more with a
  * new token when the host refused the token, and once more after the shell put the build in the cloud again when the
