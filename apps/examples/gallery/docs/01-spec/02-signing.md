@@ -17,11 +17,37 @@ A signature only counts if its key is one the DID lists. A key that merely sits 
 
 - **`did:key:z6Mk…`**: an Ed25519 key. Only that key can sign the app. Needs no network. Apps you make here, push from a folder or install unsigned are `did:key` apps.
 - **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of appOS's learns which app runs. Without the header the app doesn't install; `appos publish` and `appos dev` refuse until it is there.
-- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for appOS.
+- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for appOS named `appos` ([below](#a-plc-key)).
 
 Only canonical DIDs are accepted, checked before anything is hashed: a lowercase public host, no port, no `localhost`, `.local` or other special-use names, no IP addresses, `%XX` escapes in uppercase and only where needed, no query or fragment.
 
-The keys allowed to sign are the Ed25519 keys in the document's `assertionMethod`; other keys there (P-256, secp256k1) are skipped. Each entry is either embedded or a `<did>#fragment` that points into the same document's `verificationMethod`. Its `controller` must be the DID, and the document's `id` must be the DID exactly. Keys are written as `Multikey` with `publicKeyMultibase`, or as `publicKeyJwk`. Nothing is fetched to look up a key.
+The keys allowed to sign a `did:web` are the Ed25519 keys in the document's `assertionMethod`; other keys there (P-256, secp256k1) are skipped. Each entry is either embedded or a `<did>#fragment` that points into the same document's `verificationMethod`. Its `controller` must be the DID, and the document's `id` must be the DID exactly. Keys are written as `Multikey` with `publicKeyMultibase`, or as `publicKeyJwk`. Nothing is fetched to look up a key.
+
+### A PLC key
+
+plc.directory writes no `assertionMethod`. A `did:plc` app's key is the one Ed25519 key whose id is `<did>#appos` in `verificationMethod`, with the DID as its `controller`; every other key in the document is skipped. Only the account's rotation keys can change `verificationMethod`, so `#appos` carries the same authority `assertionMethod` would.
+
+To add it, submit a PLC operation that sets `verificationMethods.appos` to the signing key's `did:key` (the `did:key:` line `appos keygen` prints) and keeps every other entry as it is:
+
+```json
+"verificationMethods": {
+  "atproto": "did:key:zQ3sh…",
+  "appos": "did:key:z6Mk…"
+}
+```
+
+When your PDS holds the rotation key, as it does for most Bluesky accounts, ask it with `com.atproto.identity.requestPlcOperationSignature` (it emails you a token), then `signPlcOperation` with that token and the whole map above, then `submitPlcOperation` with the signed operation. The PDS refuses an operation that drops or changes `atproto`. With a rotation key of your own, sign the operation yourself. The document then lists:
+
+```json
+{
+  "id": "did:plc:…#appos",
+  "type": "Multikey",
+  "controller": "did:plc:…",
+  "publicKeyMultibase": "z6Mk…"
+}
+```
+
+Without it, nothing may sign the app: appOS refuses it and says the document has no Ed25519 key at `#appos`. To change the key, set `appos` to the new one and sign the first release under it with the old key too ([Changing keys](#changing-keys)).
 
 ## Origins
 
