@@ -895,6 +895,7 @@ export function launch(
     let moved = false;
     const code = data.code;
     // Gone from its host, or below the floor its publisher's DID document sets now (boot.ts keepFloor): its newest build.
+    // One that doesn't move shows AppView's TooOld, whose Update asks again.
     if (code === "gone" || code === "below-floor") {
       // Off the boot page first: the relaunch on the new build sets the same URL, which wouldn't load it again.
       frame.clear("about:blank");
@@ -923,7 +924,8 @@ export function launch(
     }
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
     // App info shows what's kept: for an app that can no longer open, the words the person gets, not the check's.
-    if (persist) void updateApp(app.id, { problem: noLongerOpens(code) ? `${app.name} can no longer open.` : problem, sandbox: undefined });
+    const shownProblem = noLongerOpens(code) ? `${app.name} can no longer open.` : code === "below-floor" ? `This version of ${app.name} is too old to open. Update it.` : problem;
+    if (persist) void updateApp(app.id, { problem: shownProblem, sandbox: undefined });
     onError(problem, code);
     reveal();
   };
