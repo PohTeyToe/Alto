@@ -210,7 +210,11 @@ async function act(p: Proposal, path: string, body: unknown) {
   patch({ busy: true, failed: undefined });
   try {
     await post(`/proposals/${p.id}/${path}`, body);
-    const { waiting } = await call<{ waiting: Summary[] }>("/blueprints");
+    // Decided: it moves on even when reading what waits now fails (then, by what waited before), so it's never sent twice.
+    const waiting = await call<{ waiting: Summary[] }>("/blueprints").then(
+      (r) => r.waiting,
+      () => was.filter((w) => w.id !== p.id),
+    );
     if (!here()) return;
     const next = nextOf(was, waiting, p.id);
     if (next) open(next);
