@@ -343,7 +343,8 @@ export function findOpen(appId: string): Promise<string | undefined> {
 async function whereAppOpens(appId: string, make: boolean): Promise<string | undefined> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
-  if (app.extension) return fileAppTab(app.id, await liveFilesOf(app.id), getTabs());
+  // A tab left open on a file in Trash isn't where the app opens.
+  if (app.extension) return fileAppTab(app.id, (await liveFilesOf(app.id)).filter((g) => !g.actor || !inTrash.has(g.actor)), getTabs());
   if (!app.home) {
     const [localFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
     const local = homeFiles([app], localFiles, new Map(), new Set([...hidden, ...inTrash]));
