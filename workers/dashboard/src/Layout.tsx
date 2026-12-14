@@ -269,6 +269,11 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
             e.preventDefault();
             return;
           }
+          // The selected tab is where the person is: clicking it again leaves the URL and its Forward history alone.
+          if (active && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            e.preventDefault();
+            return;
+          }
           // Waking a sleeping tab paints its frame behind what shows first so switching never flashes a blank pane.
           if (!active && !awake && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
             e.preventDefault();
