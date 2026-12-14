@@ -160,7 +160,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         // Only from the origin the broker handed it to: the browser's Origin, which a page can't set.
         if (request.headers.get("origin") !== c.origin) return fail("wrong-origin", "This token was handed to another origin.", 403);
       } catch (e) {
-        return fail("bad-token", e instanceof TokenError ? e.message : "bad token", 401);
+        // The key store not answering is no bad token: it fails as the cloud does, not as a refusal to sign in again.
+        if (!(e instanceof TokenError)) throw e;
+        return fail("bad-token", e.message, 401);
       }
     } else {
       const { verifying } = await platformKeys(this.ctx.exports);
