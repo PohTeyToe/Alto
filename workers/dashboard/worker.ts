@@ -19,7 +19,7 @@ import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
-import { isProgramFile, refusal, SIGN_IN_JS, SIGN_IN_SCRIPT } from "./members-only";
+import { isLandingFile, isProgramFile, LANDING, refusal, SIGN_IN_JS, SIGN_IN_SCRIPT } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
@@ -303,10 +303,12 @@ interface CachedShellHtml extends CachedAsset {
 // Settled shell index.html per isolate, skipping env.ASSETS.fetch() on warm SPA navigations (each deploy starts fresh isolates).
 let cachedShell: CachedShellHtml | undefined;
 
-function extractShellLinks(html: string): string | undefined {
+/** The page's own scripts and styles under `dir` (the shell's /assets/, the landing page's /about/assets/) as a Link header. */
+function extractShellLinks(html: string, dir = "/"): string | undefined {
   const links: string[] = [];
   const seen = new Set<string>();
-  for (const m of html.matchAll(/\b(?:href|src)="(\/assets\/[^"]+\.(?:css|js))"/g)) {
+  for (const m of html.matchAll(/\b(?:href|src)="(\/[^"]+\.(?:css|js))"/g)) {
+    if (!m[1]!.startsWith(`${dir}assets/`)) continue;
     const asset = m[1]!;
     if (seen.has(asset)) continue;
     seen.add(asset);
@@ -419,17 +421,31 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env);
-  if (isProgramFile(new URL(request.url).pathname)) {
+  const { pathname } = new URL(request.url);
+  if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
-    if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
+    if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html") || pathname === LANDING) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
+  // Signed out at /: the landing page, with Sign in (landing/).
+  if (!session && pathname === "/" && isPageLoad(request)) return withCookies(await landingPage(request, env), setCookies);
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
   if (no && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   return withCookies(no ?? (await appFile(request, env)), [...setCookies, ...broker]);
+}
+
+/** The landing page's own page, from its build at /about/ (landing/vite.config.ts), with its own files to preload. */
+async function landingPage(request: Request, env: Env): Promise<Response> {
+  const res = await env.ASSETS.fetch(new Request(new URL(LANDING, request.url)));
+  if (!res.ok) return res;
+  const html = await res.text();
+  const headers = new Headers(res.headers);
+  const link = extractShellLinks(html, LANDING);
+  if (link) headers.set("Link", link);
+  return new Response(html, { status: 200, headers });
 }
 
 /**
