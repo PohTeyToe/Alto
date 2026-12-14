@@ -462,6 +462,21 @@ export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | 
 }
 
 /**
+ * One step of forking a file (POST /actor/<id>/_fork, workers/cloud/fork.ts): the shell's own call, made once the
+ * file's owner said yes. `more`: the copy isn't whole yet, and the next step goes on with it.
+ */
+export async function forkStep(app: BackendApp, id: string, body: { app?: string; hash?: string; fork?: string }): Promise<{ more: string } | { id: string; title: string }> {
+  const res = await actorCall(app, id, "_fork", "POST", body);
+  const out = (await res.json().catch(() => null)) as { fork?: string; id?: string; title?: string; error?: string; message?: string } | null;
+  if (!res.ok || !out) throw refusal(res, out);
+  if (res.status === 202 && out.fork) return { more: out.fork };
+  if (!out.id) throw refusal(res, null);
+  dropLiveWorkersCache(app.did);
+  if (body.app) dropLiveWorkersCache(body.app);
+  return { id: out.id, title: out.title ?? "" };
+}
+
+/**
  * A file's name as the file itself gives it: its LiveWorker's title() method, through the host's RPC route.
  * Undefined when the class has none, the host refuses, or it takes over 5 s. The shell
  * shows it and keeps no copy.
