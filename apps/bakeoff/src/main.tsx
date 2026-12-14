@@ -435,7 +435,8 @@ function Play({ client, worker, run, runs }: { client: Client; worker: LiveWorke
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const made = run.from === undefined && !run.craft ? conversionOf(run, runs) : run;
-  if (run.status !== "done") return null;
+  // A copy still arriving (Copy unfinished), or whose app run is, has nothing to play yet.
+  if (run.status !== "done" || run.copying || made?.copying) return null;
   const act = (work: () => Promise<unknown>) => {
     setBusy(true);
     setProblem(undefined);

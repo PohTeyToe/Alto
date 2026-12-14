@@ -324,7 +324,8 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   /** A run as another file had it, checked: ended, with what a run may hold. */
   const copiedRun = (id: number, run: Run): Run => {
     if (!run || typeof run !== "object" || run.id !== id) reject("run is the run being copied, with its id.", "bad-run");
-    if (file.runs.get(id)) reject(`This file has a run ${id} already.`, "exists");
+    // A copy of it that stopped partway (still copying) is the one exception: it starts over (Store.copyIn).
+    if (file.runs.get(id) && !file.runs.copying(id)) reject(`This file has a run ${id} already.`, "exists");
     if (run.status !== "done" && run.status !== "failed") reject(`Run ${id} is ${String(run.status)}; only ended runs are copied.`, "not-ended");
     text(run.prompt, LIMITS.prompt, "A prompt");
     if (!isAgent(run.agent)) reject(`No agent ${String(run.agent)}. Bakeoff runs ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
