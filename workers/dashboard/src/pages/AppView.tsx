@@ -1,7 +1,7 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { errorMessage } from "../lib/error-reports";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
@@ -97,12 +97,23 @@ async function readPaneRecord(id: string): Promise<{
   });
 }
 
+const LiveWorkerOpen = lazy(() => import("./LiveWorkerOpen").then((m) => ({ default: m.LiveWorkerOpen })));
+
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
  * live file id; an app's first live file has the app's id, so links from before
- * live files still open. The app itself runs in AppHost, outside the routes. */
+ * live files still open. A LiveWorker id (a host's file, as `appos host new` prints its link) opens that file
+ * (LiveWorkerOpen). The app itself runs in AppHost, outside the routes. */
 export function AppRoute({ tab }: { tab?: string } = {}) {
   const params = useParams();
   const id = tab ?? params.id;
+  if (!tab && id && parseLiveWorkerId(id)) {
+    const rest = params["*"];
+    return <LiveWorkerOpen key={id} id={id} page={rest ? `/${rest}` : undefined} />;
+  }
+  return <TabRoute id={id} />;
+}
+
+function TabRoute({ id }: { id?: string }) {
   // Before the route paints: its tab shows in the same frame as its pane.
   useLayoutEffect(() => {
     if (!id) return;
