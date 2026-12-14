@@ -44,7 +44,6 @@ test("Mail keeps a BYO client on a host with no MAIL_VAULT_KEY", async () => {
 test("no publisher key and no host key: no vault, and Mail says so", async () => {
   assert.equal(await Vault.forApp(undefined, {}, FILE, SALT), undefined);
   assert.equal(await Vault.forApp(undefined, { sealKey: async () => undefined }, FILE, SALT), undefined);
-  assert.equal(await Vault.forApp(undefined, { sealKey: async () => Promise.reject(new Error("down")) }, FILE, SALT), undefined);
   const account = new GoogleAccount(GMAIL, memoryStore(), undefined);
   assert.deepEqual(await account.status(), { noVault: true });
   await assert.rejects(account.setClient(CLIENT_ID, "GOCSPX-secret-value"), { code: "no-vault" });
@@ -62,4 +61,17 @@ test("the publisher's key seals when set; what either key sealed keeps opening",
   assert.equal(await both!.open("google:client", await byHost!.seal("google:client", "kept with the host's key")), "kept with the host's key");
   // Bound to its purpose.
   assert.equal(await both!.open("google:tokens", sealedBefore), undefined);
+});
+
+test("a sealKey() that fails is an error, and the next call tries again", async () => {
+  let calls = 0;
+  const flaky = { sealKey: async () => (++calls === 1 ? Promise.reject(new Error("down")) : hostKey) };
+  await assert.rejects(Vault.forApp(undefined, flaky, FILE, SALT), /down/);
+  calls = 0;
+  const vault = Vault.kept(() => Vault.forApp(undefined, flaky, FILE, SALT));
+  await assert.rejects(vault(), /down/);
+  const opened = await vault();
+  assert.ok(opened, "the retry opens the vault");
+  assert.equal(await vault(), opened, "and keeps it");
+  assert.equal(calls, 2);
 });

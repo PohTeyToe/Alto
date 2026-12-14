@@ -48,7 +48,6 @@ export class Mail extends DurableObject {
     sql.exec(`CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, kind TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL)`);
     return sql;
   })();
-  #vault: Promise<Vault | undefined> | undefined;
 
   get #appos(): Appos | undefined {
     return (this.env as { appos?: Appos }).appos;
@@ -60,13 +59,12 @@ export class Mail extends DurableObject {
     if (c?.role !== "owner" || c.via || c.web || c.signed) throw new MailError("forbidden", "Only this file's owner reads its mail, in the Mail app.");
   }
 
-  #openVault() {
+  #openVault = Vault.kept(() => {
     // Bound to this file: its instance (class, key, owner) as the platform names it.
     const i = this.#appos?.instance;
     const file = i?.name ? `${i.className ?? "Mail"}:${i.name}:${i.owner ?? ""}` : String(this.ctx.id ?? "");
-    this.#vault ??= Vault.forApp((this.env as Record<string, unknown>).MAIL_VAULT_KEY, this.#appos, file, "appos-mail-vault-v1");
-    return this.#vault;
-  }
+    return Vault.forApp((this.env as Record<string, unknown>).MAIL_VAULT_KEY, this.#appos, file, "appos-mail-vault-v1");
+  });
 
   async #google() {
     const store = {

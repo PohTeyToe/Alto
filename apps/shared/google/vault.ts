@@ -31,13 +31,28 @@ export class Vault {
    * ("appos-mail-vault-v1").
    */
   static async forApp(publisherKey: unknown, appos: Host | undefined, fileId: string, salt: string): Promise<Vault | undefined> {
-    let hostKey: string | undefined;
-    try {
-      hostKey = typeof appos?.sealKey === "function" ? await appos.sealKey() : undefined;
-    } catch {
-      hostKey = undefined;
-    }
+    // Only a host with no sealKey, or one that answers none, gives no host key: a call that fails is an error, never
+    // "no vault" (which would read every sealed value as missing).
+    const hostKey = typeof appos?.sealKey === "function" ? await appos.sealKey() : undefined;
     return Vault.open([publisherKey, hostKey], fileId, salt);
+  }
+
+  /**
+   * `open` once it gives a vault: the getter keeps that one, and a failed open or one with no vault is tried again on
+   * the next call (a host that couldn't answer sealKey() then doesn't leave the file without its vault).
+   */
+  static kept(open: () => Promise<Vault | undefined>): () => Promise<Vault | undefined> {
+    let kept: Promise<Vault | undefined> | undefined;
+    return () => {
+      if (kept) return kept;
+      const opening = open();
+      kept = opening;
+      const forget = () => {
+        if (kept === opening) kept = undefined;
+      };
+      opening.then((vault) => vault || forget(), forget);
+      return opening;
+    };
   }
 
   /** The vault over the usable secrets (strings of 32 or more), the first sealing; undefined when none is. */
