@@ -591,3 +591,63 @@ export declare const shellOnlyCall: (path: string, method: string) => boolean;
 export declare const APP_SANDBOXES: readonly ["https://{key}.apps.auiusercontent.com"];
 
 export declare const KIT_VERSION: number;
+
+// --- Host-owned sign-in (workers/cloud/oauth-signin.ts). Kit 23.
+/** How long a sign-in waits for its code, from its start. */
+export declare const OAUTH_FLOW_MS: number;
+/** The flow cookie: which flow this browser started (set at /start, read at /callback). */
+export declare const FLOW_COOKIE: string;
+/** An app's description of a provider (OAuthClient in @assistant-ui/appos), checked. */
+export interface OAuthDefinition {
+  authorize: string;
+  token: string;
+  revoke?: string;
+  scopes: string[];
+  params: Record<string, string>;
+  clientId: string;
+  clientSecret?: string;
+}
+/** A client the owner gave, bound to the token URL and authorize origin it was given for. */
+export interface KeptClient {
+  id: string;
+  secret?: string;
+  token: string;
+  authorize: string;
+}
+export interface Flow {
+  owner: string;
+  state: string;
+  url: string;
+  at: number;
+  started?: true;
+  back?: { to: string; state: string };
+}
+export interface FlowStore {
+  get<T>(key: string): T | undefined;
+  put(key: string, value: unknown): void;
+  delete(key: string): void;
+}
+/** The definition a call carries, checked; a string says what's wrong. */
+export declare function oauthDefinition(raw: unknown): OAuthDefinition | string;
+/** Why the app may not use this definition (its token and revoke hosts are https and in appos.network), or undefined. */
+export declare function networkRefusal(def: OAuthDefinition, network: "public" | readonly string[] | undefined): string | undefined;
+export declare const keptClient: (def: OAuthDefinition, client: { id: string; secret?: string }) => KeptClient;
+export declare function clientFor(def: OAuthDefinition, kept: KeptClient | undefined): { id: string; secret?: string } | undefined;
+export declare function clientInput(def: OAuthDefinition, raw: unknown): { id: string; secret?: string } | string;
+/** The host's redirect URI for an app: `${host}/dbcr/${did}/callback`. */
+export declare const redirectUriFor: (host: string, did: string) => string;
+export declare function dbcrRoute(pathname: string): { app: string; route: "start" | "callback" } | undefined;
+/** "<LiveWorker id>.<random>": a flow's or a state's, naming the file. */
+export declare const oauthFileRef: (file: string, nonce: string) => string;
+export declare function parseOauthFileRef(raw: unknown): { file: string; nonce: string } | undefined;
+export declare const oauthNonce: () => string;
+export declare const oauthErrorCode: (raw: unknown) => string;
+export declare function shellReturn(q: URLSearchParams, shells: readonly string[]): { to: string; state: string } | undefined;
+export declare function backToShell(back: { to: string; state: string }, outcome: string): Response;
+export declare function keepFlow(kv: FlowStore, flowNonce: string, flow: Flow, stateNonce: string): void;
+export declare function startFlow(kv: FlowStore, flowNonce: string, user: string | undefined, back: Flow["back"]): { url: string } | { refused: string };
+export declare function takeFlow(kv: FlowStore, stateNonce: string, cookie: string | undefined, user: string | undefined): { flow: Flow; flowNonce: string } | { refused: string; back?: Flow["back"] };
+export declare const flowCookie: (value: string | null) => string;
+export declare function cookieOf(header: string | null, name: string): string | undefined;
+/** A page for the person when there is no shell to send them back to. */
+export declare function callbackPage(outcome: string): Response;

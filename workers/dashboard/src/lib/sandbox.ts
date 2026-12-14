@@ -45,7 +45,7 @@ import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart, askToLeave, signInWith } from "./dbcr";
 import { brokerHello, brokerHelloFor, connectHost } from "./dbat";
-import { onShellHost } from "../../../../packages/appos-client/src/dbat";
+import { fileHost, onShellHost } from "../../../../packages/appos-client/src/dbat";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to appOS, "" on a shell with no one
@@ -114,10 +114,14 @@ function signInPage(raw: unknown): URL | undefined {
   const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   return url.protocol === "https:" || (url.protocol === "http:" && loopback) ? url : undefined;
 }
-/** This host's own start of a sign-in for the app `did`'s file: /dbcr/<DID>/start?flow=… on this origin, and nothing else. */
-function hostSignIn(raw: unknown, did: string): URL | undefined {
+/**
+ * The start of a sign-in for the app `did`'s file by the host that holds it: /dbcr/<DID>/start?flow=… on this origin
+ * (a cloud file, one on this device, or none), or on the file's own host (a file on a host the person connected,
+ * fileHost: its id names it, never the app), and nothing else.
+ */
+function hostSignIn(raw: unknown, did: string, actor: string | undefined): URL | undefined {
   const url = typeof raw === "string" && raw.length <= 8192 ? URL.parse(raw) : null;
-  if (!url || url.origin !== location.origin || url.pathname !== `/dbcr/${did}/start` || url.hash || [...url.searchParams.keys()].join() !== "flow") return undefined;
+  if (!url || (url.origin !== location.origin && url.origin !== fileHost(actor, location.origin)) || url.pathname !== `/dbcr/${did}/start` || url.hash || [...url.searchParams.keys()].join() !== "flow") return undefined;
   return url;
 }
 const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
@@ -1335,7 +1339,7 @@ export function launch(
         }
         // This host's start of a sign-in for this app, which goes on to the provider without the shell seeing where, or a
         // relay's page (deprecated).
-        const url = hostSignIn(msg.url, app.bundleId) ?? signInPage(msg.url);
+        const url = hostSignIn(msg.url, app.bundleId, liveFile?.actor) ?? signInPage(msg.url);
         if (!url) {
           post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts at this host's /dbcr/<the app's DID>/start, or a relay's https page." });
           break;
@@ -1349,7 +1353,7 @@ export function launch(
           const host = liveFile.actor ? parseLiveWorkerId(liveFile.actor)?.host : DEVICE;
           return host ? { name, host: host === DEVICE ? "this device" : hostLabel(host) } : undefined;
         };
-        const viaHost = url.origin === location.origin;
+        const viaHost = !!hostSignIn(url.href, app.bundleId, liveFile?.actor);
         void Promise.all([viaHost ? undefined : signInWith(url, app.bundleId), forFile().catch(() => undefined)]).then(([provider, file]) => askToLeave({
           appName: app.name,
           icon: app.icon,
