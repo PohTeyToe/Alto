@@ -12,6 +12,7 @@ import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type 
 import { fileHost, onShellHost } from "../../../../packages/appos-client/src/dbat";
 import { clientMetadata } from "../../client-metadata";
 import { promptQueue } from "./prompt-queue";
+import { wordAfterSignIn } from "./connect-wait";
 
 /** The broker's frame name (dbat.ts BROKER_NAME). */
 export const BROKER_NAME = "dbat";
@@ -101,7 +102,7 @@ export const onConnectPrompts = connectPrompts.on;
 export const answerConnectPrompt = connectPrompts.answer;
 
 const connecting = new Map<string, Promise<boolean>>();
-/** How long the broker framed again has to say it's ready. */
+/** How long the broker, asking again after the sign-in window came back, has to say it's ready. */
 const CONNECT_WAIT_MS = 20_000;
 
 /**
@@ -130,18 +131,17 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
         },
       });
       if (!went || !signedIn) return false;
-      // The broker asks the host again once the window is back, and says what it answered.
-      remoteWord.delete(host);
-      const next = new Promise<BrokerWord | "timeout">((done) => {
-        wordWaiters.set(host, done);
-        setTimeout(() => done("timeout"), CONNECT_WAIT_MS);
-      });
-      if (!(await signedIn)) {
-        wordWaiters.delete(host);
-        remoteWord.set(host, word);
-        return false;
-      }
-      return (await next) === "ready";
+      // The broker asks the host again once the window is back (however long the sign-in took), and says what it answered.
+      const said = await wordAfterSignIn<BrokerWord>(
+        signedIn,
+        (done) => {
+          remoteWord.delete(host);
+          wordWaiters.set(host, done);
+        },
+        CONNECT_WAIT_MS,
+      );
+      if (said !== "ready") wordWaiters.delete(host);
+      return said === "ready";
     })().finally(() => connecting.delete(host));
     connecting.set(host, pending);
   }
