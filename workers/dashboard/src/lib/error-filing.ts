@@ -125,15 +125,6 @@ export function fileShellError(code: string, message: string): void {
 }
 
 /**
- * A promise the browser rejected because this page is going away (Safari: "Promise was rejected because the browsing
- * context is going away", ER-3482): anything the shell still awaited as the tab left, a sign-in's navigation say.
- * Nothing is lost then, and nothing to file.
- */
-export function goingAway(reason: unknown): boolean {
-  return reason instanceof DOMException && reason.name === "AbortError" && /browsing context is going away/i.test(reason.message);
-}
-
-/**
  * The shell's own uncaught errors and rejections, console.error and .warn, CSP violations, resources that didn't load
  * and slow spots, filed as app "appos-shell" (another site's script's and a browser extension's are noise, not filed);
  * and every report still held, sent when the page hides (another tab, the app in the background) or goes away, so
@@ -143,7 +134,7 @@ export function watchShellErrors(): void {
   // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network. The rest
   // by the rule an app's page follows too (page-reports.ts).
   watchStaleChunks((message) => fileShellError("chunk", message));
-  watchPageReports(fileShellError, (reason) => isStaleChunk(reason) || goingAway(reason));
+  watchPageReports(fileShellError, isStaleChunk);
   // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts).
   watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report));
   const flushAll = () => {
