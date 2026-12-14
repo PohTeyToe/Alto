@@ -39,7 +39,7 @@ import {
   type VerifiedSummary,
 } from "./apps";
 import { runningApps } from "./logs";
-import { signedInFetch } from "./cloud";
+import { CloudError, latestCloudBundleOrThrow, signedInFetch } from "./cloud";
 import { bundleUrl } from "./bundle-url";
 import { appManifest, isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
 import { addedHosts, hostsText } from "./swbn/network";
@@ -538,6 +538,59 @@ export function installCloudBuild(id: string, hash: string): Promise<CheckResult
       return recordFailure(id, error);
     }
   });
+}
+
+/**
+ * A build that lets an app below its DID document's floor open again (AppView's TooOld), from every source the shell
+ * updates it from: its feed, the host of the file it opens (appForHostFile), the cloud's copy (installCloudBuild).
+ * "found" with the one to install; "updated" when a feed check installed one already; "none" only when every source
+ * answered and none has a build at or above `floor` (any newer build when the floor is unknown); "unknown" when one
+ * couldn't be asked (offline, a feed or host down, another window's check took over) and none was found.
+ */
+export type FloorUpdate = { status: "found"; install: () => Promise<CheckResult> } | { status: "updated" | "none" | "unknown" };
+
+export async function updateToFloor(app: InstalledApp, floor: number | undefined, actor?: string): Promise<FloorUpdate> {
+  const have = releaseOf(app).build ?? 0;
+  const reaches = (build?: number) => (build ?? 0) > have && (floor === undefined || (build ?? 0) >= floor);
+  const none: FloorUpdate = { status: "none" };
+  const unknown: FloorUpdate = { status: "unknown" };
+  const fromFeed = async (): Promise<FloorUpdate> => {
+    if (!feedUrl(app)) return none;
+    const r = await checkForUpdate(app.id, { manual: true }).catch((): CheckResult => ({ status: "failed", error: "" }));
+    if (r.status === "updated") return { status: "updated" };
+    if (r.status === "failed" || r.status === "skipped") return unknown;
+    if ((r.status === "available" || r.status === "ready" || r.status === "held") && reaches(r.build)) return { status: "found", install: () => updateNow(app.id) };
+    return none;
+  };
+  const fromCloud = async (): Promise<FloorUpdate> => {
+    try {
+      const latest = await latestCloudBundleOrThrow(app.bundleId);
+      if (!latest || latest.hash === app.bundleHash || !reaches(latest.build)) return none;
+      return { status: "found", install: () => installCloudBuild(app.id, latest.hash) };
+    } catch (error) {
+      // No cloud on this shell: it was never a source.
+      return error instanceof CloudError && error.code === "unavailable" ? none : unknown;
+    }
+  };
+  const fromHost = async (): Promise<FloorUpdate> => {
+    const ref = actor ? parseLiveWorkerId(actor) : undefined;
+    if (!ref || ref.host === CLOUD) return none;
+    try {
+      const saved = (await loadHosts()).hosts.find((h) => h.id === ref.host);
+      if (!saved) return none;
+      const named = (await new LiveWorkerHostClient(saved).files()).find((f) => f.id === actor)?.app;
+      const bundle = named?.did === app.bundleId ? named.bundle : undefined;
+      // The host names its build by URL, not number: installHostBuild reads it, and installs only a newer one.
+      if (!bundle || (app.bundleHash && bundle.endsWith(`/${app.bundleHash}`))) return none;
+      return { status: "found", install: () => installHostBuild(app.id, bundle, () => true) };
+    } catch {
+      return unknown;
+    }
+  };
+  const all = await Promise.all([fromFeed(), fromCloud(), fromHost()]);
+  return (
+    all.find((r) => r.status === "updated") ?? all.find((r) => r.status === "found") ?? all.find((r) => r.status === "unknown") ?? none
+  );
 }
 
 /** How long an open waits for a host to name its build before it launches the one here. */

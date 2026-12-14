@@ -40,7 +40,7 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { appForHostFile, appForOpen, checkForUpdate, feedUrl, updateNow } from "../lib/updates";
+import { appForHostFile, appForOpen, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
@@ -613,7 +613,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           </Link>
         </div>
       ) : error && app && errorCode === "below-floor" ? (
-        <TooOld app={app} detail={error} onUpdated={() => setGeneration((g) => g + 1)} />
+        <TooOld app={app} actor={liveFile?.actor} detail={error} onUpdated={() => setGeneration((g) => g + 1)} />
       ) : error && app && noLongerOpens(errorCode) ? (
         <NoLongerOpens app={app} detail={error} />
       ) : error ? (
@@ -709,22 +709,29 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
 
 /**
  * An installed app whose build is below the floor its DID document sets now (boot.ts keepFloor, code "below-floor"). When
- * its feed or host has a build at or above that floor, the person updates it (installed, then opened); only when no
- * build reaches the floor does it read as an app that can no longer open, with Remove (NoLongerOpens).
+ * any source the shell updates from (its feed, its file's host, the cloud) has a build at or above that floor, the
+ * person updates it (installed, then opened); only when every source answered and none does is it an app that can no
+ * longer open, with Remove (NoLongerOpens). A source that couldn't be asked keeps Update, which asks again.
  */
-function TooOld({ app, detail, onUpdated }: { app: InstalledApp; detail: string; onUpdated: () => void }) {
+function TooOld({ app, actor, detail, onUpdated }: { app: InstalledApp; actor?: string; detail: string; onUpdated: () => void }) {
   const [state, setState] = useState<"checking" | "update" | "updating" | "none">("checking");
   const [failed, setFailed] = useState<string>();
+  const found = useRef<FloorUpdate>(undefined);
+  const look = async () => {
+    const r = await updateToFloor(app, await didFloor(app.bundleId), actor);
+    found.current = r;
+    return r;
+  };
   useEffect(() => {
     let live = true;
-    void updateReaching(app).then((r) => {
+    void look().then((r) => {
       if (!live) return;
-      setState(r === "updated" ? "updating" : r === false ? "none" : "update");
-      if (r === "unknown") setFailed(`Couldn't check for an update to ${app.name}. Try again in a moment.`);
-      if (r === "updated") onUpdated();
-      // App info keeps what this found: an update to take, or an app that can no longer open. A check that failed or
-      // didn't run leaves it as the boot said ("too old to open"): the next open asks again.
-      else if (r !== "unknown") void updateApp(app.id, { problem: r ? `This version of ${app.name} is too old to open. Update it.` : `${app.name} can no longer open.` }).catch(() => {});
+      setState(r.status === "updated" ? "updating" : r.status === "none" ? "none" : "update");
+      if (r.status === "unknown") setFailed(`Couldn't check for an update to ${app.name}. Try again in a moment.`);
+      if (r.status === "updated") onUpdated();
+      // App info keeps what this found: an update to take, or an app that can no longer open. A source that couldn't
+      // be asked leaves it as the boot said ("too old to open"): the next open asks again.
+      else if (r.status !== "unknown") void updateApp(app.id, { problem: r.status === "found" ? `This version of ${app.name} is too old to open. Update it.` : `${app.name} can no longer open.` }).catch(() => {});
     });
     return () => {
       live = false;
@@ -735,9 +742,14 @@ function TooOld({ app, detail, onUpdated }: { app: InstalledApp; detail: string;
   const update = async () => {
     setState("updating");
     setFailed(undefined);
-    const r = await updateNow(app.id).catch((e: unknown): { status: "failed"; error: string } => ({ status: "failed", error: errorMessage(e) }));
-    if (r.status === "updated") return onUpdated();
-    setFailed(r.status === "failed" ? r.error : `${app.name} didn't update. Try again in a moment.`);
+    // Asked again when the first look didn't get through.
+    const source = found.current?.status === "found" ? found.current : await look().catch((): FloorUpdate => ({ status: "unknown" }));
+    if (source.status === "updated") return onUpdated();
+    if (source.status === "none") return setState("none");
+    const r = source.status === "found" ? await source.install().catch((e: unknown): { status: "failed"; error: string } => ({ status: "failed", error: errorMessage(e) })) : undefined;
+    if (r?.status === "updated") return onUpdated();
+    found.current = undefined;
+    setFailed(r?.status === "failed" ? r.error : `${app.name} didn't update. Try again in a moment.`);
     setState("update");
   };
   return (
@@ -750,27 +762,6 @@ function TooOld({ app, detail, onUpdated }: { app: InstalledApp; detail: string;
       </button>
     </div>
   );
-}
-
-/**
- * Whether `app`'s feed (or host) has a build at or above the floor its DID document sets: "updated" when the check
- * installed it already (an app that updates on its own), true when one is there to install, false only when the check
- * answered and no build reaches the floor (or the app has no feed to update from), "unknown" when it failed (offline,
- * the feed down).
- * Unknown floor: any newer build.
- */
-async function updateReaching(app: InstalledApp): Promise<boolean | "updated" | "unknown"> {
-  const [found, floor] = await Promise.all([
-    checkForUpdate(app.id, { manual: true }).catch(() => ({ status: "failed" as const })),
-    didFloor(app.bundleId),
-  ]);
-  if (found.status === "updated") return "updated";
-  // No feed to update from: no build will ever reach the floor. Failed (offline, the feed down) or skipped (another
-  // window's check took over) only didn't get an answer this time.
-  if (!feedUrl(app)) return false;
-  if (found.status === "failed" || found.status === "skipped") return "unknown";
-  if (found.status !== "available" && found.status !== "ready" && found.status !== "held") return false;
-  return floor === undefined || (found.build ?? 0) >= floor;
 }
 
 /** The floor `did`'s document sets, read from its publisher as the sandbox reads it (allowedKeys). */
