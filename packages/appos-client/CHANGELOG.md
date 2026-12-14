@@ -17,8 +17,7 @@
   on other hosts or live connections, and Trash, deleting, sharing, opening to the web and agents answer 403
   `"shell-only"`. `backend.fetch` is unchanged. The calls go to the host the app's file names (a cloud file's, or with
   none, the shell's own origin as the browser says it), never to a host the page names: a page whose broker is on
-  another host rejects with `"wrong-host"`, one running an older build than the app ran on that file here with
-  `"older-build"`. On a site (appos-host), which opens no file, they go to the site's host.
+  another host rejects with `"wrong-host"`. On a site (appos-host), which opens no file, they go to the site's host.
 
 ## 0.0.33
 

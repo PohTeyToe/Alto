@@ -2004,8 +2004,8 @@ export const appos = {
      * way, appOS doesn't see the answer (your role in a file, an AI call it refused), and Trash, deleting, sharing,
      * opening to the web and agents are refused (403 "shell-only"). The calls go to the host the file this frame runs
      * names (an appOS cloud file, or none: the shell's own origin as the browser says it), never to one the page names:
-     * a page whose broker is elsewhere rejects with "wrong-host", and one that runs an older build than this app ran on
-     * the file here rejects with "older-build". On a site (appos-host), which opens no file, they go to the site's host.
+     * a page whose broker is elsewhere rejects with "wrong-host". On a site (appos-host), which opens no file, they go to
+     * the site's host.
      * Rejects as `token()` does; else resolves to the host's answer, whatever its status.
      */
     async fetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -2014,23 +2014,12 @@ export const appos = {
       const encoded = await bodyBytes(init.body, init.signal);
       if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
       const h = await getHello();
-      let store: Storage | undefined;
-      try {
-        store = localStorage;
-      } catch {
-        /* blocked: no build kept */
-      }
       // The host the file names, never the page's word for it.
-      const to = directHost(h, parentOrigin(), store);
+      const to = directHost(h, parentOrigin());
       if (!to) throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
       if ("refused" in to) {
-        appos.reportError(`dbat-${to.refused}`);
-        throw new CloudError(
-          to.refused,
-          to.refused === "wrong-host"
-            ? "This page's host isn't the one this file is on, so the app's calls don't go to it."
-            : "This page runs an older build of the app than it ran on this file here, so its calls don't go.",
-        );
+        appos.reportError("dbat-wrong-host");
+        throw new CloudError("wrong-host", "This page's host isn't the one this file is on, so the app's calls don't go to it.");
       }
       const { host } = to;
       return directFetch(
