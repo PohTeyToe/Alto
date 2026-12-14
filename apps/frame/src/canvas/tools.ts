@@ -1,4 +1,4 @@
-import { boundsOfPoints, invert, IDENTITY, makeNode, newId, nextName, placementIn, samplePath, topIndex, transformPoint, worldMatrix, type Matrix, type PathPoint, type SceneNode, type TextNode, type Vec } from "../model";
+import { ancestorsOf, boundsOfPoints, invert, IDENTITY, makeNode, newId, nextName, placementIn, samplePath, topIndex, transformPoint, worldMatrix, type Matrix, type PathPoint, type SceneNode, type TextNode, type Vec } from "../model";
 import type { Editor, Tool } from "../state/editor";
 import { measureText } from "./measure";
 
@@ -36,9 +36,7 @@ export function selectTool(editor: Editor, tool: Tool) {
 /** Starts editing a text node; a new one (not yet in the document) is created when the edit commits. */
 export function startTextEdit(editor: Editor, node: TextNode, isNew: boolean) {
   const { doc } = editor.getState();
-  const ancestors: string[] = [];
-  for (let id = node.parentId; id !== null && doc.nodes[id]; id = (doc.nodes[id] as SceneNode).parentId) ancestors.push(id);
-  const place = isNew ? undefined : { world: worldMatrix(doc, node), ancestors };
+  const place = isNew ? undefined : { world: worldMatrix(doc, node), ancestors: ancestorsOf(doc, node.id).map((a) => a.id) };
   editor.set({ textEdit: { node, isNew, place }, selection: isNew ? [] : [node.id] });
 }
 
@@ -64,9 +62,11 @@ export function commitTextEdit(editor: Editor, content?: string) {
   const current = doc.nodes[textEdit.node.id] as TextNode | undefined;
   if (!isNew && !current) {
     if (!text.trim() || text === textEdit.node.content) return;
-    // Where it was on screen, in the nearest of its frames still there (its own may have gone with it).
-    const parentId = textEdit.place?.ancestors.find((id) => doc.nodes[id]) ?? null;
-    const at = textEdit.place ? placementIn(doc, textEdit.node, parentId, textEdit.place.world) : {};
+    // In its own frame where it was in it, even if the frame moved; that frame gone with it, where it was on screen, in
+    // the nearest of its frames still there.
+    const own = textEdit.node.parentId;
+    const parentId = own !== null && doc.nodes[own] ? own : (textEdit.place?.ancestors.find((id) => doc.nodes[id]) ?? null);
+    const at = parentId !== own && textEdit.place ? placementIn(doc, textEdit.node, parentId, textEdit.place.world) : {};
     const node = { ...textEdit.node, ...at, id: newId(), parentId, index: topIndex(doc, parentId), content: text, ...measureText({ ...textEdit.node, content: text }) };
     editor.commit([{ type: "create", node }], [node.id]);
     editor.set({ notice: "Someone else deleted that text layer while you wrote in it. Your text is kept as a new layer." });
