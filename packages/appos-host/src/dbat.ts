@@ -27,6 +27,11 @@ export interface DbatBrokerOptions {
   /** Where the host's sign-in sends the person back: one of the CIMD's redirect_uris, exactly. */
   redirectUri: string | URL;
   /**
+   * The only path this page frames a broker at (its CSP's frame-src may allow just that, as appOS's shell does): a host
+   * whose metadata names another counts as one without a broker. Any path when left out.
+   */
+  framePath?: string;
+  /**
    * The host needs the person first: to sign in ("login_required"), or to let this site open their apps
    * ("consent_required"). Show your own button that calls `signIn()`. Apps' token asks fail with the same code until then.
    */
@@ -164,7 +169,7 @@ export function unstable_dbatBroker(options: DbatBrokerOptions): DbatBroker {
       .catch(() => undefined)) as { issuer?: unknown; dbat_frame_endpoint?: unknown; dbat_signin_endpoint?: unknown } | null | undefined;
     const src = endpoint(meta?.dbat_frame_endpoint, host);
     signinUrl = endpoint(meta?.dbat_signin_endpoint, host);
-    const has = !!src && meta?.issuer === host;
+    const has = !!src && meta?.issuer === host && (options.framePath === undefined || src.pathname === options.framePath);
     if (destroyed || !has) {
       loaded();
       return meta === undefined ? undefined : has;

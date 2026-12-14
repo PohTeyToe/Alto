@@ -44,7 +44,7 @@ import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart, askToLeave, signInWith } from "./dbcr";
-import { brokerHello, brokerHelloFor, connectHost } from "./dbat";
+import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
 import { onShellHost } from "../../../../packages/appos-client/src/dbat";
 import { hostSignIn } from "./sign-in-start";
 
@@ -397,7 +397,12 @@ async function cloudRequest(
     case "appos:dbat-connect":
       // An app whose target's host refused its token (login_required, consent_required): "Connect <host>", then its
       // broker again. Only the shell's question and the host's own page: the app learns only whether to ask again.
-      return { connected: await connectHost(callActor(msg.to, liveFile?.actor)) };
+      {
+        const actor = callActor(msg.to, liveFile?.actor);
+        const connected = await connectHost(actor);
+        // Out of reach for no reason the person can fix here: the app shows its plain offline state, not a sheet.
+        return connected ? { connected } : { connected, ...((await hostOffline(actor)) ? { offline: true } : {}) };
+      }
     case "appos:dbat-build":
       // The build the app's own calls to a host name, held by that host first. Only that: the calls themselves go from
       // the app's origin with its own token, never through here.

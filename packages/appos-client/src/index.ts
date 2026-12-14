@@ -436,9 +436,16 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
 async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
   if (h.site || target.host === hostOrigin(parentOrigin())) return false;
   const st = stateOf(target);
-  const asked = (st.connect ??= ask<{ connected?: boolean }>("appos:dbat-connect", targetAsk(target), 15 * 60_000).then(
-    (r) => r.connected === true,
-    () => false,
+  const asked = (st.connect ??= ask<{ connected?: boolean; offline?: boolean }>("appos:dbat-connect", targetAsk(target), 15 * 60_000).then(
+    (r) => {
+      // The host is out of reach (offline, slow), not kept out: the call fails as offline, with no sheet.
+      if (r.offline === true) throw new CloudError("unreachable", `${new URL(target.host).host} can't be reached right now.`);
+      return r.connected === true;
+    },
+    (e: unknown) => {
+      if (e instanceof CloudError && e.code === "unreachable") throw e;
+      return false;
+    },
   ));
   try {
     return await asked;

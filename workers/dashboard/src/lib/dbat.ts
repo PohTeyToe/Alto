@@ -11,6 +11,7 @@ import { useAccount } from "./cloud";
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/appos-host/src/dbat";
 import { fileHost, onShellHost } from "../../../../packages/appos-client/src/dbat";
 import { clientMetadata } from "../../client-metadata";
+import { REMOTE_BROKER_PATH } from "./broker-path";
 import { promptQueue } from "./prompt-queue";
 import { wordAfterSignIn } from "./connect-wait";
 
@@ -71,7 +72,7 @@ function frameRemote(host: string): HostBroker | undefined {
     wordWaiters.delete(host);
   };
   try {
-    const broker = unstable_dbatBroker({ host, clientId: me.client_id, redirectUri: me.redirect_uris[0]!, onReady: () => said("ready"), onSignInRequired: said });
+    const broker = unstable_dbatBroker({ host, clientId: me.client_id, redirectUri: me.redirect_uris[0]!, framePath: REMOTE_BROKER_PATH, onReady: () => said("ready"), onSignInRequired: said });
     remote.set(host, broker);
     framedAt.set(broker, Date.now());
     return broker;
@@ -125,7 +126,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
   if (word === "ready") return Promise.resolve(true);
   let pending = connecting.get(host);
   if (!pending && !word) {
-    pending = reachHost(host).finally(() => connecting.delete(host));
+    pending = reachHost(host).then((r) => r === "reached").finally(() => connecting.delete(host));
     connecting.set(host, pending);
   }
   if (!pending) {
@@ -242,14 +243,50 @@ async function localNetworkState(): Promise<PermissionState | undefined> {
   }
 }
 
+/** Hosts whose broker page this page's CSP refused (a broker at a path it doesn't allow, csp.ts). */
+const cspBlocked = new Set<string>();
+if (typeof document !== "undefined")
+  document.addEventListener("securitypolicyviolation", (e) => {
+    if (e.effectiveDirective !== "frame-src") return;
+    try {
+      cspBlocked.add(new URL(e.blockedURI).origin);
+    } catch {
+      // Not a URL: nothing to keep.
+    }
+  });
+
+/** Whether the unreachable-host sheet was shown for `host` in this session (Continue or Cancel): it isn't again. */
+const askedKey = (host: string) => `appos:connect-asked:${host}`;
+function askedThisSession(host: string): boolean {
+  try {
+    return sessionStorage.getItem(askedKey(host)) !== null;
+  } catch {
+    return false;
+  }
+}
+function noteAsked(host: string): void {
+  try {
+    sessionStorage.setItem(askedKey(host), String(Date.now()));
+  } catch {
+    // Storage blocked: asked again next time.
+  }
+}
+
 /**
- * "Connect <host>" for a host whose broker never spoke here: most often one on the person's own network (a home
- * server on a tailnet), which Chrome keeps this page from framing until they allow appOS to reach their local network.
- * Continue's click asks the host from this page (which brings up the browser's question), then frames its broker
- * again; true once the broker speaks, so the app asks again (and a host that wants a sign-in gets this sheet with it).
+ * "Connect <host>" for a host whose broker never spoke here, only when this browser is what keeps it out: Chrome's
+ * local network check (a home server on a tailnet, its permission not granted) or the shell's CSP. A host that is
+ * offline or slow gets no sheet ("offline": the app shows its plain offline state), and the sheet shows once per host
+ * per session, Cancel included. Continue's click asks the host from this page (which brings up the browser's
+ * question), then frames its broker again; "reached" once the broker speaks, so the app asks again (and a host that
+ * wants a sign-in gets that sheet next).
  */
-async function reachHost(host: string): Promise<boolean> {
-  const blocked = (await localNetworkState()) === "denied";
+async function reachHost(host: string): Promise<"reached" | "declined" | "offline"> {
+  const network = await localNetworkState();
+  const keptOut = cspBlocked.has(host) || network === "prompt" || network === "denied";
+  if (!keptOut) return "offline";
+  if (askedThisSession(host)) return "declined";
+  noteAsked(host);
+  const blocked = network === "denied";
   let reached: Promise<boolean> | undefined;
   const [went] = await connectPrompts.ask({
     host: new URL(host).host,
@@ -263,6 +300,7 @@ async function reachHost(host: string): Promise<boolean> {
           () => false,
         );
         if (!answered) return false;
+        cspBlocked.delete(host);
         remote.get(host)?.destroy();
         remote.delete(host);
         retryAfter.delete(host);
@@ -270,7 +308,7 @@ async function reachHost(host: string): Promise<boolean> {
       })();
     },
   });
-  if (!went || !reached) return false;
+  if (!went || !reached) return "declined";
   const said = await wordAfterSignIn<BrokerWord>(
     reached,
     (done) => {
@@ -281,5 +319,14 @@ async function reachHost(host: string): Promise<boolean> {
   );
   const spoke = said !== "closed" && said !== "timeout";
   if (!spoke) wordWaiters.delete(host);
-  return spoke;
+  return spoke ? "reached" : "declined";
+}
+
+/** Whether a host the app's file is on is out of reach for no reason the person can fix here (offline, slow). */
+export async function hostOffline(actor: string | undefined): Promise<boolean> {
+  if (onShellHost(actor)) return false;
+  const host = fileHost(actor, location.origin);
+  if (!host || remoteWord.has(host) || missedLately(host)) return false;
+  const network = await localNetworkState();
+  return !(cspBlocked.has(host) || network === "prompt" || network === "denied");
 }
