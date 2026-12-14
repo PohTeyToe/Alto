@@ -294,7 +294,7 @@ export interface LiveFile {
  * gives, when it has one.
  *
  * appos.files.open(address): opens one of this app's own files (an `address` from appos.files.list() or recent())
- * in its own tab, as Recent files does, once the shell finds it among this app's files the person can reach. Rejects
+ * in its own tab, as App info does, once the shell finds it among this app's files the person can reach. Rejects
  * with CloudError "no-file" for any other address: another app's file, one they can't reach, or nothing.
  */
 function openFiles(address: string): Promise<void>;

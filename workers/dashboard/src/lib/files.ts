@@ -1,7 +1,7 @@
 // The user's files (apps/examples/gallery/docs/01-spec/01-app-files.md): every LiveWorker the user has on
 // every host the shell is signed in to, and the files on this device
 // (live files). Home shows apps (app-centric); the files are in each
-// app's App info, in Recent files on Home, and in the Files app. A file opens
+// app's App info and in the Files app. A file opens
 // its app bound to it. A file-based app (appos.extension) opened without a file
 // opens on its start page (src/start), where the person picks or makes one.
 // Any other app follows the home rule: an app with appos.home opens its home
