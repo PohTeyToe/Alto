@@ -326,6 +326,12 @@ export class Store {
     return runOf(r!);
   }
 
+  /** A queued run's agent, model and effort, changed before a runner takes it; undefined once one has. */
+  setAgent(id: number, agent: Agent, model: string, effort: string): Run | undefined {
+    const [r] = this.#sql(`UPDATE runs SET agent = ?, model = ?, effort = ? WHERE id = ? AND status = 'queued' RETURNING *`, agent, model, effort, id);
+    return r && runOf(r);
+  }
+
   /** The model the agent says the run runs on. */
   setModel(id: number, model: string): Run {
     const [r] = this.#sql(`UPDATE runs SET model = ? WHERE id = ? RETURNING *`, model, id);

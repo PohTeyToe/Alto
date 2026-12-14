@@ -255,20 +255,33 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   }, [key, prompt, job, target]);
   // An agent no runner runs any more (its runner came back without it) waits for another pick, never a stuck run.
   const gone = job === "build" && !(agent in offered);
-  const ready = !!prompt.trim() && !gone;
+  // One run per send: a second click or ⌘↵ while it's on its way doesn't queue another.
+  const [sending, setSending] = useState(false);
+  const sendingNow = useRef(false);
+  const ready = !!prompt.trim() && !gone && !sending;
   function start(e: FormEvent) {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready || sendingNow.current) return;
+    sendingNow.current = true;
+    setSending(true);
+    setProblem(undefined);
     // A bare host (example.com) is taken as https, as an address bar takes it.
     const address = target.trim() && !/^[a-z][\w+.-]*:\/\//i.test(target.trim()) ? `https://${target.trim()}` : target.trim();
-    (job === "craft" ? client.commands.craft(prompt, address || undefined, mode, on) : client.commands.start(prompt, agent, model, effort)).then(
-      ({ id }) => {
-        sent.current = true;
-        keep(key, undefined);
-        go({ run: id });
-      },
-      (err: unknown) => setProblem(errorText(err)),
-    );
+    // The new run opens only if the page is still where it was sent from: one moved on since keeps what's open there.
+    const at = location.pathname + location.search;
+    (job === "craft" ? client.commands.craft(prompt, address || undefined, mode, on) : client.commands.start(prompt, agent, model, effort))
+      .then(
+        ({ id }) => {
+          sent.current = true;
+          keep(key, undefined);
+          if (location.pathname + location.search === at) go({ run: id });
+        },
+        (err: unknown) => setProblem(errorText(err)),
+      )
+      .finally(() => {
+        sendingNow.current = false;
+        setSending(false);
+      });
   }
   return (
     <form aria-label="New run" className="flex flex-col gap-3 py-4" onSubmit={start}>
@@ -431,7 +444,10 @@ function Play({ client, worker, run, runs }: { client: Client; worker: LiveWorke
       })
       .finally(() => setBusy(false));
   };
-  if (made && made !== run && made.status !== "done") {
+  // A queued convert run whose agent no runner runs now waits for good: Play again moves it to one they run (play).
+  const said = client.state?.agents ?? [];
+  const stuck = made !== undefined && made !== run && made.status === "queued" && said.length > 0 && !said.includes(made.agent);
+  if (made && made !== run && made.status !== "done" && !stuck) {
     return (
       <Button asChild variant="outline" size="sm">
         <a href={`/runs/${made.id}/output`}>
