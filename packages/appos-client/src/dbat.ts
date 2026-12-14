@@ -2,8 +2,10 @@
 // its shell shows beside it, for a token of its own, window to window, so the shell never holds it. The shell only
 // says where the broker is (its frame name) and the host's origin. Both directions name an exact origin: the request
 // goes only to a frame on the host's origin, and only an answer from there counts. A shell that points elsewhere can
-// only keep the token from coming; it can't read or fake one (the host signs it).
-import { webOrigin } from "../../../workers/dashboard/src/lib/web-origin.ts";
+// only keep the token from coming; it can't read or fake one (the host signs it). The app's own calls with it
+// (appos.dbat.fetch) go only to the host its file names (fileHost), never to one the shell names.
+import { loopback, webOrigin } from "../../../workers/dashboard/src/lib/web-origin.ts";
+import { CLOUD, parseLiveWorkerId } from "../../../workers/dashboard/src/lib/live-workers/model.ts";
 
 export interface BrokerInfo {
   /** The broker's frame name in the shell. */
@@ -111,8 +113,71 @@ export function backendUrlAt(host: string, path: unknown): URL | undefined {
   return url.origin === new URL(host).origin && url.pathname.startsWith(`${BACKEND_BASE}/`) ? url : undefined;
 }
 
+/**
+ * The host an app's own calls go to (appos.dbat.fetch()), from the file this frame was opened on, never from the host the
+ * page names: a file names its host, as its address does (its id is "<host>-<Class>-<key>"). A file in the appOS cloud
+ * ("cloud-…"), one on this device, or none lives on the host that runs the shell: the origin the browser says framed this
+ * page (`framedBy`), which the page can't choose. A lying page can only hand the app another file, on its own host.
+ */
+export function fileHost(actor: string | undefined, framedBy: string | undefined): string | undefined {
+  const named = parseLiveWorkerId(actor)?.host;
+  if (!named || named === CLOUD) return hostOrigin(framedBy);
+  return hostOrigin(`${loopback(named.replace(/:\d+$/, "")) ? "http" : "https"}://${named}`);
+}
+
+/** Where an app keeps the highest build its own calls named, per file (keptBuild). */
+const BUILDS_KEY = "appos:dbat-builds";
+const BUILDS_MAX = 500;
+
+/**
+ * Whether `build` is at least the highest one this app's own calls named for `file` (host and file id) on this origin,
+ * keeping it as the highest when it is: a page that names an older build of the app (one with a known bug) is refused.
+ * Only a cache: with storage blocked or cleared every build passes, and no build (an app without builds) always does.
+ */
+export function keptBuild(file: string, build: number | undefined, store: Pick<Storage, "getItem" | "setItem"> | undefined): boolean {
+  if (build === undefined || !store) return true;
+  let seen: Record<string, number> = {};
+  try {
+    const parsed = JSON.parse(store.getItem(BUILDS_KEY) ?? "{}") as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) seen = parsed as Record<string, number>;
+  } catch {
+    /* blocked, or not ours: start over */
+  }
+  const highest = seen[file];
+  if (typeof highest === "number" && build < highest) return false;
+  if (highest === build) return true;
+  delete seen[file];
+  seen[file] = build;
+  const files = Object.keys(seen);
+  for (const old of files.slice(0, Math.max(0, files.length - BUILDS_MAX))) delete seen[old];
+  try {
+    store.setItem(BUILDS_KEY, JSON.stringify(seen));
+  } catch {
+    /* blocked: only a cache */
+  }
+  return true;
+}
+
+/**
+ * Where an app's own calls go for the hello this frame got (appos.dbat.fetch()): the host its file names (fileHost), or on
+ * a site (appos-host), which opens no file, the site's. Refused when the page's broker is on another host
+ * ("wrong-host"), or the page runs an older build than this app ran on the file here ("older-build"); undefined when the
+ * page names no broker.
+ */
+export function directHost(
+  h: { site?: true; build?: number; grain?: { id: string; actor?: string }; dbat?: { host: string } },
+  framedBy: string | undefined,
+  store: Pick<Storage, "getItem" | "setItem"> | undefined,
+): { host: string } | { refused: "wrong-host" | "older-build" } | undefined {
+  const named = hostOrigin(h.dbat?.host);
+  if (!named) return undefined;
+  const host = h.site ? named : fileHost(h.grain?.actor, framedBy);
+  if (host !== named) return { refused: "wrong-host" };
+  return keptBuild(`${host} ${h.grain?.actor ?? h.grain?.id ?? ""}`, h.build, store) ? { host } : { refused: "older-build" };
+}
+
 export interface DirectBackend {
-  /** The host's origin: the broker's, whose token this is. */
+  /** The host's origin: the one the file names (fileHost), and the broker's, whose token this is. */
   host: string;
   /** The app's token (`fresh`: not a kept one). */
   token(fresh: boolean): Promise<string>;
