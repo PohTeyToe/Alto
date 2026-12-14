@@ -72,7 +72,7 @@ backend refuses it.
 An app may list the providers it signs in with in a service entry of its DID document:
 
 ```json
-{ "id": "<did>#relay", "type": "AppOSRelay", "serviceEndpoint": ["https://accounts.google.com"] }
+{ "id": "<did>#sign-in", "type": "AppOSSignIn", "serviceEndpoint": ["https://accounts.google.com"] }
 ```
 
 `serviceEndpoint` lists the providers' origins (https): with it, `/start` refuses an `authorize` anywhere else, and

@@ -79,7 +79,7 @@ const PROVIDER_NAMES: Record<string, string> = {
 /**
  * Who the sign-in is with, for the shell's question, only when the shell can check it: the tab goes to the app's own
  * relay (`<relayLabel(did)>.relay.auiusercontent.com`, for this app's DID), and its `authorize` is on a provider the app's
- * own DID document lists (AppOSRelay), so that relay takes no other. By name when it's a known one, else its host.
+ * own DID document lists (AppOSSignIn), so that relay takes no other. By name when it's a known one, else its host.
  * Undefined otherwise (another host, a did:key, no document or no list): the question then names only where the tab goes.
  */
 export async function signInWith(url: URL, did: string): Promise<string | undefined> {

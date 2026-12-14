@@ -222,11 +222,13 @@ export async function relayLabel(id: string): Promise<string> {
 export const RELAY_SUFFIX = "relay.auiusercontent.com";
 
 /** The type of the DID document's service entry that lists an app's sign-in providers (relayServiceOf). */
-export const RELAY_SERVICE_TYPE = "AppOSRelay";
+export const SIGN_IN_SERVICE_TYPE = "AppOSSignIn";
+/** Its name before Dec 14 2026, read until the four documents that carried it (Mail's and Calendar's) are redeployed. */
+const OLD_SIGN_IN_SERVICE_TYPE = "AppOSRelay";
 
 /**
- * The sign-in providers an app's DID document lists in its service entry `{ "type": "AppOSRelay", "serviceEndpoint":
- * ["https://<provider origin>", …] }` (RELAY_SERVICE_TYPE): the origins its relay takes `authorize` on (workers/relay).
+ * The sign-in providers an app's DID document lists in its service entry `{ "type": "AppOSSignIn", "serviceEndpoint":
+ * ["https://<provider origin>", …] }` (SIGN_IN_SERVICE_TYPE): the origins its relay takes `authorize` on (workers/relay).
  * Bare https origins only.
  */
 export function relayProviders(serviceEndpoint: unknown): string[] {
@@ -237,13 +239,13 @@ export function relayProviders(serviceEndpoint: unknown): string[] {
   });
 }
 
-/** The RELAY_SERVICE_TYPE service entry of `did`'s own DID document, or undefined. */
+/** The SIGN_IN_SERVICE_TYPE service entry of `did`'s own DID document, or undefined. */
 export function relayServiceOf(doc: unknown, did?: string): { serviceEndpoint?: unknown } | undefined {
   const d = doc as { id?: unknown; service?: unknown } | null;
   if (!d || typeof d !== "object" || (did !== undefined && d.id !== did) || !Array.isArray(d.service)) return undefined;
   for (const e of d.service as { type?: unknown; serviceEndpoint?: unknown }[]) {
     const types = Array.isArray(e?.type) ? e.type : [e?.type];
-    if (types.includes(RELAY_SERVICE_TYPE)) return e;
+    if (types.includes(SIGN_IN_SERVICE_TYPE) || types.includes(OLD_SIGN_IN_SERVICE_TYPE)) return e;
   }
   return undefined;
 }

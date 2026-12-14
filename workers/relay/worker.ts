@@ -84,7 +84,7 @@ function webUrl(raw: string | null, what: string, max = 4096): URL {
 
 /**
  * The provider's sign-in URL: https only (no http:, javascript:, data:), or http on this machine when the relay itself
- * runs here (a local test against a fake provider). When the app's DID document lists providers (AppOSRelay), one of them.
+ * runs here (a local test against a fake provider). When the app's DID document lists providers (AppOSSignIn), one of them.
  */
 function authorizeUrl(raw: string | null, relayHost: string, doc: AppDoc): URL {
   const u = webUrl(raw, "authorize");
@@ -130,8 +130,8 @@ async function mustServe(host: string, did: string, env: Env) {
 
 /**
  * What the relay takes from the app's DID document, besides that it resolves and lists a signing key: an optional
- * service entry `{ "type": "AppOSRelay", "serviceEndpoint": ["https://<provider origin>", …] }` (identity.ts
- * RELAY_SERVICE_TYPE), the providers' origins `authorize` may be on. The start page names the app from its DID (named).
+ * service entry `{ "type": "AppOSSignIn", "serviceEndpoint": ["https://<provider origin>", …] }` (identity.ts
+ * SIGN_IN_SERVICE_TYPE), the providers' origins `authorize` may be on. The start page names the app from its DID (named).
  */
 interface AppDoc {
   providers?: string[];
