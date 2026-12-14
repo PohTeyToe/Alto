@@ -416,10 +416,10 @@ function ClaimFrame({ worker, relay, onChange, onAgain }: { worker: LiveWorker; 
       setFailed(true);
     };
     appos.relay.claim(relay, frame.current!).then(
-      async ({ claim_state, result }) => {
+      async ({ claim_state, authorize_hash, result }) => {
         if (live) setNote("Signing in…");
         try {
-          await worker.call("googleFinish", { code: result.code, state: claim_state });
+          await worker.call("googleFinish", { code: result.code, state: claim_state, authorize_hash });
           stored.set(null);
           onChange();
         } catch (e) {

@@ -8,7 +8,7 @@
 //
 // The page's calls (RPC), the file's owner only and never an agent's CLI (caller().via): mail is shown to the person
 // in this app and goes nowhere else. status(), folders(), list(query, { limit }), message(id), and for Google
-// googleClient(id, secret), googleStart() (a sign-in through appOS Relay), googleFinish({ code, state }), googleDisconnect().
+// googleClient(id, secret), googleStart() (a sign-in through appOS Relay), googleFinish({ code, state, authorize_hash }), googleDisconnect().
 //
 // Offline first: every list and message read is kept here (sealed when the publisher gives a vault key), so the page still has
 // what was read when the source can't answer (the account signed out, Google down, offline); the page keeps

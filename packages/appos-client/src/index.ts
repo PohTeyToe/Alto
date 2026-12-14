@@ -1904,7 +1904,9 @@ export const appos = {
    *     `{ ok: true }`, `{ error }` (an OAuth error: access_denied, invalid_request, expired…), or undefined.
    *   - `claim(relay, frame)`: after `{ ok: true }`, points `frame` (an iframe the app shows, about 48px high) at the
    *     relay's claim page. Its "Complete sign-in" button asks the browser for storage access and resolves with
-   *     `{ did, claim_state, result }` (`result.code`: the provider's code); check claim_state is the one you sent. It
+   *     `{ did, claim_state, authorize_hash, result }` (`result.code`: the provider's code); check claim_state is the
+   *     one you sent, and `authorize_hash` (base64url SHA-256 of the `authorize` URL the relay sent the person to) is
+   *     that of the one you made: a shell could have swapped in another sign-in page. It
    *     rejects with a CloudError ("none": nothing waiting, "wrong_origin", "expired") when the relay has nothing for
    *     this origin.
    */
@@ -1930,19 +1932,19 @@ export const appos = {
       history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`);
       return error !== null ? { error: /^[a-z_]{1,64}$/.test(error) ? error : "invalid_request" } : ok === "ok" ? { ok: true } : undefined;
     },
-    claim(relay: string, frame: HTMLIFrameElement): Promise<{ did: string; claim_state: string; result: { code: string } & Record<string, unknown> }> {
+    claim(relay: string, frame: HTMLIFrameElement): Promise<{ did: string; claim_state: string; authorize_hash: string; result: { code: string } & Record<string, unknown> }> {
       const base = new URL(relay).origin;
       return originProof().then(
         ({ did, chain }) =>
           new Promise((resolve, reject) => {
             const onMessage = (e: MessageEvent) => {
               if (e.source !== frame.contentWindow || e.origin !== base) return;
-              const d = e.data as { type?: string; did?: string; claim_state?: string; result?: { code?: unknown }; error?: string } | null;
+              const d = e.data as { type?: string; did?: string; claim_state?: string; authorize_hash?: string; result?: { code?: unknown }; error?: string } | null;
               // The browser names this origin to the relay's frame; the DID and chain prove it's this app's.
               if (d?.type === "dbcr:ready") frame.contentWindow?.postMessage({ type: "dbcr:claim", did, chain }, base);
               else if (d?.type === "dbcr:result" && typeof d.result?.code === "string") {
                 removeEventListener("message", onMessage);
-                resolve({ did: String(d.did), claim_state: String(d.claim_state ?? ""), result: d.result as { code: string } });
+                resolve({ did: String(d.did), claim_state: String(d.claim_state ?? ""), authorize_hash: String(d.authorize_hash ?? ""), result: d.result as { code: string } });
               } else if (d?.type === "dbcr:error") {
                 removeEventListener("message", onMessage);
                 const error = d.error ?? "failed";

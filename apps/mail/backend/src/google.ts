@@ -8,7 +8,8 @@
 // scope gmail.readonly only, redeemed here, server side. start() makes the PKCE secret and a claim state, kept here for
 // 10 minutes, and gives the page Google's sign-in URL; the page takes the tab to the relay (appos.relay.start), and
 // back in Mail claims the code from the relay's frame (appos.relay.claim), which hands it to Mail's origin only, with
-// this claim state; finish({ code, state }) redeems it. The relay is Mail's own (appos.relay.url(), from its DID, which
+// this claim state and a hash of the sign-in URL it went to; finish({ code, state, authorize_hash }) redeems it only
+// when that URL is the one made here, so a shell can't swap in another sign-in page and hand Mail someone else's code. The relay is Mail's own (appos.relay.url(), from its DID, which
 // the page passes to start), or the one the publisher's client registered: its GOOGLE_REDIRECT_URI,
 // https://<relay>/callback. GOOGLE_AUTHORIZE_URL swaps Google's sign-in page, for a test against a fake Google.
 //
@@ -51,7 +52,8 @@ type Client = { id: string; secret: string };
 export type PublisherClient = Client & { redirect?: string; authorize?: string };
 /** `client`: the client the tokens are for (a sign-in from before has none: the person's own). */
 type Tokens = { refresh: string; access?: string; expires: number; account: string; client?: string };
-type Pending = { verifier: string; state: string; at: number; redirect?: string };
+/** `authorizeHash`: base64url SHA-256 of the sign-in URL handed to the relay, which hands it back with the code. */
+type Pending = { verifier: string; state: string; at: number; redirect?: string; authorizeHash?: string };
 
 /** A relay's callback: https://<host>/callback (http on 127.0.0.1 for a local relay), nothing else. */
 const relayCallback = (raw: string) => {
@@ -74,6 +76,7 @@ export function publisherClient(env: Record<string, unknown>): PublisherClient |
 }
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const sha256 = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 const randomText = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 
 export class GoogleAccount {
@@ -147,10 +150,10 @@ export class GoogleAccount {
     if (!redirect) throw new MailError("invalid", "This copy of Mail has no relay to sign in through.");
     const verifier = randomText(48);
     const state = randomText(16);
-    await this.#write("pending", { verifier, state, at: Date.now(), redirect } satisfies Pending);
-    const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    const challenge = b64url(await sha256(verifier));
     const authorize = new URL(client.authorize ?? AUTHORIZE);
     for (const [k, v] of Object.entries({ client_id: client.id, response_type: "code", scope: GMAIL_SCOPE, access_type: "offline", prompt: "consent", code_challenge: challenge, code_challenge_method: "S256" })) authorize.searchParams.set(k, v);
+    await this.#write("pending", { verifier, state, at: Date.now(), redirect, authorizeHash: b64url(await sha256(authorize.href)) } satisfies Pending);
     return { relay: new URL(redirect).origin, authorize: authorize.href, claimState: state };
   }
 
@@ -163,12 +166,19 @@ export class GoogleAccount {
     return { client, pending, redirect };
   }
 
-  /** The code the relay handed this page, with the state this file made: redeemed here with the PKCE secret. */
+  /**
+   * The code the relay handed this page, with the state this file made and the relay's hash of the sign-in URL the tab
+   * went to, which must be the one start() made: redeemed here with the PKCE secret.
+   */
   async finish(input: unknown): Promise<{ account: string }> {
     const { client, pending, redirect } = await this.#pending();
-    const given = (input && typeof input === "object" ? input : {}) as { code?: unknown; state?: unknown };
+    const given = (input && typeof input === "object" ? input : {}) as { code?: unknown; state?: unknown; authorize_hash?: unknown };
     const code = typeof given.code === "string" && given.code.length <= 2048 ? given.code : null;
     if (!code || given.state !== pending.state) throw new MailError("invalid", "That sign-in isn't this one: start it again.");
+    if (!pending.authorizeHash || given.authorize_hash !== pending.authorizeHash) {
+      this.store.delete("pending");
+      throw new MailError("invalid", "That sign-in went through another sign-in page than the one Mail asked for: start it again.");
+    }
     this.store.delete("pending");
     const t = await this.#token({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: pending.verifier }, client);
     if (!t.refresh_token) throw new MailError("no-refresh", "Google gave no refresh token: remove Mail's access at myaccount.google.com/permissions and sign in again.");

@@ -5,8 +5,10 @@
 //
 //   GET  /start      Go: the tab, from the shell. did, claim_state, authorize (the provider's whole sign-in URL), and the
 //                    shell's part: shell (its CIMD URL), redirect_uri (one of its dbcr_redirect_uris), state. "<app> by
-//                    <developer> wants to sign in with <provider's host>", named from the DID, and the one real click
-//   POST /go         that click: the flow in __Host-dbcr-flow, then the provider, with this relay's /callback and state
+//                    <developer> wants to sign in with <provider's host>", named from the DID and its document (which
+//                    must resolve), and the one real click, with a token in its form and in __Host-dbcr-go
+//   POST /go         that click (the token must match): the flow in __Host-dbcr-flow, with a hash of the authorize URL,
+//                    then the provider, with this relay's /callback and state
 //   GET  /callback   Hold: the provider's return. The result in __Host-dbcr-result (5 minutes, once), and Return: the tab
 //                    to redirect_uri with dbcr=ok or an OAuth error, and the shell's state. Never the code
 //   GET  /claim      Claim: the frame the app embeds. dbcr:ready, dbcr:claim { did, chain }; only once this relay is
@@ -14,6 +16,9 @@
 //                    does the person's tap ask for storage access, and the result goes to that parent only
 //   POST /claim      that frame's own request: the same checks first, then the result if it is that DID's, and the
 //                    cookie is gone
+//
+// Logs: no invocation logs and no query strings (wrangler.jsonc), since a /callback's address carries the code; each
+// request logs only its route, method and status (the default export).
 //
 // A relay serves one app: a name under RELAY_SUFFIX is the label of exactly one DID, and /start refuses any other. A
 // developer's own domain serves the app its signed record names (POST /_relay/name, `appos relay`).
@@ -23,9 +28,10 @@
 // script on the relay ever reads a code.
 import { DurableObject } from "cloudflare:workers";
 import { fetchDidDocument } from "../dashboard/src/lib/swbn/did-fetch.ts";
-import { allowedKeys, isChain, labelInChain, parseDid, relayLabel } from "../dashboard/src/lib/swbn/identity.ts";
+import { allowedKeys, isChain, keysFromDidDocument, labelInChain, parseDid, relayLabel } from "../dashboard/src/lib/swbn/identity.ts";
 import { verifyOne } from "../dashboard/src/lib/swbn/integrity.ts";
 import { fromBase64, parseKey } from "../dashboard/src/lib/swbn/keys.ts";
+import { cleanText, shownName } from "../dashboard/src/lib/shown-name.ts";
 
 interface Env {
   NAMES: { idFromName(name: string): unknown; get(id: unknown): Names & { fetch?: never } };
@@ -39,6 +45,8 @@ interface Env {
 const FLOW_MS = 10 * 60_000;
 const RESULT_MS = 5 * 60_000;
 const FLOW = "__Host-dbcr-flow";
+/** The start page's form token: Continue only from that page, even where a browser sends no Sec-Fetch-Site. */
+const GO = "__Host-dbcr-go";
 const RESULT = "__Host-dbcr-result";
 const SOURCE = "https://github.com/assistant-ui/appOS/tree/main/workers/relay";
 
@@ -67,6 +75,17 @@ function webUrl(raw: string | null, what: string, max = 4096): URL {
   if (u.username || u.password || u.hash || raw!.length > max || !(u.protocol === "https:" || (u.protocol === "http:" && loopback(u.hostname)))) {
     throw new Refusal(`${what} must be an https address.`);
   }
+  return u;
+}
+
+/**
+ * The provider's sign-in URL: https only (no http:, javascript:, data:), or http on this machine when the relay itself
+ * runs here (a local test against a fake provider). When the app's DID document lists providers (AppOSRelay), one of them.
+ */
+function authorizeUrl(raw: string | null, relayHost: string, doc: AppDoc): URL {
+  const u = webUrl(raw, "authorize");
+  if (u.protocol !== "https:" && !loopback(relayHost)) throw new Refusal("authorize must be an https address.");
+  if (doc.providers && !doc.providers.includes(u.origin)) throw new Refusal(`This app's DID document doesn't list ${u.origin} as a provider it signs in with.`);
   return u;
 }
 
@@ -103,22 +122,80 @@ async function mustServe(host: string, did: string, env: Env) {
   if (!ok) throw new Refusal(claimed ? "This relay belongs to another app: each app signs in through its own." : "No app has this relay.", 403);
 }
 
-/** Who the app is, from its DID alone: never words the app sends. */
-function named(did: string): { app: string; by: string } {
+// ---- The app's DID document
+
+/**
+ * What the relay takes from the app's DID document, besides that it resolves and lists a signing key: an optional
+ * service entry `{ "type": "AppOSRelay", "name": "<the app's name>", "serviceEndpoint": ["https://<provider origin>", …] }`.
+ * `name` is what the start page calls the app; `serviceEndpoint` the providers' origins `authorize` may be on.
+ */
+interface AppDoc {
+  name?: string;
+  providers?: string[];
+}
+
+const DOC_MS = 5 * 60_000;
+const docs = new Map<string, { doc: AppDoc; at: number }>();
+
+/** The person's words or the app's, as a name on the page: one line, no control or bidi characters, 40 at most. */
+const shown = (v: unknown) => {
+  const t = cleanText(v, 200);
+  return t && shownName(t);
+};
+
+function relayService(raw: unknown): AppDoc {
+  const services = (raw as { service?: unknown } | null)?.service;
+  for (const e of Array.isArray(services) ? services : []) {
+    const types = Array.isArray(e?.type) ? e.type : [e?.type];
+    if (!types.includes("AppOSRelay")) continue;
+    const ends = Array.isArray(e.serviceEndpoint) ? e.serviceEndpoint : [e.serviceEndpoint];
+    const providers = ends.flatMap((u: unknown) => {
+      const p = typeof u === "string" ? URL.parse(u) : null;
+      return p?.protocol === "https:" && (u === p.origin || u === `${p.origin}/`) ? [p.origin] : [];
+    });
+    const name = shown(e.name);
+    return { ...(name && { name }), ...(providers.length && { providers }) };
+  }
+  return {};
+}
+
+/**
+ * The app's DID document, read from its publisher (did-fetch.ts, as appOS's cloud does) and kept five minutes. The relay
+ * vouches for no app whose document is missing, isn't the DID's, or lists no key to sign its code. A did:key is its own
+ * document, with no name.
+ */
+async function appDoc(did: string): Promise<AppDoc> {
+  const id = parseDid(did);
+  if (!id) throw new Refusal("This request doesn't name an app by its DID.");
+  if (id.method === "key") return {};
+  const hit = docs.get(did);
+  if (hit && Date.now() - hit.at < DOC_MS) return hit.doc;
+  const res = await fetchDidDocument(new URL(`/?id=${encodeURIComponent(did)}`, "https://relay.invalid"));
+  if (res.status >= 500) throw new Refusal("The app's DID document couldn't be read. Try again in a moment.", 502);
+  const raw = res.ok ? await res.json().catch(() => null) : null;
+  if (!raw || !keysFromDidDocument(raw, did).length) throw new Refusal("This app's DID has no document listing its key, so the relay can't say which app it is.", 403);
+  const doc = relayService(raw);
+  if (docs.size > 200) docs.clear();
+  docs.set(did, { doc, at: Date.now() });
+  return doc;
+}
+
+/** Who the app is: its document's name, else its DID's last part, and the DID's host. Never words the request sends. */
+function named(did: string, doc: AppDoc): { app: string; by: string } {
   const id = parseDid(did);
   if (id?.method === "web") {
     const last = id.path.at(-1);
-    let app = id.host;
-    if (last) {
+    let app = doc.name;
+    if (!app && last) {
       try {
-        app = decodeURIComponent(last);
+        app = shown(decodeURIComponent(last));
       } catch {
-        app = last;
+        app = shown(last);
       }
     }
-    return { app, by: id.host };
+    return { app: app ?? id.host, by: id.host };
   }
-  return { app: "An app", by: did.length > 40 ? `${did.slice(0, 24)}…${did.slice(-8)}` : did };
+  return { app: doc.name ?? "An app", by: did.length > 40 ? `${did.slice(0, 24)}…${did.slice(-8)}` : did };
 }
 
 // ---- The shell's CIMD
@@ -168,6 +245,8 @@ interface Ask {
   claimState: string;
   /** The provider's sign-in URL as the app gave it. */
   authorize: URL;
+  /** What the app's DID document says (appDoc). */
+  doc: AppDoc;
   shell: string;
   redirectUri: string;
   /** The shell's own state. */
@@ -185,8 +264,9 @@ async function askOf(q: URLSearchParams, host: string, env: Env): Promise<Ask> {
   try {
     const did = q.get("did") ?? "";
     await mustServe(host, did, env);
-    const authorize = webUrl(q.get("authorize"), "authorize");
-    return { did, claimState: text(q, "claim_state"), authorize, shell, redirectUri, state };
+    const doc = await appDoc(did);
+    const authorize = authorizeUrl(q.get("authorize"), host, doc);
+    return { did, claimState: text(q, "claim_state"), authorize, doc, shell, redirectUri, state };
   } catch (e) {
     if (e instanceof Refusal) throw new Refusal(e.message, e.status, back);
     throw e;
@@ -289,7 +369,7 @@ function readCookie<T>(req: Request, name: string): T | undefined {
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 /** The result's is SameSite=None: it's read in a frame inside the app. */
-const setCookie = (name: string, value: unknown, ms: number, sameSite: "Lax" | "None") =>
+const setCookie = (name: string, value: unknown, ms: number, sameSite: "Strict" | "Lax" | "None") =>
   `${name}=${value === undefined ? "" : b64(JSON.stringify(value))}; Path=/; Secure; HttpOnly; SameSite=${sameSite}; Max-Age=${Math.floor(ms / 1000)}`;
 
 /** The flow, while the person is at the provider: the relay's state bound to the app and to where the shell gets them back. */
@@ -299,15 +379,30 @@ interface Flow {
   claim_state: string;
   redirect_uri: string;
   shell_state: string;
+  /** authorizeHash of the provider's URL the app gave, handed back with the result so the app can check it's its own. */
+  authorize_hash: string;
   at: number;
 }
 /** What the provider gave, for that app only. */
 interface Held {
   did: string;
   claim_state: string;
+  authorize_hash: string;
   result: { code: string };
   at: number;
 }
+
+/**
+ * base64url SHA-256 of the authorize URL as /start took it (its href, before the relay adds redirect_uri and state). The
+ * app compares it with the URL it made: a shell that swapped in another sign-in page (its own, or a real provider with
+ * another client, to hand the app a code for someone else's account) is found out.
+ */
+async function authorizeHash(href: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(href)));
+  return btoa(String.fromCharCode(...h)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const randomToken = () => b64(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
 
 // ---- Pages
 
@@ -361,18 +456,22 @@ const json = (body: unknown, status = 200, setCookies: string[] = []) => {
 };
 
 function startPage(ask: Ask): Response {
-  const { app, by } = named(ask.did);
+  const { app, by } = named(ask.did, ask.doc);
   const to = ask.authorize.host;
-  const fields = Object.entries({ did: ask.did, claim_state: ask.claimState, authorize: ask.authorize.href, shell: ask.shell, redirect_uri: ask.redirectUri, state: ask.state })
+  // Double-submit: the form's token must match this cookie, which a cross-site page (or a sandboxed frame, whose Origin
+  // is "null" too) neither sends nor reads.
+  const go = randomToken();
+  const fields = Object.entries({ did: ask.did, claim_state: ask.claimState, authorize: ask.authorize.href, shell: ask.shell, redirect_uri: ask.redirectUri, state: ask.state, go })
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`)
     .join("");
-  const scope = ask.authorize.searchParams.get("scope");
+  const scope = cleanText(ask.authorize.searchParams.get("scope"), 512);
   return page(
     `Sign in with ${to}`,
     `<h1><span id="app">${esc(app)}</span> by <span id="by">${esc(by)}</span> wants to sign in with <span id="to">${esc(to)}</span></h1>
 <p>Only this app gets the sign-in: the relay hands it only to the origin where <code id="did">${esc(ask.did)}</code>'s signed code runs, and to nobody else. The page you came from learns only whether it worked.</p>${scope ? `<p class="muted">It asks for: <code>${esc(scope)}</code></p>` : ""}
 <form method="post" action="/go">${fields}<div class="row"><button id="continue" type="submit">Continue to ${esc(to)}</button><a class="button secondary" id="cancel" href="${esc(returnTo(ask.redirectUri, ask.state, "access_denied"))}">Cancel</a></div></form>
 <p class="muted" style="margin-top:2rem">appOS Relay: this app's own, run by no host or shell. <a href="${SOURCE}">Source</a></p>`,
+    { headers: { "set-cookie": setCookie(GO, go, FLOW_MS, "Strict") } },
   );
 }
 
@@ -416,7 +515,7 @@ button.addEventListener("click", async () => {
   } catch {}
   if (r?.ok && body.result) {
     say("Signed in.");
-    parent.postMessage({ type: "dbcr:result", did: body.did, claim_state: body.claim_state, result: body.result }, origin);
+    parent.postMessage({ type: "dbcr:result", did: body.did, claim_state: body.claim_state, authorize_hash: body.authorize_hash, result: body.result }, origin);
   } else {
     const error = body.error || "unreachable";
     say(error === "none" ? "No sign-in is waiting here. Start again." : error === "wrong_origin" ? "This sign-in is for another app." : error === "expired" ? "That sign-in ran out. Start again." : "Couldn't finish. Start again.");
@@ -437,14 +536,19 @@ async function start(req: Request, env: Env, form?: URLSearchParams): Promise<Re
   // (Its no-referrer policy makes the form's Origin "null": Sec-Fetch-Site says where it came from.)
   const site = req.headers.get("sec-fetch-site");
   const origin = req.headers.get("origin");
-  if (site ? site !== "same-origin" : origin && origin !== "null" && origin !== url.origin) throw new Refusal("Continue from the relay's own page.", 403);
-  const state = b64(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
-  const flow: Flow = { state, did: ask.did, claim_state: ask.claimState, redirect_uri: ask.redirectUri, shell_state: ask.state, at: Date.now() };
+  // Where a browser sends no Sec-Fetch-Site (Safari before 16.4), a cross-site sandboxed frame's Origin is "null" too:
+  // the page's token, in its form and in its SameSite=Strict cookie, says it was this page.
+  const go = readCookie<string>(req, GO);
+  if ((site ? site !== "same-origin" : origin && origin !== "null" && origin !== url.origin) || typeof go !== "string" || go !== form.get("go")) {
+    throw new Refusal("Continue from the relay's own page.", 403);
+  }
+  const state = randomToken();
+  const flow: Flow = { state, did: ask.did, claim_state: ask.claimState, redirect_uri: ask.redirectUri, shell_state: ask.state, authorize_hash: await authorizeHash(ask.authorize.href), at: Date.now() };
   // The provider's URL as the app made it, with this relay's own callback and state.
   const to = new URL(ask.authorize);
   to.searchParams.set("redirect_uri", `${url.origin}/callback`);
   to.searchParams.set("state", state);
-  return redirect(to.href, [setCookie(FLOW, flow, FLOW_MS, "Lax")]);
+  return redirect(to.href, [setCookie(FLOW, flow, FLOW_MS, "Lax"), setCookie(GO, undefined, 0, "Strict")]);
 }
 
 function callback(req: Request): Response {
@@ -461,7 +565,7 @@ function callback(req: Request): Response {
   if (error) return redirect(returnTo(flow.redirect_uri, flow.shell_state, OAUTH_ERRORS.has(error) ? error : "invalid_request"), [clear]);
   const code = q.get("code");
   if (!code || code.length > 2048) return redirect(returnTo(flow.redirect_uri, flow.shell_state, "invalid_request"), [clear]);
-  const held: Held = { did: flow.did, claim_state: flow.claim_state, result: { code }, at: Date.now() };
+  const held: Held = { did: flow.did, claim_state: flow.claim_state, authorize_hash: String(flow.authorize_hash ?? ""), result: { code }, at: Date.now() };
   return redirect(returnTo(flow.redirect_uri, flow.shell_state), [clear, setCookie(RESULT, held, RESULT_MS, "None")]);
 }
 
@@ -502,7 +606,7 @@ async function claim(req: Request, env: Env, check: boolean): Promise<Response> 
   if (!(Date.now() - held.at <= RESULT_MS)) return json({ error: "expired" }, 410, [clear]);
   // The result is for the app that started the sign-in: another app's claim leaves it.
   if (held.did !== did) return json({ error: "wrong_origin" }, 403);
-  return json({ did: held.did, claim_state: held.claim_state, result: held.result }, 200, [clear]);
+  return json({ did: held.did, claim_state: held.claim_state, authorize_hash: held.authorize_hash, result: held.result }, 200, [clear]);
 }
 
 async function home(host: string, env: Env): Promise<Response> {
@@ -517,7 +621,7 @@ async function home(host: string, env: Env): Promise<Response> {
   );
 }
 
-export default {
+const routes = {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const host = url.hostname;
@@ -548,6 +652,24 @@ export default {
       return page("Not found", "<h1>Not found</h1>", { status: 404 });
     } catch (e) {
       if (e instanceof Refusal) return refusedPage(e);
+      throw e;
+    }
+  },
+};
+
+const ROUTES = new Set(["/", "/start", "/go", "/callback", "/claim", "/claim/check", "/_relay/name"]);
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    // The relay's own log: the route, never an address's query (a /callback's holds the code), a cookie or a body.
+    const route = new URL(req.url).pathname;
+    const log = (status: number) => console.log(JSON.stringify({ route: ROUTES.has(route) ? route : "other", method: req.method, status }));
+    try {
+      const res = await routes.fetch(req, env);
+      log(res.status);
+      return res;
+    } catch (e) {
+      log(500);
       throw e;
     }
   },

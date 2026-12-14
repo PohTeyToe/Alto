@@ -21,5 +21,7 @@
   // Names' records (a developer's own domain, Google site verification): one object per host name.
   "durable_objects": { "bindings": [{ "name": "NAMES", "class_name": "Names" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Names"] }],
-  "observability": { "enabled": true }
+  // A /callback's address carries the provider's code, and /claim's cookie the result: no invocation logs (they keep
+  // the URL and headers) and no query strings anywhere. The worker logs each request's route and status itself.
+  "observability": { "enabled": true, "redact_query_string": true, "logs": { "invocation_logs": false } }
 }

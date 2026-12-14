@@ -275,7 +275,7 @@ export function isPlatformHost(host: string): boolean {
  * elsewhere (authentication, other documents) don't count. Other key types (P-256,
  * the secp256k1 atproto key of most did:plc accounts) are skipped.
  */
-function keysFromDidDocument(doc: unknown, did: string): string[] {
+export function keysFromDidDocument(doc: unknown, did: string): string[] {
   type Method = { id?: unknown; controller?: unknown; publicKeyMultibase?: unknown; publicKeyJwk?: unknown };
   const d = doc as { id?: unknown; verificationMethod?: unknown; assertionMethod?: unknown } | null;
   if (!d || typeof d !== "object" || d.id !== did || !Array.isArray(d.assertionMethod)) return [];
