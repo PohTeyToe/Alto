@@ -6,7 +6,7 @@
 // reader never sees half of one. The words the transcriber listens for are kept here too.
 import { DurableObject } from "cloudflare:workers";
 import type { SessionState } from "../shared/protocol.ts";
-import { diff, type Op, toItems } from "../src/engine/file-state.ts";
+import { assemble, diff, type Op, toItems } from "../src/engine/file-state.ts";
 
 /** The most text one part carries; the page cuts parts by bytes, well under this. */
 const PART_CHARS = 800_000;
@@ -41,21 +41,33 @@ export class Recording extends DurableObject<Env> {
   #upgraded = false;
   /**
    * A recording saved by the first build of this worker kept its state as one JSON text in parts (table "parts", kv
-   * "current": { version, parts }). It becomes items, once, before anything reads or saves.
+   * "current": { version, parts }). It becomes items before anything reads or saves: in one transaction, the items are
+   * written and read back, and only when they match does the old state go. Until then it stays, every call tries again,
+   * and a failure answers as an error, never as an empty recording.
    */
   #upgrade() {
     if (this.#upgraded) return;
-    this.#upgraded = true;
     const current = this.ctx.storage.kv.get<{ version: string; parts: number }>("current");
-    if (!current) return;
-    const rows = this.ctx.storage.sql.exec(`SELECT text FROM parts WHERE version = ? ORDER BY i`, current.version).toArray();
-    if (rows.length !== current.parts) throw new Error("This recording's saved parts are incomplete.");
-    const next = toItems(JSON.parse(rows.map((r) => String(r.text)).join("")) as SessionState);
-    this.ctx.storage.transactionSync(() => {
-      this.#apply(diff(undefined, next));
-      this.ctx.storage.sql.exec(`DROP TABLE parts`);
-      this.ctx.storage.kv.delete("current");
-    });
+    if (current) {
+      const rows = this.ctx.storage.sql.exec(`SELECT text FROM parts WHERE version = ? ORDER BY i`, current.version).toArray();
+      if (rows.length !== current.parts) throw new Error("This recording's saved parts are incomplete.");
+      const next = toItems(JSON.parse(rows.map((r) => String(r.text)).join("")) as SessionState);
+      try {
+        this.ctx.storage.transactionSync(() => {
+          this.#apply(diff(undefined, next));
+          const written = this.#sql(`SELECT key, part, text FROM items ORDER BY key, part`).map((r) => [String(r.key), Number(r.part), String(r.text)] as [string, number, string]);
+          const back = assemble(written, this.ctx.storage.kv.get<number>("lines") ?? 0, this.ctx.storage.kv.get<string[]>("runs") ?? []);
+          if (back.items.size !== next.items.size || diff(back, next).length) throw new Error("This recording's items didn't read back as saved.");
+          this.ctx.storage.sql.exec(`DROP TABLE parts`);
+          this.ctx.storage.kv.delete("current");
+        });
+      } catch (e) {
+        // The tables made inside a transaction that rolled back went with it: make them again next time.
+        this.#made = false;
+        throw e;
+      }
+    }
+    this.#upgraded = true;
   }
 
   #apply(ops: Op[]) {

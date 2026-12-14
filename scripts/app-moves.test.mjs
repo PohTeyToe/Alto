@@ -265,3 +265,41 @@ test("Riff: a recording saved in the first build's parts opens whole, as items",
     await close();
   }
 });
+
+test("Riff: a parts upgrade that fails keeps the old state and runs again", async () => {
+  const { url, storage, close } = await startStub("riff");
+  const state = { subjectsText: '{"subjects":[],"timeline":[]}', transcript: [{ id: "s1", speaker: 0, text: "Kept through a failed upgrade", start: 0, end: 1000 }], partial: null, runs: [], processed: 1, updaterModel: "claude-haiku-5-5", failing: null };
+  storage.sql.exec(`CREATE TABLE parts (version TEXT NOT NULL, i INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (version, i))`);
+  storage.sql.exec(`INSERT INTO parts VALUES ('v1', 0, ?)`, JSON.stringify(state));
+  storage.kv.put("current", { version: "v1", parts: 1 });
+  storage.kv.put("rev", 2);
+  // The first write of an item fails, as a full disk or a reset would.
+  const exec = storage.sql.exec;
+  let fail = true;
+  storage.sql.exec = (query, ...bindings) => {
+    if (fail && query.startsWith("INSERT OR REPLACE INTO items")) {
+      fail = false;
+      throw new Error("disk full");
+    }
+    return exec.call(storage.sql, query, ...bindings);
+  };
+  try {
+    await inBrowser(async (page) => {
+      await page.goto(`${url}/?local=r1&signedout`);
+      const failed = await rpc(page, "read");
+      assert.ok(!failed.result, JSON.stringify(failed));
+      assert.deepEqual(storage.kv.get("current"), { version: "v1", parts: 1 });
+      assert.equal(exec.call(storage.sql, `SELECT COUNT(*) AS c FROM parts`).toArray()[0].c, 1);
+      // No items left half-written (the transaction that made the table rolled back with it).
+      const items = exec.call(storage.sql, `SELECT name FROM sqlite_master WHERE name = 'items'`).toArray().length ? exec.call(storage.sql, `SELECT COUNT(*) AS c FROM items`).toArray()[0].c : 0;
+      assert.equal(items, 0);
+      const head = (await rpc(page, "read")).result;
+      assert.equal(head.lines, 1);
+      const { parts } = (await rpc(page, "page", head.rev, null)).result;
+      assert.equal(JSON.parse(parts.find(([k]) => k === "line:0")[2]).text, "Kept through a failed upgrade");
+      assert.equal(storage.kv.get("current"), undefined);
+    });
+  } finally {
+    await close();
+  }
+});
