@@ -206,6 +206,8 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
   missNow.current = { text: missText, principle: missPrinciple };
   const [missProblem, setMissProblem] = useState<string>();
   const { review: r, answers, misses, principles } = shown;
+  /** The principle picked, while the menu still offers it: one renamed or gone meanwhile reads and sends as none. */
+  const picked = principles.includes(missPrinciple) ? missPrinciple : "";
   const id = r.id;
   const s = r.subject;
 
@@ -235,7 +237,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
     setMissBusy(true);
     setMissProblem(undefined);
     try {
-      await post(`/reviews/${id}/miss`, { text, ...(missPrinciple && { principle: missPrinciple }) });
+      await post(`/reviews/${id}/miss`, { text, ...(picked && { principle: picked }) });
       if (missNow.current.text.trim() === text) {
         setMissText("");
         setMissPrinciple("");
@@ -449,7 +451,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
           <div className="flex gap-2">
             <select
               aria-label="Its principle"
-              value={missPrinciple}
+              value={picked}
               onChange={(e) => setMissPrinciple(e.target.value)}
               className="h-control-lg min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
             >
