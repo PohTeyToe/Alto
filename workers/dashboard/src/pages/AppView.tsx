@@ -749,6 +749,11 @@ function TooOld({ app, actor, detail, onUpdated }: { app: InstalledApp; actor?: 
     const r = source.status === "found" ? await source.install().catch((e: unknown): { status: "failed"; error: string } => ({ status: "failed", error: errorMessage(e) })) : undefined;
     if (r?.status === "updated") return onUpdated();
     found.current = undefined;
+    // That source had nothing newer after all (a host's build is named by URL only): ask the rest again.
+    if (r?.status === "none") {
+      const again = await look().catch((): FloorUpdate => ({ status: "unknown" }));
+      if (again.status === "none") return setState("none");
+    }
     setFailed(r?.status === "failed" ? r.error : `${app.name} didn't update. Try again in a moment.`);
     setState("update");
   };

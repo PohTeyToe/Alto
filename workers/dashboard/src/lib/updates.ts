@@ -580,8 +580,11 @@ export async function updateToFloor(app: InstalledApp, floor: number | undefined
       if (!saved) return none;
       const named = (await new LiveWorkerHostClient(saved).files()).find((f) => f.id === actor)?.app;
       const bundle = named?.did === app.bundleId ? named.bundle : undefined;
-      // The host names its build by URL, not number: installHostBuild reads it, and installs only a newer one.
-      if (!bundle || (app.bundleHash && bundle.endsWith(`/${app.bundleHash}`))) return none;
+      // The build here, as appForHostFile knows it: a whole install keeps its bytes, not bundleHash.
+      const own = app.bundleHash ?? (app.bundle?.byteLength ? await bundleHash(app.bundle).catch(() => undefined) : undefined);
+      // The host names its build by URL, not number: installHostBuild reads it, and installs only a newer one. One it
+      // found no newer is none.
+      if (!bundle || (own && bundle.endsWith(`/${own}`)) || hostNotNewer.has(`${app.id} ${bundle}`)) return none;
       return { status: "found", install: () => installHostBuild(app.id, bundle, () => true) };
     } catch {
       return unknown;
@@ -647,6 +650,9 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
  * swaps in now; if not, a whole build is queued for the next launch (as a feed's), and a range read is left for the
  * next open of the host's file.
  */
+/** Host builds (`<app id> <url>`) installHostBuild read and found no newer than the app's: updateToFloor's none. */
+const hostNotNewer = new Set<string>();
+
 function installHostBuild(id: string, url: string, now: () => boolean): Promise<CheckResult> {
   return after(id, async () => {
     const app = await getApp(id);
@@ -656,7 +662,10 @@ function installHostBuild(id: string, url: string, now: () => boolean): Promise<
       if (servedFrom(url)) {
         const read = await readHosted(url, app.bundleId, { trust: sandboxTrust(app) });
         const got = releaseOf(read.manifest);
-        if (read.did === app.bundleId && compareReleases(got, releaseOf(app)) <= 0) return { status: "none" };
+        if (read.did === app.bundleId && compareReleases(got, releaseOf(app)) <= 0) {
+          hostNotNewer.add(`${id} ${url}`);
+          return { status: "none" };
+        }
         checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network }, app, { from: "host", src: url });
         if (!now()) return { status: "skipped" };
         await saveHosted(read, app.source ?? { kind: "url", value: url }, { updating: app });
@@ -665,7 +674,10 @@ function installHostBuild(id: string, url: string, now: () => boolean): Promise<
       const res = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(HOST_DOWNLOAD_MS) });
       if (!res.ok) throw new UpdateError(`The host answered ${res.status} for its build.`);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      if (isSigned(bytes) && compareReleases(releaseOf(readManifest(parseSignedBundle(bytes).bundle)), releaseOf(app)) <= 0) return { status: "none" };
+      if (isSigned(bytes) && compareReleases(releaseOf(readManifest(parseSignedBundle(bytes).bundle)), releaseOf(app)) <= 0) {
+        hostNotNewer.add(`${id} ${url}`);
+        return { status: "none" };
+      }
       await checkBundle(bytes, app, { from: "host", src: url });
       const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
       const swapNow = now();
