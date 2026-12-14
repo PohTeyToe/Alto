@@ -248,6 +248,17 @@ export function relayServiceOf(doc: unknown, did?: string): { serviceEndpoint?: 
   return undefined;
 }
 
+/** The sign-in providers `did`'s own document lists in its SIGN_IN_SERVICE_TYPE entry; [] for none, or another DID's document. */
+export function signInProviders(doc: unknown, did: string): string[] {
+  return relayProviders(relayServiceOf(doc, did)?.serviceEndpoint);
+}
+
+/**
+ * Whether an app's relay may send the person to `authorize`, the app's document listing `providers` (signInProviders).
+ * Fails closed: an app whose document lists none (no entry, a misnamed one, a did:key) signs in with no provider.
+ */
+export const signInAllowed = (providers: readonly string[], authorize: URL): boolean => providers.includes(authorize.origin);
+
 /** What an app on a salted origin shows to prove which app it is. */
 export interface OriginProof {
   did: string;

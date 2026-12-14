@@ -8,7 +8,7 @@ import { DBCR_CALLBACK } from "../../client-metadata";
 import { promptQueue } from "./prompt-queue";
 import { shownName } from "./shown-name";
 import { browserDidFetch } from "./swbn/did-fetch";
-import { parseDid, RELAY_SUFFIX, relayLabel, relayProviders, relayServiceOf } from "./swbn/identity";
+import { parseDid, RELAY_SUFFIX, relayLabel, signInAllowed, signInProviders } from "./swbn/identity";
 
 const KEY = "appos:dbcr:";
 /** As long as the relay keeps a sign-in in progress. */
@@ -89,7 +89,7 @@ export async function signInWith(url: URL, did: string): Promise<string | undefi
     if (parseDid(did)?.method === "key") return undefined;
     const res = await browserDidFetch(`/__appos/did?id=${encodeURIComponent(did)}`);
     if (!res.ok) return undefined;
-    if (!relayProviders(relayServiceOf(await res.json(), did)?.serviceEndpoint).includes(provider.origin)) return undefined;
+    if (!signInAllowed(signInProviders(await res.json(), did), provider)) return undefined;
     return PROVIDER_NAMES[provider.host] ?? provider.host;
   } catch {
     return undefined;
