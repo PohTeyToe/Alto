@@ -9,6 +9,7 @@
 - Test only what telemetry can't show: data and migrations, auth and secrets, the public API contract.
 - A breaking change moves its callers in the same change.
 - Eventual correctness: Async review of code changes and prod telemetry flag problems. Bugs, mistakes, build errors, type errors get filed as GitHub issues and agents fix the issues forward.
+- One-way doors (public API, data people own, npm releases other than 0.0.x patches) wait for a person. Everything else ships.
 - Push to main with `pnpm land`.
 
 ## Notes for coding agents
