@@ -709,7 +709,7 @@ function BranchPicker() {
             value={q}
             className="h-control"
             onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && list[0] && choose(list[0])}
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && list[0] && choose(list[0])}
           />
         </div>
         <div className="max-h-72 overflow-y-auto">
@@ -1198,6 +1198,7 @@ function About({ readmePath }: { readmePath?: string }) {
               placeholder="What this repository is"
               defaultValue={desc}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
@@ -1550,7 +1551,7 @@ function NewFile({ dir }: { dir: string }) {
               spellCheck={false}
               className="h-control w-64 font-mono text-meta"
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   area.current?.focus();
                 }
@@ -2172,7 +2173,8 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
   const asking = !author || editingAuthor;
   const run = () => void commit(asking ? { name: name.current!, email: email.current! } : undefined);
   const enter = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
+    // Enter while an input method composes is its own.
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       run();
     }
@@ -2535,7 +2537,7 @@ function Header({ v }: { v: typeof shown }) {
                 className="h-control w-64 text-title"
                 onFocus={(e) => e.target.select()}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
                   else if (e.key === "Escape") setNaming(false);
                 }}
                 onBlur={(e) => {

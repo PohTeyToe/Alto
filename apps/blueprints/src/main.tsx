@@ -293,6 +293,8 @@ function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolea
         value={field.text}
         onChange={(e) => patch({ asking: { ...field, text: e.target.value } })}
         onKeyDown={(e) => {
+          // Enter and Esc while an input method composes are its own.
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Escape") patch({ asking: undefined });
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
         }}
@@ -496,6 +498,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
         readOnly={s.busy}
         onChange={(e) => patch({ rule: { ...rule, text: e.target.value.replace(/\n/g, " ") } })}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Escape") patch({ rule: undefined, failed: undefined });
           if (e.key === "Enter") {
             e.preventDefault();
