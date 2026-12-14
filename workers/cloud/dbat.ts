@@ -28,6 +28,12 @@ export class DbatStore extends DurableObject {
   close(hash: string): void {
     this.#record.close(hash);
   }
+  sidOf(kind: "broker" | "family", key: string): string | null {
+    return this.#record.sidOf(kind, key);
+  }
+  endSession(sid: string): void {
+    this.#record.endSession(sid);
+  }
   approve(origin: string, now = Date.now()): void {
     this.#record.approve(origin, now);
   }

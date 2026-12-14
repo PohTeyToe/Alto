@@ -493,7 +493,7 @@ export declare function fileBlobObjects(dir: string): BlobObjects;
 /** The DID a signed bundle says it is, not yet verified: what a host finds the app's newest kept build by before verifyDeploy. Kit 17. */
 export declare function signedBundleId(bytes: Uint8Array): string;
 
-// --- DBAT (workers/cloud/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21.
+// --- DBAT (workers/cloud/dbat-record.ts, workers/dashboard/dbat.ts, app-direct.ts): a host's broker and app tokens. Kit 21; sessions checked at each mint, kit 22.
 export declare const DBAT_TOKEN_TYPE: "appos-dbat+jwt";
 /** A token's lifetime (s): at most 10 minutes. */
 export declare const DBAT_TOKEN_S: number;
@@ -516,6 +516,10 @@ export declare class DbatRecord {
   approved(origin: string): boolean;
   useRefresh(family: string, hash: string, next: string, shell: string, ownShell: boolean, now?: number): { ok: true } | { ok: false; error: MintError };
   useBroker(hash: string, family: string, next: string, shell: string, ownShell: boolean, now?: number): { ok: true } | { ok: false; error: MintError };
+  /** The sign-in a broker cookie (its secret's hash) or a refresh family was made from. */
+  sidOf(kind: "broker" | "family", key: string): string | null;
+  /** The sign-in ended: its broker cookies and refresh families end. */
+  endSession(sid: string): void;
 }
 export type DbatStoreLike = {
   open(hash: string, sid: string): void | Promise<void>;
@@ -525,6 +529,12 @@ export type DbatStoreLike = {
   useRefresh(family: string, hash: string, next: string, shell: string, ownShell: boolean): { ok: true } | { ok: false; error: MintError } | Promise<{ ok: true } | { ok: false; error: MintError }>;
   useBroker(hash: string, family: string, next: string, shell: string, ownShell: boolean): { ok: true } | { ok: false; error: MintError } | Promise<{ ok: true } | { ok: false; error: MintError }>;
 };
+export type DbatSessionStore = DbatStoreLike & {
+  sidOf(kind: "broker" | "family", key: string): string | null | Promise<string | null>;
+  endSession(sid: string): void | Promise<void>;
+};
+/** `store` with each mint checking its cookie's sign-in with `live`: one no longer good ends, and the mint is login_required. */
+export declare function checkingSessions(store: DbatSessionStore, live: (sid: string) => Promise<boolean>): DbatStoreLike;
 export declare function openBroker(store: (sub: string) => DbatStoreLike, sub: string, sid: string, now?: number): Promise<string>;
 export declare function closeBroker(store: (sub: string) => DbatStoreLike, value: string): Promise<void>;
 export declare function mintFor(

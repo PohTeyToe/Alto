@@ -84,12 +84,14 @@ export {
   DBAT_TOKEN_S,
   DBAT_TOKEN_TYPE,
   DbatRecord,
+  checkingSessions,
   closeBroker,
   mintFor,
   openBroker,
   verifyDbatToken,
   type DbatClaims,
   type DbatSql,
+  type DbatSessionStore,
   type DbatStoreLike,
   type MintResult,
   type Requester,
@@ -101,7 +103,7 @@ export { shellOnlyCall } from "../../workers/dashboard/src/lib/shell-calls";
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 21;
+export const KIT_VERSION = 22;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
