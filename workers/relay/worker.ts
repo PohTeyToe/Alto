@@ -479,6 +479,25 @@ const CLAIM_SCRIPT = `
 const button = document.getElementById("claim"), status = document.getElementById("status");
 const say = (t) => (status.textContent = t);
 let origin, claim;
+// Clickjacking (the spec's Section 7): a click counts only once the claim checked out and the frame has been in full
+// view, uncovered where the browser can tell (IntersectionObserver v2), for ARM_MS since it appeared, resized or moved.
+// The row is watched, not the button: a dimmed (disabled) target never counts as visible.
+const ARM_MS = 500;
+let checked = false, since = 0, timer;
+function arm() {
+  clearTimeout(timer);
+  const ok = checked && since && performance.now() - since >= ARM_MS;
+  button.disabled = !ok;
+  if (checked && since && !ok) timer = setTimeout(arm, ARM_MS - (performance.now() - since) + 10);
+}
+const seen = (entries) => {
+  for (const en of entries) since = en.isIntersecting && en.intersectionRatio >= 0.99 && en.isVisible !== false ? performance.now() : 0;
+  arm();
+};
+let io;
+try { io = new IntersectionObserver(seen, { threshold: [0, 0.5, 0.99, 1], trackVisibility: true, delay: 100 }); } catch { io = new IntersectionObserver(seen, { threshold: [0, 0.5, 0.99, 1] }); }
+io.observe(button.parentElement);
+addEventListener("resize", () => { since = since ? performance.now() : 0; arm(); });
 addEventListener("message", async (e) => {
   if (origin || e.source !== parent || parent === window || e.data?.type !== "dbcr:claim" || typeof e.data.did !== "string" || typeof e.data.chain !== "string") return;
   // The browser says which origin framed this: the checks are against it, never words the parent sends.
@@ -490,24 +509,27 @@ addEventListener("message", async (e) => {
     r = await fetch("/claim/check", { method: "POST", credentials: "omit", headers: { "content-type": "application/json", "x-dbcr-claim": "1" }, body: JSON.stringify(claim) });
   } catch {}
   if (r?.ok) {
-    button.disabled = false;
+    checked = true;
+    arm();
   } else {
     say(r ? "This sign-in is for another app." : "Couldn't reach the relay. Start again.");
     parent.postMessage({ type: "dbcr:error", error: r ? "wrong_origin" : "unreachable" }, origin);
   }
 });
 if (parent !== window) parent.postMessage({ type: "dbcr:ready" }, "*");
-button.addEventListener("click", async () => {
-  if (!origin) return;
+button.addEventListener("click", async (e) => {
+  if (!origin || !e.isTrusted || button.disabled) return;
   button.disabled = true;
   try {
     if (document.hasStorageAccess && !(await document.hasStorageAccess())) await document.requestStorageAccess();
   } catch {
     say("Your browser didn't allow it. Tap again and allow it.");
-    button.disabled = false;
+    arm();
     return;
   }
   say("");
+  // One claim per frame: the button stays off from here.
+  checked = false;
   let r, body = {};
   try {
     r = await fetch("/claim", { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-dbcr-claim": "1" }, body: JSON.stringify(claim) });
