@@ -308,18 +308,9 @@ function kept(key: string): State | undefined {
  * out of appOS Cloud). Speaking and formatting work the same; nothing is shared and agents can't reach it.
  */
 function LocalDump({ storage }: { storage: string }) {
-  const [state, setState] = useState<State>(() => {
-    const own = kept(storage);
-    if (own) return own;
-    // Before files had their own key they shared one dump: the first file opened takes it, and it is no one else's.
-    const shared = storage === LOCAL_KEY ? undefined : kept(LOCAL_KEY);
-    if (shared) {
-      localStorage.setItem(storage, JSON.stringify(shared));
-      localStorage.removeItem(LOCAL_KEY);
-      return shared;
-    }
-    return { text: "", outputs: [] };
-  });
+  const [state, setState] = useState<State>(
+    () => kept(storage) ?? { text: "", outputs: [] },
+  );
   const [commands] = useState<Source["commands"]>(() => {
     const change = (next: (s: State) => State) =>
       setState((s) => {
