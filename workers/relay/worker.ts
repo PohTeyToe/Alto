@@ -14,8 +14,7 @@
 //   POST /claim      that frame's own request: the result for that origin and chain, and the cookie is gone
 //
 // A relay serves one app: a name under RELAY_SUFFIX is the label of exactly one DID, and /start refuses any other. A
-// developer's own domain serves the app its signed record names (POST /_relay/name, `appos relay`), and so does a name
-// PINNED in the config (the shared name from before per-app names, until their DNS exists).
+// developer's own domain serves the app its signed record names (POST /_relay/name, `appos relay`).
 //
 // The spec keeps the cookies in the relay's own script so the relay can be a static page. Here a worker keeps them,
 // HttpOnly: it fetches the shell's CIMD itself (no CORS asked of shells), checks the claim's origin server side, and no
@@ -32,8 +31,6 @@ interface Env {
   SANDBOXES: string;
   /** Apps' relays are `<relayLabel(did)>.<RELAY_SUFFIX>`. */
   RELAY_SUFFIX: string;
-  /** Names bound to one DID by config, `<host> <DID>` pairs, comma-separated. */
-  PINNED?: string;
 }
 
 /** How long a sign-in may take between Continue and the provider's return, and a result waits to be claimed. */
@@ -85,10 +82,6 @@ async function appOf(host: string, env: Env): Promise<{ did?: string; label?: st
   if (host.endsWith(suffix)) {
     const label = host.slice(0, -suffix.length);
     return /^[a-z2-7]{26}$/.test(label) ? { label } : {};
-  }
-  for (const pair of (env.PINNED ?? "").split(",")) {
-    const [h, did] = pair.trim().split(/\s+/);
-    if (h === host && did) return { did };
   }
   const r = await names(env, host).record();
   return r ? { did: r.did } : {};

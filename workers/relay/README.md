@@ -85,9 +85,6 @@ that path) or its meta tag's content (served on `/`). `GET /_relay/name` shows t
 `Names` Durable Object). Apps' names need the proxied `*.relay.auiusercontent.com` DNS record and an edge certificate
 for `*.relay.auiusercontent.com`.
 
-`PINNED` (`<host> <DID>`, comma-separated) can bind a name to one DID by config. None is set: the shared
-`appos-relay.apps.auiusercontent.com` is gone, now that nomOS's Mail copy signs in through its own name.
-
 Locally: `wrangler dev` with a config of its own, `--local-protocol https`, `RELAY_SUFFIX=relay.localhost` (an app's
 relay is `https://<label>.relay.localhost:<port>`) and `SANDBOXES=http://{key}.localhost:10032` for the local sandbox.
 The dev dashboard serves its CIMD at `/oauth-client.json`. A test against a fake Google sets Mail's
