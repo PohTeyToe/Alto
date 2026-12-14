@@ -48,6 +48,10 @@ export interface DbatBroker {
 const hellos = new WeakMap<DbatBroker, () => Promise<{ frame: string; host: string } | undefined>>();
 export const brokerHello = (broker: DbatBroker) => hellos.get(broker)?.() ?? Promise.resolve(undefined);
 
+/** Whether the host's metadata names a broker: false when the host answered without one, undefined when it didn't answer. */
+const named = new WeakMap<DbatBroker, Promise<boolean | undefined>>();
+export const brokerNamed = (broker: DbatBroker) => named.get(broker) ?? Promise.resolve(undefined);
+
 /** How long an app's hello waits for the broker's page to load before it goes without it. */
 const LOAD_WAIT_MS = 5_000;
 
@@ -123,15 +127,21 @@ export function unstable_dbatBroker(options: DbatBrokerOptions): DbatBroker {
   };
   window.addEventListener("message", onMessage);
 
-  void (async () => {
+  const found = (async () => {
+    // null: the host answered, without metadata; undefined: it didn't answer.
     const meta = (await fetch(`${host}/.well-known/openid-configuration`, { credentials: "omit" })
-      .then((r) => (r.ok ? r.json() : undefined))
-      .catch(() => undefined)) as { issuer?: unknown; dbat_frame_endpoint?: unknown; dbat_signin_endpoint?: unknown } | undefined;
+      .then((r) => (r.ok ? r.json().catch(() => null) : null))
+      .catch(() => undefined)) as { issuer?: unknown; dbat_frame_endpoint?: unknown; dbat_signin_endpoint?: unknown } | null | undefined;
     const src = endpoint(meta?.dbat_frame_endpoint, host);
     signinUrl = endpoint(meta?.dbat_signin_endpoint, host);
-    if (destroyed || !src || meta?.issuer !== host) return loaded();
+    const has = !!src && meta?.issuer === host;
+    if (destroyed || !has) {
+      loaded();
+      return meta === undefined ? undefined : has;
+    }
     frame.src = src.href;
     document.body.append(frame);
+    return true;
   })();
 
   const broker: DbatBroker = {
@@ -152,6 +162,7 @@ export function unstable_dbatBroker(options: DbatBrokerOptions): DbatBroker {
       loaded();
     },
   };
+  named.set(broker, found);
   hellos.set(broker, async () => {
     await Promise.race([loadedOnce, new Promise((done) => setTimeout(done, LOAD_WAIT_MS))]);
     return !destroyed && frame.isConnected ? { frame: name, host } : undefined;

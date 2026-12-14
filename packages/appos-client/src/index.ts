@@ -312,11 +312,14 @@ let brokerAsked: Promise<BrokerInfo | undefined> | undefined;
  */
 async function brokerOf(h: Hello): Promise<BrokerInfo | undefined> {
   if (h.dbat || h.site || onShellHost(h.grain?.actor)) return h.dbat;
-  brokerAsked ??= ask<{ dbat?: BrokerInfo }>("appos:dbat-broker", {}, 15_000).then(
+  const asked = (brokerAsked ??= ask<{ dbat?: BrokerInfo }>("appos:dbat-broker", {}, 15_000).then(
     (r) => r.dbat,
     () => undefined,
-  );
-  return brokerAsked;
+  ));
+  const info = await asked;
+  // None this time: the next call asks again (the shell remembers a host that has none).
+  if (!info && brokerAsked === asked) brokerAsked = undefined;
+  return info;
 }
 
 /** This app's DBAT token from the host's broker: the kept one unless `fresh`. */

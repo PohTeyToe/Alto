@@ -946,7 +946,7 @@ export function launch(
     reveal();
   };
 
-  const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void) => {
+  const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     switch (type) {
       case "appos:painted":
         painted = true;

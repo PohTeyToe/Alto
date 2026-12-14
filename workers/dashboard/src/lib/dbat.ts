@@ -8,7 +8,7 @@
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useRef, useState, createElement } from "react";
 import { useAccount } from "./cloud";
-import { brokerHello as hostBrokerHello, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/appos-host/src/dbat";
+import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/appos-host/src/dbat";
 import { fileHost, onShellHost } from "../../../../packages/appos-client/src/dbat";
 import { clientMetadata } from "../../client-metadata";
 
@@ -45,11 +45,11 @@ export async function brokerHelloFor(actor: string | undefined): Promise<{ frame
     remote.set(host, broker);
   }
   const hello = await hostBrokerHello(broker);
-  // A host with no broker (none yet, or its metadata unreachable) isn't asked again for a while, in any window.
   if (!hello) {
+    // Asked again by the next app that needs it; a host that answered without a broker not for a while, in any window.
     broker.destroy();
     remote.delete(host);
-    noteMiss(host);
+    if ((await brokerNamed(broker)) === false) noteMiss(host);
   }
   return hello;
 }
