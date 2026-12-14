@@ -50,7 +50,7 @@ test("the installed packages list their entries and names", () => {
   assert.ok(app.exports["@assistant-ui/appos/next"].includes("default"));
   assert.ok(app.exports["@assistant-ui/appos/vite"].includes("appos"));
   const host = packageExports(join(root, "node_modules/@assistant-ui/appos-host"));
-  assert.deepEqual(Object.keys(host.exports), ["@assistant-ui/appos-host", "@assistant-ui/appos-host/react", "@assistant-ui/appos-host/server"]);
+  assert.deepEqual(Object.keys(host.exports), ["@assistant-ui/appos-host", "@assistant-ui/appos-host/loader", "@assistant-ui/appos-host/react", "@assistant-ui/appos-host/server"]);
   assert.ok(host.exports["@assistant-ui/appos-host"].includes("embedApp"));
   assert.ok(host.exports["@assistant-ui/appos-host/react"].includes("AppOSApp"));
 });
