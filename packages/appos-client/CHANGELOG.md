@@ -1,5 +1,11 @@
 # @assistant-ui/appos
 
+## Unreleased
+
+- `appos.relay.start()`: the app's DID document must list the provider in a service entry `{ "type": "AppOSSignIn",
+  "serviceEndpoint": ["https://accounts.google.com"] }`. The relay refuses any provider it doesn't list, and every one
+  when the entry is missing.
+
 ## 0.0.34
 
 - `LanguageModelCallUsage.finishReason`: why each model call ended, as the AI SDK's `FinishReason` (`"stop"`,
