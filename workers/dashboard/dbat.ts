@@ -178,7 +178,7 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
   const body = await request.json().catch(() => null);
   const who = await requesterOf(body, host, deps);
   if (typeof who === "string") return json({ error: who }, STATUS[who]);
-  let cookie = cookieOf(request, via === "refresh" ? REFRESH_COOKIE : BROKER_COOKIE);
+  const cookie = cookieOf(request, via === "refresh" ? REFRESH_COOKIE : BROKER_COOKIE);
   const parsed = via === "refresh" ? parseRefreshCookie(cookie) : parseBrokerCookie(cookie);
   const once = async (c: string): Promise<MintResult | undefined> =>
     deps.cloud.dbatMint({ via, cookie: c, requester: who.requester, issuer: host.origin, ownShell: who.ownShell }).catch(() => undefined);
@@ -192,7 +192,6 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
     const next = session ? await deps.cloud.dbatOpen(session.accessToken, session.sid, deps.members).catch(() => undefined) : undefined;
     if (next) {
       set.push(...setCookies, brokerCookie(next));
-      cookie = next;
       r = (await once(next)) ?? r;
     }
   }
