@@ -1244,9 +1244,9 @@ export function launch(
         break;
       }
       case "appos:sign-in-redirect": {
-        // appos.signInRedirect(url): the sign-in without a popup (examples/sign-in, "Sign in without a popup"). The whole
-        // tab goes to the app's sign-in page, from the person's tap in the app only, with `return` (where it is now) for
-        // that site to send them back to; the app's page opens again there.
+        // appos.signInRedirect(url): a sign-in in the tab, appOS Relay's (workers/relay; appos.relay.start). The whole
+        // tab goes to the sign-in page, from the person's tap in the app only, with `return` (where it is now) for that
+        // site to send them back to; the app's page opens again there.
         const msg = event.data as { id?: unknown; url?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
         if (!declares(app.apis, "sign-in")) {

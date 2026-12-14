@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-- `appos.signInRedirect(url)` (experimental): sign in without a popup. When appOS's auth proxy says the browser blocked
-  the sign-in window (`blocked`, new), the app's tap takes the whole tab to its sign-in page once the person says yes
-  to appOS's question naming that page's origin, with `return` added for the way back to the same file; the app opens again there and finishes from a frame of that site (examples/sign-in).
+- `appos.relay.start(relay, params)` and `appos.relay.claim(relay, iframe)` (experimental), with `appos.relay.url`, the shared relay: sign in to
+  an OAuth provider (Google) through appOS Relay (workers/relay), on any host. The app keeps its PKCE verifier; the tab
+  goes to the relay, which names the app from its DID and takes the person's Continue, and comes back with
+  `signin=ok`; the relay's claim frame hands the code, on the person's tap and with storage access, to this app's
+  origin only.
+- `appos.signInRedirect(url)` (experimental): takes the whole tab to a sign-in page (the relay's) once the person says
+  yes to appOS's question naming that page's origin, with `return` added for the way back to the same file.
 - `appos.onLiveFileRemoved`: the shell keeps the removed files' ids until the callback's promise resolves, so a launch
   closed before its deletes ran (or a callback that rejects) gets the same ids again next launch. Up to 5000 wait, not 200.
 - `appos.files.delete(key, { expect })` (the Files app only): `expect` is what the caller showed the person, `"trash"`,
