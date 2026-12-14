@@ -314,7 +314,14 @@ export class MintStore extends DurableObject<MintEnv> {
     const history = this.#promotions(slug);
     const kind = promotionKind(target, history);
     let promoted = target;
-    if (kind === "restamp") promoted = await this.#restampAs(user, target);
+    if (kind === "restamp") {
+      promoted = await this.#restampAs(user, target);
+      // Another promotion went live while this rollback was signed: putting it under that one would take production
+      // backwards. The rolled-back build stays a deployment, to promote on purpose.
+      if (this.#promotions(slug)[0]?.deployment !== history[0]?.deployment) {
+        throw new MintError("production-moved", `Production of ${slug} changed while this rollback was prepared; nothing was promoted. Look at production again, then promote deployment ${promoted.id} if it should still go live.`, 409);
+      }
+    }
     if (kind !== "current") {
       this.ctx.storage.sql.exec(`INSERT INTO promotions (app, deployment, build, at, by) VALUES (?, ?, ?, ?, ?)`, slug, promoted.id, promoted.build, Date.now(), user);
       console.log(JSON.stringify({ src: "appos-cloud", event: "mint-promoted", app: slug, build: promoted.build, rollback: kind === "restamp" }));
