@@ -1,7 +1,7 @@
 # RFC: per-tool read-only hints in Switchboard
 
-Status: proposed. The implementation is #1271, which merges after this one. It waits for Simon because it adds to what
-a Switchboard file keeps (one table, one column).
+Status: implemented. #1271 landed it (193fcdd2): it adds to what a Switchboard file keeps (one table, one column), and
+its tests are apps/switchboard/backend/test/tool-gate.test.mjs.
 
 ## Problem
 
