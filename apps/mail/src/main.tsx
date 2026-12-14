@@ -437,8 +437,8 @@ function ClaimFrame({ worker, relay, onChange, onAgain }: { worker: LiveWorker; 
   return (
     <div className="flex flex-col gap-2 pt-2">
       <iframe ref={frame} title="Complete sign-in" className="block h-12 w-full border-0" />
-      {note && <p className="text-meta text-muted-foreground">{note}</p>}
-      <Button variant="ghost" size="sm" className="self-start" onClick={onAgain}>
+      {note && <p className={`text-meta ${failed ? "text-destructive" : "text-muted-foreground"}`}>{note}</p>}
+      <Button variant={failed ? "secondary" : "ghost"} size="sm" className="self-start" onClick={onAgain}>
         Start over
       </Button>
     </div>
