@@ -1248,6 +1248,10 @@ export function launch(
         // that site to send them back to; the app's page opens again there.
         const msg = event.data as { id?: unknown; url?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
+        if (!declares(app.apis, "sign-in")) {
+          post({ type: "appos:sign-in-redirect:reply", id, error: "not-declared", message: notDeclared("sign-in") });
+          break;
+        }
         if (!clickedIn(iframe)) {
           post({ type: "appos:sign-in-redirect:reply", id, error: "needs-user-gesture", message: NEEDS_REDIRECT_GESTURE });
           break;
@@ -1261,6 +1265,13 @@ export function launch(
           post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in page is https, off appOS's own origin." });
           break;
         }
+        // appOS's own words, in the browser's own dialog, naming where the tab goes: an app can't send the person to a
+        // look-alike sign-in page without them seeing its address first.
+        if (!window.confirm(`${app.name} wants to sign you in at ${url.host}.\n\nThis tab goes to ${url.origin}, and comes back to ${app.name} after. Continue?`)) {
+          post({ type: "appos:sign-in-redirect:reply", id, error: "declined", message: "The person stayed." });
+          break;
+        }
+        // Back to this very address: the app's window on the same file.
         url.searchParams.set("return", location.href);
         post({ type: "appos:sign-in-redirect:reply", id });
         location.assign(url.href);

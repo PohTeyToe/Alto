@@ -1849,8 +1849,9 @@ export const appos = {
    * Experimental. Takes the whole tab to the app's sign-in page (https), for a sign-in when the browser blocked the
    * auth proxy's popup (appOS's proxy says `blocked`). appOS adds `return`, the address the person is at now, which the
    * sign-in page sends them back to; the app opens again there and finishes the sign-in from a frame of that site
-   * (examples/sign-in, "Sign in without a popup"). Call it from the tap or click itself: without one it rejects with
-   * code "needs-user-gesture" and nothing moves. Outside appOS it goes there itself, with no `return`.
+   * (examples/sign-in, "Sign in without a popup"). appOS first asks the person, naming the page's origin; a no rejects
+   * with code "declined". Call it from the tap or click itself: without one it rejects with code
+   * "needs-user-gesture" and nothing moves. Outside appOS it goes there itself, with no `return`.
    */
   async signInRedirect(url: string): Promise<void> {
     if (window.parent === window) {
