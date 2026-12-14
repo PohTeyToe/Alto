@@ -1,6 +1,6 @@
 // Mail's page: your mail, read-only. Folders and labels, a list, a search, and the message you open with its thread.
-// Everything comes through this app's LiveWorker (backend/src/index.ts), which reads the host's mail (nomOS) or your
-// own Gmail through your own Google OAuth client; this page never sees a sign-in. Nothing here sends, archives, labels
+// Everything comes through this app's LiveWorker (backend/src/index.ts), which reads your Gmail through its publisher's
+// Google OAuth client or your own; this page never sees a sign-in's secrets or tokens. Nothing here sends, archives, labels
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
@@ -290,7 +290,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
             </div>
           )}
           <p className="px-gutter py-3 text-meta text-muted-foreground">
-            {status.source === "host" ? "Your accounts on this host, read-only." : `${status.google?.account ?? "Gmail"}, read-only.`}
+            {`${status.google?.account ?? "Gmail"}, read-only.`}
           </p>
         </section>
         {open ? <Reader worker={worker} id={open} onOpen={setOpen} onBack={() => setOpen(undefined)} /> : <div className="hidden flex-1 items-center justify-center text-muted-foreground md:flex">Pick a message.</div>}
@@ -299,7 +299,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
   );
 }
 
-// ---- Accounts: the host's, or your own Google OAuth client
+// ---- Accounts: Gmail, through the publisher's Google OAuth client or your own
 
 function GoogleSetup({ worker, google, onChange }: { worker: LiveWorker; google?: GoogleStatus; onChange: () => void }) {
   const [id, setId] = useState("");
@@ -313,11 +313,16 @@ function GoogleSetup({ worker, google, onChange }: { worker: LiveWorker; google?
       (e) => setProblem(errorText(e)),
     );
 
-  if (google?.noVault) return <p className="py-3">This host keeps no secrets for Mail, so it can't hold a Google sign-in here. Open Mail on a host that has mail (nomOS) or one that keeps app secrets (appOS Cloud).</p>;
+  if (google?.noVault) return <p className="py-3">This copy of Mail has no vault key from its publisher, so it can't keep a Google sign-in here.</p>;
+  const publisher = !!google?.client?.publisher;
+  const redirect = google?.redirectUri ?? "http://127.0.0.1";
+  const loopback = redirect.startsWith("http://127.0.0.1");
   if (google?.account)
     return (
       <div className="flex items-center gap-2 py-3">
-        <p className="flex-1">Reading {google.account} (Gmail, read-only), with your own OAuth client.</p>
+        <p className="flex-1">
+          Reading {google.account} (Gmail, read-only){publisher ? "" : ", with your own OAuth client"}.
+        </p>
         <Button variant="ghost" size="sm" onClick={() => run(() => worker.call("googleDisconnect").then(() => keptClear()).then(onChange))}>
           Disconnect
         </Button>
@@ -325,40 +330,44 @@ function GoogleSetup({ worker, google, onChange }: { worker: LiveWorker; google?
     );
   return (
     <div className="space-y-4 py-3">
-      <section>
-        <h3 className="font-medium">1. Your own Google OAuth client</h3>
-        <p className="text-meta text-muted-foreground">
-          Mail reads Gmail with an OAuth client from your own Google Cloud project, so your mail goes from Google to this file and nowhere else. In Google Cloud: turn on the Gmail API, set up the consent screen
-          (External, Testing, yourself as a test user), then Credentials → Create OAuth client ID → Desktop app. Mail asks only for gmail.readonly. The secret is kept sealed in this file.
-        </p>
-        {google?.client ? (
-          <p className="pt-2 text-meta">
-            Client {google.client.id.slice(0, 18)}… is set.{" "}
-            <button type="button" className="underline underline-offset-2" onClick={() => run(() => worker.call("googleDisconnect").then(onChange))}>
-              Use another
-            </button>
+      {!publisher && (
+        <section>
+          <h3 className="font-medium">1. Your own Google OAuth client</h3>
+          <p className="text-meta text-muted-foreground">
+            Mail reads Gmail with an OAuth client from your own Google Cloud project, so your mail goes from Google to this file and nowhere else. In Google Cloud: turn on the Gmail API, set up the consent screen
+            (External, Testing, yourself as a test user), then Credentials → Create OAuth client ID → Desktop app. Mail asks only for gmail.readonly. The secret is kept sealed in this file.
           </p>
-        ) : (
-          <form
-            className="flex flex-col gap-2 pt-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(() => worker.call("googleClient", id, secret).then(onChange));
-            }}
-          >
-            <Input aria-label="Client ID" placeholder="Client ID (…apps.googleusercontent.com)" value={id} onChange={(e) => setId(e.target.value)} />
-            <Input aria-label="Client secret" placeholder="Client secret" type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
-            <Button type="submit" variant="secondary" disabled={!id.trim() || !secret.trim()}>
-              Save client
-            </Button>
-          </form>
-        )}
-      </section>
+          {google?.client ? (
+            <p className="pt-2 text-meta">
+              Client {google.client.id.slice(0, 18)}… is set.{" "}
+              <button type="button" className="underline underline-offset-2" onClick={() => run(() => worker.call("googleDisconnect").then(onChange))}>
+                Use another
+              </button>
+            </p>
+          ) : (
+            <form
+              className="flex flex-col gap-2 pt-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(() => worker.call("googleClient", id, secret).then(onChange));
+              }}
+            >
+              <Input aria-label="Client ID" placeholder="Client ID (…apps.googleusercontent.com)" value={id} onChange={(e) => setId(e.target.value)} />
+              <Input aria-label="Client secret" placeholder="Client secret" type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+              <Button type="submit" variant="secondary" disabled={!id.trim() || !secret.trim()}>
+                Save client
+              </Button>
+            </form>
+          )}
+        </section>
+      )}
       {google?.client && (
         <section>
-          <h3 className="font-medium">2. Sign in to Google</h3>
+          <h3 className="font-medium">{publisher ? "Sign in to Google" : "2. Sign in to Google"}</h3>
           <p className="text-meta text-muted-foreground">
-            Google sends you back to http://127.0.0.1 after you agree, and that page won't load: that's expected. Copy its whole address from the address bar and paste it here.
+            {loopback
+              ? "Google sends you back to http://127.0.0.1 after you agree, and that page won't load: that's expected. Copy its whole address from the address bar and paste it here."
+              : `Mail asks only to read your Gmail. After you agree, Google sends you to ${new URL(redirect).host}, which shows the address to copy: paste it here.`}
           </p>
           <div className="flex flex-col gap-2 pt-2">
             <Button
@@ -388,7 +397,7 @@ function GoogleSetup({ worker, google, onChange }: { worker: LiveWorker; google?
                 run(() => worker.call("googleFinish", address).then(onChange));
               }}
             >
-              <Input aria-label="The address Google sent you to" placeholder="http://127.0.0.1/?state=…&code=…" value={address} className="flex-1" onChange={(e) => setAddress(e.target.value)} />
+              <Input aria-label="The address Google sent you to" placeholder={`${redirect}?state=…&code=…`} value={address} className="flex-1" onChange={(e) => setAddress(e.target.value)} />
               <Button type="submit" disabled={!address.trim()}>
                 Connect
               </Button>
@@ -413,23 +422,8 @@ function Accounts({ worker, status, onChange, onDone }: { worker: LiveWorker; st
         )}
       </header>
       <main className="mx-auto max-w-2xl px-gutter py-4">
-        {status.source === "host" ? (
-          <>
-            <p>This host gives Mail the accounts it already reads, read-only. Nothing to set up here.</p>
-            <ul className="py-3">
-              {status.accounts?.map((a) => (
-                <li key={a.account} className="border-b py-2">
-                  {a.account} <span className="text-meta text-muted-foreground">{a.kind === "microsoft" ? "Outlook" : a.kind === "google" ? "Gmail" : a.kind}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <>
-            <p>Mail reads your mail, read-only. It never sends, archives, labels or marks anything read.</p>
-            <GoogleSetup worker={worker} google={status.google} onChange={onChange} />
-          </>
-        )}
+        <p>Mail reads your mail, read-only. It never sends, archives, labels or marks anything read.</p>
+        <GoogleSetup worker={worker} google={status.google} onChange={onChange} />
       </main>
     </div>
   );

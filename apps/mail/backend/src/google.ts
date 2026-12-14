@@ -1,19 +1,23 @@
-// The person's own Gmail through their own Google OAuth client ("bring your own"): for a host without mail of its own
-// (appOS cloud). The person makes an OAuth client in their own Google Cloud project (type Desktop app, Gmail API on,
-// themselves a test user), and gives Mail its id and secret. The project is theirs, so its consent screen and its
-// verification are theirs too; appOS's own Google project is never involved.
+// Gmail through a Google OAuth client, read-only (gmail.readonly). The client is the app's publisher's when it set one
+// (its server secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, `appos secrets`, with GOOGLE_REDIRECT_URI where its
+// client sends the browser back), the same code on every host; else the person's own ("bring your own"): they make an
+// OAuth client in their own Google Cloud project (type Desktop app, Gmail API on, themselves a test user) and give Mail
+// its id and secret. Either way the sign-in, and the tokens, are this file's own.
 //
-// Sign-in: authorization code with PKCE S256 and the client secret, scope gmail.readonly only, redirect
-// http://127.0.0.1 (a Desktop client takes the loopback address without registering it). Nothing listens there: the
-// browser shows "can't connect", and the person pastes that page's address back into Mail, which takes the code from it
-// (its state must be the one this file made, within 10 minutes). The code is redeemed here, server side.
+// Sign-in: authorization code with PKCE S256 and the client secret, scope gmail.readonly only. The redirect is the
+// publisher's GOOGLE_REDIRECT_URI, a page of theirs that shows the address to copy back, or for the person's own client
+// http://127.0.0.1 (a Desktop client takes the loopback address without registering it), where nothing listens: the
+// browser shows "can't connect". Either way the person pastes that page's address back into Mail, which takes the code
+// from it (its state must be the one this file made, within 10 minutes). The code is redeemed here, server side.
 //
-// Kept in this file, each sealed in the vault (vault.ts), never returned to the page or logged: the client secret, the
-// refresh and access tokens, the sign-in in progress. Disconnect revokes the refresh token at Google and deletes it all.
+// Kept in this file, each sealed in the vault (vault.ts), never returned to the page or logged: the person's client
+// secret, the refresh and access tokens, the sign-in in progress. The publisher's client is never kept: it stays in
+// the app's secrets. Disconnect revokes the refresh token at Google and deletes it all.
 import { COMMON_FOLDERS, MailError, type MailAccount, type MailFolder, type MailList, type MailMessage, type MailSource, type MailSummary } from "./types";
 import type { Vault } from "./vault";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+/** The person's own (Desktop) client's redirect. */
 export const REDIRECT_URI = "http://127.0.0.1";
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
@@ -30,8 +34,10 @@ export interface SealedStore {
 }
 
 export interface GoogleStatus {
-  /** The person gave their OAuth client. */
-  client?: { id: string };
+  /** The OAuth client: the publisher's (`publisher`), or the one the person gave. */
+  client?: { id: string; publisher?: true };
+  /** Where Google sends the browser back after the sign-in: the address to paste back starts with it. */
+  redirectUri?: string;
   /** Signed in: which account. */
   account?: string;
   /** No vault on this host (MAIL_VAULT_KEY unset): nothing secret can be kept here. */
@@ -39,7 +45,26 @@ export interface GoogleStatus {
 }
 
 type Client = { id: string; secret: string };
-type Tokens = { refresh: string; access?: string; expires: number; account: string };
+/** The publisher's client, from the app's server secrets, with the redirect it registered. */
+export type PublisherClient = Client & { redirect: string };
+/** `client`: the client the tokens are for (a sign-in from before has none: the person's own). */
+type Tokens = { refresh: string; access?: string; expires: number; account: string; client?: string };
+type Pending = { verifier: string; state: string; at: number; redirect?: string };
+
+/**
+ * The publisher's Google client from the app's env (its server secrets), or undefined when it set none. A redirect is
+ * https, or http on the loopback address; without one, the Desktop client's loopback address.
+ */
+export function publisherClient(env: Record<string, unknown>): PublisherClient | undefined {
+  const id = typeof env.GOOGLE_CLIENT_ID === "string" ? env.GOOGLE_CLIENT_ID.trim() : "";
+  const secret = typeof env.GOOGLE_CLIENT_SECRET === "string" ? env.GOOGLE_CLIENT_SECRET.trim() : "";
+  if (!CLIENT_ID.test(id) || !secret) return undefined;
+  const raw = typeof env.GOOGLE_REDIRECT_URI === "string" ? env.GOOGLE_REDIRECT_URI.trim() : "";
+  if (!raw) return { id, secret, redirect: REDIRECT_URI };
+  const u = URL.parse(raw);
+  if (!u || u.hash || u.search || !(u.protocol === "https:" || (u.protocol === "http:" && u.hostname === "127.0.0.1"))) return undefined;
+  return { id, secret, redirect: raw };
+}
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomText = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -48,8 +73,24 @@ export class GoogleAccount {
   constructor(
     private readonly store: SealedStore,
     private readonly vault: Vault | undefined,
+    private readonly publisher?: PublisherClient,
     private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
   ) {}
+
+  /** The client a sign-in uses: the publisher's, else the person's own. */
+  async #client(): Promise<(Client & { redirect: string; publisher?: true }) | undefined> {
+    if (this.publisher) return { ...this.publisher, publisher: true };
+    const own = await this.#read<Client>("client");
+    return own && { ...own, redirect: REDIRECT_URI };
+  }
+
+  /** The sign-in, when it is the current client's (one made with another client is over). */
+  async #tokens(): Promise<Tokens | undefined> {
+    const tokens = await this.#read<Tokens>("tokens");
+    const client = await this.#client();
+    if (!tokens || !client) return undefined;
+    return (tokens.client ?? (await this.#read<Client>("client"))?.id) === client.id ? tokens : undefined;
+  }
 
   async #read<T>(name: string): Promise<T | undefined> {
     const sealed = this.store.get(name);
@@ -65,17 +106,21 @@ export class GoogleAccount {
 
   async status(): Promise<GoogleStatus> {
     if (!this.vault) return { noVault: true };
-    const client = await this.#read<Client>("client");
-    const tokens = await this.#read<Tokens>("tokens");
-    return { ...(client && { client: { id: client.id } }), ...(tokens && { account: tokens.account }) };
+    const client = await this.#client();
+    const tokens = await this.#tokens();
+    return {
+      ...(client && { client: { id: client.id, ...(client.publisher && { publisher: true as const }) }, redirectUri: client.redirect }),
+      ...(tokens && { account: tokens.account }),
+    };
   }
 
   async connected(): Promise<boolean> {
-    return !!(await this.#read<Tokens>("tokens"));
+    return !!(await this.#tokens());
   }
 
-  /** The person's OAuth client. A new one signs the old sign-in out. */
+  /** The person's OAuth client. A new one signs the old sign-in out. Not while the publisher gives one. */
   async setClient(id: unknown, secret: unknown) {
+    if (this.publisher) throw new MailError("invalid", "This copy of Mail signs in with its publisher's Google client.");
     const cid = typeof id === "string" ? id.trim() : "";
     const sec = typeof secret === "string" ? secret.trim() : "";
     if (!CLIENT_ID.test(cid)) throw new MailError("invalid", "The client ID looks like 1234567890-abc….apps.googleusercontent.com.");
@@ -86,15 +131,15 @@ export class GoogleAccount {
 
   /** Google's sign-in page for this client, PKCE and state kept here for 10 minutes. */
   async start(): Promise<{ url: string; redirectUri: string }> {
-    const client = await this.#read<Client>("client");
+    const client = await this.#client();
     if (!client) throw new MailError("no-client", "Add your Google OAuth client first.");
     const verifier = randomText(48);
     const state = randomText(16);
-    await this.#write("pending", { verifier, state, at: Date.now() });
+    await this.#write("pending", { verifier, state, at: Date.now(), redirect: client.redirect } satisfies Pending);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
     const q = new URLSearchParams({
       client_id: client.id,
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: client.redirect,
       response_type: "code",
       scope: GMAIL_SCOPE,
       access_type: "offline",
@@ -103,36 +148,38 @@ export class GoogleAccount {
       code_challenge_method: "S256",
       state,
     });
-    return { url: `${AUTHORIZE}?${q}`, redirectUri: REDIRECT_URI };
+    return { url: `${AUTHORIZE}?${q}`, redirectUri: client.redirect };
   }
 
-  /** The address Google sent the browser to (http://127.0.0.1/?state=…&code=…): its code, redeemed. */
+  /** The address Google sent the browser to (<redirect>?state=…&code=…): its code, redeemed. */
   async finish(pasted: unknown): Promise<{ account: string }> {
-    const client = await this.#read<Client>("client");
-    const pending = await this.#read<{ verifier: string; state: string; at: number }>("pending");
-    if (!client || !pending || Date.now() - pending.at > PENDING_MS) throw new MailError("expired", "That sign-in is over: start it again.");
+    const client = await this.#client();
+    const pending = await this.#read<Pending>("pending");
+    const redirect = pending?.redirect ?? REDIRECT_URI;
+    if (!client || !pending || redirect !== client.redirect || Date.now() - pending.at > PENDING_MS) throw new MailError("expired", "That sign-in is over: start it again.");
     let url: URL;
     try {
       url = new URL(String(pasted).trim());
     } catch {
-      throw new MailError("invalid", "Paste the whole address from the page Google sent you to (it starts with http://127.0.0.1).");
+      throw new MailError("invalid", `Paste the whole address from the page Google sent you to (it starts with ${redirect}).`);
     }
-    if (url.origin !== new URL(REDIRECT_URI).origin) throw new MailError("invalid", "That address isn't the one Google sent you to (http://127.0.0.1/…).");
+    const expected = new URL(redirect);
+    if (url.origin !== expected.origin || url.pathname !== expected.pathname) throw new MailError("invalid", `That address isn't the one Google sent you to (${redirect}…).`);
     if (url.searchParams.get("error")) throw new MailError("denied", `Google said: ${url.searchParams.get("error")}.`);
     const code = url.searchParams.get("code");
     if (!code || url.searchParams.get("state") !== pending.state) throw new MailError("invalid", "That address isn't from this sign-in: start it again.");
     this.store.delete("pending");
-    const t = await this.#token({ grant_type: "authorization_code", code, redirect_uri: REDIRECT_URI, code_verifier: pending.verifier }, client);
+    const t = await this.#token({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: pending.verifier }, client);
     if (!t.refresh_token) throw new MailError("no-refresh", "Google gave no refresh token: remove Mail's access at myaccount.google.com/permissions and sign in again.");
     const granted = String(t.scope ?? "").split(" ");
     if (!granted.includes(GMAIL_SCOPE)) throw new MailError("scope", "Google didn't grant reading Gmail: tick it on Google's consent screen.");
     const profile = (await this.#api("/profile", String(t.access_token))) as { emailAddress?: string };
-    const tokens: Tokens = { refresh: String(t.refresh_token), access: String(t.access_token), expires: Date.now() + Number(t.expires_in ?? 0) * 1000, account: profile.emailAddress ?? "Gmail" };
+    const tokens: Tokens = { refresh: String(t.refresh_token), access: String(t.access_token), expires: Date.now() + Number(t.expires_in ?? 0) * 1000, account: profile.emailAddress ?? "Gmail", client: client.id };
     await this.#write("tokens", tokens);
     return { account: tokens.account };
   }
 
-  /** Revokes the sign-in at Google (best effort) and forgets it, the client too. */
+  /** Revokes the sign-in at Google (best effort) and forgets it, the person's client too. */
   async disconnect() {
     const tokens = await this.#read<Tokens>("tokens");
     if (tokens) await this.fetcher(REVOKE, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: tokens.refresh }) }).catch(() => undefined);
@@ -152,8 +199,8 @@ export class GoogleAccount {
 
   /** A fresh access token, refreshed when it's within a minute of expiring. A refresh Google refuses signs out. */
   async access(): Promise<string> {
-    const client = await this.#read<Client>("client");
-    const tokens = await this.#read<Tokens>("tokens");
+    const client = await this.#client();
+    const tokens = await this.#tokens();
     if (!client || !tokens) throw new MailError("signed-out", "Connect your Gmail first.");
     if (tokens.access && tokens.expires - 60_000 > Date.now()) return tokens.access;
     try {
