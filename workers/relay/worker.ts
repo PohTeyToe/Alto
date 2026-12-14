@@ -473,6 +473,10 @@ const CLAIM_SCRIPT = `${CLICK_ARMING_SCRIPT}
 const button = document.getElementById("claim"), status = document.getElementById("status");
 const say = (t) => (status.textContent = t);
 let origin, claim;
+// Asked now, not on the click: Safari answers it later, and a request made after that wait has lost the tap, so Safari
+// refuses it without asking. The click then asks for access straight away when it may be missing.
+let access = false;
+document.hasStorageAccess?.().then((a) => (access = a), () => {});
 // Clickjacking (the spec's Section 7, click-arming.ts): a click counts only once the claim checked out and the row has
 // been in full view, uncovered, a while.
 let checked = false;
@@ -502,7 +506,7 @@ button.addEventListener("click", async (e) => {
   if (!origin || !e.isTrusted || button.disabled) return;
   button.disabled = true;
   try {
-    if (document.hasStorageAccess && !(await document.hasStorageAccess())) await document.requestStorageAccess();
+    if (!access && document.requestStorageAccess) await document.requestStorageAccess();
   } catch {
     say("Your browser didn't allow it. Tap again and allow it.");
     arm();
