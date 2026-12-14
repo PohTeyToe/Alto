@@ -25,14 +25,13 @@ export class DbatStore extends DurableObject {
   open(hash: string, sid: string, now = Date.now()): void {
     this.#record.open(hash, sid, now);
   }
+  /**
+   * Sign-out (the dashboard's /api/auth/logout, endBrokerCookie) or a page load with no sign-in (syncBrokerCookie):
+   * the record's close ends the sign-in's broker cookies and refresh families. The cloud doesn't check a sign-in at each
+   * mint (the kit's checkingSessions): accounts sessions are tokens it verifies, with no record of them here to ask.
+   */
   close(hash: string): void {
     this.#record.close(hash);
-  }
-  sidOf(kind: "broker" | "family", key: string): string | null {
-    return this.#record.sidOf(kind, key);
-  }
-  endSession(sid: string): void {
-    this.#record.endSession(sid);
   }
   approve(origin: string, now = Date.now()): void {
     this.#record.approve(origin, now);
