@@ -3,8 +3,10 @@
 // slides split by `---` (deck.ts); the state is what the page shows, read from there when the host is built and kept in
 // step by each command.
 //
-//   State   { text, rev, at }                  the deck's Markdown, its revision (1 up per change), when it changed
-//   Tools   read {}                            anyone on the file: the deck, its revision and its slides' titles
+//   State   { text, rev, at, replaced? }       the deck's Markdown, its revision (1 up per change), when it changed, and
+//                                              the last version a page's typing replaced (below)
+//   Tools   read {}                            anyone on the file: the deck, its revision, its slides' titles, and
+//                                              the last version replaced, whole
 //           write { text, rev? }               owner, editor: the whole deck; with rev, only if it is still that one
 //           set_slide { slide, markdown }      owner, editor: one slide, by its number (1 is the first)
 //           add_slide { markdown, after? }     owner, editor: a new slide after that one (0: first; default: last)
@@ -15,7 +17,9 @@
 // The page writes the whole deck as the person types, with the revision it is based on: each change it hears is merged
 // into the person's typing first (main.tsx, rebase), and a save over a stale revision is refused here, so the page
 // merges the newer deck and saves again. An agent's change to another part of the deck stays; where both changed the
-// same stretch, the person's typing wins and the agent hears `changed`. That is why the one-slide commands change only their slide's part of the
+// same stretch, the person's typing wins and the agent hears `changed`. A save that wins that way says so (write's
+// `replacing`): the version it replaced is kept (the last one only), and the state names its revision, so the page that
+// wrote it tells its person and offers it back, and an agent reads it whole. That is why the one-slide commands change only their slide's part of the
 // deck. Its events live in the file's SQLite too (appos-statewire's fileEvents), so a cursor resumes after the
 // LiveWorker restarts or upgrades. A command names its caller (`by`), so the MCP session that made a change doesn't
 // hear it back. Hooks come from "react", which this package's build
@@ -28,9 +32,14 @@ import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
 import { SEPARATOR, split, titleOf } from "./deck";
 
-export type State = { text: string; rev: number; at: number };
+/** The last version a save replaced (a page's typing won over a change made meanwhile): its revision, and the one over it. */
+export type Replaced = { rev: number; over: number; at: number };
+export type State = { text: string; rev: number; at: number; replaced?: Replaced };
 export type Commands = {
-  write(text: string, rev?: number): { rev: number };
+  /** `replacing`: the page's typing overrode a change made since it began (main.tsx, rebase), so the deck's version is kept. */
+  write(text: string, rev?: number, replacing?: boolean): { rev: number };
+  /** The version the last replacing save replaced, whole. */
+  replaced(): { rev: number; text: string };
   setSlide(slide: number, markdown: string): { rev: number };
   addSlide(markdown: string, after?: number): { rev: number; slide: number };
   removeSlide(slide: number): { rev: number };
@@ -48,11 +57,33 @@ export class Store {
   constructor(sql: Sql) {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS deck (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS replaced (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, over INTEGER NOT NULL, at INTEGER NOT NULL)`);
   }
 
   get(): State {
     const [row] = this.#sql(`SELECT text, rev, at FROM deck WHERE id = 1`);
-    return row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
+    const state: State = row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
+    const [r] = this.#sql(`SELECT rev, over, at FROM replaced WHERE id = 1`);
+    if (r) state.replaced = { rev: Number(r.rev), over: Number(r.over), at: Number(r.at) };
+    return state;
+  }
+
+  /** The version replaced last, whole. */
+  replaced(): { rev: number; over: number; text: string } | undefined {
+    const [r] = this.#sql(`SELECT text, rev, over FROM replaced WHERE id = 1`);
+    return r ? { text: String(r.text), rev: Number(r.rev), over: Number(r.over) } : undefined;
+  }
+
+  /** Keeps `text`, revision `rev`, as the version a save (revision `over`) replaced: the last one only. */
+  keepReplaced(text: string, rev: number, over: number, now = Date.now()): Replaced {
+    this.#sql(
+      `INSERT INTO replaced (id, text, rev, over, at) VALUES (1, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text, rev = excluded.rev, over = excluded.over, at = excluded.at`,
+      text,
+      rev,
+      over,
+      now,
+    );
+    return { rev, over, at: now };
   }
 
   put(text: string, now = Date.now()): State {
@@ -116,29 +147,37 @@ const SlidesHost = resource((file: SlidesFile) => {
   const [state] = useStatewireState<State>(() => file.deck.get());
   const changed = useMcpEvent({
     description: "The deck changed, on the page or by an agent.",
-    payload: { type: "object", properties: { rev: { type: "integer" }, slides: { type: "integer" } }, required: ["rev", "slides"] },
+    payload: { type: "object", properties: { rev: { type: "integer" }, slides: { type: "integer" }, replaced: { type: "integer" } }, required: ["rev", "slides"] },
   });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
 
   /** Every change goes through here, as `ctx`'s caller: checked, kept, shown and announced. */
-  function save(ctx: StatewireHost.Ctx, text: string, rev?: number): { rev: number } {
+  function save(ctx: StatewireHost.Ctx, text: string, rev?: number, replacing = false): { rev: number } {
     mustWrite(ctx);
     if (typeof text !== "string") reject("Send the deck's Markdown as `text`.", "invalid");
     if (text.length > MAX_CHARS) reject(`A deck is at most ${MAX_CHARS} characters. Split it into two files.`, "too-long");
     if (rev !== undefined && rev !== state.rev) reject(`The deck is at revision ${state.rev} now, not ${rev}: read it again, then write.`, "conflict");
     if (text === state.text) return { rev: state.rev };
+    const was = { text: state.text, rev: state.rev };
     const saved = file.deck.put(text);
     state.text = saved.text;
     state.rev = saved.rev;
     state.at = saved.at;
-    file.events.emit("changed", { rev: saved.rev, slides: split(text).length }, ctx.caller);
+    const replaced = replacing && was.rev > 0;
+    if (replaced) state.replaced = file.deck.keepReplaced(was.text, was.rev, saved.rev, saved.at);
+    file.events.emit("changed", { rev: saved.rev, slides: split(text).length, ...(replaced ? { replaced: was.rev } : {}) }, ctx.caller);
     return { rev: saved.rev };
   }
 
   const commands = useStatewireCommands({
-    write(text: string, rev?: number) {
-      return save(this, text, rev);
+    write(text: string, rev?: number, replacing?: boolean) {
+      return save(this, text, rev, replacing === true);
+    },
+    replaced() {
+      const r = file.deck.replaced();
+      if (!r) reject("No version has been replaced.", "not-found");
+      return { rev: r!.rev, text: r!.text };
     },
     // The one-slide commands change only that slide's part of the deck, byte for byte everywhere else, so the page can
     // lay a person's typing elsewhere in the deck over them (main.tsx, rebase).
@@ -189,17 +228,21 @@ const SlidesHost = resource((file: SlidesFile) => {
     {
       name: "slides",
       instructions:
-        "A slide deck, written in Markdown: a line of --- with a blank line before it starts the next slide. A slide whose only lines are an h1 and up to two short lines is a title slide, centered. read gives the deck and its revision; set_slide, add_slide and remove_slide change one slide, numbered from 1; write replaces the whole deck (pass rev to write only over the revision you read). Prefer the one-slide tools: they leave the rest of the deck as it is. The page lays a person's typing over your changes, but where you both change the same part of the deck while they type, their typing wins: changed tells you the deck moved, and read shows what stayed. wait_for_events waits for changed.",
+        "A slide deck, written in Markdown: a line of --- with a blank line before it starts the next slide. A slide whose only lines are an h1 and up to two short lines is a title slide, centered. read gives the deck and its revision; set_slide, add_slide and remove_slide change one slide, numbered from 1; write replaces the whole deck (pass rev to write only over the revision you read). Prefer the one-slide tools: they leave the rest of the deck as it is. The page lays a person's typing over your changes, but where you both change the same part of the deck while they type, their typing wins: changed tells you the deck moved (with replaced, the revision it replaced), and read shows what stayed and, as replaced, the last version replaced that way, whole. wait_for_events waits for changed.",
       tools: {
         read: tool({
-          description: "The deck's Markdown, its revision, and each slide's number (1 is the first) and first heading.",
+          description: "The deck's Markdown, its revision, each slide's number (1 is the first) and first heading, and the last version a person's typing replaced (replaced: its revision, the one over it, and its text).",
           parameters: { type: "object", properties: {} },
           annotations: { readOnlyHint: true },
-          execute: () => ({
-            text: state.text,
-            rev: state.rev,
-            slides: split(state.text).map((s, i) => ({ slide: i + 1, ...(titleOf(s.text) && { title: titleOf(s.text) }) })),
-          }),
+          execute: () => {
+            const replaced = file.deck.replaced();
+            return {
+              text: state.text,
+              rev: state.rev,
+              slides: split(state.text).map((s, i) => ({ slide: i + 1, ...(titleOf(s.text) && { title: titleOf(s.text) }) })),
+              ...(replaced && { replaced }),
+            };
+          },
         }),
         write: tool({
           description: `Replaces the whole deck, up to ${MAX_CHARS} characters. With rev, only if the deck is still at that revision (else a conflict). Answers the new revision.`,

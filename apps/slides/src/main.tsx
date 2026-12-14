@@ -55,10 +55,11 @@ function kept(was: string, now: string, start: number, end: number): [number, nu
 /**
  * The person's typing (`mine`, over `base`) laid over the file as it is now (`theirs`, which someone else changed since
  * `base`): both changes, when they touch different parts of the deck, on one side of the typing or both. Where they
- * overlap, the person's typing wins, as it is what they see. `move` takes an offset in `mine` to the merged deck, for the
- * caret: exactly within the typing, else by the stretch that changed.
+ * overlap, the person's typing wins, as it is what they see (`lost`: their change isn't in it; the save says so, and the
+ * deck keeps their version). `move` takes an offset in `mine` to the merged deck, for the caret: exactly within the
+ * typing, else by the stretch that changed.
  */
-function rebase(base: string, mine: string, theirs: string): { text: string; move: (offset: number) => number } {
+function rebase(base: string, mine: string, theirs: string): { text: string; move: (offset: number) => number; lost?: boolean } {
   const m = stretch(base, mine);
   const merged = (text: string, at = m.from) => {
     const d = stretch(mine, text);
@@ -71,7 +72,7 @@ function rebase(base: string, mine: string, theirs: string): { text: string; mov
   // Their changes on both sides of the typing: find what the person changed, with the text around it, once in theirs.
   const at = findAgain(base, theirs, m.from, m.to);
   if (at !== undefined) return merged(theirs.slice(0, at) + mine.slice(m.from, m.toB) + theirs.slice(at + m.to - m.from), at);
-  return merged(mine);
+  return { ...merged(mine), lost: true };
 }
 
 /**
@@ -244,6 +245,14 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const latest = useRef(state);
   /** A save whose answer never came: the file may hold it, which the next deck heard tells (holds). */
   const unsure = useRef<string>(undefined);
+  /** The draft overrode someone else's change (rebase's `lost`): its next save says so, and the deck keeps their version. */
+  const replacing = useRef(false);
+  /** The revisions this page saved: one a later save replaced is this person's edit, lost, to tell them of. */
+  const wrote = useRef(new Set<number>());
+  /** The replacing save whose notice the person closed (its revision). */
+  const [heardOf, setHeardOf] = useState<number>();
+  /** Their replaced version, shown to copy from. */
+  const [yours, setYours] = useState<string>();
 
   const known = state && state.rev > base.current.rev ? lf(state.text) : base.current.text;
   const text = draft ?? known;
@@ -270,6 +279,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
     base.current = { text: now, rev: s.rev };
     if (mine.current === undefined) return;
     const merged = rebase(was, mine.current, now);
+    if (merged.lost) replacing.current = true;
     if (merged.text === mine.current) return;
     moveCaret.current = merged.move;
     edit(merged.text);
@@ -301,12 +311,15 @@ function Deck({ worker }: { worker: LiveWorker }) {
     again.current = false;
     const { rev } = base.current;
     sending.current = value;
+    const overrides = replacing.current;
     let landed = false;
     commands
-      .write(value, rev)
+      .write(value, rev, overrides)
       .then(
         (saved) => {
           landed = true;
+          if (overrides) replacing.current = false;
+          wrote.current.add(saved.rev);
           if (saved.rev > base.current.rev) base.current = { text: value, rev: saved.rev };
           setProblem(undefined);
           if (mine.current === value && !timer.current) edit(undefined);
@@ -399,6 +412,49 @@ function Deck({ worker }: { worker: LiveWorker }) {
 
   if (!state) return null;
 
+  // This person's edit, replaced by someone else's typing over the same lines at the same time: say so, and offer it back.
+  const lost = state.replaced && wrote.current.has(state.replaced.rev) && heardOf !== state.replaced.over ? state.replaced : undefined;
+  const close = () => {
+    setHeardOf(lost?.over);
+    setYours(undefined);
+  };
+  const putBack = () =>
+    commands.replaced().then(
+      (r) => {
+        if (r.rev !== lost?.rev) return;
+        // Over the deck as it is now: that save replaces the other edit in turn, and says so.
+        replacing.current = true;
+        edit(r.text);
+        save();
+        close();
+      },
+      (e: unknown) => setProblem(errorText(e)),
+    );
+  const show = () =>
+    commands.replaced().then(
+      (r) => r.rev === lost?.rev && setYours(r.text),
+      (e: unknown) => setProblem(errorText(e)),
+    );
+  const notice = lost && (
+    <div role="alert" className="mx-gutter mt-3 grid gap-2 rounded-lg border px-3 py-2.5 text-meta">
+      <p>Someone else changed the same lines while you edited, and their edit replaced yours. Yours is kept.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => (yours === undefined ? void show() : setYours(undefined))}>
+          {yours === undefined ? "Show yours" : "Hide yours"}
+        </Button>
+        {canEdit && (
+          <Button size="sm" variant="secondary" onClick={() => void putBack()}>
+            Put yours back
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={close}>
+          Dismiss
+        </Button>
+      </div>
+      {yours !== undefined && <textarea readOnly aria-label="Your version" value={yours} className="h-48 resize-y rounded-md border bg-transparent px-2 py-1.5 font-mono text-meta leading-5" />}
+    </div>
+  );
+
   if (presenting !== undefined && slides.length) {
     return (
       <Present
@@ -447,6 +503,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
       <div className="flex h-dvh flex-col text-body">
         {header}
         {problem && <p className="px-gutter pt-2 text-meta text-destructive">{problem}</p>}
+        {notice}
         <main className="grid min-h-0 flex-1 grid-rows-[auto_1fr] gap-3 p-gutter md:grid-cols-2 md:grid-rows-1">
           <section aria-label={`Slide ${current + 1}`} className="md:order-2">
             <div className="overflow-hidden rounded-lg border">
@@ -474,6 +531,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
   return (
     <div className="text-body">
       {header}
+      <div className="mx-auto max-w-6xl">{notice}</div>
       <main className="mx-auto max-w-6xl px-gutter">
         {problem && <p className="pt-3 text-meta text-destructive">{problem}</p>}
         {slides.length ? (
