@@ -36,13 +36,14 @@
 //   app  -> host  anything else: onMessage
 import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
-import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, EMBED_CACHE_PREFIX, type TrustStore } from "./copies.ts";
+import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
+import { EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
 import { innerBundle, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
 import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
-import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
+import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { type Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
 import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
@@ -253,53 +254,23 @@ interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
   seed: KeptPart[];
 }
 
-interface EmbedCacheEntry extends CachedBundleMeta {
-  /** Primary document path once the sandbox has stored this build: lets repeat visits open directly and offline. */
-  primaryPath?: string;
-  /** SHA-256 of the bytes, hex, for a bundle this page sent whole: the sandbox stores it under it (appos:open). */
-  stored?: string;
-}
-
 /**
  * Where this page keeps what it read of a bundle at a URL: by the URL, or for a URL of one build (`hash` given) by its
  * DID, so each new build's URL takes the last one's place instead of adding one.
  */
 const cacheKeyOf = (url: string, src: BundleUrl) => EMBED_CACHE_PREFIX + (src.hash && src.did ? `did:${src.did}@${new URL(url).origin}` : url);
 
-function readEmbedCache(key: string): EmbedCacheEntry | undefined {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return undefined;
-    const c = JSON.parse(raw) as Partial<EmbedCacheEntry>;
-    if (typeof c.did !== "string" || typeof c.hash !== "string" || !/^[0-9a-f]{128}$/.test(c.hash) || !parseDid(c.did)) return undefined;
-    return {
-      did: c.did,
-      hash: c.hash,
-      manifest: c.manifest && typeof c.manifest === "object" ? c.manifest : {},
-      name: typeof c.name === "string" ? c.name : undefined,
-      icon: typeof c.icon === "string" ? c.icon : undefined,
-      primaryPath: typeof c.primaryPath === "string" && c.primaryPath.startsWith("/") ? c.primaryPath : undefined,
-      stored: typeof c.stored === "string" && /^[0-9a-f]{64}$/.test(c.stored) ? c.stored : undefined,
-    };
-  } catch {
-    return undefined;
-  }
-}
-
 function writeEmbedCache(key: string, read: BundleAt, primaryPath?: string) {
   try {
     const icon = read.icon && read.icon.length <= 32 * 1024 ? read.icon : undefined;
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        did: read.did,
-        hash: read.hash,
-        manifest: read.manifest,
-        name: read.name,
-        icon,
-        ...(primaryPath && primaryPath.startsWith("/") ? { primaryPath } : {}),
-      } satisfies EmbedCacheEntry),
-    );
+    writeEmbedRecord(key, {
+      did: read.did,
+      hash: read.hash,
+      manifest: read.manifest,
+      name: read.name,
+      icon,
+      ...(primaryPath && primaryPath.startsWith("/") ? { primaryPath } : {}),
+    });
   } catch {
     // Storage blocked or full.
   }
@@ -311,9 +282,8 @@ function writeEmbedCache(key: string, read: BundleAt, primaryPath?: string) {
  */
 function writeWholeCache(key: string, b: LoadedBundle, primaryPath?: string) {
   try {
-    const manifest = { ...(b.permissions && { permissions: b.permissions }), ...(b.release && { version: b.release.version, ...(b.release.build !== undefined && { build: b.release.build }) }) };
     const icon = b.icon && b.icon.length <= 32 * 1024 ? b.icon : undefined;
-    localStorage.setItem(key, JSON.stringify({ did: b.id, hash: b.build, manifest, name: b.name, icon, ...(primaryPath && { primaryPath }), stored: b.hash } satisfies EmbedCacheEntry));
+    writeEmbedRecord(key, { did: b.id, hash: b.build, manifest: manifestKept(b.permissions, b.release), name: b.name, icon, ...(primaryPath && { primaryPath }), stored: b.hash });
   } catch {
     // Storage blocked or full.
   }
@@ -323,7 +293,7 @@ function setEmbedPrimaryPath(key: string, primaryPath: string | undefined) {
   const existing = readEmbedCache(key);
   if (!existing) return;
   try {
-    localStorage.setItem(key, JSON.stringify({ ...existing, primaryPath: primaryPath?.startsWith("/") ? primaryPath : undefined } satisfies EmbedCacheEntry));
+    writeEmbedRecord(key, { ...existing, primaryPath: primaryPath?.startsWith("/") ? primaryPath : undefined });
   } catch {
     // Storage blocked or full.
   }

@@ -8,7 +8,8 @@ import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
-import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { readManifest, type ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { embedRecordKeys, manifestKept, readEmbedCache, writeEmbedRecord } from "./embed-cache.ts";
 import { BOOT_PATH, KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
 
 /** The hosted sandbox: one origin per app and page. */
@@ -162,22 +163,18 @@ export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): P
   return typeof kept === "string" && SALT_RE.test(kept) ? kept : salt;
 }
 
-/** Where an embedding page keeps what it read of an app's bundle at a URL (loader.ts's embed cache). */
-export const EMBED_CACHE_PREFIX = "appos:embed:v1:";
-
 /**
  * An applied update is the copy the sandbox holds now, whole (stored under `hash`, the SHA-256 of its bytes; `build`,
  * the SHA-512 of its .wbn): this page's records of the app say so, so an open without the network asks for that build
  * by it, not the one it replaced. The next open with the network reads the URL as usual (no direct open).
  */
-function noteApplied(did: string, hash: string, build: string, manifest: ReturnType<typeof readManifest>) {
+function noteApplied(did: string, hash: string, build: string, manifest: ManifestInfo) {
   try {
-    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => !!k?.startsWith(EMBED_CACHE_PREFIX));
-    for (const key of keys) {
-      const entry = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> | null;
+    for (const key of embedRecordKeys()) {
+      const entry = readEmbedCache(key);
       if (entry?.did !== did) continue;
       const { primaryPath: _old, ...rest } = entry;
-      localStorage.setItem(key, JSON.stringify({ ...rest, hash: build, manifest, stored: hash }));
+      writeEmbedRecord(key, { ...rest, hash: build, manifest: manifestKept(manifest.permissions, { version: manifest.version ?? "0", ...(manifest.build !== undefined && { build: manifest.build }) }), stored: hash });
     }
   } catch {
     // Storage blocked or full: the next online open reads the URL again.
