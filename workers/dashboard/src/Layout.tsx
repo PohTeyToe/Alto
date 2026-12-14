@@ -125,9 +125,9 @@ export function Layout() {
         <AppTabs />
       </header>
       <main className={`main${inApp ? " in-app" : ""}`}>
-        {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. */}
+        {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
         <ErrorBoundary
-          key={location.pathname}
+          resetOn={location.pathname}
           fallback={(error) => (
             <div className="app-message" role="alert">
               <h2>This page stopped</h2>
