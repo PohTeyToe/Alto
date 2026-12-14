@@ -383,6 +383,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (run.from !== undefined) reject(`Run ${run.id} makes an app already; play it from its page.`, "convert");
       if (run.craft !== undefined) reject(`Run ${run.id} made a signed app already; open it from its page.`, "craft");
       if (run.status !== "done") reject(`Run ${run.id} is ${run.status}; only a finished run can be played.`, "not-done");
+      if (run.copying) reject(`Run ${run.id} is still being copied in; copy it again to finish it.`, "copying");
       // The build's agent converts it, unless the runners run others but not it now: then one they run, so the
       // convert run doesn't wait for good. A queued convert run its agent no runner runs moves to that one too.
       const offered = file.runs.agents();
