@@ -7,6 +7,7 @@ import { SALT_RE, writeFragment } from "../../../workers/dashboard/src/lib/fragm
 import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
 import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { BOOT_PATH, KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
 
@@ -165,21 +166,18 @@ export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): P
 export const EMBED_CACHE_PREFIX = "appos:embed:v1:";
 
 /**
- * An applied update is the copy the sandbox holds now, whole (stored under `hash`, the SHA-256 of its bytes): this
- * page's records of the app say so, so an open without the network asks for that build by it, not the one it replaced.
- * A URL of one build (its record keyed by the DID) opens it directly; a URL that can change is read again when online.
+ * An applied update is the copy the sandbox holds now, whole (stored under `hash`, the SHA-256 of its bytes; `build`,
+ * the SHA-512 of its .wbn): this page's records of the app say so, so an open without the network asks for that build
+ * by it, not the one it replaced. The next open with the network reads the URL as usual (no direct open).
  */
-function noteApplied(did: string, answer: Record<string, unknown>, manifest: ReturnType<typeof readManifest>) {
-  const { hash, bundleHash, primaryPath } = answer;
-  if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || typeof bundleHash !== "string" || !/^[0-9a-f]{128}$/.test(bundleHash)) return;
+function noteApplied(did: string, hash: string, build: string, manifest: ReturnType<typeof readManifest>) {
   try {
     const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => !!k?.startsWith(EMBED_CACHE_PREFIX));
     for (const key of keys) {
       const entry = JSON.parse(localStorage.getItem(key) ?? "null") as Record<string, unknown> | null;
       if (entry?.did !== did) continue;
-      const pinned = key.startsWith(`${EMBED_CACHE_PREFIX}did:`) && typeof primaryPath === "string" && primaryPath.startsWith("/");
       const { primaryPath: _old, ...rest } = entry;
-      localStorage.setItem(key, JSON.stringify({ ...rest, hash: bundleHash, manifest, stored: hash, ...(pinned && { primaryPath }) }));
+      localStorage.setItem(key, JSON.stringify({ ...rest, hash: build, manifest, stored: hash }));
     }
   } catch {
     // Storage blocked or full: the next online open reads the URL again.
@@ -212,7 +210,8 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   const current = trust.highest;
   // The release is read here, from the bytes this page sends: the hidden page shares the app's origin, whose code can
   // answer in its place, so its word on the version, the build or the keys is never kept.
-  const manifest = readManifest(innerBundle(new Uint8Array(bundle)));
+  const inner = innerBundle(new Uint8Array(bundle));
+  const manifest = readManifest(inner);
   const release = { version: manifest.version ?? "0", ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
   const answer = await hiddenBoot(boot, (post) => post({ type: "appos:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["appos:staged"]);
   // Only an update stored moves the record on: a build checked but not stored hasn't run. Its identity only as this
@@ -220,7 +219,8 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   if (apply && answer.applied === true) {
     const confirmed = await confirmTrust(id, trust, asTrust(answer.trust), false);
     await keepTrust(store, origin, { ...confirmed, highest: release });
-    noteApplied(id, answer, manifest);
+    // Its hashes are this page's own, of the bytes it sent: the answer's could pin the copy to a build the app chose.
+    noteApplied(id, await sha256Hex(new Uint8Array(bundle)), await sha512Hex(inner), manifest);
   }
   return { ...release, applied: answer.applied === true };
 }
