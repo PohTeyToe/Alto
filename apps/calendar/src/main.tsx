@@ -167,6 +167,9 @@ function Calendar() {
   /** Events read again, by id, with the list read that was the latest when each read began: one that began after a list
    * read began is newer than that list, and stays over it when it answers later. */
   const reread = useRef(new Map<string, { asked: number; event: CalendarEvent | null }>());
+  /** Each event's latest read again, by id: one that answers after a later one began is dropped. */
+  const latest = useRef(new Map<string, number>());
+  const opened = useRef(0);
   const load = useCallback(async () => {
     const from = startOfToday();
     const to = daysAfter(from, DAYS);
@@ -184,6 +187,10 @@ function Calendar() {
           const again = reread.current.get(e.id);
           return !again ? [e] : again.event ? [again.event] : [];
         });
+        // An event read again since this list's read began is newer than the list, even one the list doesn't have (it
+        // moved into the days read).
+        const listed = new Set(list.map((e) => e.id));
+        for (const [id, again] of reread.current) if (again.event && !listed.has(id)) list.push(again.event);
         setEvents(tidy(list, range.current));
         // The connector says when Google has more; one from before it did: a full read is taken as cut short.
         setMore(typeof body.more === "boolean" ? body.more : body.events.length >= MAX_EVENTS);
@@ -213,11 +220,15 @@ function Calendar() {
    * or be gone). Not if the list shown began its read after the event's did: that list is newer. */
   const onRead = useCallback<OnRead>((id) => {
     const asked = reads.current;
+    // The event's latest read wins, even across its row (a row that moves to another day is a new one).
+    const seq = ++opened.current;
+    latest.current.set(id, seq);
     return (event) => {
-      if (asked < shown.current || !range.current) return;
+      if (latest.current.get(id) !== seq || asked < shown.current || !range.current) return;
       reread.current.set(id, { asked, event });
       const r = range.current;
-      setEvents((list) => list && tidy(list.flatMap((e) => (e.id !== id ? [e] : event ? [event] : [])), r));
+      // In the listed one's place, or added: it may have moved into the days read since the list was.
+      setEvents((list) => list && tidy([...list.filter((e) => e.id !== id), ...(event ? [event] : [])], r));
     };
   }, []);
   // Waiting for the person to connect (in the connector's page shown here): look again now and then.
