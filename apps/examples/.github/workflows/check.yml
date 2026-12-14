@@ -1,0 +1,41 @@
+# On every push and pull request: typecheck, the scripts' unit tests, and the export-coverage check (scripts/coverage.ts:
+# the examples must use every @assistant-ui/appos and @assistant-ui/appos-host export that coverage.json lists).
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "26"
+  PNPM_VERSION: "12.24.0"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - id: install
+        run: pnpm install --frozen-lockfile
+      # Each check runs once the install worked, whatever failed before it, so one failure doesn't hide the others.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm coverage
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test
