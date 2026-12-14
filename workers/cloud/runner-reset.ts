@@ -4,7 +4,8 @@
 // troubleshooting). Seen as 500 backend-error on the Board's reads right after each deploy (ER-2717).
 //
 // A Durable Object call Cloudflare dropped on its own ("Network connection lost.", or any error it marks retryable) is
-// answered the same way: the object behind it is fine, and the next try reaches it (ER-3224).
+// answered the same way: the object behind it is fine, and the next try reaches it (ER-3224). So is a call through a stub
+// whose object shut down (a deploy, an eviction): the next stub reaches the new instance (ER-3449).
 //
 // The error reaches the edge two ways: the stub's fetch throws it, or the runner catches it from its facet and answers
 // resetAnswer(). Either way a read (GET, HEAD) goes once more on a new stub (Cloudflare: never reuse a stub that
@@ -22,14 +23,21 @@ export function isCodeReset(e: unknown): boolean {
 export const CONNECTION_LOST = "Network connection lost.";
 
 /**
- * A call Cloudflare dropped for reasons of its own, not the code's: the connection was lost, or the error is one it marks
- * `retryable` (Cloudflare: durable-objects/best-practices/error-handling). An overloaded object's errors never count:
- * trying again makes that worse.
+ * What Workers throws on a call through a stub whose Durable Object shut down ("Connection closed: this Durable Object
+ * instance is no longer active. Reconnect or retry the request."): it restarts, and a new stub reaches the new instance
+ * (Cloudflare: durable-objects/concepts/durable-object-lifecycle).
+ */
+export const OBJECT_GONE = "this Durable Object instance is no longer active";
+
+/**
+ * A call Cloudflare dropped for reasons of its own, not the code's: the connection was lost, the object shut down under
+ * it, or the error is one it marks `retryable` (Cloudflare: durable-objects/best-practices/error-handling). An
+ * overloaded object's errors never count: trying again makes that worse.
  */
 export function isDropped(e: unknown): boolean {
   if (!(e instanceof Error)) return false;
   const flags = e as { retryable?: unknown; overloaded?: unknown };
-  return flags.overloaded !== true && (flags.retryable === true || e.message === CONNECTION_LOST);
+  return flags.overloaded !== true && (flags.retryable === true || e.message === CONNECTION_LOST || e.message.includes(OBJECT_GONE));
 }
 
 /**
