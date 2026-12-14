@@ -302,8 +302,16 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
 
 // ---- Accounts: Gmail, through the publisher's Google OAuth client or your own
 
-/** Set while the tab is away at the relay: back here, the claim frame shows even if the host dropped `signin`. */
+/**
+ * Set while the tab is away at the relay: back here, the claim frame shows even if the host dropped `signin`. It holds
+ * when the tab left, and counts for 10 minutes, the relay's own limit for a sign-in: one abandoned at Google is over.
+ */
 const AWAY = "mail:signin-relay";
+const AWAY_MS = 10 * 60_000;
+const awayNow = () => {
+  const at = Number(stored.get());
+  return Number.isFinite(at) && at > 0 && Date.now() - at <= AWAY_MS;
+};
 const stored = {
   get: () => {
     try {
@@ -343,10 +351,11 @@ const returned = relayReturn();
  */
 function GoogleSignIn({ worker, relay, onChange }: { worker: LiveWorker; relay: string; onChange: () => void }) {
   const [round, setRound] = useState(0);
-  const [claiming, setClaiming] = useState(() => returned === "ok" || (returned === undefined && stored.get() !== null));
+  const [claiming, setClaiming] = useState(() => returned === "ok" || (returned === undefined && awayNow()));
   const [note, setNote] = useState(() => (returned === "failed" ? "Google sign-in didn't finish. Try again." : undefined));
   useEffect(() => {
-    if (returned === "failed") stored.set(null);
+    // A failed return, or a flag past its time, is over.
+    if (returned === "failed" || !awayNow()) stored.set(null);
   }, []);
   const again = () => {
     stored.set(null);
@@ -430,7 +439,7 @@ function ClaimFrame({ worker, relay, onChange, onAgain }: { worker: LiveWorker; 
       <iframe ref={frame} title="Complete sign-in" className="block h-12 w-full border-0" />
       {note && <p className="text-meta text-muted-foreground">{note}</p>}
       <Button variant="ghost" size="sm" className="self-start" onClick={onAgain}>
-        {failed ? "Start again" : "Cancel"}
+        Start over
       </Button>
     </div>
   );
