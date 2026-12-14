@@ -33,9 +33,10 @@ function stretch(a: string, b: string) {
 
 /**
  * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
- * inside, found again by the text it had and around it (findAgain). Not found once, it closes up where the change ends.
+ * inside, found again by the text it had and around it (findAgain). Not found once, a caret closes up where the change
+ * ends, and a selection is undefined: put anywhere, typing over it would replace the wrong text or none.
  */
-function kept(was: string, now: string, start: number, end: number): [number, number] {
+function kept(was: string, now: string, start: number, end: number): [number, number] | undefined {
   const changed = stretch(was, now);
   // Text put in right at a selection's start (or after a start it shares: "- Limes" before a selected "- Beans") goes
   // before it, not into it; a caret stays before such text.
@@ -48,6 +49,7 @@ function kept(was: string, now: string, start: number, end: number): [number, nu
   const found = from === undefined || to === undefined || (d.from < end && d.to > start) ? findAgain(was, now, start, end) : undefined;
   if (found !== undefined) return [found, found + end - start];
   if (from !== undefined && to !== undefined) return [from, to];
+  if (start < end) return undefined;
   const at = Math.min(start, d.toB);
   return [at, at];
 }
@@ -367,7 +369,11 @@ function Deck({ worker }: { worker: LiveWorker }) {
     const t = editor.current;
     const [start, end] = selection.current;
     if (was === text && !move) return;
-    const [from, to] = move ? [move(start), move(end)] : kept(was, text, start, end);
+    const range: [number, number] | undefined = move ? [move(start), move(end)] : kept(was, text, start, end);
+    // The selected text changed under it: typing goes nowhere until the person picks again.
+    const lostRange = !range;
+    if (lostRange) setProblem("Someone else changed the text you had selected. Select it again.");
+    const [from, to] = range ?? [Math.min(start, text.length), Math.min(start, text.length)];
     // Not in the text box (the deck shows, or the focus is elsewhere): the remembered selection moves with its text,
     // for Edit to put back.
     if (!t || document.activeElement !== t) {
@@ -375,8 +381,9 @@ function Deck({ worker }: { worker: LiveWorker }) {
       moved.current = true;
       return;
     }
-    if (!move && t.selectionStart === start && t.selectionEnd === end) return;
+    if (!move && !lostRange && t.selectionStart === start && t.selectionEnd === end) return;
     t.setSelectionRange(from, to);
+    if (lostRange) t.blur();
     // The slide shown follows the caret.
     track();
   }, [text]);

@@ -70,9 +70,10 @@ function nameFile() {
  * Where the selection `start`–`end` in `was` is in `now`. Outside the stretch that changed, it moves with the text
  * around it; text put in right at its start goes before it, not into it (a caret stays before such text). Inside the
  * stretch (one save can change lines on both sides of it), it is found again by its text and the text around it, once
- * in both; else it closes up at the end of the new text there.
+ * in both; else a caret closes up at the end of the new text there, and a selection is undefined: put anywhere, typing
+ * over it would replace the wrong text or none.
  */
-function moved(was: string, now: string, start: number, end: number): [number, number] {
+function moved(was: string, now: string, start: number, end: number): [number, number] | undefined {
   const n = Math.min(was.length, now.length);
   let from = 0;
   while (from < n && was[from] === now[from]) from++;
@@ -91,6 +92,7 @@ function moved(was: string, now: string, start: number, end: number): [number, n
   const found = a === undefined || b === undefined || (from < end && to > start) ? findAgain(was, now, start, end) : undefined;
   if (found !== undefined) return [found, found + end - start];
   if (a !== undefined && b !== undefined) return [a, b];
+  if (start < end) return undefined;
   const close = (offset: number | undefined) => offset ?? now.length - same;
   return [close(a), close(b)];
 }
@@ -101,7 +103,12 @@ function showInEditor(el: HTMLTextAreaElement) {
   if (was === text) return;
   const { selectionStart, selectionEnd } = el;
   el.value = text;
-  el.setSelectionRange(...moved(was, text, selectionStart, selectionEnd));
+  const range = moved(was, text, selectionStart, selectionEnd);
+  if (range) return el.setSelectionRange(...range);
+  // The selected text changed under it: typing goes nowhere until the person picks again.
+  el.setSelectionRange(selectionStart, selectionStart);
+  if (document.activeElement === el) el.blur();
+  say("Someone else changed the text you had selected. Select it again.", 6000);
 }
 
 function setEditing(on: boolean) {
