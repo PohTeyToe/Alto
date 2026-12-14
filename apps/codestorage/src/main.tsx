@@ -1366,6 +1366,12 @@ function keptEdit(p?: string): KeptEdit | undefined {
   return k && k.branch === branch && (p === undefined || k.path === p) ? k : undefined;
 }
 
+/**
+ * The file's text each open editor began from (a kept edit's `was`, else the text it opened with): another window's
+ * draft can change the file under an editor whose text stays as it was.
+ */
+const began = new WeakMap<HTMLTextAreaElement, { path: string; text: string }>();
+
 const Editing = ({ children }: { children: ReactNode }) => <span className="flex items-center gap-2 text-muted-foreground [&_svg]:size-4">{children}</span>;
 
 async function fileBox(p: string, data: Uint8Array | null, st: Status | undefined): Promise<ReactNode> {
@@ -1392,9 +1398,12 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
   if (text !== undefined && left && canWrite) editing = true;
   if (text !== undefined && editing) {
     let area: HTMLTextAreaElement | null = null;
+    const from = () => (area && began.get(area)?.path === p ? began.get(area)!.text : text.replace(/\r\n?/g, "\n"));
     const done = async (value: string) => {
-      // Untouched (a text box reads CRLF as LF): nothing to stage. A later edit or Cancel came first: it stands.
-      if (value !== text.replace(/\r\n?/g, "\n") && !(await stageText(p, value, data))) return;
+      // Back at the text it began from (a text box reads CRLF as LF): nothing to stage, and a save still finishing
+      // stages nothing either, as with Cancel; a draft another window kept meanwhile stands. A later edit came first: it stands.
+      if (value === from()) edits++;
+      else if (!(await stageText(p, value, data))) return;
       keepEdit(undefined);
       editing = false;
       await render();
@@ -1422,11 +1431,14 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
         }
       >
         <Editor
-          ref={(e) => void (area = e)}
+          ref={(e) => {
+            area = e;
+            if (e && began.get(e)?.path !== p) began.set(e, { path: p, text: left?.was ?? text.replace(/\r\n?/g, "\n") });
+          }}
           text={left?.text ?? text}
           label={`Edit ${p}`}
           onDone={done}
-          onInput={(value) => keepEdit({ branch, path: p, was: text.replace(/\r\n?/g, "\n"), text: value })}
+          onInput={(value) => keepEdit({ branch, path: p, was: from(), text: value })}
         />
       </Box>
     );
