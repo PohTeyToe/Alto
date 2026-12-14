@@ -408,7 +408,7 @@ export function Dashboard() {
       </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       {view === "apps" && appItems.length > 0 && <AppGrid items={appItems} className="home-grid" />}
-      {apps && view === "apps" && apps.size === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
+      {apps && view === "apps" && appItems.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
       {apps && showFiles && shownFiles.length === 0 && (
         <p className="home-empty">
           {apps.size === 0 ? "No files yet. Drag an app file here." : "No files yet. Open an app."}
