@@ -18,7 +18,7 @@
 - `backend.token()`: the app's own token, `{ token, expires_in }`.
 - Each direct call goes to the host of what it reaches, with that host's token: a file on another host to that host,
   and the app's server (`/server/…`, `/whoami`) to appOS's own, whichever file the frame runs.
-- `BackendSocket` is now only a deprecated name for `WebSocket`: the shell no longer relays sockets.
+- `BackendSocket` is now only a deprecated name for `WebSocket`. The shell still relays sockets for apps built on 0.0.34 and older, until Jan 14, 2027.
 - Deprecated: `appos.dbat.token`, `.fetch` and `.connect`, now `backend.token`, `.fetch` and `.connect`. They stay
   one more release.
 - In an app with LiveWorkers, appOS moves a file made on this device (signed out) to the person's host the next time

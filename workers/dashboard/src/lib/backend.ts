@@ -9,7 +9,8 @@
 //     new file's host). The frame never sees that token.
 //   - "seen": what one of the app's own calls answered (its status, the role it says, an AI call refused), for the
 //     shell's notices; an AI refusal is checked with the cloud (aiRefusedSince), never taken on the app's word.
-//   - Data calls from an app built on an SDK before the direct calls, relayed as before until those builds are gone.
+//   - Data calls and sockets from an app built on appos-client 0.0.34 or older, before the direct calls, relayed as
+//     before (doSocket, deprecated: removed Jan 14, 2027).
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's appos:dbat-build).
 import type { InstalledApp } from "./apps";
@@ -70,6 +71,10 @@ const pathOf = (url: URL) => url.pathname.slice(BASE.length) + url.search;
 type Message =
   | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
   | { op: "abort"; id: number }
+  /** @deprecated The socket relay, for apps on appos-client 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
+  | { op: "ws"; id: number; path: string; protocols: string[] }
+  | { op: "ws-send"; id: number; data: string | ArrayBuffer }
+  | { op: "ws-close"; id: number; code?: number; reason?: string }
   /** One of the app's own calls, made straight to its host (appos-client ownCall): what its answer said. */
   | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-appos-role"?: string; "x-appos-ai-refused"?: string; "x-appos-ai-since"?: string };
 
@@ -576,6 +581,7 @@ export function serveBackend(
   onShareCall?: (liveWorker: string) => void,
 ): () => void {
   const aborts = new Map<number, AbortController>();
+  const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
 
   async function doFetch(m: Extract<Message, { op: "fetch" }>) {
@@ -653,6 +659,60 @@ export function serveBackend(
   }
 
   /**
+   * @deprecated The shell's relay of backend.connect, for apps built on appos-client 0.0.34 and older, whose sockets
+   * still come here; a newer client opens its socket straight to the host (appos-client directSocket). Removed on
+   * Jan 14, 2027, a release after the direct calls.
+   */
+  async function doSocket(m: Extract<Message, { op: "ws" }>) {
+    const url = backendUrl(m.path);
+    const path = url ? pathOf(url) : "";
+    // A dial the app closes (or the frame leaving) aborts: its awaits cross tasks, and no socket is made after them.
+    const abort = new AbortController();
+    aborts.set(m.id, abort);
+    try {
+      if (!url) throw new CloudError("bad-path", "Not a backend path.");
+      const liveWorker = /^\/actor\/([^/?]+)/.exec(path);
+      if (liveWorker && parseLiveWorkerId(liveWorker[1])?.host !== "cloud") {
+        throw new CloudError("unsupported", "Live connections reach only live files in the cloud for now.");
+      }
+      const app = await current();
+      await checkSignedIn();
+      const [bearer, hash] = await Promise.all([
+        token(app.did),
+        hashOf(app),
+        ensureUploaded(app.did, uploadOf(app)),
+      ]);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("appos_v", encodeURIComponent(app.version ?? "0"));
+      if (app.build !== undefined) url.searchParams.set("appos_b", String(app.build));
+      url.searchParams.set("appos_h", hash);
+      const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
+        (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
+      );
+      if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
+      const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, ...own]);
+      ws.binaryType = "arraybuffer";
+      sockets.set(m.id, ws);
+      ws.onopen = () => {
+        const liveWorker = liveWorkerOf(path);
+        onAccess?.({ state: "ok", ...(liveWorker && { liveWorker }) });
+        send({ op: "ws-open", id: m.id, protocol: ws.protocol === "appos" ? "" : ws.protocol });
+      };
+      ws.onmessage = (e) => send({ op: "ws-message", id: m.id, data: e.data });
+      ws.onclose = (e) => {
+        sockets.delete(m.id);
+        send({ op: "ws-close", id: m.id, code: e.code, reason: e.reason, clean: e.wasClean });
+      };
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      const liveWorker = liveWorkerOf(path);
+      if (code === "signed-out" || code === "unreachable") onAccess?.({ state: code, ...(liveWorker && { liveWorker }) });
+      send({ op: "error", id: m.id, code: code ?? "network", message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      aborts.delete(m.id);
+    }
+  }
+  /**
    * What one of the app's own calls found (it went straight to the host, so the shell only hears of it): the access
    * it says, for the shell's notices, and an AI call the host refused, which the shell checks with the cloud itself
    * (aiRefusedSince) rather than take the app's word.
@@ -686,12 +746,31 @@ export function serveBackend(
         aborts.get(m.id)?.abort();
         aborts.delete(m.id);
         break;
+      // The deprecated socket relay (doSocket), until Jan 14, 2027.
+      case "ws":
+        void doSocket(m);
+        break;
+      case "ws-send": {
+        const ws = sockets.get(m.id);
+        if (ws?.readyState === WebSocket.OPEN && (typeof m.data === "string" || m.data instanceof ArrayBuffer)) ws.send(m.data);
+        break;
+      }
+      case "ws-close":
+        if (!sockets.has(m.id)) aborts.get(m.id)?.abort();
+        try {
+          sockets.get(m.id)?.close(typeof m.code === "number" ? m.code : undefined, typeof m.reason === "string" ? m.reason : undefined);
+        } catch {
+          sockets.get(m.id)?.close();
+        }
+        break;
     }
   };
   port.start();
   return () => {
     for (const a of aborts.values()) a.abort();
+    for (const ws of sockets.values()) ws.close();
     aborts.clear();
+    sockets.clear();
     port.close();
   };
 }
