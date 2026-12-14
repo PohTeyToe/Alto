@@ -800,13 +800,19 @@ async function load() {
   loading = undefined;
 }
 
+/** Trash reads started: only the newest one's answer shows (an older one may answer after a restore). */
+let trashReads = 0;
 async function loadTrash() {
+  const n = ++trashReads;
   try {
-    trash = await appos.files.trash();
+    const listed = await appos.files.trash();
+    if (n !== trashReads) return;
+    trash = listed;
     // What is in Trash isn't in its folder any more, though the list was read before.
     const gone = new Set(trash.map((t) => t.key));
     if (index) index = { ...index, files: index.files.filter((f) => !gone.has(f.key)) };
   } catch (e) {
+    if (n !== trashReads) return;
     trash = [];
     status = `Couldn't read Trash: ${why(e)}`;
   }
