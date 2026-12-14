@@ -1,4 +1,4 @@
-import { boundsOfPoints, invert, IDENTITY, makeNode, nextName, samplePath, topIndex, transformPoint, worldMatrix, type Matrix, type PathPoint, type SceneNode, type TextNode, type Vec } from "../model";
+import { boundsOfPoints, invert, IDENTITY, makeNode, newId, nextName, samplePath, topIndex, transformPoint, worldMatrix, type Matrix, type PathPoint, type SceneNode, type TextNode, type Vec } from "../model";
 import type { Editor, Tool } from "../state/editor";
 import { measureText } from "./measure";
 
@@ -46,13 +46,27 @@ export function newTextNode(editor: Editor, world: Vec, parentId: string | null)
   return node as TextNode;
 }
 
-/** Saves the text being edited (sized to fit), or removes it when emptied. */
+/**
+ * Saves the text being edited (sized to fit), or removes it when emptied. Sized by the layer as it is now: someone else
+ * may have changed its font while this was typed. A layer someone else deleted meanwhile comes back as a new one with
+ * the text, and the page says so: what was typed isn't lost.
+ */
 export function commitTextEdit(editor: Editor, content?: string) {
-  const { textEdit } = editor.getState();
+  const { textEdit, doc } = editor.getState();
   if (!textEdit) return;
   editor.set({ textEdit: null });
   const text = content ?? textEdit.node.content;
-  const { node, isNew } = textEdit;
+  const { isNew } = textEdit;
+  const current = doc.nodes[textEdit.node.id] as TextNode | undefined;
+  if (!isNew && !current) {
+    if (!text.trim() || text === textEdit.node.content) return;
+    const parentId = textEdit.node.parentId !== null && doc.nodes[textEdit.node.parentId] ? textEdit.node.parentId : null;
+    const node = { ...textEdit.node, id: newId(), parentId, index: topIndex(doc, parentId), content: text, ...measureText({ ...textEdit.node, content: text }) };
+    editor.commit([{ type: "create", node }], [node.id]);
+    editor.set({ notice: "Someone else deleted that text layer while you wrote in it. Your text is kept as a new layer." });
+    return;
+  }
+  const node = isNew ? textEdit.node : (current as TextNode);
   const size = measureText({ ...node, content: text });
   if (isNew) {
     if (text.trim()) editor.commit([{ type: "create", node: { ...node, content: text, name: text.slice(0, 40), ...size } }], [node.id]);
@@ -63,5 +77,5 @@ export function commitTextEdit(editor: Editor, content?: string) {
     editor.commit([{ type: "delete", id: node.id }], []);
     return;
   }
-  if (text !== node.content) editor.commit([{ type: "set", id: node.id, props: { content: text, ...size } }]);
+  if (text !== textEdit.node.content) editor.commit([{ type: "set", id: node.id, props: { content: text, ...size } }]);
 }
