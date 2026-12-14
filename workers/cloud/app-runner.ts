@@ -71,7 +71,7 @@ function agentRefused(): Response {
  */
 async function bodyBytes(request: Request): Promise<BodyInit | null | undefined> {
   if (request.body === null) return null;
-  return (await readRequestCapped(request, LIMITS.requestBytes)) as BodyInit | undefined;
+  return await readRequestCapped(request, LIMITS.requestBytes);
 }
 
 /** A LiveWorker reads its feeds on a request at most this often (in memory; the store's poll is the rest). */
@@ -499,7 +499,7 @@ export class AppRunner extends DurableObject<Env> {
       if (body === "over") return tooBig(pushLimit);
     } else if (call.serving) {
       // An AI call or a service call (roles.ts aiByRole, services.ts serviceCall read it, capped, already).
-      body = (await readRequestCapped(request, MAX_AI_REQUEST)) as BodyInit | undefined;
+      body = await readRequestCapped(request, MAX_AI_REQUEST);
       if (body === undefined) return tooBig(MAX_AI_REQUEST);
     } else {
       body = await bodyBytes(request);
