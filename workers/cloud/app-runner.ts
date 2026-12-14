@@ -28,6 +28,7 @@ import { CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, type ConnectionInfo, type Connect
 import { providerOf } from "./providers";
 import { type DriveFile } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
+import { appSealKey } from "./seal-key";
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
@@ -2093,6 +2094,18 @@ export class AppRunner extends DurableObject<Env> {
       if (e instanceof MintError) return { refused: { code: e.code, message: e.message } };
       throw e;
     }
+  }
+
+  /**
+   * env.appos.sealKey(): this app's sealing key for its owner's files here (seal-key.ts), from the cloud's
+   * APPOS_AI_KEYS_SECRET; undefined while that isn't set.
+   */
+  async platformSealKey(): Promise<string | undefined> {
+    this.#budget.charge();
+    const meta = this.#meta()!;
+    const secret = this.env.APPOS_AI_KEYS_SECRET;
+    if (!secret) return undefined;
+    return appSealKey(Uint8Array.from(atob(secret), (c) => c.charCodeAt(0)), meta.app, meta.owner);
   }
 
   /**
