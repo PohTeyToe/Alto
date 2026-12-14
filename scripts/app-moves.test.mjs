@@ -176,6 +176,9 @@ test("Riff: a recording kept on this device moves into its file", async () => {
   try {
     await inBrowser(async (page) => {
       await page.goto(`${url}/?local=r1&signedout`);
+      // Long, in a script of 2 to 4 bytes a character, with quotes: over the 1 MB a request carries.
+      for (let i = 1; i <= 1500; i++) state.transcript.push({ id: `s${i + 1}`, speaker: 0, text: `«سلام دنیا» 你好 🎙️ "${i}" `.repeat(40), start: i * 1000, end: i * 1000 + 999 });
+      state.processed = state.transcript.length;
       await idb(page, "riff", "recordings", "id", "r1", { id: "r1", createdAt: 1, state });
       await page.evaluate(() => localStorage.setItem("riff.vocabulary", JSON.stringify(["Riff", "appOS"])));
       await page.goto(`${url}/?local=r1`);
@@ -186,9 +189,20 @@ test("Riff: a recording kept on this device moves into its file", async () => {
       await page.goto(`${url}/`);
       await page.waitForTimeout(1500);
       const head = (await rpc(page, "read")).result;
-      assert.equal(head.parts, 1);
-      const saved = JSON.parse((await rpc(page, "part", 0, head.rev)).result);
-      assert.equal(saved.transcript[0].text, "Words from before the move");
+      assert.equal(head.lines, 1501);
+      // Read back in pages, as the page does: every line whole.
+      const parts = [];
+      for (let after = null, more = true; more; ) {
+        const page_ = (await rpc(page, "page", head.rev, after)).result;
+        parts.push(...page_.parts);
+        more = page_.more;
+        after = page_.parts.at(-1).slice(0, 2);
+      }
+      const lines = new Map();
+      for (const [key, part, text] of parts) if (key.startsWith("line:")) lines.set(key, (lines.get(key) ?? "") + text);
+      assert.equal(lines.size, 1501);
+      assert.equal(JSON.parse(lines.get("line:0")).text, "Words from before the move");
+      assert.equal(JSON.parse(lines.get("line:1500")).text, state.transcript[1500].text);
       assert.deepEqual((await rpc(page, "vocabulary")).result, ["Riff", "appOS"]);
     });
   } finally {
