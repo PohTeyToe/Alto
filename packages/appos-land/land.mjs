@@ -1,7 +1,8 @@
 // pnpm land: puts a worktree's commits on main, for appOS (scripts/land.mjs) and every repo that lands the same way
 // (the Board pins this package from git and runs it from its own scripts/land.mjs). Each repo says what it checks;
 // the rest is the same everywhere:
-//   1. fetch main, and rebase onto it (a conflict stops it, naming the files; the rebase is left for you to finish).
+//   1. fetch main, and rebase onto it (HEAD moved during the fetch stops it; a conflict stops it, naming the files; the
+//      rebase is left for you to finish).
 //      It refuses first a branch with a merge commit (a rebase would flatten it) and a commit subject over 72 characters.
 //      pnpm land --run <agent id> (the builder's): each commit being landed gets a `Run: <id>` trailer (git rebase
 //      --trailer), so a review finding about it reaches the builder that made it. Without it, no trailer.
@@ -103,15 +104,15 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
    * What land refuses to rebase, before it does: a merge commit (a rebase flattens it, and drops what its merge changed
    * beyond the two sides), and a subject over SUBJECT_MAX characters. Each says which commit.
    */
-  async function refuseUnlandable(main) {
-    const merges = (await git(["rev-list", "--merges", `${main}..HEAD`])).trim();
+  async function refuseUnlandable(main, tip) {
+    const merges = (await git(["rev-list", "--merges", `${main}..${tip}`])).trim();
     if (merges) {
       throw new Error(
         `land: ${merges.split("\n").map((c) => c.slice(0, 8)).join(", ")} ${merges.includes("\n") ? "are merge commits" : "is a merge commit"}; ` +
           "a rebase onto main would drop what a merge changed itself. Rebase the branch onto main yourself (git rebase origin/main), check the result, then pnpm land again.",
       );
     }
-    const long = (await git(["log", "--format=%h %s", `${main}..HEAD`]))
+    const long = (await git(["log", "--format=%h %s", `${main}..${tip}`]))
       .split("\n")
       .filter(Boolean)
       .filter((line) => [...line.slice(line.indexOf(" ") + 1)].length > SUBJECT_MAX);
@@ -170,10 +171,15 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
     step = "fetch";
     let main = await fetchMain();
     phase("fetch", main.slice(0, 8));
-    if ((await git(["rev-list", "--count", `${main}..HEAD`])).trim() === "0") throw new Error("land: nothing to land; HEAD is on main already.");
+    if ((await git(["rev-list", "--count", `${main}..${start}`])).trim() === "0") throw new Error("land: nothing to land; HEAD is on main already.");
     // The builder's to fix, not a failed land: no step for the failure log.
     step = "";
-    await refuseUnlandable(main);
+    await refuseUnlandable(main, start);
+    // What it rebases is what it was started on: a checkout switched or committed to during the fetch stops it.
+    const now = (await git(["rev-parse", "HEAD"])).trim();
+    if (now !== start) {
+      throw new Error(`land: HEAD moved from ${start.slice(0, 8)} to ${now.slice(0, 8)} while land fetched (a branch switch or a commit); nothing was rebased or pushed. Run pnpm land again.`);
+    }
     await rebase(main);
     let prepared = (await git(["rev-parse", "HEAD"])).trim();
     phase("rebase", `${(await git(["rev-list", "--count", `${main}..HEAD`])).trim()} commit(s) onto main`);
