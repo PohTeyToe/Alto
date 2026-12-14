@@ -172,9 +172,10 @@ export class Mail extends DurableObject {
     return google.status();
   }
 
-  async googleStart(): Promise<{ relay: string; params: Record<string, string> }> {
+  /** `relay`: Mail's own relay (appos.relay.url()), for a client that registered no other. */
+  async googleStart(relay?: unknown): Promise<{ relay: string; authorize: string; claimState: string }> {
     this.#person();
-    return (await this.#google()).start();
+    return (await this.#google()).start(relay);
   }
 
   async googleFinish(input: unknown): Promise<{ account: string }> {

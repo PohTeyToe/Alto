@@ -36,6 +36,7 @@ import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { connectorPage } from "./connector-pages";
+import { clientMetadata } from "./client-metadata";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -765,25 +766,6 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
   return out;
-}
-
-/**
- * This shell as an OAuth client of hosts (src/lib/live-workers/host-client.ts): its client metadata document,
- * whose URL is its client_id. Hosts fetch it to learn its name and where they may send the user back.
- */
-function clientMetadata(origin: string) {
-  return {
-    client_id: `${origin}/oauth-client.json`,
-    client_name: "appOS",
-    client_uri: origin,
-    logo_uri: `${origin}/icons/icon-192.png`,
-    redirect_uris: [`${origin}/accounts`],
-    grant_types: ["authorization_code"],
-    response_types: ["code"],
-    token_endpoint_auth_method: "none",
-    application_type: "web",
-    dpop_bound_access_tokens: true,
-  };
 }
 
 /**

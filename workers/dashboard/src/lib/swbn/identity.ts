@@ -203,6 +203,15 @@ export async function labelInChain(id: string, chain: string): Promise<string> {
   return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:chained", chain, id])))).slice(0, COPY_LABEL_CHARS);
 }
 
+/**
+ * The label of an app's own DBCR relay (workers/relay): `https://<label>.relay.auiusercontent.com`. Lowercase base32 of
+ * SHA-256 of "appos:relay\n" and the DID, 26 characters, as an app's origin label is cut.
+ */
+export async function relayLabel(id: string): Promise<string> {
+  if (!parseDid(id)) throw new Error(`Not a supported DID: ${id}`);
+  return base32(await sha256(new TextEncoder().encode(`appos:relay\n${id}`))).slice(0, COPY_LABEL_CHARS);
+}
+
 /** What an app on a salted origin shows to prove which app it is. */
 export interface OriginProof {
   did: string;
