@@ -27,7 +27,7 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { parentOrigin } from "./parent-origin.ts";
-import { askBroker, DbatError, directFetch, directHost, directSocket, onShellHost, withConnect, type BrokerInfo, type DirectBackend } from "./dbat.ts";
+import { askBroker, controlCall, DbatError, directFetch, directHost, directSocket, onShellHost, withConnect, type BrokerInfo, type DirectBackend } from "./dbat.ts";
 import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
 
 export type { OAuthClient, OAuthState } from "./oauth.ts";
@@ -847,8 +847,52 @@ async function bodyBytes(
  *   /actors                    GET: the user's LiveWorkers; POST /actors/<Class>: a new one
  *   /actor/<id>/<path>         one LiveWorker
  */
+/** The platform's headers on a direct answer, which the shell hears and the app's code doesn't (app-direct.ts exposes them). */
+const PLATFORM_HEADERS = ["x-appos-role", "x-appos-ai-refused", "x-appos-ai-since"];
+
+/**
+ * One of the app's own calls (backend.fetch's data, appos.dbat.fetch): straight to the file's host with the app's token.
+ * The shell hears only what it shows the person (the access the answer says, an AI call it refused), and the same
+ * sheets show for what the person can act on. Rejects with a CloudError when there is no host to ask ("no-broker"),
+ * the host wants the person first, or the page's host isn't the file's ("wrong-host").
+ */
+async function ownCall(path: string, init: { method: string; headers: Headers; body?: ArrayBuffer; signal?: AbortSignal | null }): Promise<Response> {
+  const h = await getHello();
+  const res = await directFetch(await directBackend(h, path), path, init).catch((e: unknown) => {
+    // Signed out of the host: the same sheet as the shell's, with its Sign in.
+    if (e instanceof CloudError && e.code === "login_required" && onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
+    throw e;
+  });
+  const err = res.ok ? undefined : await errorOf(res.clone());
+  if (!h.site) {
+    void bridge()
+      .then((pt) =>
+        pt.postMessage({
+          op: "seen",
+          path,
+          status: res.status,
+          ...(err ? { error: err.code } : {}),
+          ...Object.fromEntries(PLATFORM_HEADERS.flatMap((k) => (res.headers.has(k) ? [[k, res.headers.get(k)]] : []))),
+        }),
+      )
+      .catch(() => {});
+  }
+  if (err) explain(err, liveWorkerPathOf(path));
+  if (!PLATFORM_HEADERS.some((k) => res.headers.has(k))) return res;
+  const headers = new Headers(res.headers);
+  for (const k of PLATFORM_HEADERS) headers.delete(k);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export const backend = {
-  /** Sends a request to the backend; resolves to its streamed response. */
+  /**
+   * Sends a request to the backend; resolves to its streamed response, whatever its status. The app's data (a file's
+   * own routes, /server/…, /whoami) goes straight from this app's origin to the host the file is on, with this app's
+   * own token (backend.token()), so appOS's shell never carries it; appOS's controls (/actors, /trash, a file's _info,
+   * people, room and upgrade, and what only the shell does) go through the shell. Rejects with a CloudError when there
+   * is no host to ask ("no-broker": nobody is signed in, with appOS's Sign in sheet), the host wants the person first
+   * ("login_required", "consent_required"), or the page's host isn't the file's ("wrong-host").
+   */
   async fetch(input: string | Request, init: RequestInit = {}): Promise<Response> {
     const path = backendPath(input);
     const req = typeof input === "string" ? undefined : input;
@@ -862,6 +906,9 @@ export const backend = {
     );
     const body = encoded.bytes;
     if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
+    // The app's data goes straight to its file's host with its own token: the shell never carries it. Only appOS's
+    // controls (its files, who is on one, its room and build) go through the shell.
+    if (!controlCall(path, method)) return ownCall(path, { method, headers, ...(body && method !== "GET" && method !== "HEAD" ? { body } : {}), signal });
     const pt = await bridge();
     // Cancelled while the body was read or the bridge opened: nothing is sent. From here to the post, no await.
     signal?.throwIfAborted();
@@ -890,16 +937,19 @@ export const backend = {
     });
   },
 
-  /** A WebSocket to the backend, relayed by the shell. */
-  async connect(path: string, protocols: string | string[] = []): Promise<BackendSocket> {
+  /**
+   * A WebSocket to the backend, straight from the app's origin with its own token (appos.dbat.connect): the shell never
+   * carries it. Live connections reach files in the appOS cloud; another host answers whether it takes them.
+   */
+  async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
     const p = backendPath(path);
-    const pt = await bridge();
-    const id = ++nextId;
-    const socket = new BackendSocket(pt, id);
-    pending.set(id, { socket });
-    pt.postMessage({ op: "ws", id, path: p, protocols: typeof protocols === "string" ? [protocols] : protocols });
-    return socket;
+    const h = await getHello();
+    return directSocket(await directBackend(h, p), p, typeof protocols === "string" ? [protocols] : protocols);
   },
+
+  /** This app's own token from its file's host (appos.dbat.token): `{ token, expires_in }`. */
+  token: (): Promise<{ token: string; expires_in: number }> => dbatToken(),
+
 };
 
 /** A WebSocket-like socket over the handle: send, close, open/message/close/error events. */
@@ -2110,6 +2160,9 @@ export const appos = {
     },
   },
   /**
+   * @deprecated backend.fetch, backend.connect and backend.token() do this now: backend.fetch's data goes straight to the
+   * file's host with the app's own token. These stay one more release.
+   *
    * Experimental. DBAT (DID-Bound App Tokens): a short token from the person's host for this app alone, which the app
    * presents to its own backend (one outside appOS too). The host's broker, a frame the shell shows beside the app,
    * hands it straight to this app's origin after checking it against the app's DID, so the shell never holds it.
@@ -2121,48 +2174,17 @@ export const appos = {
    *     "timeout".
    */
   dbat: {
+    /** @deprecated backend.token(). */
     token: (): Promise<{ token: string; expires_in: number }> => dbatToken(),
-    /**
-     * Experimental. A call to this app's backend on the host (a path as `backend.fetch` takes it: "/actors",
-     * "/actor/<id>/…", "/server/…", "/whoami"), sent straight from this app's origin with its own token, so the shell
-     * never sees it, nor what it carries. The host checks the token is for
-     * this app and was handed to this origin. Only the build goes through the shell: it makes sure the cloud holds the
-     * one this page runs. Unlike `backend.fetch`, live files on other hosts and live connections aren't reached this
-     * way, appOS doesn't see the answer (your role in a file, an AI call it refused), and Trash, deleting, sharing,
-     * opening to the web and agents are refused (403 "shell-only"). The calls go to the host the file this frame runs
-     * names (an appOS cloud file, or none: the shell's own origin as the browser says it), never to one the page names:
-     * a page whose broker is elsewhere rejects with "wrong-host". On a site (appos-host), which opens no file, they go to
-     * the site's host.
-     * Rejects as `token()` does; else resolves to the host's answer, whatever its status.
-     */
+    /** @deprecated backend.fetch: the same call, straight to the file's host (appOS's controls still go through the shell). */
     async fetch(path: string, init: RequestInit = {}): Promise<Response> {
       const method = (init.method ?? "GET").toUpperCase();
       const headers = new Headers(init.headers);
       const encoded = await bodyBytes(init.body, init.signal);
       if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
-      const h = await getHello();
-      const res = await directFetch(
-        await directBackend(h, path),
-        path,
-        { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal },
-      ).catch((e: unknown) => {
-        // Signed out of the host: the same sheet as backend.fetch's, with its Sign in.
-        if (e instanceof CloudError && e.code === "login_required" && onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
-        throw e;
-      });
-      // What the person can act on (signed out, a pending or denied upgrade) gets the same sheets as backend.fetch's.
-      if (!res.ok) {
-        const err = await errorOf(res.clone());
-        if (err) explain(err, liveWorkerPathOf(path));
-      }
-      return res;
+      return ownCall(path, { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal });
     },
-    /**
-     * Experimental. A WebSocket to this app's backend on the host (a path as `backend.connect` takes it), opened straight
-     * from this app's origin with its own token (in a subprotocol: a browser's WebSocket takes no headers), so the shell
-     * never sees it. The host checks the token as for `fetch`. `protocols`: the app's own subprotocols; the socket's
-     * `protocol` is the one the backend chose, or "" when it chose none. Rejects as `fetch` does.
-     */
+    /** @deprecated backend.connect: the same socket. */
     async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
       const h = await getHello();
       return directSocket(await directBackend(h, path), path, typeof protocols === "string" ? [protocols] : protocols);

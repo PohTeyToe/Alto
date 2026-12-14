@@ -3,7 +3,7 @@
 // Run: node --test packages/appos-client/test/dbat.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DbatError, directFetch, directHost, directSocket, fileHost, onShellHost, withConnect } from "../src/dbat.ts";
+import { DbatError, controlCall, directFetch, directHost, directSocket, fileHost, onShellHost, withConnect } from "../src/dbat.ts";
 
 const SHELL = "https://appos.example";
 
@@ -128,4 +128,31 @@ test("an app's own socket: to the file's host, the token in a subprotocol, the b
   } finally {
     (globalThis as { WebSocket: unknown }).WebSocket = real;
   }
+});
+
+test("backend.fetch: the app's data goes straight to the host; appOS's controls go through the shell", () => {
+  for (const [path, method] of [
+    ["/actor/cloud-Mail-k1/_rpc", "POST"],
+    ["/actor/home.example.com-Board-main/api/board?lane=now", "GET"],
+    ["/actor/cloud-Mail-k1/_oauth", "POST"],
+    ["/server/hello", "GET"],
+    ["/whoami", "GET"],
+    ["/actor/cloud-Mail-k1/_informal", "GET"],
+  ]) assert.equal(controlCall(path!, method!), false, `${method} ${path} is data`);
+  for (const [path, method] of [
+    ["/actors", "GET"],
+    ["/actors/Mailbox", "POST"],
+    ["/trash", "GET"],
+    ["/actor/cloud-Mail-k1/_info", "GET"],
+    ["/actor/cloud-Mail-k1/_members", "GET"],
+    ["/actor/cloud-Mail-k1/_members", "POST"],
+    ["/actor/cloud-Mail-k1/_members", "DELETE"],
+    ["/actor/cloud-Mail-k1/_profiles", "GET"],
+    ["/actor/cloud-Mail-k1/_upgrade", "POST"],
+    ["/actor/cloud-Mail-k1/_invite?role=editor", "GET"],
+    ["/actor/cloud-Mail-k1/_join", "POST"],
+    ["/actor/cloud-Mail-k1/_delete", "POST"],
+    ["/actor/cloud-Mail-k1/_storage", "POST"],
+    ["/network", "POST"],
+  ]) assert.equal(controlCall(path!, method!), true, `${method} ${path} is a control`);
 });

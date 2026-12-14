@@ -6,6 +6,7 @@
 // (appos.dbat.fetch) go only to the host its file names (fileHost), never to one the shell names.
 import { loopback, webOrigin } from "../../../workers/dashboard/src/lib/web-origin.ts";
 import { CLOUD, parseLiveWorkerId } from "../../../workers/dashboard/src/lib/live-workers/model.ts";
+import { shellOnlyCall } from "../../../workers/dashboard/src/lib/shell-calls.ts";
 
 export interface BrokerInfo {
   /** The broker's frame name in the shell. */
@@ -110,6 +111,19 @@ export async function withConnect<T>(first: () => Promise<T>, connect: () => Pro
     if (!(e instanceof DbatError) || (e.code !== "login_required" && e.code !== "consent_required") || !(await connect())) throw e;
     return again();
   }
+}
+
+/**
+ * appOS's controls on the backend, which only go through the shell (it answers them, or refuses them, itself): the
+ * app's files (/actors, /trash), one file's info, people, room and upgrade, and every call only the shell makes
+ * (shellOnlyCall). Everything else is the app's own data.
+ */
+export function controlCall(path: string, method: string): boolean {
+  return (
+    shellOnlyCall(path, method) ||
+    /^\/actors(?:[/?]|$)/.test(path) ||
+    /^\/actor\/[^/?]+\/_(?:info|members|profiles|upgrade|invite|join)(?:[/?]|$)/.test(path)
+  );
 }
 
 // ---- The app's own calls to its backend on the host, with its token (appos.dbat.fetch())
