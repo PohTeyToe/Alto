@@ -279,13 +279,44 @@ type Source = {
   };
 };
 
-/** The file's own dump, live for everyone on it. */
-function LiveDump({ worker }: { worker: LiveWorker }) {
+/** The file's own dump, live for everyone on it. `moveIn`: dumps this browser kept (moveKept), to move into it. */
+function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands } = useStatewire<State | undefined, Commands>({
     transport,
   });
+  const moving = useRef(false);
+  useEffect(() => {
+    if (!state || moving.current || !moveIn.length) return;
+    moving.current = true;
+    void moveKept(moveIn, state, commands).catch((e: unknown) =>
+      console.error("[braindump] couldn't move this browser's dump into the file; it stays here:", e),
+    );
+  }, [state, commands, moveIn]);
   return <Dump state={state} commands={commands} />;
+}
+
+/** The longest dump a file takes (the host's MAX_CHARS). */
+const MAX_CHARS = 100_000;
+
+/**
+ * Moves the dumps this browser kept (a file on this device before it moved to the person's host, or the dump made
+ * signed out with no file) into the file: its text after the file's own (or as it, when the file has none), and its
+ * outputs. Each leaves this browser once it is in the file; one that won't fit stays.
+ */
+async function moveKept(keys: string[], state: State, commands: Source["commands"]) {
+  let text = state.text;
+  for (const key of keys) {
+    const dump = kept(key);
+    if (!dump) continue;
+    const joined = !dump.text.trim() || text.includes(dump.text) ? text : text.trim() ? `${text.trimEnd()}\n\n${dump.text}` : dump.text;
+    if (joined.length > MAX_CHARS) continue;
+    if (joined !== text) await commands.write(joined);
+    text = joined;
+    // Oldest first, so the newest ends up on top as it was.
+    for (const o of [...dump.outputs].reverse()) await commands.add(o.kind, o.title, o.items);
+    localStorage.removeItem(key);
+  }
 }
 
 /** Where a file on this device keeps its dump: all of the app's files share this browser's storage, so each has its own key. */
@@ -639,12 +670,14 @@ function Page({
   worker,
   local,
   problem,
+  moveIn,
 }: {
   worker?: LiveWorker;
   local?: string;
   problem?: string;
+  moveIn?: string[];
 }) {
-  if (worker) return <LiveDump worker={worker} />;
+  if (worker) return <LiveDump worker={worker} moveIn={moveIn} />;
   if (local) return <LocalDump key={local} storage={local} />;
   return (
     <p className="px-gutter pt-[12vh] text-center text-body text-muted-foreground">
@@ -653,27 +686,41 @@ function Page({
   );
 }
 
-/** The file appOS opened the app on, or the person's home file; signed out of the cloud, a dump kept in this browser. */
+/**
+ * The file appOS opened the app on, or the person's home file; signed out of the cloud, a dump kept in this browser.
+ * This browser's storage is only a cache (Safari wipes it at every quit): a file on this device moves to the person's
+ * host as soon as one takes it, and what this browser kept moves into the file.
+ */
 async function start(): Promise<{
   worker?: LiveWorker;
   local?: string;
   problem?: string;
+  moveIn?: string[];
 }> {
   const signedOut = (e: unknown) =>
     e instanceof CloudError && e.code === "signed-out";
   let id: string | undefined;
+  const moveIn: string[] = [];
   try {
     const file = await appos.liveFile();
-    // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: its dump stays in this browser.
-    if (file && !file.actor) return { local: localKey(file.id) };
-    id = file?.actor ?? (await appos.files.open({ kind: "BrainDump" }))?.ids[0];
+    if (file && !file.actor) {
+      // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: it moves to the person's host
+      // when one takes it, and its dump with it. Signed out, its dump stays in this browser.
+      const moved = file.kind === "local" ? await appos.moveLiveFile().catch(() => null) : null;
+      if (!moved) return { local: localKey(file.id) };
+      moveIn.push(localKey(file.id));
+      id = moved.actor;
+    } else id = file?.actor ?? (await appos.files.open({ kind: "BrainDump" }))?.ids[0];
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: `Open Brain Dump from appOS. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a Brain Dump file from appOS's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    const worker = await appos.liveWorkers.open(id);
+    // The dump made signed out with no file goes into the person's own file, never one shared with them.
+    if (worker.roles.includes("owner")) moveIn.push(localKey());
+    return { worker, moveIn };
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: errorText(e) };
