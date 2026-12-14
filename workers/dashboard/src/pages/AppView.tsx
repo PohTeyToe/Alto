@@ -1,5 +1,5 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
-import { fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
+import { fileRemoveFailed, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { errorMessage } from "../lib/error-reports";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -612,8 +612,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
             Close tab
           </Link>
         </div>
-      ) : error && app && errorCode === "below-floor" ? (
-        <TooOld app={app} actor={liveFile?.actor} detail={error} onUpdated={() => setGeneration((g) => g + 1)} />
+      ) : error && app && (errorCode === "below-floor" || errorCode === "verify") ? (
+        <TooOld app={app} actor={liveFile?.actor} detail={error} floor={errorCode === "below-floor"} onUpdated={() => setGeneration((g) => g + 1)} />
       ) : error && app && noLongerOpens(errorCode) ? (
         <NoLongerOpens app={app} detail={error} />
       ) : error ? (
@@ -688,7 +688,7 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       if (seconds() >= 5) fileShellError("remove-slow", `Removing an app that can no longer open took ${seconds()} s`);
     } catch (e) {
       setFailed(shownError(e));
-      fileShellError("remove-failed", `Removing an app that can no longer open failed (${removeFailure(e)}) after ${seconds()} s`);
+      fileRemoveFailed("an app that can no longer open", e, seconds());
     } finally {
       setRemoving(false);
     }
@@ -708,17 +708,19 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
 }
 
 /**
- * An installed app whose build is below the floor its DID document sets now (boot.ts keepFloor, code "below-floor"). When
+ * An installed app whose build is below the floor its DID document sets now (boot.ts keepFloor, code "below-floor"), or
+ * whose build can't be checked anymore (code "verify": signed before signed file lists, say), which any newer build
+ * fixes (`floor` false). When
  * any source the shell updates from (its feed, its file's host, the cloud) has a build at or above that floor, the
  * person updates it (installed, then opened); only when every source answered and none does is it an app that can no
  * longer open, with Remove (NoLongerOpens). A source that couldn't be asked keeps Update, which asks again.
  */
-function TooOld({ app, actor, detail, onUpdated }: { app: InstalledApp; actor?: string; detail: string; onUpdated: () => void }) {
+function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; actor?: string; detail: string; floor: boolean; onUpdated: () => void }) {
   const [state, setState] = useState<"checking" | "update" | "updating" | "none">("checking");
   const [failed, setFailed] = useState<string>();
   const found = useRef<FloorUpdate>(undefined);
   const look = async () => {
-    const r = await updateToFloor(app, await didFloor(app.bundleId), actor);
+    const r = await updateToFloor(app, floor ? await didFloor(app.bundleId) : undefined, actor);
     found.current = r;
     return r;
   };
@@ -773,18 +775,6 @@ function TooOld({ app, actor, detail, onUpdated }: { app: InstalledApp; actor?: 
 async function didFloor(did: string): Promise<number | undefined> {
   const id = parseDid(did);
   return id && id.method !== "key" ? (await allowedKeys(id)).floor : undefined;
-}
-
-/**
- * Why a remove failed, in the report's fixed words: "timeout" (the sandbox frame didn't answer in 30 s), "refused/<code>"
- * (the sandbox answered with an error; codes are its own fixed strings), "files-changed", "erase" (the erase failed
- * in the shell, before or after the frame), or "other".
- */
-function removeFailure(e: unknown): string {
-  const code = (e as { code?: unknown } | null)?.code;
-  if (code === "no-sandbox") return "timeout";
-  if (code === "files-changed" || code === "erase") return code;
-  return typeof code === "string" && /^[a-z][a-z-]{0,39}$/.test(code) ? `refused/${code}` : "other";
 }
 
 /** What a failed remove says: its error's words, or a sentence when it threw something else. */

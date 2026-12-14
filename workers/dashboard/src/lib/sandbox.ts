@@ -40,7 +40,7 @@ import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpe
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, runsOn } from "./origins";
-import { KEEP_LABEL } from "../../../sandbox/src/config";
+import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart, askToLeave, signInWith } from "./dbcr";
 import { brokerHelloFor } from "./dbat";
@@ -441,8 +441,9 @@ async function stopFrames(appId: string): Promise<void> {
 async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">): Promise<void> {
   await stopFrames(app.id);
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
-  // app it names (workers/sandbox/src/boot.ts).
-  const { url } = await bootTarget(app);
+  // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
+  // answers that page, so a copy whose worker or boot page is broken still goes.
+  const { url } = await bootTarget(app, ERASE_PATH);
   // Its companion origin may take 10 s (workers/sandbox/src/companion.ts), a database held open 5 s more.
   // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's report.
   await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 30_000 }).done;
