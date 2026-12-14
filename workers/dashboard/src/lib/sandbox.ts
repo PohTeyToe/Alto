@@ -221,7 +221,7 @@ async function cloudRequest(
     case "appos:move-file": {
       // appos.moveLiveFile(): this file, on this device, moves to the host new files go to (files.ts moveToHost).
       if (!liveFile) throw new CloudError("no-file", "This app runs no file to move.");
-      const actor = await moveToHost(current, liveFile.id, typeof msg.kind === "string" ? msg.kind : undefined);
+      const actor = await moveToHost(current, liveFile.id);
       if (!actor) return {};
       // The rest of this launch (shares, access) sees the file where it is now.
       liveFile.kind = "cloud";
