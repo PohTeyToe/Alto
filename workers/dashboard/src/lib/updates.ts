@@ -179,11 +179,12 @@ async function publishedFetch(type: "manifest" | "bundle", url: string): Promise
     throw new UpdateError(`Could not reach the update server: ${message(error)}`);
   }
   if (!res.ok) {
-    const detail = await res
-      .json()
-      .then((j: { error?: unknown; message?: unknown }) =>
-        typeof j?.message === "string" ? j.message : typeof j?.error === "string" ? j.error : undefined,
-      )
+    // Its body, too, gets MANIFEST_BODY_MS: an error that stalls mid-body says only its status.
+    const detail = await readCapped(res, ERROR_BODY_MAX, MANIFEST_BODY_MS)
+      .then((bytes) => {
+        const j = JSON.parse(new TextDecoder().decode(bytes)) as { error?: unknown; message?: unknown };
+        return typeof j?.message === "string" ? j.message : typeof j?.error === "string" ? j.error : undefined;
+      })
       .catch(() => undefined);
     throw new UpdateError(detail ?? `The update server answered ${res.status}.`);
   }
@@ -198,6 +199,8 @@ async function publishedFetch(type: "manifest" | "bundle", url: string): Promise
 
 /** How long a manifest's body may take on this origin, once its headers came. */
 const MANIFEST_BODY_MS = 10_000;
+/** The most of an error's body read for its message. */
+const ERROR_BODY_MAX = 64 * 1024;
 
 interface Staged {
   hash: string;
