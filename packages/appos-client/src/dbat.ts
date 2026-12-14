@@ -21,7 +21,8 @@ export interface DbatToken {
 }
 
 export class DbatError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+  constructor(code: string) {
     super(
       code === "login_required"
         ? "Sign in to your appOS host first."
@@ -33,6 +34,7 @@ export class DbatError extends Error {
               ? "The host's broker didn't answer."
               : `The host's broker refused: ${code}.`,
     );
+    this.code = code;
     this.name = "DbatError";
   }
 }

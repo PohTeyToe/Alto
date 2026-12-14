@@ -1,7 +1,6 @@
 // appos.dbat.fetch's host check (src/dbat.ts): the app's own calls go to the host its file names, never one the page
 // names.
-// Run (Node strips types but not model.ts's parameter properties, so bundle first):
-//   esbuild --bundle --platform=node --format=esm packages/appos-client/test/dbat.test.ts --outfile=/tmp/dbat.test.mjs && node --test /tmp/dbat.test.mjs
+// Run: node --test packages/appos-client/test/dbat.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DbatError, directFetch, directHost, fileHost, onShellHost, withConnect } from "../src/dbat.ts";
