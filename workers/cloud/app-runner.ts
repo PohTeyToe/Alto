@@ -2200,7 +2200,7 @@ export class AppRunner extends DurableObject<Env> {
     let res: Response;
     try {
       res = await this.#withFacet((facet) =>
-        facet.fetch(new Request("https://actor.invalid/_webhook", { method: "POST", headers, body: body as BodyInit })),
+        facet.fetch(new Request("https://actor.invalid/_webhook", { method: "POST", headers, body })),
       );
     } catch (e) {
       log("webhook-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) });
