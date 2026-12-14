@@ -195,6 +195,15 @@ function Deck({ worker }: { worker: LiveWorker }) {
 
   const known = state && state.rev > base.current.rev ? lf(state.text) : base.current.text;
   const text = draft ?? known;
+  // A text box holds its own undo steps, which a change that isn't this person's typing (someone else's, a merge) would
+  // leave stale: Undo then Redo replayed them over the new text. Such a change gets a fresh text box (its key), the
+  // focus, selection and scroll carried over below; not while an input method composes, which a new box would end.
+  const box = useRef({ key: 0, focused: false, scroll: 0 });
+  const composing = useRef(false);
+  const shownBox = editor.current;
+  if (shownBox && shownBox.value !== text && !composing.current) {
+    box.current = { key: box.current.key + 1, focused: document.activeElement === shownBox, scroll: shownBox.scrollTop };
+  }
   const parts = useMemo(() => split(text), [text]);
   const slides = useMemo(() => parts.map((p) => p.text), [parts]);
   const current = slideAt(parts, caret);
@@ -323,6 +332,13 @@ function Deck({ worker }: { worker: LiveWorker }) {
     const t = editor.current;
     const [start, end] = selection.current;
     if (was === text && !move) return;
+    // A fresh text box (box above): where the last one was.
+    const fresh = box.current;
+    if (t && fresh.key && t.dataset.box !== String(fresh.key)) {
+      t.dataset.box = String(fresh.key);
+      t.scrollTop = fresh.scroll;
+      if (fresh.focused) t.focus({ preventScroll: true });
+    }
     const range: [number, number] | undefined = move ? [move(start), move(end)] : kept(was, text, start, end);
     // The selected text changed under it: typing goes nowhere until the person picks again.
     const lostRange = !range;
@@ -489,8 +505,11 @@ function Deck({ worker }: { worker: LiveWorker }) {
             </div>
           </section>
           <textarea
+            key={box.current.key}
             ref={editor}
-            autoFocus
+            autoFocus={!box.current.key}
+            onCompositionStart={() => (composing.current = true)}
+            onCompositionEnd={() => (composing.current = false)}
             aria-label="Deck"
             spellCheck
             value={text}

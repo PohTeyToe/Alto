@@ -43,10 +43,18 @@ let known = true;
 /** What the page shows. A new object on every change, which redraws it. */
 /** True when appOS didn't say which file this is: the page opens none (and writes none) until it asks again. */
 let failed = false;
-let view = { text, editing, started, message, failed };
+/**
+ * The text box's generation. A text box holds its own undo steps, which someone else's text would leave stale (Undo then
+ * Redo replayed them over it), so their text comes in a fresh one: `carry`, where the last one was.
+ */
+let box = 0;
+let carry: { range: [number, number]; scroll: number; focused: boolean } | undefined;
+/** While an input method composes in the text box: a fresh one would end the composition. */
+let composing = false;
+let view = { text, editing, started, message, failed, box };
 const redraws = new Set<() => void>();
 function redraw() {
-  view = { text, editing, started, message, failed };
+  view = { text, editing, started, message, failed, box };
   for (const r of redraws) r();
 }
 
@@ -97,18 +105,26 @@ function moved(was: string, now: string, start: number, end: number): [number, n
   return [close(a), close(b)];
 }
 
-/** Puts the document's text in the text box, the selection kept on the text it was on. */
-function showInEditor(el: HTMLTextAreaElement) {
+/**
+ * Puts the document's text in the text box, the selection kept on the text it was on. `fresh`: in a new text box (the
+ * next redraw makes it), without the old one's undo steps.
+ */
+function showInEditor(el: HTMLTextAreaElement, fresh = false) {
   const was = el.value;
   if (was === text) return;
   const { selectionStart, selectionEnd } = el;
-  el.value = text;
   const range = moved(was, text, selectionStart, selectionEnd);
-  if (range) return el.setSelectionRange(...range);
-  // The selected text changed under it: typing goes nowhere until the person picks again.
-  el.setSelectionRange(selectionStart, selectionStart);
-  if (document.activeElement === el) el.blur();
-  say("Someone else changed the text you had selected. Select it again.", 6000);
+  const focused = document.activeElement === el;
+  if (fresh && !composing) {
+    box++;
+    // The selected text changed under it: typing goes nowhere until the person picks again.
+    carry = { range: range ?? [selectionStart, selectionStart], scroll: el.scrollTop, focused: focused && !!range };
+  } else {
+    el.value = text;
+    el.setSelectionRange(...(range ?? [selectionStart, selectionStart]));
+    if (!range && focused) el.blur();
+  }
+  if (!range) say("Someone else changed the text you had selected. Select it again.", 6000);
 }
 
 function setEditing(on: boolean) {
@@ -140,7 +156,7 @@ function applyRemote(incoming: string) {
   text = incoming;
   void saveDoc(id, text);
   nameFile();
-  if (editing && editor) showInEditor(editor);
+  if (editing && editor) showInEditor(editor, true);
   redraw();
 }
 
@@ -318,7 +334,13 @@ const subscribe = (r: () => void) => (redraws.add(r), () => void redraws.delete(
 // The same functions every time, so React calls them only as the element comes and goes.
 const editorRef = (el: HTMLTextAreaElement | null) => {
   editor = el;
-  el?.focus();
+  if (!el) return;
+  const was = carry;
+  carry = undefined;
+  if (!was) return el.focus();
+  el.setSelectionRange(...was.range);
+  el.scrollTop = was.scroll;
+  if (was.focused) el.focus({ preventScroll: true });
 };
 const pickerRef = (el: HTMLInputElement | null) => void (picker = el);
 
@@ -366,7 +388,10 @@ function Markdown() {
         {v.started &&
           (v.editing ? (
             <textarea
+              key={v.box}
               ref={editorRef}
+              onCompositionStart={() => (composing = true)}
+              onCompositionEnd={() => (composing = false)}
               className="editor"
               defaultValue={v.text}
               spellCheck
