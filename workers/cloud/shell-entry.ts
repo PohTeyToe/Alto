@@ -27,7 +27,7 @@ import { CUSTOM_ID, type ConnectionPolicy, type ConnectionResult, type Connectio
 import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { type AppPolicy } from "../dashboard/src/lib/ai-spend";
-import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
+import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
 import { cleanHandle } from "../dashboard/src/lib/handles";
@@ -37,7 +37,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { TOKEN_LIFETIME_S, mintAppToken } from "./token";
 import { fail, json } from "./answers";
 import type { AppStore } from "./app-store";
-import { Drive, type DriveOp, type Env, HASH, LIMITS, type Profile, STORE_CATALOG, aiBudget, aiGrant, bundleKey, didFetcher, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
+import { Drive, type DriveOp, type Env, HASH, LIMITS, type Profile, STORE_CATALOG, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
 
 class BodyTooBig extends Error {}
 
@@ -689,17 +689,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const raw = await readRequestCapped(request, MAX_UPLOAD_BYTES);
       if (!raw) return fail("too-big", SECRETS_TOO_BIG, 413);
+      let body: unknown;
       try {
-        const { secrets, iat } = await verifySecrets(JSON.parse(new TextDecoder().decode(raw)), did, { fetcher: didFetcher(this.env, this.ctx.exports) });
-        const rev: number | null = await this.ctx.exports.AppStore.getByName(did).setSecrets(secrets, iat);
-        if (rev === null) throw new SecretsError("A newer upload of these secrets exists.", 409);
-        log("secrets-set", { app: did, rev, count: Object.keys(secrets).length });
-        return json({ rev, names: Object.keys(secrets) });
-      } catch (e) {
-        if (e instanceof SyntaxError) return fail("bad-secrets", "Send JSON.", 400);
-        const err = e as { message?: string; status?: number };
-        return fail("bad-secrets", err.message ?? String(e), typeof err.status === "number" ? err.status : 400);
+        body = JSON.parse(new TextDecoder().decode(raw));
+      } catch {
+        return fail("bad-secrets", "Send JSON.", 400);
       }
+      // Verified in the app's store, where its DID document can be read (AppStore.setSecrets).
+      const r = await this.ctx.exports.AppStore.getByName(did).setSecrets(body, did);
+      if ("error" in r) return fail(r.error, r.message, r.status);
+      log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
+      return json(r);
     }
     // The webhook relay for hosts only their owner reaches (workers/cloud/relay.ts): a sender's delivery needs no
     // sign-in (the URL's key); the host's own calls carry its owner's accounts token, like a CLI's.
