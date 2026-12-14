@@ -80,10 +80,11 @@ const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="app
 
 /**
  * Why an installed app can't open that no retry or person fixes: its publisher retired it (its DID lists no keys,
- * "identity"; its host keeps no build of it, "gone") or its signature can't be checked ("verify"). The shell says it can
+ * "identity"; its host keeps no build of it, "gone"; its DID document's floor is above every build out, "below-floor") or
+ * its signature can't be checked ("verify"). The shell says it can
  * no longer open and offers Remove (AppView); the check's own words are a developer's (developer mode, the app's log).
  */
-export const noLongerOpens = (code: unknown): boolean => code === "verify" || code === "identity" || code === "gone";
+export const noLongerOpens = (code: unknown): boolean => code === "verify" || code === "identity" || code === "gone" || code === "below-floor";
 
 /**
  * An app this shell refused to open, filed under the app as code "open-refused/<reason>" (the boot page's or the

@@ -894,7 +894,8 @@ export function launch(
     bootGen++;
     let moved = false;
     const code = data.code;
-    if (code === "gone") {
+    // Gone from its host, or below the floor its publisher's DID document sets now (boot.ts keepFloor): its newest build.
+    if (code === "gone" || code === "below-floor") {
       // Off the boot page first: the relaunch on the new build sets the same URL, which wouldn't load it again.
       frame.clear("about:blank");
       moved = await moveOn();
