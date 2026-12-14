@@ -520,6 +520,9 @@ const HOST_DOWNLOAD_MS = 120_000;
 export async function appForHostFile(app: InstalledApp, actor: string): Promise<InstalledApp> {
   const ref = parseLiveWorkerId(actor);
   if (!ref || ref.host === CLOUD || takesUpdates(app) || runningApps().includes(app.id) || !navigator.onLine) return app;
+  // A build an earlier open queued (past HOST_INSTALL_MS): this launch applies it (appForOpen), checked again, and
+  // the host is asked again on the open after, not downloaded once more now.
+  if (app.updates?.pending) return app;
   const saved = (await loadHosts()).hosts.find((h) => h.id === ref.host);
   if (!saved) return app;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -553,7 +556,8 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
 function installHostBuild(id: string, url: string, now: () => boolean): Promise<CheckResult> {
   return after(id, async () => {
     const app = await getApp(id);
-    if (!app) return { status: "skipped" };
+    // Queued while this waited (an earlier open's install, past its deadline): the next launch applies that one.
+    if (!app || app.updates?.pending) return { status: "skipped" };
     try {
       if (servedFrom(url)) {
         const read = await readHosted(url, app.bundleId, { trust: sandboxTrust(app) });
