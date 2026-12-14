@@ -43,9 +43,9 @@ export const FACET_RESTARTED = "The LiveWorker restarted; try again.";
 export const isRestart = (e: unknown): boolean =>
   isCodeReset(e) || isDropped(e) || (e instanceof Error && (e.message === FACET_UPGRADED || e.message === FACET_RESTARTED));
 
-/** The answer to a request a reset cut off: appOS was updating; try again in a second. */
+/** The answer to a request a reset or a dropped connection cut off: try again in a second. */
 export function cutAnswer(): Response {
-  return Response.json({ error: "restarting", message: "appOS was updating. Try again." }, { status: 503, headers: { "Retry-After": "1", "Cache-Control": "no-store" } });
+  return Response.json({ error: "restarting", message: "appOS was interrupted. Try again." }, { status: 503, headers: { "Retry-After": "1", "Cache-Control": "no-store" } });
 }
 
 /** A runner's cutAnswer, marked for the edge (toRunner). */
