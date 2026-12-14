@@ -504,6 +504,10 @@ export function installCloudBuild(id: string, hash: string): Promise<CheckResult
 
 /** How long an open waits for a host to name its build before it launches the one here. */
 const HOST_BUILD_MS = 5000;
+/** How long an open then waits for that build to arrive and install; past it, the one here launches. */
+const HOST_INSTALL_MS = 15_000;
+/** A background download of a host's build gives up after this long. */
+const HOST_DOWNLOAD_MS = 120_000;
 
 /**
  * An app with no update feed, opened on a host's file: the build that host names for its files now (GET /files
@@ -526,15 +530,27 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
   // The build it runs already (a host names a bundle by its hash): nothing to read.
   const have = app.bundleHash ?? (app.bundle?.byteLength ? await bundleHash(app.bundle).catch(() => undefined) : undefined);
   if (!bundle || (have && bundle.endsWith(`/${have}`))) return app;
-  const result = await installHostBuild(app.id, bundle);
-  return result.status === "updated" ? ((await getApp(app.id)) ?? app) : app;
+  // Past HOST_INSTALL_MS the build here launches, and an install that has not begun to swap queues its build for
+  // the next open instead (Update ready), so a host that stalls its bundle never holds the file closed.
+  let late = false;
+  let swapping = false;
+  const install = installHostBuild(app.id, bundle, () => (swapping = !late));
+  const ended = new Promise<undefined>((done) => (timer = setTimeout(done, HOST_INSTALL_MS)));
+  const result = await Promise.race([install, ended]);
+  clearTimeout(timer);
+  late = !result;
+  // Begun to swap: the stored build is changing, so this open waits for it (stage and swapIn are bounded).
+  const done = result ?? (swapping ? await install : undefined);
+  return done?.status === "updated" ? ((await getApp(app.id)) ?? app) : app;
 }
 
 /**
  * Installs the build of this app at a host's `url` when it is newer than the one here (appForHostFile): read by range
- * where it is served (hosted.ts), else downloaded whole.
+ * where it is served (hosted.ts), else downloaded whole. `now` says, once the build is read and checked, whether it
+ * swaps in now; if not, a whole build is queued for the next launch (as a feed's), and a range read is left for the
+ * next open of the host's file.
  */
-function installHostBuild(id: string, url: string): Promise<CheckResult> {
+function installHostBuild(id: string, url: string, now: () => boolean): Promise<CheckResult> {
   return after(id, async () => {
     const app = await getApp(id);
     if (!app) return { status: "skipped" };
@@ -544,16 +560,19 @@ function installHostBuild(id: string, url: string): Promise<CheckResult> {
         const got = releaseOf(read.manifest);
         if (read.did === app.bundleId && compareReleases(got, releaseOf(app)) <= 0) return { status: "none" };
         checkUpdate({ did: read.did, hash: read.hash, release: got }, app);
+        if (!now()) return { status: "skipped" };
         await saveHosted(read, app.source ?? { kind: "url", value: url }, { updating: app });
         return { status: "updated", version: got.version, build: got.build };
       }
-      const res = await fetch(url, { credentials: "omit" });
+      const res = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(HOST_DOWNLOAD_MS) });
       if (!res.ok) throw new UpdateError(`The host answered ${res.status} for its build.`);
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (isSigned(bytes) && compareReleases(releaseOf(readManifest(parseSignedBundle(bytes).bundle)), releaseOf(app)) <= 0) return { status: "none" };
       await checkBundle(bytes, app);
       const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-      const staged = await stage(app, bundle, true);
+      const swapNow = now();
+      const staged = await stage(app, bundle, swapNow);
+      if (!swapNow) return queueUpdate(app, { ...releaseOf(staged), hash: staged.hash }, bundle);
       await swapIn(app, bundle, staged);
       return { status: "updated", version: staged.version, build: staged.build };
     } catch (error) {
