@@ -252,7 +252,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {
           // The click that ends a drag doesn't select the tab.
-          if (reorder.consumeClick()) {
+          if (reorder.consumeClick(e.detail)) {
             e.preventDefault();
             return;
           }
