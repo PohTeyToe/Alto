@@ -2109,11 +2109,53 @@ button.app-icon {
   cursor: pointer;
 }
 
+/* Home's top: the title, then search, filter and Add (Dashboard.tsx). */
+.home-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .home-head {
-  margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.home-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+input.home-search {
+  flex: 0 1 220px;
+  min-width: 120px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+button.home-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  flex: none;
+}
+.home-tools select {
+  flex: none;
+}
+/* Phones: the tools get their own row under the title, the search taking what's left. */
+@media (max-width: 560px) {
+  .home-tools {
+    flex-basis: 100%;
+  }
+  input.home-search {
+    flex: 1 1 auto;
+  }
 }
 .files {
   list-style: none;

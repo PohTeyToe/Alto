@@ -1,11 +1,15 @@
 import { fileRemoveFailed } from "../lib/error-filing";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { installFiles } from "../components/DropToInstall";
+import { isIos } from "../lib/pwa";
+import { openRemoteApp } from "../lib/remote-apps";
 import { Invited } from "../components/Invited";
 import { useNavigate } from "react-router";
 import {
   AppGrid,
   ConfirmDialog,
   Menu,
+  OpenUrlSheet,
   TrashSheet,
   type AppsItem,
   type MenuItem,
@@ -39,12 +43,22 @@ import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 
 type Sheet =
   | { kind: "info"; appId: string }
+  | { kind: "url" }
   | { kind: "trash" }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
 const sheetKeys = new WeakMap<object, number>();
 let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
+
+/** Home's filter: every app, the ones made here (pushes, dev apps, forks), the ones added from elsewhere, or those with an update. */
+type Filter = "all" | "made" | "added" | "updates";
+const FILTERS: Record<Filter, { label: string; test: (a: AppSummary) => boolean }> = {
+  all: { label: "All apps", test: () => true },
+  made: { label: "Made here", test: (a) => a.source?.kind === "push" || a.source?.kind === "dev" || a.source?.kind === "fork" },
+  added: { label: "Added", test: (a) => !FILTERS.made.test(a) },
+  updates: { label: "Updates", test: (a) => Boolean(a.updates?.available) },
+};
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
@@ -64,8 +78,11 @@ export function Dashboard() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [relist, setRelist] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ items: MenuItem[]; label: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ items: MenuItem[]; label: string; x: number; y: number; alignRight?: boolean } | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const fileInput = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
   // The App Store: only for its members (workers/dashboard/store.ts).
@@ -258,7 +275,23 @@ export function Dashboard() {
     };
   }, [store, noFiles]);
 
-  const appItems = [...(apps?.values() ?? [])].filter((a) => a !== filesApp).map(appItem);
+  const allApps = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
+  const needle = query.trim().toLowerCase();
+  const appItems = allApps.filter((a) => FILTERS[filter].test(a) && a.name.toLowerCase().includes(needle)).map(appItem);
+
+  const addMenu = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({
+      label: "Add",
+      x: r.right,
+      y: r.bottom + 4,
+      alignRight: true,
+      items: [
+        { label: "App file…", run: () => fileInput.current?.click() },
+        { label: "Open by URL…", run: () => setSheet({ kind: "url" }) },
+      ],
+    });
+  };
 
   const dockItems: AppsItem[] = [
     ...(store ? [{ key: "store", ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) }] : []),
@@ -288,12 +321,51 @@ export function Dashboard() {
           {error}
         </p>
       )}
-      <h2 className="home-head" id="home-title">
-        Apps
-      </h2>
+      <div className="home-top">
+        <h2 className="home-head" id="home-title">
+          Apps
+        </h2>
+        <div className="home-tools">
+          <input
+            type="search"
+            className="home-search"
+            placeholder="Search apps"
+            aria-label="Search apps"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select aria-label="Filter apps" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+            {(Object.keys(FILTERS) as Filter[]).map((f) => (
+              <option key={f} value={f}>
+                {FILTERS[f].label}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="home-add" aria-haspopup="menu" onClick={addMenu}>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+              <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            Add
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            // iOS greys out files of a type it doesn't know: there installFromFile checks the extension.
+            accept={isIos() ? "" : ".swbn,.wbn"}
+            aria-label="App file to add"
+            hidden
+            onChange={(e) => {
+              const picked = [...(e.target.files ?? [])];
+              e.target.value = "";
+              installFiles(picked);
+            }}
+          />
+        </div>
+      </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       {appItems.length > 0 && <AppGrid items={appItems} className="home-grid" />}
-      {apps && appItems.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
+      {apps && allApps.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
+      {apps && allApps.length > 0 && appItems.length === 0 && <p className="home-empty">No apps match.</p>}
 
       <div className="dock-area">
         <AppGrid items={dockItems} className="dock" label="Dock" />
@@ -318,6 +390,9 @@ export function Dashboard() {
             }}
           />
         </Suspense>
+      )}
+      {sheet?.kind === "url" && (
+        <OpenUrlSheet onClose={() => setSheet(null)} onOpen={async (url) => go((await openRemoteApp(url)).id)} />
       )}
       {sheet?.kind === "trash" && (
         <TrashSheet

@@ -14,8 +14,22 @@ export interface MenuItem {
   separator?: boolean;
 }
 
-/** A context menu at (x, y), kept on screen. */
-export function Menu({ label, items, x, y, onClose }: { label: string; items: MenuItem[]; x: number; y: number; onClose: () => void }) {
+/** A context menu at (x, y), kept on screen; with `alignRight`, its right edge is at x (a button's menu, under it). */
+export function Menu({
+  label,
+  items,
+  x,
+  y,
+  alignRight,
+  onClose,
+}: {
+  label: string;
+  items: MenuItem[];
+  x: number;
+  y: number;
+  alignRight?: boolean;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -23,7 +37,7 @@ export function Menu({ label, items, x, y, onClose }: { label: string; items: Me
     const el = ref.current!;
     const { width, height } = el.getBoundingClientRect();
     setPos({
-      left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
+      left: Math.max(8, Math.min(alignRight ? x - width : x, window.innerWidth - width - 8)),
       top: Math.max(8, Math.min(y, window.innerHeight - height - 8)),
     });
     el.querySelector("button")?.focus();
