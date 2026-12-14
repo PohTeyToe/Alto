@@ -8,6 +8,7 @@ import { releaseLess, releaseOf, type Deployed, storedDeployed } from "./deploy"
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { ROLE_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
+import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
 import { instanceName } from "./routing";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
@@ -170,6 +171,8 @@ interface Pending {
   build?: number;
   by: string;
   denied?: boolean;
+  /** The hosts it may reach that the running build may not (appos.network): the owner's approval names them. */
+  reaches?: string[];
 }
 
 /** kv: when the file's live links that never expire were rotated (AppRunner #links), once. */
@@ -729,7 +732,7 @@ export class AppRunner extends DurableObject<Env> {
           return false;
         })) ||
         // The owner's own newer client is the owner's approval (a DID document that can't be read: asked again next time).
-        (isOwner && (await this.#upgradeTo(hash, "owner").catch((e) => {
+        (isOwner && (await this.#upgradeTo(hash, "owner", true).catch((e) => {
           if (e instanceof IdentityOffline) return false;
           throw e;
         })));
@@ -738,19 +741,29 @@ export class AppRunner extends DurableObject<Env> {
       const pending = this.#pending();
       if (!upgraded && hash !== running.bundleHash && releaseLess(releaseOf(running), client)) {
         if (!pending || pending.hash !== hash) {
-          if (!(await store.get(hash))) {
+          const record: Deployed | null = await store.get(hash);
+          if (!record) {
             return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
           }
-          this.#kv.put("pending", { hash, version, build, by: call.user } satisfies Pending);
+          const reaches = addedHosts(running.network, storedDeployed(record).network);
+          this.#kv.put("pending", { hash, version, build, by: call.user, ...(reaches.length ? { reaches } : {}) } satisfies Pending);
         }
         const now = this.#kv.get<Pending>("pending")!;
         const runs = releaseLabel(releaseOf(running));
         const wants = releaseLabel(client);
+        const reaching = now.reaches?.length ? `, which wants to reach ${hostsText(now.reaches)}` : "";
         return fail(
           now.denied ? "upgrade-denied" : "upgrade-pending",
-          now.denied ? `This live file runs ${runs}; its owner declined ${wants}.` : `This live file runs ${runs}; its owner must approve ${wants}.`,
+          now.denied ? `This live file runs ${runs}; its owner declined ${wants}.` : `This live file runs ${runs}; its owner must approve ${wants}${reaching}.`,
           409,
-          { running: running.version, runningBuild: running.build, requested: version, requestedBuild: build, canApprove: isOwner },
+          {
+            running: running.version,
+            runningBuild: running.build,
+            requested: version,
+            requestedBuild: build,
+            canApprove: isOwner,
+            ...(now.reaches?.length ? { reaches: now.reaches } : {}),
+          },
         );
       }
     }
@@ -882,14 +895,21 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Switches the instance to a stored bundle: the DID's current keys must
    * include a signer the instance already trusts (pinned, or endorsed by a
-   * pinned key), and the version must be higher. Its onUpgrade runs before
-   * the next call into the facet (#upgraded), whichever call that is. False when refused; throws IdentityOffline when
-   * the DID document can't be read, so no caller counts that as a refusal.
+   * pinned key), and the version must be higher. A build whose appos.network lists a host the running one doesn't
+   * moves it only when the owner said so (`ownerSaid`: their own newer client, which their device installed only once
+   * they allowed those hosts, or their approval): a feed alone never widens what the file's backend may reach. Its
+   * onUpgrade runs before the next call into the facet (#upgraded), whichever call that is. False when refused; throws
+   * IdentityOffline when the DID document can't be read, so no caller counts that as a refusal.
    */
-  async #upgradeTo(hash: string, reason: string): Promise<boolean> {
+  async #upgradeTo(hash: string, reason: string, ownerSaid = false): Promise<boolean> {
     const running = this.#running()!;
-    const record: Deployed | null = await this.#store(running.did).get(hash);
+    const stored: Deployed | null = await this.#store(running.did).get(hash);
+    const record = stored && storedDeployed(stored);
     if (!record || !releaseLess(running.highest, releaseOf(record))) return false;
+    if (!ownerSaid && addedHosts(running.network, record.network).length) {
+      log("upgrade-held", { app: record.did, version: record.version, build: record.build, reason, hosts: addedHosts(running.network, record.network).length });
+      return false;
+    }
     let identity;
     try {
       identity = await checkIdentity(record.did, record.identity.signers, {
@@ -934,7 +954,7 @@ export class AppRunner extends DurableObject<Env> {
     if (body?.approve === true) {
       let ok: boolean;
       try {
-        ok = await this.#upgradeTo(pending.hash, "approved");
+        ok = await this.#upgradeTo(pending.hash, "approved", true);
       } catch (e) {
         if (e instanceof IdentityOffline) return fail("identity-offline", "The app's identity couldn't be checked just now; try again.", 503);
         throw e;

@@ -17,6 +17,7 @@ import { OPEN_SETTINGS } from "../lib/sandbox";
 import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerInstallPrompt, currentInstallPrompt, onInstallPrompts, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts, type UrlInstallPrompt } from "../lib/install-question";
+import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts, type NetworkUpdatePrompt } from "../lib/network-question";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts, type ConnectionPrompt } from "../lib/connections-account";
 import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
@@ -30,6 +31,7 @@ import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts, type LeavePrompt
  * file's owner's own questions about it (src/lib/owner-prompts.ts). Then an app
  * handing appOS an app to install (src/lib/app-install.ts). Then an app asking
  * for a connection to a server (src/lib/connections-account.ts). Then an app sending the tab to sign in (src/lib/dbcr.ts).
+ * Then an app's update that wants to reach new hosts (src/lib/network-question.ts).
  */
 export function PermissionPrompts() {
   const [prompt, setPrompt] = useState<Prompt | undefined>(currentPrompt);
@@ -52,9 +54,11 @@ export function PermissionPrompts() {
   useEffect(() => onConnectionPrompts(() => setConnection(currentConnectionPrompt())), []);
   const [leave, setLeave] = useState<LeavePrompt | undefined>(currentLeavePrompt);
   useEffect(() => onLeavePrompts(() => setLeave(currentLeavePrompt())), []);
+  const [network, setNetwork] = useState<NetworkUpdatePrompt | undefined>(currentNetworkPrompt);
+  useEffect(() => onNetworkPrompts(() => setNetwork(currentNetworkPrompt())), []);
   return (
     <>
-      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : fromUrl ? <UrlInstallDialog key={fromUrl.id} prompt={fromUrl} /> : connection ? <ConnectionDialog key={connection.id} prompt={connection} /> : leave ? <LeaveDialog key={leave.id} prompt={leave} /> : null}
+      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : fromUrl ? <UrlInstallDialog key={fromUrl.id} prompt={fromUrl} /> : connection ? <ConnectionDialog key={connection.id} prompt={connection} /> : leave ? <LeaveDialog key={leave.id} prompt={leave} /> : network ? <NetworkUpdateDialog key={network.id} prompt={network} /> : null}
       <LimitNoticeBar />
     </>
   );
@@ -457,6 +461,47 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>
           Continue
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * "Mail's update wants to reach: api.example.com": a newer build of the app whose backend may reach hosts the
+ * installed one may not (appos.network). Allow installs it; Not now (or Escape) keeps the installed build, and appOS
+ * asks again the next time the app opens.
+ */
+function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const answered = useRef(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const armed = useArmed();
+  const answer = (allow: boolean) => {
+    if (answered.current) return;
+    answered.current = true;
+    answerNetworkPrompt(prompt.id, allow);
+  };
+  return (
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="network-update-title" onClose={() => answer(false)}>
+      <div className="app-info-head">
+        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
+        <h2 id="network-update-title">
+          {prompt.appName}'s update wants to reach: {prompt.hosts}
+        </h2>
+      </div>
+      <p className="notice">
+        With {prompt.to}, {prompt.appName}'s backend could send your data there; {prompt.from} can't. Not now keeps {prompt.from}, and appOS asks again the
+        next time you open {prompt.appName}.
+      </p>
+      <div className="app-info-actions permission-actions">
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
+          Not now
+        </button>
+        <button type="button" disabled={!armed} onClick={() => answer(true)}>
+          Allow
         </button>
       </div>
     </dialog>
