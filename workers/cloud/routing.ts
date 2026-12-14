@@ -5,7 +5,7 @@
 // appos-cloud handle (backend.fetch / backend.connect), a MessagePort to the
 // appOS shell, which adds the app's token and sends the request to
 // /api/cloud/app/* on its own origin; or itself, with its own DBAT token
-// (appos.dbat.fetch; workers/dashboard/app-direct.ts), from the origin the
+// (backend.fetch; workers/dashboard/app-direct.ts), from the origin the
 // token was handed to. The dashboard worker passes it here (AppEntry) without
 // cookies. A URL an app fetches with no token of its own never reaches a backend.
 //

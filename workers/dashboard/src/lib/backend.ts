@@ -1,15 +1,17 @@
-// The shell's end of an app's backend handle (packages/appos-client,
-// `backend.fetch` / `backend.connect`). The app's frame hands the shell a
-// MessagePort; requests on it go to /api/cloud/app/v1/<path> on this origin
-// with the app's token and its running build, which the shell adds itself.
-// The frame never sees the token, and no URL an app fetches reaches a
-// backend without a token of the app's own (appos.dbat.fetch, which never
-// comes here: workers/dashboard/app-direct.ts). Here it gets only the build
-// those calls name (uploadedBuild).
+// The shell's end of an app's port (packages/appos-client). An app's own data never comes here: backend.fetch's data
+// calls and backend.connect go straight from the app's origin to the host they reach, with the app's own token
+// (DBAT: appos-client's ownCall, and workers/dashboard/app-direct.ts on the cloud's side). What the port carries:
 //
-// LiveWorker paths (/actors, /actor/<id>/…) go through the LiveWorker router first
-// (src/lib/live-workers/hosts.ts): it picks a new LiveWorker's host and sends requests
-// for LiveWorkers on other hosts there.
+//   - appOS's controls (appos-client's controlCall): /actors and /trash, a file's _info, _members, _profiles,
+//     _upgrade, _invite and _join, and what only the shell does (shellOnlyCall). They go to
+//     /api/cloud/app/v1/<path> on this origin with the app's token and its running build, which the shell adds
+//     itself, or to the host a file is on (the LiveWorker router, src/lib/live-workers/hosts.ts, which also picks a
+//     new file's host). The frame never sees that token.
+//   - "seen": what one of the app's own calls answered (its status, the role it says, an AI call refused), for the
+//     shell's notices; an AI refusal is checked with the cloud (aiRefusedSince), never taken on the app's word.
+//   - Data calls from an app built on an SDK before the direct calls, relayed as before until those builds are gone.
+//
+// The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's appos:dbat-build).
 import type { InstalledApp } from "./apps";
 import { CloudError, dropCloudTreeCache, liveWorkerLink, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
@@ -68,9 +70,6 @@ const pathOf = (url: URL) => url.pathname.slice(BASE.length) + url.search;
 type Message =
   | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
   | { op: "abort"; id: number }
-  | { op: "ws"; id: number; path: string; protocols: string[] }
-  | { op: "ws-send"; id: number; data: string | ArrayBuffer }
-  | { op: "ws-close"; id: number; code?: number; reason?: string }
   /** One of the app's own calls, made straight to its host (appos-client ownCall): what its answer said. */
   | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-appos-role"?: string; "x-appos-ai-refused"?: string; "x-appos-ai-since"?: string };
 
@@ -159,7 +158,7 @@ function cloudSide(app: BackendApp): CloudSide {
 }
 
 /**
- * The build an app's own calls to the cloud name (appos.dbat.fetch(): x-appos-client-hash), held by the cloud first: the
+ * The build an app's own calls to the cloud name (backend.fetch(): x-appos-client-hash), held by the cloud first: the
  * bundle goes up only if the cloud doesn't have it. `again`: the cloud said it lost it, so it goes up once more.
  */
 export async function uploadedBuild(app: BackendApp, again = false): Promise<string> {
@@ -562,7 +561,6 @@ export function serveBackend(
   onShareCall?: (liveWorker: string) => void,
 ): () => void {
   const aborts = new Map<number, AbortController>();
-  const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
 
   async function doFetch(m: Extract<Message, { op: "fetch" }>) {
@@ -639,56 +637,6 @@ export function serveBackend(
     }
   }
 
-  async function doSocket(m: Extract<Message, { op: "ws" }>) {
-    const url = backendUrl(m.path);
-    const path = url ? pathOf(url) : "";
-    // A dial the app closes (or the frame leaving) aborts: its awaits cross tasks, and no socket is made after them.
-    const abort = new AbortController();
-    aborts.set(m.id, abort);
-    try {
-      if (!url) throw new CloudError("bad-path", "Not a backend path.");
-      const liveWorker = /^\/actor\/([^/?]+)/.exec(path);
-      if (liveWorker && parseLiveWorkerId(liveWorker[1])?.host !== "cloud") {
-        throw new CloudError("unsupported", "Live connections reach only live files in the cloud for now.");
-      }
-      const app = await current();
-      await checkSignedIn();
-      const [bearer, hash] = await Promise.all([
-        token(app.did),
-        hashOf(app),
-        ensureUploaded(app.did, uploadOf(app)),
-      ]);
-      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.searchParams.set("appos_v", encodeURIComponent(app.version ?? "0"));
-      if (app.build !== undefined) url.searchParams.set("appos_b", String(app.build));
-      url.searchParams.set("appos_h", hash);
-      const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
-        (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
-      );
-      if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
-      const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, ...own]);
-      ws.binaryType = "arraybuffer";
-      sockets.set(m.id, ws);
-      ws.onopen = () => {
-        const liveWorker = liveWorkerOf(path);
-        onAccess?.({ state: "ok", ...(liveWorker && { liveWorker }) });
-        send({ op: "ws-open", id: m.id, protocol: ws.protocol === "appos" ? "" : ws.protocol });
-      };
-      ws.onmessage = (e) => send({ op: "ws-message", id: m.id, data: e.data });
-      ws.onclose = (e) => {
-        sockets.delete(m.id);
-        send({ op: "ws-close", id: m.id, code: e.code, reason: e.reason, clean: e.wasClean });
-      };
-    } catch (e) {
-      const code = (e as { code?: string })?.code;
-      const liveWorker = liveWorkerOf(path);
-      if (code === "signed-out" || code === "unreachable") onAccess?.({ state: code, ...(liveWorker && { liveWorker }) });
-      send({ op: "error", id: m.id, code: code ?? "network", message: e instanceof Error ? e.message : String(e) });
-    } finally {
-      aborts.delete(m.id);
-    }
-  }
-
   /**
    * What one of the app's own calls found (it went straight to the host, so the shell only hears of it): the access
    * it says, for the shell's notices, and an AI call the host refused, which the shell checks with the cloud itself
@@ -723,30 +671,12 @@ export function serveBackend(
         aborts.get(m.id)?.abort();
         aborts.delete(m.id);
         break;
-      case "ws":
-        void doSocket(m);
-        break;
-      case "ws-send": {
-        const ws = sockets.get(m.id);
-        if (ws?.readyState === WebSocket.OPEN && (typeof m.data === "string" || m.data instanceof ArrayBuffer)) ws.send(m.data);
-        break;
-      }
-      case "ws-close":
-        if (!sockets.has(m.id)) aborts.get(m.id)?.abort();
-        try {
-          sockets.get(m.id)?.close(typeof m.code === "number" ? m.code : undefined, typeof m.reason === "string" ? m.reason : undefined);
-        } catch {
-          sockets.get(m.id)?.close();
-        }
-        break;
     }
   };
   port.start();
   return () => {
     for (const a of aborts.values()) a.abort();
-    for (const ws of sockets.values()) ws.close();
     aborts.clear();
-    sockets.clear();
     port.close();
   };
 }
