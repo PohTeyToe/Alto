@@ -104,7 +104,8 @@ export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDoc
         const action = pending.shift()!;
         const full = files.get(`${dir}.system_generated/steps/${index}/output.txt`);
         action.output = [{ type: "text", text: full ?? content }];
-        if (o.status === "DONE" && at) action.end_time = at;
+        // Its end, failed too: without one, a waterfall stretches it to whatever comes next.
+        if ((o.status === "DONE" || o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") && at) action.end_time = at;
         if (o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") {
           action.errored = true;
           action.error = { message: (str(o.error) || String(o.status).toLowerCase()).slice(0, 2000) };
