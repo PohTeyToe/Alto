@@ -1,7 +1,9 @@
 # @assistant-ui/appos-host
 
-## Unreleased
+## 0.0.49
 
+- The sandbox opens apps only on their whole 52-character labels: a page on appos-host 0.0.47 or older no longer
+  opens its apps until it updates.
 - `copyOrigin(app, { parent?, sandbox?, salt? })`: the origin an app runs on in a frame of the page at `parent` (this
   page's by default), as `embedApp` puts it there, so a page or another shell that needs it stops computing the label
   itself. `app` as `embedApp`'s `src` names it: a signed app's DID, an unsigned bundle's URL, or `{ remote }` for an app
