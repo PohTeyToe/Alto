@@ -148,6 +148,8 @@ Each app has a setting in App info:
 - **Ask first**: App info shows "Update available" with a button, and the icon gets a dot.
 - **Off**: appOS never checks. "Check for updates" still works and only offers what it finds.
 
+The setting covers appOS's own checks. The app's `appos.checkForUpdate()` applies its newest build whatever the setting, and so does an app read from its URL whose build is gone from there: it moves to its feed's newest. An app opened by URL from a `.swbn` follows that URL instead, so it doesn't move.
+
 If a check or an update fails, the installed build keeps running and its data stays. App info shows "Last check: failed" and why.
 
 ## Apps without an update URL

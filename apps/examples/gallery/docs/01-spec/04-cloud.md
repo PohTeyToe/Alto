@@ -20,6 +20,7 @@ An app can carry LiveWorkers in its signed bundle ([LiveWorkers](08-live-workers
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*`.
 - Each name in `actors` is a Durable Object class `main` exports.
 - `network` is a list of hosts the LiveWorkers may reach over https, or `"public"` for any public host (App info tells the person). Without it they reach no host; an older manifest's `"none"` means the same. Private networks and addresses stay out of reach either way.
+- `network` covers the LiveWorkers and the app's server (`appos.server`), not its page. The page runs in the person's browser and reaches any host, as a website does: a file kept on this device is private from other apps, not from the app that opens it.
 
 ## Write it
 
