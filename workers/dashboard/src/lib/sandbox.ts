@@ -415,8 +415,7 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   const { url } = await bootTarget(app);
   // Its companion origin may take 10 s (workers/sandbox/src/companion.ts), a database held open 5 s more.
   // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's report.
-  const makeError = (code: string, message: string) => Object.assign(new Error(message), { code });
-  await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 30_000, makeError }).done;
+  await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 30_000 }).done;
 }
 
 /** Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts. */
