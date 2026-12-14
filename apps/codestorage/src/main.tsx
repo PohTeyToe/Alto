@@ -80,6 +80,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType } from "./content";
 import { DiffRows, LineCounts } from "appos-ui/diff";
+import { composing } from "appos-ui/keys";
 import { openAtFirst } from "appos-ui/diff-counts";
 import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
@@ -709,7 +710,7 @@ function BranchPicker() {
             value={q}
             className="h-control"
             onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && list[0] && choose(list[0])}
+            onKeyDown={(e) => e.key === "Enter" && !composing(e) && list[0] && choose(list[0])}
           />
         </div>
         <div className="max-h-72 overflow-y-auto">
@@ -1198,7 +1199,7 @@ function About({ readmePath }: { readmePath?: string }) {
               placeholder="What this repository is"
               defaultValue={desc}
               onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
+                if (composing(e)) return;
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
@@ -1551,7 +1552,7 @@ function NewFile({ dir }: { dir: string }) {
               spellCheck={false}
               className="h-control w-64 font-mono text-meta"
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                if (e.key === "Enter" && !composing(e)) {
                   e.preventDefault();
                   area.current?.focus();
                 }
@@ -2174,7 +2175,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
   const run = () => void commit(asking ? { name: name.current!, email: email.current! } : undefined);
   const enter = (e: React.KeyboardEvent) => {
     // Enter while an input method composes is its own.
-    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !composing(e)) {
       e.preventDefault();
       run();
     }
@@ -2537,7 +2538,7 @@ function Header({ v }: { v: typeof shown }) {
                 className="h-control w-64 text-title"
                 onFocus={(e) => e.target.select()}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                  if (e.key === "Enter" && !composing(e)) e.currentTarget.blur();
                   else if (e.key === "Escape") setNaming(false);
                 }}
                 onBlur={(e) => {

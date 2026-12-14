@@ -21,6 +21,7 @@ import { Button, Textarea } from "appos-ui";
 import { History } from "lucide-react";
 import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "appos-ui/diff";
 import { keep, kept } from "appos-ui/kept";
+import { composing } from "appos-ui/keys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -294,7 +295,7 @@ function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolea
         onChange={(e) => patch({ asking: { ...field, text: e.target.value } })}
         onKeyDown={(e) => {
           // Enter and Esc while an input method composes are its own.
-          if (e.nativeEvent.isComposing) return;
+          if (composing(e)) return;
           if (e.key === "Escape") patch({ asking: undefined });
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
         }}
@@ -498,7 +499,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
         readOnly={s.busy}
         onChange={(e) => patch({ rule: { ...rule, text: e.target.value.replace(/\n/g, " ") } })}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
+          if (composing(e)) return;
           if (e.key === "Escape") patch({ rule: undefined, failed: undefined });
           if (e.key === "Enter") {
             e.preventDefault();

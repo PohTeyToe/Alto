@@ -12,6 +12,7 @@
     "./diff-counts": "./src/diff-counts.ts",
     "./find-again": "./src/find-again.ts",
     "./highlight": "./src/highlight.ts",
+    "./keys": "./src/keys.ts",
     "./kept": "./src/kept.ts",
     "./line-hunks": "./src/line-hunks.ts",
     "./markdown": "./src/markdown.tsx",
