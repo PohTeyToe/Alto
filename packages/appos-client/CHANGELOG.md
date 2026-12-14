@@ -21,10 +21,6 @@
 - `BackendSocket` is now only a deprecated name for `WebSocket`. The shell still relays sockets for apps built on 0.0.34 and older, until Jan 14, 2027.
 - Deprecated: `appos.dbat.token`, `.fetch` and `.connect`, now `backend.token`, `.fetch` and `.connect`. They stay
   one more release.
-- In an app with LiveWorkers, appOS moves a file made on this device (signed out) to the person's host the next time
-  it opens with a host that takes it: `appos.liveFile()` then answers it with its `actor`, under the same `id`. There
-  is nothing to call and no host to pick. An app that kept data for the file in its frame (only a cache) moves it into
-  the LiveWorker when it finds both.
 - Experimental: `appos.dbat.connect(path, protocols?)`, a WebSocket to the app's backend straight from its origin with
   its own token (in the `appos.bearer.` subprotocol), so live connections don't pass through the shell either. The host
   checks it as it checks `appos.dbat.fetch`.
