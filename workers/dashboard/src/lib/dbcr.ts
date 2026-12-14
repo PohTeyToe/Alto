@@ -5,6 +5,8 @@
 // passes on how it went. Nothing here is secret: the relay never tells the shell the code.
 
 import { DBCR_CALLBACK } from "../../client-metadata";
+import { promptQueue } from "./prompt-queue";
+import { shownName } from "./shown-name";
 
 const KEY = "appos:dbcr:";
 /** As long as the relay keeps a sign-in in progress. */
@@ -55,4 +57,60 @@ export function dbcrReturn(search: string): string {
   if (error !== null) to.searchParams.set("dbcr_error", /^[a-z_]{1,64}$/.test(error) ? error : "invalid_request");
   else if (q.get("dbcr") === "ok") to.searchParams.set("dbcr", "ok");
   return to.pathname + to.search + to.hash;
+}
+
+/** Sign-in services people know by name, by their sign-in host. */
+const PROVIDER_NAMES: Record<string, string> = {
+  "accounts.google.com": "Google",
+  "github.com": "GitHub",
+  "login.microsoftonline.com": "Microsoft",
+  "appleid.apple.com": "Apple",
+  "www.facebook.com": "Facebook",
+  "x.com": "X",
+  "twitter.com": "X",
+  "discord.com": "Discord",
+  "slack.com": "Slack",
+  "www.dropbox.com": "Dropbox",
+  "bsky.social": "Bluesky",
+};
+
+/**
+ * Who the sign-in is with, for the shell's question: the provider of the relay /start's `authorize` (the relay takes
+ * only one its app's DID document lists), by name when it's a known one, else its host; the relay's own host when the
+ * address names none.
+ */
+export function signInWith(url: URL): string {
+  let host = url.host;
+  try {
+    host = new URL(url.searchParams.get("authorize") ?? "").host || host;
+  } catch {
+    // No provider named: the relay's host.
+  }
+  return PROVIDER_NAMES[host] ?? host;
+}
+
+export interface LeavePrompt {
+  id: number;
+  appName: string;
+  icon?: string;
+  appKey: string;
+  /** Who the sign-in is with (signInWith). */
+  provider: string;
+  /** Where the tab goes. */
+  host: string;
+  /** Takes the tab there: run from Continue's own click. */
+  go: () => void;
+  answer: (went: boolean) => void;
+}
+
+const leavePrompts = promptQueue<LeavePrompt>();
+export const currentLeavePrompt = leavePrompts.current;
+export const onLeavePrompts = leavePrompts.on;
+/** The dialog's answer; called by PermissionPrompts. Dismissed is a no. */
+export const answerLeavePrompt = leavePrompts.answer;
+
+/** "Mail wants to sign you in with Google": asks before the tab leaves appOS for a sign-in; true once it went. */
+export async function askToLeave(prompt: Omit<LeavePrompt, "id" | "answer">): Promise<boolean> {
+  const [went] = await leavePrompts.ask({ ...prompt, appName: shownName(prompt.appName) });
+  return went;
 }

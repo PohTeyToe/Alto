@@ -22,13 +22,14 @@ import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 import { useArmed } from "./useArmed";
+import { answerLeavePrompt, currentLeavePrompt, onLeavePrompts, type LeavePrompt } from "../lib/dbcr";
 
 /**
  * The shell's own permission prompt: "Riff wants to use your microphone". One
  * at a time. Then, if an app's AI call found no provider, "Set up AI". Then a
  * file's owner's own questions about it (src/lib/owner-prompts.ts). Then an app
  * handing appOS an app to install (src/lib/app-install.ts). Then an app asking
- * for a connection to a server (src/lib/connections-account.ts).
+ * for a connection to a server (src/lib/connections-account.ts). Then an app sending the tab to sign in (src/lib/dbcr.ts).
  */
 export function PermissionPrompts() {
   const [prompt, setPrompt] = useState<Prompt | undefined>(currentPrompt);
@@ -49,9 +50,11 @@ export function PermissionPrompts() {
   useEffect(() => onUrlInstallPrompts(() => setFromUrl(currentUrlInstallPrompt())), []);
   const [connection, setConnection] = useState<ConnectionPrompt | undefined>(currentConnectionPrompt);
   useEffect(() => onConnectionPrompts(() => setConnection(currentConnectionPrompt())), []);
+  const [leave, setLeave] = useState<LeavePrompt | undefined>(currentLeavePrompt);
+  useEffect(() => onLeavePrompts(() => setLeave(currentLeavePrompt())), []);
   return (
     <>
-      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : fromUrl ? <UrlInstallDialog key={fromUrl.id} prompt={fromUrl} /> : connection ? <ConnectionDialog key={connection.id} prompt={connection} /> : null}
+      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : fromUrl ? <UrlInstallDialog key={fromUrl.id} prompt={fromUrl} /> : connection ? <ConnectionDialog key={connection.id} prompt={connection} /> : leave ? <LeaveDialog key={leave.id} prompt={leave} /> : null}
       <LimitNoticeBar />
     </>
   );
@@ -417,6 +420,44 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
             </button>
           </>
         )}
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * "Mail wants to sign you in with Google": an app sends the tab to its relay to sign in (appos.signInRedirect). The host
+ * the tab goes to shows under it. Continue's click takes the tab there; Escape or Cancel: it stays.
+ */
+function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const answered = useRef(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const armed = useArmed();
+  const answer = (went: boolean) => {
+    if (answered.current) return;
+    answered.current = true;
+    if (went) prompt.go();
+    answerLeavePrompt(prompt.id, went);
+  };
+  return (
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="leave-title" onClose={() => answer(false)}>
+      <div className="app-info-head">
+        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
+        <h2 id="leave-title">
+          {prompt.appName} wants to sign you in with {prompt.provider}
+        </h2>
+      </div>
+      <p className="notice">This tab goes to {prompt.host} and comes back to appOS after.</p>
+      <div className="app-info-actions permission-actions">
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
+          Cancel
+        </button>
+        <button type="button" disabled={!armed} onClick={() => answer(true)}>
+          Continue
+        </button>
       </div>
     </dialog>
   );
