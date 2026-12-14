@@ -431,7 +431,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
 
 /**
  * "Mail wants to sign you in with Google": an app sends the tab to its relay to sign in (appos.signInRedirect). The host
- * the tab goes to shows under it. A provider the shell couldn't check (signInWith) isn't named: "Mail wants to open a
+ * the tab goes to shows under it, and the file the sign-in is for, on its host. A provider the shell couldn't check (signInWith) isn't named: "Mail wants to open a
  * sign-in page", with the host in a box of its own. Continue's click takes the tab there; Escape or Cancel: it stays.
  */
 function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
@@ -455,6 +455,11 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
           {prompt.provider ? `${prompt.appName} wants to sign you in with ${prompt.provider}` : `${prompt.appName} wants to open a sign-in page`}
         </h2>
       </div>
+      {prompt.file && (
+        <p className="notice" id="leave-file">
+          It is for {prompt.file.name} on {prompt.file.host}.
+        </p>
+      )}
       {prompt.provider ? (
         <p className="notice">This tab goes to {prompt.host} and comes back to appOS after.</p>
       ) : (

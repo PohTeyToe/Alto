@@ -15,7 +15,7 @@ import {
 import { parseLiveWorkerId, type Role } from "./live-workers/model";
 import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { newFromDialog, openHomeFile } from "./files";
+import { DEVICE, hostLabel, newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
@@ -1277,11 +1277,19 @@ export function launch(
         // appOS's own question, in the shell's own dialog (PermissionPrompts): the host the tab goes to, so an app can't
         // send the person to a look-alike page unseen, and who the sign-in is with only when the shell checked it
         // (signInWith). Continue's own click takes the tab there.
-        void signInWith(url, app.bundleId).then((provider) => askToLeave({
+        // And the file the sign-in is for, on its host, as the connection dialog names it.
+        const forFile = async () => {
+          if (!liveFile) return undefined;
+          const name = (await getLiveFile(liveFile.id))?.title || liveFile.title || app.name;
+          const host = liveFile.actor ? parseLiveWorkerId(liveFile.actor)?.host : DEVICE;
+          return host ? { name, host: host === DEVICE ? "this device" : hostLabel(host) } : undefined;
+        };
+        void Promise.all([signInWith(url, app.bundleId), forFile().catch(() => undefined)]).then(([provider, file]) => askToLeave({
           appName: app.name,
           icon: app.icon,
           appKey: app.key,
           ...(provider ? { provider } : {}),
+          ...(file ? { file } : {}),
           host: url.host,
           go: () => {
             // Back to this very address: the app's window on the same file.

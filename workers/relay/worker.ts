@@ -42,6 +42,8 @@ interface Env {
   SANDBOXES: string;
   /** Apps' relays are `<relayLabel(did)>.<RELAY_SUFFIX>`. */
   RELAY_SUFFIX: string;
+  /** appOS's own shells' origins, comma-separated: the start page warns when any other site asked. */
+  SHELLS?: string;
 }
 
 /** How long a sign-in may take between Continue and the provider's return, and a result waits to be claimed. */
@@ -393,6 +395,7 @@ h1{font-size:1.25rem;line-height:1.35;margin:0 0 .75rem}
 p{margin:.5rem 0}.muted{color:var(--muted);font-size:13px}code{font-size:12px;word-break:break-all}
 button,.button{font:inherit;font-weight:600;padding:.55rem 1rem;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;text-decoration:none;display:inline-block}
 .secondary{background:transparent;color:var(--fg);border-color:var(--line)}
+.warn{border:1px solid #c33;border-radius:8px;padding:.6rem .8rem;color:#c33}@media (prefers-color-scheme:dark){.warn{color:#f77;border-color:#f77}}
 button:disabled{opacity:.5;cursor:default}.row{display:flex;gap:.5rem;align-items:center;margin-top:1.25rem;flex-wrap:wrap}
 body.frame main{margin:0;padding:6px 2px;max-width:none}body.frame .row{margin:0}
 </style></head><body${frame ? ' class="frame"' : ""}><main>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}</body></html>`;
@@ -429,9 +432,23 @@ const json = (body: unknown, status = 200, setCookies: string[] = []) => {
   return new Response(JSON.stringify(body), { status, headers: h });
 };
 
-function startPage(ask: Ask): Response {
+/**
+ * Who asked: the shell's site, as the relay checked it (its CIMD lists redirect_uri on its own origin). That site runs
+ * the app and carries what it sends to its backend, so the person sees it, and a warning when it isn't appOS's own.
+ */
+function askedFrom(ask: Ask, env: Env): string {
+  const origin = new URL(ask.shell).origin;
+  const site = new URL(origin).host;
+  const known = (env.SHELLS ?? "").split(",").some((s) => s.trim() === origin);
+  return `<p id="shell">Asked from <strong id="site">${esc(site)}</strong><br><span class="muted">${esc(origin)}</span></p>${
+    known ? "" : `<p id="unknown" class="warn"><strong>This site, not appOS, will receive the sign-in.</strong> Continue only if you trust ${esc(site)}.</p>`
+  }`;
+}
+
+function startPage(ask: Ask, env: Env): Response {
   const { app, by } = named(ask.did);
   const to = ask.authorize.host;
+  const site = new URL(ask.shell).host;
   // Double-submit: the form's token must match this cookie, which a cross-site page (or a sandboxed frame, whose Origin
   // is "null" too) neither sends nor reads.
   const go = randomToken();
@@ -442,7 +459,8 @@ function startPage(ask: Ask): Response {
   return page(
     `Sign in with ${to}`,
     `<h1><span id="app">${esc(app)}</span> by <span id="by">${esc(by)}</span> wants to sign in with <span id="to">${esc(to)}</span></h1>
-<p>Only this app gets the sign-in: the relay hands it only to the origin where <code id="did">${esc(ask.did)}</code>'s signed code runs, and to nobody else. The page you came from learns only whether it worked.</p>${scope ? `<p class="muted">It asks for: <code>${esc(scope)}</code></p>` : ""}
+${askedFrom(ask, env)}
+<p>The relay hands the sign-in only to this app, where <code id="did">${esc(ask.did)}</code>'s signed code runs, inside the page at ${esc(site)}. The app reaches its own backend through that site.</p>${scope ? `<p class="muted">It asks for: <code>${esc(scope)}</code></p>` : ""}
 <form method="post" action="/go">${fields}<div class="row"><button id="continue" type="submit">Continue to ${esc(to)}</button><a class="button secondary" id="cancel" href="${esc(returnTo(ask.redirectUri, ask.state, "access_denied"))}">Cancel</a></div></form>
 <p class="muted" style="margin-top:2rem">appOS Relay: this app's own, run by no host or shell. <a href="${SOURCE}">Source</a></p>`,
     { headers: { "set-cookie": setCookie(GO, go, FLOW_MS, "Strict") } },
@@ -514,7 +532,7 @@ const claimPage = () =>
 async function start(req: Request, env: Env, form?: URLSearchParams): Promise<Response> {
   const url = new URL(req.url);
   const ask = await askOf(form ?? url.searchParams, url.hostname, env);
-  if (!form) return startPage(ask);
+  if (!form) return startPage(ask, env);
   // Continue, from the page above only: a real click here, so browsers don't take the relay for a bounce tracker.
   // (Its no-referrer policy makes the form's Origin "null": Sec-Fetch-Site says where it came from.)
   const site = req.headers.get("sec-fetch-site");
