@@ -195,3 +195,35 @@ test("Riff: a recording kept on this device moves into its file", async () => {
     await close();
   }
 });
+
+test("CodeStorage: a repository kept on this device moves into its file, in place", async () => {
+  const { url, close } = await startStub("codestorage");
+  try {
+    await inBrowser(async (page) => {
+      await page.goto(`${url}/?local=c1&signedout`);
+      await page.waitForTimeout(1500);
+      // A v1 repository with one commit, kept the old way in this frame's IndexedDB.
+      const oid = await page.evaluate(async () => {
+        const store = await import("/src/store.ts");
+        const { Repo } = await import("/src/git.ts");
+        const fs = await store.openFs("c1");
+        const repo = await Repo.open(fs);
+        const oid = await repo.commit({ branch: "main", message: "Kept here", author: { name: "A", email: "a@example.com" }, changes: new Map([["README.md", new TextEncoder().encode("# hi\n")]]) });
+        await fs.flush();
+        await store.putMeta({ id: "c1", name: "Kept repo", moveAsked: Date.now() });
+        return oid;
+      });
+      await page.goto(`${url}/?local=c1`);
+      await page.getByText("Moved Kept repo to the server").waitFor({ timeout: 20000 });
+      const refs = await page.evaluate(() => fetch("/__appos/actor/stub/api/refs").then((r) => r.json()));
+      assert.equal(refs.branches?.main, oid, JSON.stringify(refs));
+      assert.equal(await page.evaluate(async () => (await import("/src/store.ts")).hasRepo("c1")), false);
+    });
+    await inBrowser(async (page) => {
+      await page.goto(`${url}/`);
+      await page.getByText("README.md").first().waitFor({ timeout: 20000 });
+    });
+  } finally {
+    await close();
+  }
+});
