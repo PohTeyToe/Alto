@@ -98,6 +98,11 @@ export interface LiveWorkerHost {
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
+  /**
+   * The build the app's own calls to this host name (appos.dbat.fetch(): x-appos-client-hash). `again`: the host said it
+   * lacks it, so it goes up first.
+   */
+  holdBuild?(app: HostedApp, again: boolean): Promise<string>;
   /** Files errors in the app's pages (POST /error-reports, src/lib/error-reports.ts), as a keepalive request within the page's budget. */
   errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
   /** Readies what the next `batches` errorReports need ahead (a signed proof each), so a page that's closing can send them all at once. */
@@ -115,6 +120,9 @@ export function registerLiveWorkerHost(host: LiveWorkerHost): () => void {
     if (hosts.get(host.id) === host) hosts.delete(host.id);
   };
 }
+
+/** The registered host of that name, if any. */
+export const liveWorkerHost = (id: string): LiveWorkerHost | undefined => hosts.get(id);
 
 export function liveWorkerHosts(): LiveWorkerHost[] {
   return [...hosts.values()];

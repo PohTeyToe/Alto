@@ -90,7 +90,8 @@ export function unstable_dbatBroker(options: DbatBrokerOptions): DbatBroker {
   frame.name = name;
   frame.title = "appOS";
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-storage-access-by-user-activation");
-  frame.allow = "storage-access";
+  // The host may be on the person's own network (a home server on a tailnet): its own page may reach it.
+  frame.allow = "storage-access; local-network-access";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = HIDDEN;

@@ -2045,7 +2045,7 @@ export const appos = {
         { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal },
       ).catch((e: unknown) => {
         // Signed out of the host: the same sheet as backend.fetch's, with its Sign in.
-        if (e instanceof CloudError && e.code === "login_required") explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
+        if (e instanceof CloudError && e.code === "login_required" && onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
         throw e;
       });
       // What the person can act on (signed out, a pending or denied upgrade) gets the same sheets as backend.fetch's.

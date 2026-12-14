@@ -12,7 +12,8 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
-import { parseLiveWorkerId, type Role } from "./live-workers/model";
+import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
+import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, newFromDialog, openHomeFile } from "./files";
@@ -42,7 +43,7 @@ import { bootTarget, runsOn } from "./origins";
 import { KEEP_LABEL } from "../../../sandbox/src/config";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart, askToLeave, signInWith } from "./dbcr";
-import { brokerHello } from "./dbat";
+import { brokerHelloFor } from "./dbat";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to appOS, "" on a shell with no one
@@ -190,8 +191,8 @@ async function cloudRequest(
       removed,
       // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
       ...(embed ? { embedded: { app: embed.by }, selection: embed.selection.get() } : {}),
-      // DBAT: where this host's broker is (src/lib/dbat.ts), for the app's own token (appos.dbat.token()).
-      ...(brokerHello() ? { dbat: brokerHello() } : {}),
+      // DBAT: where the broker of the file's host is (src/lib/dbat.ts), for the app's own token (appos.dbat.token()).
+      ...(await brokerHelloFor(liveFile?.actor).then((dbat) => (dbat ? { dbat } : {}))),
     };
   }
   if (msg.type === "appos:removed-done") {
@@ -365,7 +366,13 @@ async function cloudRequest(
     case "appos:dbat-build":
       // appos.dbat.fetch(): the build the app's own calls to the cloud name, held by the cloud first. Only that: the
       // calls themselves go from the app's origin with its own token, never through here.
-      return { hash: await uploadedBuild(backendApp(current), msg.again === true) };
+      {
+        // A file on another host: that host holds the build (host-client.ts), not the cloud.
+        const named = parseLiveWorkerId(liveFile?.actor)?.host;
+        const other = named && named !== CLOUD ? liveWorkerHost(named) : undefined;
+        if (other?.holdBuild) return { hash: await other.holdBuild(backendApp(current), msg.again === true) };
+        return { hash: await uploadedBuild(backendApp(current), msg.again === true) };
+      }
   }
   throw new CloudError("unknown", "Unknown request.");
 }

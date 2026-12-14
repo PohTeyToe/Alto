@@ -113,18 +113,18 @@ export function backendUrlAt(host: string, path: unknown): URL | undefined {
   return url.origin === new URL(host).origin && url.pathname.startsWith(`${BACKEND_BASE}/`) ? url : undefined;
 }
 
-/**
- * The host an app's own calls go to (appos.dbat.fetch()), from the file this frame was opened on, never from the host the
- * page names: a file names its host, as its address does (its id is "<host>-<Class>-<key>"). A file in the appOS cloud
- * ("cloud-…"), one on this device, or none lives on the host that runs the shell: the origin the browser says framed this
- * page (`framedBy`), which the page can't choose. A lying page can only hand the app another file, on its own host.
- */
 /** Whether a file is on the host that runs the shell: an appOS cloud file, one on this device, or none. */
 export const onShellHost = (actor: string | undefined): boolean => {
   const named = parseLiveWorkerId(actor)?.host;
   return !named || named === CLOUD;
 };
 
+/**
+ * The host an app's own calls go to (appos.dbat.fetch()), from the file this frame was opened on, never from the host the
+ * page names: a file names its host, as its address does (its id is "<host>-<Class>-<key>"). A file in the appOS cloud
+ * ("cloud-…"), one on this device, or none lives on the host that runs the shell: the origin the browser says framed this
+ * page (`framedBy`), which the page can't choose. A lying page can only hand the app another file, on its own host.
+ */
 export function fileHost(actor: string | undefined, framedBy: string | undefined): string | undefined {
   const named = parseLiveWorkerId(actor)?.host;
   if (!named || named === CLOUD) return hostOrigin(framedBy);

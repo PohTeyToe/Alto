@@ -628,7 +628,7 @@ export async function appForHostFile(app: InstalledApp, actor: string): Promise<
   clearTimeout(timer);
   const bundle = named?.did === app.bundleId ? named.bundle : undefined;
   // The build it runs already (a host names a bundle by its hash): nothing to read.
-  const have = app.bundleHash ?? (app.bundle?.byteLength ? await bundleHash(app.bundle).catch(() => undefined) : undefined);
+  const have = app.bundleHash || app.bundle?.byteLength ? await appHash(app).catch(() => undefined) : undefined;
   if (!bundle || (have && bundle.endsWith(`/${have}`))) return app;
   // Held for its new hosts: appForOpen asks next, not downloaded again.
   const held = heldFor(app);

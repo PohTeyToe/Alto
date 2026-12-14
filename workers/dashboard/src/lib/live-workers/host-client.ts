@@ -578,6 +578,13 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return res;
   }
 
+  async holdBuild(app: HostedApp, again: boolean): Promise<string> {
+    const hash = app.hosted ? app.hosted.hash : app.bundle ? await bundleHash(app.bundle) : undefined;
+    if (!hash) throw new HostError("bundle-unknown", "This app has no build to send.", 409);
+    if (again) await this.#upload(app, hash);
+    return hash;
+  }
+
   #upload(app: HostedApp, hash: string): Promise<void> {
     const key = `${app.did} ${hash}`;
     let pending = this.#uploading.get(key);
