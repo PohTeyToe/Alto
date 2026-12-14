@@ -40,7 +40,7 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { appForHostFile, appForOpen, checkForUpdate, updateNow } from "../lib/updates";
+import { appForHostFile, appForOpen, checkForUpdate, feedUrl, updateNow } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
@@ -755,7 +755,8 @@ function TooOld({ app, detail, onUpdated }: { app: InstalledApp; detail: string;
 /**
  * Whether `app`'s feed (or host) has a build at or above the floor its DID document sets: "updated" when the check
  * installed it already (an app that updates on its own), true when one is there to install, false only when the check
- * answered and no build reaches the floor, "unknown" when it failed or didn't run (offline, the feed down, no feed).
+ * answered and no build reaches the floor (or the app has no feed to update from), "unknown" when it failed (offline,
+ * the feed down).
  * Unknown floor: any newer build.
  */
 async function updateReaching(app: InstalledApp): Promise<boolean | "updated" | "unknown"> {
@@ -764,6 +765,9 @@ async function updateReaching(app: InstalledApp): Promise<boolean | "updated" | 
     didFloor(app.bundleId),
   ]);
   if (found.status === "updated") return "updated";
+  // No feed to update from: no build will ever reach the floor. Failed (offline, the feed down) or skipped (another
+  // window's check took over) only didn't get an answer this time.
+  if (!feedUrl(app)) return false;
   if (found.status === "failed" || found.status === "skipped") return "unknown";
   if (found.status !== "available" && found.status !== "ready" && found.status !== "held") return false;
   return floor === undefined || (found.build ?? 0) >= floor;
