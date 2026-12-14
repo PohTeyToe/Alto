@@ -18,6 +18,7 @@ import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile } from "./picker";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
+import { movesIn } from "./moves-in";
 // What the shell answers appos.files.all(): the SDK's published types (packages/appos-client).
 import type { FileIndex } from "../../../../packages/appos-client/src/index.ts";
 
@@ -406,21 +407,6 @@ export async function newFile(app: InstalledApp): Promise<string> {
   }
 }
 
-/**
- * The apps whose device files move to a host (moveToHost): the ones whose released build moves in what its frame kept
- * for the file. Any other app with LiveWorkers may keep what a device file is somewhere the move doesn't reach (a home
- * app's home file), so its files stay until it is checked and added here.
- */
-const MOVES_IN: ReadonlySet<string> = new Set([
-  "did:web:appos.assistant-ui.workers.dev:apps:markdown",
-  "did:web:appos.assistant-ui.workers.dev:apps:frame",
-  "did:web:appos.assistant-ui.workers.dev:apps:braindump",
-  "did:key:z6MkphCSiNbuFPvgykkCGAQa2tnw7MqWx3P9y7Y2h7dWER6E", // PR Summaries
-  "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx", // Riff
-  "did:web:appos.assistant-ui.workers.dev:apps:codestorage",
-  "did:web:simonfarshid.com:apps:draw",
-]);
-
 /** A host that can't take a new file now: signed out, no cloud here, or it doesn't answer. */
 const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavailable", "unavailable", "no-host"]);
 
@@ -434,7 +420,7 @@ const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavail
  * a second finds the first's.
  */
 export async function moveToHost(app: InstalledApp, id: string): Promise<string | undefined> {
-  const cls = app.remote || !MOVES_IN.has(app.bundleId) ? undefined : firstClass(app);
+  const cls = app.remote || !movesIn(app) ? undefined : firstClass(app);
   if (!cls || !(await canMakeOnHosts())) return undefined;
   const move = async () => {
     const g = await getLiveFile(id);
