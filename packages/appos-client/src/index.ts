@@ -284,7 +284,7 @@ async function readBootHello(): Promise<Hello | undefined> {
 }
 
 const getHello = () =>
-  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("appos:hello", { acks: true })))().then(
+  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("appos:hello", removedListeners.length ? { acks: true } : {})))().then(
     (h) => {
       if (h.name && !named) appName = h.name;
       if (h.removed?.length) void deliverRemoved(removedListeners, h.removed);
@@ -1738,7 +1738,8 @@ export const appos = {
   /**
    * Local live files the user deleted since the app last ran: delete their data
    * (it shares this origin). Called once per launch with the ids; return a promise that settles once they're deleted.
-   * Until it resolves (a launch closed first, or it rejects), the next launch hands the same ids again.
+   * Until it resolves (a launch closed first, or it rejects), the next launch hands the same ids again. That holds
+   * for a callback set before the app's first appOS call (at its module's top, say); the ids go to a later one once.
    */
   onLiveFileRemoved(fn: (ids: string[]) => void | Promise<void>) {
     removedListeners.push(fn);
