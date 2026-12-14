@@ -22,6 +22,8 @@ minimumReleaseAgeExclude:
   - "@assistant-ui/appos-host@0.0.9"
   # Released Dec 12 (each page's own copy of an app, AUI-856). Can go after Dec 15.
   - "@assistant-ui/appos-host@0.0.14"
+  # Released Dec 14 (whole 52-character labels; the sandbox takes no others). Can go after Dec 17.
+  - "@assistant-ui/appos-host@0.0.49"
 permissions:
   ai:
     skills: false
