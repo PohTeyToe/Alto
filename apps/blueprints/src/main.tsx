@@ -20,6 +20,7 @@ import { cloudTransport } from "appos-statewire/client";
 import { Button, Textarea } from "appos-ui";
 import { History } from "lucide-react";
 import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "appos-ui/diff";
+import { keep, kept } from "appos-ui/kept";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -37,7 +38,23 @@ let setShown: (s: Shown) => void = () => {};
 let reread: () => void = () => {};
 /** The blueprint on screen, changed by `patch` (the review bar's field, a constraint, an action, its failure). */
 function patch(p: Partial<BlueprintShown>) {
-  if (shown?.name === "blueprint") setShown({ ...shown, ...p });
+  if (shown?.name !== "blueprint") return;
+  // What's typed to send back or reject with is kept until it's sent or cancelled: appOS may put the tab to sleep.
+  if ("asking" in p && shown.front) keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
+  setShown({ ...shown, ...p });
+}
+
+/** The file open here, for what's kept of a reply (appos-ui/kept), by proposal. */
+let fileId = "";
+const askKey = (proposal: number) => `blueprints:ask:${fileId}:${proposal}`;
+
+/** `s` with the reply kept for its change in front, when it still takes one: what was typed before the tab slept. */
+function withKept(s: Shown): Shown {
+  if (s.name !== "blueprint" || !s.front || s.asking) return s;
+  const p = s.front.proposal;
+  const asking = kept<Asking>(askKey(p.id));
+  const open = p.status === "pending" || (p.edit && p.status === "applied" && asking?.kind === "comment");
+  return asking && open ? { ...s, asking } : s;
 }
 function patchHistory(p: Partial<HistoryShown>) {
   if (shown?.name === "history") setShown({ ...shown, ...p });
@@ -210,6 +227,7 @@ async function act(p: Proposal, path: string, body: unknown) {
   patch({ busy: true, failed: undefined });
   try {
     await post(`/proposals/${p.id}/${path}`, body);
+    keep(askKey(p.id), undefined);
     // Decided: it moves on even when reading what waits now fails (then, by what waited before), so it's never sent twice.
     const waiting = await call<{ waiting: Summary[] }>("/blueprints").then(
       (r) => r.waiting,
@@ -721,7 +739,7 @@ function App() {
       const route = routeOf(location);
       let next: Shown;
       try {
-        next = await load(route);
+        next = withKept(await load(route));
       } catch (e) {
         next = { name: "problem", text: errorText(e), ...(route.name !== "list" && { back: "/" }) };
       }
@@ -793,6 +811,7 @@ async function start() {
     return root.render(<Problem text={`Open Blueprints from appOS. (${errorText(e)})`} />);
   }
   if (!id) return root.render(<Problem text="Open a Blueprints file from appOS's Home." />);
+  fileId = id;
   try {
     setWorker(await appos.liveWorkers.open(id));
   } catch (e) {
