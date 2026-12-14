@@ -1,4 +1,4 @@
-// Calendar's page: today's events and the next two weeks', from this app's LiveWorker (backend/src/index.ts), which
+// Calendar's page: today's events and the next two weeks', from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which
 // reads your Google Calendar through its publisher's Google OAuth client or your own; this page never sees a token.
 // Sign in with Google goes through appOS Relay (apps/shared/google/SignIn.tsx), as Mail's does. Read-only. Drawn with appos-ui:
 // quiet, nothing moves.
@@ -6,6 +6,7 @@ import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button } from "appos-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { callDirect } from "../../shared/direct";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { CalendarEvent, GoogleStatus } from "../backend/src/index";
@@ -92,7 +93,7 @@ function EventRow({ worker, event, onRead }: { worker: LiveWorker; event: Calend
     const mine = ++reading.current;
     const put = onRead(event.id);
     try {
-      const r = await worker.call<{ event: CalendarEvent | null }>("event", event.id);
+      const r = await callDirect<{ event: CalendarEvent | null }>(worker, "event", event.id);
       if (mine !== reading.current) return;
       if (r.event) setFetched(true);
       put(r.event);
@@ -148,7 +149,7 @@ function Events({ worker }: { worker: LiveWorker }) {
     loadedFor.current = daysKey();
     const mine = ++reads.current;
     try {
-      const body = await worker.call<{ events: CalendarEvent[]; more: boolean }>("events", from.toISOString(), to.toISOString());
+      const body = await callDirect<{ events: CalendarEvent[]; more: boolean }>(worker, "events", from.toISOString(), to.toISOString());
       if (mine !== reads.current) return;
       shown.current = mine;
       range.current = rangeOf(from, to);
@@ -265,7 +266,7 @@ function App({ worker }: { worker: LiveWorker }) {
   const [problem, setProblem] = useState<string>();
   const [settings, setSettings] = useState(false);
   const refresh = useCallback(() => {
-    worker.call<{ google: GoogleStatus }>("status").then(
+    callDirect<{ google: GoogleStatus }>(worker, "status").then(
       (s) => {
         setGoogle(s.google);
         setProblem(undefined);

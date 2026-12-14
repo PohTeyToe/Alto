@@ -1,11 +1,12 @@
 // Signing in to Google from an app's page, the one way for every app that reads Google (Mail, Calendar): through the
 // app's own appOS Relay (appos.relay), with the publisher's Google client or the person's own, as its LiveWorker's
 // shared Google account (account.ts: googleStatus, googleClient, googleStart, googleFinish, googleDisconnect) makes it.
-// The page never sees a token.
+// The page never sees a token, and the shell never sees the calls (../direct.ts): not the code, not the client secret.
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, Input } from "appos-ui";
 import { useEffect, useRef, useState } from "react";
 import type { GoogleStatus } from "./account";
+import { callDirect } from "../direct";
 
 /** How the app says what it reads. */
 export interface GoogleWords {
@@ -94,7 +95,7 @@ function RelayStart({ worker, relay, note: initial }: { worker: LiveWorker; rela
   const [note, setNote] = useState(initial);
   useEffect(() => {
     let live = true;
-    worker.call<Start>("googleStart", relay).then(
+    callDirect<Start>(worker, "googleStart", relay).then(
       (s) => live && setStart(s),
       (e) => live && setNote(errorText(e)),
     );
@@ -140,7 +141,7 @@ function ClaimFrame({ worker, relay, onChange, onAgain }: { worker: LiveWorker; 
       async ({ claim_state, authorize_hash, result }) => {
         if (live) setNote("Signing in…");
         try {
-          await worker.call("googleFinish", { code: result.code, state: claim_state, authorize_hash });
+          await callDirect(worker, "googleFinish", { code: result.code, state: claim_state, authorize_hash });
           stored.set(null);
           onChange();
         } catch (e) {
@@ -201,7 +202,7 @@ export function GoogleSetup({ worker, google, words, onChange, onDisconnected }:
         <p className="flex-1">
           Reading {google.account} ({service}, read-only){publisher ? "" : ", with your own OAuth client"}.
         </p>
-        <Button variant="ghost" size="sm" onClick={() => run(() => worker.call("googleDisconnect").then(() => onDisconnected?.()).then(onChange))}>
+        <Button variant="ghost" size="sm" onClick={() => run(() => callDirect(worker, "googleDisconnect").then(() => onDisconnected?.()).then(onChange))}>
           Disconnect
         </Button>
       </div>
@@ -218,7 +219,7 @@ export function GoogleSetup({ worker, google, words, onChange, onDisconnected }:
           {google?.client ? (
             <p className="pt-2 text-meta">
               Client {google.client.id.slice(0, 18)}… is set.{" "}
-              <button type="button" className="underline underline-offset-2" onClick={() => run(() => worker.call("googleDisconnect").then(onChange))}>
+              <button type="button" className="underline underline-offset-2" onClick={() => run(() => callDirect(worker, "googleDisconnect").then(onChange))}>
                 Use another
               </button>
             </p>
@@ -227,7 +228,7 @@ export function GoogleSetup({ worker, google, words, onChange, onDisconnected }:
               className="flex flex-col gap-2 pt-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                run(() => worker.call("googleClient", id, secret).then(onChange));
+                run(() => callDirect(worker, "googleClient", id, secret).then(onChange));
               }}
             >
               <Input aria-label="Client ID" placeholder="Client ID (…apps.googleusercontent.com)" value={id} onChange={(e) => setId(e.target.value)} />

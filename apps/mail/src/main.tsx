@@ -1,5 +1,5 @@
 // Mail's page: your mail, read-only. Folders and labels, a list, a search, and the message you open with its thread.
-// Everything comes through this app's LiveWorker (backend/src/index.ts), which reads your Gmail through its publisher's
+// Everything comes from this app's LiveWorker (backend/src/index.ts), called straight from this page (../../shared/direct.ts), which reads your Gmail through its publisher's
 // Google OAuth client or your own; this page never sees a token. Sign in with Google goes through appOS Relay
 // (apps/shared/google/SignIn.tsx): no address to copy. Nothing here sends, archives, labels
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
@@ -8,6 +8,7 @@ import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, Input } from "appos-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
+import { callDirect } from "../../shared/direct";
 import { ago } from "appos-ui/ago";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -92,8 +93,7 @@ function useMessage(worker: LiveWorker, id: string | undefined) {
     let live = true;
     setProblem(undefined);
     void keptGet<{ message: MailMessage; at: number }>(`message:${id}`).then((k) => live && k && setShown((s) => (s?.id === id ? s : { id, ...k })));
-    worker
-      .call<Kept<{ message: MailMessage }>>("message", id)
+    callDirect<Kept<{ message: MailMessage }>>(worker, "message", id)
       .then((r) => {
         if (!live) return;
         setShown({ id, message: r.message, at: r.at, ...(r.stale && { stale: r.stale }) });
@@ -197,7 +197,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
 
   useEffect(() => {
     void keptGet<MailFolder[]>("folders").then((f) => f && setFolders((now) => (now.length ? now : f)));
-    worker.call<MailFolder[]>("folders").then(
+    callDirect<MailFolder[]>(worker, "folders").then(
       (f) => {
         setFolders(f);
         void keptPut("folders", f);
@@ -212,8 +212,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
       setLoading(true);
       setProblem(undefined);
       void keptGet<Kept<MailList>>(`list:${q}`).then((k) => live && k && setList((now) => (now?.query === q ? now : { ...k, query: q })));
-      worker
-        .call<Kept<MailList>>("list", q, { limit: n })
+      callDirect<Kept<MailList>>(worker, "list", q, { limit: n })
         .then((r) => {
           if (!live) return;
           setList({ ...r, query: q });
@@ -331,7 +330,7 @@ function App({ worker }: { worker: LiveWorker }) {
   const [problem, setProblem] = useState<string>();
   const [settings, setSettings] = useState(false);
   const refresh = useCallback(() => {
-    worker.call<Status>("status").then(
+    callDirect<Status>(worker, "status").then(
       (s) => {
         setStatus(s);
         setProblem(undefined);
