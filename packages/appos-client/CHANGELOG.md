@@ -1,6 +1,6 @@
 # @assistant-ui/appos
 
-## Unreleased
+## 0.0.34
 
 - `LanguageModelCallUsage.finishReason`: why each model call ended, as the AI SDK's `FinishReason` (`"stop"`,
   `"length"`, `"content-filter"`, `"tool-calls"`, `"error"`, `"interrupted"` or `"other"`), on the session's `"usage"`
