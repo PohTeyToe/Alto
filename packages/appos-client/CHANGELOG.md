@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `appos.dbat.fetch()` shows the same sheets as `backend.fetch` for what the person can act on: Sign in when they're
+  signed out of the host, and a file's pending or denied upgrade.
 - `appos.relay.start()`: the app's DID document must list the provider in a service entry `{ "type": "AppOSSignIn",
   "serviceEndpoint": ["https://accounts.google.com"] }`. The relay refuses any provider it doesn't list, and every one
   when the entry is missing.

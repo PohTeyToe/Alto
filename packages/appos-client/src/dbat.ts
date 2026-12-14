@@ -119,6 +119,12 @@ export function backendUrlAt(host: string, path: unknown): URL | undefined {
  * ("cloud-…"), one on this device, or none lives on the host that runs the shell: the origin the browser says framed this
  * page (`framedBy`), which the page can't choose. A lying page can only hand the app another file, on its own host.
  */
+/** Whether a file is on the host that runs the shell: an appOS cloud file, one on this device, or none. */
+export const onShellHost = (actor: string | undefined): boolean => {
+  const named = parseLiveWorkerId(actor)?.host;
+  return !named || named === CLOUD;
+};
+
 export function fileHost(actor: string | undefined, framedBy: string | undefined): string | undefined {
   const named = parseLiveWorkerId(actor)?.host;
   if (!named || named === CLOUD) return hostOrigin(framedBy);

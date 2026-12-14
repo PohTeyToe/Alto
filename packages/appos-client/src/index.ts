@@ -27,7 +27,7 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { parentOrigin } from "./parent-origin.ts";
-import { askBroker, DbatError, directFetch, directHost, type BrokerInfo } from "./dbat.ts";
+import { askBroker, DbatError, directFetch, directHost, onShellHost, type BrokerInfo } from "./dbat.ts";
 
 export { LanguageModel } from "./language-model.ts";
 export type {
@@ -2016,13 +2016,17 @@ export const appos = {
       const h = await getHello();
       // The host the file names, never the page's word for it.
       const to = directHost(h, parentOrigin());
-      if (!to) throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
+      if (!to) {
+        // The shell's own host names no broker while nobody is signed in: the same sheet as backend.fetch's.
+        if (onShellHost(h.grain?.actor) && !h.site) explain(new CloudError("signed-out", "Sign in to appOS Cloud first.", 401), liveWorkerPathOf(path));
+        throw new CloudError("no-broker", "This appOS has no host to ask for a token, or nobody is signed in.");
+      }
       if ("refused" in to) {
         appos.reportError("dbat-wrong-host");
         throw new CloudError("wrong-host", "This page's host isn't the one this file is on, so the app's calls don't go to it.");
       }
       const { host } = to;
-      return directFetch(
+      const res = await directFetch(
         {
           host,
           token: async (fresh) => (await dbatToken(fresh)).token,
@@ -2039,7 +2043,17 @@ export const appos = {
         },
         path,
         { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal },
-      );
+      ).catch((e: unknown) => {
+        // Signed out of the host: the same sheet as backend.fetch's, with its Sign in.
+        if (e instanceof CloudError && e.code === "login_required") explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
+        throw e;
+      });
+      // What the person can act on (signed out, a pending or denied upgrade) gets the same sheets as backend.fetch's.
+      if (!res.ok) {
+        const err = await errorOf(res.clone());
+        if (err) explain(err, liveWorkerPathOf(path));
+      }
+      return res;
     },
   },
   /**
