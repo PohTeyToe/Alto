@@ -396,19 +396,20 @@ export async function readMoved(db: IDBDatabase): Promise<boolean> {
   return (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) === true;
 }
 
-/** How many failed moves a copy tries before it stays as it is, and the wait after the first (x4 after each). */
-const MOVE_TRIES = 6;
+/** The wait after a copy's first failed move (x4 after each), and the longest: it keeps trying daily. */
 const MOVE_WAIT_MS = 60_000;
+const MOVE_WAIT_MAX_MS = 24 * 60 * 60_000;
 
 /**
  * Whether a boot should try this origin's move (again): not settled, and its last failure long enough ago (1 minute,
- * then 4, 16… for MOVE_TRIES tries). Until then the app opens as it is, and the service worker takes quick opens.
+ * then 4, 16… up to a day, for as long as it fails: the old origin keeps the data until a move settles). Until then the
+ * app opens as it is, and the service worker takes quick opens.
  */
 export async function moveDue(db: IDBDatabase, now = Date.now()): Promise<boolean> {
   const v = (await req(db.transaction(META).objectStore(META).get(MOVED_KEY))) as true | Partial<MoveTries> | undefined;
   if (v === true) return false;
   if (!v || typeof v !== "object" || typeof v.tries !== "number" || typeof v.at !== "number") return true;
-  return v.tries < MOVE_TRIES && (now - v.at >= MOVE_WAIT_MS * 4 ** (v.tries - 1) || now < v.at);
+  return now - v.at >= Math.min(MOVE_WAIT_MS * 4 ** Math.min(v.tries - 1, 10), MOVE_WAIT_MAX_MS) || now < v.at;
 }
 
 /** Records a boot's failed move (moveDue). */

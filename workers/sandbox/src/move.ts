@@ -21,7 +21,7 @@
 // app's files, and caches), cookies, sessionStorage, the service worker or the companion origin's storage (the
 // extension host's, which it rebuilds). The old origin keeps its data, marked moved, so it is handed over once; erasing
 // the new copy (appos:erase, a takeover) erases the old one too. While a move is due (store.ts moveDue: never tried,
-// or failed long enough ago, a few times at most), the service worker turns down the parent's quick opens (sw.ts
+// or failed long enough ago: 1 minute, x4 each time, then daily), the service worker turns down the parent's quick opens (sw.ts
 // quickOpen), so the open goes through the boot page, which tries it. A boot that fails records it, so the app it then
 // opens (by that same quick open) and the next opens run as they are until the next try is due.
 //
@@ -336,10 +336,13 @@ export function fromOldOrigin(drop: boolean, onData?: () => void): Promise<boole
   });
 }
 
+/** How long a boot shows that the move failed before the app opens. */
+const MOVE_NOTICE_MS = 3_000;
+
 /**
  * Moves the old origin's data here, once: on the first boot that settles it (fromOldOrigin). A failure is recorded, and
- * a later boot tries again once it is due (store.ts moveDue: a few times, further apart each time); the app opens
- * either way. Offline it doesn't try, and nothing is counted.
+ * a later boot tries again once it is due (store.ts moveDue: further apart each time, then daily); the app opens
+ * either way, after a few seconds' notice that its data is still waiting. Offline it doesn't try, and nothing is counted.
  */
 export async function moveIn(say: (text: string) => void): Promise<void> {
   if (!movedFrom(location.origin)) return;
@@ -347,7 +350,12 @@ export async function moveIn(say: (text: string) => void): Promise<void> {
   try {
     if (!navigator.onLine || !(await moveDue(db))) return;
     if (await fromOldOrigin(false, () => say("Bringing over this app's data…"))) await writeMoved(db);
-    else if (navigator.onLine) await writeMoveFailed(db);
+    else if (navigator.onLine) {
+      await writeMoveFailed(db);
+      // The person's data is still on the old origin: say so, long enough to read, then the app opens as it is.
+      say("This app's earlier data hasn't come over yet. It will try again the next time you open the app.");
+      await new Promise((r) => setTimeout(r, MOVE_NOTICE_MS));
+    }
   } finally {
     db.close();
   }
