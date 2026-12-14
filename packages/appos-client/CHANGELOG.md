@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `appos.onLiveFileRemoved`: the shell keeps the removed files' ids until the callback's promise resolves, so a launch
+  closed before its deletes ran (or a callback that rejects) gets the same ids again next launch. Up to 5000 wait, not 200.
 - `appos.files.delete(key, { expect })` (the Files app only): `expect` is what the caller showed the person, `"trash"`,
   `"delete"` or `"remove"`. When the shell would now do something else (the file's app was installed in another tab
   while the menu was open, say), it does nothing and rejects with CloudError `"changed"`, whose `details.kind` is what

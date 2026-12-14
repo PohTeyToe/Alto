@@ -14,7 +14,7 @@ import {
 } from "./cloud";
 import { parseLiveWorkerId, type Role } from "./live-workers/model";
 import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
-import { getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
+import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
@@ -146,7 +146,10 @@ async function cloudRequest(
   const readCurrent = () => (loadCurrent ? loadCurrent() : getApp(app.id).then((a) => a ?? app));
   if (msg.type === "appos:hello") {
     const preflight = msg.preflight === true;
-    const [current, removed] = await Promise.all([readCurrent(), preflight ? peekRemoved(app.id) : takeRemoved(app.id)]);
+    // An SDK that says when its app deleted their data (`acks`, then appos:removed-done) keeps them here until it does,
+    // so a launch closed before the deletes ran hands them over again. An older SDK's hello takes them.
+    const keep = preflight || msg.acks === true;
+    const [current, removed] = await Promise.all([readCurrent(), keep ? peekRemoved(app.id) : takeRemoved(app.id)]);
     // Never drain removed files on `<head>` preflight: an app on an older SDK sends its own appos:hello after startup.
     if (preflight && removed.length) return { preflightSkipped: true };
     return {
@@ -171,6 +174,10 @@ async function cloudRequest(
       // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
       ...(embed ? { embedded: { app: embed.by }, selection: embed.selection.get() } : {}),
     };
+  }
+  if (msg.type === "appos:removed-done") {
+    if (Array.isArray(msg.ids)) await ackRemoved(app.id, msg.ids.filter((id): id is string => typeof id === "string"));
+    return {};
   }
   // The newest copy: an update may have replaced the bundle since launch.
   const current = await readCurrent();
@@ -1236,6 +1243,7 @@ export function launch(
         break;
       }
       case "appos:hello":
+      case "appos:removed-done":
       case "appos:new-grain":
       case "appos:open-grain":
       case "appos:files-open":

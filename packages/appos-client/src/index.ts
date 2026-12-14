@@ -284,10 +284,10 @@ async function readBootHello(): Promise<Hello | undefined> {
 }
 
 const getHello = () =>
-  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("appos:hello")))().then(
+  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("appos:hello", { acks: true })))().then(
     (h) => {
       if (h.name && !named) appName = h.name;
-      if (h.removed?.length) for (const fn of removedListeners) void fn(h.removed);
+      if (h.removed?.length) void deliverRemoved(removedListeners, h.removed);
       removedSeen = h.removed ?? [];
       if (h.embedded) shownBy(h.selection ?? null);
       return h;
@@ -297,6 +297,15 @@ const getHello = () =>
 
 const removedListeners: ((ids: string[]) => void | Promise<void>)[] = [];
 let removedSeen: string[] | undefined;
+
+/**
+ * Hands removed files to the app's listeners, and once each has finished (its deletes done), tells the shell to forget
+ * them (appos:removed-done). Until then the shell keeps them, and hands them over again at the next launch.
+ */
+async function deliverRemoved(fns: readonly ((ids: string[]) => void | Promise<void>)[], ids: string[]) {
+  const done = await Promise.allSettled(fns.map(async (fn) => fn(ids)));
+  if (fns.length && done.every((r) => r.status === "fulfilled")) tell("appos:removed-done", { ids });
+}
 
 /** "0.0.1 (12)" for apps with builds, else the version. */
 const labelOf = (h: Pick<Hello, "version" | "build">) => (h.build === undefined ? h.version : `${h.version} (${h.build})`);
@@ -1728,11 +1737,12 @@ export const appos = {
   },
   /**
    * Local live files the user deleted since the app last ran: delete their data
-   * (it shares this origin). Called once per launch with the ids.
+   * (it shares this origin). Called once per launch with the ids; return a promise that settles once they're deleted.
+   * Until it resolves (a launch closed first, or it rejects), the next launch hands the same ids again.
    */
   onLiveFileRemoved(fn: (ids: string[]) => void | Promise<void>) {
     removedListeners.push(fn);
-    if (removedSeen?.length) void fn(removedSeen);
+    if (removedSeen?.length) void deliverRemoved([fn], removedSeen);
     else void getHello().catch(() => {});
   },
   /**

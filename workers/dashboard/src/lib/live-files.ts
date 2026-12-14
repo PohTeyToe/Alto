@@ -271,10 +271,13 @@ export async function deleteLiveWorkerLiveFiles(liveWorker: string, erase: Erase
   notifyLiveFilesChanged();
 }
 
+/** At most this many removed files wait for an app (the oldest go first): a launch hands them all over. */
+const REMOVED_MAX = 5000;
+
 async function noteRemoved(appId: string, liveFileId: string) {
   const s = await store("readwrite", META);
   const list = ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
-  await req(s.put([...new Set([...list, liveFileId])].slice(-200), REMOVED_PREFIX + appId));
+  await req(s.put([...new Set([...list, liveFileId])].slice(-REMOVED_MAX), REMOVED_PREFIX + appId));
 }
 
 /** Live files of this app deleted since it last ran, without clearing them (used by `<head>` `appos:hello` preflight). */
@@ -283,7 +286,17 @@ export async function peekRemoved(appId: string): Promise<string[]> {
   return ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
 }
 
-/** Live files of this app deleted since it last ran; cleared once the app has them. */
+/** Forgets removed files the app says it deleted the data of (appos:removed-done, from an SDK that says so). */
+export async function ackRemoved(appId: string, ids: readonly string[]): Promise<void> {
+  const done = new Set(ids);
+  const s = await store("readwrite", META);
+  const list = ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
+  const left = list.filter((id) => !done.has(id));
+  if (left.length === list.length) return;
+  await req(left.length ? s.put(left, REMOVED_PREFIX + appId) : s.delete(REMOVED_PREFIX + appId));
+}
+
+/** Live files of this app deleted since it last ran; cleared once the app has them (an older SDK, which says nothing back). */
 export async function takeRemoved(appId: string): Promise<string[]> {
   if (!(await peekRemoved(appId)).length) return [];
   const s = await store("readwrite", META);
