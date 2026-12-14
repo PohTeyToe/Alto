@@ -17,7 +17,7 @@ import { OPEN_SETTINGS } from "../lib/sandbox";
 import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerInstallPrompt, currentInstallPrompt, onInstallPrompts, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts, type UrlInstallPrompt } from "../lib/install-question";
-import { answerNetworkPrompt, currentNetworkPrompt, onNetworkPrompts, type NetworkUpdatePrompt } from "../lib/network-question";
+import { answerNetworkPrompt, currentNetworkPrompt, networkPromptShown, onNetworkPrompts, type NetworkUpdatePrompt } from "../lib/network-question";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts, type ConnectionPrompt } from "../lib/connections-account";
 import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
@@ -485,6 +485,7 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
   const answered = useRef(false);
   useEffect(() => {
     ref.current?.showModal();
+    networkPromptShown(prompt.id);
   }, []);
   const armed = useArmed();
   const answer = (allow: boolean) => {
