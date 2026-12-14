@@ -48,7 +48,7 @@ export interface DbatBroker {
 const hellos = new WeakMap<DbatBroker, () => Promise<{ frame: string; host: string } | undefined>>();
 export const brokerHello = (broker: DbatBroker) => hellos.get(broker)?.() ?? Promise.resolve(undefined);
 
-/** Whether the host's metadata names a broker: false when the host answered without one, undefined when it didn't answer. */
+/** Whether the host's metadata names a broker: false when the host said it has none (404, or metadata without one), undefined when it gave no answer to go by. */
 const named = new WeakMap<DbatBroker, Promise<boolean | undefined>>();
 export const brokerNamed = (broker: DbatBroker) => named.get(broker) ?? Promise.resolve(undefined);
 
@@ -128,9 +128,9 @@ export function unstable_dbatBroker(options: DbatBrokerOptions): DbatBroker {
   window.addEventListener("message", onMessage);
 
   const found = (async () => {
-    // null: the host answered, without metadata; undefined: it didn't answer.
+    // null: the host said it has no metadata (404); undefined: no answer to go by (offline, an error, a bad body).
     const meta = (await fetch(`${host}/.well-known/openid-configuration`, { credentials: "omit" })
-      .then((r) => (r.ok ? r.json().catch(() => null) : null))
+      .then((r) => (r.ok ? r.json().catch(() => undefined) : r.status === 404 ? null : undefined))
       .catch(() => undefined)) as { issuer?: unknown; dbat_frame_endpoint?: unknown; dbat_signin_endpoint?: unknown } | null | undefined;
     const src = endpoint(meta?.dbat_frame_endpoint, host);
     signinUrl = endpoint(meta?.dbat_signin_endpoint, host);

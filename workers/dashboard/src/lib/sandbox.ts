@@ -41,6 +41,7 @@ import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
+import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor } from "./dbat";
@@ -940,6 +941,30 @@ export function launch(
   };
 
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
+    if (SDK_REQUESTS.has(type)) {
+      // The appos-client SDK in the frame (packages/appos-client). Answers go
+      // to this app's own origin only.
+      const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
+      const reply = (body: Record<string, unknown>) =>
+        post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
+      // The Share sheet, like Settings, opens only from the person's click or key press in the app.
+      if (msg.type === "appos:share-sheet" && !clickedIn(iframe)) {
+        pushLog(app.id, { level: "warn", text: `appos.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
+        reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
+        return;
+      }
+      const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
+      void cloudRequest(app, liveFile, msg, embed, currentApp)
+        .then(reply, (e: unknown) =>
+          reply({
+            ...(e instanceof CloudError ? e.details : {}),
+            error: (e as { code?: string })?.code ?? "error",
+            message: e instanceof Error ? e.message : String(e),
+          }),
+        )
+        .finally(() => releaseHold?.());
+      return;
+    }
     switch (type) {
       case "appos:painted":
         painted = true;
@@ -1324,53 +1349,6 @@ export function launch(
         }
         window.dispatchEvent(new CustomEvent(OPEN_SETTINGS));
         post({ type: "appos:open-settings:reply", id });
-        break;
-      }
-      case "appos:hello":
-      case "appos:removed-done":
-      case "appos:new-grain":
-      case "appos:open-grain":
-      case "appos:files-open":
-      case "appos:files-new":
-      case "appos:files-list":
-      case "appos:files-recent":
-      case "appos:files-open-address":
-      case "appos:files-all":
-      case "appos:files-open-in":
-      case "appos:open-web":
-      case "appos:install":
-      case "appos:storage":
-      case "appos:files-close-open-web":
-      case "appos:files-do":
-      case "appos:set-title":
-      case "appos:share-link":
-      case "appos:share-sheet":
-      case "appos:share-file":
-      case "appos:sign-in":
-      case "appos:check-update":
-      case "appos:dbat-broker":
-      case "appos:dbat-build": {
-        // The appos-client SDK in the frame (packages/appos-client). Answers go
-        // to this app's own origin only.
-        const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
-        const reply = (body: Record<string, unknown>) =>
-          post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-        // The Share sheet, like Settings, opens only from the person's click or key press in the app.
-        if (msg.type === "appos:share-sheet" && !clickedIn(iframe)) {
-          pushLog(app.id, { level: "warn", text: `appos.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
-          reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
-          break;
-        }
-        const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
-        void cloudRequest(app, liveFile, msg, embed, currentApp)
-          .then(reply, (e: unknown) =>
-            reply({
-              ...(e instanceof CloudError ? e.details : {}),
-              error: (e as { code?: string })?.code ?? "error",
-              message: e instanceof Error ? e.message : String(e),
-            }),
-          )
-          .finally(() => releaseHold?.());
         break;
       }
     }
