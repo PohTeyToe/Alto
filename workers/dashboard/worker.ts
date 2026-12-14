@@ -837,7 +837,7 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
 }
 
 /** A sign-in as DBAT needs it: its access token and its session id at accounts. */
-const dbatSession = (s: { accessToken: string; principal: { sessionId?: string } } | null) =>
+const dbatSession = (s: { accessToken: string; principal: { sessionId?: string | null } } | null) =>
   s?.principal.sessionId ? { accessToken: s.accessToken, sid: s.principal.sessionId } : null;
 
 /** Members-only's extra members, for the cloud's own check of a sign-in; undefined when anyone may sign in. */

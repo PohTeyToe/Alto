@@ -163,7 +163,9 @@ type Holds<T extends true> = T;
 type Kit = typeof import("./kit");
 type Declared = typeof import("./appos-host-kit");
 // Every declared value: what the kit exports is one (its constants' literal types widen to the declared ones).
-type Satisfies<A, B> = [A] extends [B] ? true : false;
+// A class compares by its public side: a protected member (DbatRecord's sql) makes two declarations of one class never assignable.
+type Public<T> = T extends abstract new (...args: infer P) => infer I ? { [K in Exclude<keyof T, "prototype">]: T[K] } & (new (...args: P) => { [K in keyof I]: I[K] }) : T;
+type Satisfies<A, B> = [Public<A>] extends [Public<B>] ? true : false;
 type ValuesSatisfy = { [K in keyof Kit & keyof Declared]: Satisfies<Kit[K], Declared[K]> }[keyof Kit & keyof Declared];
 export type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,

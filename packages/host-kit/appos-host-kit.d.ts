@@ -42,6 +42,8 @@ export interface Deployed {
   /** appos.server, if the app has one. */
   server?: { main: string; routes: string[]; codeHash: string };
   update?: string;
+  /** appos.heritage: the apps this one says it was forked from. Credit only. */
+  heritage?: { did: string; name?: string; version?: string; build?: number; forked?: string }[];
   /** appos.network: the hosts listed, or "public" (any public host). */
   network: "public" | string[];
   /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
