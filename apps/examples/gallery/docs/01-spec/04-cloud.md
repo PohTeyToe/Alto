@@ -46,6 +46,7 @@ export class Notes extends DurableObject {
 - To make each file an MCP server, declare `"mcp": true` and write `onMcp(request)` ([LiveWorkers](08-live-workers.md#mcp)).
 - A person's workspace, `https://…/<handle>/mcp`, is one MCP server for every file they attach to an agent. Its calls reach each file's `onMcp` as at the file's own address: the same person, the same role ([Your workspace](05-agents.md#your-workspace-over-mcp)).
 - `env.appos.schedule(ms, data)` runs `onSchedule(data)` later. `env.appos.notify({ title })` shows a notification in the account menu.
+- `await env.appos.sealKey()` (experimental) is the app's own sealing key on this host: 32 bytes, base64url, for sealing what the LiveWorker keeps that must not be readable at rest, like a person's own OAuth client secret (bring your own client). Every host gives one, derived from its own master secret and the app's DID (in the cloud, the file's owner too): the same on every start, never another app's, never in the bundle. An app may still use a key of its publisher's from its server secrets (`appos secrets`) instead; a value opens only with the key that sealed it, so an app that has both tries each. `undefined` on a host that gives none.
 - Methods are callable from the app. Names starting with `_`, and `fetch`, `alarm`, the `webSocket*` handlers, `onSchedule`, `onUpgrade`, `onWebhook`, `onAccess` and `onMcp`, are not.
 
 ## Use it from the app
