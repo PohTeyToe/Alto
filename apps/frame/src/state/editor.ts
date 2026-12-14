@@ -11,6 +11,7 @@ import {
   type Doc,
   type Guide,
   type History,
+  type Matrix,
   type Op,
   type PathPoint,
   type Rect,
@@ -28,6 +29,11 @@ interface TextEdit {
   node: TextNode;
   /** Not in the document yet: committing creates it, an empty commit drops it. */
   isNew: boolean;
+  /**
+   * Where the layer was on screen when the edit began, and its frames from the nearest out: a layer someone deletes
+   * meanwhile comes back there, in the nearest of them still there (commitTextEdit).
+   */
+  place?: { world: Matrix; ancestors: string[] };
 }
 
 /** A path being drawn with the pen, in world coordinates. */
