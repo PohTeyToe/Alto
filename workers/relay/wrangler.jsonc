@@ -11,18 +11,12 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
-    { "pattern": "*.relay.auiusercontent.com/*", "zone_name": "auiusercontent.com" },
-    // The shared name from before per-app names, pinned to the one app still signing in through it (PINNED). More
-    // specific than the sandbox's *.apps.auiusercontent.com/*, so it wins for this one name. Goes once nomOS's Mail
-    // uses its own name.
-    { "pattern": "appos-relay.apps.auiusercontent.com/*", "zone_name": "auiusercontent.com" }
+    { "pattern": "*.relay.auiusercontent.com/*", "zone_name": "auiusercontent.com" }
   ],
   "vars": {
     // The web shims apps run on: a result goes only to an origin here whose label is the bound DID's on the claim's chain.
     "SANDBOXES": "https://{key}.apps.auiusercontent.com",
-    "RELAY_SUFFIX": "relay.auiusercontent.com",
-    // `<host> <DID>`, comma-separated: names bound to one app by config.
-    "PINNED": "appos-relay.apps.auiusercontent.com did:web:simonfarshid.com:apps:mail"
+    "RELAY_SUFFIX": "relay.auiusercontent.com"
   },
   // Names' records (a developer's own domain, Google site verification): one object per host name.
   "durable_objects": { "bindings": [{ "name": "NAMES", "class_name": "Names" }] },

@@ -81,13 +81,12 @@ that path) or its meta tag's content (served on `/`). `GET /_relay/name` shows t
 
 ## Deploying
 
-`scripts/deploy.mjs` deploys it with appOS (`wrangler.jsonc`: the routes, `SANDBOXES`, `RELAY_SUFFIX`, `PINNED`, the
+`scripts/deploy.mjs` deploys it with appOS (`wrangler.jsonc`: the routes, `SANDBOXES`, `RELAY_SUFFIX`, the
 `Names` Durable Object). Apps' names need the proxied `*.relay.auiusercontent.com` DNS record and an edge certificate
 for `*.relay.auiusercontent.com`.
 
-`PINNED` binds names to one DID by config: `appos-relay.apps.auiusercontent.com`, the shared name from before per-app
-names, now serves only nomOS's Mail copy (`did:web:simonfarshid.com:apps:mail`) until that copy signs in through its
-own name. Then its route and `PINNED` go.
+`PINNED` (`<host> <DID>`, comma-separated) can bind a name to one DID by config. None is set: the shared
+`appos-relay.apps.auiusercontent.com` is gone, now that nomOS's Mail copy signs in through its own name.
 
 Locally: `wrangler dev` with a config of its own, `--local-protocol https`, `RELAY_SUFFIX=relay.localhost` (an app's
 relay is `https://<label>.relay.localhost:<port>`) and `SANDBOXES=http://{key}.localhost:10032` for the local sandbox.
