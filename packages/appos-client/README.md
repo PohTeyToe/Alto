@@ -17,6 +17,17 @@ appOS shows an app once its page has first painted. An app that paints before
 it looks ready holds it off: `const show = appos.delayShow()` as it starts,
 then `show()` once it's ready (appOS waits a few seconds at most).
 
+## Keeping data
+
+An app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an
+ephemeral cache. Safari and the iPhone app wipe it every time they quit, and
+every browser keeps it apart for each site the app is embedded in. Real data
+goes in files or the app's backend: a LiveWorker (`appos.actors`; open the
+file's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for
+the person. Keep only what can be rebuilt from there (a view setting, a copy
+for speed) in the frame. A secret a person gives the app goes to its backend,
+sealed with `env.appos.sealKey()`.
+
 ## Making the bundle
 
 Pack a built app (an unsigned `.wbn`, which a site embeds from its own URL):
