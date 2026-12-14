@@ -671,8 +671,7 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       if (seconds() >= 5) fileShellError("remove-slow", `Removing an app that can no longer open took ${seconds()} s`);
     } catch (e) {
       setFailed(shownError(e));
-      const code = (e as { code?: unknown } | null)?.code;
-      fileShellError("remove-failed", `Removing an app that can no longer open failed (${typeof code === "string" ? code : "no code"}) after ${seconds()} s`);
+      fileShellError("remove-failed", `Removing an app that can no longer open failed (${removeFailure(e)}) after ${seconds()} s`);
     } finally {
       setRemoving(false);
     }
@@ -689,6 +688,18 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       {asking && <ConfirmDialog title={asking.title} text={asking.text} action={asking.action} onClose={() => setAsking(undefined)} onConfirm={() => void remove()} />}
     </div>
   );
+}
+
+/**
+ * Why a remove failed, in the report's fixed words: "timeout" (the sandbox frame didn't answer in 30 s), "refused/<code>"
+ * (the sandbox answered with an error; codes are its own fixed strings), "files-changed", "erase" (the erase failed
+ * in the shell, before or after the frame), or "other".
+ */
+function removeFailure(e: unknown): string {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (code === "no-sandbox") return "timeout";
+  if (code === "files-changed" || code === "erase") return code;
+  return typeof code === "string" && /^[a-z][a-z-]{0,39}$/.test(code) ? `refused/${code}` : "other";
 }
 
 /** What a failed remove says: its error's words, or a sentence when it threw something else. */
