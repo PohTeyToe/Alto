@@ -22,7 +22,8 @@ import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/p
 import { FILES_ATTRIBUTE, MAX_HEAD, wholeHead } from "../dashboard/src/lib/swbn/range";
 import { parseSignedBundle } from "../dashboard/src/lib/swbn/integrity";
 import { hex } from "../dashboard/src/lib/swbn/digest";
-import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release";
+import { compareReleases, releaseLabel, type Release } from "../dashboard/src/lib/swbn/release";
+import { addedHosts } from "../dashboard/src/lib/swbn/network";
 import { instanceName, type InstanceTarget } from "./routing";
 import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
@@ -447,6 +448,30 @@ export class AppStore extends DurableObject<Env> {
    * The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. They are
    * AES-GCM sealed with APPOS_AI_KEYS_SECRET (ai-keys.ts), bound to this store.
    */
+  /**
+   * appos.network for one person's calls to the app's server Worker (AppEntry #server), which runs the build the call
+   * names. The build their appOS shell names runs and is theirs from then on (`fromShell`): their device installs a
+   * build that adds hosts only once they allow it (dashboard updates.ts). A call from anywhere else (the app's own
+   * DBAT call, a CLI) runs a build whose appos.network adds no host to theirs; a person with none yet keeps the first
+   * build that runs, until their shell names one. Answers the hosts the named build adds: none, it runs.
+   */
+  serverNetwork(user: string, build: Release & { network: "public" | string[] }, fromShell: boolean): string[] {
+    const kv = this.ctx.storage.kv;
+    const key = `server-network:${user}`;
+    const kept = kv.get<Release & { network: "public" | string[]; fromShell: boolean }>(key);
+    const keep = () => kv.put(key, { version: build.version, ...(build.build !== undefined ? { build: build.build } : {}), network: build.network, fromShell });
+    if (fromShell) {
+      // A device that hasn't updated yet never takes back what another of theirs allowed: the highest build stays.
+      if (!kept || !kept.fromShell || compareReleases(build, kept) >= 0) keep();
+      return [];
+    }
+    if (!kept) {
+      keep();
+      return [];
+    }
+    return addedHosts(kept.network, build.network);
+  }
+
   async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
     const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
     if (!s) return { rev: 0, values: {} };
