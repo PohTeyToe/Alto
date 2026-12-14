@@ -1273,13 +1273,14 @@ export function launch(
           post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in page is https, off appOS's own origin." });
           break;
         }
-        // appOS's own question, in the shell's own dialog (PermissionPrompts): who the sign-in is with and the host the tab
-        // goes to, so an app can't send the person to a look-alike page unseen. Continue's own click takes the tab there.
-        void askToLeave({
+        // appOS's own question, in the shell's own dialog (PermissionPrompts): the host the tab goes to, so an app can't
+        // send the person to a look-alike page unseen, and who the sign-in is with only when the shell checked it
+        // (signInWith). Continue's own click takes the tab there.
+        void signInWith(url, app.bundleId).then((provider) => askToLeave({
           appName: app.name,
           icon: app.icon,
           appKey: app.key,
-          provider: signInWith(url),
+          ...(provider ? { provider } : {}),
           host: url.host,
           go: () => {
             // Back to this very address: the app's window on the same file.
@@ -1287,7 +1288,7 @@ export function launch(
             post({ type: "appos:sign-in-redirect:reply", id });
             location.assign(url.href);
           },
-        }).then((went) => {
+        })).then((went) => {
           if (!went) post({ type: "appos:sign-in-redirect:reply", id, error: "declined", message: "The person stayed." });
         });
         break;

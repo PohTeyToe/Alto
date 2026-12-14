@@ -7,6 +7,8 @@
 import { DBCR_CALLBACK } from "../../client-metadata";
 import { promptQueue } from "./prompt-queue";
 import { shownName } from "./shown-name";
+import { browserDidFetch } from "./swbn/did-fetch";
+import { parseDid, RELAY_SUFFIX, relayLabel, relayProviders, relayServiceOf } from "./swbn/identity";
 
 const KEY = "appos:dbcr:";
 /** As long as the relay keeps a sign-in in progress. */
@@ -75,18 +77,23 @@ const PROVIDER_NAMES: Record<string, string> = {
 };
 
 /**
- * Who the sign-in is with, for the shell's question: the provider of the relay /start's `authorize` (the relay takes
- * only one its app's DID document lists), by name when it's a known one, else its host; the relay's own host when the
- * address names none.
+ * Who the sign-in is with, for the shell's question, only when the shell can check it: the tab goes to the app's own
+ * relay (`<relayLabel(did)>.relay.auiusercontent.com`, for this app's DID), and its `authorize` is on a provider the app's
+ * own DID document lists (AppOSRelay), so that relay takes no other. By name when it's a known one, else its host.
+ * Undefined otherwise (another host, a did:key, no document or no list): the question then names only where the tab goes.
  */
-export function signInWith(url: URL): string {
-  let host = url.host;
+export async function signInWith(url: URL, did: string): Promise<string | undefined> {
   try {
-    host = new URL(url.searchParams.get("authorize") ?? "").host || host;
+    if (url.protocol !== "https:" || url.searchParams.get("did") !== did || url.host !== `${await relayLabel(did)}.${RELAY_SUFFIX}`) return undefined;
+    const provider = new URL(url.searchParams.get("authorize") ?? "");
+    if (parseDid(did)?.method === "key") return undefined;
+    const res = await browserDidFetch(`/__appos/did?id=${encodeURIComponent(did)}`);
+    if (!res.ok) return undefined;
+    if (!relayProviders(relayServiceOf(await res.json(), did)?.serviceEndpoint).includes(provider.origin)) return undefined;
+    return PROVIDER_NAMES[provider.host] ?? provider.host;
   } catch {
-    // No provider named: the relay's host.
+    return undefined;
   }
-  return PROVIDER_NAMES[host] ?? host;
 }
 
 export interface LeavePrompt {
@@ -94,8 +101,8 @@ export interface LeavePrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** Who the sign-in is with (signInWith). */
-  provider: string;
+  /** Who the sign-in is with, when the shell checked it (signInWith). */
+  provider?: string;
   /** Where the tab goes. */
   host: string;
   /** Takes the tab there: run from Continue's own click. */
