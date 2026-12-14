@@ -14,7 +14,7 @@ import { OPEN_SETTINGS } from "../lib/sandbox";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerInstallPrompt, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
-import { answerNetworkPrompt, networkPromptShown, type NetworkUpdatePrompt } from "../lib/network-question";
+import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
 import { onAnyPrompt, shownPrompt, shownValue, type PromptKind } from "../lib/prompt-kinds";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, type ConnectionPrompt } from "../lib/connections-account";
 import { gb } from "../../../cloud/blobs";
@@ -31,6 +31,8 @@ import { answerLeavePrompt, type LeavePrompt } from "../lib/dbcr";
 export function PermissionPrompts() {
   // Re-rendered whenever the question on screen changes, of whatever kind (src/lib/prompt-kinds.ts keeps the order).
   useSyncExternalStore(onAnyPrompt, shownValue, shownValue);
+  // The questions that wait for this layer know it is here (network-question.ts).
+  useEffect(() => promptLayerMounted(), []);
   const shown = shownPrompt();
   return (
     <>
@@ -502,7 +504,6 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
   const answered = useRef(false);
   useEffect(() => {
     ref.current?.showModal();
-    networkPromptShown(prompt.id);
   }, []);
   const armed = useArmed();
   const answer = (allow: boolean) => {
