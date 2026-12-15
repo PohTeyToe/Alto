@@ -1,3 +1,5 @@
+import type { PromptQueue, Queued } from "./prompt-queue";
+
 /**
  * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
  * SHELL_ACTIONS_MAX of them in any SHELL_ACTION_WINDOW_MS, across all its frames; more are refused ("rate-limited"),
@@ -54,3 +56,13 @@ export function mayAdd(appId: string, now = Date.now()): boolean {
 }
 
 export const ADD_PAUSED = `You cancelled this app's last Add connection, so appOS won't ask again for ${ADD_PAUSE_MS / 60_000} minutes.`;
+
+/**
+ * The person's answer to an app's Add connection dialog, in its queue. A cancel also refuses the app's dialogs
+ * already waiting behind it, unseen (null: sandbox.ts answers "rate-limited"), as its later asks are refused.
+ */
+export function answerAddPrompt<P extends Queued<[{ id: string } | undefined | null]> & { target: { app: string } }>(queue: PromptQueue<P>, id: number, added: { id: string } | undefined): void {
+  const app = queue.queued().find((q) => q.id === id)?.target.app;
+  queue.answer(id, added);
+  if (!added && app) queue.answerWhere((q) => q.target.app === app, null);
+}

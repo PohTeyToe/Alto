@@ -25,6 +25,7 @@ export type {
 } from "../../../cloud/connections";
 import type { ConnectionPolicy, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../cloud/connections";
 import { promptQueue } from "./prompt-queue";
+import { answerAddPrompt } from "./shell-actions";
 import { standing } from "./ai-account";
 
 export class ConnectionError extends Error {
@@ -160,18 +161,14 @@ export const onConnectionPrompts = prompts.on;
 
 /** The dialog's answer: the connection it added, or undefined (cancelled: nothing was added). */
 export function answerConnectionPrompt(id: number, added: { id: string } | undefined) {
-  const app = prompts.queued().find((q) => q.id === id)?.target.app;
-  prompts.answer(id, added);
+  answerAddPrompt(prompts, id, added);
   if (added) void loadCloudConnections(true);
-  // Cancelled: the app's dialogs already waiting behind it go too, unseen, as its later asks are refused
-  // (shell-actions.ts addCancelled).
-  else if (app) prompts.answerWhere((q) => q.target.app === app, null);
 }
 
 /**
  * appos.connections.add: asks the person, in appOS's own dialog, to connect `app` to the server at `target.url`. The
  * key they type, or the sign-in they make at the server, goes to the cloud from the dialog; the app gets the new
- * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (answerConnectionPrompt).
+ * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (shell-actions.ts answerAddPrompt).
  */
 export async function requestConnection(app: { bundleId: string; name: string; icon?: string; key: string }, target: Omit<AddTarget, "app">, fileName: string | undefined, mayAsk: () => boolean): Promise<{ id: string } | undefined | null> {
   if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to appOS to add connections.");
