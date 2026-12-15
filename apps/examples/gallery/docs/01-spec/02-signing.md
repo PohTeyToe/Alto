@@ -178,7 +178,7 @@ Where a fork came from, in its signed manifest, so it travels with the `.swbn`:
 
 A file belongs to its app, so a fork starts with none. The original's files stay with the original, and open in it as before.
 
-- **Files on a host.** After a fork, appOS offers the files of the original that the person owns: "Also fork your 3 files?". Each one the person agrees to is copied on its host into a new file of the fork ([`_fork`](08-live-workers.md#forking-a-file)). The copy has the file's data: its database and its blobs. It never has the vault (the file's sign-ins, and the key that opens what the app sealed), and it isn't shared with anyone. Later, the Files app has "Fork into Mail…" on each of the original's files you own, and appOS asks before each: "Fork Plan into your fork of Mail? That app will read everything in it."
+- **Files on a host.** After a fork, appOS offers the files of the original that the person owns: "Also fork your 3 files?". Each one the person agrees to is copied on its host into a new file of the fork ([`_fork`](08-live-workers.md#forking-a-file)). The copy has the file's data: its database and its blobs. It never has the vault (the file's sign-ins, and the key that opens what the app sealed), and it isn't shared with anyone. Later, the Files app has "Fork into Mail…" on each of the original's files you own, and appOS asks before each: "Fork Plan into your fork of Mail?" Only a fork you made on this device is offered, by appOS's own record of making it.
 - **Data on the device.** What the original kept in its origin's storage isn't copied.
 
 ## Who an app is by

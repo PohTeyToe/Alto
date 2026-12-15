@@ -188,6 +188,11 @@ interface SandboxState {
 export interface AppSource {
   kind: "file" | "url" | "push" | "dev" | "fork";
   value: string;
+  /**
+   * A fork made here: the DID of the app it was forked from, as the shell wrote it down when it made the fork
+   * (src/lib/fork.ts). This record, never the bundle's own appos.heritage, says whose fork an app is (file-fork.ts).
+   */
+  of?: string;
 }
 
 export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle">;
