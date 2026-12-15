@@ -88,3 +88,60 @@ test("a file imported before importers were kept goes to the next one who import
   assert.deepEqual(await store.append(blobs, at(0), frame(ALICE), alice), { size: ALICE.length });
   await assert.rejects(store.append(blobs, at(0), frame(BOB), bob), notYours);
 });
+
+test("another editor can't add files under someone else's machine, into their session or a new one", async () => {
+  const store = new Store(sqlOver(new DatabaseSync(":memory:")));
+  const blobs = memoryBlobs();
+  const session = PATH.split("/")[1]!.slice(0, -6);
+  const under = (path: string, offset = 0) => ({ machine: MACHINE, agent: AGENT, path, offset });
+  await store.append(blobs, at(0), frame(ALICE), alice);
+
+  // Another project folder, the same session: it would fold into Alice's.
+  await assert.rejects(store.append(blobs, under(`-Users-bob-x/${session}.jsonl`), frame(BOB), bob), notYours);
+  await assert.rejects(store.append(blobs, under(`-Users-bob-x/${session}/subagents/agent-x.jsonl`), frame(BOB), bob), notYours);
+  // A new session shown as alice-mbp's.
+  await assert.rejects(store.append(blobs, under("-Users-bob-x/11111111-2222-4333-8444-555555555555.jsonl"), frame(BOB), bob), notYours);
+  assert.deepEqual(store.held(MACHINE).map((f) => f.path), [PATH]);
+  assert.deepEqual(store.sessions().map((s) => [s.machine, s.session, s.files]), [[MACHINE, session, 1]]);
+  assert.deepEqual(store.parts(MACHINE, AGENT, session).map((p) => p.path), [PATH]);
+
+  // Under a machine of his own, Bob imports what he likes.
+  assert.deepEqual(await store.append(blobs, { ...under(PATH), machine: "bob-mbp" }, frame(BOB), bob), { size: BOB.length });
+  // Bob's machine is his: Alice can't add under it either.
+  await assert.rejects(store.append(blobs, { ...under(PATH), machine: "bob-mbp" }, frame(ALICE), alice), notYours);
+});
+
+test("a machine's importer and the file's owner add new files under it", async () => {
+  const store = new Store(sqlOver(new DatabaseSync(":memory:")));
+  const blobs = memoryBlobs();
+  const session = PATH.split("/")[1]!.slice(0, -6);
+  const under = (path: string) => ({ machine: MACHINE, agent: AGENT, path, offset: 0 });
+  await store.append(blobs, at(0), frame(ALICE), alice);
+
+  assert.deepEqual(await store.append(blobs, under(`${PATH.split("/")[0]}/${session}/subagents/agent-a.jsonl`), frame(ALICE), alice), { size: ALICE.length });
+  assert.deepEqual(await store.append(blobs, under("-Users-alice-proj/11111111-2222-4333-8444-555555555555.jsonl"), frame(ALICE), alice), { size: ALICE.length });
+  assert.deepEqual(await store.append(blobs, under(`${PATH.split("/")[0]}/${session}/subagents/agent-o.jsonl`), frame(BOB), owner), { size: BOB.length });
+  assert.equal(store.parts(MACHINE, AGENT, session).length, 3);
+  // The owner's import doesn't take the machine from Alice.
+  assert.deepEqual(await store.append(blobs, under("-Users-alice-proj/22222222-2222-4333-8444-555555555555.jsonl"), frame(ALICE), alice), { size: ALICE.length });
+  await assert.rejects(store.append(blobs, under("-Users-alice-proj/33333333-2222-4333-8444-555555555555.jsonl"), frame(BOB), bob), notYours);
+});
+
+test("a machine from before machines were kept goes to who imported its files", async () => {
+  const db = new DatabaseSync(":memory:");
+  new Store(sqlOver(db));
+  // Rows as the per-file importer kept them: two of Alice's under alice-mbp, one Bob added beside them.
+  const row = (machine: string, path: string, importer: string) =>
+    db.prepare(`INSERT INTO files (key, machine, agent, path, session, role, size, stored, frames, tail, tail_hash, updated, importer) VALUES (?, ?, ?, ?, ?, 'main', 0, 0, 0, ?, '', 0, ?)`).run(
+      keyOf(machine, AGENT, path), machine, AGENT, path, path.split("/")[1]!.slice(0, -6), new Uint8Array(), importer,
+    );
+  row(MACHINE, PATH, alice.user);
+  row(MACHINE, "-Users-alice-proj/11111111-2222-4333-8444-555555555555.jsonl", alice.user);
+  row(MACHINE, "-Users-bob-x/22222222-2222-4333-8444-555555555555.jsonl", bob.user);
+  const store = new Store(sqlOver(db));
+  const blobs = memoryBlobs();
+
+  await assert.rejects(store.append(blobs, { machine: MACHINE, agent: AGENT, path: "-Users-bob-x/33333333-2222-4333-8444-555555555555.jsonl", offset: 0 }, frame(BOB), bob), notYours);
+  assert.deepEqual(await store.append(blobs, at(0), frame(ALICE), alice), { size: ALICE.length });
+  assert.deepEqual(await store.append(blobs, { machine: MACHINE, agent: AGENT, path: "-Users-alice-proj/44444444-2222-4333-8444-555555555555.jsonl", offset: 0 }, frame(ALICE), alice), { size: ALICE.length });
+});

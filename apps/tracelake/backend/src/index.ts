@@ -5,7 +5,7 @@
 //     GET  /api/files?machine=<m>                 what the file holds from that machine: { files: Held[], stored, blobs }
 //     POST /api/append?machine&agent&path&offset  one zstd frame of a file's bytes past `offset` (owner, editor);
 //                                                 answers { size }; 409 { size } when offset isn't what is held;
-//                                                 403 not-yours when another member imported that file
+//                                                 403 not-yours when another member imports that machine
 //   The page:
 //     /sw/stream, /sw/frames                      the sessions over Statewire (host.ts)
 //     GET  /api/session?machine&agent&session     a session's files: { files: Part[] }
@@ -14,7 +14,7 @@
 //   Agents: the file's address + /mcp, the host's MCP server (appos.mcp), which the platform hands to onMcp().
 //
 // Who calls is the person the platform verified, with their role on the file (env.appos.caller()). Anyone on the file
-// reads; only its owner and editors append (canWrite), an editor only to the files they imported (store.ts).
+// reads; only its owner and editors append (canWrite), an editor only under the machines they import (store.ts).
 import { DurableObject } from "cloudflare:workers";
 import { canWrite } from "appos-statewire/server";
 import { tracelakeHost } from "./host";
