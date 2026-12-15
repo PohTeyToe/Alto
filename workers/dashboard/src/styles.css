@@ -852,15 +852,6 @@ select:disabled {
   background: var(--popover);
   color: light-dark(#171717, var(--fg));
   box-shadow: 0 0 0 1px #00000008, 0 2px 4px #00000008, 0 8px 24px #00000014;
-}
-
-@media (prefers-color-scheme: dark) {
-  .menu {
-    box-shadow: var(--menu-shadow);
-  }
-}
-
-.menu-popup {
   position: fixed;
   left: 0;
   top: 0;
@@ -871,6 +862,12 @@ select:disabled {
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  .menu {
+    box-shadow: var(--menu-shadow);
+  }
 }
 
 .menu[data-placed] {
@@ -910,7 +907,7 @@ select:disabled {
   min-height: 46px;
 }
 
-.menu-item:is(:hover, :focus-visible, [data-highlighted]):not(:disabled) {
+.menu-item:is(:hover, :focus-visible):not(:disabled) {
   outline: none;
   background: light-dark(#0000000d, var(--fill-hover));
 }
@@ -954,17 +951,10 @@ select:disabled {
   white-space: nowrap;
 }
 
-.menu-description,
-.menu-shortcut {
+.menu-description {
   color: var(--muted);
   font-size: 12px;
   line-height: 16px;
-}
-
-.menu-trailing,
-.menu-shortcut {
-  flex: none;
-  white-space: nowrap;
 }
 
 .menu-separator {
@@ -981,8 +971,7 @@ select:disabled {
   line-height: 18px;
 }
 
-.menu-label,
-.menu-shortcut {
+.menu-label {
   color: var(--menu-subtle);
 }
 
