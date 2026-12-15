@@ -219,8 +219,10 @@ const week = appos.embedFile(slot, "https://appos.assistant-ui.workers.dev/simon
 week.remove();
 ```
 
-- appOS, not the app that shows it, finds the file at the address and the app it opens in, and checks the person here may open it. Then it runs that app's frame on the file over the slot, as `embed` runs a page: its own storage and grants, and the person's own access to the file, so a viewer sees it as a viewer. It stays live as the file changes.
+- The file's app says its files may be shown inside other apps, in its manifest: `"appos": { "embeddableFiles": true }`. A file of an app that doesn't shows "Can't open this file" ("This app doesn't allow its files to be shown in other apps"). An app opts in when its files make sense to see from elsewhere and look right read-only.
+- appOS, not the app that shows it, finds the file at the address and the app it opens in, and checks the person here may open it. Then it runs that app's frame on the file over the slot, as `embed` runs a page, with its own storage and grants. It stays live as the file changes.
+- A shown file is read-only: its frame runs as a viewer, whatever the person's role, the owner's too. Its calls are capped at viewer (the app's backend sees `viewer` in its caller's roles, a LiveWorker's `roles` say `viewer`), and it can't rename, share or delete the file, or make a new one. So nothing clicked in the slot changes the file, wherever the app that shows it lays the slot. The person opens the file itself to change it.
 - The app that shows it gets only `{ remove() }`: not the file's data, its app or a token. The file doesn't go to the person's Recent; it was shown, not opened.
-- A file the person can't open (nothing at the address, not shared with them, signed out, its app not to be had) shows "Can't open this file" and why, in the slot. Nothing is thrown in the app that shows it.
-- The slot keeps the size the app gives it: unlike a shown page's, the file's height doesn't come back, since it would say whether the file opened. `appos.setSelection` reaches the file's frame as it reaches a shown page. The file's app lists nothing in its manifest for it.
+- A file the person can't open (nothing at the address, not shared with them, signed out, its app not to be had or not opted in) shows "Can't open this file" and why, in the slot. Nothing is thrown in the app that shows it.
+- The slot keeps the size the app gives it: unlike a shown page's, the file's height doesn't come back, since it would say whether the file opened. `appos.setSelection` reaches the file's frame as it reaches a shown page.
 - An address is a file in the appOS cloud. A file kept only on another host, or on this device, has none yet.

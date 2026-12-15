@@ -64,6 +64,8 @@ export interface InstalledApp {
   network?: "public" | string[];
   /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
   embeddable?: string[];
+  /** The signed manifest's appos.embeddableFiles: other apps may show its files inside theirs, read-only (src/lib/embed-file.ts). */
+  embeddableFiles?: true;
   /** The signed manifest's appos.connections: what the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
   /** The signed manifest's appos.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
@@ -597,7 +599,7 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
 export function manifestFields(m: ManifestInfo): Pick<
   InstalledApp,
-  "version" | "build" | "updateUrl" | "channels" | "heritage" | "home" | "multiple" | "extension" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "connections" | "roles"
+  "version" | "build" | "updateUrl" | "channels" | "heritage" | "home" | "multiple" | "extension" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "embeddableFiles" | "connections" | "roles"
 > {
   return {
     version: m.version,
@@ -613,6 +615,7 @@ export function manifestFields(m: ManifestInfo): Pick<
     apis: m.apis,
     network: m.network,
     embeddable: m.embeddable,
+    embeddableFiles: m.embeddableFiles,
     connections: m.connections,
     roles: m.roles,
   };

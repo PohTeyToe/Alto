@@ -1,6 +1,7 @@
 // node --test workers/dashboard/src/lib/embed-file.test.mjs
 // appos.embedFile(slot, address): the shell reads the address, asks the cloud for the file as the person here, and opens
-// it in the app the cloud names; a file they can't open is a refusal for the slot, never the file or its app.
+// it in the app the cloud names, only when that app lets its files be shown in other apps, and always read-only; a file
+// they can't open is a refusal for the slot, never the file or its app.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createServer } from "vite";
@@ -17,8 +18,8 @@ const ORIGIN = "https://appos.example";
 const CAL = "did:web:appos.example:apps:calendar";
 const cloudError = (code) => Object.assign(new Error(code), { code });
 
-/** A cloud that has one file, /simon/team.cal, shared with the person as a viewer; and the apps this device can get. */
-function shell({ signedIn = true, apps = { [CAL]: { name: "Calendar" } } } = {}) {
+/** A cloud that has one file, /simon/team.cal, the person's with `role`; and the apps this device can get. */
+function shell({ signedIn = true, role = "viewer", apps = { [CAL]: { name: "Calendar", embeddableFiles: true } } } = {}) {
   const asked = [];
   return {
     asked,
@@ -26,7 +27,7 @@ function shell({ signedIn = true, apps = { [CAL]: { name: "Calendar" } } } = {})
     async resolve(path) {
       asked.push(path);
       if (!signedIn) throw cloudError("signed-out");
-      if (path === "/simon/team.cal" || path === "/simon/team.cal.cal") return { app: CAL, id: "cloud:Calendar:abc", role: "viewer", hash: "h1" };
+      if (path === "/simon/team.cal" || path === "/simon/team.cal.cal") return { app: CAL, id: "cloud:Calendar:abc", role, hash: "h1" };
       throw cloudError("not-found");
     },
     async app(did) {
@@ -37,10 +38,25 @@ function shell({ signedIn = true, apps = { [CAL]: { name: "Calendar" } } } = {})
 
 test("an address on this shell resolves to the file's own app, its LiveWorker and the person's role", async () => {
   const s = shell();
-  assert.deepEqual(await m.fileToEmbed(`${ORIGIN}/simon/team.cal`, s), { app: { name: "Calendar" }, actor: "cloud:Calendar:abc", role: "viewer" });
+  const cal = { name: "Calendar", embeddableFiles: true };
+  assert.deepEqual(await m.fileToEmbed(`${ORIGIN}/simon/team.cal`, s), { app: cal, actor: "cloud:Calendar:abc", role: "viewer" });
   // A path names it too; the app's page after /- is not the file.
-  assert.deepEqual(await m.fileToEmbed("/simon/team.cal/-/week", s), { app: { name: "Calendar" }, actor: "cloud:Calendar:abc", role: "viewer" });
+  assert.deepEqual(await m.fileToEmbed("/simon/team.cal/-/week", s), { app: cal, actor: "cloud:Calendar:abc", role: "viewer" });
   assert.deepEqual(s.asked, ["/simon/team.cal", "/simon/team.cal"]);
+});
+
+test("a shown file is read-only: its owner and an editor run it as a viewer", async () => {
+  for (const role of ["owner", "editor", "viewer"]) {
+    const got = await m.fileToEmbed(`${ORIGIN}/simon/team.cal`, shell({ role }));
+    assert.equal(got.role, "viewer", role);
+  }
+});
+
+test("a file whose app doesn't let its files be shown in other apps is refused, its file found or not", async () => {
+  for (const app of [{ name: "Calendar" }, { name: "Calendar", embeddableFiles: false }, { name: "Calendar", embeddableFiles: "yes" }]) {
+    assert.deepEqual(await m.fileToEmbed(`${ORIGIN}/simon/team.cal`, shell({ role: "owner", apps: { [CAL]: app } })), { refused: m.NOT_EMBEDDABLE });
+  }
+  assert.equal(m.NOT_EMBEDDABLE, "This app doesn't allow its files to be shown in other apps.");
 });
 
 test("a file the person can't open is refused with the words the slot shows, and nothing of it", async () => {

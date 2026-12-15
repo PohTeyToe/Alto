@@ -22,7 +22,7 @@
 // Another app's page can live in this one (appos.embed), and so can a file, in the app that opens it
 // (appos.embedFile), and this one tells them what is selected (appos.setSelection):
 //   const composer = appos.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
-//   const week = appos.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, in Calendar
+//   const week = appos.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, read-only, in Calendar
 //   appos.setSelection({ address, lines: [12, 14], text });               // it quotes what is selected here
 // The shown page reads it with appos.onSelection(fn).
 import { upgradeSheet } from "./update-text.ts";
@@ -157,8 +157,11 @@ interface Hello {
   removed?: string[];
   /** CSS px of the shell's own chrome over the start of the app's header; absent is 0 (appos.markSpace()). */
   markSpace?: number;
-  /** This frame is a page another app shows (appos.embed): which app. */
-  embedded?: { app: { did: string; name: string } };
+  /**
+   * This frame is a page another app shows (appos.embed): which app. `role: "viewer"`: a file it shows
+   * (appos.embedFile), read-only, whatever the person's role; this frame's own calls say so too (DirectBackend.cap).
+   */
+  embedded?: { app: { did: string; name: string }; role?: "viewer" };
   /** What is selected in that app now. */
   selection?: EmbeddedSelection | null;
   /** A site runs this frame (appos-host's embed), not appOS (appos.onSite). */
@@ -375,6 +378,7 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
     },
     version: h.version,
     ...(h.build !== undefined ? { buildNumber: h.build } : {}),
+    ...(h.embedded?.role === "viewer" ? { cap: "viewer" as const } : {}),
   };
 }
 
@@ -512,12 +516,13 @@ function embed(slot: HTMLElement, app: string, path: string): { remove(): void }
 
 /**
  * Shows the file at `address` (its link, as appos.files.list() and the Files app give it) in `slot`, in the app that
- * opens it, as the person here would see it opened: the shell finds the file, checks they may open it, and runs that
- * app's frame on it over the slot, with its own storage and grants and the person's own access to the file (a viewer
- * sees it as a viewer). It stays live as the file changes. This page gets none of it: not the file's data, its app or
- * a token. A file they can't open (nothing there, not shared with them, signed out) shows "Can't open this file" and
- * why in the slot; nothing is thrown here. Size the slot: unlike embed's, it keeps its size (the file's height would
- * tell this page whether it opened). Outside a shell, nothing.
+ * opens it, read-only: the shell finds the file, checks they may open it and that its app lets its files be shown in
+ * other apps (appos.embeddableFiles: true in that app's manifest), and runs that app's frame on it over the slot, with
+ * its own storage and grants, as a viewer whatever the person's role (the owner too): nothing clicked in the slot
+ * changes the file. It stays live as the file changes. This page gets none of it: not the file's data, its app or a
+ * token. A file that won't show (nothing there, not shared with them, signed out, an app that doesn't allow it) shows
+ * "Can't open this file" and why in the slot; nothing is thrown here. Size the slot: unlike embed's, it keeps its size
+ * (the file's height would tell this page whether it opened). Outside a shell, nothing.
  */
 function embedFile(slot: HTMLElement, address: string): { remove(): void } {
   if (typeof address !== "string" || !address) throw new TypeError("appos.embedFile takes an element and a file's address.");
@@ -2025,7 +2030,7 @@ export const appos = {
   },
   /** Another app's page in this one: embed(slot, did, path); see appos.embeddable in that app's manifest. */
   embed,
-  /** A file in this page, in the app that opens it, for the person here: embedFile(slot, address). */
+  /** A file in this page, in the app that opens it, read-only: embedFile(slot, address); see appos.embeddableFiles in that app's manifest. */
   embedFile,
   /** What is selected here, for the pages this one shows: setSelection({ address, lines?, text }) or null. */
   setSelection,

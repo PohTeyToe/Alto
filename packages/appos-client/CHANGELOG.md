@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live, as the person here
-  would see it opened (a viewer as a viewer). appOS, not the app, finds the file at the address, checks the person may
-  open it, and runs that app's frame on it over the slot; the app gets `{ remove() }`, as from `appos.embed`, and never
-  the file's data, its app or a token. A file they can't open shows "Can't open this file" and why in the slot. The
-  slot keeps the size the app gives it.
+- `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live and read-only. appOS,
+  not the app, finds the file at the address, checks the person may open it and that its app allows it (the file's
+  app's manifest says `"appos": { "embeddableFiles": true }`), and runs that app's frame on it over the slot as a
+  viewer, whatever the person's role, so nothing clicked in the slot changes the file. The app gets `{ remove() }`, as
+  from `appos.embed`, and never the file's data, its app or a token. A file that won't show (can't be opened, or its
+  app doesn't allow it) shows "Can't open this file" and why in the slot. The slot keeps the size the app gives it.
   `appos.setSelection` reaches it as it reaches an embedded page.
+- A file shown in another app (its hello's `embedded.role` is `"viewer"`) sends `x-appos-role-cap: viewer` on its own
+  calls to its host (`appos_cap=viewer` on a socket): the host runs them as a viewer.
 - Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("appOS did not answer") after 20
   seconds while appOS's "wants to sign you in" dialog still waited on the person. Requests that wait on the person
   (sign-in, `permissions.request`, `connections.add`, `install`, connecting another host) no longer time out while
