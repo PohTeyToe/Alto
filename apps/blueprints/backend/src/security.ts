@@ -41,7 +41,10 @@ const KNOWN = new Map<string, boolean>(Object.entries({
   "review findings get an answer": false,
 }));
 
-/** New names that plainly say security, as whole words only: no phrases, no stems. */
+/**
+ * New names that plainly say security: whole words, and a few whole phrases ("trust of origins", "prompt injection",
+ * "access control") where the bare word is too common ("trust", "injection", "access"). No stems.
+ */
 const SECURITY_WORDS =
   /\b(?:secure|security|insecure|secrets?|auth|authn|authz|authentication|authorization|tokens?|csp|xss|csrf|(?<!memory )leaks?|untrusted|(?:prompt|sql|code) injection|trust of origins|privacy|pii|access control|leaked|credentials?|permissions?|encryption|sandbox)\b/i;
 
