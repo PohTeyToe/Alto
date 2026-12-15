@@ -5,11 +5,11 @@ import { openRemoteApp } from "../lib/remote-apps";
 import { Invited } from "../components/Invited";
 import { useNavigate } from "react-router";
 import {
+  AddAppSheet,
   AppGrid,
-  AppList,
+  AppSection,
   AppsSkeleton,
   ConfirmDialog,
-  OpenUrlSheet,
   TrashSheet,
   type AppsItem,
 } from "../components/HomeSheets";
@@ -17,10 +17,13 @@ import { Button, IconButton } from "../components/Button";
 import { Icon, IconSwap } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
+import { Tabs } from "../components/Tabs";
 import { downloadApp, getApp, listApps, madeHere, onAppsChanged, publisherLabel, type AppSummary } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { FILES_APP_DID } from "../lib/files-app";
+import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
+import { AGENTS_DOCS } from "../name";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
@@ -50,7 +53,7 @@ type HomeMenu =
 
 type Sheet =
   | { kind: "info"; appId: string }
-  | { kind: "url" }
+  | { kind: "url" | "create" }
   | { kind: "trash" }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
@@ -67,11 +70,15 @@ type Filter = "made" | "added" | "updates";
 const FILTERS: Record<Filter, string> = { made: "Made here", added: "Added", updates: "Updates" };
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
 const snippet = (description?: string) => description?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;
-const passes = (a: AppSummary, on: ReadonlySet<Filter>) =>
-  (on.has("made") === on.has("added") || on.has("made") === madeHere(a.source)) && (!on.has("updates") || Boolean(a.updates?.available));
+const passes = (on: ReadonlySet<Filter>, made: boolean, hasUpdate: boolean) =>
+  (on.has("made") === on.has("added") || on.has("made") === made) && (!on.has("updates") || hasUpdate);
 
 /** Home's apps as list rows or as the icon grid: kept on this device. */
 type View = "list" | "grid";
+const APP_TABS = [
+  { value: "all", label: "All" },
+  { value: "drafts", label: "Drafts" },
+] as const;
 const VIEW_KEY = "appos:home-view";
 const savedView = (): View => {
   try {
@@ -90,6 +97,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
  */
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
+  const [drafts, setDrafts] = useState<DevAppSummary[] | null>(null);
   const [liveFiles, setLiveFiles] = useState<LiveFile[]>([]);
   const [liveWorkers, setLiveWorkers] = useState<Map<string, LiveWorkerEntry[]>>(new Map());
   const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
@@ -102,6 +110,7 @@ export function Dashboard() {
   const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<(typeof APP_TABS)[number]["value"]>("all");
   const [filters, setFilters] = useState<ReadonlySet<Filter>>(new Set());
   const [view, setView] = useState<View>(savedView);
   const showAs = (v: View) => {
@@ -139,6 +148,21 @@ export function Dashboard() {
       offApps();
       offLiveFiles();
     };
+  }, []);
+
+  // Drafts open in Developer. Once promoted, the installed copy takes their place on Home.
+  useEffect(() => {
+    const refresh = () => listDevApps().then(
+      (list) => setDrafts(list.filter((app) => !app.promotedAppId).reverse()),
+      (e: Error) => {
+        setError(e.message);
+        setDrafts([]);
+      },
+    );
+    void refresh();
+    return onDevAppsChanged((change) => {
+      if (change.kind !== "file") void refresh();
+    });
   }, []);
 
   const needsLiveWorkersNow = sheet?.kind === "info" || sheet?.kind === "trash";
@@ -294,9 +318,29 @@ export function Dashboard() {
     };
   }, [store, noFiles]);
 
-  const allApps = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
+  const installed = tab === "all" ? [...(apps?.values() ?? [])].filter((a) => a !== filesApp) : [];
   const needle = query.trim().toLowerCase();
-  const appItems = allApps.filter((a) => passes(a, filters) && a.name.toLowerCase().includes(needle)).map(appItem);
+  const matches = (app: { name: string }) => app.name.toLowerCase().includes(needle);
+  const showDrafts = passes(filters, true, false);
+  const installedItems = installed.filter((a) => matches(a) && passes(filters, madeHere(a.source), !!a.updates?.available)).map(appItem);
+  const draftItems: AppsItem[] = (showDrafts ? drafts ?? [] : []).filter(matches).map((draft) => ({
+    key: draft.id,
+    appKey: draft.id,
+    name: draft.name,
+    draft: true,
+    open: () => navigate(`/dev/${draft.id}`),
+  }));
+  const emptyMessage = tab === "drafts"
+    ? (drafts?.length ? "No drafts match." : "No drafts yet. Choose Add → Create to start one.")
+    : (installed.length || drafts?.length ? "No apps match." : "No apps yet. Drag an app file here.");
+
+  async function createDraft(name: string) {
+    const { createDevApp } = await import("../lib/dev-apps");
+    const app = await createDevApp(name);
+    setTab("drafts");
+    if (!matches(app)) setQuery("");
+    if (!showDrafts) setFilters(new Set());
+  }
 
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
   const toggleMenu = (kind: "add" | "filter", anchor: HTMLElement) =>
@@ -383,17 +427,16 @@ export function Dashboard() {
           {appFile.input}
         </div>
       </div>
-      <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
-      <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view={view} />}>
-        {appItems.length > 0 && (
-          // Keyed by the view, so a switch fades in as a load does (styles.css .view-in).
-          <div key={view} className="view-in">
-            {view === "grid" ? <AppGrid items={appItems} className="home-grid" /> : <AppList items={appItems} />}
-          </div>
-        )}
-        {apps && allApps.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
-        {apps && allApps.length > 0 && appItems.length === 0 && <p className="home-empty">No apps match.</p>}
-      </SkeletonReveal>
+      <Tabs className="home-tabs" label="Apps" items={APP_TABS} value={tab} onChange={setTab}>
+        {tab === "all" && <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />}
+        <SkeletonReveal loading={(!apps || !drafts) && !error} skeleton={<AppsSkeleton view={view} />}>
+          {installedItems.length > 0 && <AppSection label="Installed" items={installedItems} view={view} />}
+          {draftItems.length > 0 && <AppSection label="Drafts" heading={tab === "all"} items={draftItems} view={view} />}
+          {apps && drafts && !installedItems.length && !draftItems.length && (
+            <p className="home-empty">{emptyMessage}</p>
+          )}
+        </SkeletonReveal>
+      </Tabs>
 
       <div className="dock-area">
         <AppGrid items={dockItems} className="dock" label="Dock" />
@@ -401,6 +444,9 @@ export function Dashboard() {
 
       {menu?.kind === "add" && (
         <Menu label="Add" anchor={menu.anchor} align="end" onClose={closeMenu}>
+          <MenuItem icon="add-01" onClick={() => setSheet({ kind: "create" })}>Create…</MenuItem>
+          <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
+          <MenuSeparator />
           <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
           <MenuItem icon="link-01" onClick={() => setSheet({ kind: "url" })}>Open by URL…</MenuItem>
         </Menu>
@@ -468,8 +514,12 @@ export function Dashboard() {
           />
         </Suspense>
       )}
-      {sheet?.kind === "url" && (
-        <OpenUrlSheet onClose={() => setSheet(null)} onOpen={async (url) => go((await openRemoteApp(url)).id)} />
+      {(sheet?.kind === "create" || sheet?.kind === "url") && (
+        <AddAppSheet
+          kind={sheet.kind}
+          onClose={() => setSheet(null)}
+          onSubmit={sheet.kind === "create" ? createDraft : async (url) => go((await openRemoteApp(url)).id)}
+        />
       )}
       {sheet?.kind === "trash" && (
         <TrashSheet

@@ -20,6 +20,7 @@ import {
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { launch } from "../lib/sandbox";
 import { promoteDevApp } from "../lib/tools";
+import { AGENTS_DOCS } from "../name";
 
 /** Picks a .swbn or .wbn and installs it like a drop (for phones, mainly). */
 function UploadApp() {
@@ -33,9 +34,6 @@ function UploadApp() {
     </div>
   );
 }
-
-/** The "Build with agents" docs page, on the appOS examples site. */
-const AGENTS_DOCS = "https://appos-examples.assistant-ui.workers.dev/#/agents";
 
 /** The Dev viewer: dev apps, their files, the running app and its logs. */
 export function Dev() {
