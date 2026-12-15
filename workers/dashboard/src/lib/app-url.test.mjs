@@ -50,3 +50,19 @@ test("a step another file recorded, or a path the sandbox refuses, is not this a
 test("a recorded step drops appOS's launch fragments", () => {
   assert.deepEqual(m.pageStep(step("a", "/one#appos-data=x"), "a"), { id: "a", path: "/one", state: null });
 });
+
+test("Back over a step that changed only the app's state, or dropped a hash, still moves the app", () => {
+  // The app pushed /one with a modal open ({ modal: true }); Back is /one as it was.
+  const now = { path: "/one", state: { modal: true } };
+  assert.deepEqual(m.moveFor("a", at("/apps/a/one", step("a", "/one", { idx: 1 })), now), { path: "/one", state: { idx: 1 } });
+  // From /one#x back to /one.
+  assert.deepEqual(m.moveFor("a", at("/apps/a/one", step("a", "/one")), { path: "/one#x", state: null }), { path: "/one", state: null });
+});
+
+test("a step the app is on already moves nothing; one that names no page leaves it to the URL", () => {
+  assert.equal(m.moveFor("a", at("/apps/a/one", step("a", "/one", { idx: 1 })), { path: "/one", state: { idx: 1 } }), null);
+  // A link to the page the app shows (no recorded step): its state is not the step's to say.
+  assert.equal(m.moveFor("a", at("/apps/a/one", null), { path: "/one", state: { idx: 1 } }), null);
+  assert.deepEqual(m.moveFor("a", at("/apps/a/two", null), { path: "/one", state: null }), { path: "/two", state: null });
+  assert.equal(m.moveFor("a", at("/apps/a", null), { path: "/one", state: null }), undefined);
+});

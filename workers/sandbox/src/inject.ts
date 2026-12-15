@@ -322,14 +322,18 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
     const path = cleanPath(d.path);
     if (path === undefined) return;
     const url = new URL(path, location.href);
-    if (url.pathname + url.search === location.pathname + location.search && (!url.hash || url.hash === location.hash)) return;
+    // The shell that owns the history sends a step only when it differs (its state too, or a dropped hash).
+    if (!shellHistory && url.pathname + url.search === location.pathname + location.search && (!url.hash || url.hash === location.hash)) return;
     const state = shellHistory ? (d.state ?? null) : null;
+    const was = location.href;
     try {
       (shellHistory ? replaceState : pushState).call(history, state, "", url.pathname + url.search + url.hash);
     } catch {
       return;
     }
     window.dispatchEvent(new PopStateEvent("popstate", { state }));
+    // As the browser's own Back between two entries a hash apart.
+    if (new URL(was).hash !== location.hash) window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: was, newURL: location.href }));
   });
 
   // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):

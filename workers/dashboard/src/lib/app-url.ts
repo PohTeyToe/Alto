@@ -78,3 +78,29 @@ export function pageAt(id: string, url: { pathname: string; search: string; hash
   const path = appPathIn(url.pathname, url.search, url.hash);
   return path === undefined ? undefined : { path, state: null };
 }
+
+/**
+ * Where a step of the shell's history moves the app that is on `now`: the step's page and state; null when the app is
+ * there already; undefined when the step names no page (pageAt). A step the shell recorded counts its state too, so
+ * Back over a step that changed only the app's state (a modal, router state) or dropped a hash still moves the app.
+ */
+export function moveFor(
+  id: string,
+  url: { pathname: string; search: string; hash: string; state: unknown },
+  now: { path: string; state: unknown },
+): Omit<PageStep, "id"> | null | undefined {
+  const wanted = pageAt(id, url);
+  if (wanted === undefined) return undefined;
+  if (wanted.path !== now.path) return wanted;
+  return !pageStep(url.state, id) || sameState(wanted.state, now.state) ? null : wanted;
+}
+
+/** Two history states alike (both came through structured clone, so JSON tells them apart well enough). */
+function sameState(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}

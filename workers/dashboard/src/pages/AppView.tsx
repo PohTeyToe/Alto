@@ -49,7 +49,7 @@ import { loadRoles } from "../lib/roles-account";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { appUrl, cleanAppPath, pageAt, pageStep } from "../lib/app-url";
+import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { StorePane } from "../store/StorePane";
@@ -596,9 +596,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (!routed || !app || at.current === undefined) return;
     setTabPath(id, at.current);
-    const wanted = pageAt(id, location);
+    const wanted = moveFor(id, location, { path: at.current, state: atState.current });
     if (wanted === undefined) showInUrl(id, at.current, navigate, { push: false, state: atState.current });
-    else if (wanted.path !== at.current)
+    else if (wanted)
       frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted.path, state: wanted.state }, sandboxOrigin(runsOn(app)));
   }, [routed, app, id, location, navigate]);
 
