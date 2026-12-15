@@ -4,7 +4,6 @@ import { APPS, committed, db, META, req, store } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
-export { publisherLabel } from "./publisher";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { releaseLabel } from "./swbn/release";

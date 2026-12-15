@@ -1,13 +1,13 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { fileRemoveFailed, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { errorMessage } from "../lib/error-reports";
+import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
   listApps,
   onAppsChanged,
-  publisherLabel,
   sourceLabel,
   updateApp,
   type AppSummary,
