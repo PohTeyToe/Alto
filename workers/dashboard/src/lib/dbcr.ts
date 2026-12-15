@@ -33,7 +33,7 @@ export function addShellPart(url: URL, href: string) {
 
 /**
  * Where /dbcr/callback goes: the window its state names (a path on this origin), with `dbcr=ok` or `dbcr_error=<code>`
- * in the app page's address, which the app reads (appos.relay.returned). Home when the state is unknown or old.
+ * in the app page's address. Home when the state is unknown or old.
  */
 export function dbcrReturn(search: string): string {
   const q = new URLSearchParams(search);

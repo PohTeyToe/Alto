@@ -18,7 +18,7 @@ test("DBCR is host-only: a callback on another origin is refused, the shell's ow
   const onHome = "home.simonfarshid.com-Mailbox-k1";
   // The file is on home.simonfarshid.com: the code must come back there, not to the shell's host.
   assert.equal(hostSignIn(start(SHELL), DID, onHome, SHELL), undefined);
-  // A DBCR relay's start (appos.signInRedirect, deprecated), for a file anywhere.
+  // A DBCR relay's start (the removed appos.relay's), for a file anywhere.
   const relay = `https://abc.relay.auiusercontent.com/start?${new URLSearchParams({ did: DID, authorize: "https://accounts.google.com/o/oauth2/v2/auth" })}`;
   for (const actor of [onHome, "cloud-Mailbox-k1", undefined]) assert.equal(hostSignIn(relay, DID, actor, SHELL), undefined);
   // A provider's page directly: the shell never takes the tab there.
