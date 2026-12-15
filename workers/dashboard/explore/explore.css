@@ -127,6 +127,13 @@ main {
   font-size: 14px;
   line-height: 20px;
 }
+/* The apps, a shelf a category. */
+.ex-explore-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  scroll-margin-top: 96px;
+}
 .ex-explore-section {
   display: flex;
   flex-direction: column;
@@ -157,7 +164,7 @@ main {
 /* A carousel of rows: three down, two columns a view, a view a swipe. Columns fill top to bottom. */
 .ex-catalog-rows {
   display: grid;
-  grid-template-rows: repeat(3, auto);
+  grid-template-rows: repeat(var(--rows, 3), auto);
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-32)) / 2);
   gap: var(--space-4) var(--space-32);
@@ -241,6 +248,7 @@ main {
     gap: var(--space-12);
   }
   .ex-catalog-rows {
+    grid-template-rows: repeat(var(--rows-narrow, 3), auto);
     grid-auto-columns: 100%;
   }
   .ex-catalog-row:nth-child(3n + 1) {
@@ -305,6 +313,18 @@ html:has(.ex-details[open]) {
 }
 .ex-details-head .hs-btn {
   margin-top: var(--space-2);
+}
+/* In the button's place, for an app that can't be added yet. */
+.ex-details-soon {
+  margin-top: var(--space-2);
+  padding: var(--space-4) var(--space-10, 10px);
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .ex-details h2 {
   margin: 0;
@@ -381,5 +401,156 @@ html:has(.ex-details[open]) {
 @media (prefers-reduced-motion: reduce) {
   .ex-details[open] {
     animation: none;
+  }
+}
+
+/* Docs (Docs.tsx): a filled row a guide, two to a line, and the guide itself in a wider dialog. */
+.ex-docs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8) var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ex-doc {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-12) var(--space-16) var(--space-12) var(--space-12);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ex-doc:hover {
+  box-shadow: inset 0 0 0 100vmax var(--hover);
+}
+.ex-doc:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ex-doc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-secondary);
+}
+.ex-doc-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.ex-doc-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ex-doc-meta {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 640px) {
+  .ex-docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ex-reader {
+  max-width: 720px;
+}
+/* A guide's words: a readable column, code in blocks that scroll sideways, and its diagram in the page's colours. */
+.ex-prose {
+  padding: var(--space-32) var(--space-32) var(--space-48);
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: break-word;
+}
+.ex-prose h1 {
+  margin: 0 0 var(--space-16);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.ex-prose h2 {
+  margin: var(--space-32) 0 var(--space-8);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.ex-prose p,
+.ex-prose ul,
+.ex-prose ol {
+  margin: 0 0 var(--space-16);
+}
+.ex-prose ul,
+.ex-prose ol {
+  padding-inline-start: var(--space-24);
+}
+.ex-prose li + li {
+  margin-top: var(--space-4);
+}
+.ex-prose strong {
+  font-weight: 500;
+}
+.ex-prose a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ex-prose code {
+  padding: 1px var(--space-4);
+  border-radius: 6px;
+  background: var(--fill);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+.ex-prose pre {
+  margin: 0 0 var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  line-height: 20px;
+}
+.ex-prose pre code {
+  padding: 0;
+  background: none;
+}
+.ex-prose-diagram {
+  margin: var(--space-24) 0;
+  --fg: var(--ink);
+  --muted: var(--ink-muted);
+  --bg: var(--surface);
+  --border: var(--line);
+}
+.ex-prose-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 480px) {
+  .ex-prose {
+    padding: var(--space-24) var(--space-20, 20px) var(--space-32);
   }
 }

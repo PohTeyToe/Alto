@@ -1,5 +1,5 @@
 // One app's details, in a dialog over the explore page, after the design system's AppDetails: its icon, name,
-// who it is by and what it is for, a button to add it, a preview of it where there is one, and an Information table.
+// who it is by and what it is for, a button to add it (or a Coming soon badge, for an app not in the App Store yet), a preview of it where there is one, and an Information table.
 import { useEffect, useRef } from "react";
 import apps from "virtual:store-apps";
 import { AppIcon } from "./AppIcon";
@@ -56,9 +56,13 @@ export function AppDetails({ app, t, add, onClose }: { app: App | undefined; t: 
                 {shown.description}
               </p>
             </div>
-            <Button variant="primary" size="sm" icon="add-01" onClick={add}>
-              {t.add}
-            </Button>
+            {shown.soon ? (
+              <span className="ex-details-soon">{t.soon}</span>
+            ) : (
+              <Button variant="primary" size="sm" icon="add-01" onClick={add}>
+                {t.add}
+              </Button>
+            )}
           </header>
           {picture ? <img className="ex-details-preview" src={picture} alt="" width={800} height={500} /> : null}
           <section aria-labelledby="ex-details-info">

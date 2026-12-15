@@ -8,6 +8,7 @@ import { STARTUP } from "./startup.ts";
 import { clientMetadata } from "./client-metadata.ts";
 import { BUNDLES_ORIGIN } from "./src/lib/bundle-url.ts";
 import { storeApps } from "./explore/store-apps.ts";
+import { docs } from "./explore/guides.ts";
 
 export default defineConfig({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
@@ -39,6 +40,7 @@ export default defineConfig({
     // The next landing page at /explore, as the worker serves it (worker.ts shellFile): explore/index.html, not the shell.
     // Its list of the store's apps is a module made from the catalog (explore/store-apps.ts).
     storeApps(),
+    docs(),
     {
       name: "appos-explore",
       configureServer(server) {

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import docs from "virtual:docs";
 import apps from "virtual:store-apps";
-import { Button, Footer, IconSwap, NavBar } from "./ds";
+import { Button, Footer, Icon, IconSwap, NavBar } from "./ds";
 import { AppDetails, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
+import { DocReader, Docs, type Doc } from "./Docs";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 
 /** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
@@ -15,6 +17,7 @@ const open = () => location.assign(member ? "/" : `/api/auth/login?return=${enco
 export function Explore() {
   const [lang, setLang] = useState(() => chosen() ?? detected);
   const [detail, setDetail] = useState<App>();
+  const [doc, setDoc] = useState<Doc>();
   const [dark, setDark] = useState(() => theme() === "dark");
   const t = LANGUAGES.find((l) => l.code === lang)!.strings;
   const label = member ? t.open : t.logIn;
@@ -37,20 +40,33 @@ export function Explore() {
       <NavBar
         brand="appOS"
         brandHref="/explore"
-        links={[{ label: t.apps, href: "#ex-apps", current: true }]}
+        links={[
+          { label: t.apps, href: "#ex-apps", current: true },
+          { label: t.docs, href: "#ex-docs" },
+        ]}
         search={{
           label: t.searchApps,
           placeholder: t.searchApps,
           emptyLabel: t.noMatch,
-          groups: [{ label: t.apps, items: apps.map((app) => ({ label: app.name, keywords: [app.description], media: <AppIcon name={app.name} size={20} /> })) }],
-          onSelect: (item) => setDetail(apps.find((app) => app.name === item.label)),
+          groups: [
+            { label: t.apps, items: apps.map((app) => ({ label: app.name, keywords: [app.description], media: <AppIcon name={app.name} size={20} /> })) },
+            { label: t.docs, items: docs.map((d) => ({ label: d.title, keywords: [d.summary], media: <Icon name="file-01" size={20} /> })) },
+          ],
+          onSelect: (item) => {
+            const found = docs.find((d) => d.title === item.label);
+            if (found) setDoc(found);
+            else setDetail(apps.find((app) => app.name === item.label));
+          },
         }}
         actions={[logIn, create]}
         sheetActions={[create, logIn]}
         pill={{ title: t.explore, action: <Button variant="outline" onClick={open}>{label}</Button> }}
       />
       <main>
-        <Apps t={t} open={open} onDetails={setDetail} />
+        <Apps t={t} open={open} onDetails={setDetail}>
+          <Docs t={t} onOpen={setDoc} />
+        </Apps>
+        <DocReader doc={doc} onOpen={setDoc} onClose={() => setDoc(undefined)} />
         <AppDetails app={detail} t={t} add={open} onClose={() => setDetail(undefined)} />
       </main>
       <Footer

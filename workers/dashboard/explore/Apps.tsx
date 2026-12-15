@@ -1,15 +1,45 @@
 // The explore page's directory, after the design system's Explore and Catalog: a title, then a section per kind of
 // thing, its items as catalog rows. Search is in the bar above (Explore.tsx).
-// Apps is the only section so far: every app the App Store lists (./store-apps.ts).
-import { useEffect, useRef, useState } from "react";
+// Apps come first: every app the App Store lists (./store-apps.ts), a shelf a category. The sections after are its children.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import apps from "virtual:store-apps";
 import type { App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./ds";
 import type { Strings } from "./strings";
 
+/** The shelves, in order: an app's `category` in the catalog, and the shelf's name. An app with another category is on the last. */
+const CATEGORIES = ["create", "voice", "accounts", "agents", "developer", "system"] as const;
+
 /** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home). `onDetails`: its row was pressed. */
-export function Apps({ t, open, onDetails }: { t: Strings; open: () => void; onDetails: (app: App) => void }) {
+type Shows = { t: Strings; open: () => void; onDetails: (app: App) => void };
+
+/** `children`: the sections after the apps. */
+export function Apps({ children, ...shows }: Shows & { children?: ReactNode }) {
+  const { t } = shows;
+  const labels: Record<string, string> = { create: t.catCreate, voice: t.catVoice, accounts: t.catAccounts, agents: t.catAgents, developer: t.catDeveloper, system: t.catSystem };
+  const known = new Set<string>(CATEGORIES);
+  const shelves = [...CATEGORIES.map((key) => ({ key, label: labels[key]!, apps: apps.filter((app) => app.category === key) })), { key: "other", label: t.catOther, apps: apps.filter((app) => !known.has(app.category)) }].filter((shelf) => shelf.apps.length);
+  return (
+    <div className="ex-explore">
+      <header className="ex-explore-head">
+        <div className="ex-explore-intro">
+          <h1>{t.explore}</h1>
+          <p>{t.exploreText}</p>
+        </div>
+      </header>
+      <div id="ex-apps" className="ex-explore-shelves">
+        {shelves.map((shelf) => (
+          <Shelf key={shelf.key} id={`ex-apps-${shelf.key}`} label={shelf.label} apps={shelf.apps} {...shows} />
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** One category's apps. */
+function Shelf({ id, label, apps, t, open, onDetails }: Shows & { id: string; label: string; apps: App[] }) {
   // The rows are a carousel: three rows by two columns a view (one column on a phone), paged by a swipe or the arrows.
   const track = useRef<HTMLUListElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
@@ -74,36 +104,29 @@ export function Apps({ t, open, onDetails }: { t: Strings; open: () => void; onD
     el.scrollTo({ left: (Math.round(el.scrollLeft / view) + by) * view, behavior: "smooth" });
   }
   return (
-    <div className="ex-explore">
-      <header className="ex-explore-head">
-        <div className="ex-explore-intro">
-          <h1>{t.explore}</h1>
-          <p>{t.exploreText}</p>
-        </div>
-      </header>
-      <section className="ex-explore-section" aria-labelledby="ex-apps">
-          <div className="ex-explore-sechead">
-            <h2 id="ex-apps">{t.apps}</h2>
-            {edge.start && edge.end ? null : (
-              <div className="ex-explore-arrows">
-                <IconButton icon="arrow-left-02" label={t.previous} disabled={edge.start} onClick={() => page(-1)} />
-                <IconButton icon="arrow-right-02" label={t.next} disabled={edge.end} onClick={() => page(1)} />
-              </div>
-            )}
+    <section className="ex-explore-section" aria-labelledby={id}>
+      <div className="ex-explore-sechead">
+        <h2 id={id}>{label}</h2>
+        {edge.start && edge.end ? null : (
+          <div className="ex-explore-arrows">
+            <IconButton icon="arrow-left-02" label={t.previous} disabled={edge.start} onClick={() => page(-1)} />
+            <IconButton icon="arrow-right-02" label={t.next} disabled={edge.end} onClick={() => page(1)} />
           </div>
-          <ul className="ex-catalog-rows" ref={track}>
-            {apps.map((app) => (
-              <li key={app.name} className="ex-catalog-row">
-                <AppIcon name={app.name} />
-                <button type="button" className="ex-catalog-text" aria-haspopup="dialog" onClick={() => onDetails(app)}>
-                  <span className="ex-catalog-name">{app.name}</span>
-                  <span className="ex-catalog-desc">{app.description}</span>
-                </button>
-                <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={open} />
-              </li>
-            ))}
-          </ul>
-      </section>
-    </div>
+        )}
+      </div>
+      {/* Up to three rows: a shelf that fits one view fills its rows evenly across both columns. */}
+      <ul className="ex-catalog-rows" ref={track} style={{ "--rows": Math.min(3, Math.ceil(apps.length / 2)), "--rows-narrow": Math.min(3, apps.length) } as CSSProperties}>
+        {apps.map((app) => (
+          <li key={app.name} className="ex-catalog-row">
+            <AppIcon name={app.name} />
+            <button type="button" className="ex-catalog-text" aria-haspopup="dialog" onClick={() => onDetails(app)}>
+              <span className="ex-catalog-name">{app.name}</span>
+              <span className="ex-catalog-desc">{app.description}</span>
+            </button>
+            {app.soon ? null : <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={open} />}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
