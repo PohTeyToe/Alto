@@ -31,18 +31,6 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
-/** The glyphs Icon.tsx has none of, drawn like its own. */
-const GLYPHS = {
-  folder: "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z",
-  cloud: "M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z",
-};
-
-const Glyph = ({ d }: { d: string }) => (
-  <svg className="picker-glyph" viewBox="0 0 24 24" aria-hidden>
-    <path d={d} />
-  </svg>
-);
-
 /** A name with its app's extension after it, dimmed: for show, never part of the name. */
 const Named = ({ name, ext }: { name: string; ext?: string }) => (
   <span className="picker-row-name">
@@ -341,7 +329,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       const n = files?.filter((f) => hostOf(f) === r.host).length;
       return (
         <button type="button" className="picker-row" data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={`Host ${hostLabel(r.host)}`} onClick={() => go({ host: r.host, folder: "" })}>
-          {r.host === CLOUD ? <Glyph d={GLYPHS.cloud} /> : <Icon name="server-stack-01" />}
+          {r.host === CLOUD ? <Icon name="cloud" /> : <Icon name="server-stack-01" />}
           <span className="picker-row-name">{hostLabel(r.host)}</span>
           {n !== undefined && <span className="picker-row-meta">{fileCount(n)}</span>}
           <Icon name="arrow-right-01" size={14} />
@@ -358,7 +346,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
           aria-label={`Folder ${r.folder.name}`}
           onClick={() => go({ host: place!.host, folder: r.folder.id })}
         >
-          <Glyph d={GLYPHS.folder} />
+          <Icon name="folder-01" />
           <span className="picker-row-name">{r.folder.name}</span>
           <Icon name="arrow-right-01" size={14} />
         </button>
@@ -498,7 +486,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
               {making && (
                 <li>
                   <div className="picker-row making">
-                    <Glyph d={GLYPHS.folder} />
+                    <Icon name="folder-01" />
                     <input
                       className="picker-folder-name"
                       aria-label="New folder name"
