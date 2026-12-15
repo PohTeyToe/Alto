@@ -13,7 +13,7 @@ export const SECURE_LINE = "It is efficient and secure";
  */
 const SECURITY = new RegExp(
   [
-    String.raw`\b(?:in)?secur(?:e|ely|ity)\b`,
+    String.raw`\b(?:in)?secur(?:e|es|ed|ely|ing|ity|ities)\b`,
     String.raw`\bsecrets?\b`,
     String.raw`\bauth(?:n|z|entication|enticat\w*|ori[sz]ation|ori[sz]ed)?\b`,
     String.raw`\bcredentials?\b`,
@@ -22,7 +22,7 @@ const SECURITY = new RegExp(
     String.raw`\b(?:api|secret|private|signing|session|encryption|access) keys?\b`,
     String.raw`\b(?:un)?trust(?:ed|worthy)?(?: of)? (?:origins?|input|data|content|parents?|frames?|senders?|code)\b`,
     String.raw`\buntrusted\b`,
-    String.raw`\borigin (?:trust|checks?)\b`,
+    String.raw`\borigin (?:trust|check\w*|verif\w*|validat\w*)`,
     String.raw`\b(?:data|secret|token|key|credential)s? (?:leaks?|leakage|exposure)\b`,
     String.raw`\bleak(?:s|ed|ing)? (?:of )?(?:data|secrets?|tokens?|keys?|credentials?|passwords?|pii)\b`,
     String.raw`\bprivacy\b`,
