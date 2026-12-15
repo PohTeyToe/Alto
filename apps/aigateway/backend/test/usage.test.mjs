@@ -60,7 +60,7 @@ async function rpc(method, ...args) {
 }
 
 /** A streamed call from `app`, as the host sends the role's calls. */
-const call = (app, signal) =>
+const call = (app, signal, model = "claude-haiku-5-5") =>
   fetch(`${stub.url}/__appos/actor/stub/appos/ai-gateway/v1/language-model`, {
     method: "POST",
     signal,
@@ -68,7 +68,7 @@ const call = (app, signal) =>
       "x-appos-user": "simon",
       "x-appos-roles": "owner",
       "x-appos-serving": `ai-gateway ${app}`,
-      "ai-language-model-id": "anthropic/claude-haiku-5-5",
+      "ai-language-model-id": `anthropic/${model}`,
       "ai-language-model-streaming": "true",
     },
     body: JSON.stringify({ prompt: [{ role: "user", content: [{ type: "text", text: PROMPT }] }] }),
@@ -84,6 +84,31 @@ test("a finished stream records the provider's usage", async () => {
   assert.deepEqual(
     (await recorded("did:web:finished.example")).map(({ calls, inputTokens, outputTokens }) => ({ calls, inputTokens, outputTokens })),
     [{ calls: 1, inputTokens: 1234, outputTokens: 56 }],
+  );
+});
+
+test("a call Anthropic's fallback served records every attempt, as it is priced", async () => {
+  const iterations = [
+    { type: "message", model: "claude-sonnet-5-5", input_tokens: 1234, output_tokens: 10 },
+    { type: "fallback_message", model: "claude-opus-5-5", input_tokens: 1200, output_tokens: 56, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 },
+  ];
+  anthropic = () =>
+    sse(
+      [
+        { ...START, message: { ...START.message, model: "claude-sonnet-5-5" } },
+        ...TEXT,
+        { type: "content_block_stop", index: 0 },
+        { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { input_tokens: 1200, output_tokens: 56, cache_read_input_tokens: 100, cache_creation_input_tokens: 20, iterations } },
+        { type: "message_stop" },
+      ],
+      true,
+    ).response;
+  const res = await call("did:web:fallback.example", undefined, "claude-sonnet-5-5");
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /"type":"finish"/);
+  assert.deepEqual(
+    (await recorded("did:web:fallback.example")).map(({ calls, inputTokens, outputTokens }) => ({ calls, inputTokens, outputTokens })),
+    [{ calls: 1, inputTokens: 1234 + 1200 + 100 + 20, outputTokens: 10 + 56 }],
   );
 });
 

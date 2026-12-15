@@ -184,7 +184,7 @@ export class Gateway extends DurableObject {
     try {
       if (request.headers.get("ai-language-model-streaming") !== "true") {
         const { content, finishReason, usage, providerMetadata, warnings } = await model.doGenerate(opts);
-        meter.part({ type: "finish", usage });
+        meter.part({ type: "finish", usage, providerMetadata });
         count();
         return Response.json({ content, finishReason, usage, providerMetadata, warnings }, { headers: { "cache-control": "no-store" } });
       }
