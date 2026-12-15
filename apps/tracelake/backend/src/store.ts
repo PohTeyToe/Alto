@@ -142,8 +142,9 @@ export class Store {
       sql(`ALTER TABLE files ADD COLUMN importer TEXT`);
     }
     // An unfinished line an earlier version kept for the next frame: dropped, and the next frame's rest of it left out.
-    // The column stays (empty) so that version, run again, still writes its rows.
-    sql(`UPDATE files SET skip = 1, carry = NULL WHERE carry IS NOT NULL`);
+    // An empty carry (the frame ended on a line end) only goes: the next frame starts on a line. The column stays
+    // (empty) so that version, run again, still writes its rows.
+    sql(`UPDATE files SET skip = CASE WHEN length(carry) > 0 THEN 1 ELSE skip END, carry = NULL WHERE carry IS NOT NULL`);
     sql(`CREATE TABLE IF NOT EXISTS machines (machine TEXT PRIMARY KEY, importer TEXT NOT NULL)`);
     sql(`CREATE INDEX IF NOT EXISTS files_session ON files (machine, agent, session)`);
     sql(`CREATE TABLE IF NOT EXISTS sessions (

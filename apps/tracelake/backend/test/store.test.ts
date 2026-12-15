@@ -206,3 +206,18 @@ test("a carry an earlier version kept is cleared when the store opens, and the r
   await store.append(blobs, at(a.length + half), frame(cut.slice(half) + b), alice);
   assert.equal(store.sessions()[0]?.output, 12);
 });
+
+test("an empty carry an earlier version kept is cleared when the store opens, and the next frame's first line kept", async () => {
+  const db = new DatabaseSync(":memory:");
+  const blobs = memoryBlobs();
+  const a = assistant("msg_1", 7);
+  const b = assistant("msg_2", 5);
+  await new Store(sqlOver(db)).append(blobs, at(0), frame(a), alice);
+  // As an earlier version left a frame that ended on a line end: an empty carry, skip off.
+  db.prepare(`UPDATE files SET carry = ?, skip = 0`).run(Buffer.alloc(0));
+  const store = new Store(sqlOver(db));
+  assert.equal(db.prepare(`SELECT carry IS NULL AS gone FROM files`).get()?.gone, 1);
+  assert.equal(db.prepare(`SELECT skip FROM files`).get()?.skip, 0);
+  await store.append(blobs, at(a.length), frame(b), alice);
+  assert.equal(store.sessions()[0]?.output, 12);
+});
