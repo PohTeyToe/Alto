@@ -4,8 +4,8 @@
 //                                                    ANTHROPIC_API_KEY for craft runs (keyproxy.ts), and
 //                                                    BAKEOFF_RUN_TOKENS, each craft run's budget (2,000,000)
 //   bakeoff-runner --kind cloud <link>               appOS Cloud's runner: craft runs queued for appOS Cloud only,
-//                                                    paid from ANTHROPIC_API_KEY (cloud.ts); signed out, it signs
-//                                                    in first, its link and code in its output
+//                                                    paid from ANTHROPIC_API_KEY through the key proxy (cloud.ts);
+//                                                    signed out, it signs in first, its link and code in its output
 //   bakeoff-runner copy <from link> <to link>        copies one file's ended runs into another (copyRuns), to move
 //                                                    a file to another host
 //
@@ -102,13 +102,15 @@ export const runDir = (run: Pick<Run, "id">) => join(RUNS, `run-${run.id}-${proc
 /** The runs going on in this runner, by folder: how to stop each, saying why (watchDisk). */
 export const live = new Map<string, (why: string) => void>();
 /**
- * The free space a runner keeps where its runs' folders are (BAKEOFF_MIN_FREE_MB, 2,048 unless set): with less, it
- * claims no run and stops the live run whose folder is largest. A run writes without limit, and others share the disk.
+ * The free space a runner keeps where its runs' folders are (BAKEOFF_MIN_FREE_MB, 2,048 unless set, and a twentieth of
+ * the inodes): with less, it claims no run and stops the live run whose folder is largest. A run writes without limit,
+ * and others share the disk; an empty file costs an inode and next to no bytes, and a filesystem with a fixed count
+ * (ext4) can run out of them with its bytes nearly all free. One that makes them as needed counts 0.
  */
 const minFree = () => Number(process.env.BAKEOFF_MIN_FREE_MB || 2048) * 1024 * 1024;
 const lowOnDisk = () => {
-  const { bavail, bsize } = statfsSync(HOME);
-  return bavail * bsize < minFree();
+  const { bavail, bsize, files, ffree } = statfsSync(HOME);
+  return bavail * bsize < minFree() || (files > 0 && ffree < files / 20);
 };
 /** How often a runner looks at its free space, with runs going or a claim waiting on it. */
 const DISK_MS = 10_000;
@@ -119,7 +121,7 @@ export function watchDisk() {
     if (!live.size || !lowOnDisk()) return;
     const sized = await Promise.all([...live.keys()].map(async (dir) => ({ dir, kb: await helper("du", ["-sk", dir], "").then((out) => Number.parseInt(out, 10) || 0, () => 0) })));
     const largest = sized.reduce((a, b) => (b.kb > a.kb ? b : a));
-    say(`Under ${minFree() / 1024 / 1024} MB free: stopping the run in ${largest.dir}, the largest (${largest.kb} KB).`);
+    say(`Under ${minFree() / 1024 / 1024} MB, or a twentieth of the inodes, free: stopping the run in ${largest.dir}, the largest (${largest.kb} KB).`);
     live.get(largest.dir)?.(`Stopped: the runner's disk was nearly full, and this run's folder was the largest (${Math.round(largest.kb / 1024)} MB).`);
   }, DISK_MS).unref();
 }
@@ -454,6 +456,8 @@ const LIMITED = ["timeout", "-s", "KILL", String(SCRIPT_MS / 1000), "setpriv", "
 const SCRIPT_GRACE_MS = 30_000;
 /** How much of a helper's stderr is kept, from its end, for a failure to say. */
 const HELPER_ERRORS = 4096;
+/** How long a helper's pipes stay open past its exit, for the last of what it printed. */
+const HELPER_DRAIN_MS = 1_000;
 
 /**
  * Runs one of the runner's helpers (a script on a run's folder) without holding up the process: its stdout, given
@@ -479,8 +483,10 @@ export function helper(command: string, args: string[], input: string, options: 
     child.stderr.on("data", (chunk: Buffer) => (errors = Buffer.concat([errors, chunk]).subarray(-HELPER_ERRORS)));
     child.stdin.on("error", () => {}); // It exited before reading it all: its exit says why.
     child.on("error", (error) => (clearTimeout(timer), reject(error)));
+    // A process it left running (a git filter's) keeps its pipes open, and "close" waits for them: they're cut a
+    // moment after it exits.
+    child.on("exit", () => (clearTimeout(timer), setTimeout(() => (child.stdout.destroy(), child.stderr.destroy()), HELPER_DRAIN_MS)));
     child.on("close", (code, signal) => {
-      clearTimeout(timer);
       if (code === 0 && !failed) return resolve(Buffer.concat(out).toString("utf8"));
       reject(new Error(failed ?? (errors.toString("utf8").trim().split("\n").slice(-3).join(" ") || `It exited with ${code ?? signal}.`)));
     });
@@ -965,7 +971,7 @@ export async function serve(file: Bakeoff, runner: string, claims: Claims, run: 
   for (;;) {
     try {
       if (lowOnDisk()) {
-        if (!low) say(`Under ${minFree() / 1024 / 1024} MB free under ${HOME}: claiming no runs until there's more.`);
+        if (!low) say(`Under ${minFree() / 1024 / 1024} MB, or a twentieth of the inodes, free under ${HOME}: claiming no runs until there's more.`);
         low = true;
         await sleep(DISK_MS);
         continue;

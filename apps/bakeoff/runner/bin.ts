@@ -4,7 +4,7 @@
 // copies one file's ended runs into another. Apart from runner.ts, so a test can import that without starting it.
 import { hostname } from "node:os";
 import { SignedOut, bearer, signIn, signInAt } from "../../../packages/appos-cli/src/auth.ts";
-import { cloudSettings, runCloud } from "./cloud.ts";
+import { cloudSettings, runCloud, startClean } from "./cloud.ts";
 import { CLAUDE_MODELS, runCraft } from "./craft.ts";
 import { startKeyProxy } from "./keyproxy.ts";
 import { IMAGE, copyRuns, ensureImage, fileAt, hasAntigravity, plural, runOne, say, serve, sweep, watchDisk } from "./runner.ts";
@@ -16,8 +16,7 @@ const fail = (error: unknown): never => {
 };
 
 if (process.argv[2] === "--kind" && process.argv[3] === "cloud") {
-  // appOS Cloud's runner: BAKEOFF_CONCURRENCY slots, each a runner of its own name claiming over a connection of its
-  // own (a claim fails the runs its runner left running, so two slots can't share a name).
+  // appOS Cloud's runner: one run at a time, as BAKEOFF_RUNNER_NAME (a claim fails the runs its name left running).
   const link = process.argv[4];
   const settings = cloudSettings(process.env);
   if (!link || !URL.canParse(link)) {
@@ -28,19 +27,15 @@ if (process.argv[2] === "--kind" && process.argv[3] === "cloud") {
     process.stderr.write(`bakeoff-runner: ${settings.error}\n`);
     process.exit(2);
   }
+  const proxy = await startKeyProxy({ upstream: settings.upstream, apiKey: settings.apiKey, hosts: (port) => [`127.0.0.1:${port}`], models: CLAUDE_MODELS, say }).catch(fail);
+  await startClean(settings.runUid).catch(fail);
+  const claude = { proxy, base: `http://127.0.0.1:${proxy.port}`, key: settings.apiKey ?? "", tokens: settings.tokens };
   // Signed out (a new container's first start): the device grant, its link and code in the output, as `appos login`.
   await bearer({ url: link, name: "bakeoff" }).catch((error: unknown) => (error instanceof SignedOut ? signIn(signInAt(link), say) : Promise.reject(error)));
-  // The same names at every start (a container's hostname isn't), so a restarted runner fails the runs it left running.
-  const runner = (process.env.BAKEOFF_RUNNER || "appos-cloud").slice(0, 90);
-  const proxy = await startKeyProxy({ upstream: settings.claude.ANTHROPIC_BASE_URL || "https://api.anthropic.com", apiKey: settings.claude.ANTHROPIC_API_KEY, hosts: (port) => [`127.0.0.1:${port}`], models: CLAUDE_MODELS, say });
-  const claude = { proxy, base: `http://127.0.0.1:${proxy.port}`, key: settings.claude.ANTHROPIC_API_KEY ?? "", tokens: settings.tokens };
-  say(`${runner} runs ${link}'s craft runs for appOS Cloud: ${settings.concurrency} at a time, each up to ${settings.timeoutMs / 60_000} minutes and ${settings.tokens.toLocaleString("en")} tokens.`);
-  await Promise.all(
-    Array.from({ length: settings.concurrency }, (_, i) => {
-      const file = fileAt(link);
-      return serve(file, `${runner}-${i + 1}`, { agents: ["claude-code"], kinds: ["craft"], on: "cloud" }, (run) => runCloud(file, run, settings, claude, i + 1));
-    }),
-  ).catch(fail);
+  say(`${settings.name} runs ${link}'s craft runs for appOS Cloud, one at a time, each up to ${settings.timeoutMs / 60_000} minutes and ${settings.tokens.toLocaleString("en")} tokens.`);
+  const file = fileAt(link);
+  watchDisk();
+  await serve(file, settings.name, { agents: ["claude-code"], kinds: ["craft"], on: "cloud" }, (run) => runCloud(file, run, settings, claude)).catch(fail);
 } else if (process.argv[2] === "copy") {
   // bakeoff-runner copy <from file's CLI URL> <to file's CLI URL>: the runs of one file into another, for good.
   const [, from, to] = process.argv.slice(2);
