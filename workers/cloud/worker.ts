@@ -341,7 +341,10 @@ export interface Notice {
   at: number;
   /** One notice per key: a newer one takes its place (a file's storage notice, storage-warning.ts). */
   key?: string;
-  /** The file's address in the shell (/<handle>/<folders>/<name>), opened when the notice is tapped. */
+  /**
+   * Where a tap opens it, in the shell: a file's address (/<handle>/<folders>/<name>) for a storage notice, the file
+   * as /a/<app>/<id> for an app's notify().
+   */
   path?: string;
 }
 

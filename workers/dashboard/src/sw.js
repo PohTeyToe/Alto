@@ -137,8 +137,9 @@ self.addEventListener("fetch", (event) => {
 
 // A push is a notice an app sent (workers/cloud/push.ts PushPayload). Every push shows one, since Safari ends a
 // subscription whose pushes show nothing: the app's name as the title (as the person allowed it), so no app passes as
-// appOS or as another app, and its text under it. Its tag is the notice's Inbox key, which the cloud makes per app and
-// file, so a newer notice replaces only its own; the shell closes it once the notice is gone (src/lib/push.ts).
+// appOS or as another app, and its text under it. A notice with an Inbox key (none from notify() yet) is tagged with
+// it, so a newer one replaces it and the shell closes it once the notice is gone (src/lib/push.ts); one without a key
+// stands alone.
 self.addEventListener("push", (event) => {
   let p = null;
   try {
