@@ -2426,9 +2426,105 @@ button.file-row-open {
   -webkit-user-select: none;
   user-select: none;
 }
-/* Home's apps as the icon grid. */
+/* The design system's SkeletonReveal (components/SkeletonReveal.tsx): shapes that pulse while something loads, then
+   cross-fade into it over 400ms with a 2px blur. Both share one grid cell, so nothing jumps. */
+.reveal {
+  display: grid;
+}
+.reveal > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.reveal-skeleton {
+  pointer-events: none;
+  transition: opacity 400ms ease-in-out;
+}
+.reveal-content {
+  transition:
+    opacity 400ms ease-in-out,
+    filter 400ms ease-in-out;
+}
+.reveal[data-phase="fade"] .reveal-skeleton {
+  opacity: 0;
+}
+.reveal[data-phase="wait"] .reveal-content,
+.reveal[data-phase="skeleton"] .reveal-content {
+  opacity: 0;
+  filter: blur(2px);
+  visibility: hidden;
+  transition: none;
+}
+/* Home's list and grid, on a switch between them: the new one settles in from slightly small, its apps one after
+   another from the first. Short, since the person asked for it and the apps are already there. */
+.view-in li {
+  animation: view-in 250ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 18ms);
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-in li {
+    animation: none;
+  }
+}
+.skeleton {
+  display: block;
+  flex: none;
+  height: 12px;
+  border-radius: 5px;
+  background: var(--fill-hover);
+  animation: skeleton-pulse 900ms ease-in-out infinite alternate;
+}
+.skeleton-lines {
+  gap: 8px;
+}
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  .reveal-skeleton,
+  .reveal-content {
+    transition: none;
+  }
+}
+
+/* Home's apps as the icon grid. Its columns are as wide as an icon and spread edge to edge, so the first icon starts
+   under the title and the last ends under Add, as the list's rows do. A name is centred under its icon and may be
+   wider than it. */
 .home-grid {
   margin-top: 16px;
+  grid-template-columns: repeat(auto-fill, var(--icon));
+  justify-content: space-between;
+  gap: 28px 32px;
+}
+.home-grid .app-icon {
+  padding: 0;
+}
+.home-grid .app-label {
+  flex: none;
+  max-width: calc(var(--icon) + 28px);
+}
+.home-grid .update-badge {
+  top: -4px;
+}
+@media (max-width: 520px) {
+  .home-grid {
+    grid-template-columns: repeat(4, var(--icon));
+    gap: 24px 0;
+  }
+  .home-grid .app-label {
+    max-width: calc(var(--icon) + 20px);
+  }
 }
 
 /* Home's apps as list rows (HomeSheets.tsx AppList), after the design system's ListRow: two columns, a 36px

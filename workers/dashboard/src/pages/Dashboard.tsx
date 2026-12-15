@@ -8,6 +8,7 @@ import { useNavigate } from "react-router";
 import {
   AppGrid,
   AppList,
+  AppsSkeleton,
   ConfirmDialog,
   OpenUrlSheet,
   TrashSheet,
@@ -15,6 +16,7 @@ import {
 } from "../components/HomeSheets";
 import { Icon, IconSwap } from "../components/Icon";
 import { Menu, type MenuItem, type MenuProps } from "../components/Menu";
+import { SkeletonReveal } from "../components/SkeletonReveal";
 import { downloadApp, getApp, listApps, onAppsChanged, publisherLabel, type AppSummary } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
@@ -99,8 +101,11 @@ export function Dashboard() {
   /** The Filter button, while its menu is open. */
   const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
   const [view, setView] = useState<View>(savedView);
+  /** The person has switched between list and grid here: from then on a view rises in (styles.css .view-in). */
+  const [switched, setSwitched] = useState(false);
   const showAs = (v: View) => {
     setView(v);
+    setSwitched(true);
     try {
       localStorage.setItem(VIEW_KEY, v);
     } catch {}
@@ -426,9 +431,15 @@ export function Dashboard() {
         </div>
       </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
-      {appItems.length > 0 && (view === "grid" ? <AppGrid items={appItems} className="home-grid" /> : <AppList items={appItems} />)}
-      {apps && allApps.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
-      {apps && allApps.length > 0 && appItems.length === 0 && <p className="home-empty">No apps match.</p>}
+      <SkeletonReveal loading={!apps} skeleton={<AppsSkeleton view={view} />}>
+        {appItems.length > 0 && (
+          <div key={view} className={switched ? "view-in" : undefined}>
+            {view === "grid" ? <AppGrid items={appItems} className="home-grid" /> : <AppList items={appItems} />}
+          </div>
+        )}
+        {apps && allApps.length === 0 && <p className="home-empty">No apps yet. Drag an app file here.</p>}
+        {apps && allApps.length > 0 && appItems.length === 0 && <p className="home-empty">No apps match.</p>}
+      </SkeletonReveal>
 
       <div className="dock-area">
         <AppGrid items={dockItems} className="dock" label="Dock" />

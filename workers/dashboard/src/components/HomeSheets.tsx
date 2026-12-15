@@ -1,7 +1,8 @@
 // Home's apps grid and sheets: Trash, built-ins and a confirm dialog;
 // and the header's Open by URL. Native <dialog>s, styled like App info.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AppIcon } from "./AppIcon";
+import { Skeleton } from "./SkeletonReveal";
 import { type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
 
@@ -88,8 +89,8 @@ export function AppGrid({ items, className = "", label = "Apps" }: { items: Apps
   const longPress = useLongPress();
   return (
     <ul className={`app-grid ${className}`.trim()} aria-label={label}>
-      {items.map((a) => (
-        <li key={a.key}>
+      {items.map((a, i) => (
+        <li key={a.key} style={{ "--i": i } as CSSProperties}>
           <button type="button" className="app-icon" aria-description={a.update ? "Update available" : undefined} {...openHandlers(a, longPress)}>
             <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
             {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
@@ -109,8 +110,8 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
   const longPress = useLongPress();
   return (
     <ul className="app-list" aria-label={label}>
-      {items.map((a) => (
-        <li key={a.key} className="app-row">
+      {items.map((a, i) => (
+        <li key={a.key} className="app-row" style={{ "--i": i } as CSSProperties}>
           <button type="button" className="app-row-open" aria-description={a.update ? "Update available" : undefined} {...openHandlers(a, longPress)}>
             <span className="app-row-media">
               <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
@@ -137,6 +138,33 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
               </svg>
             </button>
           )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Home's apps while they load: placeholders in the shape of the list's rows, or of the grid's icons and names. */
+export function AppsSkeleton({ view }: { view: "list" | "grid" }) {
+  const widths = [72, 96, 64, 88, 80, 104];
+  return view === "grid" ? (
+    <ul className="app-grid home-grid">
+      {[...widths, 72, 88].map((w, i) => (
+        <li key={i} className="app-icon">
+          <Skeleton width="var(--icon)" height="var(--icon)" radius="22.5%" />
+          <Skeleton width={w * 0.6} />
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ul className="app-list">
+      {widths.map((w, i) => (
+        <li key={i} className="app-row">
+          <Skeleton width={36} height={36} radius={10} />
+          <span className="app-row-text skeleton-lines">
+            <Skeleton width={w} />
+            <Skeleton width={w + 80} />
+          </span>
         </li>
       ))}
     </ul>
