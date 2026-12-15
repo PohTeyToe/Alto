@@ -11,6 +11,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
+import { Icon } from "./Icon";
 
 /**
  * The person's avatar (the first signed-in account's face, or a blank one) and
@@ -41,10 +42,7 @@ export function HeaderMenus() {
           <Avatar label={first.label} image={first.image} />
         ) : (
           <span className="avatar avatar-blank" aria-hidden>
-            <svg viewBox="0 0 16 16" width="16" height="16">
-              <circle cx="8" cy="5.5" r="2.75" fill="currentColor" />
-              <path d="M2.5 14c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5z" fill="currentColor" />
-            </svg>
+            <Icon name="user" />
           </span>
         )}
       </button>

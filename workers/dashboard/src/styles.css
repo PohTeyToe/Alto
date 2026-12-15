@@ -1433,20 +1433,8 @@ input.sharing-manual {
   color: var(--muted);
 }
 
-.sharing-glyph {
-  width: 16px;
-  height: 16px;
+button.ghost.sharing-pick > svg {
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.sharing-glyph.chevron {
-  width: 14px;
-  height: 14px;
   opacity: 0.8;
 }
 
@@ -2393,7 +2381,7 @@ button.ghost.danger:hover {
   border-radius: 999px;
 }
 
-.share-icon {
+.pwa-banner span svg {
   vertical-align: -2px;
 }
 

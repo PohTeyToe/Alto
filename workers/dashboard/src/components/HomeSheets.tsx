@@ -141,11 +141,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
               aria-expanded={Boolean(a.menuOpen)}
               onClick={(e) => a.menu!(0, 0, e.currentTarget)}
             >
-              <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden>
-                <circle cx="4" cy="9" r="1.4" fill="currentColor" />
-                <circle cx="9" cy="9" r="1.4" fill="currentColor" />
-                <circle cx="14" cy="9" r="1.4" fill="currentColor" />
-              </svg>
+              <Icon name="more-horizontal" size={18} />
             </button>
           )}
         </li>

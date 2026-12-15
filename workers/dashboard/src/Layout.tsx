@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AppIcon } from "./components/AppIcon";
+import { Icon } from "./components/Icon";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
@@ -337,9 +338,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         onPointerDown={(e) => e.stopPropagation()}
         onClick={close}
       >
-        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
-          <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
+        <Icon name="cancel-01" size={14} />
       </button>
     </li>
   );

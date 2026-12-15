@@ -34,6 +34,7 @@ import { stopVoice } from "../lib/capabilities/voice";
 import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
+import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 
 const PANES: { id: SettingsPane; title: string }[] = [
@@ -73,9 +74,7 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
           ))}
         </div>
         <button type="button" className="ghost settings-close" aria-label="Close" onClick={close}>
-          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
-            <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
+          <Icon name="cancel-01" size={14} />
         </button>
       </nav>
       <div key={pane} className="settings settings-pane">
