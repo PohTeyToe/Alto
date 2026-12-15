@@ -146,41 +146,62 @@ test("a machine from before machines were kept goes to who imported its files", 
   assert.deepEqual(await store.append(blobs, { machine: MACHINE, agent: AGENT, path: "-Users-alice-proj/44444444-2222-4333-8444-555555555555.jsonl", offset: 0 }, frame(ALICE), alice), { size: ALICE.length });
 });
 
-// A log's unfinished last line waits in its row for the next frame (store.ts MAX_CARRY). The row is in the file's
-// SQLite, which the blobs' room doesn't count, so a frame of a few bytes keeps at most a line's worth there.
-const CARRY = 256 * 1024;
+// The row keeps nothing of a log's unfinished last line (it is in the file's SQLite, which the blobs' room doesn't
+// count): only the lines a frame holds whole are summarized.
 const carryOf = (db: DatabaseSync) => Number(db.prepare(`SELECT length(carry) AS n FROM files`).get()?.n ?? 0);
+const assistant = (id: string, output: number) =>
+  `${JSON.stringify({ type: "assistant", timestamp: "2026-12-14T10:00:00.000Z", message: { id, model: "claude-opus-5-5", usage: { input_tokens: 3, output_tokens: output }, content: [{ type: "text", text: "ok" }] } })}\n`;
 
-test("a tiny frame of a long unfinished line keeps at most a line's worth", async () => {
-  const db = new DatabaseSync(":memory:");
-  const store = new Store(sqlOver(db));
-  const tiny = frame("a".repeat(1024 * 1024));
-  assert.ok(tiny.length < 1024, `${tiny.length} bytes`);
-  assert.deepEqual(await store.append(memoryBlobs(), at(0), tiny, alice), { size: 1024 * 1024 });
-  assert.ok(carryOf(db) <= CARRY, `${carryOf(db)} bytes kept`);
-});
-
-test("an unfinished line carried across frames stays under the bound", async () => {
+test("whole lines are summarized across frames", async () => {
   const db = new DatabaseSync(":memory:");
   const store = new Store(sqlOver(db));
   const blobs = memoryBlobs();
-  const part = "b".repeat(64 * 1024);
-  for (let i = 0; i < 12; i++) {
-    await store.append(blobs, at(i * part.length), frame(part), alice);
-    assert.ok(carryOf(db) <= CARRY, `${carryOf(db)} bytes kept after frame ${i + 1}`);
-  }
-  assert.equal(store.held(MACHINE)[0]!.size, 12 * part.length);
-});
-
-test("a line under the bound split across frames is still summarized", async () => {
-  const store = new Store(sqlOver(new DatabaseSync(":memory:")));
-  const blobs = memoryBlobs();
-  const message = { id: "msg_1", model: "claude-opus-5-5", usage: { input_tokens: 3, output_tokens: 7 }, content: [{ type: "text", text: "x".repeat(200 * 1024) }] };
-  const line = `${JSON.stringify({ type: "assistant", timestamp: "2026-12-14T10:00:00.000Z", message })}\n`;
-  const cut = 150 * 1024;
-  await store.append(blobs, at(0), frame(line.slice(0, cut)), alice);
-  await store.append(blobs, at(cut), frame(line.slice(cut)), alice);
+  const a = assistant("msg_1", 7);
+  const b = assistant("msg_2", 5);
+  await store.append(blobs, at(0), frame(a), alice);
+  await store.append(blobs, at(a.length), frame(b), alice);
   const [s] = store.sessions();
-  assert.equal(s?.output, 7);
+  assert.equal(s?.output, 12);
   assert.equal(s?.model, "claude-opus-5-5");
+  assert.equal(carryOf(db), 0);
+});
+
+test("a frame's unfinished last line isn't kept, and its rest is left out of the summary", async () => {
+  const db = new DatabaseSync(":memory:");
+  const store = new Store(sqlOver(db));
+  const blobs = memoryBlobs();
+  const a = assistant("msg_1", 7);
+  const cut = assistant("msg_2", 100);
+  const b = assistant("msg_3", 5);
+  const half = Math.floor(cut.length / 2);
+  // A tiny frame of a long unfinished line keeps nothing of it.
+  const tiny = frame(`${a}${"a".repeat(1024 * 1024)}`);
+  assert.ok(tiny.length < 2048, `${tiny.length} bytes`);
+  await store.append(blobs, at(0), frame(a + cut.slice(0, half)), alice);
+  assert.equal(carryOf(db), 0);
+  await store.append(blobs, at(a.length + half), frame(cut.slice(half) + b), alice);
+  assert.equal(carryOf(db), 0);
+  assert.equal(store.sessions()[0]?.output, 12);
+  // The raw bytes are all kept.
+  assert.equal(new TextDecoder().decode(blobs.bytes(keyOf(MACHINE, AGENT, PATH))), a + cut + b);
+
+  await store.append(blobs, at(0), tiny, alice);
+  assert.equal(carryOf(db), 0);
+  assert.equal(store.sessions()[0]?.output, 7);
+});
+
+test("a carry kept before is dropped: the next frame's rest of that line is left out", async () => {
+  const db = new DatabaseSync(":memory:");
+  const store = new Store(sqlOver(db));
+  const blobs = memoryBlobs();
+  const a = assistant("msg_1", 7);
+  const cut = assistant("msg_2", 100);
+  const b = assistant("msg_3", 5);
+  const half = Math.floor(cut.length / 2);
+  await store.append(blobs, at(0), frame(a + cut.slice(0, half)), alice);
+  // As an earlier version left it: the unfinished line in carry, skip off.
+  db.prepare(`UPDATE files SET carry = ?, skip = 0`).run(Buffer.from(cut.slice(0, half)));
+  await store.append(blobs, at(a.length + half), frame(cut.slice(half) + b), alice);
+  assert.equal(carryOf(db), 0);
+  assert.equal(store.sessions()[0]?.output, 12);
 });

@@ -9,8 +9,9 @@
 //   machines  one row per machine name: who imports it (the appOS user whose append first used the name).
 //   files     one row per file: where it came from (machine, agent, path in the agent's store), the session the
 //             agent's converter says it belongs to, the raw bytes held (size), the blob's bytes and frames, the last 4 KB of raw bytes (so the CLI can tell an
-//             append from a rewrite), and for a log, its summary (the converter's FileSummary), with the unfinished line
-//             at its end so the next frame can complete it.
+//             append from a rewrite), and for a log, its summary (the converter's FileSummary) of the lines its
+//             frames held whole. carry (an unfinished line once kept for the next frame) is no longer written; one kept
+//             before only says the next frame starts inside a line.
 //   sessions  one row per session: the sums and picks of its files' summaries.
 //
 // An append at offset 0 replaces the file (a new file, or one rewritten in place, such as a SQLite store). An append
@@ -33,13 +34,6 @@ const MAX_FRAME_RAW = 16 * 1024 * 1024;
 const MAX_PATH = 512;
 /** The raw bytes the row keeps of a file's end. */
 const TAIL = 4096;
-/**
- * The longest unfinished line kept between frames, in the file's row (which the blobs' room doesn't count); a longer
- * one is left out of the summary. In 990,087 lines of one machine's Claude Code logs, the longest a converter reads
- * tokens or a title from was 170 KB (an assistant message); every longer one, up to 1.9 MB (tool results and pasted
- * images, attachments, recorded API requests), gives the summary only a time and a folder.
- */
-const MAX_CARRY = 256 * 1024;
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -235,13 +229,15 @@ export class Store {
     const size = (fresh ? 0 : held) + raw.length;
     const tail = concat(fresh ? new Uint8Array() : asBytes(row!.tail), raw).slice(-TAIL);
     let summary: FileSummary | undefined;
-    let carry: Uint8Array | undefined;
     let skip = false;
     if (role.log) {
+      // Only the lines a frame holds whole are summarized; nothing of a line is kept in the row for the next frame. The
+      // importer cuts frames at line ends, and cuts a line only when it alone doesn't fit in one (tool results and
+      // pasted images, which give the summary only a time and a folder). A frame that ends inside a line leaves the
+      // rest of that line, up to the next frame's first line end, out (skip). So does a carry kept before.
       summary = fresh || !row!.summary ? emptySummary() : (JSON.parse(String(row!.summary)) as FileSummary);
-      let bytes = fresh ? raw : concat(asBytes(row!.carry), raw);
-      skip = !fresh && Number(row!.skip) === 1;
-      if (skip) {
+      let bytes = raw;
+      if (!fresh && (Number(row!.skip) === 1 || asBytes(row!.carry).length > 0)) {
         const nl = bytes.indexOf(10);
         bytes = nl === -1 ? new Uint8Array() : bytes.subarray(nl + 1);
         skip = nl === -1;
@@ -249,9 +245,7 @@ export class Store {
       const end = bytes.lastIndexOf(10);
       const lines = new TextDecoder().decode(bytes.subarray(0, end + 1)).split("\n");
       for (const line of lines) converter.summarize(summary, line);
-      const rest = bytes.subarray(end + 1);
-      if (rest.length > MAX_CARRY) skip = true;
-      else carry = rest.slice();
+      if (end + 1 < bytes.length) skip = true;
     }
 
     let put: { size: number; parts: number };
@@ -268,7 +262,7 @@ export class Store {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (key) DO UPDATE SET size = excluded.size, stored = excluded.stored, frames = excluded.frames, tail = excluded.tail,
          tail_hash = excluded.tail_hash, summary = excluded.summary, carry = excluded.carry, skip = excluded.skip, updated = excluded.updated`,
-      key, machine, agent, p, role.session, role.role, size, put.size, put.parts, tail, await sha256(tail), summary ? JSON.stringify(summary) : null, carry ?? null, skip ? 1 : 0, now,
+      key, machine, agent, p, role.session, role.role, size, put.size, put.parts, tail, await sha256(tail), summary ? JSON.stringify(summary) : null, null, skip ? 1 : 0, now,
     );
     this.#sql(`INSERT OR IGNORE INTO machines (machine, importer) VALUES (?, ?)`, machine, importer);
     this.#refresh(machine, agent as string, role.session);
