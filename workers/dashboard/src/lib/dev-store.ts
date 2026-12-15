@@ -23,9 +23,12 @@ export interface DevApp {
 
 export type DevAppSummary = Omit<DevApp, "files"> & { fileCount: number };
 
-/** Promoted while the installed app it was promoted to is still there: once that app is deleted, it's a draft again. */
-export function isPromoted(dev: Pick<DevApp, "promotedAppId">, installed: { has(id: string): boolean }): boolean {
-  return !!dev.promotedAppId && installed.has(dev.promotedAppId);
+/**
+ * The installed app this dev app was promoted to, while it's still installed: once that app is deleted, the dev app
+ * is a draft again. Read promotedAppId only through this.
+ */
+export function promotedApp(dev: Pick<DevApp, "promotedAppId">, installed: { has(id: string): boolean }): string | undefined {
+  return dev.promotedAppId && installed.has(dev.promotedAppId) ? dev.promotedAppId : undefined;
 }
 
 const DB_NAME = "appos-dev";

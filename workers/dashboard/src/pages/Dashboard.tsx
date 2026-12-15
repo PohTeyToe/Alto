@@ -22,7 +22,7 @@ import { downloadApp, getApp, listApps, madeHere, onAppsChanged, publisherLabel,
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { FILES_APP_DID } from "../lib/files-app";
-import { isPromoted, listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
+import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { AGENTS_DOCS } from "../name";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -357,7 +357,7 @@ export function Dashboard() {
   const matches = (app: { name: string }) => app.name.toLowerCase().includes(needle);
   const showDrafts = passes(filters, true, false);
   const installedItems = installed.filter((a) => matches(a) && passes(filters, madeHere(a.source), !!a.updates?.available)).map(appItem);
-  const unpromoted = drafts?.filter((draft) => !isPromoted(draft, apps ?? new Map()));
+  const unpromoted = drafts?.filter((draft) => !promotedApp(draft, apps ?? new Map()));
   const draftItems: AppsItem[] = (showDrafts ? unpromoted ?? [] : []).filter(matches).map((draft) => ({
     key: draft.id,
     appKey: draft.id,
