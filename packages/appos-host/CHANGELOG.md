@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `unstable_dbatBroker` takes `onAllowNeeded(needed)`: given, the page shows the broker's frame itself while it waits for
+  a tap for storage access (its button now says "Allow"); without it the broker shows its bar at the foot of the page.
 - An app gets `unstable_dbat`'s broker only once the broker's page has loaded and answered: a broker frame that never
   loads isn't handed to apps (their token asks fail with `no-broker` instead of waiting on it).
 - A `did:plc` app is signed by the one Ed25519 key `<did>#appos` in its document's `verificationMethod` (plc.directory

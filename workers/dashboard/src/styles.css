@@ -990,6 +990,23 @@ select:disabled {
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
 }
 
+/* A host's broker waiting for its Allow tap (lib/dbat.ts AllowSheet): its frame lies over the slot. */
+.allow-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.32);
+}
+.allow-sheet {
+  width: min(400px, calc(100vw - 32px));
+}
+.allow-sheet-slot {
+  height: 56px;
+  margin: 12px 0;
+}
+
 .app-info::backdrop {
   background: rgb(0 0 0 / 0.32);
 }
