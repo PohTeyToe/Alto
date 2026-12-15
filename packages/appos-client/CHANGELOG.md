@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `liveWorker.oauth`'s `signIn()` tells the shell from the click itself, so a sign-in whose host round trip (or the
+  Allow sheet) takes longer than the click's few seconds still takes the tab.
 - Forks. "Fork…" in an app's menu makes the build on this device your own app: signed with a new key
   made here, so a new `did:key` on a new origin, with none of the original's storage, tokens, sign-ins or grants. The
   fork's signed manifest gets `appos.heritage` (`[{ did, name?, version?, build?, forked? }]`, oldest first): credit

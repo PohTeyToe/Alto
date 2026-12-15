@@ -101,7 +101,9 @@ function mayAct(appId: string, now = Date.now()): boolean {
 }
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
-const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app, within a few seconds of it.";
+const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app.";
+/** How long after the person's click in the app its sign-in may still take the tab (sandbox's tappedAt). */
+const TAP_MS = 2 * 60_000;
 
 const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
 
@@ -958,7 +960,15 @@ export function launch(
     reveal();
   };
 
+  /**
+   * When the person last clicked or typed in this app, as seen at a message from it (appos:sign-in-tap, sent from the
+   * click itself, or any other). A sign-in's redirect may come later than the click's few seconds: the host's start is a
+   * round trip, and its token may wait for the Allow sheet, whose tap moves the focus away. It counts within TAP_MS,
+   * once.
+   */
+  let tappedAt = 0;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
+    if (clickedIn(iframe)) tappedAt = Date.now();
     if (SDK_REQUESTS.has(type)) {
       // The appos-client SDK in the frame (packages/appos-client). Answers go
       // to this app's own origin only.
@@ -984,6 +994,9 @@ export function launch(
       return;
     }
     switch (type) {
+      case "appos:sign-in-tap":
+        // liveWorker.oauth's signIn, from the click: noted above (tappedAt), for its redirect.
+        break;
       case "appos:painted":
         painted = true;
         settle();
@@ -1316,10 +1329,11 @@ export function launch(
           post({ type: "appos:sign-in-redirect:reply", id, error: "not-declared", message: notDeclared("sign-in") });
           break;
         }
-        if (!clickedIn(iframe)) {
+        if (!clickedIn(iframe) && Date.now() - tappedAt > TAP_MS) {
           post({ type: "appos:sign-in-redirect:reply", id, error: "needs-user-gesture", message: NEEDS_REDIRECT_GESTURE });
           break;
         }
+        tappedAt = 0;
         if (!mayAct(app.id)) {
           post({ type: "appos:sign-in-redirect:reply", id, error: "rate-limited", message: RATE_LIMITED });
           break;
