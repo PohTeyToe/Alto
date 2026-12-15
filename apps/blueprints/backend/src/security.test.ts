@@ -10,7 +10,7 @@ test("security names are refused as unwritten: security, secrets, auth, trust of
 });
 
 test("names that only share letters with security words file as unwritten", () => {
-  for (const name of ["Authoring docs", "Author intent", "Dependency injection", "Tokenizer counts match", "Origins of a design", "Memory leaks", "Correctness", "It is tested", "One rule lives in one place", "Trust per principle", "Stable React keys", "Primary keys", "Function signature", "Session state survives a reload", "Data people own", "A check fails only on what it guards", "Behavior callers rely on stays the same", "Docs say what is true now", "Follows the repo's AGENTS.md", "No backwards compatibility", "One-way doors wait for a person", "Its size fits what it does"]) {
+  for (const name of ["Authoring docs", "Author intent", "Dependency injection", "Tokenizer counts match", "Origins of a design", "Memory leaks", "Correctness", "It is tested", "One rule lives in one place", "Trust per principle", "Stable React keys", "Origin checkouts stay untouched", "Origin trustee", "Origin trustees sign off", "Primary keys", "Function signature", "Session state survives a reload", "Data people own", "A check fails only on what it guards", "Behavior callers rely on stays the same", "Docs say what is true now", "Follows the repo's AGENTS.md", "No backwards compatibility", "One-way doors wait for a person", "Its size fits what it does"]) {
     assert.equal(isSecurityName(name), false, name);
   }
 });
