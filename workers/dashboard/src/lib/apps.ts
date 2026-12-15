@@ -362,9 +362,23 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     ...manifestFields(ready.manifest),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
-  await committed((await store("readwrite")).put(app));
-  notifyAppsChanged();
+  // Another install of this DID got here first (a second open, another tab): this build updates that app instead.
+  const same = await addApp(app);
+  if (same) return replaceBundle(same.id, bytes, source);
   return summarize(app);
+}
+
+/**
+ * Adds a new app's record, unless one with its DID got here since the caller looked (another tab, a second open of
+ * the same app): checked and written in one transaction, so a DID is one app here. Returns that app, else undefined.
+ */
+export async function addApp(app: InstalledApp): Promise<InstalledApp | undefined> {
+  const s = await store("readwrite");
+  const same = (await readApps(s)).find((a) => a.bundleId === app.bundleId);
+  if (same) return same;
+  await committed(s.put(app));
+  notifyAppsChanged();
+  return undefined;
 }
 
 /**
