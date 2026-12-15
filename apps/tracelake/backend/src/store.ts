@@ -11,7 +11,8 @@
 //             agent's converter says it belongs to, the raw bytes held (size), the blob's bytes and frames, the last 4 KB of raw bytes (so the CLI can tell an
 //             append from a rewrite), and for a log, its summary (the converter's FileSummary) of the lines its
 //             frames held whole. carry (an unfinished line kept for the next frame by an earlier version) is cleared
-//             when the store opens, into skip: the next frame starts inside a line.
+//             when the store opens; a non-empty one sets skip (the next frame starts inside a line), an empty one
+//             only goes.
 //   sessions  one row per session: the sums and picks of its files' summaries.
 //
 // An append at offset 0 replaces the file (a new file, or one rewritten in place, such as a SQLite store). An append
