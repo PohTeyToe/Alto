@@ -20,7 +20,7 @@ import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize } from "./store";
-import { isLandingFile, isProgramFile, LANDING, refusal, SIGN_IN_JS, SIGN_IN_SCRIPT } from "./members-only";
+import { EXPLORE, isLandingFile, isProgramFile, LANDING, refusal, SIGN_IN_JS, SIGN_IN_SCRIPT } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
@@ -432,7 +432,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   if (pathname === LANDING && read) return landingPage(request, env);
   // / is Home, the shell; /home is the landing page, for everyone (Open appOS for someone Home lets in).
   const atHome = pathname === "/" && read && isPageLoad(request);
-  const atLanding = pathname === "/home" && read && isPageLoad(request);
+  // /explore is the next landing page, for everyone too (/explore/ is where its files are).
+  const atExplore = (pathname === "/explore" || pathname === EXPLORE) && read;
+  const atLanding = (pathname === "/home" || atExplore) && read && isPageLoad(request);
   // A sign-in's error (aui-auth's errorPath, /?error=…), and what a callback coming again leaves behind (sign-in-return.ts).
   if (atHome && isSpentSignInError(search) && signInReady(env)) {
     const { session, setCookies } = await sessionOf(request, env, ctx);
@@ -449,8 +451,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   if (atLanding) {
     const member = Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no);
     // A link from when Home was at /home (Dec 14-15, 2026: /home?install=…, ?side=, ?tab=) opens Home for someone it lets in.
-    if (member && shellQuery(search)) return withCookies(new Response(null, { status: 302, headers: { Location: `/${search}`, "Cache-Control": "no-store" } }), setCookies);
-    return withCookies(await landingPage(request, env, member), setCookies);
+    if (member && !atExplore && shellQuery(search)) return withCookies(new Response(null, { status: 302, headers: { Location: `/${search}`, "Cache-Control": "no-store" } }), setCookies);
+    return withCookies(await landingPage(request, env, member, atExplore ? EXPLORE : LANDING), setCookies);
   }
   // Signed out at Home: the landing page, with Sign in, which comes back here with the query (/?install=…).
   if (atHome && !session) return withCookies(new Response(null, { status: 302, headers: { Location: `/home${search}`, "Cache-Control": "no-store" } }), setCookies);
@@ -474,12 +476,12 @@ function shellQuery(search: string): boolean {
  * The landing page's own page, from its build at /about/ (landing/vite.config.ts), with its own files to preload.
  * `member`: signed in and let into Home, so its button opens Home (<html data-signed-in>, landing/Landing.tsx).
  */
-async function landingPage(request: Request, env: Env, member = false): Promise<Response> {
-  const res = await env.ASSETS.fetch(new Request(new URL(LANDING, request.url)));
+async function landingPage(request: Request, env: Env, member = false, at = LANDING): Promise<Response> {
+  const res = await env.ASSETS.fetch(new Request(new URL(at, request.url)));
   if (!res.ok) return res;
   let html = await res.text();
   const headers = new Headers(res.headers);
-  const link = extractShellLinks(html, LANDING);
+  const link = extractShellLinks(html, at);
   if (link) headers.set("Link", link);
   if (member) html = html.replace("<html", "<html data-signed-in");
   // One page signed in, another signed out: no cache keeps either for the other.

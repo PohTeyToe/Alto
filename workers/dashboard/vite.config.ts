@@ -35,6 +35,16 @@ export default defineConfig({
         });
       },
     },
+    // The next landing page at /explore, as the worker serves it (worker.ts shellFile): explore/index.html, not the shell.
+    {
+      name: "appos-explore",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url?.split("?")[0] === "/explore") req.url = "/explore/index.html";
+          next();
+        });
+      },
+    },
     // The deployed commit, for error reports (src/lib/error-filing.ts): in index.html, so no hashed chunk changes with it.
     {
       name: "appos-build",

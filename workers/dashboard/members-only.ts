@@ -24,9 +24,11 @@ export function isProgramFile(pathname: string): boolean {
  * /home (worker.ts shellFile), and Home is at /. "about" is a reserved handle, so no file's address is under it.
  */
 export const LANDING = "/about/";
+/** The next landing page (workers/dashboard/explore/, built to dist/explore/), for anyone, at /explore. "explore" is reserved too. */
+export const EXPLORE = "/explore/";
 export function isLandingFile(pathname: string): boolean {
   const p = normalize(pathname);
-  return p === "/about" || p.startsWith(LANDING);
+  return p === "/about" || p.startsWith(LANDING) || p.startsWith(EXPLORE);
 }
 
 /**
