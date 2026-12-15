@@ -13,7 +13,7 @@ import { fileHost, onShellHost } from "../../../../packages/appos-client/src/dba
 import { clientMetadata } from "../../client-metadata";
 import { REMOTE_BROKER_PATH } from "./broker-path";
 import { promptQueue } from "./prompt-queue";
-import { wordAfterSignIn } from "./connect-wait";
+import { returnFrom, returnNote, stillHere, wordAfterSignIn } from "./connect-wait";
 
 /** The broker's frame name (dbat.ts BROKER_NAME). */
 export const BROKER_NAME = "dbat";
@@ -116,14 +116,25 @@ const CONNECT_WAIT_MS = 20_000;
 /** The page to come back to after a host's sign-in (connectHost), kept for this tab while it is away. */
 const RETURN_KEY = "appos:connect-return";
 
-/** The page this tab left for a host's sign-in, once (the host sends it back to /accounts): a path here, or undefined. */
+/** How long Continue waits for this page to leave for the host's sign-in before it counts as not gone. */
+const LEAVE_MS = 10_000;
+
+/** The page this tab left for a host's sign-in, once and only lately (the host sends it back to /accounts), or undefined. */
 export function takeConnectReturn(): string | undefined {
   try {
-    const back = sessionStorage.getItem(RETURN_KEY);
+    const back = returnFrom(sessionStorage.getItem(RETURN_KEY));
     sessionStorage.removeItem(RETURN_KEY);
-    return back?.startsWith("/") && !back.startsWith("//") ? back : undefined;
+    return back;
   } catch {
     return undefined;
+  }
+}
+
+function forgetReturn(): void {
+  try {
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    // Storage blocked: nothing was kept.
   }
 }
 
@@ -155,15 +166,19 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
         // The host's own sign-in, in this tab (appos-host's DbatBroker.signIn); back to this page after.
         go: () => {
           try {
-            sessionStorage.setItem(RETURN_KEY, location.pathname + location.search + location.hash);
+            sessionStorage.setItem(RETURN_KEY, returnNote(location.pathname + location.search + location.hash));
           } catch {
             // Storage blocked: the person comes back to Accounts.
           }
           broker.signIn();
         },
       });
-      // Continue: this page is leaving. Its app asks again when it comes back.
-      return went ? new Promise<boolean>(() => {}) : false;
+      if (!went) return false;
+      // Continue: this page is leaving, and its app asks again when it comes back. One still here (Back from the host,
+      // or no sign-in page to go to) didn't connect: its call fails as it was, and Connect may ask again.
+      await stillHere(window, LEAVE_MS);
+      forgetReturn();
+      return false;
     })().finally(() => connecting.delete(host));
     connecting.set(host, pending);
   }
