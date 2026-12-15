@@ -13,10 +13,12 @@
 //                 one principle is counted under one name. An unwritten hunch also names the principle it rests on, in
 //                 a few words. Trust counts every name under the line it opens as the philosophy is now, so reviews
 //                 filed before a line changed join it; a name that opens no line is its own row, not written.
+//                 A security restsOn is refused while the philosophy has "It is efficient and secure" (security.ts).
 //
 // Agents file reviews (owner or editor, never the owner in person: index.ts); only the owner in person answers and adds
 // misses. A review is kept as filed; the owner's answers and misses are its own rows.
 import { ID, oneLine, parse, REPO, Refusal, type Sql, type Store } from "./store";
+import { isSecurityName, SECURE_LINE } from "./security";
 
 const VERDICTS = ["fine", "problem", "exception"] as const;
 type Verdict = (typeof VERDICTS)[number];
@@ -328,6 +330,8 @@ function hunchesOf(v: unknown, principles: string[], blueprint: string): Hunch[]
       if (key === UNWRITTEN || key === UNNAMED) refuse("bad-review", `${at}.restsOn is the principle's own name, not "${UNWRITTEN}" or "${UNNAMED}" ("Correctness").`);
       const line = lineOf(key, principles);
       if (line) refuse("bad-review", `${at}.restsOn is a line of ${blueprint}: name "${line}" as its principle.`);
+      const secure = isSecurityName(restsOn!) ? lineOf(SECURE_LINE, principles) : undefined;
+      if (secure) refuse("bad-review", `${at}.restsOn "${restsOn}" is security: security, secrets, auth, trust of origins and data leaks fall under "${secure}". Quote it as the principle, with no restsOn; never file them as ${UNWRITTEN}.`);
       hunch.unwritten = true;
       hunch.restsOn = restsOn!;
     } else if (h.restsOn !== undefined && h.restsOn !== null) refuse("bad-review", `${at}.restsOn goes only with "${UNWRITTEN}": its principle is the philosophy's line.`);
