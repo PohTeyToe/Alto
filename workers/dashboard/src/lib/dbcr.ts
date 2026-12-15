@@ -60,6 +60,8 @@ export interface LeavePrompt {
   appName: string;
   icon?: string;
   appKey: string;
+  /** Who the app is by, as appOS checked it (publisher.ts authorLine). */
+  publisher: string;
   /** The file the app runs, and its host: the sign-in is for it. */
   file?: { name: string; host: string };
   /** Takes the tab there: run from Continue's own click. */

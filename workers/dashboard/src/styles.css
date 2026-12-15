@@ -1168,6 +1168,11 @@ select:disabled {
   outline-offset: 2px;
 }
 
+/* On touch, the focus a dialog gives its first button as it opens shows no ring (src/lib/input-mode.ts). */
+:root[data-input="touch"] .dialog :is(button, select, dd, code):focus-visible {
+  outline: none;
+}
+
 /* A host's broker waiting for its Allow tap (lib/dbat.ts AllowSheet): its frame lies over the slot. */
 .allow-sheet-backdrop {
   position: fixed;

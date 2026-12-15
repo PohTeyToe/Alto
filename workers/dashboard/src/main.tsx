@@ -8,6 +8,7 @@ import { startUpdateChecks } from "./lib/updates";
 import { fillMissingIcons } from "./lib/hosted";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
+import { watchInputMode } from "./lib/input-mode";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { warmSandbox } from "./lib/sandbox";
 import { db } from "./lib/db";
@@ -64,6 +65,7 @@ function start() {
   restoreReturnHash();
   watchShellErrors();
   pinViewport();
+  watchInputMode();
   startPwa();
   warmSandbox();
   void db().catch(() => {});

@@ -4,15 +4,14 @@ import { APPS, committed, db, META, req, store } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
+export { publisherLabel } from "./publisher";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
 import { releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
-import { hostedBy } from "./remote";
 import { tabMemo } from "./tab-memo";
-import { readMintDid } from "../../../cloud/mint-did";
 import { appBytes, appManifest, installFrom, type StoredRanges } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
@@ -223,49 +222,6 @@ export function madeHere(source: AppSource | undefined): boolean {
 
 function provenanceFor(source: AppSource | undefined): Provenance {
   return madeHere(source) ? "created" : "imported";
-}
-
-interface PublisherInfo {
-  text: string;
-  verified: boolean;
-  /** Imported unsigned: signed on this device only so it can run. */
-  unsigned?: boolean;
-}
-
-/**
- * Who an app is by: "by simonfarshid.com ✓" (did:web) or "by did:plc:… ✓"
- * once its sandbox verified the DID, "Made on this device" for did:key apps
- * whose key is here (or came from `appos push` here), else "Unverified
- * publisher".
- */
-export function publisherLabel(
-  app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox" | "provenance"> & { verifiedId?: string; remote?: unknown },
-  mintHost: string = globalThis.location?.host ?? "",
-): PublisherInfo {
-  if (app.remote) return { text: hostedBy(app.bundleId), verified: false };
-  const did = parseDid(app.bundleId);
-  if (did && did.method !== "key") {
-    const verified = (app.verifiedId ?? app.sandbox?.identity?.id) === app.bundleId;
-    // A Mint app's DID is on the host that runs Mint, this shell's (workers/cloud/mint-did.ts): its publisher is the
-    // store, not that host, which would read as appOS's own. A /mint/ path on any other host is that host's.
-    let who = did.id;
-    if (did.method === "web") {
-      const mint = readMintDid(did.id, mintHost);
-      who = mint ? `${mint.store} (a Mint store on ${did.host})` : did.host;
-    }
-    return { text: `by ${who}${verified ? " ✓" : ""}`, verified };
-  }
-  const provenance =
-    app.provenance ??
-    // Older installs: a local key on a file or URL means it came in unsigned.
-    (app.source?.kind === "push" || app.source?.kind === "dev"
-      ? "created"
-      : app.signedHere
-        ? "imported"
-        : undefined);
-  if (provenance === "created") return { text: "Made on this device", verified: false };
-  if (provenance === "imported") return { text: "Unsigned", verified: false, unsigned: true };
-  return { text: "Unverified publisher", verified: false };
 }
 
 /** A file name for an app's .swbn: "<name>-<version>.swbn". */

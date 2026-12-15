@@ -29,7 +29,8 @@ import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
 /**
  * appOS's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
  * "Set up AI", a file owner's questions, an app to install, a connection, a sign-in that leaves the tab, an update
- * that wants to reach new hosts. Then the AI spend limit's notice bar.
+ * that wants to reach new hosts. Then the AI spend limit's notice bar. Each question for an app says under its name who
+ * the app is by, as appOS checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
 export function PermissionPrompts() {
   // Re-rendered whenever the question on screen changes, of whatever kind (src/lib/prompt-kinds.ts keeps the order).
@@ -130,6 +131,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       onClose={() => answer(undefined)}
       heading={`Connect ${prompt.appName} to ${prompt.host}?`}
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
     >
       <p className="notice">
         appOS keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
@@ -233,6 +235,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       onClose={() => answer(undefined)}
       heading={`${prompt.appName} ${cap.ask}`}
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
     >
       <p className="notice">
         {prompt.cap === "github" && prompt.scopes?.includes("write") ? GITHUB_WRITE_DETAIL : prompt.cap === "atproto" && prompt.scopes ? atprotoDetail(prompt.scopes) : cap.detail}
@@ -283,6 +286,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
             : `Allow connections from the open web to ${prompt.fileName}?`
       }
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
     >
       {prompt.fork ? (
         <>
@@ -396,6 +400,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
               : `Install ${prompt.name} from ${prompt.appName}?`
       }
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
     >
       <p className="notice">
         {installed?.kind === "current" ? (
@@ -446,6 +451,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
       onClose={() => answer(false)}
       heading={`${prompt.appName} wants to sign you in`}
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
     >
       {prompt.file && (
         <p className="notice" id="leave-file">
@@ -524,6 +530,7 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
       onClose={() => answer(false)}
       heading={`${prompt.appName}'s update wants to reach: ${prompt.hosts}`}
       icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
     >
       <p className="notice">
         With {prompt.to}, {prompt.appName}'s backend could send your data there; {prompt.from} can't. Not now keeps {prompt.from}, and appOS asks again the
