@@ -3,21 +3,22 @@ const en = {
   logIn: "Log in",
   open: "Open appOS",
   cookies: "Cookies",
-  cookieTitle: "Cookie Preferences",
+  cookieTitle: "Cookie preferences",
   cookieIntro: "appOS stores cookies on your device only to keep you signed in. It sets no analytics or marketing cookies.",
   necessary: "Strictly necessary",
   necessaryText: "These cookies are required for sign-in and security, and can’t be turned off.",
   done: "Done",
   language: "Language",
-  auto: "Auto-detected",
+  search: "Search languages",
 };
 export type Strings = typeof en;
 
-export const LANGUAGES: { code: string; name: string; strings: Strings }[] = [
-  { code: "en", name: "English", strings: en },
+export const LANGUAGES: { code: string; name: string; english: string; strings: Strings }[] = [
+  { code: "en", name: "English", english: "English", strings: en },
   {
     code: "de",
     name: "Deutsch",
+    english: "German",
     strings: {
       logIn: "Anmelden",
       open: "appOS öffnen",
@@ -28,12 +29,13 @@ export const LANGUAGES: { code: string; name: string; strings: Strings }[] = [
       necessaryText: "Diese Cookies werden für Anmeldung und Sicherheit benötigt und lassen sich nicht deaktivieren.",
       done: "Fertig",
       language: "Sprache",
-      auto: "Automatisch erkannt",
+      search: "Sprachen suchen",
     },
   },
   {
     code: "es",
     name: "Español",
+    english: "Spanish",
     strings: {
       logIn: "Iniciar sesión",
       open: "Abrir appOS",
@@ -44,12 +46,13 @@ export const LANGUAGES: { code: string; name: string; strings: Strings }[] = [
       necessaryText: "Estas cookies son necesarias para el inicio de sesión y la seguridad, y no se pueden desactivar.",
       done: "Listo",
       language: "Idioma",
-      auto: "Detectado automáticamente",
+      search: "Buscar idiomas",
     },
   },
   {
     code: "fr",
     name: "Français",
+    english: "French",
     strings: {
       logIn: "Se connecter",
       open: "Ouvrir appOS",
@@ -60,12 +63,13 @@ export const LANGUAGES: { code: string; name: string; strings: Strings }[] = [
       necessaryText: "Ces cookies sont indispensables à la connexion et à la sécurité, et ne peuvent pas être désactivés.",
       done: "Terminé",
       language: "Langue",
-      auto: "Détectée automatiquement",
+      search: "Rechercher une langue",
     },
   },
   {
     code: "ja",
     name: "日本語",
+    english: "Japanese",
     strings: {
       logIn: "ログイン",
       open: "appOS を開く",
@@ -76,12 +80,13 @@ export const LANGUAGES: { code: string; name: string; strings: Strings }[] = [
       necessaryText: "これらの Cookie はログインとセキュリティに必要で、オフにできません。",
       done: "完了",
       language: "言語",
-      auto: "自動検出",
+      search: "言語を検索",
     },
   },
   {
     code: "zh",
     name: "简体中文",
+    english: "Chinese",
     strings: {
       logIn: "登录",
       open: "打开 appOS",
@@ -92,7 +97,7 @@ export const LANGUAGES: { code: string; name: string; strings: Strings }[] = [
       necessaryText: "这些 Cookie 是登录和安全所必需的，无法关闭。",
       done: "完成",
       language: "语言",
-      auto: "自动检测",
+      search: "搜索语言",
     },
   },
 ];
