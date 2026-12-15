@@ -91,7 +91,7 @@ export function Layout() {
       openWhenReady(id, () => navigate(`/apps/${id}`));
     };
     window.addEventListener(OPEN_LIVE_FILE, open);
-    // The shell's own ways in (its menu, Home's dock, the "Set up AI" prompt), or an app's appos.openSettings().
+    // The shell's own ways in (its menu, the "Set up AI" prompt), or an app's appos.openSettings().
     const settings = (e: Event) => setSettings((e as CustomEvent<SettingsPane | null>).detail ?? "ai");
     window.addEventListener(OPEN_SETTINGS, settings);
     // Home's or the Files app's "Share…" (with the file's title), or an app's appos.share(id).

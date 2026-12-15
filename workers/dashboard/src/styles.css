@@ -613,7 +613,7 @@ select:disabled {
   flex-direction: column;
 }
 
-/* Home's dock (src/pages/Dashboard.tsx): Files, Settings and Trash, at the bottom of the pane while
+/* Home's dock (src/pages/Dashboard.tsx): Files and Trash, at the bottom of the pane while
    Home scrolls behind it. Each icon's name shows above it on hover or focus. */
 .dock-area {
   position: sticky;

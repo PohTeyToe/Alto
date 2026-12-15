@@ -43,7 +43,7 @@ import {
   type TrashFile,
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppWithFiles, type LiveFile } from "../lib/live-files";
-import { eraseAppData, markOpenStart, openSettings } from "../lib/sandbox";
+import { eraseAppData, markOpenStart } from "../lib/sandbox";
 import { getSalt } from "../lib/origins";
 import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
@@ -96,7 +96,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 /**
  * Home: the user's apps, their drafts and, for its members (workers/dashboard/store.ts), the App Store, each under its
  * tab. Their files are in each app's App info and in the Files app (src/lib/files.ts). At the bottom, the dock: the
- * Files app, Settings and Trash.
+ * Files app and Trash (Settings is in the avatar's menu).
  */
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
@@ -443,7 +443,6 @@ export function Dashboard() {
       : store && storeFiles
         ? [{ key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) }]
         : []),
-    { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => openSettings() },
     { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) },
   ];
 
