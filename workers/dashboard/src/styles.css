@@ -2090,6 +2090,19 @@ button.ghost.danger:hover {
   color: var(--muted);
   font-size: 12px;
 }
+/* A notice that opens its file: the whole notice is the button. */
+.account-note-open {
+  display: grid;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
 
 /* --- /a/… share links */
 /* .main is a flex row: fill it, or the sheet sits at the left. */
