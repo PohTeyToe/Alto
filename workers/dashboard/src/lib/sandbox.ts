@@ -967,6 +967,9 @@ export function launch(
    * once.
    */
   let tappedAt = 0;
+  // A build from before appos:sign-in-tap sends nothing at its click: the shell looks for the person's click in this
+  // frame itself, a few times a second, while the app may sign in.
+  const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     if (clickedIn(iframe)) tappedAt = Date.now();
     if (SDK_REQUESTS.has(type)) {
@@ -1482,6 +1485,7 @@ export function launch(
     offApps();
     offSelection?.();
     embeds?.dispose();
+    clearInterval(tapWatch);
     stopCapPorts();
     clearTimeout(timer);
     clearTimeout(wait);
