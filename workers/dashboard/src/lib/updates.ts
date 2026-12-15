@@ -51,7 +51,8 @@ import { sha256Hex, sha512Hex } from "./swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { DEV_ORIGINS } from "./remote-apps";
-import { isSigned, parseSignedBundle } from "./swbn/integrity";
+import { isSigned, parseSignedBundle, type SignedBundle } from "./swbn/integrity";
+import { pinRefuses } from "./app-source";
 import { readCapped } from "./swbn/did-fetch";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
@@ -294,12 +295,15 @@ export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise
  * person allowed this very build.
  */
 function checkUpdate(
-  found: { did: string; hash: string; release: Release & { version: string }; network: ManifestInfo["network"] },
+  found: { did: string; hash: string; release: Release & { version: string }; network: ManifestInfo["network"]; signed: Pick<SignedBundle, "signatures"> },
   app: InstalledApp,
   via: Pick<Held, "from" | "src">,
   entry?: UpdateEntry,
 ) {
   if (found.did !== app.bundleId) throw new UpdateError(`The update is signed as ${found.did}, not ${app.bundleId}.`);
+  // A pinned app takes only its key's builds (src/lib/app-source.ts).
+  const refused = pinRefuses(app, found.signed);
+  if (refused) throw new UpdateError(refused);
   if (entry?.hash && entry.hash !== found.hash) throw new UpdateError("The update does not match the published hash.");
   if (entry && (found.release.version !== entry.version || found.release.build !== entry.build)) {
     throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(found.release)}.`);
@@ -318,7 +322,7 @@ async function checkBundle(bytes: Uint8Array, app: InstalledApp, via: Pick<Held,
   const signed = parseSignedBundle(bytes);
   const manifest = readManifest(signed.bundle);
   // Its signatures and who made them are checked in stage(), before the sandbox sees it.
-  checkUpdate({ did: signed.webBundleId, hash: await sha512Hex(signed.bundle), release: releaseOf(manifest), network: manifest.network }, app, via, entry);
+  checkUpdate({ did: signed.webBundleId, hash: await sha512Hex(signed.bundle), release: releaseOf(manifest), network: manifest.network, signed }, app, via, entry);
 }
 
 /** Downloads `entry` and runs the checks that need no sandbox. */
@@ -365,7 +369,7 @@ async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Prom
 async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean, stored?: StoredRanges): Promise<CheckResult | undefined> {
   const read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), defer, stored });
   const got = releaseOf(read.manifest);
-  checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network }, app, { from: "feed", src: entry.src }, entry);
+  checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network, signed: read.head.signed }, app, { from: "feed", src: entry.src }, entry);
   if (defer) {
     const pending = { ...got, src: entry.src, hash: read.hash };
     const ranges = storeRanges(read.parts);
@@ -539,7 +543,7 @@ export function installCloudBuild(id: string, hash: string): Promise<CheckResult
       const read = await readHosted(url, app.bundleId, { trust: sandboxTrust(app) });
       const got = releaseOf(read.manifest);
       if (read.hash !== hash) throw new UpdateError(`The cloud's build isn't ${app.name} ${hash.slice(0, 8)}.`);
-      checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network }, app, { from: "cloud", src: url });
+      checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network, signed: read.head.signed }, app, { from: "cloud", src: url });
       await saveHosted(read, app.source ?? { kind: "url", value: url }, { updating: app });
       return { status: "updated", version: got.version, build: got.build };
     } catch (error) {
@@ -674,7 +678,7 @@ function installHostBuild(id: string, url: string, now: () => boolean): Promise<
           hostNotNewer.add(`${id} ${url}`);
           return { status: "none" };
         }
-        checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network }, app, { from: "host", src: url });
+        checkUpdate({ did: read.did, hash: read.hash, release: got, network: read.manifest.network, signed: read.head.signed }, app, { from: "host", src: url });
         if (!now()) return { status: "skipped" };
         await saveHosted(read, app.source ?? { kind: "url", value: url }, { updating: app });
         return { status: "updated", version: got.version, build: got.build };
@@ -773,7 +777,11 @@ function applyPending(id: string, action: "prepare" | "launch" | "explicit" = "e
       }
       if (!(bundle instanceof ArrayBuffer)) throw new UpdateError("Missing update.");
       // Queued whole before builds that add hosts were held: dropped, and the next check holds it.
-      const next = readManifest(parseSignedBundle(new Uint8Array(bundle)).bundle);
+      const queued = parseSignedBundle(new Uint8Array(bundle));
+      // Pinned since it was queued: refused before the copy stores it.
+      const refused = pinRefuses(fresh, queued);
+      if (refused) throw new UpdateError(refused);
+      const next = readManifest(queued.bundle);
       if (addedHosts(appManifest(fresh).network, next.network).length && !fresh.updates?.held?.allowed) {
         throw new UpdateError(`${releaseLabel(releaseOf(next))} wants to reach ${hostsText(addedHosts(appManifest(fresh).network, next.network))}: it waits for your OK.`);
       }

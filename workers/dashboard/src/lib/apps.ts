@@ -13,7 +13,7 @@ import { hostedBy } from "./remote";
 import { tabMemo } from "./tab-memo";
 import { readMintDid } from "../../../cloud/mint-did";
 import { appBytes, appManifest, installFrom, type StoredRanges } from "./hosted";
-import { asDidSource, didSource } from "./app-source";
+import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -451,6 +451,9 @@ export async function replaceBundle(
       `${existing.name} is signed as ${existing.bundleId}; updates must be signed by its publisher.`,
     );
   }
+  // A pinned app takes only its key's builds (src/lib/app-source.ts), asked before its copy sees this one.
+  const refused = isSigned(input) ? pinRefuses(existing, parseSignedBundle(input)) : undefined;
+  if (refused) throw new Error(refused);
   const ready = await prepare(input, existing.signedHere, staged);
   if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
     // Another build of the app: only one its copy may run (its floor, from appos.minimumBuild, and one bundle per build
@@ -476,7 +479,7 @@ export async function replaceBundle(
       (ready.signedNow ? provenanceFor(source ?? base.source) : undefined),
     name: ready.meta.name ?? base.name,
     icon: ready.meta.icon,
-    source: source ? (ready.signedHere ? source : didSource(source, ready.bundleId, ready.manifest.update)) : base.source,
+    source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
     size: ready.bundle.byteLength,
     bundle: ready.bundle,
     hash,
@@ -643,6 +646,25 @@ export function manifestFields(m: ManifestInfo): Pick<
     connections: m.connections,
     roles: m.roles,
   };
+}
+
+/**
+ * App info's "Pin to this key" and "Follow <domain>" (src/lib/app-source.ts): pinned, the app's source names the key
+ * that signed the build its origin verified, and this shell moves it only to builds that key signed; unpinned, its
+ * source is its DID again. Nothing else about the app changes, and its copy is never told.
+ */
+export async function setPinned(id: string, pinned: boolean): Promise<void> {
+  const s = await store("readwrite");
+  const raw = (await req(s.get(id))) as InstalledApp | undefined;
+  const app = raw && stored(raw);
+  if (!app) return;
+  const pin = pinOf(app.source);
+  const key = pinned && !pin ? pinnableKey(app) : undefined;
+  const source = key ? pinnedSource(key, app.bundleId) : !pinned && pin ? { kind: "did" as const, value: pin.follows } : undefined;
+  if (!source) return;
+  // A build queued or offered before goes: the next check finds what this source takes.
+  await req(s.put({ ...app, source, pendingBundle: undefined, updates: app.updates && { ...app.updates, pending: undefined, available: undefined, lastError: undefined } }));
+  notifyAppsChanged();
 }
 
 /** Merges fields into a stored app, leaving the bundle as it is. */

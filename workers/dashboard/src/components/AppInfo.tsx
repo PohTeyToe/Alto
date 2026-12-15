@@ -4,7 +4,9 @@ import { Icon, type IconName } from "./Icon";
 import { Dialog } from "./Dialog";
 import { Popover } from "./Popover";
 import { ago } from "appos-ui/ago";
-import { appFileName, bundleless, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
+import { appFileName, bundleless, downloadApp, publisherLabel, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
+import { pinnableKey, pinOf } from "../lib/app-source";
+import { parseDid } from "../lib/swbn/identity";
 import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp, type InstalledApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
@@ -182,19 +184,49 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
                 <span>Loaded as needed and kept for offline use.</span>
               </Row>
             )}
-            {source !== app.bundleId && <Row icon="package" label="Source">{source}</Row>}
+            {source !== app.bundleId && <Row icon="package" label="Source"><span title={source}>{source}</span></Row>}
             <Row icon={app.remote ? "link-01" : "finger-print"} label={source === app.bundleId ? `Source ${identity}` : identity}>
               <code title={`Origin: ${origin}`} data-origin={origin}>
                 {app.bundleId}
               </code>
             </Row>
           </dl>
+          <AppPin app={app} />
         </Section>
         <AppFiles app={app} {...files} />
         {takesUpdates(app) && <AppUpdates app={app} />}
         <AppPermissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
       </OpenSection.Provider>
     </Dialog>
+  );
+}
+
+/**
+ * Whose builds the app takes (src/lib/app-source.ts): any key its DID lists, or, pinned, only the key that signed the
+ * build here. Offered for a did:web or did:plc app once its origin verified it.
+ */
+function AppPin({ app }: { app: AppSummary }) {
+  const pin = pinOf(app.source);
+  if (!pin && !pinnableKey(app)) return null;
+  const did = parseDid(app.bundleId);
+  const who = did?.method === "web" ? did.host : app.bundleId;
+  return (
+    <div className="info-card">
+      <div className="info-row" data-pinned={pin ? "" : undefined}>
+        <span>
+          {pin
+            ? `Pinned to one key: only builds it signed are installed. If ${who} stops listing the key, the app stops opening.`
+            : `Follows ${who}: builds signed by any key it lists are installed.`}
+        </span>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => void setPinned(app.id, !pin).then(() => (pin && takesUpdates(app) ? checkForUpdate(app.id) : undefined))}
+        >
+          {pin ? `Follow ${who}` : "Pin to this key"}
+        </button>
+      </div>
+    </div>
   );
 }
 

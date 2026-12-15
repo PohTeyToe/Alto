@@ -49,10 +49,20 @@ An installed app's source says where it came from and how it behaves under updat
 
 - **`did:web:x`** (or a `did:plc`). It follows the domain: the feed its DID document names. An app installed from a URL, an install link, the App Store or an uploaded file gets this source, not the URL its build was read from. Installs from before kept that URL, and read as their DID.
 - **`did:key:z`**. A `did:key` app has no DID document, so it follows the feed in its bundle (`appos.update`), if there is one.
-- **`did:key:z?updateFeed=did:web:x`**. Pinned to a key: builds come from `x`'s feed, but only ones key `z` signed are accepted, and the domain's DID document no longer decides. Unpinning sets the source back to `did:web:x`. (Not built yet.)
+- **`did:key:z?updateFeed=did:web:x`**. Pinned to a key ([below](#pin-to-a-key)): builds come from `x`'s feed, but appOS installs only ones key `z` signed.
 - **Uploaded file**. An uploaded build with nothing to follow (a `did:key` bundle without `appos.update`). It changes only when installed again.
 
-An upload is an install like any other: a `did:web` build you upload follows its feed, so a newer published build replaces a local test build. Pinning is the way to keep one.
+An upload is an install like any other: a `did:web` build you upload follows its feed, so a newer published build replaces a local test build. Set "Install updates" to Off to keep one.
+
+### Pin to a key
+
+App info has "Pin to this key" for a `did:web` or `did:plc` app, once its origin verified it. A pinned app is still the same app: the same DID, origin, data and sign-ins. appOS then installs only builds signed by the key that signed the build you have, wherever a build comes from: the feed, a file's host, the cloud, an upload. A build signed by another key is refused, and the check says so. "Follow x" in App info undoes the pin, and the app takes the domain's newest build again.
+
+- **A pin only narrows.** The DID document still decides whether a build runs at all. If the domain stops listing the key, the app stops opening, pinned or not; and its [minimum build](#a-minimum-build) still stops old builds. A pin can never make a copy run what its publisher revoked: sign-ins and host tokens belong to the DID, so a copy that ran a revoked key's builds would hold them as the publisher's.
+- **What it is for.** A domain that changes hands, or is taken over, can add a key and sign a build with it. A pinned app doesn't take that build. The worst that happens is that it stops opening.
+- **To keep an app past its domain's say**, [fork](02-signing.md#forks) it. A fork is a new `did:key` app with your key, and gets nothing of the publisher's.
+- **Where it is kept.** In appOS's record of the app on this device. The app's origin is never told: it trusts nothing on the word of the page around it, so every check it makes is the same for a pinned app.
+- An app opened by URL from a `.swbn` follows that URL, and has no pin.
 
 ## A minimum build
 

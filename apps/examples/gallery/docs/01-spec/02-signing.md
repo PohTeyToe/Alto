@@ -97,13 +97,15 @@ A bundle handed over is kept under the SHA-512 of its contents. For one read by 
 
 ## Changing keys
 
-No key is pinned. A bundle runs when a key its DID lists now signed it, whatever signed the builds before.
+No key is pinned unless you pin one. A bundle runs when a key its DID lists now signed it, whatever signed the builds before.
 
 - **`did:key`**: the key is the app. A bundle signed by another key is another app. Choose it if you want the key fixed for good.
 - **`did:web`**: the domain is the app, as with a website. A new key in `did.json` is accepted on every device, with the app's data kept.
 - **`did:plc`**: the PLC log is the app; its rotation keys chain every change. A new `#appos` key is accepted the same way.
 
 Remove a key from the document and the builds it signed stop opening (see above), so publish a build signed with the new key before you drop the old one.
+
+A person can [pin](03-updates.md#pin-to-a-key) their copy of a `did:web` or `did:plc` app to the key that signed it: appOS then installs only that key's builds. The document still decides: a pinned copy stops, as any does, when its key is removed.
 
 ## Publish an app
 

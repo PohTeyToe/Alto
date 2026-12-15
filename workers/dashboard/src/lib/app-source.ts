@@ -2,6 +2,11 @@
 //   did:web:x                      follows the domain: the feed its DID document names (AppOSUpdates). A did:plc is
 //                                  the same.
 //   did:key:z                      a did:key app: the feed in its bundle (appos.update), if it names one.
+//   did:key:z?updateFeed=did:web:x pinned to a key (App info, "Pin to this key"): still the app did:web:x, on the same
+//                                  origin with the same data, but this shell moves it only to builds key z signed.
+//                                  The pin only narrows: x's document still decides whether a build runs at all (a
+//                                  key it stops listing, its minimumBuild floor), on the copy's own origin, which is
+//                                  never told of the pin. A copy that should outlive its domain's say is a fork.
 //   Uploaded file                  an uploaded build with nothing to follow (a did:key bundle without appos.update):
 //                                  it changes only when installed again.
 // An upload is an install like any other: a did:web build uploaded is did:web:x and follows its feed (an update still
@@ -13,9 +18,11 @@
 // Installs before AUI-964 stored the URL or file name they were installed from: read as their DID
 // (asDidSource), the DID from the bundle (bundleId) or, failing that, from the build's URL, which names it.
 import type { AppSource } from "./apps";
+import type { SignedBundle } from "./swbn/integrity.ts";
+import { parseKey } from "./swbn/keys.ts";
 import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "./bundle-url.ts";
 import { browserDidFetch } from "./swbn/did-fetch.ts";
-import { parseDid, updateFeedsFromDidDocument } from "./swbn/identity.ts";
+import { didKeyFor, parseDid, updateFeedsFromDidDocument } from "./swbn/identity.ts";
 import { checkUpdateUrl, fetchPublished, parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates.ts";
 
 /** The DID a build's public address names (bundleUrl, or the old /api/cloud/bundles/<DID>/<hash>), else undefined. */
@@ -64,6 +71,53 @@ export function asDidSource(app: Sourced): AppSource | undefined {
   if (app.source?.kind !== "url" && (app.source?.kind !== "file" || app.signedHere)) return app.source;
   const did = sourceDid(app);
   return did ? didSource(app.source, did, app.updateUrl) : app.source;
+}
+
+const PIN = /^(did:key:z[1-9A-HJ-NP-Za-km-z]+)\?updateFeed=(did:(?:web|plc):[^?#]+)$/;
+
+/** A pinned source's two halves: the did:key its builds must be signed by, and the DID the app is and follows. */
+export function pinOf(source: AppSource | undefined): { key: string; follows: string } | undefined {
+  const m = source?.kind === "did" ? PIN.exec(source.value) : null;
+  return m && parseDid(m[1])?.method === "key" && parseDid(m[2]) ? { key: m[1], follows: m[2] } : undefined;
+}
+
+/** The source of the app `did` pinned to `key` (a did:key). */
+export const pinnedSource = (key: string, did: string): AppSource => ({ kind: "did", value: `${key}?updateFeed=${did}` });
+
+type Pinnable = { bundleId: string; followsUrl?: unknown; source?: AppSource; sandbox?: { identity?: { id: string; signers: string[] } }; trust?: { identity?: { id: string; keys: string[] } } };
+
+/**
+ * The key App info offers to pin an app to, as a did:key: the one that signed the build its origin last verified, and
+ * that its DID lists. None for a did:key app (it is its key already), one that follows its URL, or one not verified
+ * since its build changed.
+ */
+export function pinnableKey(app: Pinnable): string | undefined {
+  const did = parseDid(app.bundleId);
+  if (!did || did.method === "key" || app.followsUrl || app.sandbox?.identity?.id !== did.id) return undefined;
+  const listed = app.trust?.identity?.id === did.id ? app.trust.identity.keys : undefined;
+  const key = parseKey(app.sandbox.identity.signers.find((s) => !listed || listed.includes(s)));
+  return key && didKeyFor(key.raw);
+}
+
+/**
+ * Why a build with these signatures can't replace a pinned app's, else undefined: the key it is pinned to isn't among
+ * them. Whether each signature is valid is every install's own check, the shell's and the copy's.
+ */
+export function pinRefuses(app: { name: string; bundleId: string; source?: AppSource }, signed: Pick<SignedBundle, "signatures">): string | undefined {
+  const pin = pinOf(app.source);
+  if (!pin || pin.follows !== app.bundleId || signed.signatures.some((s) => didKeyFor(s.key.raw) === pin.key)) return undefined;
+  const who = parseDid(pin.follows);
+  return `${app.name} is pinned to the key ${pin.key}, and this build is signed by another. To take it, choose "Follow ${who?.method === "web" ? who.host : pin.follows}" in App info.`;
+}
+
+/**
+ * The source a new build leaves on an app whose source was `prev`: a pin stays through an install that would write
+ * the plain DID it follows (the build passed pinRefuses). An app that now follows a URL has no pin.
+ */
+export function keepPin(prev: AppSource | undefined, next: AppSource, followsUrl = false): AppSource {
+  const pin = pinOf(next) ?? (next.kind === "did" && pinOf(prev)?.follows === next.value ? pinOf(prev) : undefined);
+  if (!pin) return next;
+  return followsUrl ? { kind: "did", value: pin.follows } : pinnedSource(pin.key, pin.follows);
 }
 
 type Fetch = (url: string) => Promise<Response>;

@@ -4,9 +4,10 @@
 // stored its URL or file name, reads as its DID.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asDidSource, didOfBundleUrl, didSource, fromDidFeeds, sourceDid } from "./app-source.ts";
+import { asDidSource, didOfBundleUrl, didSource, fromDidFeeds, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses, sourceDid } from "./app-source.ts";
 import { bundleUrl } from "./bundle-url.ts";
 import { didKeyFor } from "./swbn/identity.ts";
+import { formatKey } from "./swbn/keys.ts";
 
 const DID = "did:web:appos.assistant-ui.workers.dev:apps:calendar";
 const DID_KEY = didKeyFor(crypto.getRandomValues(new Uint8Array(32)));
@@ -72,4 +73,52 @@ test("an old install that stored its bundle URL or file name reads as its DID", 
   // An app from a URL (a server's) has no DID: its URL stays its source.
   const remote = { bundleId: "https://app.example.com/", source: { kind: "url" as const, value: "https://app.example.com/" }, remote: {} };
   assert.deepEqual(asDidSource(remote), remote.source);
+});
+
+// Pinned to a key: did:key:z?updateFeed=did:web:x. The shell moves the app only to builds key z signed; the copy's
+// origin is never told, so the DID document still decides whether a build runs at all.
+const rawKey = () => crypto.getRandomValues(new Uint8Array(32));
+const signedBy = (...raws: Uint8Array[]) => ({ signatures: raws.map((raw) => ({ key: { type: "ed25519" as const, raw }, signature: new Uint8Array(64), attributes: new Uint8Array() })) });
+
+test("a pinned source names its key and the DID it follows", () => {
+  const pinned = pinnedSource(DID_KEY, DID);
+  assert.equal(pinned.value, `${DID_KEY}?updateFeed=${DID}`);
+  assert.deepEqual(pinOf(pinned), { key: DID_KEY, follows: DID });
+  for (const source of [of(DID), of(DID_KEY), of(`${DID}?updateFeed=${DID}`), of(`${DID_KEY}?updateFeed=${DID_KEY}`), of(`${DID_KEY}?updateFeed=did:web:Not A Host`), { kind: "file", value: pinned.value }, undefined]) {
+    assert.equal(pinOf(source as never), undefined);
+  }
+});
+
+test("a pinned app takes only builds its key signed", () => {
+  const [z, other] = [rawKey(), rawKey()];
+  const app = { name: "Calendar", bundleId: DID, source: pinnedSource(didKeyFor(z), DID) };
+  assert.equal(pinRefuses(app, signedBy(z)), undefined);
+  assert.equal(pinRefuses(app, signedBy(other, z)), undefined);
+  assert.match(pinRefuses(app, signedBy(other))!, /pinned to the key did:key:z.*Follow appos\.assistant-ui\.workers\.dev/);
+  assert.match(pinRefuses(app, signedBy())!, /pinned/);
+  // Unpinned, any key goes on to the DID's own check.
+  assert.equal(pinRefuses({ ...app, source: of(DID) }, signedBy(other)), undefined);
+});
+
+test("the key offered is the one that signed the build the origin verified, and the DID lists", () => {
+  const [z, old] = [rawKey(), rawKey()];
+  const identity = { id: DID, signers: [formatKey({ type: "ed25519", raw: old }), formatKey({ type: "ed25519", raw: z })] };
+  const app = { bundleId: DID, sandbox: { identity }, trust: { identity: { id: DID, keys: [formatKey({ type: "ed25519", raw: z })] } } };
+  assert.equal(pinnableKey(app), didKeyFor(z));
+  // Not verified since its build changed, a did:key app, and one that follows its URL: nothing to pin.
+  assert.equal(pinnableKey({ ...app, sandbox: undefined }), undefined);
+  assert.equal(pinnableKey({ ...app, bundleId: DID_KEY, sandbox: { identity: { ...identity, id: DID_KEY } } }), undefined);
+  assert.equal(pinnableKey({ ...app, followsUrl: true }), undefined);
+});
+
+test("a pin stays through a new build, and goes when the app follows a URL", () => {
+  const pinned = pinnedSource(DID_KEY, DID);
+  assert.deepEqual(keepPin(pinned, of(DID)), pinned);
+  assert.deepEqual(keepPin(pinned, pinned), pinned);
+  assert.deepEqual(keepPin(pinned, of(DID), true), of(DID));
+  assert.deepEqual(keepPin(pinned, pinned, true), of(DID));
+  assert.deepEqual(keepPin(of(DID), of(DID)), of(DID));
+  assert.deepEqual(keepPin(pinned, { kind: "push", value: "mail" }), { kind: "push", value: "mail" });
+  // Read back like any DID source: an old-install migration leaves it alone.
+  assert.deepEqual(asDidSource({ bundleId: DID, source: pinned }), pinned);
 });
