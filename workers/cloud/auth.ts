@@ -66,8 +66,8 @@ export interface AuthAdapter {
   /**
    * The person a request's `Authorization` names, `Bearer` or `DPoP`: a token bound to a DPoP key (`cnf.jkt`) stands
    * only with a proof from that key for this very request, so a copied one is no use. An unbound token stands as a
-   * bearer, as old CLIs' logins are. The cloud verifies its sign-ins only this way (sharedVerify); an adapter without
-   * it (a personal host's) is never given to sharedVerify.
+   * bearer, as old CLIs' logins are. The cloud verifies its sign-ins only this way (sharedVerify), and a personal host
+   * (singleUserAuth) its CLIs'.
    */
   verifyRequest?(request: Request): Promise<Person | null>;
   /**
@@ -77,8 +77,59 @@ export interface AuthAdapter {
   handle?(request: Request): Promise<Response | null>;
 }
 
-/** The DPoP proofs this isolate has seen, shared by every adapter it makes (sharedVerify), so each is good once. */
+/** The DPoP proofs this isolate has seen, shared by every adapter it makes (sharedVerify, singleUserAuth), so each is good once. */
 const dpopReplay = createMemoryReplayStore();
+
+const fromB64Url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const jsonPart = (s: string): Record<string, unknown> | null => {
+  try {
+    if (!/^[A-Za-z0-9_-]+$/.test(s)) return null;
+    const v: unknown = JSON.parse(new TextDecoder().decode(fromB64Url(s)));
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The key a DPoP proof (RFC 9449) is signed with, as its thumbprint (`jkt`, RFC 7638), when the proof is for this very
+ * request: `method` to one of `urls` (its origin and path), made within a minute of `now`, naming `accessToken` (`ath`)
+ * when one is sent, and never seen before (each proof is good once). Null for anything else. ES256 or EdDSA keys.
+ */
+async function proofKey(proof: string, method: string, urls: string[], now: number, accessToken?: string): Promise<string | null> {
+  const [h, p, sig, ...more] = proof.split(".");
+  if (!h || !p || !sig || more.length || proof.length > 4096) return null;
+  const header = jsonPart(h);
+  const claims = jsonPart(p);
+  if (!header || !claims || header.typ !== "dpop+jwt") return null;
+  const jwk = header.jwk as Record<string, unknown> | undefined;
+  if (!jwk || typeof jwk !== "object" || "d" in jwk || typeof jwk.x !== "string") return null;
+  let key: { members: Record<string, string>; algorithm: EcKeyImportParams | Algorithm; verify: EcdsaParams | Algorithm };
+  if (header.alg === "ES256" && jwk.kty === "EC" && jwk.crv === "P-256" && typeof jwk.y === "string") {
+    key = { members: { crv: "P-256", kty: "EC", x: jwk.x, y: jwk.y }, algorithm: { name: "ECDSA", namedCurve: "P-256" }, verify: { name: "ECDSA", hash: "SHA-256" } };
+  } else if (header.alg === "EdDSA" && jwk.kty === "OKP" && jwk.crv === "Ed25519") {
+    key = { members: { crv: "Ed25519", kty: "OKP", x: jwk.x }, algorithm: { name: "Ed25519" }, verify: { name: "Ed25519" } };
+  } else return null;
+  let htu: URL;
+  try {
+    htu = new URL(String(claims.htu));
+  } catch {
+    return null;
+  }
+  const { htm, iat, jti, ath } = claims;
+  if (htm !== method.toUpperCase() || !urls.includes(`${htu.origin}${htu.pathname}`)) return null;
+  if (typeof iat !== "number" || Math.abs(now / 1000 - iat) > 60) return null;
+  if (typeof jti !== "string" || jti.length < 8 || jti.length > 256) return null;
+  if (accessToken !== undefined && ath !== (await sha256B64(accessToken))) return null;
+  try {
+    const verifying = await crypto.subtle.importKey("jwk", key.members, key.algorithm, false, ["verify"]);
+    if (!(await crypto.subtle.verify(key.verify, verifying, fromB64Url(sig), new TextEncoder().encode(`${h}.${p}`)))) return null;
+  } catch {
+    return null;
+  }
+  const jkt = await sha256B64(JSON.stringify(key.members));
+  return (await dpopReplay.use(`${jkt}:${jti}`, (iat + 120) * 1000)) ? jkt : null;
+}
 
 /** assistant-ui accounts: access tokens for this host's audience, verified against accounts' key set. */
 export function accountsAuth(config: { issuer: string; audience: string | string[] }): RequestAdapter {
@@ -185,8 +236,13 @@ export interface Login {
 }
 
 export interface SingleUserAuth extends AuthAdapter {
-  /** The person an access token names, with its login; null for a token that isn't good here or a login that ended. */
+  /**
+   * The person an access token names, with its login; null for a token that isn't good here, a login that ended, or a
+   * token bound to a key (only verifyRequest takes one, with its proof).
+   */
   verify(accessToken: string): Promise<(Person & { login: Login }) | null>;
+  /** The person a request's `Authorization` names, with its login (AuthAdapter.verifyRequest): a CLI's request. */
+  verifyRequest(request: Request): Promise<(Person & { login: Login }) | null>;
   handle(request: Request): Promise<Response | null>;
   /**
    * The device login a code belongs to, for the host's approve page ("<device> wants to sign in to <app>"): the app is
@@ -216,9 +272,9 @@ const oauthError = (status: number, error: string) => json({ error, error_descri
 
 type Grant = { agent: string; app: string } | { agent: string; scopes: AgentScope[] };
 type Device = { userCode: string; deviceName?: string; app?: string; scopes?: AgentScope[]; expiresAt: number; approved?: Grant };
-/** A login as kept: its current refresh token's hash beside it. */
-type Kept = Login & { refresh: string };
-const view = ({ refresh: _, ...login }: Kept): Login => login;
+/** A login as kept: its current refresh token's hash beside it, and the key its tokens are bound to (`jkt`), if any. */
+type Kept = Login & { refresh: string; jkt?: string };
+const view = ({ refresh: _, jkt: __, ...login }: Kept): Login => login;
 
 /**
  * The auth provider of a host with one account. It serves what accounts serves a CLI, on the host itself:
@@ -234,6 +290,11 @@ const view = ({ refresh: _, ...login }: Kept): Login => login;
  * (typ at+jwt) for `origin`, ten minutes long, naming their login (`sid`), and good only while it lives; refresh
  * tokens rotate and are kept as hashes. The same client code signs in against it as against accounts (aui-auth/cli
  * with issuer = app = the host's origin).
+ * A CLI that sends a DPoP proof (RFC 9449) at /device/token gets its login bound to that key: its access tokens carry
+ * `cnf.jkt` (`token_type: "DPoP"`) and stand only with a proof from the key for each request (verifyRequest), and its
+ * refresh token is spent only with one. A CLI that sends none (aui-auth 0.3.0, before Dec 14, 2026) still gets an
+ * unbound login, as a bearer. Remove that on Jan 14, 2027: refuse /device/token without a proof and a Bearer in
+ * verifyRequest, and verify() goes with it; an unbound login then ends, and its CLI signs in again.
  */
 export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
   const origin = new URL(options.origin).origin;
@@ -263,7 +324,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
   const devices = async () => live((await store.get<Record<string, Device>>("auth:devices")) ?? {});
   const kept = async () => live((await store.get<Record<string, Kept>>("auth:logins")) ?? {});
 
-  async function accessToken(login: string, scopes: AgentScope[] = []): Promise<string> {
+  async function accessToken(login: string, scopes: AgentScope[] = [], jkt?: string): Promise<string> {
     const u = options.user;
     const payload = {
       iss: issuer,
@@ -275,17 +336,18 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       sid: login,
       ...(cleanName(u.name) ? { name: cleanName(u.name) } : {}),
       ...(cleanImage(u.image) ? { picture: cleanImage(u.image) } : {}),
+      ...(jkt ? { cnf: { jkt } } : {}),
     };
     return (await signPlatformJwt(await key(), "at+jwt", payload, ACCESS_S, now())).token;
   }
 
   /** A new refresh token for a login (a new one, or the one a spent refresh token belonged to), and an access token. */
-  async function issue(login: Omit<Login, "expiresAt">) {
+  async function issue(login: Omit<Kept, "expiresAt" | "refresh">) {
     const refresh = randomId(32);
     const all = await kept();
     all[login.id] = { ...login, refresh: await sha256B64(refresh), expiresAt: now() + REFRESH_S * 1000 };
     await store.put("auth:logins", all);
-    return json({ access_token: await accessToken(login.id, login.scopes), refresh_token: refresh, token_type: "Bearer", expires_in: ACCESS_S });
+    return json({ access_token: await accessToken(login.id, login.scopes, login.jkt), refresh_token: refresh, token_type: login.jkt ? "DPoP" : "Bearer", expires_in: ACCESS_S });
   }
 
   /** The login a refresh token is the current one of, with its id. */
@@ -294,7 +356,8 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
     return Object.values(await kept()).find((l) => l.refresh === hash);
   };
 
-  async function verify(token: string): Promise<(Person & { login: Login }) | null> {
+  /** The person a token names with its login, and the key it is bound to (`cnf.jkt`), if any. */
+  async function check(token: string): Promise<{ person: Person & { login: Login }; jkt?: string } | null> {
     try {
       const t = now();
       const c = await verifyPlatformJwt(token, [await key()], "at+jwt", ACCESS_S, t);
@@ -303,15 +366,37 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       // A login that ended (revoked, or its refresh token expired) ends its access tokens too.
       const login = typeof c.sid === "string" && LOGIN_ID.test(c.sid) ? (await kept())[c.sid] : undefined;
       if (!login) return null;
+      const jkt = (c.cnf as { jkt?: unknown } | undefined)?.jkt;
+      if (jkt !== undefined && (typeof jkt !== "string" || jkt !== login.jkt)) return null;
       const u = options.user;
-      return { id: u.id, ...(cleanName(u.name) ? { name: cleanName(u.name) } : {}), ...(cleanImage(u.image) ? { image: cleanImage(u.image) } : {}), login: view(login) };
+      const person = { id: u.id, ...(cleanName(u.name) ? { name: cleanName(u.name) } : {}), ...(cleanImage(u.image) ? { image: cleanImage(u.image) } : {}), login: view(login) };
+      return { person, ...(jkt ? { jkt } : {}) };
     } catch {
       return null;
     }
   }
 
+  async function verify(token: string) {
+    const found = await check(token);
+    return found && !found.jkt ? found.person : null;
+  }
+
+  async function verifyRequest(request: Request) {
+    const auth = /^(Bearer|DPoP)\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "");
+    if (!auth) return null;
+    const found = await check(auth[2]!);
+    if (!found) return null;
+    if (auth[1]!.toLowerCase() === "bearer") return found.jkt ? null : found.person;
+    const proof = request.headers.get("dpop");
+    if (!found.jkt || !proof || proof.includes(",")) return null;
+    // The host's public origin, not the request's: a host behind a tunnel sees another.
+    const at = `${origin}${new URL(request.url).pathname}`;
+    return (await proofKey(proof, request.method, [at], now(), auth[2])) === found.jkt ? found.person : null;
+  }
+
   return {
     verify,
+    verifyRequest,
     async pending(code) {
       const d = Object.values(await devices()).find((x) => x.userCode === code.trim().toUpperCase());
       return d ? { ...(d.deviceName ? { deviceName: d.deviceName } : {}), ...(d.app ? { app: d.app } : {}), ...(d.scopes ? { scopes: d.scopes } : {}), expiresAt: d.expiresAt } : null;
@@ -360,8 +445,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         return json({ keys: [{ kty: "OKP", crv: "Ed25519", x: k.jwk.x, kid: k.kid, alg: "EdDSA", use: "sig" }] });
       }
       if (path === "/oauth2/userinfo" && request.method === "GET") {
-        const auth = request.headers.get("authorization") ?? "";
-        const person = auth.startsWith("Bearer ") ? await verify(auth.slice(7)) : null;
+        const person = await verifyRequest(request);
         if (!person) return oauthError(401, "invalid_token");
         return json({ sub: person.id, name: person.name ?? null, picture: person.image ?? null, email: null });
       }
@@ -390,6 +474,10 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         return json({ device_code: deviceCode, user_code: code, verification_uri: page, verification_uri_complete: `${page}?user_code=${code}`, expires_in: DEVICE_S, interval: 2 });
       }
       if (path === "/device/token") {
+        // A proof binds the login to its key. aui-auth/cli signs it for accounts' token endpoint, which this one stands in for.
+        const proof = request.headers.get("dpop");
+        const jkt = proof === null ? undefined : await proofKey(proof, "POST", [`${issuer}/oauth2/token`, `${issuer}/device/token`], now());
+        if (jkt === null) return oauthError(400, "invalid_dpop_proof");
         const grant = form.get("grant_type");
         if (grant === DEVICE_GRANT) {
           const all = await devices();
@@ -399,14 +487,16 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
           if (!d.approved) return oauthError(400, "authorization_pending");
           delete all[id];
           await store.put("auth:devices", all);
-          return issue({ id: randomId(12), ...d.approved, ...(d.deviceName ? { device: d.deviceName } : {}), at: now() });
+          return issue({ id: randomId(12), ...d.approved, ...(d.deviceName ? { device: d.deviceName } : {}), at: now(), ...(jkt ? { jkt } : {}) });
         }
         if (grant === "refresh_token") {
           const login = await byRefresh(form.get("refresh_token") ?? "");
           if (!login) return oauthError(400, "invalid_grant");
+          // A bound login's refresh token is spent only with a proof from its key; an unbound one is bound by its first.
+          if (login.jkt && login.jkt !== jkt) return oauthError(400, "invalid_dpop_proof");
           // Rotation: the one presented is spent; the login goes on with the new one.
           const { refresh: _, expiresAt: __, ...rest } = login;
-          return issue({ ...rest, used: now() });
+          return issue({ ...rest, used: now(), ...(jkt ? { jkt } : {}) });
         }
         return oauthError(400, "unsupported_grant_type");
       }

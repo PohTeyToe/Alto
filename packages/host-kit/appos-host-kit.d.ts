@@ -367,6 +367,7 @@ export interface Login {
 }
 export interface SingleUserAuth extends AuthAdapter {
   verify(accessToken: string): Promise<(Person & { login: Login }) | null>;
+  verifyRequest(request: Request): Promise<(Person & { login: Login }) | null>;
   handle(request: Request): Promise<Response | null>;
   pending(userCode: string): Promise<{ deviceName?: string; app?: string; scopes?: AgentScope[]; expiresAt: number } | null>;
   approve(userCode: string, grant: { agent: string; app: string } | { agent: string; scopes: AgentScope[] }): Promise<boolean>;
