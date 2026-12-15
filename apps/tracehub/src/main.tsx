@@ -26,7 +26,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
 import { traceDocument, type StoredTrace } from "../upstream/tracehub/src/storage/traces";
-import type { HostSummary, Person, TraceSummary } from "./api";
+import type { HostSummary, Person, TraceListItem } from "./api";
 import { gunzip } from "./gzip";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
@@ -113,13 +113,13 @@ function Repos({ host, line }: { host: HostSummary; line?: string | null }) {
 }
 
 function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostSummary; owner: string; repo: string }) {
-  const [traces, setTraces] = useState<TraceSummary[]>();
+  const [traces, setTraces] = useState<TraceListItem[]>();
   const [problem, setProblem] = useState<string>();
   /** The owner's delete waiting for a yes: one trace, or "all" of the repository's. */
-  const [asked, setAsked] = useState<TraceSummary | "all">();
+  const [asked, setAsked] = useState<TraceListItem | "all">();
   const [deleteProblem, setDeleteProblem] = useState<string>();
   const readable = host.repos.find((r) => r.owner === owner && r.repo === repo)?.readable ?? true;
-  async function remove(which: TraceSummary | "all") {
+  async function remove(which: TraceListItem | "all") {
     setDeleteProblem(undefined);
     try {
       await read(worker, `/repos/${owner}/${repo}/traces${which === "all" ? "" : `/${which.traceId}`}`, { method: "DELETE" });
@@ -132,7 +132,7 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
     let live = true;
     setTraces(undefined);
     setProblem(undefined);
-    read<TraceSummary[]>(worker, `/repos/${owner}/${repo}/traces`).then(
+    read<TraceListItem[]>(worker, `/repos/${owner}/${repo}/traces`).then(
       (t) => live && setTraces(t),
       (e) => live && setProblem(errorText(e)),
     );
@@ -158,14 +158,21 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
       {traces.map((t) => (
         <div key={t.traceId} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 border-b px-2 hover:bg-foreground/[0.03]">
           <button className="min-w-0 flex-1 py-2.5 text-left" onClick={() => go(owner, repo, t.traceId)}>
-            <span className="block truncate font-medium">{t.title ?? `Trace ${t.traceId}`}</span>
+            <span className="block truncate font-medium">{("title" in t && t.title) || `Trace ${t.traceId}`}</span>
             <span className={`block text-meta ${MUTED}`}>
-              {t.uploaders.map((u) => nameOf(host.people, u)).join(", ")} · {t.agents.join(", ")} · {t.sessions} {t.sessions === 1 ? "session" : "sessions"}
-              {t.commits.length > 0 && <span className="font-mono"> · {t.commits.map((c) => c.slice(0, 7)).join(" ")}</span>} · {when(t.committedAt)}
+              {t.uploaders.map((u) => nameOf(host.people, u)).join(", ")}
+              {"agents" in t && (
+                <>
+                  {" "}
+                  · {t.agents.join(", ")} · {t.sessions} {t.sessions === 1 ? "session" : "sessions"}
+                  {t.commits.length > 0 && <span className="font-mono"> · {t.commits.map((c) => c.slice(0, 7)).join(" ")}</span>}
+                </>
+              )}{" "}
+              · {when(t.committedAt)}
             </span>
           </button>
           {host.isOwner && (
-            <Button variant="ghost" size="sm" aria-label={`Delete ${t.title ?? `trace ${t.traceId}`}`} onClick={() => setAsked(t)}>
+            <Button variant="ghost" size="sm" aria-label={`Delete ${("title" in t && t.title) || `trace ${t.traceId}`}`} onClick={() => setAsked(t)}>
               Delete
             </Button>
           )}

@@ -38,3 +38,9 @@ export interface TraceSummary {
   /** The commits the CLI linked it to. */
   commits: string[];
 }
+
+/** A trace in a repository the file's owner can't read on GitHub: only what they need to delete it. */
+export type HiddenTrace = Pick<TraceSummary, "traceId" | "uploaders" | "committedAt">;
+
+/** GET /api/repos/<owner>/<repo>/traces: the full summaries where the caller can read the repository. */
+export type TraceListItem = TraceSummary | HiddenTrace;

@@ -28,7 +28,7 @@ import {
   putTrace,
 } from "../upstream/tracehub/src/storage/traces";
 import { gunzip, gzip } from "../src/gzip";
-import type { HostSummary, RepoSummary, TraceSummary } from "../src/api";
+import type { HiddenTrace, HostSummary, RepoSummary, TraceSummary } from "../src/api";
 
 import { type Github, mayAccess, NoGithub, refusal } from "./access";
 
@@ -330,8 +330,11 @@ export class Host extends DurableObject<Env> {
     const scope = seg.length >= 3 && seg[0] === "repos" ? repoScope({ owner: seg[1]!, repo: seg[2]! }) : undefined;
     if (!scope) return undefined;
     const may = await this.#may(scope, caller);
-    // The owner lists a repository they can't read, to delete its traces: without their titles, which their sessions wrote.
-    if (seg.length === 4 && seg[3] === "traces" && (may || caller.roles.includes("owner"))) return json(this.#traceList(scope).map((t) => (may ? t : { ...t, title: undefined })));
+    // The owner lists a repository they can't read, to delete its traces: only each one's id, uploaders and date.
+    if (seg.length === 4 && seg[3] === "traces" && (may || caller.roles.includes("owner"))) {
+      const list = this.#traceList(scope);
+      return json(may ? list : list.map(({ traceId, uploaders, committedAt }): HiddenTrace => ({ traceId, uploaders, committedAt })));
+    }
     if (!may) return error(403, refusal(scope));
     if (seg.length === 5 && seg[3] === "traces" && isTraceId(seg[4]!)) {
       const names = this.#sql<{ name: string }>(`SELECT name FROM sessions WHERE owner = ? AND repo = ? AND trace = ? ORDER BY name`, scope.owner, scope.repo, seg[4]).map((r) => r.name);

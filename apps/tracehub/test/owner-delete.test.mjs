@@ -75,15 +75,21 @@ test("only the owner deletes a trace someone else uploaded, in a repository they
   }
   assert.equal(stored("team/app", TEAM), 1);
 
-  // The owner sees the repository they can't read, with what it takes, and its traces without their titles.
+  // The owner sees the repository they can't read, with what it takes, and its traces.
   const host = await (await call("simon", "GET", "/api/host")).json();
   assert.equal(host.isOwner, true);
   const junk = host.repos.find((r) => r.owner === "ed" && r.repo === "junk");
   assert.equal(junk?.readable, false);
   assert.ok(junk.bytes > 0);
   assert.equal(host.repos.find((r) => r.repo === "app")?.readable, true);
+  // Only each trace's id, uploaders and date: no title, agents, session count or commit shas, nor any field added later.
+  const SHA = "b".repeat(40);
+  for (const [repo, trace] of [["ed/junk", JUNK], ["team/app", TEAM]]) assert.equal((await call("ed", "PUT", `/repos/${repo}/commits/${SHA}/traces/${trace}`)).status, 200);
   const list = await (await call("simon", "GET", "/api/repos/ed/junk/traces")).json();
-  assert.deepEqual(list.map((t) => [t.traceId, t.title]), [[JUNK, undefined]]);
+  assert.deepEqual(list, [{ traceId: JUNK, uploaders: ["ed"], committedAt: new Date(AT).toISOString() }]);
+  // Where the owner can read the repository, the list keeps everything.
+  const readable = await (await call("simon", "GET", "/api/repos/team/app/traces")).json();
+  assert.deepEqual(readable, [{ traceId: TEAM, title: "a fix", committedAt: new Date(AT).toISOString(), sessions: 1, agents: ["claude"], uploaders: ["ed"], commits: [SHA] }]);
   // …but reads none of it.
   assert.equal((await call("simon", "GET", `/api/repos/ed/junk/traces/${JUNK}`)).status, 403);
   assert.equal((await call("simon", "GET", `/t/ed/junk/${JUNK}.json`)).status, 403);
