@@ -89,8 +89,14 @@ async function signInRedirect(url: string): Promise<void> {
     location.assign(url);
     return;
   }
-  await ask("appos:sign-in-redirect", { url });
+  await ask("appos:sign-in-redirect", { url }, PERSON_MS);
 }
+
+/**
+ * How long a request waits when appOS asks the person first (a sign-in, a permission, a connection, an install): they
+ * take their time, and the shell answers once they decide or cancel, so it never times out while the dialog is up.
+ */
+const PERSON_MS = 24 * 3600_000;
 
 /** Asks the appOS shell; it answers only frames it opened, on their own origin. */
 function ask<T>(
@@ -425,7 +431,7 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
 async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
   if (h.site || target.host === hostOrigin(parentOrigin())) return false;
   const st = stateOf(target);
-  const asked = (st.connect ??= ask<{ connected?: boolean; offline?: boolean }>("appos:dbat-connect", targetAsk(target), 15 * 60_000).then(
+  const asked = (st.connect ??= ask<{ connected?: boolean; offline?: boolean }>("appos:dbat-connect", targetAsk(target), PERSON_MS).then(
     (r) => {
       // The host is out of reach (offline, slow), not kept out: the call fails as offline, with no sheet.
       if (r.offline === true) throw new CloudError("unreachable", `${new URL(target.host).host} can't be reached right now.`);
@@ -1572,7 +1578,7 @@ const permissions = {
   },
   /** Asks the user (the shell's prompt) if they never have; the answer is remembered per app. */
   async request(cap: Capability): Promise<PermissionState> {
-    return (await ask<{ state: PermissionState }>("appos:permission", { cap, request: true }, 10 * 60_000)).state;
+    return (await ask<{ state: PermissionState }>("appos:permission", { cap, request: true }, PERSON_MS)).state;
   },
 };
 
@@ -1635,7 +1641,7 @@ const connections = {
    * editors; by default the file this page runs.
    */
   async add(input: { url: string; label?: string; liveWorker?: string }): Promise<{ id: string }> {
-    return (await ask<{ connection: { id: string } }>("appos:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, 15 * 60_000)).connection;
+    return (await ask<{ connection: { id: string } }>("appos:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, PERSON_MS)).connection;
   },
   /** The connections this app may use now: GitHub and atproto once the person connected each and allowed the app, and the ones they added for it. */
   async list(): Promise<Connection[]> {
@@ -2101,7 +2107,7 @@ export const appos = {
    * person, and it rejects with "declined" once they close that, as after a no.
    */
   async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
-    return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, 600_000, [bundle])).app;
+    return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, PERSON_MS, [bundle])).app;
   },
   /**
    * Opens appOS Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's

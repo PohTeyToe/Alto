@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("appOS did not answer") after 20
+  seconds while appOS's "wants to sign you in" dialog still waited on the person. Requests that wait on the person
+  (sign-in, `permissions.request`, `connections.add`, `install`, connecting another host) no longer time out while
+  they decide; Cancel rejects with `declined` as before.
 - Fixed: on a page appOS served whose sandbox agent didn't run (a policy or browser refused it), the SDK took the page
   framing the app for appOS. It now talks to no parent there: calls reject with `no-shell`.
 - Notifications reach people's devices. An app that lists `"notifications"` in `appos.apis` has its LiveWorkers'
