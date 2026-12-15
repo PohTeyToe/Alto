@@ -78,6 +78,12 @@
   box-sizing: border-box;
 }
 
+/* No pinch or double-tap zoom on the shell's own chrome (src/lib/viewport.ts). Not on an app frame or anything that
+   holds one: an owner's touch-action can carry into the frame (Chrome does), and apps decide their own zoom. */
+:where(body :not(iframe, :has(iframe))) {
+  touch-action: pan-x pan-y;
+}
+
 code,
 pre {
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
