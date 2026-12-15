@@ -103,6 +103,16 @@ export function Layout() {
       window.removeEventListener(OPEN_SHARE, share);
     };
   }, [navigate]);
+  // A tap on a pushed notice while appOS is open (src/sw.js): what it opens, opens here.
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const open = (e: MessageEvent<{ type?: unknown; path?: unknown }>) => {
+      if (e.data?.type === "appos:open" && typeof e.data.path === "string" && /^\/(?![/\\])/.test(e.data.path)) navigate(e.data.path);
+    };
+    sw.addEventListener("message", open);
+    return () => sw.removeEventListener("message", open);
+  }, [navigate]);
   const [share, setShare] = useState<{ appId: string; liveWorker: string; title?: string } | null>(null);
   // ⌘K or Ctrl+K: quick open, and again to close it; not over another sheet. Only keys the shell's own page gets: one
   // pressed in an app's frame is the app's, and never reaches here.
