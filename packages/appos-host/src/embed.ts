@@ -261,9 +261,16 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   // frame loads: allow is read at navigation. Reading the clipboard is the "clipboard" capability: in once granted,
   // never asked here.
   let declared: FramePermission[] | undefined;
+  /** Whether the frame loaded with clipboard reading in its allow: then only a load without it takes it away. */
+  let clipboardIn = false;
   const allowFor = (permissions?: FramePermission[]) => {
     declared = permissions;
-    const extra = frameAllow(permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
+    clipboardIn = false;
+    const extra = frameAllow(permissions, (cap) => {
+      const yes = cap === "clipboard" && !nested && state("clipboard") === "granted";
+      if (yes) clipboardIn = true;
+      return yes;
+    });
     return [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...BASE_FRAME_ALLOW, ...extra])].join("; ");
   };
 
@@ -383,6 +390,9 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       spendLimit = pageSpendLimit(next.spendLimit);
       live = next;
       loader.setColorScheme(next.colorScheme ?? "system");
+      // The frame may read the clipboard for as long as it holds the allow it loaded with: a page that stops granting it
+      // loads the app again without it, where it was (as appos.restart() does).
+      if (clipboardIn && state("clipboard") !== "granted") loader.reboot();
     },
     erase: () => loader.erase(),
     destroy() {

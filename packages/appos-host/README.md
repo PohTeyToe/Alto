@@ -164,7 +164,9 @@ into `dist/`.
   `"granted"` or `"denied"` (a sign-out, a plan change) and the app's next
   ask and next call get it, whatever the visitor answered; their answer
   counts again if you go back to `"prompt"`. A call already running
-  finishes, as in appOS when someone turns AI off.
+  finishes, as in appOS when someone turns AI off. A frame that may read the
+  clipboard loads again without it, where it was, once `clipboard` stops
+  being granted.
 - Asks are per capability and can overlap: an app may ask for `clipboard`
   while its `ai` question still shows. The built-in dialog shows one at a
   time; a newer question answers the one it replaces no and waits its own
