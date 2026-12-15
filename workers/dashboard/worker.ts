@@ -429,11 +429,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // The landing page at its own path, for anyone: with its own Link header, never the shell's.
   if (pathname === LANDING && read) return landingPage(request, env);
   // / is the landing page for everyone; Home is /home. A link from when Home was / (/?install=…, /?side=…) goes there.
-  if (pathname === "/" && read && isPageLoad(request)) {
-    if (search) return new Response(null, { status: 302, headers: { Location: `/home${search}`, "Cache-Control": "no-store" } });
-    if (!env.APPOS_MEMBERS_ONLY) return landingPage(request, env);
-  }
-  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env);
+  const atLanding = pathname === "/" && read && isPageLoad(request);
+  if (atLanding && search) return new Response(null, { status: 302, headers: { Location: `/home${search}`, "Cache-Control": "no-store" } });
+  if (!env.APPOS_MEMBERS_ONLY && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
@@ -441,8 +439,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
-  // At /: the landing page, with Sign in, or Open Home for a member (landing/).
-  if (pathname === "/" && read && isPageLoad(request)) return withCookies(await landingPage(request, env, !no), setCookies);
+  // At /: the landing page, with Sign in, or Open Home for someone Home lets in (members only while the flag is on).
+  if (atLanding) return withCookies(await landingPage(request, env, Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no)), setCookies);
   if (no && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
@@ -453,7 +451,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
 
 /**
  * The landing page's own page, from its build at /about/ (landing/vite.config.ts), with its own files to preload.
- * `member`: signed in with access, so its button opens Home (<html data-signed-in>, landing/Landing.tsx).
+ * `member`: signed in and let into Home, so its button opens Home (<html data-signed-in>, landing/Landing.tsx).
  */
 async function landingPage(request: Request, env: Env, member = false): Promise<Response> {
   const res = await env.ASSETS.fetch(new Request(new URL(LANDING, request.url)));
