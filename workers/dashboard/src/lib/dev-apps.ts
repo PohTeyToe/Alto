@@ -5,8 +5,6 @@ import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 import { notify, store, type DevApp } from "./dev-store";
 
-export { listDevApps, onDevAppsChanged, type DevApp, type DevAppSummary } from "./dev-store";
-
 export type Template = "html" | "react" | "empty";
 
 /** Generous, but keeps one runaway write from filling the quota. */

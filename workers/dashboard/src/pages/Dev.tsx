@@ -10,13 +10,10 @@ import {
   createFile,
   deleteFile,
   getDevApp,
-  listDevApps,
-  onDevAppsChanged,
   removeDevApp,
   writeFile,
-  type DevApp,
-  type DevAppSummary,
 } from "../lib/dev-apps";
+import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { launch } from "../lib/sandbox";
 import { promoteDevApp } from "../lib/tools";

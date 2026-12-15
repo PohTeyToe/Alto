@@ -1,5 +1,5 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
-import { req } from "./db";
+import { req } from "./db.ts";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh
@@ -22,6 +22,11 @@ export interface DevApp {
 }
 
 export type DevAppSummary = Omit<DevApp, "files"> & { fileCount: number };
+
+/** Promoted while the installed app it was promoted to is still there: once that app is deleted, it's a draft again. */
+export function isPromoted(dev: Pick<DevApp, "promotedAppId">, installed: { has(id: string): boolean }): boolean {
+  return !!dev.promotedAppId && installed.has(dev.promotedAppId);
+}
 
 const DB_NAME = "appos-dev";
 const STORE = "apps";

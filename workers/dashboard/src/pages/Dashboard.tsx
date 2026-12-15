@@ -22,7 +22,7 @@ import { downloadApp, getApp, listApps, madeHere, onAppsChanged, publisherLabel,
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { FILES_APP_DID } from "../lib/files-app";
-import { listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
+import { isPromoted, listDevApps, onDevAppsChanged, type DevAppSummary } from "../lib/dev-store";
 import { AGENTS_DOCS } from "../name";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -151,10 +151,10 @@ export function Dashboard() {
     };
   }, []);
 
-  // Drafts open in Developer. Once promoted, the installed copy takes their place on Home.
+  // Drafts open in Developer. While promoted, the installed copy takes their place on Home.
   useEffect(() => {
     const refresh = () => listDevApps().then(
-      (list) => setDrafts(list.filter((app) => !app.promotedAppId).reverse()),
+      (list) => setDrafts(list.reverse()),
       (e: Error) => {
         setError(e.message);
         setDrafts([]);
@@ -357,7 +357,8 @@ export function Dashboard() {
   const matches = (app: { name: string }) => app.name.toLowerCase().includes(needle);
   const showDrafts = passes(filters, true, false);
   const installedItems = installed.filter((a) => matches(a) && passes(filters, madeHere(a.source), !!a.updates?.available)).map(appItem);
-  const draftItems: AppsItem[] = (showDrafts ? drafts ?? [] : []).filter(matches).map((draft) => ({
+  const unpromoted = drafts?.filter((draft) => !isPromoted(draft, apps ?? new Map()));
+  const draftItems: AppsItem[] = (showDrafts ? unpromoted ?? [] : []).filter(matches).map((draft) => ({
     key: draft.id,
     appKey: draft.id,
     name: draft.name,
@@ -366,8 +367,8 @@ export function Dashboard() {
     ...(!adding.includes(draft.id) && itemMenu(draft.id)),
   }));
   const emptyMessage = tab === "drafts"
-    ? (drafts?.length ? "No drafts match." : "No drafts yet. Choose Add → Create to start one.")
-    : (installed.length || drafts?.length ? "No apps match." : "No apps yet. Drag an app file here.");
+    ? (unpromoted?.length ? "No drafts match." : "No drafts yet. Choose Add → Create to start one.")
+    : (installed.length || unpromoted?.length ? "No apps match." : "No apps yet. Drag an app file here.");
 
   async function createDraft(name: string) {
     const { createDevApp } = await import("../lib/dev-apps");

@@ -2,6 +2,7 @@ import { installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } f
 import { askToInstallFrom } from "./install-question";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import type { Template } from "./dev-apps";
+import { isPromoted, listDevApps } from "./dev-store";
 import { getLogs } from "./logs";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 
@@ -38,7 +39,6 @@ const isDev = (id: string) => id.startsWith("dev-");
 export function createTools(host: ToolHost): Record<string, ToolImpl> {
   return {
     async list_apps() {
-      const { listDevApps } = await devApps();
       const [apps, dev] = await Promise.all([listApps(), listDevApps()]);
       return {
         installed: apps.map((a) => ({
@@ -157,7 +157,7 @@ async function promoteOnce(id: string) {
   const bytes = await promotionBundle(dev);
   const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   const source = { kind: "dev", value: dev.name } as const;
-  const updated = !!dev.promotedAppId && (await listApps()).some((a) => a.id === dev.promotedAppId);
+  const updated = isPromoted(dev, new Set((await listApps()).map((a) => a.id)));
   const app = updated ? await replaceBundle(dev.promotedAppId!, bundle, source) : await installBundle(bundle, source);
   if (dev.promotedAppId !== app.id) await updateDevApp(dev.id, { promotedAppId: app.id });
   return { installedAppId: app.id, name: app.name, size: app.size, updated };
