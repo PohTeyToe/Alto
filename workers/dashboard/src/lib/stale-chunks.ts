@@ -58,7 +58,7 @@ function showNotice() {
     "position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;" +
     "display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:8px 8px 8px 14px;" +
     "border:1px solid var(--border, GrayText);border-radius:10px;background:var(--bg, Canvas);color:var(--fg, CanvasText);" +
-    "font-size:13px;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
+    "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
   text.textContent = "appOS updated. Reload to get the new version.";
