@@ -104,6 +104,7 @@ and appOS asks the person nothing.
 | --- | --- | --- |
 | `"ai"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |
 | `"microphone"` | `appos.voice.transcribe` | the first time it listens |
+| `"notifications"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
 | `"files"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
 | `"install"` | `appos.install` | appOS's install prompt, as before |
 | `"sign-in"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |
@@ -117,7 +118,7 @@ sharing their files), `appos.server`, `appos.connections`, `appos.storage`,
 `openSettings`, `openExternal` and `embed`.
 
 A manifest without `appos.apis` is from before it: appOS leaves every API open
-to it. `appos()` and `withAppOS` fill the list in the built manifest: they add
+to it except `"notifications"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add
 each API the app's code calls (`appos()` reads every module the build reads,
 `withAppOS` the app's own source files), keep what it lists, and say what they
 added. A manifest without the field gets one, so every build declares its
