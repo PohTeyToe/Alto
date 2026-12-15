@@ -218,6 +218,12 @@ export const redactor =
   (secrets: Record<string, string>) =>
   (text: string): string =>
     Object.entries(secrets).reduce((t, [name, secret]) => (secret.length >= 8 ? t.replaceAll(secret, `[${name}]`) : t), text);
+/**
+ * The agent's stderr as the runner keeps it: `tail` with `chunk` added, redacted whole and then cut to its last `keep`
+ * characters. Redacting before the cut means a token across the cut is gone before the cut can leave a piece of it.
+ */
+export const stderrTail = (redact: (text: string) => string, tail: string, chunk: string, keep = 4000): string =>
+  redact(tail + chunk).slice(-keep);
 /** The key of redactPath's tags: this runner's own and never in a container, so an agent can't name a path after another's tag. */
 const PATH_TAG_KEY = randomBytes(32);
 /**
@@ -761,7 +767,7 @@ async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
     );
     let stderr = "";
     let failed: string | undefined;
-    agent.stderr.on("data", (chunk: Buffer) => void (stderr = (stderr + chunk.toString()).slice(-4000)));
+    agent.stderr.on("data", (chunk: Buffer) => void (stderr = stderrTail(redact, stderr, chunk.toString())));
     const lines = createInterface({ input: agent.stdout });
     lines.on("line", (line) => {
       const parsed = parse(line);
