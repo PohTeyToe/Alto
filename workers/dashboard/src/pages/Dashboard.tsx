@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useAppFilePicker } from "../components/DropToInstall";
 import { openRemoteApp } from "../lib/remote-apps";
 import { Invited } from "../components/Invited";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   AddAppSheet,
   AppGrid,
@@ -98,6 +98,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
   const [drafts, setDrafts] = useState<DevAppSummary[] | null>(null);
+  const [adding, setAdding] = useState<string[]>([]);
   const [liveFiles, setLiveFiles] = useState<LiveFile[]>([]);
   const [liveWorkers, setLiveWorkers] = useState<Map<string, LiveWorkerEntry[]>>(new Map());
   const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
@@ -272,6 +273,33 @@ export function Dashboard() {
     setSheet({ kind: "confirm", ...ask, run });
   }
 
+  async function addDraft(id: string) {
+    setError(null);
+    setAdding((ids) => [...ids, id]);
+    try {
+      const { promoteDevApp } = await import("../lib/tools");
+      await promoteDevApp(id);
+      setTab("all");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setAdding((ids) => ids.filter((other) => other !== id));
+    }
+  }
+
+  function confirmDeleteDraft(draft: DevAppSummary) {
+    setSheet({
+      kind: "confirm",
+      title: `Delete ${draft.name}?`,
+      text: "This permanently deletes the draft and all its files.",
+      action: "Delete",
+      run: async () => {
+        const { removeDevApp } = await import("../lib/dev-apps");
+        await removeDevApp(draft.id);
+      },
+    });
+  }
+
   /** Fork: the app first, then its owner is asked about the original's files they own. */
   async function runFork(app: AppSummary) {
     const fork = await forkApp(app.id);
@@ -288,6 +316,13 @@ export function Dashboard() {
     });
   }
 
+  const editDraft = (id: string) => navigate(`/dev/${id}`);
+  const itemMenu = (appId: string): Pick<AppsItem, "menu" | "menuOpen"> => ({
+    menu: (x, y, anchor) =>
+      setMenu((current) => anchor && current?.anchor === anchor ? null : { kind: "app", appId, x, y, anchor }),
+    menuOpen: menu?.kind === "app" && menu.appId === appId,
+  });
+
   const appItem = (a: AppSummary): AppsItem => ({
     key: a.id,
     name: a.name,
@@ -300,8 +335,7 @@ export function Dashboard() {
     unpress: () => unpress(a.id),
     hover: () => hover(a.id, () => findOpen(a.id)),
     unhover: () => unhover(a.id),
-    menu: (x, y, anchor) => setMenu({ kind: "app", appId: a.id, x, y, anchor }),
-    menuOpen: menu?.kind === "app" && menu.appId === a.id,
+    ...itemMenu(a.id),
   });
 
   // The Files app is in the dock, not the grid: the one here, or for the App Store's members the store's, which the
@@ -327,8 +361,9 @@ export function Dashboard() {
     key: draft.id,
     appKey: draft.id,
     name: draft.name,
-    draft: true,
-    open: () => navigate(`/dev/${draft.id}`),
+    draftLabel: adding.includes(draft.id) ? "Adding…" : "Draft",
+    open: () => editDraft(draft.id),
+    ...(!adding.includes(draft.id) && itemMenu(draft.id)),
   }));
   const emptyMessage = tab === "drafts"
     ? (drafts?.length ? "No drafts match." : "No drafts yet. Choose Add → Create to start one.")
@@ -342,7 +377,11 @@ export function Dashboard() {
     if (!showDrafts) setFilters(new Set());
   }
 
+  const position = menu?.kind === "app"
+    ? { anchor: menu.anchor, align: menu.anchor ? "end" as const : "start" as const, x: menu.x, y: menu.y }
+    : undefined;
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
+  const menuDraft = menu?.kind === "app" ? drafts?.find((draft) => draft.id === menu.appId) : undefined;
   const toggleMenu = (kind: "add" | "filter", anchor: HTMLElement) =>
     setMenu((current) => (current?.kind === kind ? null : { kind, anchor }));
 
@@ -414,20 +453,35 @@ export function Dashboard() {
             aria-expanded={menu?.kind === "filter"}
             onClick={(e) => toggleMenu("filter", e.currentTarget)}
           />
-          <IconButton
-            label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
-            data-tip={view === "list" ? "Grid view" : "List view"}
-            onClick={() => showAs(view === "list" ? "grid" : "list")}
-          >
-            <IconSwap name={view === "list" ? "grid-view" : "left-to-right-list-bullet"} size={18} />
-          </IconButton>
           <Button icon="add-01" aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(e) => toggleMenu("add", e.currentTarget)}>
             Add
           </Button>
           {appFile.input}
         </div>
       </div>
-      <Tabs className="home-tabs" label="Apps" items={APP_TABS} value={tab} onChange={setTab}>
+      <Tabs
+        className="home-tabs"
+        label="Apps"
+        items={APP_TABS}
+        value={tab}
+        onChange={setTab}
+        actions={
+          <div className="home-tab-actions">
+            <Link to="/dev" className="home-developer">
+              Developer
+              <Icon name="arrow-up-right-01" size={16} />
+            </Link>
+            <span className="home-tab-divider" aria-hidden />
+            <IconButton
+              label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
+              data-tip={view === "list" ? "Grid view" : "List view"}
+              onClick={() => showAs(view === "list" ? "grid" : "list")}
+            >
+              <IconSwap name={view === "list" ? "grid-view" : "left-to-right-list-bullet"} size={18} />
+            </IconButton>
+          </div>
+        }
+      >
         {tab === "all" && <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />}
         <SkeletonReveal loading={(!apps || !drafts) && !error} skeleton={<AppsSkeleton view={view} />}>
           {installedItems.length > 0 && <AppSection label="Installed" items={installedItems} view={view} />}
@@ -467,15 +521,16 @@ export function Dashboard() {
           <MenuItem disabled={filters.size === 0} keepOpen onClick={() => setFilters(new Set())}>Reset</MenuItem>
         </Menu>
       )}
-      {menu?.kind === "app" && menuApp && (
-        <Menu
-          label={menuApp.name}
-          anchor={menu.anchor}
-          align={menu.anchor ? "end" : "start"}
-          x={menu.x}
-          y={menu.y}
-          onClose={closeMenu}
-        >
+      {menuDraft && (
+        <Menu {...position} label={menuDraft.name} onClose={closeMenu}>
+          <MenuItem icon="pencil-edit-02" onClick={() => editDraft(menuDraft.id)}>Edit</MenuItem>
+          <MenuItem icon="add-01" onClick={() => void addDraft(menuDraft.id)}>Add to home screen</MenuItem>
+          <MenuSeparator />
+          <MenuItem icon="delete-02" danger onClick={() => confirmDeleteDraft(menuDraft)}>Delete</MenuItem>
+        </Menu>
+      )}
+      {menuApp && (
+        <Menu {...position} label={menuApp.name} onClose={closeMenu}>
           <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New</MenuItem>
           <MenuItem icon="information-circle" onClick={() => setSheet({ kind: "info", appId: menuApp.id })}>App info</MenuItem>
           {!menuApp.remote && (

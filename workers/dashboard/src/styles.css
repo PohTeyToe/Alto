@@ -128,25 +128,11 @@ body {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
-/* Developer and the account menu at the end of the header (HeaderMenus.tsx). */
+/* Account menu at the end of the header (HeaderMenus.tsx). */
 .header-menus {
   flex: none;
   margin-left: auto;
   padding-left: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-a.ghost.header-developer {
-  height: 30px;
-  border-color: var(--border);
-  border-radius: 8px;
-  color: var(--fg);
-}
-
-a.ghost.header-developer[aria-current="page"] {
-  background: var(--subtle);
 }
 
 .header-avatar {
@@ -2471,10 +2457,14 @@ button.app-icon {
 }
 
 /* Tabs.tsx */
+.tabs-row,
 .tabs {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.tabs-row {
+  justify-content: space-between;
 }
 .tabs [role="tab"] {
   flex: none;
@@ -2497,15 +2487,48 @@ button.app-icon {
   background: light-dark(#f3f3f3, var(--fill-hover));
   font-weight: 500;
 }
-.tabs [role="tab"]:focus-visible {
+.tabs [role="tab"]:focus-visible,
+.home-developer:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/* Home's top: the title, then search, Filter, the list or grid switch and Add (Dashboard.tsx). */
+/* Home's tabs, Developer link and view switch. */
 .home-tabs {
   margin-top: 12px;
 }
+.home-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.home-developer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  color: light-dark(#8f8f8f, #a3a3a3);
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+}
+.home-developer:is(:hover, :focus-visible) {
+  background: light-dark(#f3f3f3, var(--fill-hover));
+}
+.home-tab-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+}
+.home-tab-actions .icon-button[data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* Home's top row: the title, search, Filter and Add. */
 .home-top {
   display: flex;
   flex-wrap: wrap;
@@ -2730,6 +2753,9 @@ button.icon-button-sm {
   }
 }
 @media (max-width: 375px) {
+  .home-tabs [role="tab"] {
+    padding: 0 12px;
+  }
   .home-tools {
     gap: 4px;
   }

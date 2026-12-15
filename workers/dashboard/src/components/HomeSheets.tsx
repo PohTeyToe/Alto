@@ -13,7 +13,7 @@ export interface AppsItem {
   name: string;
   icon?: string;
   appKey: string;
-  draft?: boolean;
+  draftLabel?: string;
   /** "Update available", with a badge. */
   update?: string;
   /** One line under the name, in Home's list (AppList). */
@@ -83,7 +83,7 @@ export function AppGrid({ items, className = "", label = "Apps" }: { items: Apps
             <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
             {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
             <span className="app-label">{a.name}</span>
-            {a.draft && <span className="draft-badge">Draft</span>}
+            {a.draftLabel && <span className="draft-badge">{a.draftLabel}</span>}
           </button>
         </li>
       ))}
@@ -107,8 +107,10 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
             </span>
             <span className="app-row-text">
               <span className="app-row-title">{a.name}</span>
-              {a.draft ? <span className="app-row-desc">Draft</span> : (a.update || a.description) && (
-                <span className={a.update ? "app-row-desc update" : "app-row-desc"}>{a.update ? `Update available: ${a.update}` : a.description}</span>
+              {(a.update || a.draftLabel || a.description) && (
+                <span className={a.update ? "app-row-desc update" : "app-row-desc"}>
+                  {a.update ? `Update available: ${a.update}` : a.draftLabel ?? a.description}
+                </span>
               )}
             </span>
           </button>
