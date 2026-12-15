@@ -8,6 +8,8 @@
   doesn't get it. `notify({ title, body?, user?, key? })`: a newer notice with the same `key` (1 to 64 printable
   ASCII) from the same file replaces it; `env.appos.removeNotification({ key, user? })` takes it away. A notice opens
   its file when tapped. Pushes count toward notify's 30 per file per hour.
+  The build adds `"notifications"` to `appos.apis` when the app's code or its built LiveWorker calls
+  `env.appos.notify`.
 - Fixed: when the host refused the owner's Approve or Deny of a newer build (its identity couldn't be checked just
   then, the version can't run here, no update is waiting), the sheet closed and nothing said so. A sheet now shows the
   host's message, with Try again when the identity check was offline.

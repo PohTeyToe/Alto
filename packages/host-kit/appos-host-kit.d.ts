@@ -61,7 +61,7 @@ export interface Deployed {
    */
   connections?: { github?: { scopes: ("read" | "write")[] }; atproto?: { scopes: string[] }; custom?: true };
   /** appos.apis: the appOS APIs the build may use; absent means every API. */
-  apis?: ("ai" | "microphone" | "files" | "install" | "sign-in")[];
+  apis?: ("ai" | "microphone" | "notifications" | "files" | "install" | "sign-in")[];
   /** appos.roles: the OS roles the build can fill. */
   roles?: "ai-gateway"[];
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */
