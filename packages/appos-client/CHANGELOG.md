@@ -44,7 +44,8 @@
   token with `env.appos.oauth(client).token()`. The page never sees a code or a token, and no frame or third-party
   cookie is involved, so it works in Safari.
 - Deprecated `appos.relay` and `appos.signInRedirect` (experimental): `liveWorker.oauth` replaces them, and they go in
-  the next release after this one. The manifest's `"sign-in"` covers `liveWorker.oauth` too.
+  the next release after this one. appOS's shell no longer takes the tab to a relay: a sign-in starts only at the open
+  file's own host (`/dbcr/<DID>/start`), so `appos.signInRedirect` to a relay rejects with `bad-request`. The manifest's `"sign-in"` covers `liveWorker.oauth` too.
 
 ## 0.0.34
 
