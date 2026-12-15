@@ -503,8 +503,8 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
 
 /**
  * "Connect home.example.com": an app opened a file on that host, and the host wants the person to sign in there, or to
- * let this appOS use their account there, before the app's own calls get a token. Continue's click opens the host's
- * sign-in in a window of its own; the app tries again once it's done. Escape or Cancel: the app's call fails as it was.
+ * let this appOS use their account there, before the app's own calls get a token. Continue takes the tab to the host's
+ * sign-in and back here; the app tries again then. Escape or Cancel: the app's call fails as it was.
  */
 function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -533,7 +533,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
             ? `An app here opened a file on ${prompt.host}. Sign in there so it can reach the file.`
             : `An app here opened a file on ${prompt.host}. Let this appOS use your account there so it can reach the file.`}
       </p>
-      {prompt.reason !== "unreachable" && <p className="notice">A window opens on {prompt.host}, and closes when you're done.</p>}
+      {prompt.reason !== "unreachable" && <p className="notice">You go to {prompt.host} to sign in, then come back here.</p>}
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel

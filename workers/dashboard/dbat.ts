@@ -88,14 +88,17 @@ const brokerCookie = (v: string, maxAge = BROKER_COOKIE_S) => `${BROKER_COOKIE}=
 const refreshCookie = (v: string, maxAge = REFRESH_COOKIE_S) => `${REFRESH_COOKIE}=${v}; Path=/; Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=${maxAge}`;
 
 /**
- * The broker cookie next to the sign-in, on a top-level or same-origin request of this host's own: set when the
- * sign-in has none, or one of another sign-in or due for renewal; ended (here and in the record) when the sign-in is
- * gone. A request from a frame in another site's page carries no SameSite=Lax sign-in, so it changes nothing. Returns
- * the cookies to set.
+ * The broker cookie next to the sign-in, on a same-origin request or a top-level page load (a GET navigation, from
+ * any site: it carries the SameSite=Lax sign-in, so its answer is definite): set when the sign-in has none, or one of
+ * another sign-in or due for renewal; ended (here and in the record) when the sign-in is gone. A request from a frame
+ * in another site's page, or another site's POST, carries no SameSite=Lax sign-in, so it changes nothing. The shell's
+ * Connect sends the whole tab to dbat_signin_endpoint from its own site: that visit is what sets it. Returns the
+ * cookies to set.
  */
 export async function syncBrokerCookie(request: Request, session: DbatSession | null, cloud: DbatCloud, members?: string): Promise<string[]> {
   const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") return [];
+  const pageLoad = request.method === "GET" && request.headers.get("sec-fetch-dest") === "document" && request.headers.get("sec-fetch-mode") === "navigate";
+  if (site !== null && site !== "same-origin" && site !== "none" && !pageLoad) return [];
   const value = cookieOf(request, BROKER_COOKIE);
   const held = parseBrokerCookie(value);
   if (!session) {

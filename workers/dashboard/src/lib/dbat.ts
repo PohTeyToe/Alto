@@ -60,7 +60,7 @@ export async function brokerHelloFor(actor: string | undefined): Promise<{ frame
 /** What each remote broker last said: ready, or that the person must sign in there or let this shell in first. */
 type BrokerWord = "ready" | "login_required" | "consent_required";
 const remoteWord = new Map<string, BrokerWord>();
-/** Waiting for a broker framed again (connectHost) to say how it went. */
+/** Waiting for a broker framed again (reachHost) to say how it went. */
 const wordWaiters = new Map<string, (word: BrokerWord) => void>();
 
 /** Frames the broker of `host` here, keeping what it says (connectHost reads it). */
@@ -84,8 +84,9 @@ function frameRemote(host: string): HostBroker | undefined {
 /**
  * "Connect home.example.com": the host of the file an app opened wants the person first, to sign in there or to let this
  * shell use their account there (its broker said login_required or consent_required), so the app's own calls get no
- * token. Continue's click opens the host's own sign-in in a window of its own (DbatBroker.signIn), never a frame (Section
- * 7); the host sends it back to this shell's /accounts, it closes then, and the broker asks again.
+ * token. Continue's click sends the whole tab to the host's own sign-in (DbatBroker.signIn), never a popup or a frame
+ * (Section 7). Being a visit of the host's own, it sets the host's broker cookie; the host sends the tab back to this
+ * shell's /accounts, which goes back to the page the person was on (takeConnectReturn), and its broker asks again.
  */
 export interface ConnectPrompt {
   id: number;
@@ -98,7 +99,7 @@ export interface ConnectPrompt {
    */
   reason: "login_required" | "consent_required" | "unreachable";
   blocked?: boolean;
-  /** Opens the host's sign-in: run from Continue's own click (a popup needs it). */
+  /** Continue: run from its own click (the browser's local network question needs one). */
   go: () => void;
   answer: (went: boolean) => void;
 }
@@ -109,12 +110,27 @@ export const onConnectPrompts = connectPrompts.on;
 export const answerConnectPrompt = connectPrompts.answer;
 
 const connecting = new Map<string, Promise<boolean>>();
-/** How long the broker, asking again after the sign-in window came back, has to say it's ready. */
+/** How long a broker framed again (reachHost) has to say how it went. */
 const CONNECT_WAIT_MS = 20_000;
+
+/** The page to come back to after a host's sign-in (connectHost), kept for this tab while it is away. */
+const RETURN_KEY = "appos:connect-return";
+
+/** The page this tab left for a host's sign-in, once (the host sends it back to /accounts): a path here, or undefined. */
+export function takeConnectReturn(): string | undefined {
+  try {
+    const back = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return back?.startsWith("/") && !back.startsWith("//") ? back : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * For an app whose file is on another host whose broker refused this shell (login_required, consent_required): asks
- * the person to connect that host (ConnectPrompt), opens its sign-in, then waits for its broker's word. True once it hands out tokens, so the app asks again. One question per host at a time; false when there is
+ * the person to connect that host (ConnectPrompt), and Continue leaves for its sign-in (this page comes back after,
+ * and the app asks again). True once the host hands out tokens; one question per host at a time; false when there is
  * nothing to connect or the person says no.
  */
 export function connectHost(actor: string | undefined): Promise<boolean> {
@@ -133,27 +149,21 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
     pending = (async () => {
       const broker = remote.get(host);
       if (!broker) return false;
-      let signedIn: Promise<boolean> | undefined;
       const [went] = await connectPrompts.ask({
         host: new URL(host).host,
         reason: word!,
-        // The host's own sign-in, in a window of its own (appos-host's DbatBroker.signIn): opened from Continue's click.
+        // The host's own sign-in, in this tab (appos-host's DbatBroker.signIn); back to this page after.
         go: () => {
-          signedIn = broker.signIn({ popup: true });
+          try {
+            sessionStorage.setItem(RETURN_KEY, location.pathname + location.search + location.hash);
+          } catch {
+            // Storage blocked: the person comes back to Accounts.
+          }
+          broker.signIn();
         },
       });
-      if (!went || !signedIn) return false;
-      // The broker asks the host again once the window is back (however long the sign-in took), and says what it answered.
-      const said = await wordAfterSignIn<BrokerWord>(
-        signedIn,
-        (done) => {
-          remoteWord.delete(host);
-          wordWaiters.set(host, done);
-        },
-        CONNECT_WAIT_MS,
-      );
-      if (said !== "ready") wordWaiters.delete(host);
-      return said === "ready";
+      // Continue: this page is leaving. Its app asks again when it comes back.
+      return went ? new Promise<boolean>(() => {}) : false;
     })().finally(() => connecting.delete(host));
     connecting.set(host, pending);
   }
