@@ -1,4 +1,5 @@
 /* The page's own layout. Everything else is the design system's (./ds). */
+/* Light unless the theme button says dark (dark.css). */
 :root {
   color-scheme: light;
 }
@@ -30,4 +31,46 @@ main {
 }
 .hs-lang-pop {
   box-shadow: none;
+}
+/* Phone widths. The bar has no menu button here, so its name lines up with the footer's edge. */
+.hs-navbar.is-compact .hs-navbar-row {
+  padding: 0 var(--space-24);
+}
+/* The footer stays one row at every width. Narrow, its buttons keep only their icons (their names stay for screen readers). */
+.ex-theme {
+  padding: 0 var(--space-10, 10px);
+}
+@container (max-width: 640px) {
+  .hs-footer-bottom {
+    position: relative;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .hs-footer-extra {
+    flex-wrap: nowrap;
+    margin-left: auto;
+    margin-right: calc(var(--space-10, 10px) * -1);
+  }
+  /* The language list opens from the row's right edge, inside the screen. */
+  .hs-lang {
+    position: static;
+  }
+  .hs-lang-pop {
+    bottom: calc(100% - var(--space-8));
+    width: min(280px, 100%);
+  }
+}
+@container (max-width: 480px) {
+  .hs-footer-ctl {
+    padding: 0 var(--space-10, 10px);
+  }
+  .hs-footer-ctl > span:not(.hs-iconswap) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

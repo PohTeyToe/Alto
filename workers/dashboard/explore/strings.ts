@@ -10,6 +10,8 @@ const en = {
   done: "Done",
   language: "Language",
   search: "Search languages",
+  dark: "Dark theme",
+  light: "Light theme",
 };
 export type Strings = typeof en;
 
@@ -30,6 +32,8 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       done: "Fertig",
       language: "Sprache",
       search: "Sprachen suchen",
+      dark: "Dunkles Design",
+      light: "Helles Design",
     },
   },
   {
@@ -47,6 +51,8 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       done: "Listo",
       language: "Idioma",
       search: "Buscar idiomas",
+      dark: "Tema oscuro",
+      light: "Tema claro",
     },
   },
   {
@@ -64,6 +70,8 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       done: "Terminé",
       language: "Langue",
       search: "Rechercher une langue",
+      dark: "Thème sombre",
+      light: "Thème clair",
     },
   },
   {
@@ -81,6 +89,8 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       done: "完了",
       language: "言語",
       search: "言語を検索",
+      dark: "ダークテーマ",
+      light: "ライトテーマ",
     },
   },
   {
@@ -98,6 +108,8 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
       done: "完成",
       language: "语言",
       search: "搜索语言",
+      dark: "深色主题",
+      light: "浅色主题",
     },
   },
 ];
@@ -120,5 +132,24 @@ export function choose(code: string): void {
   try {
     if (code === detected) localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, code);
+  } catch {}
+}
+
+const THEME = "appos:explore-theme";
+export type Theme = "light" | "dark";
+
+/** The theme picked here before, else the system's. */
+export function theme(): Theme {
+  try {
+    const kept = localStorage.getItem(THEME);
+    if (kept === "light" || kept === "dark") return kept;
+  } catch {}
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+export function setTheme(t: Theme, keep = true): void {
+  document.documentElement.dataset.theme = t;
+  try {
+    if (keep) localStorage.setItem(THEME, t);
   } catch {}
 }
