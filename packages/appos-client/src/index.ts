@@ -1105,7 +1105,7 @@ export class LiveWorker {
       const err = (await errorOf(res)) ?? new CloudError("error", `The sign-in call failed (${res.status}).`, res.status);
       throw err.code === "not-found" ? new CloudError("unsupported", "This file's host has no sign-in for apps.", res.status) : err;
     };
-    return oauthSnapshot<C>({ call, redirect: signInRedirect, tapped: () => tell("appos:sign-in-tap", {}) }, await call("state"));
+    return oauthSnapshot<C>({ call, redirect: signInRedirect }, await call("state"));
   }
 
   /** Calls a method of the LiveWorker's class. Throws CloudError on failure. */

@@ -43,8 +43,6 @@ export interface OAuthDeps {
   call(op: string, input?: unknown): Promise<unknown>;
   /** Takes the tab to the host's start page, through the shell (its sign-in redirect). */
   redirect(url: string): Promise<void>;
-  /** Tells the shell, from the click itself, that a sign-in is starting: its redirect may come later than the click's few seconds. */
-  tapped?(): void;
 }
 
 /** A start made ahead, so the tap goes straight to the shell; used within 9 minutes (the host keeps a flow 10). */
@@ -61,7 +59,6 @@ export function oauthSnapshot<C extends OAuthClient>(deps: OAuthDeps, answer: An
     status: "signed-out",
     ...(answer.error ? { error: answer.error } : {}),
     async signIn() {
-      deps.tapped?.();
       const made = ahead && Date.now() - ahead.at < AHEAD_MS ? ahead.started : start();
       ahead = undefined;
       await deps.redirect((await made).startUrl);

@@ -961,17 +961,13 @@ export function launch(
   };
 
   /**
-   * When the person last clicked or typed in this app, as seen at a message from it (appos:sign-in-tap, sent from the
-   * click itself, or any other). A sign-in's redirect may come later than the click's few seconds: the host's start is a
-   * round trip, and its token may wait for the Allow sheet, whose tap moves the focus away. It counts within TAP_MS,
-   * once.
+   * When the person last clicked or typed in this app, as the shell sees it, a few times a second, for an app that may
+   * sign in. A sign-in's redirect may come later than the click's few seconds: the host's start is a round trip, and its
+   * token may wait for the Allow sheet, whose tap moves the focus away. It counts within TAP_MS, once.
    */
   let tappedAt = 0;
-  // A build from before appos:sign-in-tap sends nothing at its click: the shell looks for the person's click in this
-  // frame itself, a few times a second, while the app may sign in.
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
-    if (clickedIn(iframe)) tappedAt = Date.now();
     if (SDK_REQUESTS.has(type)) {
       // The appos-client SDK in the frame (packages/appos-client). Answers go
       // to this app's own origin only.
@@ -997,9 +993,6 @@ export function launch(
       return;
     }
     switch (type) {
-      case "appos:sign-in-tap":
-        // liveWorker.oauth's signIn, from the click: noted above (tappedAt), for its redirect.
-        break;
       case "appos:painted":
         painted = true;
         settle();
