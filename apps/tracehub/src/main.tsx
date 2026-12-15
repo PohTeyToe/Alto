@@ -8,7 +8,19 @@ import { fromTracehub } from "atif";
 import { AtifTrace } from "atif-ui/trace";
 import { AtifTraceHeader } from "atif-ui/trace-header";
 import { AtifWaterfall } from "atif-ui/waterfall";
-import { Button, CommandLine, PANEL } from "appos-ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  CommandLine,
+  PANEL,
+} from "appos-ui";
 import { Markdown } from "appos-ui/markdown";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -33,8 +45,8 @@ const usePlace = () =>
   );
 const go = (...parts: string[]) => (location.hash = parts.length ? `/${parts.map(encodeURIComponent).join("/")}` : "");
 
-async function read<T>(worker: LiveWorker, path: string): Promise<T> {
-  const res = await worker.fetch(`api${path}`);
+async function read<T>(worker: LiveWorker, path: string, init?: RequestInit): Promise<T> {
+  const res = await worker.fetch(`api${path}`, init);
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `The host answered ${res.status}.`);
   return (await res.json()) as T;
 }
@@ -55,6 +67,7 @@ async function hostOf(worker: LiveWorker): Promise<HostSummary> {
 
 const when = (at: string) => new Intl.DateTimeFormat([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const nameOf = (people: Person[], id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
+const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 function Connect({ line }: { line?: string | null }) {
   if (line === undefined) return null;
@@ -87,11 +100,13 @@ function Repos({ host, line }: { host: HostSummary; line?: string | null }) {
             {r.owner}/{r.repo}
           </span>
           <span className={`text-meta ${MUTED}`}>
-            {r.traces} {r.traces === 1 ? "trace" : "traces"} · {when(r.latest)}
+            {r.traces} {r.traces === 1 ? "trace" : "traces"}
+            {host.isOwner && ` · ${size(r.bytes)}`} · {when(r.latest)}
           </span>
         </button>
       ))}
       {!host.repos.length && <p className={`pt-6 ${MUTED}`}>No traces here yet.</p>}
+      {host.isOwner && host.repos.length > 0 && <p className={`pt-3 text-meta ${MUTED}`}>Sizes are what each repository takes of this file. When it's full, uploads stop: open a repository to delete its traces.</p>}
       <Connect line={line} />
     </>
   );
@@ -100,6 +115,19 @@ function Repos({ host, line }: { host: HostSummary; line?: string | null }) {
 function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostSummary; owner: string; repo: string }) {
   const [traces, setTraces] = useState<TraceSummary[]>();
   const [problem, setProblem] = useState<string>();
+  /** The owner's delete waiting for a yes: one trace, or "all" of the repository's. */
+  const [asked, setAsked] = useState<TraceSummary | "all">();
+  const [deleteProblem, setDeleteProblem] = useState<string>();
+  const readable = host.repos.find((r) => r.owner === owner && r.repo === repo)?.readable ?? true;
+  async function remove(which: TraceSummary | "all") {
+    setDeleteProblem(undefined);
+    try {
+      await read(worker, `/repos/${owner}/${repo}/traces${which === "all" ? "" : `/${which.traceId}`}`, { method: "DELETE" });
+      setTraces((t) => (which === "all" ? [] : t?.filter((x) => x.traceId !== which.traceId)));
+    } catch (e) {
+      setDeleteProblem(errorText(e));
+    }
+  }
   useEffect(() => {
     let live = true;
     setTraces(undefined);
@@ -116,16 +144,50 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
   if (!traces) return null;
   return (
     <>
-      {traces.map((t) => (
-        <button key={t.traceId} className="-mx-2 block w-[calc(100%+1rem)] border-b px-2 py-2.5 text-left hover:bg-foreground/[0.03]" onClick={() => go(owner, repo, t.traceId)}>
-          <span className="block truncate font-medium">{t.title ?? `Trace ${t.traceId}`}</span>
-          <span className={`block text-meta ${MUTED}`}>
-            {t.uploaders.map((u) => nameOf(host.people, u)).join(", ")} · {t.agents.join(", ")} · {t.sessions} {t.sessions === 1 ? "session" : "sessions"}
-            {t.commits.length > 0 && <span className="font-mono"> · {t.commits.map((c) => c.slice(0, 7)).join(" ")}</span>} · {when(t.committedAt)}
+      {host.isOwner && traces.length > 0 && (
+        <div className={`flex items-center gap-3 border-b py-2.5 text-meta ${MUTED}`}>
+          <span className="flex-1">
+            {readable ? "As this file's owner, you can delete any trace here, whoever uploaded it, to make room." : `You have no write access to ${owner}/${repo} on GitHub: as this file's owner, you can delete its traces but not read them.`}
           </span>
-        </button>
+          <Button variant="destructive" size="sm" onClick={() => setAsked("all")}>
+            Delete all
+          </Button>
+        </div>
+      )}
+      {deleteProblem && <p className="py-2.5 text-destructive">{deleteProblem}</p>}
+      {traces.map((t) => (
+        <div key={t.traceId} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 border-b px-2 hover:bg-foreground/[0.03]">
+          <button className="min-w-0 flex-1 py-2.5 text-left" onClick={() => go(owner, repo, t.traceId)}>
+            <span className="block truncate font-medium">{t.title ?? `Trace ${t.traceId}`}</span>
+            <span className={`block text-meta ${MUTED}`}>
+              {t.uploaders.map((u) => nameOf(host.people, u)).join(", ")} · {t.agents.join(", ")} · {t.sessions} {t.sessions === 1 ? "session" : "sessions"}
+              {t.commits.length > 0 && <span className="font-mono"> · {t.commits.map((c) => c.slice(0, 7)).join(" ")}</span>} · {when(t.committedAt)}
+            </span>
+          </button>
+          {host.isOwner && (
+            <Button variant="ghost" size="sm" aria-label={`Delete ${t.title ?? `trace ${t.traceId}`}`} onClick={() => setAsked(t)}>
+              Delete
+            </Button>
+          )}
+        </div>
       ))}
       {!traces.length && <p className={`pt-6 ${MUTED}`}>No traces of {owner}/{repo} here.</p>}
+      <AlertDialog open={asked !== undefined} onOpenChange={(open) => !open && setAsked(undefined)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{asked === "all" ? `Delete all ${traces.length} traces of ${owner}/${repo}?` : "Delete this trace?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {asked === "all" ? "Every session of them" : "Every session of it"} goes for everyone, whoever uploaded it, and its room in this file is free again. You can't undo this. An uploader can upload a trace again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => asked && void remove(asked)}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
