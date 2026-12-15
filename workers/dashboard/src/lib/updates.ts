@@ -250,7 +250,7 @@ interface Staged {
 /**
  * Runs the sandbox's install checks in the shell (verifySigned: who signed it, against the keys its DID lists now),
  * then hands the bundle to the app's sandbox origin, in a hidden boot page, for its own. With `apply` the origin
- * stores it. The shell checks first because the sandbox, which pinned the keys, takes an update while the DID
+ * stores it. The shell checks first because the sandbox, which pins a did:plc's keys, takes an update while the DID
  * document can't be read, and the shell, which pins none, would then refuse to store a build the sandbox holds.
  */
 async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<Staged> {

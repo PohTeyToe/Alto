@@ -884,7 +884,7 @@ export function launch(
       const url = loadedApp.followsUrl ? loadedApp.bundleUrl : undefined;
       const check = await checkLoadedBuild(data, { hash: expected, bundleHash }, url ? {
         did: loadedApp.bundleId,
-        // Its keys as its DID lists them now: the keys this app pinned are confirmTrust's to check, below, so a key
+        // Its keys as its DID lists them now: a did:plc's pinned keys are confirmTrust's to check, below, so a key
         // change the person accepted (takeover) or the publisher's rotation goes through.
         read: async () => {
           const read = await readHosted(url, loadedApp.bundleId);
