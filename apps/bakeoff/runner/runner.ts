@@ -35,7 +35,8 @@
 //
 // Nothing of the run's is ever read on this machine itself: a repository can hold links and git settings that would
 // reach outside it. An agent's credential never leaves this machine but into its run's container; any copy of it in
-// the output or the files is replaced before they are sent. Antigravity runs only where agy is signed in on this
+// what a run sends (its output, files and trace, their paths and titles too) is replaced before it is sent, and a path
+// that held one is tagged so it stays its own (redactPath). Antigravity runs only where agy is signed in on this
 // Mac: the runner says which agents it runs at each claim, and the file's page offers those. Docker (OrbStack on the
 // Mac) runs the containers.
 //
@@ -47,7 +48,7 @@
 // running when it stopped fails at its next claim, and its next start removes that run's folders, sign-in and container
 // (sweep).
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
@@ -218,6 +219,16 @@ export const redactor =
   (secrets: Record<string, string>) =>
   (text: string): string =>
     Object.entries(secrets).reduce((t, [name, secret]) => (secret.length >= 8 ? t.replaceAll(secret, `[${name}]`) : t), text);
+/** The key of redactPath's tags: this runner's own and never in a container, so an agent can't name a path after another's tag. */
+const PATH_TAG_KEY = randomBytes(32);
+/**
+ * `path` with `redact` applied. A path it changes ends in `~` and a tag of the whole, so two paths that redact alike
+ * (one with a secret, one named after its redaction) stay two, and a path is sent as the same one each time.
+ */
+const redactPath = (redact: (text: string) => string, path: string): string => {
+  const out = redact(path);
+  return out === path ? path : `${out}~${createHmac("sha256", PATH_TAG_KEY).update(path).digest("hex").slice(0, 12)}`;
+};
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const cut = (text: string, max: number) => ([...text].length <= max ? text : `${[...text].slice(0, max - 1).join("")}…`);
 
@@ -440,9 +451,9 @@ export const readBuilt = (dir: string, traceDir: string | undefined, tree: Built
   ).then((out) => JSON.parse(out) as Built);
 
 /**
- * Sends what is new of the trace with add_trace (`redact` applied to each text, before it is cut into parts), in
- * batches under the request cap, and keeps `traced` in step with what the file holds: a file's bytes count as sent
- * only once all of its parts are. A part the file already has (a resend) it skips.
+ * Sends what is new of the trace with add_trace (`redact` applied to each path, and to each text before it is cut into
+ * parts), in batches under the request cap, and keeps `traced` in step with what the file holds: a file's bytes count
+ * as sent only once all of its parts are. A part the file already has (a resend) it skips.
  */
 async function sendTrace(file: Pick<Bakeoff, "call">, id: number, reads: TraceRead[], traced: Traced, redact: (text: string) => string): Promise<void> {
   const parts: TracePart[] = [];
@@ -455,7 +466,8 @@ async function sendTrace(file: Pick<Bakeoff, "call">, id: number, reads: TraceRe
     }
     const text = redact(r.text);
     const at = r.from === 0 ? 0 : (traced[r.path]?.[2] ?? 0);
-    for (const [i, piece] of pieces(text)) parts.push({ path: r.path, at: at + i, text: piece });
+    const path = redactPath(redact, r.path);
+    for (const [i, piece] of pieces(text)) parts.push({ path, at: at + i, text: piece });
     ends.set(parts.length - 1, () => void (traced[r.path] = [r.to, r.hash, at + text.length]));
   }
   let sent = 0;
@@ -468,9 +480,9 @@ async function sendTrace(file: Pick<Bakeoff, "call">, id: number, reads: TraceRe
 
 /**
  * A run's output on its way to the file: entries pushed to `pending` go at each `flush`, one send at a time, in order,
- * each redacted and cut to what an entry holds, up to what a run keeps (with the model the agent said it runs on, set
- * with `model`). What the file refuses is told on the run in a note; what couldn't be sent for another reason (the
- * connection) goes back to be sent at the next one.
+ * each redacted (its text, title and call) and cut to what an entry holds, up to what a run keeps (with the model the
+ * agent said it runs on, set with `model`, redacted too). What the file refuses is told on the run in a note; what
+ * couldn't be sent for another reason (the connection) goes back to be sent at the next one.
  */
 export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: string) => string) {
   const pending: Sent[] = [];
@@ -481,7 +493,7 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
   let sending = Promise.resolve();
   const flush = () =>
     (sending = sending.then(async () => {
-      const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent - (unsure?.chunk.length ?? 0))).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry) }));
+      const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent - (unsure?.chunk.length ?? 0))).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry), ...(e.call !== undefined && { call: redact(e.call) }), ...(e.title !== undefined && { title: cut(redact(e.title), LIMITS.title) }) }));
       const chunks: { chunk: Sent[]; ticket: string }[] = unsure ? [unsure] : [];
       unsure = undefined;
       for (let i = 0; i < batch.length; i += 100) chunks.push({ chunk: batch.slice(i, i + 100), ticket: randomUUID() });
@@ -489,7 +501,7 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
       let why: string | undefined;
       for (const [n, { chunk, ticket }] of chunks.entries()) {
         try {
-          const result = await sendLog(file, id, chunk, ticket, model && cut(model, 100));
+          const result = await sendLog(file, id, chunk, ticket, model && cut(redact(model), 100));
           if (result.refused < chunk.length) model = undefined;
           sent += chunk.length - result.refused;
           lost += result.refused;
@@ -510,13 +522,13 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
 }
 
 /**
- * Sends the paths gone, then the files that changed (`redact` applied to each text), each in batches under the request
- * cap: the removals first, so a long list of them never pushes a batch of files past it.
+ * Sends the paths gone, then the files that changed (`redact` applied to each path and text), each in batches under the
+ * request cap: the removals first, so a long list of them never pushes a batch of files past it.
  */
 export async function sendFiles(file: Pick<Bakeoff, "call">, id: number, files: File[], removed: string[], redact: (text: string) => string): Promise<void> {
-  await inBatches(removed, (batch) => file.call("add_files", { id, files: [], removed: batch }));
+  await inBatches(removed.map((path) => redactPath(redact, path)), (batch) => file.call("add_files", { id, files: [], removed: batch }));
   await inBatches(
-    files.map((f) => (f.text === undefined ? f : { ...f, text: redact(f.text) })),
+    files.map((f) => ({ ...f, path: redactPath(redact, f.path), ...(f.text !== undefined && { text: redact(f.text) }) })),
     (batch) => file.call("add_files", { id, files: batch }),
   );
 }
@@ -744,7 +756,8 @@ async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
     agent.stderr.on("data", (chunk: Buffer) => void (stderr = (stderr + chunk.toString()).slice(-4000)));
     const lines = createInterface({ input: agent.stdout });
     lines.on("line", (line) => {
-      const parsed = parse(line);
+      // Redacted before anything cuts it (a result, a title), so a secret cut short can't slip past.
+      const parsed = parse(redact(line));
       for (const e of parsed.entries) {
         pending.push(e);
         if (e.kind === "result") snapshot();
