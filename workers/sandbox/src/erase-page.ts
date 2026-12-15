@@ -4,6 +4,8 @@
 // origin, and only a page of this origin can erase it.
 //   page   -> parent  appos:ready, to any page around it
 //   parent -> page    appos:erase { id }   its own copy of `id` (the label says whose: erase-copy.ts copyOf)
+//   page   -> parent  appos:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
+//                      gives up waiting
 //   page   -> parent  appos:erased, or appos:error { message, code }
 import { readFragment } from "../../dashboard/src/lib/fragment";
 import { originLabel } from "./config";
@@ -27,7 +29,7 @@ addEventListener("message", (event) => {
     if (typeof id !== "string" || !(await copyOf(label, id, origin, key).catch(() => undefined))) {
       throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
     }
-    await eraseCopy();
+    await eraseCopy((step) => reply({ type: "appos:erase-step", step }));
   })().then(
     () => reply({ type: "appos:erased" }),
     (error: unknown) => {

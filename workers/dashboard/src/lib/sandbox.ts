@@ -447,9 +447,18 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
   // answers that page, so a copy whose worker or boot page is broken still goes.
   const { url } = await bootTarget(app, ERASE_PATH);
-  // Its companion origin may take 10 s (workers/sandbox/src/companion.ts), a database held open 5 s more.
-  // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's report.
-  await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 30_000 }).done;
+  // Its old origin and companion origin may take 25 s (workers/sandbox/src/erase-copy.ts), the origin itself 15 s more.
+  // Its error keeps the frame's code ("no-sandbox": no answer in time; else the sandbox's refusal), for the remove's
+  // report, and with no answer, the step the page last said it was on ("load": it never started erasing).
+  let step = "load";
+  const onOther = (data: Record<string, unknown>) => {
+    if (data.type === "appos:erase-step" && (data.step === "others" || data.step === "origin")) step = data.step;
+  };
+  await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 60_000, onOther }).done.catch(
+    (e: unknown) => {
+      throw (e as { code?: unknown } | null)?.code === "no-sandbox" ? Object.assign(e as Error, { step }) : e;
+    },
+  );
 }
 
 /** Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts. */

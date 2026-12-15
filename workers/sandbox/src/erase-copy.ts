@@ -19,14 +19,19 @@ export async function copyOf(label: string | undefined, id: string, parent: stri
   return label === (await labelIn(id, parent).catch(() => "")) ? {} : undefined;
 }
 
+/** What an erase is doing, in fixed words: the parent names the one it waited on when the erase never ends. */
+export type EraseStep = "others" | "origin";
+
 /**
  * Erases this origin whole, the sandbox's own records and the boot page's cache too, its companion origin
  * (companion.ts) and what its origin from before AUI-941 kept, which would otherwise move in later (move.ts). The service
- * worker goes with it: the next app opened here registers it again.
+ * worker goes with it: the next app opened here registers it again. The old origin and the companion are asked at once,
+ * each given up on in seconds (move.ts, companion.ts), so the whole erase ends well inside the parent's wait.
  */
-export async function eraseCopy(): Promise<void> {
-  const dropped = await fromOldOrigin(true).catch(() => false);
-  await eraseCompanion(location.origin);
+export async function eraseCopy(onStep?: (step: EraseStep) => void): Promise<void> {
+  onStep?.("others");
+  const [dropped] = await Promise.all([fromOldOrigin(true).catch(() => false), eraseCompanion(location.origin)]);
+  onStep?.("origin");
   await eraseOrigin();
   // The old origin couldn't be reached: this one never takes its data, which stays there unreachable.
   if (!dropped) await openStore().then((db) => writeMoved(db).finally(() => db.close()));

@@ -277,9 +277,10 @@ async function unpackOrigin(data: OriginData): Promise<void> {
   await restoreFiles(data.files);
 }
 
-/** How long the old origin's page may take to load, and then to hand over everything. */
+/** How long the old origin's page may take to load, and then to hand over everything, or to erase itself. */
 const READY_MS = 10_000;
 const DATA_MS = 120_000;
+const DROP_MS = 15_000;
 const NOTED_MS = 5_000;
 
 /**
@@ -310,7 +311,9 @@ export function fromOldOrigin(drop: boolean, onData?: () => void): Promise<boole
       const d = e.data as { type?: unknown; data?: OriginData } | null;
       if (d?.type === "appos:move-ready") {
         clearTimeout(timer);
-        timer = setTimeout(() => finish(false), DATA_MS);
+        // Erasing waits on this with the person watching (the parent gives the whole erase 60 s): an old origin that
+        // doesn't say it's gone in time stays as it is, marked moved, so its data never comes over (erase-copy.ts).
+        timer = setTimeout(() => finish(false), drop ? DROP_MS : DATA_MS);
         post(drop ? "appos:move-drop" : "appos:move-out");
       } else if (d?.type === "appos:move-out" && !drop) {
         if (!d.data) return finish(true);
