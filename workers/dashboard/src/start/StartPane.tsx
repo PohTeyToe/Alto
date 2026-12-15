@@ -176,17 +176,17 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
                 <h1>{app.name}</h1>
                 {description && <p className="start-desc">{description}</p>}
               </div>
-            </header>
-            <div className="start-actions">
-              <Button icon="add-01" disabled={busy} onClick={() => newOne(app)}>
-                New file
-              </Button>
-              {!!own?.length && !app.remote && classesOf(app).length > 0 && (
-                <Button className="secondary" disabled={busy} onClick={() => openOne(app)}>
-                  Open…
+              <div className="start-actions">
+                {!!own?.length && !app.remote && classesOf(app).length > 0 && (
+                  <Button className="secondary" disabled={busy} onClick={() => openOne(app)}>
+                    Open…
+                  </Button>
+                )}
+                <Button icon="add-01" disabled={busy} onClick={() => newOne(app)}>
+                  New file
                 </Button>
-              )}
-            </div>
+              </div>
+            </header>
             {failed && (
               <p className="error start-error" role="alert">
                 {failed}

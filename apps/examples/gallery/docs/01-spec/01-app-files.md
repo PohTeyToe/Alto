@@ -13,7 +13,7 @@ There is no install step. An app is code; its data is in files. Home shows your 
 - **Files from other devices**: a host lists every file with its app (`GET /files` on a host, `/api/cloud/actors` in the cloud: `{ did, name?, src }`, `src` the app's `.swbn` or update feed). The Files app shows them even when the app isn't on this device yet; opening one gets the app from `src` (only if it is that DID), then opens the file. Until then, its menu has only **Remove from Files**.
 - **Open an app** (from Home, Apps, the canvas launcher, the App Store or an install link):
   - A **file-based app** (one with `appos.extension`) goes to its tab when one of its files is open. Otherwise it opens its **start page** in a new tab. The shell draws the page, so apps need no code for it.
-  - The start page shows the app's icon, name and description (the manifest's `description`). Under them are **New file** and **Open…**, the shell's dialogs ([Open and New](#open-and-new)).
+  - The start page shows the app's icon, name and description (the manifest's `description`). At the right end of that header (below it where the page is narrow) are **Open…** and **New file**, the shell's dialogs ([Open and New](#open-and-new)).
   - **Recent** lists the app's files opened on this device, newest first, up to 8, each with its host and when you opened it.
   - **All files** lists every file of the app on every host and this device, by name, each with its host and folder, and "Shared" when someone else is in it. A filter appears past 10 files.
   - A home file comes first in each list, marked Home. It has focus (else the first file does), so Enter opens it. With no files yet there is only New file, and a line saying where a new one is stored.
