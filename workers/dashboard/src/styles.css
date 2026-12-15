@@ -2503,7 +2503,7 @@ button.app-icon {
 /* Search: a pill with a magnifier. Focus is a slightly darker border, with no ring. */
 .home-search {
   flex: 0 1 260px;
-  min-width: 120px;
+  min-width: 0;
   height: 36px;
   display: flex;
   align-items: center;
@@ -2692,14 +2692,25 @@ button.icon-button-sm {
     display: none;
   }
 }
-/* Phones: the tools go under the title, the search on a row of its own. */
+/* On phones the toolbar stays on one line below the title. */
 @media (max-width: 560px) {
   .home-tools {
     flex-basis: 100%;
-    flex-wrap: wrap;
   }
   .home-search {
-    flex: 1 1 100%;
+    flex: 1;
+  }
+}
+@media (max-width: 375px) {
+  .home-tools {
+    gap: 4px;
+  }
+  .home-search {
+    padding-left: 8px;
+    gap: 4px;
+  }
+  .home-search-clear:not([data-shown]) {
+    display: none;
   }
 }
 .files {
