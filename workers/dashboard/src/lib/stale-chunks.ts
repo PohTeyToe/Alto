@@ -24,7 +24,7 @@ let report: (message: string) => void = () => {};
 let noticed = false;
 
 /** Reloads unless the page reloaded for this in the last 10 minutes; true if it does. */
-export function reloadOnce(): boolean {
+function reloadOnce(): boolean {
   try {
     const last = Number(sessionStorage.getItem(KEY));
     if (last && Date.now() - last < WINDOW_MS) return false;
@@ -34,6 +34,11 @@ export function reloadOnce(): boolean {
   }
   location.reload();
   return true;
+}
+
+/** Reloads, or with an app open (its unsaved work is the app's) or a reload just done, shows the notice instead. */
+export function reloadOrNotice(): void {
+  if (document.querySelector("iframe.app-frame") || !reloadOnce()) showNotice();
 }
 
 /** "appOS updated." with a Reload button, once, at the bottom of the page. */
@@ -90,7 +95,7 @@ export function handleStaleChunk(error: unknown): boolean {
   void chunkGone(error).then((gone) => {
     if (gone === undefined) return;
     if (!gone) return report(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-    if (document.querySelector("iframe.app-frame") || !reloadOnce()) showNotice();
+    reloadOrNotice();
   });
   return true;
 }

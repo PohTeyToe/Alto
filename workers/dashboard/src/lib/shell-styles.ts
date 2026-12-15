@@ -3,8 +3,8 @@
 // a sign-in renewing as the page loads can leave one request without it). Nothing keeps a failed answer, but the page
 // stays unstyled until it reloads, and an installed app on iOS has no reload. So as the shell starts it checks that
 // its sheet applied (styles.css sets --appos-shell-css); if not, it asks for the sheet once more, and if that fails too
-// it reloads (once in 10 minutes, as for a stale chunk). Either way it files that it happened.
-import { reloadOnce } from "./stale-chunks";
+// it reloads as for a stale chunk (once in 10 minutes; with an app open, a notice offers it). Either way it files that it happened.
+import { reloadOrNotice } from "./stale-chunks";
 
 const applied = () => getComputedStyle(document.documentElement).getPropertyValue("--appos-shell-css").trim() === "1";
 
@@ -37,6 +37,6 @@ export function ensureShellStyles(fileError: (code: string, message: string) => 
   void Promise.all(links.map(loadAgain)).then(() => {
     if (applied()) return fileError("shell-css", "The shell's stylesheet didn't apply as the page loaded; it did when asked again");
     fileError("shell-css", "The shell's stylesheet didn't load, nor when asked again: reloading");
-    reloadOnce();
+    reloadOrNotice();
   });
 }
