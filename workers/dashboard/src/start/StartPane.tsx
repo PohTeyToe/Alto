@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { Button } from "../components/Button";
 import { ago } from "appos-ui/ago";
 import { getApp, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, startLists, type Own } from "../lib/app-files";
@@ -177,13 +178,13 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
               </div>
             </header>
             <div className="start-actions">
-              <button type="button" disabled={busy} onClick={() => newOne(app)}>
+              <Button icon="add-01" disabled={busy} onClick={() => newOne(app)}>
                 New file
-              </button>
+              </Button>
               {!!own?.length && !app.remote && classesOf(app).length > 0 && (
-                <button type="button" className="start-secondary" disabled={busy} onClick={() => openOne(app)}>
+                <Button className="secondary" disabled={busy} onClick={() => openOne(app)}>
                   Open…
-                </button>
+                </Button>
               )}
             </div>
             {failed && (
