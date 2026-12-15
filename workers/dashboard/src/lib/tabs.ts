@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { isStartId, isRetiredId } from "./tab-ids";
-import { noteActivity, startWork } from "./work";
+import { isStartId, isRetiredId } from "./tab-ids.ts";
+import { noteActivity, startWork } from "./work.ts";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
 // tabs (and the in-app page each was on) come back after a reload. Because
@@ -301,10 +301,8 @@ function forgetTabRuntime(id: string) {
   if (holds?.size) lingeringHolds.set(id, holds);
   awakeHolds.delete(id);
   startPaths.delete(id);
-  if (infos.delete(id)) {
-    infoVersion++;
-    for (const l of infoListeners) l();
-  }
+  // Its header info (name, icon) stays: a tab reopened while its pane lingers (AppHost) gets the same pane back, which
+  // reported it once and doesn't again; a new pane reports its own.
 }
 
 /** Opens (or selects) a tab and wakes it. Returns the ids closed to stay under MAX_TABS. */
