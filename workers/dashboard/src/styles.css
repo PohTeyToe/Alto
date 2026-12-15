@@ -421,6 +421,8 @@ body {
   /* Home and Dev scroll here, never the document. */
   overflow-x: hidden;
   overflow-y: auto;
+  /* Room for a scrollbar always, so a page that starts or stops overflowing (Home's Store tab) doesn't shift sideways. */
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding-bottom: var(--safe-bottom);
@@ -428,6 +430,7 @@ body {
 
 .main.in-app {
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .page {
@@ -2503,6 +2506,17 @@ button.app-icon {
 .tabs [role="tab"][aria-selected="true"] {
   background: var(--selected);
   font-weight: 500;
+}
+.tab-label {
+  display: inline-grid;
+  justify-items: center;
+}
+.tab-label > * {
+  grid-area: 1 / 1;
+}
+.tab-label-sizer {
+  font-weight: 500;
+  visibility: hidden;
 }
 .tabs [role="tab"]:focus-visible,
 .home-developer:focus-visible {
