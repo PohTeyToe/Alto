@@ -22,9 +22,7 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { defaultCredentialsFile } from "aui-auth/cli";
-// A personal host issues unbound tokens: its login is aui-auth 0.3.0's (auth.ts).
-import { cli } from "aui-auth-unbound/cli";
+import { cli, defaultCredentialsFile } from "aui-auth/cli";
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, discoverIssuer, guardRefresh, hostIssuer, isLoopback } from "./auth.ts";
 import { configDir, readJson } from "./config.ts";
@@ -68,11 +66,13 @@ function signedInHosts(): string[] {
   return hosts.filter((h) => existsSync(loginFile(h))).sort();
 }
 
-/** One host action: the device access token as the bearer; the host's refusal as an error that says what to do. */
+/** One host action: the device access token with its proof; the host's refusal as an error that says what to do. */
 async function call(host: string, method: string, path: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<unknown> {
-  const token = await (await hostLogin(host)).token();
-  if (!token) throw new SignedOut(host, `Not signed in to ${host} for host actions. Run: appos host login ${host}`);
-  const res = await fetch(`${host}${ACTIONS}${path}`, { method, headers: { authorization: `Bearer ${token}`, ...headers }, ...(body !== undefined && { body }) });
+  const to = `${host}${ACTIONS}${path}`;
+  // DPoP and a proof for this very request (a login from before keys: Bearer).
+  const auth = await (await hostLogin(host)).headers(method, to);
+  if (!auth) throw new SignedOut(host, `Not signed in to ${host} for host actions. Run: appos host login ${host}`);
+  const res = await fetch(to, { method, headers: { ...auth, ...headers }, ...(body !== undefined && { body }) });
   const answer = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   if (res.status === 401) throw new SignedOut(host, `${host} no longer takes this sign-in (${answer?.message ?? "signed out"}). Run: appos host login ${host}`);
   if (!res.ok) throw new Refused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`);

@@ -1389,9 +1389,6 @@ importers:
       aui-auth:
         specifier: 0.5.0
         version: 0.5.0(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
-      aui-auth-unbound:
-        specifier: npm:aui-auth@0.3.0
-        version: aui-auth@0.3.0(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -3446,20 +3443,6 @@ packages:
 
   asynckit@0.4.0:
     resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
-
-  aui-auth@0.3.0:
-    resolution: {integrity: sha512-aNu/1K/quJgXZOCnmuwxjC3L/CWI/KDdK9pqjPq0Z37I5KemQ8ozGD7QxjIN2tEA/NHKxMEqyOvOhvG+5ZctCg==}
-    peerDependencies:
-      hono: '>=4'
-      next: '>=16.3'
-      react: '>=19'
-    peerDependenciesMeta:
-      hono:
-        optional: true
-      next:
-        optional: true
-      react:
-        optional: true
 
   aui-auth@0.5.0:
     resolution: {integrity: sha512-6JZD24gTHcluCl1qDdOduNB3Gmar7zZu4TkJ4G64BhqFmYIc6ATvpQTrwtUgbarrkrms7w/hbrojlLyKQbAlYQ==}
@@ -6689,13 +6672,6 @@ snapshots:
   async-lock@1.5.0: {}
 
   asynckit@0.4.0: {}
-
-  aui-auth@0.3.0(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
-    dependencies:
-      authical: 0.0.4
-    optionalDependencies:
-      next: 16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react: 19.3.1
 
   aui-auth@0.5.0(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:

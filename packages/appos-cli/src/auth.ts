@@ -9,9 +9,8 @@
  * Logins are kept in `~/.config/aui/credentials/` (0600), per issuer and host, and on a personal host per app (`auth`).
  * A login with accounts is bound to a key made at login (DPoP, RFC 9449; its private half in `~/.config/aui/keys/`):
  * each request carries a proof signed for it (`deviceHeaders`), and the cloud refuses that token without one, so a
- * copied token alone is no sign-in. A personal host issues unbound tokens (its own provider: workers/cloud/auth.ts
- * singleUserAuth), so there the CLI keeps aui-auth 0.3.0's unbound login (`aui-auth-unbound`). A login kept from before
- * keys stays unbound until the next `login`.
+ * copied token alone is no sign-in. A personal host binds them the same way (its own provider: workers/cloud/auth.ts
+ * singleUserAuth, from host kit 28). A login kept from before keys stays unbound until the next `login`.
  * app tokens last an hour, so one is cached per board and replaced five minutes before it expires. The device access
  * token lasts ten minutes and is renewed with the refresh token, which rotates on every use; `guardRefresh` keeps a
  * renewal from ending a login it shouldn't.
@@ -26,7 +25,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { cli, defaultCredentialsFile } from "aui-auth/cli";
-import { cli as unboundCli } from "aui-auth-unbound/cli";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import { edition } from "./edition.ts";
 
@@ -159,11 +157,11 @@ export async function auth(url: string, fetcher: typeof fetch = fetch, sleep?: (
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher));
   const options = { issuer, clientId: host, app: host, fetch: guardRefresh(host, fetcher, sleep), ...(sleep && { sleep }) };
   if (issuer !== host) return cli({ ...options, audience: host });
-  // A personal host: its own provider, whose tokens aren't bound (the module's comment).
-  const hostWide = withBearer(unboundCli({ ...options, audience: host }));
+  // A personal host: its own provider, one sign-in per app.
+  const hostWide = cli({ ...options, audience: host });
   const app = appIn(url);
   const file = defaultCredentialsFile(issuer, `${host} ${app}`);
-  const own = withBearer(unboundCli({ ...options, audience: app, file }));
+  const own = cli({ ...options, audience: app, file });
   const current = () => (existsSync(file) ? own : hostWide);
   return {
     login: (...args: Parameters<typeof own.login>) => own.login(...args),
@@ -175,11 +173,6 @@ export async function auth(url: string, fetcher: typeof fetch = fetch, sleep?: (
       if (app === BOARD_APP) await hostWide.logout();
     },
   };
-}
-
-/** An unbound login (aui-auth 0.3.0) with the bound one's `headers`: its token as a bearer. */
-function withBearer<T extends { token(): Promise<string | null> }>(login: T): T & { headers(method: string, to: string | URL): Promise<Record<string, string> | null> } {
-  return Object.assign(login, { headers: async () => ((t) => (t ? { authorization: `Bearer ${t}` } : null))(await login.token()) });
 }
 
 export const userName = (user: unknown) => {
