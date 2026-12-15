@@ -17,7 +17,7 @@ import { parseLiveWorkerId, type GrantRole, type Role } from "../lib/live-worker
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "../lib/share-access";
 import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
 import { Avatar } from "./Avatar";
-import { useSheet } from "./HomeSheets";
+import { Dialog } from "./Dialog";
 import { Menu } from "./Menu";
 
 interface Person {
@@ -69,7 +69,6 @@ function accessHint(access: LinkAccess, link: ShareLinkRow | undefined): string 
 }
 
 export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId: string; liveWorker: string; title?: string; onClose: () => void }) {
-  const sheet = useSheet(onClose);
   const [state, setState] = useState<State | null>(null);
   const [title, setTitle] = useState(given ?? "");
   const [error, setError] = useState("");
@@ -231,15 +230,15 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   }
 
   return (
-    <dialog
-      {...sheet}
-      className={`app-info sharing-sheet${state?.isOwner ? " owner" : ""}`}
-      aria-labelledby="sharing-title"
+    <Dialog
+      dismissOnBackdrop
+      onClose={onClose}
+      className={`sharing-sheet${state?.isOwner ? " owner" : ""}`}
+      heading={title ? `Share ${title}` : "Share"}
       onCancel={(e) => {
         if (menu) (e.preventDefault(), setMenu(null));
       }}
     >
-      <h2 id="sharing-title">{title ? `Share ${title}` : "Share"}</h2>
       {!state && !error && <p className="sharing-quiet">Loading…</p>}
       {state?.isOwner && (
         <div className="sharing-invite-block">
@@ -405,7 +404,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
           {manual && <input className="sharing-manual" readOnly value={manual} aria-label="Link" autoFocus onFocus={(e) => e.currentTarget.select()} />}
         </section>
       )}
-      <form method="dialog" className="sharing-foot">
+      <form method="dialog" className="dialog-actions sharing-foot">
         <p className="sharing-status" role="status">
           {error ? "" : note}
         </p>
@@ -416,7 +415,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         )}
         <button>Done</button>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

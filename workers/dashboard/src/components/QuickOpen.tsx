@@ -1,11 +1,11 @@
 // Quick open (⌘K or Ctrl+K, Layout.tsx): an app, a file on this device or any host, or a place in appOS (Settings and
 // its panes, accounts, Dev), found by name and opened as Home and appOS's menus open it. Names only (appos-ui/find,
 // as the Files app's search), never what's in a file.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { findByName } from "appos-ui/find";
 import { AppIcon } from "./AppIcon";
-import { useSheet } from "./HomeSheets";
+import { Dialog } from "./Dialog";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
 import { folderNames, hostLabel, loadFileTree, openApp, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
@@ -39,7 +39,7 @@ type Where = { tab: string } | { path: string } | { settings: SettingsPane };
 type Hit = { key: string; name: string; ext?: string; meta: string; icon: { name: string; icon?: string; appKey: string }; open: () => Promise<Where> };
 
 export function QuickOpen({ onClose }: { onClose: () => void }) {
-  const sheet = useSheet(onClose);
+  const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const store = useStoreAccess();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
@@ -99,7 +99,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     setError(undefined);
     h.open().then(
       (to) => {
-        sheet.ref.current?.close();
+        dialog.current?.close();
         if ("settings" in to) openSettings(to.settings);
         else if ("path" in to) navigate(to.path);
         else openWhenReady(to.tab, () => navigate(`/apps/${to.tab}`));
@@ -132,7 +132,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     ) : null;
 
   return (
-    <dialog {...sheet} className="app-info quick-open" aria-label="Quick open">
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="quick-open" aria-label="Quick open">
       <input
         type="text"
         role="combobox"
@@ -207,6 +207,6 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
           {error}
         </p>
       )}
-    </dialog>
+    </Dialog>
   );
 }

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Dialog } from "./Dialog";
 import { composing } from "appos-ui/keys";
 import { AppIcon } from "./AppIcon";
 import type { InstalledApp } from "../lib/apps";
@@ -107,8 +108,6 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   const { multiple, kind } = pick;
 
   useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
     let live = true;
     void pickTree().then((t) => live && setTree(t));
     // The Files app's New: the user picks the app too.
@@ -409,10 +408,11 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
   ];
 
   return (
-    <dialog
+    <Dialog
       ref={ref}
-      className="app-info file-picker"
-      aria-labelledby="picker-title"
+      className="file-picker"
+      heading={heading}
+      icon={app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
       tabIndex={-1}
       onClose={() => answer(null)}
       onCancel={(e) => {
@@ -425,11 +425,6 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
         (rowEls()[0] ?? pane.current)?.focus();
       }}
     >
-      <header className="picker-head">
-        {app ? <AppIcon name={app.name} icon={app.icon} appKey={app.key} /> : null}
-        <h2 id="picker-title">{heading}</h2>
-      </header>
-
       {mode === "new" && (
         <form
           className="picker-fields"
@@ -572,7 +567,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
             </button>
           )
         )}
-        <div className="picker-foot-end">
+        <div className="dialog-actions picker-foot-end">
           <button
             type="button"
             className="ghost"
@@ -596,6 +591,6 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
           )}
         </div>
       </footer>
-    </dialog>
+    </Dialog>
   );
 }

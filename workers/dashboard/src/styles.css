@@ -978,16 +978,177 @@ select:disabled {
   background: var(--border);
 }
 
-/* App info */
-
-.app-info {
-  width: min(540px, calc(100vw - 32px));
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--bg);
+/* Popover.tsx: the button is the implicit anchor, even inside a scrolling dialog. */
+.popover {
+  position: fixed;
+  inset: auto;
+  position-area: top span-left;
+  position-try-fallbacks: flip-block, flip-inline;
+  margin: 0 0 8px;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 32px));
+  max-height: 40dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--popover);
+  box-shadow: var(--menu-shadow);
   color: var(--fg);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.popover p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.popover strong {
+  font-weight: 500;
+}
+
+/* The shell's modal surface. Individual layouts set --dialog-width or supply their own padding. */
+.dialog {
+  --bg: var(--popover);
+  --dialog-gutter: 24px;
+  --dialog-line: light-dark(#eee, var(--border));
+  width: min(var(--dialog-width, 520px), calc(100vw - 32px));
+  max-width: none;
+  max-height: min(720px, var(--vv-height, 100dvh) - 32px - var(--safe-top) - var(--safe-bottom));
+  padding: var(--dialog-gutter);
+  border: 0;
+  border-radius: 20px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px #0000000a, 0 4px 16px #0000000f, 0 24px 64px #00000029;
+  color: light-dark(#171717, var(--fg));
+  font: 14px/20px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: light-dark(#00000021, #0008);
+}
+
+@media (max-width: 480px) {
+  .dialog {
+    --dialog-gutter: 16px;
+  }
+}
+
+.dialog-header {
+  --icon: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialog-header > div {
+  min-width: 0;
+}
+
+.dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  outline: none;
+}
+
+.dialog-header p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.dialog .notice {
+  margin: 16px 0 0;
+  color: var(--muted);
+}
+
+.dialog code {
+  font-size: 12px;
+}
+
+/* An actions prop pins the footer. Forms with their own submit behavior use .dialog-actions inline. */
+.dialog[open]:has(> .dialog-body) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.dialog-body {
+  padding: var(--dialog-gutter) var(--dialog-gutter) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A scrollable body can receive initial focus before its first button. */
+.dialog-body:focus {
+  outline: none;
+}
+
+.dialog-body + .dialog-actions {
+  flex: none;
+  margin: 0;
+  padding: 16px var(--dialog-gutter) var(--dialog-gutter);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.dialog-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  height: auto;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: light-dark(#303030, var(--fg));
+  color: var(--bg);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.dialog-actions > button:hover:not(:disabled) {
+  background: var(--fg);
+}
+
+.dialog-actions > button.ghost {
+  background: var(--fill);
+  color: inherit;
+}
+
+.dialog-actions > button.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+
+.dialog-actions > button.danger {
+  background: var(--danger);
+  color: white;
+}
+
+.dialog-actions > button.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 90%, black);
+}
+
+.dialog :is(button, select, dd, code):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 /* A host's broker waiting for its Allow tap (lib/dbat.ts AllowSheet): its frame lies over the slot. */
@@ -1000,66 +1161,17 @@ select:disabled {
   background: rgb(0 0 0 / 0.32);
 }
 .allow-sheet {
-  width: min(400px, calc(100vw - 32px));
+  --dialog-width: 400px;
 }
 .allow-sheet-slot {
   height: 56px;
   margin: 12px 0;
 }
 
-.app-info::backdrop {
-  background: rgb(0 0 0 / 0.32);
-}
-
-.app-info-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  --icon: 44px;
-}
-
-.app-info h2 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.app-info code {
-  font-size: 12px;
-}
-
-.app-publisher {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.app-publisher.verified {
-  color: var(--fg);
-}
-
-.app-info-problem,
-.app-info .notice {
-  margin: 16px 0 0;
-  font-size: 13px;
-}
-
-.app-info .notice {
-  color: var(--muted);
-}
-
-.app-info form {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.app-info-actions {
-  gap: 8px;
-}
-
 /* The Share sheet (src/components/ShareSheet.tsx), like the New and Open dialogs: the file's name, invite, the
    people with their roles, who the link lets in, then Done. Its menus open inside it. */
 .sharing-sheet {
-  width: min(500px, calc(100vw - 32px));
+  --dialog-width: 500px;
 }
 
 .sharing-sheet[open] {
@@ -1068,13 +1180,12 @@ select:disabled {
   gap: 18px;
 }
 
-.sharing-sheet h2 {
+.sharing-sheet h2,
+.file-picker h2 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .sharing-sheet h3 {
@@ -1095,7 +1206,7 @@ select:disabled {
   gap: 6px;
 }
 
-.app-info form.sharing-invite {
+.sharing-invite {
   display: flex;
   align-items: center;
   justify-content: stretch;
@@ -1307,11 +1418,7 @@ input.sharing-manual {
   opacity: 0.8;
 }
 
-.app-info form.sharing-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+.sharing-foot {
   margin: 0;
 }
 
@@ -1325,12 +1432,6 @@ input.sharing-manual {
 
 .sharing-status.error {
   color: var(--danger);
-}
-
-.sharing-foot button {
-  flex: none;
-  height: 32px;
-  padding: 0 16px;
 }
 
 /* A phone: Copy link goes under the link's text, which keeps the width. */
@@ -1349,118 +1450,107 @@ input.sharing-manual {
   }
 }
 
-.app-info-actions button:first-child {
-  margin-right: auto;
-}
-
-/* App info (src/components/AppInfo.tsx): a soft sheet, with Download and Done at its foot as Open by URL's are. Each section is a quiet label over rows
-   split by lines, like a table's: a glyph and a name on the left, what it is on the right. */
+/* App info (AppInfo.tsx): Base's settings table and ListRow. */
 .app-about {
-  width: min(480px, calc(100vw - 32px));
-  border: none;
-  border-radius: 22px;
-  box-shadow:
-    var(--menu-shadow),
-    0 24px 64px rgb(0 0 0 / 0.16);
-  font-size: 13px;
+  --motion: 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.app-about .app-info-head > div {
-  flex: 1;
-  min-width: 0;
+.app-about .dialog-body {
+  scroll-padding-top: 48px;
+}
+
+.app-about .dialog-header {
+  --icon: 56px;
+  gap: 16px;
 }
 
 .app-about h2 {
-  font-size: 17px;
-  font-weight: 500;
-}
-
-.app-about .app-info-problem {
-  overflow-wrap: anywhere;
-}
-
-.info-head {
-  margin: 20px 0 8px;
-}
-
-.app-about h3 {
-  font-size: 13px;
+  font-size: 24px;
+  line-height: 32px;
   font-weight: 400;
-  color: var(--muted);
+  letter-spacing: -0.01em;
 }
 
-/* A section's label with its one action (Files, New). */
+.app-about .dialog-header p {
+  margin-top: 2px;
+}
+
+.app-about section:first-of-type {
+  margin-top: 16px;
+}
+
+/* Keep the fold control in reach even at the end of a long list of files. */
 .info-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
   display: flex;
+  padding: 8px 0;
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
 }
 
 .info-head h3 {
+  flex: 1;
   margin: 0;
+  font: inherit;
 }
 
-/* A section's label is its fold: the chevron points down while its rows show, and right once they're folded away. */
 button.info-toggle {
-  height: auto;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
+  height: 32px;
   padding: 0;
-  border: none;
+  border: 0;
+  border-radius: 5px;
   background: none;
-  color: inherit;
+  color: var(--muted);
   font: inherit;
-  transition: color 150ms ease-in-out;
 }
 
-button.info-toggle:hover {
-  color: var(--fg);
+button.info-toggle:hover,
+button.info-toggle[aria-expanded="true"] {
+  color: inherit;
 }
 
-button.info-toggle:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  border-radius: 4px;
+button.info-toggle[aria-expanded="true"] {
+  font-weight: 500;
 }
 
 .info-toggle svg {
-  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: transform var(--motion);
 }
 
 .info-toggle[aria-expanded="false"] svg {
   transform: rotate(-90deg);
 }
 
-/* The open section's rows: one height for every section (six rows of Details), so switching sections leaves the
-   dialog its size, the one closing as the other opens. Rows past it scroll. With every section folded it is shorter. */
+/* Size each panel to its rows. The whole sheet scrolls together above the actions. */
 .info-body {
   display: grid;
-  grid-template-rows: 252px;
-  transition: grid-template-rows 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--motion);
 }
 
 .info-body[inert] {
-  grid-template-rows: 0px;
+  grid-template-rows: 0fr;
 }
 
-.info-body > * {
-  min-height: 0;
+@media (prefers-reduced-motion: reduce) {
+  .info-body,
+  .info-toggle svg {
+    transition: none;
+  }
 }
 
-.info-head button.ghost {
-  height: 24px;
-  gap: 4px;
-  margin-right: -4px;
-  padding: 0 6px;
-  font-size: 13px;
-}
-
-/* Its rows reach 8px past the labels, so a row's hover has room while its words line up with them. */
 .info-card {
+  min-height: 0;
+  min-width: 0;
   margin: 0 -8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  padding: 0 8px;
+  overflow: hidden;
 }
 
 .info-card ul {
@@ -1471,133 +1561,182 @@ button.info-toggle:focus-visible {
 
 .info-row,
 .info-card .grant-list li {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  width: 100%;
-  min-height: 40px;
+  min-height: 52px;
   margin: 0;
-  padding: 6px 8px;
+  padding: 12px 0;
+}
+
+.info-row,
+.info-card li {
+  border-top: 1px solid var(--dialog-line);
+}
+
+.info-row dt,
+.info-row > span:has(+ code) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.info-row dt svg {
+  color: var(--muted);
+}
+
+/* Keep labels still while a long identifier, URL or other value scrolls independently. */
+.info-row dd,
+.info-row > code {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  margin: 0;
+  text-align: right;
+  color: var(--muted);
+}
+
+.info-row dd span + span {
+  display: block;
   font-size: 13px;
 }
 
-/* A line under every row but the last, as long as its words. */
-.info-row::after,
-.info-card .grant-list li::after {
-  content: "";
-  position: absolute;
-  inset: auto 8px 0;
-  height: 1px;
-  background: var(--border);
+.info-row code {
+  user-select: all;
+  -webkit-user-select: all;
 }
 
-.info-card > .info-row:last-child::after,
-.info-card > ul:last-child > li:last-child::after,
-.info-card > ul:last-child > li:last-child > .info-row:last-child::after {
-  content: none;
-}
-
-/* A row's name, after its glyph. */
-.info-row > :has(> svg) {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.info-row > dd,
-.info-row > code,
-.info-row > :has(> svg) ~ span,
-.info-card .grant-list .settings-hint,
+.info-card .settings-hint,
 p.info-row {
-  min-width: 0;
-  margin: 0;
   color: var(--muted);
-  text-align: right;
-  overflow-wrap: anywhere;
+  font-size: inherit;
 }
 
-p.info-row {
-  text-align: left;
+.info-card .settings-saved,
+.info-card .grant-list li,
+.app-updates-status {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-/* A row that does something: a file to open. */
-button.info-row {
+.info-card .info-declared li {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.info-card :where(.info-row, .settings-saved) button.ghost,
+.info-head button.ghost {
+  flex: none;
+  max-width: 100%;
   height: auto;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--fg);
-  font-weight: 400;
-  text-align: left;
-  transition: background-color 150ms ease-in-out;
+  min-height: 28px;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--fill);
+  color: inherit;
+  font-size: 13px;
+  line-height: 18px;
 }
 
-button.info-row:hover {
+.info-card :where(.info-row, .settings-saved) button.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+
+.info-head button.ghost {
+  background: none;
+  color: var(--muted);
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.info-head button.ghost:hover {
+  color: var(--fg);
+}
+
+.info-head button.icon-button {
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .info-head button[aria-busy="true"] svg {
+    animation: update-check 900ms linear infinite;
+  }
+}
+
+@keyframes update-check {
+  to { transform: rotate(360deg); }
+}
+
+/* Home's ListRow, with room for its hover fill beyond the text edges. */
+.app-files .app-row-open {
+  width: calc(100% + 16px);
+  min-height: 68px;
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border-radius: 10px;
+}
+
+.app-files .app-row-open:hover {
   background: var(--fill);
 }
 
-button.info-row:focus-visible {
-  outline: 2px solid var(--ring);
+.app-files .app-row-open:focus-visible {
   outline-offset: -2px;
 }
 
-/* One width for every picker here, so they line up whatever their options are. */
-.info-row > select {
-  flex: none;
-  width: 168px;
+.app-files .app-row-media {
+  align-items: center;
+  justify-content: center;
+  width: var(--icon);
+  height: var(--icon);
+  background: var(--bg);
 }
 
-.info-row button.ghost,
-.info-card .grant-list button.ghost {
-  flex: none;
-  height: 26px;
-  font-size: 13px;
+.app-files .app-row-title {
+  font-weight: 500;
 }
 
-/* A file's name gives way before where it is stored does. */
-.app-files .info-row > :has(> svg) {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.app-files .info-row > span > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-files .info-row > span + span,
-.info-card .grant-list li > span:first-child {
-  flex: none;
-}
-
-/* What its owner can undo on a file (open to the web, extra room), under the file and level with its name. */
-.app-files div.info-row {
-  padding-left: 34px;
+.app-files .info-row {
+  margin-left: 50px;
   color: var(--muted);
 }
 
-/* The feed URL takes the select's field look, since it opens from the channel picker. */
-.app-updates-feed input {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border-color: var(--input);
-  border-radius: 8px;
-  background: var(--fill);
-  font-size: 13px;
+.info-row select {
+  width: 176px;
+  max-width: 60%;
+  height: 28px;
+  padding-left: 12px;
+  border-color: var(--border);
+  border-radius: 9999px;
+  background-color: var(--bg);
 }
 
-/* What the last check found, with Check for updates beside it. */
-.app-updates-status > div {
+.info-row select:hover:not(:disabled) {
+  background-color: var(--fill);
+}
+
+.app-updates-feed input {
   flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.app-about input:focus {
+  border-color: var(--muted);
+  outline: none;
+}
+
+.app-updates-status > div {
+  flex: 1 1 136px;
 }
 
 .app-updates-status p {
@@ -1606,6 +1745,12 @@ button.info-row:focus-visible {
 
 .app-updates-status p + p {
   color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .info-row {
+    gap: 8px;
+  }
 }
 
 /* Updates */
@@ -2834,119 +2979,39 @@ button.app-row-more[aria-expanded="true"] {
 
 /* Sheets: Trash, confirm and Open by URL (HomeSheets.tsx). */
 .sheet {
-  width: min(420px, calc(100vw - 32px));
+  --dialog-width: 420px;
 }
-.sheet h2 {
-  margin: 0;
-  font-size: 16px;
-}
-.sheet-text,
 .sheet-empty {
-  margin: 12px 0 0;
-  font-size: 13px;
+  margin: 16px 0 0;
   color: var(--muted);
 }
-.sheet form {
+.sheet > form:not(.dialog-actions) {
   margin-top: 20px;
 }
-.file-list {
+.trash-files {
+  --icon: 32px;
   list-style: none;
-  margin: 16px -8px 0;
+  margin: 16px 0 0;
   padding: 0;
-  display: grid;
-  gap: 2px;
 }
-.file-list li {
+.trash-files li {
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--dialog-line);
 }
-.file-list li:hover {
-  background: var(--subtle);
-}
-.file-open {
-  flex: 1;
-  min-width: 0;
-  height: auto;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--fg);
-  font-weight: 400;
-  text-align: left;
-}
-.file-open:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--muted);
-}
-.file-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.trash-files button.ghost {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9999px;
   font-size: 13px;
-  font-weight: 500;
 }
-.file-meta {
-  flex: none;
-  font-size: 12px;
-  color: var(--muted);
-}
-.trash .file-list li {
-  gap: 4px;
-  padding-right: 4px;
-}
-.trash-file {
-  --icon: 24px;
-  align-items: center;
-  justify-content: flex-start;
-}
-.trash-file .file-title {
-  flex: 1;
-}
-.trash .file-list button.ghost {
-  flex: none;
-  font-size: 12px;
-  padding: 0 8px;
-}
-.trash .file-list button.ghost.danger {
-  background: none;
-  border-color: transparent;
+.trash-files button.danger {
   color: var(--danger);
 }
-.sheet button.danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: #fff;
-}
-/* Open by URL, in the look of Home's top row: a soft sheet, a pill field and pill buttons. The field is the design
-   system's TextField: on an error it shakes once, its edge turns red and the message slides in under it. */
-.open-url {
-  padding: 24px;
-  border: none;
-  border-radius: 20px;
-  box-shadow:
-    var(--menu-shadow),
-    0 24px 64px rgb(0 0 0 / 0.16);
-}
-.open-url h2 {
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 500;
-}
-.open-url form {
-  display: block;
-}
-.open-url .sheet-text {
-  margin-top: 6px;
-  font-size: 14px;
-  line-height: 20px;
-}
+
+/* Open by URL: on an error the field shakes once, its edge turns red and the message slides in. */
 .url-field {
   display: flex;
   align-items: center;
@@ -3019,23 +3084,6 @@ button.app-row-more[aria-expanded="true"] {
     transform: translateY(-4px);
   }
 }
-.open-url-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
-}
-.open-url-actions button {
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  font-size: 14px;
-  font-weight: 400;
-  transition:
-    background-color 150ms ease-in-out,
-    border-color 150ms ease-in-out,
-    opacity 150ms ease-in-out;
-}
 @media (prefers-reduced-motion: reduce) {
   .url-field.shaking,
   .url-field-error {
@@ -3045,24 +3093,15 @@ button.app-row-more[aria-expanded="true"] {
 /* Settings: one dialog (src/components/Settings.tsx), its panes named down the side, or across the top on a phone. */
 
 .settings-dialog {
-  width: min(760px, calc(100vw - 32px));
+  --dialog-width: 760px;
   height: min(600px, calc(100dvh - 32px));
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--bg);
-  color: var(--fg);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 0.18);
   overflow: hidden;
 }
 
 .settings-dialog[open] {
   display: grid;
   grid-template-columns: 184px minmax(0, 1fr);
-}
-
-.settings-dialog::backdrop {
-  background: rgb(0 0 0 / 0.32);
 }
 
 .settings-dialog nav {
@@ -3103,8 +3142,8 @@ button.app-row-more[aria-expanded="true"] {
 
 /* Quick open (src/components/QuickOpen.tsx, ⌘K): a name, then the files with it and where each is, near the top so
    the list grows down as it fills. */
-.app-info.quick-open {
-  width: min(560px, calc(100vw - 32px));
+.quick-open {
+  --dialog-width: 560px;
   margin-top: 12vh;
   padding: 0;
   overflow: hidden;
@@ -3306,10 +3345,6 @@ button.settings-close {
 
 /* Permission prompt */
 
-.permission-prompt h2 {
-  font-size: 15px;
-}
-
 /* An install's address (UrlInstallDialog): whole, as text, apart from the question's words. */
 .install-address {
   display: block;
@@ -3324,18 +3359,10 @@ button.settings-close {
   overflow-y: auto;
 }
 
-.permission-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 20px;
-}
-
-.permission-actions button:first-child {
-  margin-right: 0;
-}
-
 /* Add connection (ConnectionDialog): the key's field, as wide as the dialog; its actions, wrapping on a phone. */
-.app-info form.connection-key {
+.connection-key {
+  display: flex;
+  margin-top: 16px;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
@@ -3346,13 +3373,6 @@ button.settings-close {
   margin: 0;
 }
 
-.connection-key .permission-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
 .connection-key input {
   width: 100%;
   box-sizing: border-box;
@@ -3361,7 +3381,7 @@ button.settings-close {
 /* The shell's Open and New dialogs (src/components/FilePicker.tsx), as a save sheet: the name, then where (the
    hosts, a host's folders under breadcrumbs, this app's files there), then one primary action. */
 .file-picker {
-  width: min(500px, calc(100vw - 32px));
+  --dialog-width: 500px;
 }
 
 .file-picker[open] {
@@ -3374,24 +3394,11 @@ button.settings-close {
   outline: none;
 }
 
-.picker-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
+.file-picker .dialog-header {
   --icon: 32px;
 }
 
-.file-picker .picker-head h2 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.app-info form.picker-fields {
+.picker-fields {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: start;
@@ -3705,22 +3712,7 @@ input.picker-folder-name:focus-visible {
 }
 
 .picker-foot-end {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.picker-foot button {
-  height: 32px;
-}
-
-.picker-foot button.ghost {
-  padding: 0 12px;
-}
-
-.picker-foot button.ghost:disabled {
-  background: none;
-  color: var(--muted);
+  margin: 0 0 0 auto;
 }
 
 @media (max-width: 480px) {
@@ -3796,7 +3788,7 @@ input.picker-folder-name:focus-visible {
   display: block;
 }
 
-.limit-editor .permission-actions {
+.limit-editor .dialog-actions {
   margin-top: 12px;
   gap: 8px;
 }

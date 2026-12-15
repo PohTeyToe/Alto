@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Dialog } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import {
   CAPABILITIES,
@@ -90,7 +91,6 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
  * this dialog to the appOS cloud; the app's page never gets it. Escape or Cancel: nothing is added.
  */
 function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,9 +100,6 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
   const elsewhere = signInHost !== prompt.host;
   const [trusted, setTrusted] = useState(false);
   const armed = useArmed();
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const answer = (added: { id: string } | undefined) => {
     if (answered.current) return;
     answered.current = true;
@@ -129,13 +126,11 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
     run(() => addWithSignIn(prompt.target, popup, prompt.signIn));
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="connection-title" onClose={() => answer(undefined)}>
-      <div className="app-info-head">
-        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="connection-title">
-          Connect {prompt.appName} to {prompt.host}?
-        </h2>
-      </div>
+    <Dialog
+      onClose={() => answer(undefined)}
+      heading={`Connect ${prompt.appName} to ${prompt.host}?`}
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+    >
       <p className="notice">
         appOS keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
       </p>
@@ -164,7 +159,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
           </label>
         )}
         <p className="notice">You can remove it in Settings.</p>
-        <div className="app-info-actions permission-actions">
+        <div className="dialog-actions">
           <button type="button" className="ghost" onClick={() => answer(undefined)}>
             Cancel
           </button>
@@ -178,35 +173,24 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
           </button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 
 /** "Draw wants to use AI. Set up AI in Settings." The app needs no code for it. */
 function SetupDialog({ notice }: { notice: SetupNotice }) {
-  const ref = useRef<HTMLDialogElement>(null);
   // A provider to connect: its name, where a sentence starts and inside one.
   const provider = notice.kind && PROVIDERS[notice.kind];
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const open = () => {
     dismissSetupNotice();
     openSettings(provider ? "connections" : "ai");
   };
   return (
-    <dialog
-      ref={ref}
-      className="app-info permission-prompt"
-      aria-labelledby="ai-setup-title"
+    <Dialog
       onClose={dismissSetupNotice}
+      heading={`${notice.appName} wants to ${provider ? provider.use : "use AI"}`}
+      icon={<AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />}
     >
-      <div className="app-info-head">
-        <AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />
-        <h2 id="ai-setup-title">
-          {notice.appName} wants to {provider ? provider.use : "use AI"}
-        </h2>
-      </div>
       <p className="notice">
         {!provider
           ? "No AI key yet. Add your AI key in Settings → AI & voice, then try again."
@@ -214,7 +198,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
             ? `${provider.title} works through your appOS account. Sign in to appOS, connect ${provider.name} in Settings, then try again.`
             : `${provider.title} isn't connected yet. Connect it in Settings, then try again.`}
       </p>
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" onClick={dismissSetupNotice}>
           Not now
         </button>
@@ -222,16 +206,12 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
           {provider ? provider.connect : "Set up AI"}
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
 function PromptDialog({ prompt }: { prompt: Prompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const cap = CAPABILITIES[prompt.cap];
   const armed = useArmed();
   // AI: the app's daily spend limit, $5/day unless the user picks another.
@@ -248,19 +228,12 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
     answerPrompt(prompt.id, grant, ai && grant === "granted" ? limit : undefined);
   };
   return (
-    <dialog
-      ref={ref}
-      className="app-info permission-prompt"
-      aria-labelledby="permission-title"
+    <Dialog
       // Escape: no answer; a no, and not asked again in this page till the person decides (requestPermission).
       onClose={() => answer(undefined)}
+      heading={`${prompt.appName} ${cap.ask}`}
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
     >
-      <div className="app-info-head">
-        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="permission-title">
-          {prompt.appName} {cap.ask}
-        </h2>
-      </div>
       <p className="notice">
         {prompt.cap === "github" && prompt.scopes?.includes("write") ? GITHUB_WRITE_DETAIL : prompt.cap === "atproto" && prompt.scopes ? atprotoDetail(prompt.scopes) : cap.detail}
       </p>
@@ -269,7 +242,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
         <p className="notice">{device === "off" ? "Allow also turns notifications on for this device; your browser asks next." : DEVICE_PUSH_TEXT[device]}</p>
       )}
       <p className="notice">You can change this in Settings.</p>
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer("denied")}>
           Don't allow
         </button>
@@ -277,7 +250,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
           Allow
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -291,11 +264,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
  *   file's app that the person made on this device (file-fork.ts; never an app that only says it is a fork).
  */
 function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const armed = useArmed();
   const answer = (allow: boolean) => {
     if (answered.current) return;
@@ -304,22 +273,17 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
   };
   const room = prompt.storage;
   return (
-    <dialog
-      ref={ref}
-      className="app-info permission-prompt"
-      aria-labelledby="owner-prompt-title"
+    <Dialog
       onClose={() => answer(false)}
+      heading={
+        prompt.fork
+          ? `Fork ${prompt.fileName} into your fork of ${prompt.appName}?`
+          : room
+            ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?`
+            : `Allow connections from the open web to ${prompt.fileName}?`
+      }
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
     >
-      <div className="app-info-head">
-        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="owner-prompt-title">
-          {prompt.fork
-            ? `Fork ${prompt.fileName} into your fork of ${prompt.appName}?`
-            : room
-              ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?`
-              : `Allow connections from the open web to ${prompt.fileName}?`}
-        </h2>
-      </div>
       {prompt.fork ? (
         <>
           <p className="notice">You made this fork on this device. It will read everything in {prompt.fileName}.</p>
@@ -339,7 +303,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
           <p className="notice">You can close it again in App info or Files.</p>
         </>
       )}
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           {prompt.fork ? "Cancel" : "Don't allow"}
         </button>
@@ -347,7 +311,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
           {prompt.fork ? "Fork" : "Allow"}
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -357,11 +321,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
  * from (not https) gets a notice saying so instead, with the address shown the same way.
  */
 function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const armed = useArmed();
   const answer = (install: boolean) => {
     if (answered.current) return;
@@ -373,26 +333,30 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
   const shown = prompt.href.length > 300 ? `${prompt.href.slice(0, 300)}…` : prompt.href;
   if (!prompt.url) {
     return (
-      <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="url-install-title" onClose={() => answer(false)}>
-        <h2 id="url-install-title">appOS didn't install this app</h2>
+      <Dialog
+        onClose={() => answer(false)}
+        heading="appOS didn't install this app"
+      >
         <p className="notice">{who} asked appOS to install an app from this address:</p>
         <code className="install-address">{shown}</code>
         <p className="notice">appOS installs apps only from https addresses, so it didn't ask you.</p>
-        <div className="app-info-actions permission-actions">
+        <div className="dialog-actions">
           <button type="button" autoFocus onClick={() => answer(false)}>
             OK
           </button>
         </div>
-      </dialog>
+      </Dialog>
     );
   }
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="url-install-title" onClose={() => answer(false)}>
-      <h2 id="url-install-title">Install an app from {prompt.url.host}?</h2>
+    <Dialog
+      onClose={() => answer(false)}
+      heading={`Install an app from ${prompt.url.host}?`}
+    >
       <p className="notice">{who} asked appOS to install the app at this address:</p>
       <code className="install-address">{prompt.url.href}</code>
       <p className="notice">Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
@@ -400,7 +364,7 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
           Install and open
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -412,11 +376,7 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
  */
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
   const { installed } = prompt;
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const armed = useArmed();
   const answer = (install: boolean) => {
     if (answered.current) return;
@@ -424,19 +384,19 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
     answerInstallPrompt(prompt.id, install);
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="install-title" onClose={() => answer(false)}>
-      <div className="app-info-head">
-        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="install-title">
-          {installed?.kind === "current"
-            ? `${installed.name} is already on ${installed.to} or newer`
-            : installed?.kind === "open"
-              ? `Open ${installed.name} from ${prompt.appName}?`
-              : installed
-                ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
-                : `Install ${prompt.name} from ${prompt.appName}?`}
-        </h2>
-      </div>
+    <Dialog
+      onClose={() => answer(false)}
+      heading={
+        installed?.kind === "current"
+          ? `${installed.name} is already on ${installed.to} or newer`
+          : installed?.kind === "open"
+            ? `Open ${installed.name} from ${prompt.appName}?`
+            : installed
+              ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
+              : `Install ${prompt.name} from ${prompt.appName}?`
+      }
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+    >
       <p className="notice">
         {installed?.kind === "current" ? (
           `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
@@ -448,7 +408,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
             : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data.`
         )}
       </p>
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         {installed?.kind === "current" ? (
           <button type="button" autoFocus onClick={() => answer(false)}>
             OK
@@ -464,7 +424,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
           </>
         )}
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -473,11 +433,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
  * the sign-in is for, on its host. Continue's click takes the tab there; Escape or Cancel: it stays.
  */
 function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const armed = useArmed();
   const answer = (went: boolean) => {
     if (answered.current) return;
@@ -486,20 +442,18 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
     answerLeavePrompt(prompt.id, went);
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="leave-title" onClose={() => answer(false)}>
-      <div className="app-info-head">
-        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="leave-title">
-          {prompt.appName} wants to sign you in
-        </h2>
-      </div>
+    <Dialog
+      onClose={() => answer(false)}
+      heading={`${prompt.appName} wants to sign you in`}
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+    >
       {prompt.file && (
         <p className="notice" id="leave-file">
           It is for {prompt.file.name} on {prompt.file.host}.
         </p>
       )}
       <p className="notice">This tab goes to the sign-in page {prompt.appName} uses, and comes back to appOS after.</p>
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
@@ -507,7 +461,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
           Continue
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -517,11 +471,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
  * sign-in and back here; the app tries again then. Escape or Cancel: the app's call fails as it was.
  */
 function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const armed = useArmed();
   const answer = (went: boolean) => {
     if (answered.current) return;
@@ -530,10 +480,10 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
     answerConnectPrompt(prompt.id, went);
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="connect-host-title" onClose={() => answer(false)}>
-      <div className="app-info-head">
-        <h2 id="connect-host-title">Connect {prompt.host}</h2>
-      </div>
+    <Dialog
+      onClose={() => answer(false)}
+      heading={`Connect ${prompt.host}`}
+    >
       <p className="notice">
         {prompt.reason === "unreachable"
           ? prompt.blocked
@@ -544,7 +494,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
             : `An app here opened a file on ${prompt.host}. Let this appOS use your account there so it can reach the file.`}
       </p>
       {prompt.reason !== "unreachable" && <p className="notice">You go to {prompt.host} to sign in, then come back here.</p>}
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
         </button>
@@ -552,7 +502,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
           Continue
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -562,11 +512,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
  * asks again the next time the app opens.
  */
 function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   const armed = useArmed();
   const answer = (allow: boolean) => {
     if (answered.current) return;
@@ -574,18 +520,16 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
     answerNetworkPrompt(prompt.id, allow);
   };
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="network-update-title" onClose={() => answer(false)}>
-      <div className="app-info-head">
-        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="network-update-title">
-          {prompt.appName}'s update wants to reach: {prompt.hosts}
-        </h2>
-      </div>
+    <Dialog
+      onClose={() => answer(false)}
+      heading={`${prompt.appName}'s update wants to reach: ${prompt.hosts}`}
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+    >
       <p className="notice">
         With {prompt.to}, {prompt.appName}'s backend could send your data there; {prompt.from} can't. Not now keeps {prompt.from}, and appOS asks again the
         next time you open {prompt.appName}.
       </p>
-      <div className="app-info-actions permission-actions">
+      <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Not now
         </button>
@@ -593,6 +537,6 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
           Allow
         </button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }

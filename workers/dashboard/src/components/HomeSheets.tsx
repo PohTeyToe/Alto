@@ -1,27 +1,12 @@
 // Home's apps grid and sheets: Trash, built-ins, a confirm dialog and
-// Open by URL. Native <dialog>s, styled like App info.
-import { useEffect, useRef, useState } from "react";
+// Open by URL. Shared dialogs live in Dialog.tsx.
+import { useRef, useState } from "react";
+import { Dialog } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
 import { type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
-
-/** A modal sheet: opens on mount, closes on Escape or a click outside. */
-export function useSheet(onClose: () => void) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
-  return {
-    ref,
-    onClose,
-    onClick: (e: React.MouseEvent<HTMLDialogElement>) => {
-      if (e.target === e.currentTarget) ref.current?.close();
-    },
-  };
-}
 
 /** One app on Home: its icon and name, opened by a click; its menu by a right-click or a long press. */
 export interface AppsItem {
@@ -221,25 +206,30 @@ export function TrashSheet({
   onRestore: (t: TrashFile) => Promise<void>;
   onPurge: (t: TrashFile) => void;
 }) {
-  const sheet = useSheet(onClose);
   const [error, setError] = useState<string | null>(null);
   const now = Date.now();
   return (
-    <dialog {...sheet} className="app-info sheet launcher trash" aria-labelledby="trash-title">
-      <h2 id="trash-title">Trash</h2>
-      <p className="sheet-text">Files here are deleted for good after {TRASH_DAYS} days.</p>
+    <Dialog
+      className="sheet"
+      dismissOnBackdrop
+      onClose={onClose}
+      focusHeading
+      heading="Trash"
+      description={<p>Files here are deleted for good after {TRASH_DAYS} days.</p>}
+      actions={<button>Done</button>}
+    >
       {files.length === 0 ? (
         <p className="sheet-empty">Trash is empty.</p>
       ) : (
-        <ul className="file-list" aria-label="Deleted files">
+        <ul className="trash-files" aria-label="Deleted files">
           {files.map((t) => {
             const left = daysLeft(t.deleted, now);
             return (
               <li key={t.key} data-file={t.key}>
-                <span className="file-open trash-file">
-                  <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
-                  <span className="file-title">{t.title}</span>
-                  <span className="file-meta">{left === 1 ? "1 day left" : `${left} days left`}</span>
+                <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
+                <span className="app-row-text">
+                  <span className="app-row-title" title={t.title}>{t.title}</span>
+                  <span className="app-row-desc">{left === 1 ? "1 day left" : `${left} days left`}</span>
                 </span>
                 <button className="ghost" onClick={() => onRestore(t).then(() => setError(null), (e: Error) => setError(e.message))}>
                   Restore
@@ -253,14 +243,11 @@ export function TrashSheet({
         </ul>
       )}
       {error && (
-        <p className="error sheet-error" role="alert">
+        <p className="error" role="alert">
           {error}
         </p>
       )}
-      <form method="dialog" className="app-info-actions">
-        <button className="ghost">Done</button>
-      </form>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -278,26 +265,31 @@ export function ConfirmDialog({
   onClose: () => void;
   onConfirm: () => void;
 }) {
-  const sheet = useSheet(onClose);
   return (
-    <dialog {...sheet} className="app-info sheet confirm" role="alertdialog" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">{title}</h2>
-      <p className="sheet-text">{text}</p>
-      <form method="dialog" className="app-info-actions">
-        <button className="ghost" autoFocus>
-          Cancel
-        </button>
-        <button type="button" className="danger" onClick={onConfirm}>
-          {action}
-        </button>
-      </form>
-    </dialog>
+    <Dialog
+      className="sheet"
+      role="alertdialog"
+      dismissOnBackdrop
+      onClose={onClose}
+      heading={title}
+      description={<p>{text}</p>}
+      actions={
+        <>
+          <button className="ghost" autoFocus>
+            Cancel
+          </button>
+          <button type="button" className="danger" onClick={onConfirm}>
+            {action}
+          </button>
+        </>
+      }
+    />
   );
 }
 
 /** "Open by URL" (Home's Add menu, src/pages/Dashboard.tsx): an app a server hosts, with a Web App Manifest. */
 export function OpenUrlSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (url: string) => Promise<void> }) {
-  const sheet = useSheet(onClose);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -315,16 +307,21 @@ export function OpenUrlSheet({ onClose, onOpen }: { onClose: () => void; onOpen:
     el.querySelector("input")?.focus();
   };
   return (
-    <dialog {...sheet} className="app-info sheet open-url" aria-labelledby="open-url-title">
-      <h2 id="open-url-title">Open by URL</h2>
-      <p className="sheet-text">An app its server hosts, with a web app manifest. It runs in its own sandbox, like any app.</p>
+    <Dialog
+      ref={dialog}
+      className="sheet"
+      dismissOnBackdrop
+      onClose={onClose}
+      heading="Open by URL"
+      description={<p>An app its server hosts, with a web app manifest. It runs in its own sandbox, like any app.</p>}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
           setError(null);
           onOpen(url).then(
-            () => sheet.ref.current?.close(),
+            () => dialog.current?.close(),
             (err: unknown) => fail(err instanceof Error ? err.message : String(err)),
           );
         }}
@@ -354,13 +351,13 @@ export function OpenUrlSheet({ onClose, onOpen }: { onClose: () => void; onOpen:
             {error}
           </p>
         )}
-        <div className="open-url-actions">
-          <button type="button" className="ghost" onClick={() => sheet.ref.current?.close()}>
+        <div className="dialog-actions">
+          <button type="button" className="ghost" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
           <button disabled={busy || !url.trim()}>{busy ? "Opening…" : "Open"}</button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

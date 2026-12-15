@@ -308,10 +308,10 @@ export function AllowSheet() {
     { className: "allow-sheet-backdrop" },
     createElement(
       "div",
-      { className: "app-info allow-sheet", role: "dialog", "aria-label": `Allow ${host}` },
+      { className: "dialog allow-sheet", role: "dialog", "aria-label": `Allow ${host}` },
       createElement("p", { className: "notice" }, `${browserName()} needs your OK for appOS to reach ${host}.`),
       createElement("div", { ref: slot, className: "allow-sheet-slot" }),
-      createElement("div", { className: "app-info-actions" }, createElement("button", { type: "button", className: "ghost", onClick: () => allowNeeded(want.host, false) }, "Not now")),
+      createElement("div", { className: "dialog-actions" }, createElement("button", { type: "button", className: "ghost", onClick: () => allowNeeded(want.host, false) }, "Not now")),
     ),
   );
 }

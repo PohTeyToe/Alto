@@ -869,7 +869,7 @@ export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<
   return bootTarget(app).then((t) => t.app, () => app);
 }
 
-/** Text for App info's update status. */
+/** Updates that need attention in App info. Routine checks live on the refresh button. */
 export function updateStatus(app: AppSummary): string | undefined {
   const u = app.updates;
   const held = heldFor(app);
@@ -877,11 +877,7 @@ export function updateStatus(app: AppSummary): string | undefined {
   if (!takesUpdates(app)) return undefined;
   if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. Reopen ${app.name} after closing its other tabs to update.`;
   if (u?.available) return `Update available: ${releaseLabel(u.available)}.`;
-  if (u?.lastError) {
-    return `Last check: failed${u.lastCheck ? ` ${new Date(u.lastCheck).toLocaleString()}` : ""} — ${u.lastError}`;
-  }
-  if (u?.lastCheck) return `Last check: ${new Date(u.lastCheck).toLocaleString()}, up to date.`;
-  return "Not checked yet.";
+  return u?.lastError;
 }
 
 /** The app's held build, while it is newer than the installed one. */

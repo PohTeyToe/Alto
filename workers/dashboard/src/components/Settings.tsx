@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Accounts } from "./Accounts";
-import { useSheet } from "./HomeSheets";
+import { Dialog } from "./Dialog";
 import { AiSpendRow } from "./SpendLimit";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
@@ -50,13 +50,19 @@ const PANES: { id: SettingsPane; title: string }[] = [
  * may use, and the accounts appOS is signed in to. Layout opens it at a pane (openSettings, src/lib/sandbox.ts).
  */
 export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; onPane: (pane: SettingsPane) => void; onClose: () => void }) {
-  const sheet = useSheet(onClose);
-  const close = () => sheet.ref.current?.close();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
   // On a phone the panes' names scroll sideways: the one showing stays in view.
   const tabs = useRef<HTMLDivElement>(null);
-  useEffect(() => void tabs.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" }), [pane]);
+  useEffect(() => {
+    const list = tabs.current!;
+    const reveal = () => list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [pane]);
   return (
-    <dialog {...sheet} className="settings-dialog" aria-labelledby="settings-title">
+    <Dialog ref={dialog} onClose={onClose} dismissOnBackdrop className="settings-dialog" aria-labelledby="settings-title">
       <nav aria-labelledby="settings-title">
         <h2 id="settings-title">Settings</h2>
         <div ref={tabs} className="settings-tabs">
@@ -95,7 +101,7 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
         {pane === "permissions" && <AppPermissions />}
         {pane === "accounts" && <Accounts onClose={close} />}
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
