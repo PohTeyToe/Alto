@@ -22,11 +22,12 @@ export async function wordAfterSignIn<W>(signedIn: Promise<boolean>, listen: (sa
 export const RETURN_MS = 15 * 60_000;
 
 /**
- * What a trip to a host's sign-in keeps for the return: the page to go back to, when, and the host (its origin), whose
- * broker the shell frames as soon as it is back, so the browser's OK for it (storage access) is asked then, not when an
- * app first needs the host.
+ * What a trip to a host's sign-in keeps for the return: the page to go back to (none: Settings' Accounts, where Add
+ * account started), when, and the host (its origin), whose broker the shell frames as soon as it is back, so the
+ * browser's OK for it (storage access) is asked then, not when an app first needs the host.
  */
-export const returnNote = (path: string, now = Date.now(), host?: string) => JSON.stringify({ path, at: now, ...(host && { host }) });
+export const returnNote = (path: string | undefined, now = Date.now(), host?: string) =>
+  JSON.stringify({ ...(path !== undefined && { path }), at: now, ...(host && { host }) });
 
 /** The host a return note names (an https origin, http on this machine), written within RETURN_MS; else undefined. */
 export function hostFrom(raw: string | null, now = Date.now()): string | undefined {

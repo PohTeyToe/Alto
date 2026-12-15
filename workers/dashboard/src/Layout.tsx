@@ -6,7 +6,7 @@ import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
-import { AllowSheet, DbatBroker } from "./lib/dbat";
+import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
@@ -139,6 +139,8 @@ export function Layout() {
     setSettings(null);
     if (paneAt(window.location.pathname)) navigate("/home", { replace: true });
   };
+  // A host's Allow sheet (back from Add account's connect) needs its tap: Settings steps aside, and comes back after.
+  const allowWanted = useAllowWanted();
   const picking = Boolean(useSyncExternalStore(onPicks, currentPick, currentPick));
   const prompting = useSyncExternalStore(onAnyPrompt, anyPrompt, anyPrompt);
   const [voiceShown, setVoiceShown] = useState(false);
@@ -199,7 +201,7 @@ export function Layout() {
           <AgentBridge />
         </Suspense>
       )}
-      {settings && (
+      {settings && !allowWanted && (
         <Suspense fallback={null}>
           <SettingsDialog pane={settings} onPane={setSettings} onClose={closeSettings} />
         </Suspense>

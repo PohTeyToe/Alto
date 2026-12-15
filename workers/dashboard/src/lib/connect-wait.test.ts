@@ -74,6 +74,7 @@ test("the page kept for the return is good only lately, and only a path here", a
   assert.equal(returnFrom(returnNote("//evil.example/", now), now), undefined);
   assert.equal(returnFrom("/apps/x", now), undefined, "the old bare path isn't one");
   assert.equal(returnFrom(null, now), undefined);
+  assert.equal(returnFrom(returnNote(undefined, now, "https://home.example.com"), now), undefined, "Add account with no file link stays in Accounts");
 });
 
 test("the host kept for the return is framed only lately, and only a web origin", async () => {
