@@ -87,3 +87,168 @@ main {
     gap: var(--space-8);
   }
 }
+
+/* The directory (Apps.tsx), in the design system's Explore layout: a head with search, then sections of catalog rows. */
+.ex-explore {
+  box-sizing: border-box;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  width: 100%;
+  max-width: 1008px;
+  margin: 0 auto;
+  padding: var(--space-48) var(--space-24) 96px;
+  color: var(--ink);
+}
+.ex-explore-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-24);
+}
+.ex-explore-intro {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.ex-explore h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.ex-explore-intro p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.ex-explore-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.ex-explore h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.ex-explore-sechead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  min-height: 28px;
+}
+.ex-explore-arrows {
+  display: flex;
+  gap: var(--space-4);
+}
+.ex-explore-arrows .hs-iconbtn:disabled {
+  background: none;
+  color: var(--ink-disabled);
+  cursor: default;
+}
+/* A carousel of rows: three down, two columns a view, a view a swipe. Columns fill top to bottom. */
+.ex-catalog-rows {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--space-32)) / 2);
+  gap: var(--space-4) var(--space-32);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+.ex-catalog-rows::-webkit-scrollbar {
+  display: none;
+}
+.ex-catalog-row:nth-child(6n + 1) {
+  scroll-snap-align: start;
+}
+.ex-catalog-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: var(--space-6) 0;
+}
+.ex-catalog-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  color: var(--ink-secondary);
+  font-size: 16px;
+  font-weight: 500;
+  object-fit: cover;
+}
+.ex-catalog-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.ex-catalog-name {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-catalog-desc {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 640px) {
+  .ex-explore-head {
+    flex-direction: column;
+    gap: var(--space-12);
+  }
+  .ex-catalog-rows {
+    grid-auto-columns: 100%;
+  }
+  .ex-catalog-row:nth-child(3n + 1) {
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 360px) {
+  .ex-explore {
+    padding-inline: var(--space-16);
+  }
+}
+
+/* An app's icon beside its name in the bar's search. */
+.ex-search-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-xs, 4px);
+}
+/* While a mouse drags the carousel it follows the pointer: no snap, and no text selection. */
+.ex-catalog-rows[data-dragging] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+/* The name in the bar, at the page's heaviest weight (500). */
+.hs-navbar-brand {
+  font-weight: 500;
+}
