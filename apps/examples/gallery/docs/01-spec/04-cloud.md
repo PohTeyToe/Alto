@@ -114,7 +114,7 @@ const token = await this.env.appos.oauth(google).token(); // the backend; undefi
 - **A client the owner gives is bound** to the token URL and the authorize origin it was given for. A definition with another of either gets `needs-client`, never that secret. The token and revoke URLs must be https on a host in the build's `appos.network`.
 - **Only the file's owner signs it in**, in the app: not an editor, a CLI or an agent. Anyone who may call the file reads the state. The calls go from the app's own origin with its own token, never through the shell (`direct-only`).
 - **A sign-in is one flow**: 10 minutes, used once, finished in the browser that started it by the person who started it. The shell takes the tab to the host's `/dbcr/<DID>/start`, which goes on to the provider, so the shell never sees the provider's page address.
-- **Sign-ins kept another way end.** Mail and Calendar kept Google sign-ins themselves before this (`appos.relay`, deprecated, gone in the next release; the shell no longer takes the tab to a relay). On first use after the move each file revokes that refresh token at Google, then deletes it with the client kept beside it. A revoke Google can't take now is tried again next time; the token is deleted only once it is revoked or Google says it is already gone.
+- **Sign-ins kept another way end.** Mail and Calendar kept Google sign-ins themselves before this (through a DBCR relay, now removed). On first use after the move each file revokes that refresh token at Google, then deletes it with the client kept beside it. A revoke Google can't take now is tried again next time; the token is deleted only once it is revoked or Google says it is already gone.
 
 ## Open a file to the web
 
