@@ -413,6 +413,15 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
+   * For AppRunners still running 2dba32d54's code after its revert: they ask this before every facet call, and a store
+   * without it failed them all. Answers "holds" for a minute, as the reverted code did without asking. Remove once no
+   * runner from before 8f25f621e is left (a day is plenty).
+   */
+  keysHold(_hash: string): { until: number } {
+    return { until: Date.now() + 60_000 };
+  }
+
+  /**
    * A stored bundle's appos.server module and record, or `retired`: its build is below the highest appos.minimumBuild a
    * stored build declares. The client names the build it runs, and anyone may store an old signed build, so the
    * publisher's floor is what keeps an old server from running with today's secrets.
