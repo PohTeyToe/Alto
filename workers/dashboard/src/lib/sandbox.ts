@@ -34,7 +34,7 @@ import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission } from "./permissions";
 import { declares, notDeclared, type Api } from "./swbn/manifest";
 import { CapabilityError } from "./capabilities/errors";
-import { mayAct, RATE_LIMITED, SHELL_ACTIONS } from "./shell-actions";
+import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, SHELL_ACTIONS } from "./shell-actions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
 import { serveAi } from "./capabilities/ai";
 import { identitySummary } from "./swbn/verify";
@@ -1147,6 +1147,7 @@ export function launch(
           } else if (op === "add") {
             if (!declared!.custom) throw new ConnectionError("not-declared", "This app doesn't declare appos.connections.custom in its manifest.");
             // A dialog, and before it the cloud's probe of the address the app chose: counted as a shell action.
+            if (!mayAdd(app.id)) throw new ConnectionError("rate-limited", ADD_PAUSED);
             if (!mayAct(app.id)) throw new ConnectionError("rate-limited", RATE_LIMITED);
             if (typeof msg.url !== "string") throw new ConnectionError("bad-request", "add({ url }): the server's https address.");
             // For a file's LiveWorker to use it: the file this frame runs, or the one of this app's files the page names.
@@ -1154,7 +1155,10 @@ export function launch(
             const file = liveWorker ? (await loadOwnFiles(a)).find((o) => o.file.liveWorker === liveWorker) : undefined;
             if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
             const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.file.title || a.name);
-            if (!added) throw new ConnectionError("denied", "The connection wasn't added.");
+            if (!added) {
+              addCancelled(app.id);
+              throw new ConnectionError("denied", "The connection wasn't added.");
+            }
             reply({ connection: added });
           } else if (op === "remove") {
             reply({ removed: typeof msg.connection === "string" && (await removeConnection(msg.connection, a.bundleId)) });

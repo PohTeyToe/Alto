@@ -30,3 +30,27 @@ export function mayAct(appId: string, now = Date.now()): boolean {
 }
 
 export const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
+
+/**
+ * appos.connections.add after the person cancelled the app's dialog: refused ("rate-limited", no dialog) for
+ * ADD_PAUSE_MS, so an app can't ask again and again, each dialog cancelled slower than the limit above notices.
+ * Kept in this tab's memory: reloading appOS ends it.
+ */
+const ADD_PAUSE_MS = 10 * 60_000;
+const addCancelledAt = new Map<string, number>();
+
+/** The person cancelled the app's Add connection dialog. */
+export function addCancelled(appId: string, now = Date.now()): void {
+  addCancelledAt.set(appId, now);
+}
+
+/** False while the app's add requests are paused after a cancel. */
+export function mayAdd(appId: string, now = Date.now()): boolean {
+  const at = addCancelledAt.get(appId);
+  if (at === undefined) return true;
+  if (now - at < ADD_PAUSE_MS) return false;
+  addCancelledAt.delete(appId);
+  return true;
+}
+
+export const ADD_PAUSED = `You cancelled this app's last Add connection, so appOS won't ask again for ${ADD_PAUSE_MS / 60_000} minutes.`;

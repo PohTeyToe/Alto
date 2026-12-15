@@ -3,7 +3,7 @@
 // probes the app's address and appOS shows its dialog (sandbox.ts): an app that loops add is refused "rate-limited".
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mayAct, RATE_LIMITED } from "./shell-actions.ts";
+import { addCancelled, mayAct, mayAdd, RATE_LIMITED } from "./shell-actions.ts";
 
 test("an app gets 5 dialogs in 10 seconds; the 6th is refused until the window passes", () => {
   const t = 1_000_000;
@@ -15,4 +15,17 @@ test("an app gets 5 dialogs in 10 seconds; the 6th is refused until the window p
   // Ten seconds after the first, it has room again.
   assert.equal(mayAct("looping-app", t + 10_000), true);
   assert.match(RATE_LIMITED, /at most 5 every 10 seconds/);
+});
+
+test("after the person cancels an app's add dialog, its adds are refused for 10 minutes", () => {
+  const t = 2_000_000;
+  assert.equal(mayAdd("nagging-app", t), true);
+  addCancelled("nagging-app", t);
+  // Slower than the dialog limit notices, still refused.
+  assert.equal(mayAdd("nagging-app", t + 5_000), false);
+  assert.equal(mayAdd("nagging-app", t + 10 * 60_000 - 1), false);
+  // Another app may still ask.
+  assert.equal(mayAdd("polite-app", t + 5_000), true);
+  // Ten minutes on, it may ask again.
+  assert.equal(mayAdd("nagging-app", t + 10 * 60_000), true);
 });
