@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `update()` with `permissions.clipboard` no longer `"granted"` loads the app again, where it was, when its frame
+  loaded able to read the clipboard: a frame keeps the `allow` it loaded with, so it could read on after the page took
+  it back. An app still booting opens without it. `LoadedApp.recheckAllow()` does this for a `loadApp` frame.
 - `spendLimit: 0` allows the app no AI spend: its calls fail with `over-limit`. It used to get the `5` default. A
   `spendLimit` that isn't a limit (negative, `NaN`, over `10000`) throws a `RangeError` from `embedApp` and `update`
   instead of quietly becoming `5`.
