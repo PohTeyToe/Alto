@@ -209,3 +209,18 @@ appos.onSelection((s) => s && quote(s.text, s.address, s.lines, s.app.name));
 - The slot keeps its width; its height becomes the page's (its body's). A shown page keeps its body as tall as what it shows.
 - A selection is the words (at most 20,000 characters), the address of what they are in, and their first and last line there. The shell adds the app it came from, and gives it only to the pages that app shows.
 - One level: a shown page shows no other app's. Shown pages go with the document that showed them.
+
+### A file in another app
+
+An app can show a file inside its own, in the app that opens it: a team's calendar in a plan, live. It names the file by its address (its link: `appos.files.list()` and the Files app give it); appOS does the rest.
+
+```js
+const week = appos.embedFile(slot, "https://appos.assistant-ui.workers.dev/simon/team.cal");
+week.remove();
+```
+
+- appOS, not the app that shows it, finds the file at the address and the app it opens in, and checks the person here may open it. Then it runs that app's frame on the file over the slot, as `embed` runs a page: its own storage and grants, and the person's own access to the file, so a viewer sees it as a viewer. It stays live as the file changes.
+- The app that shows it gets only `{ remove() }`: not the file's data, its app or a token. The file doesn't go to the person's Recent; it was shown, not opened.
+- A file the person can't open (nothing at the address, not shared with them, signed out, its app not to be had) shows "Can't open this file" and why, in the slot. Nothing is thrown in the app that shows it.
+- The slot keeps the size the app gives it: unlike a shown page's, the file's height doesn't come back, since it would say whether the file opened. `appos.setSelection` reaches the file's frame as it reaches a shown page. The file's app lists nothing in its manifest for it.
+- An address is a file in the appOS cloud. A file kept only on another host, or on this device, has none yet.

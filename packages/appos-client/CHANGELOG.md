@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live, as the person here
+  would see it opened (a viewer as a viewer). appOS, not the app, finds the file at the address, checks the person may
+  open it, and runs that app's frame on it over the slot; the app gets `{ remove() }`, as from `appos.embed`, and never
+  the file's data, its app or a token. A file they can't open shows "Can't open this file" and why in the slot. The
+  slot keeps the size the app gives it.
+  `appos.setSelection` reaches it as it reaches an embedded page.
 - Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("appOS did not answer") after 20
   seconds while appOS's "wants to sign you in" dialog still waited on the person. Requests that wait on the person
   (sign-in, `permissions.request`, `connections.add`, `install`, connecting another host) no longer time out while

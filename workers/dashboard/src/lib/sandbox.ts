@@ -10,6 +10,7 @@ import {
   createLiveText,
   driveChange,
   loadAccount,
+  resolvePath,
   shareLink,
   signIn,
 } from "./cloud";
@@ -46,6 +47,7 @@ import { bootTarget, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
+import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
 import { onShellHost } from "../../../../packages/appos-client/src/dbat";
@@ -559,23 +561,48 @@ function takeOpenStart() {
 /**
  * How appOS shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
  * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
- * one). A page that didn't show goes to `app`'s log.
+ * one). A file (appos.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
+ * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
+ * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
+ * A page that didn't show goes to `app`'s log.
  */
 function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
+  const frameIn = async (box: HTMLDivElement, target: InstalledApp, embed: EmbedOf, on: { loaded(on: boolean): void; fail(why: string): void }, opts: { startPath?: string; liveFile?: LiveFile }) => {
+    const grants = await grantsOf(target.bundleId);
+    const frame = document.createElement("iframe");
+    frame.referrerPolicy = "no-referrer";
+    frame.title = target.name;
+    // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
+    frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
+    box.append(frame);
+    return launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false) }, { ...opts, embed, hold });
+  };
   return {
     async find(did) {
       const listed = (await listApps()).find((a) => a.bundleId === did);
       return (listed && (await appForLaunch(listed.id))) ?? null;
     },
-    async mount(box, target, path, embed, { loaded, fail }) {
-      const [grants, files] = await Promise.all([grantsOf(target.bundleId), liveFilesOf(target.id)]);
-      const frame = document.createElement("iframe");
-      frame.referrerPolicy = "no-referrer";
-      frame.title = target.name;
-      // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
-      frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
-      box.append(frame);
-      return launch(frame, target, { onError: fail, onAppLoaded: () => loaded(true), onHide: () => loaded(false) }, { startPath: path, liveFile: files[0], embed, hold });
+    async mount(box, target, path, embed, on) {
+      return frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0] });
+    },
+    async openFile(box, address, embed, on) {
+      const file = await fileToEmbed(address, {
+        origin: location.origin,
+        resolve: resolvePath,
+        app: async (did, hash) => {
+          const { appForLink } = await import("../pages/ShareOpen");
+          const got = await appForLink(did, hash, address);
+          return (await appForLaunch(got.id)) ?? null;
+        },
+      });
+      if ("refused" in file) {
+        on.refuse(file.refused);
+        return () => {};
+      }
+      const target = file.app;
+      const kept = (await liveFilesOf(target.id)).find((g) => g.actor === file.actor);
+      const liveFile: LiveFile = kept ?? { id: crypto.randomUUID(), app: target.id, did: target.bundleId, kind: "cloud", actor: file.actor, from: "file", createdAt: Date.now() };
+      return frameIn(box, target, embed, on, { liveFile });
     },
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
   };

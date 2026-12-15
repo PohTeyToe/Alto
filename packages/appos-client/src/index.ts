@@ -19,8 +19,10 @@
 // frame's CSS color-scheme): style with @media or light-dark(), read it with
 // matchMedia. Nothing here for it.
 //
-// Another app's page can live in this one (appos.embed), and this one tells it what is selected (appos.setSelection):
+// Another app's page can live in this one (appos.embed), and so can a file, in the app that opens it
+// (appos.embedFile), and this one tells them what is selected (appos.setSelection):
 //   const composer = appos.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
+//   const week = appos.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, in Calendar
 //   appos.setSelection({ address, lines: [12, 14], text });               // it quotes what is selected here
 // The shown page reads it with appos.onSelection(fn).
 import { upgradeSheet } from "./update-text.ts";
@@ -492,7 +494,8 @@ async function deliverRemoved(fns: readonly ((ids: string[]) => void | Promise<v
 /** "0.0.1 (12)" for apps with builds, else the version. */
 const labelOf = (h: Pick<Hello, "version" | "build">) => (h.build === undefined ? h.version : `${h.version} (${h.build})`);
 
-// --- Another app's page in this one (appos.embed), and the selection it quotes (appos.setSelection, onSelection)
+// --- Another app's page in this one (appos.embed), a file in its own app (appos.embedFile), and the selection they
+// quote (appos.setSelection, onSelection)
 
 let embedSeq = 0;
 
@@ -504,6 +507,25 @@ let embedSeq = 0;
  */
 function embed(slot: HTMLElement, app: string, path: string): { remove(): void } {
   if (typeof app !== "string" || !app || typeof path !== "string" || !path.startsWith("/")) throw new TypeError("appos.embed takes an element, an app's DID and a path starting with /.");
+  return showIn(slot, { app, path });
+}
+
+/**
+ * Shows the file at `address` (its link, as appos.files.list() and the Files app give it) in `slot`, in the app that
+ * opens it, as the person here would see it opened: the shell finds the file, checks they may open it, and runs that
+ * app's frame on it over the slot, with its own storage and grants and the person's own access to the file (a viewer
+ * sees it as a viewer). It stays live as the file changes. This page gets none of it: not the file's data, its app or
+ * a token. A file they can't open (nothing there, not shared with them, signed out) shows "Can't open this file" and
+ * why in the slot; nothing is thrown here. Size the slot: unlike embed's, it keeps its size (the file's height would
+ * tell this page whether it opened). Outside a shell, nothing.
+ */
+function embedFile(slot: HTMLElement, address: string): { remove(): void } {
+  if (typeof address !== "string" || !address) throw new TypeError("appos.embedFile takes an element and a file's address.");
+  return showIn(slot, { address });
+}
+
+/** Asks the shell to show `what` over `slot`, and follows the slot as it moves and sizes. */
+function showIn(slot: HTMLElement, what: { app: string; path: string } | { address: string }): { remove(): void } {
   if (window.parent === window) return { remove() {} };
   const id = `embed-${++embedSeq}`;
   let sent = "";
@@ -516,7 +538,7 @@ function embed(slot: HTMLElement, app: string, path: string): { remove(): void }
     const key = JSON.stringify(rect);
     if (key === sent) return;
     sent = key;
-    tell("appos:embed", { id, app, path, rect });
+    tell("appos:embed", { id, ...what, rect });
   };
   const later = () => void (frame ||= requestAnimationFrame(send));
   const sizes = new ResizeObserver(later);
@@ -544,8 +566,8 @@ function embed(slot: HTMLElement, app: string, path: string): { remove(): void }
 }
 
 /**
- * Tells the pages this one shows (appos.embed) what is selected here, as it changes: the words, the address of what
- * they are in, and their lines there. null: nothing is selected. Nothing comes back.
+ * Tells the pages this one shows (appos.embed, appos.embedFile) what is selected here, as it changes: the words, the
+ * address of what they are in, and their lines there. null: nothing is selected. Nothing comes back.
  */
 function setSelection(selection: Selection | null): void {
   if (selection !== null && (typeof selection?.address !== "string" || typeof selection.text !== "string")) throw new TypeError("appos.setSelection takes { address, lines?, text } or null.");
@@ -2003,6 +2025,8 @@ export const appos = {
   },
   /** Another app's page in this one: embed(slot, did, path); see appos.embeddable in that app's manifest. */
   embed,
+  /** A file in this page, in the app that opens it, for the person here: embedFile(slot, address). */
+  embedFile,
   /** What is selected here, for the pages this one shows: setSelection({ address, lines?, text }) or null. */
   setSelection,
   /** In a page another app shows: what is selected in that app, now and as it changes. */
