@@ -390,7 +390,6 @@ export function Dashboard() {
             />
           </label>
           <IconButton
-            size="lg"
             icon="filter-horizontal"
             data-badge={filters.size > 0 ? "on" : "off"}
             label={filters.size === 0 ? "Filter apps" : `Filter apps: ${[...filters].map((f) => FILTERS[f]).join(", ")}`}
@@ -400,14 +399,13 @@ export function Dashboard() {
             onClick={(e) => setFilterAnchor(filterAnchor ? null : e.currentTarget)}
           />
           <IconButton
-            size="lg"
             label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
             data-tip={view === "list" ? "Grid view" : "List view"}
             onClick={() => showAs(view === "list" ? "grid" : "list")}
           >
             <IconSwap name={view === "list" ? "grid-view" : "left-to-right-list-bullet"} size={18} />
           </IconButton>
-          <Button variant="primary" size="lg" icon="add-01" aria-haspopup="menu" aria-expanded={menu?.label === "Add"} onClick={addMenu}>
+          <Button icon="add-01" aria-haspopup="menu" aria-expanded={menu?.label === "Add"} onClick={addMenu}>
             Add
           </Button>
           {appFile.input}

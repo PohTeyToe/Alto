@@ -1122,53 +1122,29 @@ select:disabled {
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-}
-
-.button {
-  flex: none;
-  white-space: nowrap;
-  transition: background-color 150ms ease-in-out;
-}
-
-.button-sm {
-  min-height: 28px;
-  padding: 0 10px;
-  font-weight: 400;
-}
-
-.button-lg {
-  min-height: 36px;
-}
-
-.button-primary,
-.dialog-actions > button:where(:not(.button)) {
   background: light-dark(#303030, var(--fg));
   color: var(--bg);
 }
 
-.button-primary:is(:hover, [aria-expanded="true"]):not(:disabled),
+.button {
+  flex: none;
+  min-height: 36px;
+  white-space: nowrap;
+  transition: background-color 150ms ease-in-out;
+}
+
+.button:is(:hover, [aria-expanded="true"]):not(:disabled),
 .dialog-actions > button:where(:not(.button)):hover:not(:disabled) {
   background: var(--fg);
 }
 
-.button-secondary,
 .dialog-actions > button.ghost {
   background: var(--fill);
   color: inherit;
 }
 
-.button-secondary:is(:hover, [aria-expanded="true"]):not(:disabled),
 .dialog-actions > button.ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--fg) 9%, transparent);
-}
-
-.button-ghost {
-  background: transparent;
-  color: inherit;
-}
-
-.button-ghost:is(:hover, [aria-expanded="true"]):not(:disabled) {
-  background: var(--fill-hover);
 }
 
 .dialog-actions > button.danger {
