@@ -15,6 +15,8 @@ export interface PromptQueue<P extends Queued<A>, A extends unknown[] = Paramete
   ask: (prompt: Omit<P, "id" | "answer">) => Promise<A>;
   /** The dialog's answer to question `id`; a question already answered is left be. */
   answer: (id: number, ...answer: A) => void;
+  /** Answers every waiting question that `match`es with `answer`, as if its dialog had. */
+  answerWhere: (match: (p: P) => boolean, ...answer: A) => void;
   /** Tells the listeners something else they show changed (permissions.ts: its AI notices). */
   changed: () => void;
 }
@@ -41,6 +43,13 @@ export function promptQueue<P extends Queued<A>, A extends unknown[] = Parameter
       if (!p) return;
       queue = queue.filter((q) => q.id !== id);
       p.answer(...a);
+      changed();
+    },
+    answerWhere: (match, ...a) => {
+      const hit = queue.filter(match);
+      if (!hit.length) return;
+      queue = queue.filter((q) => !hit.includes(q));
+      for (const p of hit) p.answer(...a);
       changed();
     },
     changed,

@@ -150,7 +150,8 @@ export interface ConnectionPrompt {
   /** Where that sign-in is: the host of the server's authorization server, which may be another service's. */
   signIn?: string;
   target: AddTarget;
-  answer: (added: { id: string } | undefined) => void;
+  /** Undefined: cancelled. Null: refused unseen, the person having cancelled another of the app's dialogs. */
+  answer: (added: { id: string } | undefined | null) => void;
 }
 
 const prompts = promptQueue<ConnectionPrompt>();
@@ -159,22 +160,28 @@ export const onConnectionPrompts = prompts.on;
 
 /** The dialog's answer: the connection it added, or undefined (cancelled: nothing was added). */
 export function answerConnectionPrompt(id: number, added: { id: string } | undefined) {
+  const app = prompts.queued().find((q) => q.id === id)?.target.app;
   prompts.answer(id, added);
   if (added) void loadCloudConnections(true);
+  // Cancelled: the app's dialogs already waiting behind it go too, unseen, as its later asks are refused
+  // (shell-actions.ts addCancelled).
+  else if (app) prompts.answerWhere((q) => q.target.app === app, null);
 }
 
 /**
  * appos.connections.add: asks the person, in appOS's own dialog, to connect `app` to the server at `target.url`. The
  * key they type, or the sign-in they make at the server, goes to the cloud from the dialog; the app gets the new
- * connection's id, or "denied".
+ * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (answerConnectionPrompt).
  */
-export async function requestConnection(app: { bundleId: string; name: string; icon?: string; key: string }, target: Omit<AddTarget, "app">, fileName?: string): Promise<{ id: string } | undefined> {
+export async function requestConnection(app: { bundleId: string; name: string; icon?: string; key: string }, target: Omit<AddTarget, "app">, fileName: string | undefined, mayAsk: () => boolean): Promise<{ id: string } | undefined | null> {
   if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to appOS to add connections.");
   const url = parseCustomUrl(target.url);
   if (!url) throw new ConnectionError("bad-request", "A connection's address is an https URL, such as https://mcp.example.com/mcp.");
   const full: AddTarget = { ...target, app: app.bundleId, url: url.href };
   // Before the dialog opens, the cloud says the file is this app's and this person's to add to, and how the server signs in.
   const { oauth, signIn } = await post<{ oauth: boolean; signIn?: string }>("/custom/probe", full);
+  // The person cancelled another of the app's dialogs while this one's probe ran.
+  if (!mayAsk()) return null;
   const [added] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full });
   return added;
 }

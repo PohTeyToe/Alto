@@ -1154,7 +1154,8 @@ export function launch(
             const liveWorker = typeof msg.liveWorker === "string" ? msg.liveWorker : liveFile?.actor;
             const file = liveWorker ? (await loadOwnFiles(a)).find((o) => o.file.liveWorker === liveWorker) : undefined;
             if (liveWorker && !file) throw new ConnectionError("no-file", "That isn't one of this app's files you can open.");
-            const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.file.title || a.name);
+            const added = await requestConnection(a, { url: msg.url, ...(typeof msg.label === "string" ? { label: msg.label } : {}), ...(liveWorker ? { liveWorker } : {}) }, file?.file.title || a.name, () => mayAdd(app.id));
+            if (added === null) throw new ConnectionError("rate-limited", ADD_PAUSED);
             if (!added) {
               addCancelled(app.id);
               throw new ConnectionError("denied", "The connection wasn't added.");
