@@ -1,84 +1,9 @@
-// Home's apps grid, menus and sheets: Trash, built-ins and a confirm dialog;
+// Home's apps grid and sheets: Trash, built-ins and a confirm dialog;
 // and the header's Open by URL. Native <dialog>s, styled like App info.
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
 import { type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
-
-export interface MenuItem {
-  label: string;
-  run: () => void;
-  danger?: boolean;
-  /** A rule above this item. */
-  separator?: boolean;
-}
-
-/** A context menu at (x, y), kept on screen; with `alignRight`, its right edge is at x (a button's menu, under it). */
-export function Menu({
-  label,
-  items,
-  x,
-  y,
-  alignRight,
-  onClose,
-}: {
-  label: string;
-  items: MenuItem[];
-  x: number;
-  y: number;
-  alignRight?: boolean;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-
-  useEffect(() => {
-    const el = ref.current!;
-    const { width, height } = el.getBoundingClientRect();
-    setPos({
-      left: Math.max(8, Math.min(alignRight ? x - width : x, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(y, window.innerHeight - height - 8)),
-    });
-    el.querySelector("button")?.focus();
-    const onDown = (e: Event) => {
-      if (!el.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("blur", onClose);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [x, y, onClose]);
-
-  // In <body>, so no transformed ancestor makes position: fixed relative to it.
-  return createPortal(
-    <div ref={ref} className="menu" role="menu" aria-label={label} style={{ left: pos.left, top: pos.top }}>
-      {items.map((item) => (
-        <div key={item.label} role="none">
-          {item.separator && <hr />}
-          <button
-            role="menuitem"
-            className={item.danger ? "danger" : undefined}
-            onClick={() => {
-              onClose();
-              item.run();
-            }}
-          >
-            {item.label}
-          </button>
-        </div>
-      ))}
-    </div>,
-    document.body,
-  );
-}
 
 /** A modal sheet: opens on mount, closes on Escape or a click outside. */
 export function useSheet(onClose: () => void) {
@@ -115,8 +40,8 @@ export interface AppsItem {
   hover?: () => void;
   /** Mouse left the tile without pressing. */
   unhover?: () => void;
-  /** The app's menu at (x, y); `alignRight` puts its right edge there (a button's menu). */
-  menu?: (x: number, y: number, alignRight?: boolean) => void;
+  /** The app's menu at (x, y), or under `anchor` (its More button). */
+  menu?: (x: number, y: number, anchor?: HTMLElement) => void;
 }
 
 /**
@@ -203,10 +128,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
               className="app-row-more"
               aria-label={`More for ${a.name}`}
               aria-haspopup="menu"
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                a.menu!(r.right, r.bottom + 4, true);
-              }}
+              onClick={(e) => a.menu!(0, 0, e.currentTarget)}
             >
               <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden>
                 <circle cx="4" cy="9" r="1.4" fill="currentColor" />
