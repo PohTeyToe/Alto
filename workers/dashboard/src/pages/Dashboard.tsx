@@ -96,7 +96,8 @@ export function Dashboard() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [relist, setRelist] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [menu, setMenu] = useState<Omit<MenuProps, "onClose"> | null>(null);
+  /** The open menu; `appId` when it is an app's (its More button says so). */
+  const [menu, setMenu] = useState<(Omit<MenuProps, "onClose"> & { appId?: string }) | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ReadonlySet<Filter>>(new Set());
@@ -287,7 +288,8 @@ export function Dashboard() {
     unpress: () => unpress(a.id),
     hover: () => hover(a.id, () => findOpen(a.id)),
     unhover: () => unhover(a.id),
-    menu: (x, y, anchor) => setMenu({ label: a.name, x, y, anchor, align: anchor ? "end" : "start", items: appMenuItems(a) }),
+    menu: (x, y, anchor) => setMenu({ label: a.name, x, y, anchor, align: anchor ? "end" : "start", items: appMenuItems(a), appId: a.id }),
+    menuOpen: menu?.appId === a.id,
   });
 
   // The Files app is in the dock, not the grid: the one here, or for the App Store's members the store's, which the
@@ -430,7 +432,7 @@ export function Dashboard() {
         </div>
       </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
-      <SkeletonReveal loading={!apps} skeleton={<AppsSkeleton view={view} />}>
+      <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view={view} />}>
         {appItems.length > 0 && (
           // Keyed by the view, so a switch fades in as a load does (styles.css .view-in).
           <div key={view} className="view-in">
