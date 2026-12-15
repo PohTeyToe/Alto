@@ -1,4 +1,6 @@
 :root {
+  /* Here, not only in index.html's meta: the build's light-dark() fallback reads it from the stylesheet. */
+  color-scheme: light dark;
   --ground: light-dark(#fcfcfc, #0a0a0a);
   --ink: light-dark(#171717, #ededed);
   --line: light-dark(#e6e6e6, #2e2e2e);
