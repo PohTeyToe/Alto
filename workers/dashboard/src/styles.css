@@ -180,53 +180,14 @@ a.ghost.header-developer[aria-current="page"] {
   color: var(--muted);
 }
 
-.header-menu {
+.menu.header-menu {
   z-index: 30;
-  max-width: min(300px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 72px - var(--safe-top));
-  overflow-y: auto;
-}
-
-/* appOS's menu, under the avatar: as wide as its notifications need. */
-.account-menu {
-  width: min(300px, calc(100vw - 24px));
-}
-
-.header-menu-version {
-  margin: 6px 8px 0;
-  padding: 8px 0 2px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .header-menu-notes {
-  padding: 8px 8px 0;
-}
-
-.header-menu-notes hr {
-  margin: 8px 0 6px;
-}
-
-/* Manage accounts, first in the avatar's menu: the accounts' faces and a summary. */
-.header-menu button:has(.header-menu-accounts) {
-  height: auto;
-  min-height: 46px;
-  white-space: normal;
-  padding: 6px 8px;
-}
-
-.header-menu-accounts {
-  display: grid;
-  min-width: 0;
-}
-
-.header-menu-accounts small {
-  color: var(--muted);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 0 8px;
 }
 
 .avatar-stack {
@@ -880,22 +841,36 @@ select:disabled {
   }
 }
 
-/* Context menu */
-
-/* The shell's menu (components/Menu.tsx), after the design system's Menu: a surface with big corners and a shadow that
-   carries its own edge, so no border; 28px rows with an icon before each label, which hold the hover wash; the tick of
-   a chosen item at the row's end. Hidden until it's placed beside its button or at its point. */
+/* Menu.tsx */
 .menu {
+  --menu-subtle: light-dark(#8f8f8f, #a3a3a3);
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--popover);
+  color: light-dark(#171717, var(--fg));
+  box-shadow: 0 0 0 1px #00000008, 0 2px 4px #00000008, 0 8px 24px #00000014;
+}
+
+@media (prefers-color-scheme: dark) {
+  .menu {
+    box-shadow: var(--menu-shadow);
+  }
+}
+
+.menu-popup {
   position: fixed;
   left: 0;
   top: 0;
   visibility: hidden;
   z-index: 20;
-  min-width: 180px;
-  padding: 6px;
-  border-radius: 16px;
-  background: var(--popover);
-  box-shadow: var(--menu-shadow);
+  width: max-content;
+  min-width: min(180px, 100vw - 16px);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
 }
 
 .menu[data-placed] {
@@ -911,11 +886,11 @@ select:disabled {
   }
 }
 
-.menu button {
+.menu-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  white-space: nowrap;
+  flex: none;
   width: 100%;
   height: auto;
   min-height: 28px;
@@ -923,7 +898,7 @@ select:disabled {
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: var(--fg);
+  color: inherit;
   font-size: 13px;
   line-height: 18px;
   font-weight: 400;
@@ -931,41 +906,84 @@ select:disabled {
   transition: background-color 150ms ease-in-out;
 }
 
-.menu button > svg {
+.menu-item:has(.menu-description) {
+  min-height: 46px;
+}
+
+.menu-item:is(:hover, :focus-visible, [data-highlighted]):not(:disabled) {
+  outline: none;
+  background: light-dark(#0000000d, var(--fill-hover));
+}
+
+.menu-item > svg,
+.menu-media {
+  display: inline-flex;
   flex: none;
   color: var(--muted);
 }
 
-.menu-label {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.menu-item > svg:first-child,
+.menu-media {
+  color: light-dark(#444, #ccc);
 }
 
-.menu button:hover,
-.menu button:focus-visible {
-  outline: none;
-  background: var(--fill-hover);
-}
-
-.menu button.danger,
-.menu button.danger > svg {
+.menu-item.danger {
   color: var(--danger);
 }
 
-.menu button:disabled,
-.menu button:disabled > svg {
-  color: color-mix(in srgb, var(--muted) 60%, transparent);
-  background: none;
+.menu-item:disabled {
+  opacity: 1;
+  color: var(--menu-subtle);
 }
 
-.menu hr {
+.menu-item:is(.danger, :disabled) > :is(svg, .menu-media) {
+  color: inherit;
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-title,
+.menu-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-description,
+.menu-shortcut {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.menu-trailing,
+.menu-shortcut {
+  flex: none;
+  white-space: nowrap;
+}
+
+.menu-separator {
+  flex: none;
   height: 1px;
   margin: 6px 8px;
-  border: none;
-  background: var(--border);
+  background: light-dark(#eee, var(--border));
+}
+
+.menu-label {
+  flex: none;
+  padding: 6px 8px 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.menu-label,
+.menu-shortcut {
+  color: var(--menu-subtle);
 }
 
 /* Popover.tsx: the button is the implicit anchor, even inside a scrolling dialog. */

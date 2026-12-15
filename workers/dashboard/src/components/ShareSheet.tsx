@@ -7,7 +7,7 @@
 // the owner sees and revokes all of them, anyone else their own. The cloud
 // enforces all of it (workers/cloud/acl.ts, workers/cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
 // dialog, so they sit above it and the keyboard reaches them.
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getApp } from "../lib/apps";
 import { backendApp, shareCall, type BackendApp } from "../lib/backend";
 import { personByHandle, shareLink } from "../lib/cloud";
@@ -18,7 +18,7 @@ import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type S
 import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
 import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
-import { Menu } from "./Menu";
+import { Menu, MenuItem, MenuSeparator } from "./Menu";
 
 interface Person {
   id: string;
@@ -479,21 +479,22 @@ function MenuButton<T extends string>({
         <Glyph kind="chevron" />
       </button>
       {isOpen && (
-        <Menu
-          label={name}
-          anchor={trigger.current}
-          align={align}
-          onClose={() => setOpen(null)}
-          items={choices.map((c) => ({
-            label: c.label,
-            danger: c.danger,
-            separator: c.separator,
-            checked: c.check ? c.value === value : undefined,
-            run: () => {
-              if (!c.check || c.value !== value) onPick(c.value);
-            },
-          }))}
-        />
+        <Menu label={name} anchor={trigger.current} align={align} onClose={() => setOpen(null)}>
+          {choices.map((c) => (
+            <Fragment key={c.value}>
+              {c.separator && <MenuSeparator />}
+              <MenuItem
+                danger={c.danger}
+                checked={c.check ? c.value === value : undefined}
+                onClick={() => {
+                  if (!c.check || c.value !== value) onPick(c.value);
+                }}
+              >
+                {c.label}
+              </MenuItem>
+            </Fragment>
+          ))}
+        </Menu>
       )}
     </>
   );

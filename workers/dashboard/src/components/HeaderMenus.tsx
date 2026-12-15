@@ -9,7 +9,7 @@ import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openSettings } from "../lib/sandbox";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
-import { Menu } from "./Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 
 export function HeaderMenus() {
@@ -60,73 +60,46 @@ function AccountMenu() {
         )}
       </button>
       {open && (
-        <Menu
-          label={PRODUCT_NAME}
-          anchor={button.current}
-          align="end"
-          className="header-menu account-menu"
-          onClose={() => setOpen(false)}
-          items={[
-            {
-              key: "accounts",
-              label: (
-                <>
-                  {accounts.length > 0 && (
-                    <span className="avatar-stack" aria-hidden>
-                      {accounts.slice(0, 3).map((a) => (
-                        <Avatar key={a.host} label={a.label} image={a.image} small />
-                      ))}
-                    </span>
-                  )}
-                  <span className="header-menu-accounts">
-                    Manage accounts
-                    <small>
-                      {accounts.length === 0 ? "Not signed in" : accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
-                    </small>
-                  </span>
-                </>
-              ),
-              run: () => openSettings("accounts"),
-            },
-            ...(cloud.status === "signed-in"
-              ? [
-                  {
-                    key: "notes",
-                    node: (
-                      <Notifications
-                        open={(path) => {
-                          setOpen(false);
-                          navigate(path);
-                        }}
-                        close={() => setOpen(false)}
-                      />
-                    ),
-                  },
-                ]
-              : []),
-            ...(installable
-              ? [
-                  {
-                    label: `Install ${PRODUCT_NAME}`,
-                    run: () => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT))),
-                  },
-                ]
-              : []),
-            { label: "Settings", run: () => openSettings() },
-            // The landing page, at / (worker.ts shellFile).
-            { label: `About ${PRODUCT_NAME}`, run: () => location.assign("/") },
-            ...(cloud.status === "signed-out" ? [{ label: "Sign in", run: () => void signIn() }] : []),
-            ...(cloud.status === "signed-in" ? [{ label: "Sign out", run: () => void signOut() }] : []),
-            {
-              key: "version",
-              node: (
-                <p className="header-menu-version">
-                  {PRODUCT_NAME} {PRODUCT_VERSION}
-                </p>
-              ),
-            },
-          ]}
-        />
+        <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={300} className="header-menu" onClose={() => setOpen(false)}>
+          <MenuItem
+            media={accounts.length > 0 ? (
+              <span className="avatar-stack" aria-hidden>
+                {accounts.slice(0, 3).map((a) => (
+                  <Avatar key={a.host} label={a.label} image={a.image} small />
+                ))}
+              </span>
+            ) : null}
+            description={accounts.length === 0 ? "Not signed in" : accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
+            onClick={() => openSettings("accounts")}
+          >
+            Manage accounts
+          </MenuItem>
+          <MenuSeparator />
+          {cloud.status === "signed-in" && (
+            <>
+              <MenuLabel>Notifications</MenuLabel>
+              <Notifications
+                open={(path) => {
+                  setOpen(false);
+                  navigate(path);
+                }}
+                close={() => setOpen(false)}
+              />
+              <MenuSeparator />
+            </>
+          )}
+          {installable && (
+            <MenuItem onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
+              Install {PRODUCT_NAME}
+            </MenuItem>
+          )}
+          <MenuItem onClick={() => openSettings()}>Settings</MenuItem>
+          <MenuItem onClick={() => location.assign("/")}>About {PRODUCT_NAME}</MenuItem>
+          {cloud.status === "signed-out" && <MenuItem onClick={() => void signIn()}>Sign in</MenuItem>}
+          {cloud.status === "signed-in" && <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>}
+          <MenuSeparator />
+          <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
+        </Menu>
       )}
     </div>
   );
@@ -156,7 +129,6 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
   }, []);
   return (
     <div className="header-menu-notes">
-      <p className="account-label">Notifications</p>
       {notes === null ? (
         <p className="account-empty">Loading…</p>
       ) : notes.length === 0 ? (
@@ -197,7 +169,6 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
           })}
         </ul>
       )}
-      <hr />
     </div>
   );
 }

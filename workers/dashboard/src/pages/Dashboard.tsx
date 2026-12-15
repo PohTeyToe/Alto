@@ -1,5 +1,5 @@
 import { fileRemoveFailed } from "../lib/error-filing";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { openRemoteApp } from "../lib/remote-apps";
 import { Invited } from "../components/Invited";
@@ -15,7 +15,7 @@ import {
 } from "../components/HomeSheets";
 import { Button, IconButton } from "../components/Button";
 import { Icon, IconSwap } from "../components/Icon";
-import { Menu, type MenuItem, type MenuProps } from "../components/Menu";
+import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { downloadApp, getApp, listApps, madeHere, onAppsChanged, publisherLabel, type AppSummary } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
@@ -43,6 +43,10 @@ import { eraseAppData, openSettings } from "../lib/sandbox";
 import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
+
+type HomeMenu =
+  | { kind: "add" | "filter"; anchor: HTMLElement }
+  | { kind: "app"; appId: string; x: number; y: number; anchor?: HTMLElement };
 
 type Sheet =
   | { kind: "info"; appId: string }
@@ -95,13 +99,10 @@ export function Dashboard() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [relist, setRelist] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  /** The open menu; `appId` when it is an app's (its More button says so). */
-  const [menu, setMenu] = useState<(Omit<MenuProps, "onClose"> & { appId?: string }) | null>(null);
+  const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ReadonlySet<Filter>>(new Set());
-  /** The Filter button, while its menu is open. */
-  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
   const [view, setView] = useState<View>(savedView);
   const showAs = (v: View) => {
     setView(v);
@@ -263,18 +264,6 @@ export function Dashboard() {
     });
   }
 
-  function appMenuItems(app: AppSummary): MenuItem[] {
-    return [
-      { label: "New", icon: "add-01", run: () => void makeNew(app.id).catch(fail) },
-      { label: "App info", icon: "information-circle", run: () => setSheet({ kind: "info", appId: app.id }) },
-      ...(app.remote
-        ? []
-        : [{ label: "Download", icon: "download-01" as const, run: () => void downloadApp(app.id).catch((e: Error) => setError(`Could not save ${app.name}: ${e.message}`)) }]),
-      ...(forkRefusal(app) ? [] : [{ label: "Fork…", icon: "copy-01" as const, run: () => setSheet({ kind: "confirm", ...forkConfirm(app), run: () => runFork(app) }) }]),
-      { separator: true, label: "Remove", icon: "delete-02", danger: true, run: () => void confirmRemoveApp(app).catch(fail) },
-    ];
-  }
-
   const appItem = (a: AppSummary): AppsItem => ({
     key: a.id,
     name: a.name,
@@ -287,8 +276,8 @@ export function Dashboard() {
     unpress: () => unpress(a.id),
     hover: () => hover(a.id, () => findOpen(a.id)),
     unhover: () => unhover(a.id),
-    menu: (x, y, anchor) => setMenu({ label: a.name, x, y, anchor, align: anchor ? "end" : "start", items: appMenuItems(a), appId: a.id }),
-    menuOpen: menu?.appId === a.id,
+    menu: (x, y, anchor) => setMenu({ kind: "app", appId: a.id, x, y, anchor }),
+    menuOpen: menu?.kind === "app" && menu.appId === a.id,
   });
 
   // The Files app is in the dock, not the grid: the one here, or for the App Store's members the store's, which the
@@ -309,26 +298,9 @@ export function Dashboard() {
   const needle = query.trim().toLowerCase();
   const appItems = allApps.filter((a) => passes(a, filters) && a.name.toLowerCase().includes(needle)).map(appItem);
 
-  /** A button's menu, under it; a second press closes it. */
-  const buttonMenu = (anchor: HTMLElement, label: string, items: MenuItem[]) =>
-    setMenu((m) => (m?.anchor === anchor ? null : { label, anchor, align: "end", items }));
-
-  const addMenu = (e: MouseEvent<HTMLButtonElement>) =>
-    buttonMenu(e.currentTarget, "Add", [
-      { label: "App file…", run: appFile.pick },
-      { label: "Open by URL…", run: () => setSheet({ kind: "url" }) },
-    ]);
-
-  /** Filter's menu: each filter ticks on and off and the menu stays open; Reset shows every app again. */
-  const filterItems: MenuItem[] = [
-    ...(Object.keys(FILTERS) as Filter[]).map((f) => ({
-      label: FILTERS[f],
-      checked: filters.has(f),
-      keepOpen: true,
-      run: () => setFilters((on) => new Set(on.has(f) ? [...on].filter((o) => o !== f) : [...on, f])),
-    })),
-    { label: "Reset", separator: true, disabled: filters.size === 0, keepOpen: true, run: () => setFilters(new Set()) },
-  ];
+  const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
+  const toggleMenu = (kind: "add" | "filter", anchor: HTMLElement) =>
+    setMenu((current) => (current?.kind === kind ? null : { kind, anchor }));
 
   const dockItems: AppsItem[] = [
     ...(store ? [{ key: "store", ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) }] : []),
@@ -395,8 +367,8 @@ export function Dashboard() {
             label={filters.size === 0 ? "Filter apps" : `Filter apps: ${[...filters].map((f) => FILTERS[f]).join(", ")}`}
             data-tip="Filter"
             aria-haspopup="menu"
-            aria-expanded={filterAnchor !== null}
-            onClick={(e) => setFilterAnchor(filterAnchor ? null : e.currentTarget)}
+            aria-expanded={menu?.kind === "filter"}
+            onClick={(e) => toggleMenu("filter", e.currentTarget)}
           />
           <IconButton
             label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
@@ -405,7 +377,7 @@ export function Dashboard() {
           >
             <IconSwap name={view === "list" ? "grid-view" : "left-to-right-list-bullet"} size={18} />
           </IconButton>
-          <Button icon="add-01" aria-haspopup="menu" aria-expanded={menu?.label === "Add"} onClick={addMenu}>
+          <Button icon="add-01" aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(e) => toggleMenu("add", e.currentTarget)}>
             Add
           </Button>
           {appFile.input}
@@ -427,8 +399,56 @@ export function Dashboard() {
         <AppGrid items={dockItems} className="dock" label="Dock" />
       </div>
 
-      {menu && <Menu {...menu} onClose={closeMenu} />}
-      {filterAnchor && <Menu label="Filter apps" anchor={filterAnchor} align="end" items={filterItems} onClose={() => setFilterAnchor(null)} />}
+      {menu?.kind === "add" && (
+        <Menu label="Add" anchor={menu.anchor} align="end" onClose={closeMenu}>
+          <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
+          <MenuItem icon="link-01" onClick={() => setSheet({ kind: "url" })}>Open by URL…</MenuItem>
+        </Menu>
+      )}
+      {menu?.kind === "filter" && (
+        <Menu label="Filter apps" anchor={menu.anchor} align="end" onClose={closeMenu}>
+          {(Object.keys(FILTERS) as Filter[]).map((f) => (
+            <MenuItem
+              key={f}
+              checked={filters.has(f)}
+              keepOpen
+              onClick={() => setFilters((on) => new Set(on.has(f) ? [...on].filter((o) => o !== f) : [...on, f]))}
+            >
+              {FILTERS[f]}
+            </MenuItem>
+          ))}
+          <MenuSeparator />
+          <MenuItem disabled={filters.size === 0} keepOpen onClick={() => setFilters(new Set())}>Reset</MenuItem>
+        </Menu>
+      )}
+      {menu?.kind === "app" && menuApp && (
+        <Menu
+          label={menuApp.name}
+          anchor={menu.anchor}
+          align={menu.anchor ? "end" : "start"}
+          x={menu.x}
+          y={menu.y}
+          onClose={closeMenu}
+        >
+          <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New</MenuItem>
+          <MenuItem icon="information-circle" onClick={() => setSheet({ kind: "info", appId: menuApp.id })}>App info</MenuItem>
+          {!menuApp.remote && (
+            <MenuItem
+              icon="download-01"
+              onClick={() => void downloadApp(menuApp.id).catch((e: Error) => setError(`Could not save ${menuApp.name}: ${e.message}`))}
+            >
+              Download
+            </MenuItem>
+          )}
+          {!forkRefusal(menuApp) && (
+            <MenuItem icon="copy-01" onClick={() => setSheet({ kind: "confirm", ...forkConfirm(menuApp), run: () => runFork(menuApp) })}>
+              Fork…
+            </MenuItem>
+          )}
+          <MenuSeparator />
+          <MenuItem icon="delete-02" danger onClick={() => void confirmRemoveApp(menuApp).catch(fail)}>Remove</MenuItem>
+        </Menu>
+      )}
       {infoApp && (
         <Suspense fallback={null}>
           <AppInfo
