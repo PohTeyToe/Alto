@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 8e1c14e59ff5ff3be9377d475cbcec6f186afb4f: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at ca9e28e6a3e3ce62279e7ab35c605687d2d94c9a: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -80,9 +80,11 @@ const JOIN_HELP = appos()
 export const HELP = `board: read and write a board, follow its events, register this session on it.
 
 Sign-in and boards
-  board login [<url>] | logout [<url>] | whoami [<url>]
-                                   Sign in with a board's host (the URL names it; without one, every attached board's
-                                   host that has no sign-in yet). whoami: who you are on each.
+  board login [<url>] | logout [<url>] | whoami [<url>]  [--board <PREFIX>]
+                                   Sign in with a board's host (the URL names it). Without one, every sign-in kept
+                                   here: each attached board's host, and each other host or app (on a personal host)
+                                   signed in here; login then only those with no sign-in yet. --board: that board's
+                                   host alone. whoami: who you are on each.
   board attach <url> [--name <name> --prefix <PREFIX>] [--routing-template personal|assistant-ui] [--pair <code>]
                                    Attach a board (the URL is in its "Connect an agent" dialog), or by its file's
                                    address in appOS (https://<host>/<handle>/<folders>/<name>), or its page's URL
