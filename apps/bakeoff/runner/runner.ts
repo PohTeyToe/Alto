@@ -94,8 +94,15 @@ const SECRETS = join(HOME, "secrets");
 /** A run's folder on this machine, its container's name, and (Antigravity's) its sign-in's folder: each names this runner's pid, so a later runner can tell what a stopped one left (sweep). */
 export const runDir = (run: Pick<Run, "id">) => join(RUNS, `run-${run.id}-${process.pid}`);
 export const containerName = (run: Pick<Run, "id">) => `bakeoff-${run.id}-${process.pid}`;
+/** A container's limits: a run's sandbox's, and each of the runner's own containers' (script). */
+const CONTAINER_LIMITS = ["--memory", "8g", "--cpus", "4", "--pids-limit", "4096"];
 /** A run's sandbox: NET_ADMIN for its firewall (firewall.sh), no IPv6 for the firewall to miss, and its limits. */
-export const SANDBOX = ["--cap-add", "NET_ADMIN", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1", "--memory", "8g", "--cpus", "4", "--pids-limit", "4096"];
+export const SANDBOX = ["--cap-add", "NET_ADMIN", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1", ...CONTAINER_LIMITS];
+/**
+ * How long one of the runner's own containers (script: collect.mjs, seed.mjs, sign.mjs and craft's) may run before it
+ * is removed: the run's files can make it wait for good (a git filter's clean command on `git add`).
+ */
+const SCRIPT_MS = 5 * 60_000;
 /** Claude Code's token (from the runner's environment) and settings, for a container where it runs. */
 export const CLAUDE_ENV = ["-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1"];
 /** The shell a run's container starts with: its firewall, then its own script. */
@@ -379,14 +386,23 @@ function docker(args: string[], input?: string): string {
 }
 
 /**
- * docker, without holding up the process while it runs: its stdout. A failure says what the container printed last,
- * not the command (which holds this machine's paths and the script's source).
+ * docker run of the container `name`, without holding up the process while it runs: its stdout. A failure says what
+ * the container printed last, not the command (which holds this machine's paths and the script's source). Past
+ * SCRIPT_MS the container is removed (stopping docker's client alone leaves it running) and it fails.
  */
-function dockerAsync(args: string[], input: string): Promise<string> {
+function dockerAsync(args: string[], input: string, name: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile("docker", args, { encoding: "utf8", maxBuffer: 1 << 30 }, (error, stdout, stderr) =>
-      error ? reject(new Error(stderr.trim().split("\n").slice(-3).join(" ") || `docker exited with ${error.code ?? error.signal}.`)) : resolve(stdout),
-    );
+    let late = false;
+    const child = execFile("docker", args, { encoding: "utf8", maxBuffer: 1 << 30 }, (error, stdout, stderr) => {
+      clearTimeout(timer);
+      if (late) reject(new Error(`A container of the runner's ran past ${SCRIPT_MS / 60_000} minutes and was removed: something in the run's files kept it waiting (a git filter's command, say).`));
+      else if (error) reject(new Error(stderr.trim().split("\n").slice(-3).join(" ") || `docker exited with ${error.code ?? error.signal}.`));
+      else resolve(stdout);
+    });
+    const timer = setTimeout(() => {
+      late = true;
+      execFile("docker", ["rm", "-f", name], { timeout: 60_000 }, () => child.kill("SIGKILL"));
+    }, SCRIPT_MS);
     child.stdin?.end(input);
   });
 }
@@ -417,9 +433,10 @@ export interface Built {
  * that isn't a repository yet becomes one first (collect.mjs).
  */
 export const readBuilt = (dir: string, traceDir: string | undefined, tree: Built["tree"], traced: Traced, final: boolean, start = false) =>
-  dockerAsync(
-    ["run", "--rm", "-i", "--network", "none", "--user", "node", "-v", `${dir}:/work`, ...(traceDir ? ["-v", `${traceDir}:/trace:ro`] : []), "-w", "/work", IMAGE, "node", "--input-type=module", "-e", collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, final, start })],
+  script(
+    [collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, final, start })],
     JSON.stringify({ tree, trace: Object.fromEntries(Object.entries(traced).map(([path, [bytes, hash]]) => [path, [bytes, hash]])) }),
+    ["-v", `${dir}:/work`, ...(traceDir ? ["-v", `${traceDir}:/trace:ro`] : [])],
   ).then((out) => JSON.parse(out) as Built);
 
 /**
@@ -788,9 +805,14 @@ async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
   }
 }
 
-/** Runs a Node script in a container of its own, with no network and no token, with `mounts`: its stdout. */
-export const script = (args: string[], input: string, mounts: string[]) =>
-  dockerAsync(["run", "--rm", "-i", "--network", "none", "--user", "node", ...mounts, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", ...args], input);
+/**
+ * Runs a Node script in a container of its own, with no network and no token, with `mounts` and a run's limits, for
+ * at most SCRIPT_MS: its stdout. The container's name ends in this runner's pid, as a run's does (sweep).
+ */
+export const script = (args: string[], input: string, mounts: string[]) => {
+  const name = `bakeoff-script-${randomUUID().slice(0, 8)}-${process.pid}`;
+  return dockerAsync(["run", "--rm", "-i", "--name", name, ...CONTAINER_LIMITS, "--network", "none", "--user", "node", ...mounts, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", ...args], input, name);
+};
 
 /**
  * Packs and signs the app in `dir` (sign.mjs, with `args`) in a container with no network and no token, as the did:key
@@ -827,7 +849,7 @@ function sweep() {
   for (const dir of [RUNS, SECRETS]) {
     for (const name of existsSync(dir) ? readdirSync(dir) : []) if (name.startsWith("run-") && stopped(name)) rmSync(join(dir, name), { recursive: true, force: true });
   }
-  const containers = docker(["ps", "-a", "--filter", "name=^bakeoff-", "--format", "{{.Names}}"]).split("\n").filter((n) => /^bakeoff-\d+-\d+$/.test(n) && stopped(n));
+  const containers = docker(["ps", "-a", "--filter", "name=^bakeoff-", "--format", "{{.Names}}"]).split("\n").filter((n) => /^bakeoff-(?:\d+|script-[0-9a-f]{8})-\d+$/.test(n) && stopped(n));
   if (containers.length) docker(["rm", "-f", ...containers]);
 }
 

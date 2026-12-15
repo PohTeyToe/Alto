@@ -20,6 +20,9 @@ one, its log as a conversation drawn with assistant-ui.
   machine, its LAN, its tailnet and host.docker.internal, and the agent runs as an unprivileged user with every
   capability dropped, so it can't undo it. Its only credential is the agent's own. What it built, and its trace, are
   read in a second container with no network (`runner/collect.mjs`); nothing of a run's is read on the machine itself.
+  That container and the runner's others (a convert run's seed and signing, a craft run's) have the sandbox's memory,
+  CPU and process limits, and one still running after 5 minutes is removed with an error, since a run's files can make
+  one wait for good (a git filter's command on `git add`).
   `bakeoff-runner copy <from> <to>` copies one file's ended runs into another.
 - **Play** (a convert run): Play on a finished run queues a run that makes its files an appOS app. Its agent also gets
   appOS's kit read-only at `/appos` (`runner/kit.ts`: the docs, the SDK and two example apps), and the app it leaves
