@@ -29,6 +29,18 @@ importers:
       '@atcute/oauth-node-client':
         specifier: 3.0.0
         version: 3.0.0(@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2)
+      '@hugeicons/core-free-icons':
+        specifier: 4.5.0
+        version: 4.5.0
+      '@hugeicons/react':
+        specifier: 1.1.11
+        version: 1.1.11(react@19.3.1)
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25
+      '@ui-sdk/react':
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.25)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       appos-statewire:
         specifier: workspace:*
         version: link:packages/appos-statewire
@@ -277,6 +289,31 @@ importers:
       '@cloudflare/workers-types':
         specifier: '>=4'
         version: 5.20261207.1
+
+  apps/docs/backend:
+    dependencies:
+      '@assistant-ui/tap':
+        specifier: 0.9.27
+        version: 0.9.27(@types/react@19.3.3)(react@19.3.1)
+      '@cloudflare/workers-types':
+        specifier: '>=4'
+        version: 5.20261207.1
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      appos-statewire:
+        specifier: workspace:*
+        version: link:../../../packages/appos-statewire
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      statewire:
+        specifier: 0.37.0
+        version: 0.37.0(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
 
   apps/examples:
     dependencies:
@@ -1881,6 +1918,14 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@hugeicons/core-free-icons@4.5.0':
+    resolution: {integrity: sha512-rtYzoqplxsB+pY9FRMkSb3CC8wCQkI8yNcBv4b1323SyYbQHpghK4hn4Mg7RxvA8hPtDka0aPXnyz/iZRzCn9w==}
+
+  '@hugeicons/react@1.1.11':
+    resolution: {integrity: sha512-Y5Ric97LUUqLG90nGruzqRtmZqid1V2QvvCaTZ7bHRs8ahmHLBCVBPc01mhwNaGSiyuAwv33DMd9kkuKmHut3Q==}
+    peerDependencies:
+      react: '>=16.0.0'
+
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -3350,6 +3395,20 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@ui-sdk/core@0.1.0-beta.25':
+    resolution: {integrity: sha512-hKF2mFYdD+nzW8j6M38wXeLPWz/EP1D3DsoXN0XEjnRxTXNgTJvoAiL+MOl7xoqMPqMGQAeKx2shNeRB0xh7yg==}
+
+  '@ui-sdk/react@0.1.0-beta.25':
+    resolution: {integrity: sha512-v6gJ/VvMJRU0ZjKA6NJ5tqICrembZ4WC8VMY+Yzc+SbnWAZvM3WqKs8v1Q9/UqnWdTaGE4Gfdm8OcgPdfJS+cw==}
+    peerDependencies:
+      '@types/react': '>=19.2.10'
+      '@ui-sdk/core': ^0.1.0-beta.25
+      react: '>=19'
+      react-dom: '>=19'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -5290,6 +5349,12 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@hugeicons/core-free-icons@4.5.0': {}
+
+  '@hugeicons/react@1.1.11(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+
   '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
@@ -6613,6 +6678,16 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@ui-sdk/core@0.1.0-beta.25': {}
+
+  '@ui-sdk/react@0.1.0-beta.25(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.25)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@ui-sdk/core': 0.1.0-beta.25
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   '@ungap/structured-clone@1.4.0': {}
 
