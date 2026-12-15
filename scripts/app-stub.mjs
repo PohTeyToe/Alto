@@ -232,6 +232,7 @@ export async function startStub(app, { env = {} } = {}) {
   };
   const platform = {
     profiles: async () => [{ id: OWNER, role: "owner", name: "Simon" }],
+    members: async () => ({ owner: OWNER, members: [], roles: {} }),
     webhookUrl: async () => `${url}/__appos/h`,
     oauthClient: async (name) => oauthClients.get(name),
     sealKey: async () => STUB_SEAL_KEY,
