@@ -13,7 +13,6 @@
     "@assistant-ui/appos": "workspace:*"
   },
   "peerDependencies": {
-    "@assistant-ui/tap": "0.9.27",
     "statewire": "0.34.2"
   }
 }
