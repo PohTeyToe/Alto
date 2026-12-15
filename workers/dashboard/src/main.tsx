@@ -16,7 +16,8 @@ import { listApps } from "./lib/apps";
 import { listLiveFiles } from "./lib/live-files";
 import { loadAccount, restoreReturnHash } from "./lib/cloud";
 import { syncAi } from "./lib/ai-account";
-import { watchShellErrors } from "./lib/error-filing";
+import { fileShellError, watchShellErrors } from "./lib/error-filing";
+import { ensureShellStyles } from "./lib/shell-styles";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./styles.css";
@@ -64,6 +65,7 @@ function start() {
   // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
   restoreReturnHash();
   watchShellErrors();
+  ensureShellStyles(fileShellError);
   pinViewport();
   watchInputMode();
   startPwa();

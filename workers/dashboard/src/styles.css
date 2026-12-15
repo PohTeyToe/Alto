@@ -1,4 +1,6 @@
 :root {
+  /* This sheet applied (src/lib/shell-styles.ts checks it as the page starts). */
+  --appos-shell-css: 1;
   --bg: #ffffff;
   --fg: #0a0a0a;
   --muted: #6b6b6b;

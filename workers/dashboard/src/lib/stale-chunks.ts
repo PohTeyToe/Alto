@@ -24,7 +24,7 @@ let report: (message: string) => void = () => {};
 let noticed = false;
 
 /** Reloads unless the page reloaded for this in the last 10 minutes; true if it does. */
-function reloadOnce(): boolean {
+export function reloadOnce(): boolean {
   try {
     const last = Number(sessionStorage.getItem(KEY));
     if (last && Date.now() - last < WINDOW_MS) return false;
