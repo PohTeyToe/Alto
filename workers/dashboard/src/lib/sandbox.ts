@@ -20,6 +20,7 @@ import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./fi
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
+import { askOwner } from "./owner-prompts";
 import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
@@ -310,12 +311,13 @@ async function cloudRequest(
       return {};
     }
     case "appos:files-do": {
-      // The Files app only: rename, move, delete, share and Trash, and its hosts' folders (src/lib/files-app.ts).
+      // The Files app only: rename, move, delete, share, fork and Trash, and its hosts' folders (src/lib/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
       return filesChange(did, msg, {
         erase: eraseAppData,
         share: (appId, liveWorker, title) => window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, title } })),
         open: (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
+        askFork: (fork, fileName) => askOwner({ appName: fork.name, icon: fork.icon, appKey: fork.key, fileName, fork: true }),
       });
     }
     case "appos:files-all":

@@ -215,6 +215,11 @@ export interface IndexedFile {
   folder?: string;
   /** Its address, for whoever may open it: <host>/<owner's handle>/<folders>/<name>.<ext>. */
   url?: string;
+  /**
+   * The forks of its app on this device that it can be forked into (appos.files.fork(key, { into: did })). Only on a
+   * file its owner can fork. Absent when there is none.
+   */
+  forks?: { did: string; name: string }[];
 }
 
 /**
@@ -1835,6 +1840,17 @@ export const appos = {
     /** The Files app only: opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {
       await ask("appos:files-do", { op: "share", key }, 60_000);
+    },
+    /**
+     * The Files app only: forks a file, which copies it on its host. The copy has the file's data and one member, the
+     * user; the file's sign-ins and who it is shared with are never copied, and the file itself doesn't change. With no
+     * `into` the copy is a duplicate, a file of the same app. With `into` (a `did` from the file's `forks`) it belongs
+     * to that fork of the app, and appOS asks the user first, naming the fork: when they say no, this rejects with
+     * CloudError "cancelled". Only the owner of a file on the appOS cloud forks it (CloudError "forbidden",
+     * "unsupported"). Resolves to the copy's name. `from`: as for rename().
+     */
+    async fork(key: string, { into, from }: { into?: string; from?: string } = {}): Promise<string> {
+      return (await ask<{ title: string }>("appos:files-do", { op: "fork", key, ...(into !== undefined ? { into } : {}), ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).title;
     },
     /** The Files app only: the files in Trash, newest first. */
     async trash(): Promise<TrashedFile[]> {

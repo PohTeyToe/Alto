@@ -136,7 +136,7 @@ Every host, the cloud too, hands each app a short token of its own, so an app's 
 - `GET /trash`: the owner's Trash, `[{ id, name, title?, deleted }]`. 30 days after `deleted` it goes for good.
 - `POST /actor/<id>/_restore` and `POST /actor/<id>/_purge` (Delete now): the owner's, on a LiveWorker in Trash.
 
-## Forking a file (experimental)
+## Forking a file
 
 `POST /actor/<id>/_fork` copies a file into a new one, on the same host. It is a copy, never a move: the file forked from doesn't change, and keeps working for everyone in it.
 

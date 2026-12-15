@@ -278,6 +278,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
  * - "Allow connections from the open web to <file>?": anyone may then send requests to the file, at its address, its
  *   webhook URL or a URL it signed; the app decides who gets in.
  * - "Let <app> keep up to <amount> of files in <file>?": more room for its blobs, within what its host gives.
+ * - "Fork <file> into your fork of <app>?": a copy of the file's data becomes a file of that app (a fork of its own).
  */
 function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -302,10 +303,19 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="owner-prompt-title">
-          {room ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?` : `Allow connections from the open web to ${prompt.fileName}?`}
+          {prompt.fork
+            ? `Fork ${prompt.fileName} into your fork of ${prompt.appName}?`
+            : room
+              ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?`
+              : `Allow connections from the open web to ${prompt.fileName}?`}
         </h2>
       </div>
-      {room ? (
+      {prompt.fork ? (
+        <>
+          <p className="notice">That app will read everything in it.</p>
+          <p className="notice">It gets a copy. {prompt.fileName} stays as it is, and its sign-ins and the people it is shared with aren't copied.</p>
+        </>
+      ) : room ? (
         <>
           <p className="notice">It has room for {gb(room.has)} now.</p>
           <p className="notice">You can take it back in App info. Nothing is deleted then: {prompt.appName} can't add more until it is back under the limit.</p>
@@ -321,10 +331,10 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
       )}
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
-          Don't allow
+          {prompt.fork ? "Cancel" : "Don't allow"}
         </button>
-        <button type="button" disabled={!armed} onClick={() => answer(true)}>
-          Allow
+        <button type="button" disabled={!armed} data-owner-allow onClick={() => answer(true)}>
+          {prompt.fork ? "Fork" : "Allow"}
         </button>
       </div>
     </dialog>

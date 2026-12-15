@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- Experimental: forks. "Fork…" in an app's menu makes the build on this device your own app: signed with a new key
+- Forks. "Fork…" in an app's menu makes the build on this device your own app: signed with a new key
   made here, so a new `did:key` on a new origin, with none of the original's storage, tokens, sign-ins or grants. The
   fork's signed manifest gets `appos.heritage` (`[{ did, name?, version?, build?, forked? }]`, oldest first): credit
   only, shown as "Forked from Mail by example.com" with no check mark, and never trusted for anything.
-- Experimental: `POST /actor/<id>/_fork` on the appOS cloud copies a file's database and blobs into a new file, of the
-  same app or of a fork of it. Owner only, from appOS's own page; the vault, sharing, links, web access and schedules
-  are never copied.
+- `POST /actor/<id>/_fork` on the appOS cloud copies a file's database and blobs into a new file, of the same app or of
+  a fork of it. Owner only, from appOS's own page; the vault, sharing, links, web access and schedules are never
+  copied.
+- `appos.files.fork(key, { into? })` (the Files app only): "Duplicate" and "Fork into <fork>…" on a file's menu. With
+  `into` (a DID from the file's new `forks` field in `appos.files.all()`), appOS asks the owner first; it rejects with
+  `cancelled` on a no. Resolves to the copy's name.
 - `backend.fetch` sends the app's data straight to its file's host with the app's own token (DBAT), never through the
   shell; appOS's controls (`/actors`, `/trash`, a file's `_info`, `_members`, `_profiles`, `_upgrade`, `_invite`,
   `_join`, and the calls only the shell makes) still go through it. With nobody signed in, or a host without a broker,
