@@ -31,11 +31,13 @@ export function publisherLabel(app: PublisherOf, mintHost: string = globalThis.l
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
     // A check that found the signer no longer listed keeps the identity with verifiedAt 0 (sandbox-frame.ts watchKeys):
-    // the keys changed, so no ✓, whatever an earlier report said. Else the sandbox's report of the DID it checked, or
-    // a kept read of the DID that still holds (canOpenCached: a real check, not yet too old).
+    // the keys changed, so no ✓, whatever an earlier report said. Else this boot's check of the DID (verifiedId), or a
+    // kept report or read of it that still holds (canOpenCached: a real check, not yet too old). A kept one that is too
+    // old proves nothing now: "not verified" until the app's next open checks again.
     const trusted = app.trust?.identity;
     const keysChanged = trusted?.id === app.bundleId && trusted.verifiedAt === 0;
-    const verified = !keysChanged && ((app.verifiedId ?? app.sandbox?.identity?.id) === app.bundleId || canOpenCached(app.bundleId, trusted));
+    const verified =
+      !keysChanged && (app.verifiedId === app.bundleId || canOpenCached(app.bundleId, app.sandbox?.identity) || canOpenCached(app.bundleId, trusted));
     // A Mint app's DID is on the host that runs Mint, this shell's (workers/cloud/mint-did.ts): its publisher is the
     // store, not that host, which would read as appOS's own. A /mint/ path on any other host is that host's.
     let who = did.id;
