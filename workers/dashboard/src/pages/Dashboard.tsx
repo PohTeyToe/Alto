@@ -13,6 +13,7 @@ import {
   TrashSheet,
   type AppsItem,
 } from "../components/HomeSheets";
+import { Button, IconButton } from "../components/Button";
 import { Icon, IconSwap } from "../components/Icon";
 import { Menu, type MenuItem, type MenuProps } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
@@ -372,10 +373,11 @@ export function Dashboard() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <button
-              type="button"
-              className="icon-button small home-search-clear"
-              aria-label="Clear search"
+            <IconButton
+              size="sm"
+              icon="cancel-01"
+              className="home-search-clear"
+              label="Clear search"
               data-tip="Clear"
               // Always there, so it can fade in and out; out of reach while the field is empty.
               data-shown={query ? "" : undefined}
@@ -385,35 +387,29 @@ export function Dashboard() {
                 setQuery("");
                 searchInput.current?.focus();
               }}
-            >
-              <Icon name="cancel-01" />
-            </button>
+            />
           </label>
-          <button
-            type="button"
-            className="icon-button"
+          <IconButton
+            size="lg"
+            icon="filter-horizontal"
             data-badge={filters.size > 0 ? "on" : "off"}
-            aria-label={filters.size === 0 ? "Filter apps" : `Filter apps: ${[...filters].map((f) => FILTERS[f]).join(", ")}`}
+            label={filters.size === 0 ? "Filter apps" : `Filter apps: ${[...filters].map((f) => FILTERS[f]).join(", ")}`}
             data-tip="Filter"
             aria-haspopup="menu"
             aria-expanded={filterAnchor !== null}
             onClick={(e) => setFilterAnchor(filterAnchor ? null : e.currentTarget)}
-          >
-            <Icon name="filter-horizontal" size={18} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
+          />
+          <IconButton
+            size="lg"
+            label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
             data-tip={view === "list" ? "Grid view" : "List view"}
             onClick={() => showAs(view === "list" ? "grid" : "list")}
           >
             <IconSwap name={view === "list" ? "grid-view" : "left-to-right-list-bullet"} size={18} />
-          </button>
-          <button type="button" className="home-add" aria-haspopup="menu" aria-expanded={menu?.label === "Add"} onClick={addMenu}>
-            <Icon name="add-01" size={18} />
+          </IconButton>
+          <Button variant="primary" size="lg" icon="add-01" aria-haspopup="menu" aria-expanded={menu?.label === "Add"} onClick={addMenu}>
             Add
-          </button>
+          </Button>
           {appFile.input}
         </div>
       </div>

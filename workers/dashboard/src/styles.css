@@ -1107,7 +1107,9 @@ select:disabled {
   margin-top: 20px;
 }
 
-.dialog-actions > button {
+/* Button.tsx and the native actions in dialog footers share the same pill. */
+.button,
+.dialog-actions > button:where(:not(.button)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1117,24 +1119,56 @@ select:disabled {
   padding: 6px 16px;
   border: 0;
   border-radius: 9999px;
-  background: light-dark(#303030, var(--fg));
-  color: var(--bg);
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
 }
 
-.dialog-actions > button:hover:not(:disabled) {
+.button {
+  flex: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease-in-out;
+}
+
+.button-sm {
+  min-height: 28px;
+  padding: 0 10px;
+  font-weight: 400;
+}
+
+.button-lg {
+  min-height: 36px;
+}
+
+.button-primary,
+.dialog-actions > button:where(:not(.button)) {
+  background: light-dark(#303030, var(--fg));
+  color: var(--bg);
+}
+
+.button-primary:is(:hover, [aria-expanded="true"]):not(:disabled),
+.dialog-actions > button:where(:not(.button)):hover:not(:disabled) {
   background: var(--fg);
 }
 
+.button-secondary,
 .dialog-actions > button.ghost {
   background: var(--fill);
   color: inherit;
 }
 
+.button-secondary:is(:hover, [aria-expanded="true"]):not(:disabled),
 .dialog-actions > button.ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+
+.button-ghost {
+  background: transparent;
+  color: inherit;
+}
+
+.button-ghost:is(:hover, [aria-expanded="true"]):not(:disabled) {
+  background: var(--fill-hover);
 }
 
 .dialog-actions > button.danger {
@@ -1146,6 +1180,8 @@ select:disabled {
   background: color-mix(in srgb, var(--danger) 90%, black);
 }
 
+.button:focus-visible,
+.icon-button:focus-visible,
 .dialog :is(button, select, dd, code):focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
@@ -1660,8 +1696,6 @@ p.info-row {
 }
 
 .info-head button.icon-button {
-  width: 28px;
-  height: 28px;
   margin-right: -6px;
 }
 
@@ -2547,25 +2581,6 @@ button.home-search-clear[data-shown] {
   font-weight: 300;
   opacity: 1;
 }
-button.home-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  font-size: 14px;
-  font-weight: 400;
-  flex: none;
-  transition:
-    background-color 150ms ease-in-out,
-    border-color 150ms ease-in-out;
-}
-button.home-add:hover,
-button.home-add[aria-expanded="true"] {
-  border-color: color-mix(in srgb, var(--fg) 82%, var(--bg));
-  background: color-mix(in srgb, var(--fg) 82%, var(--bg));
-}
 
 /* A round, icon-only button (the design system's IconButton, ghost): pressed, or with its menu open, it holds the
    hover disc. Its name shows under it as a tooltip (data-tip), an ink pill 8px away, after half a second. */
@@ -2575,8 +2590,8 @@ button.icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -2586,16 +2601,16 @@ button.icon-button {
     background-color 150ms ease-in-out,
     color 150ms ease-in-out;
 }
-button.icon-button:hover,
+button.icon-button:hover:not(:disabled),
 button.icon-button[aria-expanded="true"] {
   background: var(--fill-hover);
   color: var(--fg);
 }
-button.icon-button:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
+button.icon-button-lg {
+  width: 36px;
+  height: 36px;
 }
-button.icon-button.small {
+button.icon-button-sm {
   width: 24px;
   height: 24px;
 }
@@ -2694,7 +2709,7 @@ button.icon-button.small {
   .icon-button::before,
   .icon-button::after,
   .home-search,
-  .home-add {
+  .button {
     transition: none !important;
   }
   .icon-swap-out {
