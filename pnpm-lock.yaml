@@ -42,8 +42,8 @@ importers:
         specifier: workspace:*
         version: link:packages/atif-ui
       aui-auth:
-        specifier: 0.5.1
-        version: 0.5.1(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.2
+        version: 0.5.2(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       cmdfold:
         specifier: 0.1.0
         version: 0.1.0
@@ -1363,8 +1363,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       aui-auth:
-        specifier: 0.5.1
-        version: 0.5.1(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.2
+        version: 0.5.2(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -3431,8 +3431,8 @@ packages:
   asynckit@0.4.0:
     resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
 
-  aui-auth@0.5.1:
-    resolution: {integrity: sha512-ZWFYt1EJ+qAPJwR+GZZdUxUxySklRtL5ukKGJhDlL950RnRbwmt8shKGnU8HuwAoajEmwcBEp32e9unJl45kdA==}
+  aui-auth@0.5.2:
+    resolution: {integrity: sha512-gNuVF26hwH91Uh96RJVR19c9Mcmula7kfH8xXaDLMwlRLyvysRRglIUOoe6blSHn/jKEAgaxxRsgek51npVu2Q==}
     peerDependencies:
       hono: '>=4'
       next: '>=16.3'
@@ -6665,7 +6665,7 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  aui-auth@0.5.1(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  aui-auth@0.5.2(next@16.4.6(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       authical: 0.0.4
     optionalDependencies:
