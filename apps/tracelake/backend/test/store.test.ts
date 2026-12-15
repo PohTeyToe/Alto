@@ -145,3 +145,42 @@ test("a machine from before machines were kept goes to who imported its files", 
   assert.deepEqual(await store.append(blobs, at(0), frame(ALICE), alice), { size: ALICE.length });
   assert.deepEqual(await store.append(blobs, { machine: MACHINE, agent: AGENT, path: "-Users-alice-proj/44444444-2222-4333-8444-555555555555.jsonl", offset: 0 }, frame(ALICE), alice), { size: ALICE.length });
 });
+
+// A log's unfinished last line waits in its row for the next frame (store.ts MAX_CARRY). The row is in the file's
+// SQLite, which the blobs' room doesn't count, so a frame of a few bytes keeps at most a line's worth there.
+const CARRY = 256 * 1024;
+const carryOf = (db: DatabaseSync) => Number(db.prepare(`SELECT length(carry) AS n FROM files`).get()?.n ?? 0);
+
+test("a tiny frame of a long unfinished line keeps at most a line's worth", async () => {
+  const db = new DatabaseSync(":memory:");
+  const store = new Store(sqlOver(db));
+  const tiny = frame("a".repeat(1024 * 1024));
+  assert.ok(tiny.length < 1024, `${tiny.length} bytes`);
+  assert.deepEqual(await store.append(memoryBlobs(), at(0), tiny, alice), { size: 1024 * 1024 });
+  assert.ok(carryOf(db) <= CARRY, `${carryOf(db)} bytes kept`);
+});
+
+test("an unfinished line carried across frames stays under the bound", async () => {
+  const db = new DatabaseSync(":memory:");
+  const store = new Store(sqlOver(db));
+  const blobs = memoryBlobs();
+  const part = "b".repeat(64 * 1024);
+  for (let i = 0; i < 12; i++) {
+    await store.append(blobs, at(i * part.length), frame(part), alice);
+    assert.ok(carryOf(db) <= CARRY, `${carryOf(db)} bytes kept after frame ${i + 1}`);
+  }
+  assert.equal(store.held(MACHINE)[0]!.size, 12 * part.length);
+});
+
+test("a line under the bound split across frames is still summarized", async () => {
+  const store = new Store(sqlOver(new DatabaseSync(":memory:")));
+  const blobs = memoryBlobs();
+  const message = { id: "msg_1", model: "claude-opus-5-5", usage: { input_tokens: 3, output_tokens: 7 }, content: [{ type: "text", text: "x".repeat(200 * 1024) }] };
+  const line = `${JSON.stringify({ type: "assistant", timestamp: "2026-12-14T10:00:00.000Z", message })}\n`;
+  const cut = 150 * 1024;
+  await store.append(blobs, at(0), frame(line.slice(0, cut)), alice);
+  await store.append(blobs, at(cut), frame(line.slice(cut)), alice);
+  const [s] = store.sessions();
+  assert.equal(s?.output, 7);
+  assert.equal(s?.model, "claude-opus-5-5");
+});

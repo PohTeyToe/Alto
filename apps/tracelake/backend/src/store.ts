@@ -33,8 +33,13 @@ const MAX_FRAME_RAW = 16 * 1024 * 1024;
 const MAX_PATH = 512;
 /** The raw bytes the row keeps of a file's end. */
 const TAIL = 4096;
-/** The longest unfinished line kept between frames; a longer one (an image) is left out of the summary. */
-const MAX_CARRY = 1024 * 1024;
+/**
+ * The longest unfinished line kept between frames, in the file's row (which the blobs' room doesn't count); a longer
+ * one is left out of the summary. In 990,087 lines of one machine's Claude Code logs, the longest a converter reads
+ * tokens or a title from was 170 KB (an assistant message); every longer one, up to 1.9 MB (tool results and pasted
+ * images, attachments, recorded API requests), gives the summary only a time and a folder.
+ */
+const MAX_CARRY = 256 * 1024;
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
