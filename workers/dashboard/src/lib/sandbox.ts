@@ -482,8 +482,12 @@ interface LaunchHandlers {
   onAppLoaded: (timing: OpenTiming) => void;
   /** The frame must be hidden again (a direct open fell back to booting). */
   onHide: () => void;
-  /** The app's page moved (load, pushState, hash change). */
-  onLocation?: (path: string) => void;
+  /**
+   * The app's page moved (load, pushState, hash change). `step`: a step the shell takes into its own history, with the
+   * page's history state, once the shell owns the page's history (appos:own-history). `owned`: whether the page says
+   * the shell owns it now (undefined from an older sandbox).
+   */
+  onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean }) => void;
   /** The app asked for a fresh launch (appos.restart()): a new frame, with the grants as they are now. */
   onRestart?: () => void;
   /** The sandbox verified the app's signature and identity. */
@@ -989,7 +993,12 @@ export function launch(
         break;
       }
       case "appos:location":
-        if (typeof data.path === "string") onLocation?.(data.path);
+        if (typeof data.path === "string")
+          onLocation?.(data.path, {
+            push: data.push === true,
+            state: data.state ?? null,
+            owned: typeof data.owned === "boolean" ? data.owned : undefined,
+          });
         break;
       case "appos:backend": {
         // The backend handle: a port the frame made. Its requests carry the

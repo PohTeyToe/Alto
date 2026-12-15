@@ -197,23 +197,41 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
 
   // Slow spots (slow-spots.ts), as appos:perf-report for the shell to file (workers/dashboard/src/lib/perf-reports.ts).
   slowSpots((report) => post({ type: "appos:perf-report", report }));
-  const where = () =>
+  // A shell that shows this page in its address bar owns the page's history (appos:own-history): the app's
+  // pushState is a step of the shell's (appos:location with push and the state), and the frame keeps one entry. Back
+  // and Forward then reach the app's pages after the shell removes the frame (a hibernated tab): the shell opens it
+  // again on the step's page. `owned` in each report lets the shell say so to a page that just loaded.
+  let shellHistory = false;
+  const where = (push?: boolean) =>
     post({
       type: "appos:location",
       path: location.pathname + location.search + location.hash,
+      owned: shellHistory,
+      ...(shellHistory ? { state: history.state as unknown } : {}),
+      ...(push ? { push: true } : {}),
     });
   where();
   const pushState = history.pushState;
+  const replaceState = history.replaceState;
   for (const name of ["pushState", "replaceState"] as const) {
     const original = history[name];
     history[name] = function (this: History, ...args: Parameters<History["pushState"]>) {
-      const result = original.apply(this, args);
-      where();
+      const push = name === "pushState" && shellHistory;
+      const result = (push ? replaceState : original).apply(this, args);
+      where(push);
       return result;
     } as History["pushState"];
   }
-  window.addEventListener("popstate", where);
-  window.addEventListener("hashchange", where);
+  window.addEventListener("popstate", () => where());
+  window.addEventListener("hashchange", () => where());
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent || e.origin !== target) return;
+    const d = e.data as { type?: unknown; own?: unknown } | null;
+    if (d && d.type === "appos:own-history" && typeof d.own === "boolean" && d.own !== shellHistory) {
+      shellHistory = d.own;
+      where();
+    }
+  });
   // The page's first contentful paint: the shell shows the frame then rather than waiting on slow subresources at
   // window.load. Sent only once DOMContentLoaded has run so startup module scripts calling appos.delayShow() queue
   // their appos:hold message first (workers/dashboard/src/lib/sandbox.ts launch).
@@ -290,26 +308,28 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
   // The shell takes the app to a route after boot: { type: "appos:navigate",
   // path }, from any parent that may open the app (embedders too). A step in
   // history, then a popstate as back and forward give, so the app's router
-  // follows. The popstate is the one location report (the unwrapped
-  // pushState says nothing). Only a path on this origin, "/a?b#c", as
+  // follows. A shell that owns the history (above) took the step itself: the
+  // page's one entry moves there, with the step's `state`. The popstate is the
+  // one location report (the unwrapped pushState says nothing). Only a path on this origin, "/a?b#c", as
   // app-path.ts checks it: never "//host" or "/\host", a URL, or the
   // sandbox's own /__appos/. Nothing when the page is already
   // there, so an app that handles the message itself with the same meaning
   // moves once.
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
-    const d = e.data as { type?: unknown; path?: unknown } | null;
+    const d = e.data as { type?: unknown; path?: unknown; state?: unknown } | null;
     if (!d || d.type !== "appos:navigate") return;
     const path = cleanPath(d.path);
     if (path === undefined) return;
     const url = new URL(path, location.href);
     if (url.pathname + url.search === location.pathname + location.search && (!url.hash || url.hash === location.hash)) return;
+    const state = shellHistory ? (d.state ?? null) : null;
     try {
-      pushState.call(history, null, "", url.pathname + url.search + url.hash);
+      (shellHistory ? replaceState : pushState).call(history, state, "", url.pathname + url.search + url.hash);
     } catch {
       return;
     }
-    window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+    window.dispatchEvent(new PopStateEvent("popstate", { state }));
   });
 
   // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):

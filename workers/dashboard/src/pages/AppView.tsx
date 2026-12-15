@@ -49,7 +49,7 @@ import { loadRoles } from "../lib/roles-account";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
-import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
+import { appUrl, cleanAppPath, pageAt, pageStep } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { StorePane } from "../store/StorePane";
@@ -366,6 +366,11 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
   const routed = active && !side;
   const at = useRef<string | undefined>(undefined);
+  // The app's own history state on that page, and whether the shell owns the page's history: the pane the route names
+  // does (inject.ts appos:own-history), so each in-app step is a step of the shell's that names its page (showInUrl).
+  const atState = useRef<unknown>(null);
+  const ownsHistory = useRef(routed);
+  ownsHistory.current = routed;
   const restartAt = useRef<string | undefined>(undefined);
   const navigateNow = useRef(navigate);
   navigateNow.current = navigate;
@@ -504,10 +509,12 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     const startPath =
       restartAt.current ??
       linked ??
-      (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined) ??
+      (routed ? pageAt(id, { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash, state: (window.history.state as { usr?: unknown } | null)?.usr })?.path : undefined) ??
       getTabPath(id);
     restartAt.current = undefined;
     at.current = undefined;
+    atState.current = null;
+    const origin = sandboxOrigin(runsOn(app));
     let ran = false;
     const stop = launch(
       iframe,
@@ -525,10 +532,14 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
         onAccess: setAccess,
-        onLocation: (path) => {
+        onLocation: (path, step) => {
           at.current = cleanAppPath(path);
+          atState.current = step.state;
           setTabPath(id, at.current);
-          showInUrl(id, at.current, navigateNow.current);
+          showInUrl(id, at.current, navigateNow.current, step);
+          // A page that just loaded hasn't heard yet whether the shell owns its history.
+          if (step.owned !== undefined && step.owned !== ownsHistory.current)
+            iframe.contentWindow?.postMessage({ type: "appos:own-history", own: ownsHistory.current }, origin);
         },
         // The new frame's allow is read as it loads: the grants first, as they are now.
         onRestart: () =>
@@ -574,15 +585,22 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     if (app && frame.current && grants) frame.current.allow = withFileNetwork(frameAllowFor(app.permissions, grants, app.apis), fileNetwork);
   }, [app, grants, fileNetwork]);
 
+  // The pane the route names owns its app's history; one beside or behind it leaves the frame's history to the frame.
+  // Before the app's page has loaded, its first appos:location is told instead (onLocation).
+  useEffect(() => {
+    if (app && loaded) frame.current?.contentWindow?.postMessage({ type: "appos:own-history", own: routed }, sandboxOrigin(runsOn(app)));
+  }, [routed, app, loaded]);
+
   // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back
-  // (appos:navigate); the file's URL alone shows where the app is.
+  // (appos:navigate, with the step's history state); the file's URL alone shows where the app is.
   useEffect(() => {
     if (!routed || !app || at.current === undefined) return;
     setTabPath(id, at.current);
-    const wanted = appPathIn(location.pathname, location.search, location.hash);
-    if (wanted === undefined) showInUrl(id, at.current, navigate);
-    else if (wanted !== at.current) frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted }, sandboxOrigin(runsOn(app)));
-  }, [routed, app, id, location.pathname, location.search, location.hash, navigate]);
+    const wanted = pageAt(id, location);
+    if (wanted === undefined) showInUrl(id, at.current, navigate, { push: false, state: atState.current });
+    else if (wanted.path !== at.current)
+      frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted.path, state: wanted.state }, sandboxOrigin(runsOn(app)));
+  }, [routed, app, id, location, navigate]);
 
   // What the header tab shows: name, icon and tooltip. While a queued update activates, the installed
   // app's.
@@ -599,7 +617,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       if (dead || !path) return;
       const shownPath = extension && !path.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? `${path}.${extension}` : path;
       setFileAddress(id, { path, shown: shownPath });
-      showInUrl(id, at.current, navigateNow.current);
+      showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current });
     });
     return () => {
       dead = true;
@@ -796,15 +814,26 @@ async function didFloor(did: string): Promise<number | undefined> {
 const shownError = (e: unknown) => (e instanceof Error && e.message ? e.message : "Couldn't remove it. Try again.");
 
 /**
- * Puts the app's page `path` in the URL in place of what's there (no history entry: the app's own move made one), while
- * the URL names file `id`. Read from the address bar itself, not a render: a page that reports as the person leaves
- * (its first load, as they go Home) must not take the URL back.
+ * Puts the app's page `path` in the URL while the URL names file `id`: a step of its own for the app's pushState
+ * (`step.push`, once the shell owns the page's history), else in place of what's there. The step records the page and
+ * its history state (app-url.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
+ * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
+ * they go Home) must not take the URL back.
  */
-function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>) {
+function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>, step: { push: boolean; state: unknown }) {
   const { pathname, search, hash } = window.location;
   if (activeAppId(pathname) !== id) return;
   const url = appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
-  if (url !== pathname + search + hash) void navigate(url, { replace: true });
+  const kept = window.history.state as { usr?: Record<string, unknown> } | null;
+  // A frame that opens again on a step's page (a hibernated tab woken) has no state of its own yet: the step keeps its.
+  const recorded = pageStep(kept?.usr, id);
+  const state = step.state ?? (recorded && recorded.path === path ? recorded.state : null);
+  const appPage = path === undefined ? undefined : { id, path, state };
+  if (step.push && appPage) return void navigate(url, { state: { appPage } });
+  const usr = { ...kept?.usr, appPage };
+  if (url !== pathname + search + hash) return void navigate(url, { replace: true, state: usr });
+  // Only the page is new (the app's root, or its own state): no render, React Router reads it on Back and Forward.
+  if (appPage) window.history.replaceState({ ...kept, usr }, "");
 }
 
 /**
