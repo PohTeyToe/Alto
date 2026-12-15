@@ -11,13 +11,13 @@ test("past reviews' unwritten names are classified as listed", () => {
 });
 
 test("a new name that says security in a word is refused", () => {
-  for (const name of ["Secure defaults", "Insecure defaults", "Secrets stay sealed", "Auth", "Authentication", "Authorization", "Token redaction", "CSP", "XSS", "CSRF", "Data leaks", "Credentials", "Permissions", "Encryption at rest", "Sandbox", "Trusted parents", "Trust the frame's origin", "SQL injection", "Untrusted HTML", "Privacy of drafts", "PII in logs", "Access control lists", "Leaked tokens"]) {
+  for (const name of ["Secure defaults", "Insecure defaults", "Secrets stay sealed", "Auth", "Authentication", "Authorization", "Token redaction", "CSP", "XSS", "CSRF", "Data leaks", "Credentials", "Permissions", "Encryption at rest", "Sandbox", "Code injection", "Untrusted HTML", "Privacy of drafts", "PII in logs", "Access control lists", "Leaked tokens"]) {
     assert.equal(classifyName(name), "security", name);
   }
 });
 
 test("any other new name files, for the gardener to classify: git origin names and earlier false positives among them", () => {
-  for (const name of ["Authoring docs", "Author intent", "Dependency injection", "Tokenizer counts match", "Origins of a design", "Memory leaks", "Stable React keys", "Primary keys", "Function signature", "Session state survives a reload", "Origin checkouts stay untouched", "Origin checkout is read-only", "Check out origin main", "Verify origin main is green", "Origin checked out stays clean", "Checks origin main before landing", "Origin trustee", "Origin trustees sign off"]) {
+  for (const name of ["Authoring docs", "Author intent", "Dependency injection", "Tokenizer counts match", "Origins of a design", "Memory leaks", "Stable React keys", "Primary keys", "Function signature", "Session state survives a reload", "Origin checkouts stay untouched", "Origin checkout is read-only", "Check out origin main", "Verify origin main is green", "Origin checked out stays clean", "Checks origin main before landing", "Trust per principle", "Trusted builders land directly", "Constructor injection", "Trusted principles", "Trust over the last reviews", "Injection of a store into the actor", "Origin trustee", "Origin trustees sign off"]) {
     assert.equal(classifyName(name), "new", name);
   }
 });

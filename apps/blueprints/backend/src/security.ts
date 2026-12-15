@@ -43,7 +43,7 @@ const KNOWN = new Map<string, boolean>(Object.entries({
 
 /** New names that plainly say security, as whole words only: no phrases, no stems. */
 const SECURITY_WORDS =
-  /\b(?:secure|security|insecure|secrets?|auth|authn|authz|authentication|authorization|tokens?|csp|xss|csrf|(?<!memory )leaks?|trust|trusted|untrusted|(?<!dependency )injection|privacy|pii|access control|leaked|credentials?|permissions?|encryption|sandbox)\b/i;
+  /\b(?:secure|security|insecure|secrets?|auth|authn|authz|authentication|authorization|tokens?|csp|xss|csrf|(?<!memory )leaks?|untrusted|(?:prompt|sql|code) injection|trust of origins|privacy|pii|access control|leaked|credentials?|permissions?|encryption|sandbox)\b/i;
 
 const keyOf = (name: string) => name.trim().replace(/\s+/g, " ").replace(/[.:;]+$/, "").toLowerCase();
 
