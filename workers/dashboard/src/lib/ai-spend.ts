@@ -406,6 +406,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown } & Outpu
   let answeredBy: string | undefined;
   let fallbackTo: string | undefined;
   let attempts: Attempt[] | undefined;
+  const used = (model: string): AiUsage => usage ?? { inputTokens: input(model), outputTokens: tokensIn(output) };
   return {
     /** What the call may cost at `model`, to fit it under a limit (fitCall); fitOutput then sets what it may write. */
     costOf(model: string): CallCost {
@@ -424,8 +425,13 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown } & Outpu
     cost(model: string) {
       const answered = fallbackTo ?? answeredBy ?? model;
       if (attempts) return attempts.reduce((sum, a) => sum + costMicros(a.model ?? (a.type === "fallback_message" ? answered : answeredBy ?? model), a.usage), 0);
-      return costMicros(answered, usage ?? { inputTokens: input(answered), outputTokens: tokensIn(output) });
+      return costMicros(answered, used(answered));
     },
+    /**
+     * What the call used, in tokens: its finish part's usage, or for one stopped or cut off before that part, its prompt
+     * (at the model that answered, else `model`) and what it streamed, estimated as cost prices them.
+     */
+    usage: (model: string): AiUsage => used(fallbackTo ?? answeredBy ?? model),
     /** The model that answered, once the stream named one. */
     answeredBy: () => fallbackTo ?? answeredBy,
   };
