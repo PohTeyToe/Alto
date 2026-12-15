@@ -75,7 +75,11 @@ function allowNeeded(host: string, on: boolean): void {
 
 /** Whether a host's broker waits for its Allow tap: Layout steps Settings aside meanwhile, as a modal keeps the tap out. */
 export function useAllowWanted(): boolean {
-  return useSyncExternalStore(onAllow, () => allowing !== undefined);
+  return useAllowing() !== undefined;
+}
+/** The host whose broker waits for its Allow tap, if any. */
+function useAllowing(): { host: string } | undefined {
+  return useSyncExternalStore(onAllow, () => allowing);
 }
 function onAllow(f: () => void): () => void {
   allowListeners.add(f);
@@ -320,13 +324,8 @@ const browserName = () => (/Safari\//.test(navigator.userAgent) && !/Chrome|Chro
  * hides it; the app's ask then times out as it would.
  */
 export function AllowSheet() {
-  const [want, setWant] = useState(allowing);
+  const want = useAllowing();
   const slot = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const f = () => setWant(allowing);
-    allowListeners.add(f);
-    return () => void allowListeners.delete(f);
-  }, []);
   useLayoutEffect(() => {
     const frame = want && remote.get(want.host)?.frame;
     if (!frame) return;
