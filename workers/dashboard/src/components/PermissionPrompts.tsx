@@ -472,7 +472,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
 }
 
 /**
- * "Connect home.example.com": an app opened a file on that host, and the host wants the person to sign in there, or to
+ * "Connect home.example.com": an app needs a file on that host, and the host wants the person to sign in there, or to
  * let this appOS use their account there, before the app's own calls get a token. Continue takes the tab to the host's
  * sign-in and back here; the app tries again then. Escape or Cancel: the app's call fails as it was.
  */
@@ -493,11 +493,11 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
       <p className="notice">
         {prompt.reason === "unreachable"
           ? prompt.blocked
-            ? `An app here opened a file on ${prompt.host}, which is on your local network. Your browser blocks this appOS from your local network: allow Local network access for this site in the browser's site settings, then Continue.`
-            : `An app here opened a file on ${prompt.host}, which this appOS can't reach yet. If your browser asks, allow it to reach devices on your local network.`
+            ? `${prompt.host} is on your local network, and your browser blocks this appOS from it: allow Local network access for this site in the browser's site settings, then Continue.`
+            : `This appOS can't reach ${prompt.host} yet. If your browser asks, allow it to reach devices on your local network.`
           : prompt.reason === "login_required"
-            ? `An app here opened a file on ${prompt.host}. Sign in there so it can reach the file.`
-            : `An app here opened a file on ${prompt.host}. Let this appOS use your account there so it can reach the file.`}
+            ? `Sign in to ${prompt.host} so your apps can reach your files there.`
+            : `Let this appOS use your account on ${prompt.host} so your apps can reach your files there.`}
       </p>
       {prompt.reason !== "unreachable" && <p className="notice">You go to {prompt.host} to sign in, then come back here.</p>}
       <div className="dialog-actions">

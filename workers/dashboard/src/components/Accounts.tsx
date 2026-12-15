@@ -7,7 +7,7 @@ import { CLOUD } from "../lib/live-workers/model";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost } from "../lib/live-workers/saved-hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
-import { takeConnectReturn } from "../lib/dbat";
+import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 
 /**
  * A host's answer to Add account → Custom, read once at load (it's in the URL), as the page to go to next: the file's
@@ -28,7 +28,11 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
   // A host's sign-in sends the tab back to /accounts (Layout opens Settings here): finished once, and the address left.
   useEffect(() => {
     if (location.pathname !== "/accounts") return;
-    answer ??= finishAddHost(location.search).then((added) => (added ? added.then : takeConnectReturn()));
+    // An added host goes on to its DBAT sign-in first (connectAddedHost), and comes back here once more after.
+    answer ??= finishAddHost(location.search).then(async (added) => {
+      if (!added) return takeConnectReturn();
+      return (await connectAddedHost(added.host.url, added.then)) ? new Promise<never>(() => {}) : added.then;
+    });
     answer
       .then(
         (then) => {
