@@ -137,7 +137,7 @@ export function Layout() {
   // Closed at one of its addresses: Home is what shows, so that is where the tab is.
   const closeSettings = () => {
     setSettings(null);
-    if (paneAt(window.location.pathname)) navigate("/home", { replace: true });
+    if (paneAt(window.location.pathname)) navigate("/", { replace: true });
   };
   // A host's Allow sheet (back from Add account's connect) needs its tap: Settings steps aside, and comes back after.
   const allowWanted = useAllowWanted();
@@ -274,7 +274,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
     closeTab(id);
     if (active) {
       const next = lastUsedTab(id);
-      navigate(next ? `/apps/${next}` : "/home");
+      navigate(next ? `/apps/${next}` : "/");
     }
   };
   return (

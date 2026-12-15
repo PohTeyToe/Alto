@@ -120,7 +120,7 @@ function authFor(env: Env) {
     });
     issuer = where.issuer;
     clientId = where.clientId;
-    auth = createAuth({ ...where, errorPath: "/", afterLogoutPath: "/" });
+    auth = createAuth({ ...where, errorPath: "/", afterLogoutPath: "/home" });
   }
   return auth;
 }
@@ -205,7 +205,7 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
 // STORE_EXTRA_MEMBERS (accounts' staff flag also lets in;
 // workers/dashboard/store.ts). Draw stays public: its install links and
 // update feed predate the store, and anyone's installed copy updates from
-// it. Install links (/home?install=<url>) don't go through the store.
+// it. Install links (/?install=<url>) don't go through the store.
 
 /**
  * Whether the path asks the cloud for the newest build (/api/cloud/bundles/<DID>/latest) of an app only the store lists.
@@ -349,7 +349,7 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
-const KNOWN_SPA_ROUTE = /^\/(?:home|a|f|dev|settings|accounts|oauth)(?:\/|$)/;
+const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth)(?:\/|$)/;
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
 /**
@@ -430,14 +430,14 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const read = request.method === "GET" || request.method === "HEAD";
   // The landing page at its own path, for anyone: with its own Link header, never the shell's.
   if (pathname === LANDING && read) return landingPage(request, env);
-  // / is the landing page for everyone; Home is /home. A link from when Home was / (/?install=…, /?side=…) goes there.
-  const atLanding = pathname === "/" && read && isPageLoad(request);
-  // A sign-in's error that a callback coming again leaves behind is no error for someone it signed in (sign-in-return.ts).
-  if (atLanding && isSpentSignInError(search) && signInReady(env)) {
+  // / is Home, the shell; /home is the landing page, for everyone (Open appOS for someone Home lets in).
+  const atHome = pathname === "/" && read && isPageLoad(request);
+  const atLanding = pathname === "/home" && read && isPageLoad(request);
+  // A sign-in's error (aui-auth's errorPath, /?error=…), and what a callback coming again leaves behind (sign-in-return.ts).
+  if (atHome && isSpentSignInError(search) && signInReady(env)) {
     const { session, setCookies } = await sessionOf(request, env, ctx);
     return withCookies(new Response(null, { status: 302, headers: { Location: afterSignInError(search, Boolean(session)), "Cache-Control": "no-store" } }), setCookies);
   }
-  if (atLanding && search) return new Response(null, { status: 302, headers: { Location: `/home${search}`, "Cache-Control": "no-store" } });
   if (!env.APPOS_MEMBERS_ONLY && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
@@ -446,14 +446,28 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
-  // At /: the landing page, with Sign in, or Open Home for someone Home lets in (members only while the flag is on).
-  if (atLanding) return withCookies(await landingPage(request, env, Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no)), setCookies);
+  if (atLanding) {
+    const member = Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no);
+    // A link from when Home was at /home (Dec 14-15, 2026: /home?install=…, ?side=, ?tab=) opens Home for someone it lets in.
+    if (member && shellQuery(search)) return withCookies(new Response(null, { status: 302, headers: { Location: `/${search}`, "Cache-Control": "no-store" } }), setCookies);
+    return withCookies(await landingPage(request, env, member), setCookies);
+  }
+  // Signed out at Home: the landing page, with Sign in, which comes back here with the query (/?install=…).
+  if (atHome && !session) return withCookies(new Response(null, { status: 302, headers: { Location: `/home${search}`, "Cache-Control": "no-store" } }), setCookies);
   if (no && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
   const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   return withCookies(no ?? (await appFile(request, env)), [...setCookies, ...broker]);
+}
+
+/** Whether a query is for the shell (?install=, ?side=, ?tab=), not only a sign-in's error for the landing page to keep. */
+function shellQuery(search: string): boolean {
+  const q = new URLSearchParams(search);
+  q.delete("error");
+  q.delete("error_description");
+  return q.size > 0;
 }
 
 /**

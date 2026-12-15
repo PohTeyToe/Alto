@@ -14,7 +14,7 @@ export const SESSION_ANSWER_MS = 3_000;
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
-export const STARTUP = `if (location.pathname === "/home" && !("apposDesktop" in window)) {
+export const STARTUP = `if (location.pathname === "/" && !("apposDesktop" in window)) {
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
   if (changes) changes.onmessage = () => {
     changes.close();

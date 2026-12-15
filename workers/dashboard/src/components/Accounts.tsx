@@ -36,12 +36,12 @@ export function Accounts({ onClose }: { /** Closes Settings. */ onClose: () => v
     answer
       .then(
         (then) => {
-          navigate(then ?? "/home", { replace: true });
+          navigate(then ?? "/", { replace: true });
           if (then) onClose();
         },
         (e: unknown) => {
           setError(e instanceof Error ? e.message : String(e));
-          navigate("/home", { replace: true });
+          navigate("/", { replace: true });
         },
       )
       .finally(() => (answer = undefined));

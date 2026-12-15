@@ -76,7 +76,7 @@ const passes = (on: ReadonlySet<Filter>, made: boolean, hasUpdate: boolean) =>
 
 /** Home's apps as list rows or as the icon grid: kept on this device. */
 type View = "list" | "grid";
-/** Home's tabs. The address names any but All (/home?tab=store), so a link or a reload shows it. */
+/** Home's tabs. The address names any but All (/?tab=store), so a link or a reload shows it. */
 const APP_TABS = [
   { value: "all", label: "All" },
   { value: "drafts", label: "Drafts" },

@@ -33,16 +33,16 @@ export function withSignInReturn(request: Request, res: Response, accessTokenCoo
 }
 
 /**
- * Where `/?error=…` sends someone (worker.ts sends every `/?…` to Home): signed in after an error a sign-in that
- * worked leaves behind, to where that sign-in was taking them; otherwise Home, with the error to show.
+ * Where `/?error=…` sends someone: signed in after an error a sign-in that worked leaves behind, to where that sign-in
+ * was taking them; signed in otherwise, Home (/) with the error; signed out, the landing page (/home) with it.
  */
 export function afterSignInError(search: string, signedIn: boolean): string {
   const q = new URLSearchParams(search);
   const back = q.get("return");
-  if (signedIn && SPENT.has(q.get("error") ?? "")) return sanitizeReturnPath(back ?? "/home");
+  if (signedIn && SPENT.has(q.get("error") ?? "")) return sanitizeReturnPath(back ?? "/");
   q.delete("return");
   const rest = q.toString();
-  return `/home${rest ? `?${rest}` : ""}`;
+  return `${signedIn ? "/" : "/home"}${rest ? `?${rest}` : ""}`;
 }
 
 /** Whether `/?…` is an error page asking whether the person is signed in now. */

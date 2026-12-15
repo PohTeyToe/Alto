@@ -45,25 +45,26 @@ test("a spent code's callback sends the error page the sign-in's destination; si
   assert.equal(to.searchParams.get("return"), "/f/simon/notes?x=1");
   assert.ok(isSpentSignInError(to.search));
   assert.equal(afterSignInError(to.search, true), "/f/simon/notes?x=1");
-  // Not signed in after all: Home, with the error and without the destination.
+  // Not signed in after all: the landing page, with the error and without the destination.
   assert.equal(afterSignInError(to.search, false), `/home?error=${to.searchParams.get("error")}`);
 });
 
 test("Back onto a callback whose flow cookie is gone: signed in, Home", async () => {
   const a = auth(() => assert.fail("no code exchange without the flow cookie"));
-  const req = await callbackFor(a, "/home");
+  const req = await callbackFor(a, "/");
   const bare = new Request(req.url);
   const res = withSignInReturn(bare, (await a.handle(bare))!, accessCookie(bare));
   const to = new URL(res.headers.get("location")!);
   assert.equal(to.searchParams.get("error"), "invalid_state");
   assert.equal(to.searchParams.get("return"), null);
-  assert.equal(afterSignInError(to.search, true), "/home");
+  assert.equal(afterSignInError(to.search, true), "/");
 });
 
 test("other sign-in errors stay errors, signed in or not", () => {
   assert.equal(isSpentSignInError("?error=access_denied"), false);
-  assert.equal(afterSignInError("?error=access_denied&return=/a", true), "/home?error=access_denied");
-  assert.equal(afterSignInError("?install=x", true), "/home?install=x");
+  assert.equal(afterSignInError("?error=access_denied&return=/a", true), "/?error=access_denied");
+  assert.equal(afterSignInError("?error=access_denied&return=/a", false), "/home?error=access_denied");
+  assert.equal(afterSignInError("?install=x", true), "/?install=x");
 });
 
 test("the destination stays on this origin", () => {
@@ -87,7 +88,7 @@ test("a flow cookie that isn't aui-auth's adds no destination", async () => {
 });
 
 test("a callback that signed someone in is left as it was", async () => {
-  const ok = new Response(null, { status: 302, headers: { location: `${ORIGIN}/home` } });
+  const ok = new Response(null, { status: 302, headers: { location: `${ORIGIN}/` } });
   const req = new Request(`${ORIGIN}/api/auth/callback?code=c&state=s`);
   assert.equal(withSignInReturn(req, ok, "aui.at"), ok);
 });
