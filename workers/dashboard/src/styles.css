@@ -2285,6 +2285,20 @@ button.ghost.danger:hover {
   cursor: pointer;
 }
 
+/* An app's ask to push its notices, under its newest notice. */
+.account-note-allow {
+  justify-self: start;
+  height: auto;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, inherit);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* --- /a/… share links */
 /* .main is a flex row: fill it, or the sheet sits at the left. */
 .share-open {

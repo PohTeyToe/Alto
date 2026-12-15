@@ -18,7 +18,7 @@ import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
 import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
-import { noticeRecipient } from "./push";
+import { appNoticeKey, noticeRecipient } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped } from "./bodies";
@@ -2191,14 +2191,16 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.notify({ title, body?, user? }): a notice in the Inbox of the file's owner or a member (noticeRecipient),
-   * which opens this file when tapped, and is pushed to their devices if they allowed the app notifications (Inbox add).
+   * env.appos.notify({ title, body?, user?, key? }): a notice in the Inbox of the file's owner or a member
+   * (noticeRecipient), which opens this file when tapped, and is pushed to their devices if they allowed the app
+   * notifications (Inbox add). A newer notice with the same key from this file replaces it (appNoticeKey).
    */
   async platformNotify(message: unknown): Promise<boolean> {
     this.#budget.charge();
     const meta = this.#meta()!;
-    const m = (typeof message === "string" ? { title: message } : message) as { title?: unknown; body?: unknown; user?: unknown } | null;
-    if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user? })");
+    const m = (typeof message === "string" ? { title: message } : message) as { title?: unknown; body?: unknown; user?: unknown; key?: unknown } | null;
+    if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user?, key? })");
+    const key = appNoticeKey(meta.app, this.#id(meta), m.key, "notify");
     const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, m.user);
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
     // An Inbox still on the code before pushes takes the notice and leaves the second argument.
@@ -2207,12 +2209,28 @@ export class AppRunner extends DurableObject<Env> {
         app: meta.app,
         title: m.title.slice(0, 200),
         ...(typeof m.body === "string" ? { body: m.body.slice(0, 1000) } : {}),
+        ...(key ? { key } : {}),
         path: `/a/${encodeURIComponent(meta.app)}/${encodeURIComponent(this.#id(meta))}`,
         at: Date.now(),
       } satisfies Notice,
       true,
     );
     log("notify", { app: meta.app });
+    return true;
+  }
+
+  /**
+   * env.appos.removeNotification({ key, user? }): takes this file's notice with that key out of the person's Inbox
+   * (Inbox remove); each device closes its notification as appOS next opens or comes into view there. No push.
+   */
+  async platformRemoveNotification(message: unknown): Promise<boolean> {
+    this.#budget.charge();
+    const meta = this.#meta()!;
+    const m = message as { key?: unknown; user?: unknown } | null;
+    const key = appNoticeKey(meta.app, this.#id(meta), m?.key ?? null, "removeNotification");
+    const user = noticeRecipient({ owner: meta.owner, members: this.#grants().grants }, m?.user, "removeNotification");
+    await this.ctx.exports.Inbox.getByName(user).remove(key!);
+    log("notify-remove", { app: meta.app });
     return true;
   }
 

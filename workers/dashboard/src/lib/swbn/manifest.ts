@@ -134,13 +134,16 @@ export interface ManifestInfo extends BootManifestInfo {
  *               files, the Files app's every-file calls) and "install" (handing appOS an app to install, which asks
  *               the person itself).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (appos.LanguageModel, and the app's
- *               server's model calls: the cloud's Gateway refuses them without it) and "microphone" (appos.voice).
+ *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (appos.voice) and
+ *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: appOS asks as the app
+ *               opens, signed in; src/lib/push.ts). "notifications" counts only where listed: a manifest from before
+ *               appos.apis doesn't have it (declares).
  * What other fields declare stays theirs: appos.network, appos.actors (and sharing a file), appos.server,
  * appos.connections, appos.storage, appos.openWeb, appos.mcp, and appos.permissions' clipboard-read and local-network.
  * What every app has needs no entry: its own file (appos.liveFile, liveText), its title, errors, updates, restart,
  * Settings, external links and embeds.
  */
-export const APIS = { ai: "asked", microphone: "asked", files: "declared", install: "declared", "sign-in": "declared" } as const;
+export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", files: "declared", install: "declared", "sign-in": "declared" } as const;
 export type Api = keyof typeof APIS;
 
 /** appos.apis: the names it knows, once each; anything else is ignored (a newer appOS may know it). One that isn't a list declares none. */
@@ -148,8 +151,11 @@ export function parseApis(v: unknown): Api[] {
   return Array.isArray(v) ? [...new Set(v.filter((a): a is Api => typeof a === "string" && Object.hasOwn(APIS, a)))] : [];
 }
 
-/** Whether an app whose manifest lists `apis` (undefined: from before appos.apis) may use `api`. */
-export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => !apis || apis.includes(api);
+/**
+ * Whether an app whose manifest lists `apis` (undefined: from before appos.apis: every API but "notifications", which
+ * an app has only by listing it) may use `api`.
+ */
+export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => (!apis && api !== "notifications") || !!apis?.includes(api);
 
 /** What a call to an API the manifest doesn't list answers ("not-declared"): the entry to add. */
 export const notDeclared = (api: Api): string =>

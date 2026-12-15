@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Notifications reach people's devices. An app that lists `"notifications"` in `appos.apis` has its LiveWorkers'
+  `env.appos.notify()` notices pushed to the devices where the person turned notifications on, even with appOS
+  closed, once they allow the app (appOS asks as it opens; the frame can't ask). A manifest without `appos.apis`
+  doesn't get it. `notify({ title, body?, user?, key? })`: a newer notice with the same `key` (1 to 64 printable
+  ASCII) from the same file replaces it; `env.appos.removeNotification({ key, user? })` takes it away. A notice opens
+  its file when tapped. Pushes count toward notify's 30 per file per hour.
 - Fixed: when the host refused the owner's Approve or Deny of a newer build (its identity couldn't be checked just
   then, the version can't run here, no update is waiting), the sheet closed and nothing said so. A sheet now shows the
   host's message, with Try again when the identity check was offline.

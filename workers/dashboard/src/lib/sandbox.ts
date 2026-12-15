@@ -1197,7 +1197,9 @@ export function launch(
         const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
         const reply = (body: Record<string, unknown>) =>
           post({ type: "appos:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
-        if (!isCapability(msg.cap)) {
+        // Notifications are appOS's to ask about (as the app opens, or from its notice in the avatar's menu): the frame
+        // can neither ask nor read them.
+        if (!isCapability(msg.cap) || msg.cap === "notifications") {
           reply({ error: "bad-request", message: "Unknown capability." });
           break;
         }

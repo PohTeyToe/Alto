@@ -590,7 +590,7 @@ function makeAppos(state) {
     return state.platform;
   };
   // In a backend's constructor: every env.appos call that answers with a promise (schedule, cancelSchedule, notify,
-  // members, webhookUrl, signUrl, sealKey, profiles, people) waits there until the platform attaches, which the host does
+  // removeNotification, members, webhookUrl, signUrl, sealKey, profiles, people) waits there until the platform attaches, which the host does
   // before its first call into the backend (worker.ts #withFacet), and then goes on as anywhere. The rest (identity,
   // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
   // Harvest arms its schedule, but must not hold the object for it: awaited inside ctx.blockConcurrencyWhile, it never
@@ -705,9 +705,19 @@ function makeAppos(state) {
     cancelSchedule(id) {
       return later((p) => p.cancelSchedule(id));
     },
-    /** Stores a notification for a user of this instance (the owner by default). */
+    /**
+     * notify({ title, body?, user?, key? }): a notice for a user of this instance (the owner by default) in their appOS
+     * Inbox, which opens this file when tapped, and pushed to their devices if they allowed the app notifications (an
+     * app that lists "notifications" in appos.apis). A newer notice with the same key replaces it.
+     */
     notify(message) {
       return later((p) => p.notify(message));
+    },
+    /** removeNotification({ key, user? }): takes this instance's notice with that key out of the user's Inbox. */
+    removeNotification(message) {
+      return later((p) =>
+        typeof p.removeNotification === "function" ? p.removeNotification(message) : apply(REJECT, PROMISE, [new ERROR("removeNotification(): this host keeps no notifications.")]),
+      );
     },
     /** The LiveWorker's owner and members. */
     members() {

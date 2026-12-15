@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 import { notifications, signIn, signOut, type CloudNotice } from "../lib/cloud";
 import { useAccounts } from "../lib/accounts";
-import { appWithBundleId } from "../lib/apps";
+import { appWithBundleId, type InstalledApp } from "../lib/apps";
+import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openSettings } from "../lib/sandbox";
@@ -108,6 +109,7 @@ function AccountMenu() {
                           setOpen(false);
                           navigate(path);
                         }}
+                        close={() => setOpen(false)}
                       />
                     ),
                   },
@@ -143,13 +145,24 @@ function AccountMenu() {
 
 /**
  * The cloud's notifications to the person: what apps sent them (appos.notify()), and appOS's own, each under the name
- * of the app it is from. One with a file's address (a file filling up) opens that file when tapped.
+ * of the app it is from. One with a path (a file filling up, an app's notice) opens it when tapped. An app that lists
+ * "notifications" in appos.apis and was never asked is asked from its newest notice here (src/lib/push.ts).
  */
-function Notifications({ open }: { open: (path: string) => void }) {
-  const [notes, setNotes] = useState<(CloudNotice & { appName?: string })[] | null>(null);
+function Notifications({ open, close }: { open: (path: string) => void; close: () => void }) {
+  const [notes, setNotes] = useState<(CloudNotice & { appName?: string; ask?: InstalledApp })[] | null>(null);
   useEffect(() => {
     void notifications()
-      .then((list) => Promise.all(list.slice(0, 8).map(async (n) => ({ ...n, appName: (await appWithBundleId(n.app).catch(() => undefined))?.name }))))
+      .then(async (list) => {
+        const asked = new Set<string>();
+        const out = [];
+        for (const n of list.slice(0, 8)) {
+          const app = await appWithBundleId(n.app).catch(() => undefined);
+          const ask = app?.apis?.includes("notifications") && !asked.has(n.app) && !(await grantsOf(n.app).catch(() => ({}) as Record<string, string>))["notifications"] ? app : undefined;
+          asked.add(n.app);
+          out.push({ ...n, appName: app?.name, ...(ask ? { ask } : {}) });
+        }
+        return out;
+      })
       .then(setNotes, () => setNotes([]));
   }, []);
   return (
@@ -177,6 +190,18 @@ function Notifications({ open }: { open: (path: string) => void }) {
                   </button>
                 ) : (
                   text
+                )}
+                {n.ask && (
+                  <button
+                    type="button"
+                    className="account-note-allow"
+                    onClick={() => {
+                      close();
+                      void requestPermission(n.ask!, "notifications");
+                    }}
+                  >
+                    Allow notifications from {shownName(n.ask.name)}…
+                  </button>
                 )}
               </li>
             );

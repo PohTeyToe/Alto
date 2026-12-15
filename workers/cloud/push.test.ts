@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
-import { PUSH_MAX_BYTES, decidePush, encryptPush, noticeRecipient, parseDevice, pushEndpoint, pushPayload, pushRequest, vapidKey } from "./push.ts";
+import { declares, parseApis } from "../dashboard/src/lib/swbn/manifest.ts";
+import { storageNoticeKey } from "./storage-warning.ts";
+import { PUSH_MAX_BYTES, appNoticeKey, pushGone, decidePush, encryptPush, noticeRecipient, parseDevice, pushEndpoint, pushPayload, pushRequest, vapidKey } from "./push.ts";
 
 const b = (s: string) => new Uint8Array(fromBase64(s.replace(/\s+/g, "")));
 
@@ -153,4 +155,32 @@ test("a push's payload fits one record, cutting the body by whole characters", (
     assert.ok(body.endsWith("…"));
     assert.ok(!/[\uD800-\uDBFF]…$/.test(body), "no half a surrogate pair");
   }
+});
+
+test("an app's key replaces only its own notice from that file", () => {
+  const k = appNoticeKey("did:a", "f1", "card-7", "notify");
+  assert.equal(appNoticeKey("did:a", "f1", "card-7", "notify"), k);
+  assert.notEqual(appNoticeKey("did:b", "f1", "card-7", "notify"), k);
+  assert.notEqual(appNoticeKey("did:a", "f2", "card-7", "notify"), k);
+  // Never appOS's own storage notice for the file.
+  assert.notEqual(appNoticeKey("did:a", "f1", "x", "notify")!.split(" ")[0], storageNoticeKey("did:a", "f1").split(" ")[0]);
+  assert.equal(appNoticeKey("did:a", "f1", undefined, "notify"), undefined);
+  for (const bad of ["", "a".repeat(65), "tab\t", "é", 7, null]) assert.throws(() => appNoticeKey("did:a", "f1", bad, "removeNotification"), /removeNotification\(\): a key is/);
+});
+
+test("pushes are asked about only for an app that lists notifications", () => {
+  assert.equal(declares(parseApis(["notifications"]), "notifications"), true);
+  assert.equal(declares(parseApis(["ai"]), "notifications"), false);
+  // A manifest from before appos.apis may use every other API, but not this one.
+  assert.equal(declares(undefined, "notifications"), false);
+  assert.equal(declares(undefined, "ai"), true);
+});
+
+test("a device is dropped when its push service says it's gone, but not in its first minutes", () => {
+  const now = 100 * 60_000;
+  assert.equal(pushGone(410, { at: now - 60 * 60_000 }, now), true);
+  assert.equal(pushGone(404, { at: now - 60 * 60_000 }, now), true);
+  assert.equal(pushGone(410, { at: now - 5_000 }, now), false);
+  assert.equal(pushGone(500, { at: 0 }, now), false);
+  assert.equal(pushGone(201, { at: 0 }, now), false);
 });

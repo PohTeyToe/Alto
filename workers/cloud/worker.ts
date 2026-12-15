@@ -58,7 +58,7 @@ import { importUrlKey } from "./signed-url";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
 import { unnamedStorageNotice } from "./storage-warning";
-import { MAX_DEVICES, decidePush, pushPayload, sendPush, vapidKey, type PushDevice, type PushPolicy } from "./push";
+import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
 export interface Env {
   LOADER: WorkerLoader;
@@ -339,7 +339,7 @@ export interface Notice {
   title: string;
   body?: string;
   at: number;
-  /** One notice per key: a newer one takes its place (a file's storage notice, storage-warning.ts). */
+  /** One notice per key: a newer one takes its place (a file's storage notice, storage-warning.ts; an app's notify(), push.ts appNoticeKey). */
   key?: string;
   /**
    * Where a tap opens it, in the shell: a file's address (/<handle>/<folders>/<name>) for a storage notice, the file
@@ -458,7 +458,8 @@ export class Inbox extends DurableObject<Env> {
     const contact = shellOrigins(this.env)[0]!;
     const sent = await Promise.allSettled(devices.map((d) => sendPush(d, payload, key, contact)));
     const statuses = sent.map((r) => (r.status === "fulfilled" ? r.value.status : 0));
-    const gone = devices.filter((_, i) => statuses[i] === 404 || statuses[i] === 410).map((d) => d.endpoint);
+    const now = Date.now();
+    const gone = devices.filter((d, i) => pushGone(statuses[i]!, d, now)).map((d) => d.endpoint);
     if (gone.length) this.removeDevices(gone);
     const failed = statuses.filter((s) => s < 200 || (s >= 300 && s !== 404 && s !== 410));
     log("push", { app: n.app, devices: devices.length, sent: statuses.filter((s) => s >= 200 && s < 300).length, gone: gone.length, ...(failed.length ? { failed } : {}) });
@@ -799,6 +800,15 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   }
   notify(message: unknown) {
     return this.#runner().platformNotify(message);
+  }
+  async removeNotification(message: unknown) {
+    try {
+      return await this.#runner().platformRemoveNotification(message);
+    } catch (e) {
+      // The file's runner still on the code before it, for a moment after a deploy.
+      if (e instanceof Error && e.message.includes('does not implement the method "platformRemoveNotification"')) throw new Error("removeNotification(): not available here yet; try again in a minute.");
+      throw e;
+    }
   }
   members() {
     return this.#runner().platformMembers();

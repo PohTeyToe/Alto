@@ -1,5 +1,7 @@
-// Web push for the notices apps send (env.appos.notify; workers/cloud/push.ts), the shell's side: this device.
+// Web push for the notices apps send (env.appos.notify; workers/cloud/push.ts), the shell's side.
 //
+// - Each app's grant ("notifications", src/lib/permissions.ts), for an app that lists it in appos.apis, is in the
+//   account, through the grant outbox, so the cloud pushes only for the apps the person allowed.
 // - Each device is turned on in Settings, from a click (Safari and Firefox ask only then): the shell asks the browser,
 //   subscribes its service worker (src/sw.js, production builds only), and gives the account the subscription.
 // - A device holds one account's subscription. Turning it on makes a new one, which ends any before it (another
@@ -13,13 +15,11 @@ import { loadAccount, notifications } from "./cloud";
 import { META, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";
 import { fromBase64 } from "./swbn/keys";
-import type { PushSummary } from "../../../cloud/push";
+import { standing } from "./ai-account";
+import type { PushPolicy, PushSummary } from "../../../cloud/push";
 
-/**
- * Settings shows Notifications once apps can ask to push (each app's grant, which apps ask for in their manifest):
- * until then a device turned on would get nothing.
- */
-export const PUSH_READY = false;
+/** Settings shows Notifications (it waited for apps to be able to ask for the grant). */
+export const PUSH_READY = true;
 
 const push = accountResource<PushSummary>("push");
 const call = push.call;
@@ -31,6 +31,30 @@ async function failure(res: Response): Promise<Error & { code: string }> {
 
 /** The account's push: the key devices subscribe with (null: not set up here), and each app's grant. Null signed out. */
 export const loadCloudPush = push.load;
+
+/**
+ * Sets (or, null, forgets: ask again) an app's notifications grant in the account, as `as` (the cloud refuses it,
+ * "other-user", when someone else is signed in): the grant outbox's (src/lib/grant-outbox.ts). `at`: when the person
+ * made it; the account takes it only if no later decision stands there. Resolves with the decision that stands after,
+ * which the kept answer takes first. Throws the refusal.
+ */
+export async function putPushPolicy(did: string, policy: PushPolicy | null, as?: string, at?: number): Promise<PushPolicy | null> {
+  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
+  const res = await call(`/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
+  if (!res.ok) throw await failure(res);
+  const stands = standing<PushPolicy>(await res.json().catch(() => null), did, policy);
+  takePushPolicy(did, stands);
+  void loadCloudPush(true);
+  return stands;
+}
+
+/** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
+export function takePushPolicy(did: string, policy: PushPolicy | null): void {
+  push.patch((s) => {
+    if (policy) s.apps[did] = policy;
+    else delete s.apps[did];
+  });
+}
 
 /**
  * Where this device stands: no web push here; an iPhone or iPad, which gets it only with appOS on its Home Screen;
@@ -59,7 +83,7 @@ function onDevicePushChanged(fn: () => void): () => void {
 }
 const changed = () => listeners.forEach((fn) => fn());
 
-/** What each state means, where the person turns notifications on (Settings). */
+/** What each state means, where the person turns notifications on (Settings) or allows an app (its prompt). */
 export const DEVICE_PUSH_TEXT: Record<DevicePush, string> = {
   unsupported: "This browser can't get notifications from appOS. Your other devices can.",
   "home-screen": "On iPhone and iPad, notifications come only to appOS on the Home Screen: in Safari, tap Share, then Add to Home Screen.",

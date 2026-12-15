@@ -191,6 +191,16 @@ const same = await board.profiles();            // in the app
 - `schedule(when, data, { key: "tick" })` replaces the pending schedule with that key. Use it for a timer you
   keep one of, instead of tracking ids. Without a key, nothing is replaced.
 
+## Notifications
+
+- `await env.appos.notify({ title, body?, user?, key? })` puts a notice in the Inbox of the file's owner (by default) or of `user`, a member. Anyone else is refused. Tapped, in the account menu or on a device, it opens the file. The app never gives a URL.
+- `key` (1 to 64 printable ASCII characters): a newer notice with the same key from this file replaces the older one, in the Inbox and on the person's devices. Keys are per app and file, so an app never replaces another app's notice.
+- `await env.appos.removeNotification({ key, user? })` takes that notice out of the Inbox. Each device closes it the next time appOS opens or comes back into view there; removing never sends a push.
+- At most 30 notices per file per hour, pushed or not.
+- Pushes: an app that lists `"notifications"` in its manifest's `appos.apis` gets its notices pushed to the person's devices, even with appOS closed. A manifest without `appos.apis` doesn't get pushes; it has to list it. appOS asks the person as the app opens, or from its newest notice in the account menu. It only asks someone signed in, and the app's page can't raise the question or read the answer. Each person allows each app once, on any device; the later decision wins. They turn notifications on for each device in Settings, Notifications.
+- A push shows the app's name, as it was when the person allowed it, as its title, with the notice's title and body under it.
+- In the cloud only, for now.
+
 ## Webhooks
 
 - `await env.appos.webhookUrl()` gives a public URL for this LiveWorker. A `POST` to it runs `onWebhook(request)`.

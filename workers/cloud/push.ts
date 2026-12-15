@@ -15,6 +15,15 @@ export const PUSH_MAX_BYTES = 3993;
 const TTL_S = 24 * 3600;
 /** How long one push service gets to answer. */
 const SEND_MS = 10_000;
+/**
+ * How long a new subscription is kept through a 404 or 410: Chrome's push service answers 410 for one made seconds
+ * before, on a browser profile that had never subscribed, and takes the next push fine.
+ */
+const NEW_DEVICE_MS = 10 * 60_000;
+
+/** Whether a push service's answer ends the device's subscription in the account: a 404 or 410, once it is past NEW_DEVICE_MS. */
+export const pushGone = (status: number, device: Pick<PushDevice, "at">, now: number): boolean => (status === 404 || status === 410) && now - device.at > NEW_DEVICE_MS;
+
 /** The most devices one person turns notifications on for; turning on one more ends the oldest's. */
 export const MAX_DEVICES = 10;
 /** The longest app name a push shows. */
@@ -80,10 +89,24 @@ export function decidePush(held: PushGrants, patch: Record<string, PushPolicy | 
  * Whom a file's notice (env.appos.notify) is for: `user`, else the owner. Only the file's owner or a member: an app
  * can't reach, or push to, anyone else's Inbox through a file.
  */
-export function noticeRecipient(file: { owner: string; members: Record<string, unknown> }, user: unknown): string {
+export function noticeRecipient(file: { owner: string; members: Record<string, unknown> }, user: unknown, call = "notify"): string {
   const who = typeof user === "string" ? user : file.owner;
-  if (who !== file.owner && !Object.hasOwn(file.members, who)) throw new Error("notify(): that user is not in this live file.");
+  if (who !== file.owner && !Object.hasOwn(file.members, who)) throw new Error(`${call}(): that user is not in this live file.`);
   return who;
+}
+
+/** An app's key for a notice, as notify() and removeNotification() take it: 1 to 64 printable ASCII characters. */
+const NOTICE_KEY = /^[\x20-\x7e]{1,64}$/;
+
+/**
+ * A notify() notice's key in the Inbox (and its push's tag): the app's key, under the app and the file, so an app
+ * replaces or removes only its own notices from that file, never another app's or appOS's own (storage-warning.ts).
+ * Throws for a key that isn't 1 to 64 printable ASCII characters; undefined for none.
+ */
+export function appNoticeKey(app: string, file: string, key: unknown, call: string): string | undefined {
+  if (key === undefined) return undefined;
+  if (typeof key !== "string" || !NOTICE_KEY.test(key)) throw new Error(`${call}(): a key is 1 to 64 printable ASCII characters.`);
+  return `notify ${app} ${file} ${key}`;
 }
 
 /** The push services browsers subscribe with (Chrome's, Firefox's, Edge's, Safari's): the hosts, or the domains they're under. */
@@ -216,13 +239,13 @@ export async function pushRequest(device: PushDevice, plaintext: Uint8Array, key
 }
 
 /**
- * Sends one push. `gone`: the push service says the subscription ended (404, 410), so the account drops the device.
- * `contact` is the VAPID subject, the push service's way to reach appOS: the shell's origin.
+ * Sends one push; answers the push service's status (pushGone reads it). `contact` is the VAPID subject, the push
+ * service's way to reach appOS: the shell's origin.
  */
-export async function sendPush(device: PushDevice, plaintext: Uint8Array, key: VapidKey, contact: string): Promise<{ status: number; gone: boolean }> {
+export async function sendPush(device: PushDevice, plaintext: Uint8Array, key: VapidKey, contact: string): Promise<{ status: number }> {
   const res = await fetch(await pushRequest(device, plaintext, key, contact), { signal: AbortSignal.timeout(SEND_MS) });
   await res.body?.cancel();
-  return { status: res.status, gone: res.status === 404 || res.status === 410 };
+  return { status: res.status };
 }
 
 /** A notice as a push carries it: what the shell's service worker reads (workers/dashboard/src/sw.js). */
