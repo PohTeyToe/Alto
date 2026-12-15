@@ -10,9 +10,19 @@
 /** The line security falls under, in the owner's engineering philosophy. */
 export const SECURE_LINE = "It is efficient and secure";
 
-/** Every unwritten name filed reviews used (1388 reviews, Dec 15), keyed lowercase: true when it is security. */
-const KNOWN: Record<string, boolean> = {
+/** The unwritten names past reviews used (1388 reviews, Dec 15), and security names reviews missed, keyed lowercase: true
+ * when it is security. The Blueprints gardener classifies new ones (newName) for this list. */
+const KNOWN = new Map<string, boolean>(Object.entries({
   security: true,
+  "trust of origins": true,
+  "untrusted input": true,
+  "prompt injection": true,
+  "origin validation": true,
+  privacy: true,
+  "sql injection": true,
+  "access control": true,
+  "leaked keys": true,
+  pii: true,
   "a check fails only on what it guards": false,
   "behavior callers rely on stays the same": false,
   correctness: false,
@@ -29,11 +39,11 @@ const KNOWN: Record<string, boolean> = {
   "one rule lives in one place": false,
   "one-way doors wait for a person": false,
   "review findings get an answer": false,
-};
+}));
 
 /** New names that plainly say security, as whole words only: no phrases, no stems. */
 const SECURITY_WORDS =
-  /\b(?:secure|security|insecure|secrets?|auth|authn|authz|authentication|authorization|tokens?|csp|xss|csrf|(?<!memory )leaks?|credentials?|permissions?|encryption|sandbox)\b/i;
+  /\b(?:secure|security|insecure|secrets?|auth|authn|authz|authentication|authorization|tokens?|csp|xss|csrf|(?<!memory )leaks?|trust|trusted|untrusted|(?<!dependency )injection|privacy|pii|access control|leaked|credentials?|permissions?|encryption|sandbox)\b/i;
 
 const keyOf = (name: string) => name.trim().replace(/\s+/g, " ").replace(/[.:;]+$/, "").toLowerCase();
 
@@ -42,7 +52,7 @@ const keyOf = (name: string) => name.trim().replace(/\s+/g, " ").replace(/[.:;]+
  * SECURE_LINE), known (files), or new (files, marked for the gardener to classify).
  */
 export function classifyName(restsOn: string): "security" | "known" | "new" {
-  const known = KNOWN[keyOf(restsOn)];
+  const known = KNOWN.get(keyOf(restsOn));
   if (known !== undefined) return known ? "security" : "known";
   return SECURITY_WORDS.test(restsOn) ? "security" : "new";
 }
