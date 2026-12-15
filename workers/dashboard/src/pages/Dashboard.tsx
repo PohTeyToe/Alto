@@ -1,7 +1,6 @@
 import { fileRemoveFailed } from "../lib/error-filing";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { installFiles } from "../components/DropToInstall";
-import { isIos } from "../lib/pwa";
+import { useAppFilePicker } from "../components/DropToInstall";
 import { openRemoteApp } from "../lib/remote-apps";
 import { Invited } from "../components/Invited";
 import { useNavigate } from "react-router";
@@ -17,7 +16,7 @@ import {
 import { Icon, IconSwap } from "../components/Icon";
 import { Menu, type MenuItem, type MenuProps } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
-import { downloadApp, getApp, listApps, onAppsChanged, publisherLabel, type AppSummary } from "../lib/apps";
+import { downloadApp, getApp, listApps, madeHere, onAppsChanged, publisherLabel, type AppSummary } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { FILES_APP_DID } from "../lib/files-app";
@@ -63,9 +62,8 @@ type Filter = "made" | "added" | "updates";
 const FILTERS: Record<Filter, string> = { made: "Made here", added: "Added", updates: "Updates" };
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
 const snippet = (description?: string) => description?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;
-const madeHere = (a: AppSummary) => a.source?.kind === "push" || a.source?.kind === "dev" || a.source?.kind === "fork";
 const passes = (a: AppSummary, on: ReadonlySet<Filter>) =>
-  (on.has("made") === on.has("added") || on.has("made") === madeHere(a)) && (!on.has("updates") || Boolean(a.updates?.available));
+  (on.has("made") === on.has("added") || on.has("made") === madeHere(a.source)) && (!on.has("updates") || Boolean(a.updates?.available));
 
 /** Home's apps as list rows or as the icon grid: kept on this device. */
 type View = "list" | "grid";
@@ -110,7 +108,7 @@ export function Dashboard() {
       localStorage.setItem(VIEW_KEY, v);
     } catch {}
   };
-  const fileInput = useRef<HTMLInputElement>(null);
+  const appFile = useAppFilePicker();
   const searchInput = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -316,7 +314,7 @@ export function Dashboard() {
 
   const addMenu = (e: MouseEvent<HTMLButtonElement>) =>
     buttonMenu(e.currentTarget, "Add", [
-      { label: "App file…", run: () => fileInput.current?.click() },
+      { label: "App file…", run: appFile.pick },
       { label: "Open by URL…", run: () => setSheet({ kind: "url" }) },
     ]);
 
@@ -416,19 +414,7 @@ export function Dashboard() {
             <Icon name="add-01" size={18} />
             Add
           </button>
-          <input
-            ref={fileInput}
-            type="file"
-            // iOS greys out files of a type it doesn't know: there installFromFile checks the extension.
-            accept={isIos() ? "" : ".swbn,.wbn"}
-            aria-label="App file to add"
-            hidden
-            onChange={(e) => {
-              const picked = [...(e.target.files ?? [])];
-              e.target.value = "";
-              installFiles(picked);
-            }}
-          />
+          {appFile.input}
         </div>
       </div>
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
