@@ -6,8 +6,11 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symli
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
-/** The runner's folder on this machine: kits, runs/ and secrets/ (runner.ts). */
-export const HOME = join(homedir(), ".bakeoff");
+/**
+ * The runner's folder on this machine: kits, runs/ and secrets/ (runner.ts). appOS Cloud's image sets BAKEOFF_HOME to
+ * a folder its slots' users can reach, which root's home isn't (Dockerfile, cloud stage).
+ */
+export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 
 /** The kit's sources, keyed by their paths in the repository ("./packages/appos-client/README.md"). */
 const KIT_FILES = import.meta.glob(

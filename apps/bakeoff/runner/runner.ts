@@ -3,6 +3,9 @@
 //   bakeoff-runner <the Bakeoff file's link>        CLAUDE_CODE_OAUTH_TOKEN in its environment: the agent's account;
 //                                                    ANTHROPIC_API_KEY for craft runs (keyproxy.ts), and
 //                                                    BAKEOFF_RUN_TOKENS, each craft run's budget (2,000,000)
+//   bakeoff-runner --kind cloud <link>               appOS Cloud's runner: craft runs queued for appOS Cloud only,
+//                                                    paid from ANTHROPIC_API_KEY (cloud.ts); signed out, it signs
+//                                                    in first, its link and code in its output
 //   bakeoff-runner copy <from link> <to link>        copies one file's ended runs into another (copyRuns), to move
 //                                                    a file to another host
 //
@@ -60,7 +63,6 @@ import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { connect } from "../../../packages/appos-cli/src/mcp-app.ts";
 import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type TracePart } from "../backend/src/store.ts";
-import { runCraft, type Claude } from "./craft.ts";
 import dockerfile from "./Dockerfile?raw";
 import firewall from "./firewall.sh?raw";
 import sandbox from "./sandbox.sh?raw";
@@ -506,6 +508,8 @@ export interface Built {
   more: number;
   trace: TraceRead[];
 }
+/** collect.mjs's argument: what a run keeps, and whether this is the last read (and of a folder that isn't a repository yet). */
+export const collectArgs = (final: boolean, start = false) => JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, final, start });
 /**
  * Reads a run's repository and trace in a container with no network and no token: the working tree so far, or at the
  * end its last commit, and what is new of the trace (none without `traceDir`: a craft run's). With `start`, a folder
@@ -514,7 +518,7 @@ export interface Built {
  */
 export const readBuilt = (dir: string, traceDir: string | undefined, tree: Built["tree"], traced: Traced, final: boolean, start = false, work?: string) =>
   script(
-    [collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, final, start })],
+    [collect, collectArgs(final, start)],
     JSON.stringify({ tree, trace: Object.fromEntries(Object.entries(traced).map(([path, [bytes, hash]]) => [path, [bytes, hash]])) }),
     ["-v", `${dir}:/work`, ...(traceDir ? ["-v", `${traceDir}:/trace:ro`] : [])],
     undefined,
@@ -707,12 +711,12 @@ export function ensureImage() {
     docker(["image", "inspect", IMAGE]);
   } catch {
     say(`Building ${IMAGE}…`);
-    docker(["build", "-q", "-t", IMAGE, "-"], dockerfile);
+    docker(["build", "-q", "--target", "sandbox", "-t", IMAGE, "-"], dockerfile);
   }
 }
 
 /** Runs one claimed run to its end, reporting as it goes. */
-async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
+export async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
   const antigravity = run.agent === "antigravity";
   /**
    * Antigravity's sign-in, for this run only: read from the keychain into a file in a folder of its own (only this
@@ -907,12 +911,18 @@ export const script = (args: string[], input: string, mounts: string[], timeoutM
 };
 
 /**
- * Packs and signs the app in `dir` (sign.mjs, with `options`) in a container with no network and no token, as the did:key
- * of a key made there for this run alone and gone with it, and sends it to the file with add_app, its name (the agent's
- * manifest's) redacted. Answers the app's name and did.
+ * Packs and signs the app in `dir` (sign.mjs, with `options`) in a container with no network and no token, as the
+ * did:key of a key made there for this run alone and gone with it, and sends it to the file (uploadApp).
  */
-export async function signApp(file: Pick<Bakeoff, "call">, id: number, dir: string, options: Record<string, unknown>, redact: (text: string) => string): Promise<{ name: string; did: string }> {
-  const app = JSON.parse(await script([sign, JSON.stringify({ ...options, max: LIMITS.app })], "", ["-v", `${dir}:/work:ro`, "-v", `${await ensureKit({ docs: false })}:/appos:ro`])) as { name: string; did: string; bundle: string };
+export const signApp = async (file: Pick<Bakeoff, "call">, id: number, dir: string, options: Record<string, unknown>, redact: (text: string) => string) =>
+  uploadApp(file, id, await script([sign, JSON.stringify({ ...options, max: LIMITS.app })], "", ["-v", `${dir}:/work:ro`, "-v", `${await ensureKit({ docs: false })}:/appos:ro`]), redact);
+
+/**
+ * Sends the app sign.mjs printed to the file with add_app, part by part, its name (the agent's manifest's) redacted.
+ * Answers the app's name and did.
+ */
+export async function uploadApp(file: Pick<Bakeoff, "call">, id: number, signed: string, redact: (text: string) => string): Promise<{ name: string; did: string }> {
+  const app = JSON.parse(signed) as { name: string; did: string; bundle: string };
   const bytes = (app.bundle.length * 3) / 4;
   if (bytes > LIMITS.app) throw new Error(`The app is ${Math.round(bytes / 1e6)} MB; Bakeoff keeps apps up to ${LIMITS.app / 1024 / 1024} MB.`);
   for (let part = 0; part * LIMITS.appPart < app.bundle.length; part++) {
@@ -945,8 +955,11 @@ export function sweep() {
   if (containers.length) docker(["rm", "-f", ...containers]);
 }
 
-/** Takes queued runs for good: claims one, runs it, and when none waits, waits for `queued`. */
-export async function serve(file: Bakeoff, runner: string, token: string, claude: Claude | undefined, agents: readonly string[]): Promise<never> {
+/** What a runner claims: the agents it runs, the kinds of run, and where it runs (claim's arguments). */
+type Claims = { agents: readonly string[]; kinds: readonly string[]; on?: string };
+
+/** Takes queued runs for good: claims one, runs it with `run`, and when none waits, waits for `queued`. */
+export async function serve(file: Bakeoff, runner: string, claims: Claims, run: (run: Run) => Promise<void>): Promise<never> {
   let cursor: string | undefined;
   let low = false;
   for (;;) {
@@ -958,9 +971,9 @@ export async function serve(file: Bakeoff, runner: string, token: string, claude
         continue;
       }
       low = false;
-      const { run } = await file.call<{ run: Run | null }>("claim", { runner, agents, kinds: ["build", "convert", "craft"], ticket: randomUUID() });
-      if (run) {
-        await (run.craft ? runCraft(file, run, claude) : runOne(file, run, token));
+      const { run: claimed } = await file.call<{ run: Run | null }>("claim", { runner, ...claims, ticket: randomUUID() });
+      if (claimed) {
+        await run(claimed);
         continue;
       }
       cursor = await file.queued(cursor, WAIT_MS);

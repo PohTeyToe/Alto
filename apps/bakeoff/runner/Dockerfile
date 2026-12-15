@@ -3,7 +3,10 @@
 # Chromium it studies websites in (a craft run, craft.sh), and a web bundle packer. The agent runs as `node`
 # (uid 1000) with no capabilities; it sees only its run's folder, mounted at /work (and a convert run appOS's kit,
 # read-only at /appos), and the internet.
-FROM node:24-bookworm
+#
+# Its cloud stage is appOS Cloud's runner (cloud.ts): the same sandbox with the runner in it, which a container host
+# runs as one long-lived container (README, "appOS Cloud's runner"). The runner on a Mac builds only the sandbox.
+FROM node:24-bookworm AS sandbox
 RUN apt-get update \
   && apt-get install -y --no-install-recommends iptables chromium fonts-liberation fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/*
@@ -52,3 +55,18 @@ RUN git config --system user.name "Bakeoff agent" \
 # of a compromised renderer rather than closing it; Chromium's own sandbox would.
 RUN echo 'unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL' > /etc/chromium.d/bakeoff-no-secrets
 WORKDIR /work
+
+# appOS Cloud's runner, built from this folder after the runner's own build (vite.config.ts). Its firewall is set once,
+# as it starts, for the whole container; then the runner runs as root, keeping its appOS sign-in in /data (a volume
+# only root can read), and each run's Craft Anything as its slot's own user (bakeoff1 to bakeoff8, one per slot of
+# BAKEOFF_CONCURRENCY) in a folder only that user can enter, under /var/lib/bakeoff.
+FROM sandbox AS cloud
+COPY dist/bakeoff-runner.mjs firewall.sh /opt/bakeoff/
+ENV XDG_CONFIG_HOME=/data/config BAKEOFF_HOME=/var/lib/bakeoff
+# tini is the container's first process: it reaps what a run leaves behind when its slot's processes are killed, which
+# the runner (a child of it) can't, so they don't pile up as zombies.
+RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/* \
+  && mkdir -m 700 /data && mkdir -p /var/lib/bakeoff \
+  && for slot in 1 2 3 4 5 6 7 8; do useradd --no-create-home --shell /usr/sbin/nologin --uid $((2000 + slot)) "bakeoff$slot"; done
+VOLUME /data
+ENTRYPOINT ["/usr/bin/tini", "--", "/bin/bash", "-c", "bash /opt/bakeoff/firewall.sh && exec node /opt/bakeoff/bakeoff-runner.mjs \"$@\"", "bakeoff-runner"]

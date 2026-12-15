@@ -1,8 +1,9 @@
 // A craft run (backend/src/craft.ts): Craft Anything rebuilding a target from the run's prompt, driven over its MCP
 // server, which runs in the run's sandbox and keeps the build going inside it for as long as it lives:
 //
-//   1. The sandbox starts Craft Anything's MCP server (craft.sh: the run's firewall, then as `node` with no
-//      capabilities, Claude Code as its builder, Clean room or Deep as the run asks), on the run's folder. Claude Code
+//   1. The sandbox starts Craft Anything's MCP server (craft.sh: as `node` with no capabilities behind the run's
+//      firewall, Claude Code as its builder, Clean room or Deep as the run asks), on the run's folder: in a container
+//      of the run's own on this computer (dockerSandbox), or in appOS Cloud's runner container (cloud.ts). Claude Code
 //      reaches Claude through the runner's key proxy (keyproxy.ts) with a token for this run alone: the key itself
 //      never enters the run, whose builder a hostile site could steer into reading anything the run can.
 //   2. rebuild_start makes the project at <folder>/project and starts it. Craft Anything asks before it runs a coding
@@ -179,7 +180,7 @@ function outcome(status: Status, shown: Shown): { failed?: string } | undefined 
 }
 
 /** Where a craft run's Craft Anything runs, and how the runner reaches what it made. */
-interface Sandbox {
+export interface Sandbox {
   /** Craft Anything's MCP server, on stdio. */
   server: StdioServerParameters;
   /** The run's folder as Craft Anything sees it. */
@@ -258,6 +259,12 @@ async function sendImage(file: Pick<Bakeoff, "call">, id: number, name: string, 
   }
 }
 
+/** How a craft run runs: its sandbox (by the run's folder and what Claude Code gets), and how long it may take. */
+interface CraftOptions {
+  open?: (dir: string, env: Record<string, string>) => Sandbox;
+  timeoutMs?: number;
+}
+
 /**
  * What craft runs reach Claude with: the runner's key proxy at `base` (the address a run is given), its key (to
  * redact), and each run's budget of tokens.
@@ -270,7 +277,7 @@ export interface Claude {
 }
 
 /** Runs one claimed craft run to its end, reporting as it goes; without `claude`, fails it at once. */
-export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Claude | undefined): Promise<void> {
+export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Claude | undefined, { open = (dir, env) => dockerSandbox(run, dir, { ...env, BAKEOFF_PROXY_PORT: String(claude!.proxy.port) }), timeoutMs = TIMEOUT_MS }: CraftOptions = {}): Promise<void> {
   if (!claude) {
     await file.call("finish", { id: run.id, status: "failed", commits: [], error: NO_KEY });
     return void say(`Run ${run.id}: ${NO_KEY}`);
@@ -294,7 +301,7 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
   let stopFor: string | undefined;
   live.set(dir, (why) => (stopFor = why));
   try {
-    sandbox = dockerSandbox(run, dir, { ...proxyEnv(claude.base, token), BAKEOFF_PROXY_PORT: String(proxy.port) });
+    sandbox = open(dir, proxyEnv(claude.base, token));
     const box = sandbox;
     const project = `${box.work}/project`;
     say(`Run ${run.id}: started (Craft Anything, ${MODES[craft.mode]}).`);
@@ -315,7 +322,7 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
 
     const parse = activityParser();
     const images = new Map<string, string>();
-    const deadline = Date.now() + TIMEOUT_MS;
+    const deadline = Date.now() + timeoutMs;
     let seen = 0;
     let missed = 0;
     let shown: Shown | undefined;
@@ -399,7 +406,7 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, claude: Cl
         await call("rebuild_stop", { project }).catch(() => {});
         break;
       }
-      const stopped = Date.now() > deadline ? `Stopped after ${Math.round(TIMEOUT_MS / 60_000)} minutes.` : stopFor;
+      const stopped = Date.now() > deadline ? `Stopped after ${Math.round(timeoutMs / 60_000)} minutes.` : stopFor;
       if (stopped) {
         failed = stopped;
         await call("rebuild_stop", { project }).catch(() => {});
