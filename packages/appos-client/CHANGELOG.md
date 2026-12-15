@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: on a page appOS served whose sandbox agent didn't run (a policy or browser refused it), the SDK took the page
+  framing the app for appOS. It now talks to no parent there: calls reject with `no-shell`.
 - Notifications reach people's devices. An app that lists `"notifications"` in `appos.apis` has its LiveWorkers'
   `env.appos.notify()` notices pushed to the devices where the person turned notifications on, even with appOS
   closed, once they allow the app (appOS asks as it opens; the frame can't ask). A manifest without `appos.apis`

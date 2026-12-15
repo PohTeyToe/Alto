@@ -26,7 +26,7 @@
 import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
-import { parentOrigin } from "./parent-origin.ts";
+import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
 import { askBroker, callTarget, controlCall, DbatError, directFetch, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
 import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
 
@@ -102,6 +102,8 @@ function ask<T>(
   if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from appOS."));
   const id = `${Date.now()}-${++seq}`;
   const origin = parentOrigin();
+  // appOS's agent checked no parent here: the page framing this one is nobody's shell.
+  if (origin === NO_CHECKED_PARENT) return Promise.reject(new CloudError("no-shell", "appOS couldn't check the page this app runs in."));
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       removeEventListener("message", onMessage);
