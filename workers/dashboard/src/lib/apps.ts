@@ -12,7 +12,7 @@ import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
 import { tabMemo } from "./tab-memo";
 import { readMintDid } from "../../../cloud/mint-did";
-import { appBytes, installFrom, type StoredRanges } from "./hosted";
+import { appBytes, appManifest, installFrom, type StoredRanges } from "./hosted";
 import type { RoleName } from "./roles";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -195,7 +195,10 @@ export interface AppSource {
   of?: string;
 }
 
-export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle">;
+export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle"> & {
+  /** Its manifest's description: what the app is, in a line. Read from the bundle for the list, never stored. */
+  description?: string;
+};
 
 /** Text for where an app came from, falling back to its name. */
 export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string {
@@ -351,7 +354,8 @@ function fileName(source: AppSource) {
 
 function summarize(app: InstalledApp): AppSummary {
   const { bundle: _, pendingBundle: __, ...summary } = app;
-  return summary;
+  const description = appManifest(app).description;
+  return description ? { ...summary, description } : summary;
 }
 
 /**
