@@ -12,25 +12,14 @@ import { Avatar } from "./Avatar";
 import { Menu } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 
-/** Last in the header, across from appOS's tab: New (a link to Dev), and the person's avatar with its menu. */
 export function HeaderMenus() {
   return (
     <div className="header-menus">
-      <NewLink />
+      <NavLink to="/dev" className="ghost header-developer">
+        Developer
+      </NavLink>
       <AccountMenu />
     </div>
-  );
-}
-
-/** New: a link to Dev, where the person makes an app and works on their own. Adding one someone else made is Home's Add. */
-function NewLink() {
-  return (
-    <NavLink to="/dev" className="ghost header-new" aria-label="New">
-      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-        <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-      <span>New</span>
-    </NavLink>
   );
 }
 

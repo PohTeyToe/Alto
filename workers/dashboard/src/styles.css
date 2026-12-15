@@ -128,7 +128,7 @@ body {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
-/* New (a link) and the avatar, last in the header (src/components/HeaderMenus.tsx), and the avatar's menu. */
+/* Developer and the account menu at the end of the header (HeaderMenus.tsx). */
 .header-menus {
   flex: none;
   margin-left: auto;
@@ -138,15 +138,14 @@ body {
   gap: 8px;
 }
 
-a.ghost.header-new {
+a.ghost.header-developer {
   height: 30px;
-  gap: 6px;
   border-color: var(--border);
   border-radius: 8px;
   color: var(--fg);
 }
 
-a.ghost.header-new[aria-current="page"] {
+a.ghost.header-developer[aria-current="page"] {
   background: var(--subtle);
 }
 
@@ -434,15 +433,6 @@ a.ghost.header-new[aria-current="page"] {
   }
   .app-tab-name {
     max-width: 96px;
-  }
-  /* New is its plus alone. */
-  a.ghost.header-new {
-    width: 30px;
-    padding: 0;
-    justify-content: center;
-  }
-  .header-new span {
-    display: none;
   }
 }
 
