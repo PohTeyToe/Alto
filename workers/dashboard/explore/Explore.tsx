@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import apps from "virtual:store-apps";
 import { Button, Footer, IconSwap, NavBar } from "./ds";
+import { AppDetails, type App } from "./AppDetails";
+import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 
@@ -12,6 +14,7 @@ const open = () => location.assign(member ? "/" : `/api/auth/login?return=${enco
 
 export function Explore() {
   const [lang, setLang] = useState(() => chosen() ?? detected);
+  const [detail, setDetail] = useState<App>();
   const [dark, setDark] = useState(() => theme() === "dark");
   const t = LANGUAGES.find((l) => l.code === lang)!.strings;
   const label = member ? t.open : t.logIn;
@@ -39,15 +42,16 @@ export function Explore() {
           label: t.searchApps,
           placeholder: t.searchApps,
           emptyLabel: t.noMatch,
-          groups: [{ label: t.apps, items: apps.map((app) => ({ label: app.name, keywords: [app.description], media: app.icon ? <img className="ex-search-icon" src={app.icon} alt="" /> : undefined })) }],
-          onSelect: open,
+          groups: [{ label: t.apps, items: apps.map((app) => ({ label: app.name, keywords: [app.description], media: <AppIcon name={app.name} size={20} /> })) }],
+          onSelect: (item) => setDetail(apps.find((app) => app.name === item.label)),
         }}
         actions={[logIn, create]}
         sheetActions={[create, logIn]}
         pill={{ title: t.explore, action: <Button variant="outline" onClick={open}>{label}</Button> }}
       />
       <main>
-        <Apps t={t} open={open} />
+        <Apps t={t} open={open} onDetails={setDetail} />
+        <AppDetails app={detail} t={t} add={open} onClose={() => setDetail(undefined)} />
       </main>
       <Footer
         note={<a href="https://www.agentbase.dev/">© {new Date().getFullYear()} AgentbaseAI Inc.</a>}

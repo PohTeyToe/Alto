@@ -182,25 +182,47 @@ main {
   min-width: 0;
   padding: var(--space-6) 0;
 }
-.ex-catalog-tile {
+.ex-appicon {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: var(--fill);
-  color: var(--ink-secondary);
-  font-size: 16px;
+}
+.ex-appicon > svg {
+  display: block;
+  overflow: visible;
+}
+/* The glyph or letter on the front plate, which sits right of centre. */
+.ex-appicon-mark {
+  position: absolute;
+  top: 50%;
+  left: 58.3%;
+  display: inline-flex;
+  color: #fff;
   font-weight: 500;
-  object-fit: cover;
+  line-height: 1;
+  transform: translate(-50%, -50%);
 }
 .ex-catalog-text {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ex-catalog-text:hover .ex-catalog-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ex-catalog-text:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .ex-catalog-name {
   overflow: hidden;
@@ -236,12 +258,6 @@ main {
   }
 }
 
-/* An app's icon beside its name in the bar's search. */
-.ex-search-icon {
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-xs, 4px);
-}
 /* While a mouse drags the carousel it follows the pointer: no snap, and no text selection. */
 .ex-catalog-rows[data-dragging] {
   scroll-snap-type: none;
@@ -251,4 +267,124 @@ main {
 /* The name in the bar, at the page's heaviest weight (500). */
 .hs-navbar-brand {
   font-weight: 500;
+}
+
+/* An app's details (AppDetails.tsx): a dialog in the design system's dialog look, laid out as its AppDetails. */
+.ex-details {
+  box-sizing: border-box;
+  width: calc(100% - var(--space-32));
+  max-width: 560px;
+  max-height: calc(100dvh - var(--space-32));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--radius-2xl, 32px);
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-palette);
+}
+.ex-details[open] {
+  animation: hs-searchdlg-pop var(--duration-fast, 250ms) var(--ease-smooth-out, ease) both;
+}
+.ex-details::backdrop {
+  background: var(--scrim);
+}
+/* The page behind stays put while the dialog is open. */
+html:has(.ex-details[open]) {
+  overflow: hidden;
+}
+.ex-details-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  padding: var(--space-24);
+}
+/* The icon and the button sit level with the name; the text between them takes the room that is left. */
+.ex-details-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-16);
+}
+.ex-details-head .hs-btn {
+  margin-top: var(--space-2);
+}
+.ex-details h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+/* Who it is by, then what it is for, in full. */
+.ex-details-id p {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+/* Its box is the picture's shape before the picture loads, so nothing below it moves. */
+.ex-details-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface-sunken, var(--line));
+  object-fit: cover;
+  object-position: top;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ex-details h3 {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.ex-details dl {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+/* One fact a row, a hairline between rows; a long value wraps beside its label. */
+.ex-details dl > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: var(--space-16);
+  padding: var(--space-10, 10px) 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+}
+.ex-details dt {
+  color: var(--ink-muted);
+}
+.ex-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ex-details dl > div:last-child {
+  padding-bottom: 0;
+}
+@media (max-width: 480px) {
+  .ex-details-panel {
+    gap: var(--space-20, 20px);
+    padding: var(--space-20, 20px);
+  }
+  .ex-details-head {
+    gap: var(--space-12);
+  }
+  .ex-details dl > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-details[open] {
+    animation: none;
+  }
 }

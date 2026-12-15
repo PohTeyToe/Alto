@@ -3,11 +3,13 @@
 // Apps is the only section so far: every app the App Store lists (./store-apps.ts).
 import { useEffect, useRef, useState } from "react";
 import apps from "virtual:store-apps";
+import type { App } from "./AppDetails";
+import { AppIcon } from "./AppIcon";
 import { IconButton } from "./ds";
 import type { Strings } from "./strings";
 
-/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home). */
-export function Apps({ t, open }: { t: Strings; open: () => void }) {
+/** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home). `onDetails`: its row was pressed. */
+export function Apps({ t, open, onDetails }: { t: Strings; open: () => void; onDetails: (app: App) => void }) {
   // The rows are a carousel: three rows by two columns a view (one column on a phone), paged by a swipe or the arrows.
   const track = useRef<HTMLUListElement>(null);
   const [edge, setEdge] = useState({ start: true, end: true });
@@ -92,11 +94,11 @@ export function Apps({ t, open }: { t: Strings; open: () => void }) {
           <ul className="ex-catalog-rows" ref={track}>
             {apps.map((app) => (
               <li key={app.name} className="ex-catalog-row">
-                {app.icon ? <img className="ex-catalog-tile" src={app.icon} alt="" width={40} height={40} /> : <span className="ex-catalog-tile">{app.name[0]}</span>}
-                <div className="ex-catalog-text">
+                <AppIcon name={app.name} />
+                <button type="button" className="ex-catalog-text" aria-haspopup="dialog" onClick={() => onDetails(app)}>
                   <span className="ex-catalog-name">{app.name}</span>
                   <span className="ex-catalog-desc">{app.description}</span>
-                </div>
+                </button>
                 <IconButton icon="add-01" label={`${t.add} ${app.name}`} onClick={open} />
               </li>
             ))}
