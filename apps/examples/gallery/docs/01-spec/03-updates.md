@@ -62,7 +62,7 @@ App info has "Pin to this key" for a `did:web` or `did:plc` app, once its origin
 - **What it is for.** A domain that changes hands, or is taken over, can add a key and sign a build with it. A pinned app doesn't take that build. The worst that happens is that it stops opening.
 - **To keep an app past its domain's say**, [fork](02-signing.md#forks) it. A fork is a new `did:key` app with your key, and gets nothing of the publisher's.
 - **Where it is kept.** In appOS's record of the app on this device. The app's origin is never told: it trusts nothing on the word of the page around it, so every check it makes is the same for a pinned app.
-- An app opened by URL from a `.swbn` follows that URL, and has no pin.
+- An app opened by URL from a `.swbn` follows that URL, so it can't be pinned. Opening a `.swbn` by URL over a pinned app is an install like any other: another key's build is refused, the key's own goes in, and the app stays pinned and doesn't start following the URL.
 
 ## A minimum build
 

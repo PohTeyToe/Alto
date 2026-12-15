@@ -112,12 +112,22 @@ export function pinRefuses(app: { name: string; bundleId: string; source?: AppSo
 
 /**
  * The source a new build leaves on an app whose source was `prev`: a pin stays through an install that would write
- * the plain DID it follows (the build passed pinRefuses). An app that now follows a URL has no pin.
+ * the plain DID it follows (the build passed pinRefuses). Only "Follow <domain>" in App info ends a pin.
  */
-export function keepPin(prev: AppSource | undefined, next: AppSource, followsUrl = false): AppSource {
-  const pin = pinOf(next) ?? (next.kind === "did" && pinOf(prev)?.follows === next.value ? pinOf(prev) : undefined);
-  if (!pin) return next;
-  return followsUrl ? { kind: "did", value: pin.follows } : pinnedSource(pin.key, pin.follows);
+export function keepPin(prev: AppSource | undefined, next: AppSource): AppSource {
+  return next.kind === "did" && pinOf(prev)?.follows === next.value ? prev! : next;
+}
+
+/**
+ * A build read from a URL going in over the app `prev` (hosted.ts saveHosted), asked to follow that URL or not:
+ * throws when the app is pinned and its key didn't sign the build, however it was opened; else whether the app
+ * follows the URL from now on. A pinned app never does: what a URL serves next reaches its copy before this shell
+ * could refuse it, so it takes this one build and stays pinned to it.
+ */
+export function hostedOverPin(prev: { name: string; bundleId: string; source?: AppSource } | undefined, signed: Pick<SignedBundle, "signatures">, followsUrl: boolean): boolean {
+  const refused = prev && pinRefuses(prev, signed);
+  if (refused) throw new Error(refused);
+  return followsUrl && !pinOf(prev?.source);
 }
 
 type Fetch = (url: string) => Promise<Response>;

@@ -22,7 +22,7 @@ import { compareReleases, releaseLabel } from "./swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, readIcon, type BundleAt } from "./read-hosted";
-import { didSource, keepPin, pinRefuses } from "./app-source";
+import { didSource, hostedOverPin, keepPin } from "./app-source";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -246,7 +246,7 @@ export async function takeSeed(hash: string | undefined): Promise<{ start: numbe
 export async function saveHosted(
   read: HostedRead,
   source: AppSource,
-  { followsUrl = false, updating }: { followsUrl?: boolean; updating?: InstalledApp } = {},
+  { followsUrl: asked = false, updating }: { followsUrl?: boolean; updating?: InstalledApp } = {},
 ): Promise<InstalledApp> {
   const existing = updating ?? (await appWithBundleId(read.did));
   const key = await labelForId(read.did);
@@ -266,9 +266,8 @@ export async function saveHosted(
   )) {
     throw new Error("The app or its update settings changed during the update.");
   }
-  // A pinned app takes only its key's builds (src/lib/app-source.ts). One that follows a URL has no pin.
-  const refused = prev && !followsUrl && pinRefuses(prev, read.head.signed);
-  if (refused) throw new Error(refused);
+  // A pinned app takes only its key's builds, an Open by URL too, and never follows a URL (src/lib/app-source.ts).
+  const followsUrl = hostedOverPin(prev, read.head.signed, asked);
   const m = read.manifest;
   const got = { version: m.version ?? "0", build: m.build };
   if (prev && compareReleases(got, { version: prev.version ?? "0", build: prev.build }) < 0) {
@@ -291,7 +290,7 @@ export async function saveHosted(
     name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.swbn$/i, ""),
     icon: read.icon,
     // its DID, not this URL: the DID gives its builds (src/lib/app-source.ts). bundleUrl is where this build is.
-    source: keepPin(prev?.source, didSource(source, read.did, read.manifest.update), followsUrl),
+    source: keepPin(prev?.source, didSource(source, read.did, read.manifest.update)),
     bundleUrl: read.url,
     bundleHash: read.hash,
     // What the sandbox calls this build once it checked it (boot.ts loadRange): so a launch can go straight to it.

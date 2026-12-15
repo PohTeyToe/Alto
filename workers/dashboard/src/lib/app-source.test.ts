@@ -4,7 +4,7 @@
 // stored its URL or file name, reads as its DID.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asDidSource, didOfBundleUrl, didSource, fromDidFeeds, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses, sourceDid } from "./app-source.ts";
+import { asDidSource, didOfBundleUrl, didSource, fromDidFeeds, hostedOverPin, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses, sourceDid } from "./app-source.ts";
 import { bundleUrl } from "./bundle-url.ts";
 import { didKeyFor } from "./swbn/identity.ts";
 import { formatKey } from "./swbn/keys.ts";
@@ -111,14 +111,27 @@ test("the key offered is the one that signed the build the origin verified, and 
   assert.equal(pinnableKey({ ...app, followsUrl: true }), undefined);
 });
 
-test("a pin stays through a new build, and goes when the app follows a URL", () => {
+test("a pin stays through a new build", () => {
   const pinned = pinnedSource(DID_KEY, DID);
   assert.deepEqual(keepPin(pinned, of(DID)), pinned);
   assert.deepEqual(keepPin(pinned, pinned), pinned);
-  assert.deepEqual(keepPin(pinned, of(DID), true), of(DID));
-  assert.deepEqual(keepPin(pinned, pinned, true), of(DID));
   assert.deepEqual(keepPin(of(DID), of(DID)), of(DID));
   assert.deepEqual(keepPin(pinned, { kind: "push", value: "mail" }), { kind: "push", value: "mail" });
   // Read back like any DID source: an old-install migration leaves it alone.
   assert.deepEqual(asDidSource({ bundleId: DID, source: pinned }), pinned);
+});
+
+test("Open by URL over a pinned app: another key's build is refused, and the key's own doesn't follow the URL", () => {
+  const [z, other] = [rawKey(), rawKey()];
+  const app = { name: "Calendar", bundleId: DID, source: pinnedSource(didKeyFor(z), DID) };
+  for (const followsUrl of [true, false]) {
+    assert.throws(() => hostedOverPin(app, signedBy(other), followsUrl), /pinned to the key/);
+    // Its key's build goes in, pinned to that build: the pin stays (keepPin), and the URL isn't followed.
+    assert.equal(hostedOverPin(app, signedBy(z), followsUrl), false);
+  }
+  assert.deepEqual(keepPin(app.source, didSource({ kind: "url", value: "https://example.net/calendar.swbn" }, DID)), app.source);
+  // Unpinned, or a first install: it follows the URL as asked.
+  assert.equal(hostedOverPin({ ...app, source: of(DID) }, signedBy(other), true), true);
+  assert.equal(hostedOverPin(undefined, signedBy(other), true), true);
+  assert.equal(hostedOverPin(undefined, signedBy(other), false), false);
 });
