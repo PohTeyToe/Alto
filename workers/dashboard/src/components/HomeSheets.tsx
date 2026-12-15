@@ -148,7 +148,7 @@ export function AppSection({ label, heading = true, items, view }: {
         <h3>
           <button type="button" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
             {label}
-            <Icon name="arrow-right-01" />
+            <Icon name="arrow-down-01" />
           </button>
         </h3>
       )}

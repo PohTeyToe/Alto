@@ -2899,8 +2899,8 @@ button.file-row-open {
 .app-section h3 svg {
   color: var(--muted);
 }
-.app-section h3 button[aria-expanded="true"] svg {
-  transform: rotate(90deg);
+.app-section h3 button[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
 }
 .app-section h3 + .view-in .app-list {
   margin-top: 16px;
