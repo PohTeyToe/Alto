@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { isStartId, isRetiredId } from "./tab-ids.ts";
-import { noteActivity, startWork } from "./work.ts";
+import { isStartId, isRetiredId } from "./tab-ids";
+import { noteActivity, startWork } from "./work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
 // tabs (and the in-app page each was on) come back after a reload. Because
