@@ -9,13 +9,29 @@ import { Button, cn } from "appos-ui";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire } from "statewire";
+import { StatewireSendError, useStatewire } from "statewire";
 import type { Commands, Kind, Output, State } from "../backend/src/host";
 import { format } from "./format";
 import { evaluationOf, type NoteType, untagged } from "./prompt";
 
+/**
+ * A command that failed because the page's stream to the file stopped: the one in flight then ("command lost
+ * (stream-gone)") and every later one, which statewire fails unsent ("command aborted (stream-gone)") until the stream
+ * attaches again. A refused frame ran nothing; a lost answer might have, and the commands here are safe to send again
+ * (write and remove are idempotent; an add that went through twice keeps one more version, behind the newest).
+ */
+const streamGone = (e: unknown) =>
+  e instanceof StatewireSendError && (e.failure.fate === "aborted" || e.failure.fate === "lost") && e.failure.cause === "stream-gone";
+
 const errorText = (e: unknown) =>
-  e instanceof CloudError || e instanceof Error ? e.message : String(e);
+  streamGone(e)
+    ? "Couldn't reach this file, so that wasn't saved. Try again."
+    : e instanceof CloudError || e instanceof Error
+      ? e.message
+      : String(e);
+
+/** How long a command waits for the file's stream to come back before it fails. */
+const RECONNECT_MS = 15_000;
 
 /** How long after the last change the dump is saved. */
 const SAVE_AFTER_MS = 500;
@@ -282,8 +298,50 @@ type Source = {
 /** The file's own dump, live for everyone on it. `moveIn`: dumps this browser kept (moveKept), to move into it. */
 function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands } = useStatewire<State | undefined, Commands>({
-    transport,
+  const live = useStatewire<State | undefined, Commands>({ transport });
+  const { state, connection } = live;
+  const latest = useRef(live);
+  latest.current = live;
+  /** Commands waiting for the stream to attach again. */
+  const waiting = useRef(new Set<() => void>());
+  useEffect(() => {
+    if (connection.status === "connected") for (const go of waiting.current) go();
+    // A stream that stopped stays stopped until something reconnects it: say why to appOS, in fixed words only.
+    if (connection.status === "stopped")
+      appos.reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
+  }, [connection]);
+  // Statewire ends the stream for good on an answer it reads as final (a 403 or 410 to a frame, say): the command in
+  // flight fails "lost (stream-gone)" and every later one "aborted (stream-gone)", unsent, until something reconnects.
+  // Each command here, failed that way, reconnects the stream, waits for it and goes once more, so the person's save
+  // or Format isn't lost to it.
+  const [commands] = useState<Source["commands"]>(() => {
+    const attached = () =>
+      new Promise<void>((resolve, reject) => {
+        const go = () => {
+          clearTimeout(timer);
+          waiting.current.delete(go);
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          waiting.current.delete(go);
+          reject(new StatewireSendError({ fate: "aborted", cause: "stream-gone" }));
+        }, RECONNECT_MS);
+        waiting.current.add(go);
+        latest.current.connection.reconnect();
+      });
+    const again =
+      <K extends keyof Commands>(name: K) =>
+      async (...args: Parameters<Commands[K]>): Promise<unknown> => {
+        const send = () => (latest.current.commands[name] as (...a: Parameters<Commands[K]>) => Promise<unknown>)(...args);
+        try {
+          return await send();
+        } catch (e) {
+          if (!streamGone(e)) throw e;
+          await attached();
+          return await send();
+        }
+      };
+    return { write: again("write"), add: again("add"), remove: again("remove") };
   });
   const moving = useRef(false);
   // Dumps that didn't fit in the file: they stay in this browser, and the person can copy them out.
@@ -432,6 +490,8 @@ function Dump({ state, commands }: Source) {
   const [listening, setListening] = useState(false);
   const [partial, setPartial] = useState("");
   const [level, setLevel] = useState(0);
+  /** The last result Format made and couldn't keep: Format again with the same text and shape keeps it, no new AI call. */
+  const unkept = useRef<{ kind: Kind; text: string; made: Awaited<ReturnType<typeof format>> }>(undefined);
 
   // The file's dump, when it isn't what the box has: first load, or a save from someone else.
   useEffect(() => {
@@ -502,6 +562,9 @@ function Dump({ state, commands }: Source) {
   }
 
   function listen() {
+    // A session is still starting (the shell asks for the mic and picks a recognizer first): a second one would hear
+    // the same words and add each phrase twice.
+    if (stopVoice.current) return;
     setProblem(undefined);
     let failed: string | undefined;
     const session = appos.voice.transcribe(
@@ -544,9 +607,13 @@ function Dump({ state, commands }: Source) {
     setProblem(undefined);
     setNote(undefined);
     try {
-      const made = await format(kind, latest.current.trim());
+      const text = latest.current.trim();
+      const kept = unkept.current;
+      const made = kept && kept.kind === kind && kept.text === text ? kept.made : await format(kind, text);
+      unkept.current = { kind, text, made };
       const old = state?.outputs.map((o) => o.id) ?? [];
       await commands.add(kind, made.title, made.items);
+      unkept.current = undefined;
       // One result at a time: the new one takes the old one's place.
       for (const id of old) await commands.remove(id).catch(() => {});
       setNote(made.note);
