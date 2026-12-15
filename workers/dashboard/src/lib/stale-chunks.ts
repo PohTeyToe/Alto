@@ -47,18 +47,18 @@ export function reloadOrNotice(): boolean {
 }
 
 /**
- * "appOS updated." with a Reload button, once, at the bottom of the page. Its bar is styled inline too: it also shows
- * when styles.css didn't load (shell-styles.ts).
+ * "appOS updated." with a Reload button, once, at the bottom of the page. Styled only here, inline: it also shows when
+ * styles.css didn't load (shell-styles.ts). It looks like the shell's other notices (styles.css .ai-limit-notice).
  */
 function showNotice() {
   if (noticed) return;
   noticed = true;
   const box = document.createElement("div");
-  box.className = "update-notice";
   box.style.cssText =
     "position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;" +
     "display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:8px 8px 8px 14px;" +
-    "border:1px solid var(--border, GrayText);border-radius:10px;background:var(--bg, Canvas);color:var(--fg, CanvasText);font:14px system-ui, sans-serif";
+    "border:1px solid var(--border, GrayText);border-radius:10px;background:var(--bg, Canvas);color:var(--fg, CanvasText);" +
+    "font-size:13px;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
   text.textContent = "appOS updated. Reload to get the new version.";
