@@ -1,6 +1,6 @@
 # @assistant-ui/appos
 
-## Unreleased
+## 0.0.35
 
 - `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live and read-only. appOS,
   not the app, finds the file at the address, checks the person may open it and that its app allows it (the file's
