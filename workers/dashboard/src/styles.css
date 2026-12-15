@@ -2394,14 +2394,8 @@ button.ghost.danger:hover {
 }
 
 /* --- The notifications, in the avatar's menu */
-.header-menu-notes p {
-  margin: 0 0 6px;
-}
 .account-name {
   font-weight: 600;
-}
-.account-empty {
-  color: var(--muted);
 }
 .account-label {
   margin-top: 10px !important;

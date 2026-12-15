@@ -65,17 +65,13 @@ export function HeaderMenus() {
           </MenuItem>
           <MenuSeparator />
           {cloud.status === "signed-in" && (
-            <>
-              <MenuLabel>Notifications</MenuLabel>
-              <Notifications
-                open={(path) => {
-                  setOpen(false);
-                  navigate(path);
-                }}
-                close={() => setOpen(false)}
-              />
-              <MenuSeparator />
-            </>
+            <Notifications
+              open={(path) => {
+                setOpen(false);
+                navigate(path);
+              }}
+              close={() => setOpen(false)}
+            />
           )}
           {installable && (
             <MenuItem onClick={() => (canInstall ? void promptInstall() : void window.dispatchEvent(new Event(SHOW_IOS_HINT)))}>
@@ -97,7 +93,8 @@ export function HeaderMenus() {
 /**
  * The cloud's notifications to the person: what apps sent them (appos.notify()), and appOS's own, each under the name
  * of the app it is from. One with a path (a file filling up, an app's notice) opens it when tapped. An app that lists
- * "notifications" in appos.apis and was never asked is asked from its newest notice here (src/lib/push.ts).
+ * "notifications" in appos.apis and was never asked is asked from its newest notice here (src/lib/push.ts). None (or
+ * still loading): no section at all.
  */
 function Notifications({ open, close }: { open: (path: string) => void; close: () => void }) {
   const [notes, setNotes] = useState<(CloudNotice & { appName?: string; ask?: InstalledApp })[] | null>(null);
@@ -116,13 +113,11 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
       })
       .then(setNotes, () => setNotes([]));
   }, []);
+  if (!notes?.length) return null;
   return (
-    <div className="header-menu-notes">
-      {notes === null ? (
-        <p className="account-empty">Loading…</p>
-      ) : notes.length === 0 ? (
-        <p className="account-empty">None yet.</p>
-      ) : (
+    <>
+      <MenuLabel>Notifications</MenuLabel>
+      <div className="header-menu-notes">
         <ul className="account-notes">
           {notes.map((n) => {
             const text = (
@@ -157,7 +152,8 @@ function Notifications({ open, close }: { open: (path: string) => void; close: (
             );
           })}
         </ul>
-      )}
-    </div>
+      </div>
+      <MenuSeparator />
+    </>
   );
 }
