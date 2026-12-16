@@ -5,7 +5,7 @@
 // box, and the next request starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,6 +45,31 @@ export interface FilesOptions {
 
 export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id);
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
+/** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
+const BOX_DATABASE = "liveworker.sqlite";
+
+/**
+ * Where a box's SQLite is in its commits: its header's change counter, which SQLite bumps on each commit and never on a
+ * read or a rollback, and its -wal's size and time, should the app have turned WAL on. Read without a lock, so the box's
+ * writes never wait on it.
+ */
+function commitsOf(path: string): string {
+  // None yet counts as the first commit: the table the box makes for its kv when it first starts isn't a change.
+  let counter = "1";
+  try {
+    const fd = openSync(path, "r");
+    try {
+      const b = Buffer.alloc(4);
+      if (readSync(fd, b, 0, 4, 24) === 4) counter = String(b.readUInt32BE(0));
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // None yet: the box hasn't started.
+  }
+  const wal = statSync(`${path}-wal`, { throwIfNoEntry: false });
+  return `${counter} ${wal ? `${wal.size} ${wal.mtimeMs}` : ""}`;
+}
 
 /** A call the file can't answer: its status and the JSON the shell gets. */
 /**
@@ -140,15 +165,18 @@ export function fileObject(o: FilesOptions) {
     const sealPath = join(own, "seal-key");
     if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" });
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
-    let lastBoxChange: string | undefined;
+    // The box's own SQLite, in its folder, which the host owns and reads: a commit there is a change to the file.
+    const boxDb = join(boxDir(o.dataDir, id), BOX_DATABASE);
+    let seenCommits = commitsOf(boxDb);
+    const sawCommits = () => {
+      const commits = commitsOf(boxDb);
+      if (commits !== seenCommits) {
+        seenCommits = commits;
+        pendingAt = o.now();
+      }
+      tryPersistChange();
+    };
     const platform = boxPlatform({
-      storageChanged: (change: unknown) => {
-        if (typeof change !== "string" || change.length !== 36) throw new TypeError("Expected a 36-character storage change ID.");
-        // A retry after a failed write or lost reply keeps the host's time for the original notification.
-        if (change !== lastBoxChange) pendingAt = o.now();
-        lastBoxChange = change;
-        persistChange();
-      },
       profiles: () => people,
       members: () => people.map(({ id, role }) => ({ id, role })),
       sealKey: () => readFileSync(sealPath, "utf8"),
@@ -215,7 +243,6 @@ export function fileObject(o: FilesOptions) {
      */
     const live = () =>
       inTurn(async () => {
-        tryPersistChange();
         // A call waiting while the file was deleted says so, rather than to call again.
         const row = o.store.file(id);
         if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
@@ -232,7 +259,7 @@ export function fileObject(o: FilesOptions) {
         stopped = true;
         const was = current && (await current.catch(() => undefined));
         await was?.box.stop();
-        tryPersistChange();
+        sawCommits();
         current = undefined;
         closeDb();
       });
@@ -253,6 +280,8 @@ export function fileObject(o: FilesOptions) {
         return c.json({ result: result === undefined ? null : result });
       } catch (e) {
         return answer(e, "rpc-error", 400);
+      } finally {
+        sawCommits();
       }
     });
     app.get("/control/info", (c) => c.json({ storage: blobs.room() }));
@@ -271,6 +300,9 @@ export function fileObject(o: FilesOptions) {
         return withoutPlatformHeaders(res);
       } catch (e) {
         return answer(e, "fetch-error", 500);
+      } finally {
+        // Writes after the response starts streaming are seen when the next call ends, or at stop.
+        sawCommits();
       }
     });
     return app;

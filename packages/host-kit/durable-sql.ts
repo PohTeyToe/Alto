@@ -6,8 +6,7 @@
 // ArrayBuffer where node:sqlite hands back Uint8Array, and its cursor is read once, by next(), iteration, raw(),
 // toArray() or one(), and says how many rows a statement read and wrote. durableStorage is a whole ctx.storage: that
 // sql, a kv and transactionSync.
-import { DatabaseSync, type StatementSync } from "node:sqlite";
-import { pathToFileURL } from "node:url";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { Deserializer, Serializer } from "node:v8";
 
 /** The most bound parameters a Durable Object's SQLite takes in one statement. */
@@ -123,61 +122,19 @@ export function durableStorage(db: DatabaseSync) {
       delete: (k: string) => Number(remove.run(k).changes) > 0,
     },
     // A savepoint, so one inside another rolls back only its own writes when it throws, as a Durable Object's does.
+    // The outermost one rolls the whole transaction back rather than releasing it, which would commit (and count as a
+    // change in the file's SQLite header, which a host reads to know the file changed).
     transactionSync<T>(fn: () => T): T {
+      const outer = !db.isTransaction;
       db.exec("SAVEPOINT transaction_sync");
       try {
         const out = fn();
         db.exec("RELEASE transaction_sync");
         return out;
       } catch (e) {
-        db.exec("ROLLBACK TO transaction_sync");
-        db.exec("RELEASE transaction_sync");
+        db.exec(outer ? "ROLLBACK" : "ROLLBACK TO transaction_sync; RELEASE transaction_sync");
         throw e;
       }
-    },
-  };
-}
-
-/** The box samples committed SQLite changes after each call. Both connections share the pager and its file locks. */
-export function fileStorage(path: string, observe: boolean) {
-  if (!observe) return { storage: durableStorage(new DatabaseSync(path)) };
-  const uri = `${pathToFileURL(path).href}?cache=shared`;
-  const db = new DatabaseSync(uri);
-  const storage = durableStorage(db);
-  const reader = new DatabaseSync(uri, { readOnly: true });
-  const version = reader.prepare("PRAGMA main.data_version");
-  const schema = reader.prepare("PRAGMA main.schema_version");
-  const writes = db.prepare("SELECT total_changes() AS n");
-
-  // total_changes() includes rows undone by a savepoint. Discount them when transactionSync rolls back.
-  let rolledBack = 0;
-  const keptRows = () => Number(writes.get()!.n) - rolledBack;
-  const transaction = storage.transactionSync;
-  storage.transactionSync = (fn) => {
-    const before = keptRows();
-    try {
-      return transaction(fn);
-    } catch (e) {
-      rolledBack += keptRows() - before;
-      throw e;
-    }
-  };
-
-  let seenVersion = version.get()!.data_version;
-  let seenSchema = schema.get()!.schema_version;
-  let seenRows = keptRows();
-  return {
-    storage,
-    changed() {
-      if (db.isTransaction) return false;
-      const committed = version.get()!.data_version;
-      const schemaVersion = schema.get()!.schema_version;
-      const rows = keptRows();
-      const changed = committed !== seenVersion && (schemaVersion !== seenSchema || rows !== seenRows);
-      seenVersion = committed;
-      seenSchema = schemaVersion;
-      seenRows = rows;
-      return changed;
     },
   };
 }

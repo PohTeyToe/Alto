@@ -4,11 +4,10 @@
 // JSON and nothing more, so a box can send its host no value the host didn't expect. Run in the box as it is too.
 
 /**
- * What a box may ask its host: env.appos's platform calls (workers/cloud/runtime.ts RUNTIME) and an optional
- * notification when the box commits storage changes. boxPlatform offers only calls its host implements.
+ * env.appos's platform calls (workers/cloud/runtime.ts RUNTIME), by name: what a box may ask its host. boxPlatform
+ * offers no others and box-entry.ts makes no others; a call RUNTIME makes that this list lacks never reaches a box.
  */
 export const PLATFORM_CALLS: readonly string[] = [
-  "storageChanged",
   "profiles",
   "people",
   "members",

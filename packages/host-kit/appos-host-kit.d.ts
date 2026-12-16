@@ -176,7 +176,6 @@ export declare const BOX_PLATFORM: "APPOS_PLATFORM";
  * throws reaches the app with its message. A call left out is one the app can't make on this host: blobs, people,
  * sealKey, signUrl, oauthClient, removeNotification, connections and hostCall are then absent, as env.appos documents,
  * and the others say "unsupported". Bytes come as an ArrayBuffer or a Uint8Array (any other view as a Uint8Array).
- * A host can also implement storageChanged(id) to record a SQLite commit. The box reuses the ID when retrying.
  *
  * The box makes these calls itself. env.appos's own checks run in the box beside the app's code, which can skip them,
  * so check every argument as the cloud's InstanceApi does: a blob's key and size, a schedule's time, a notification.
