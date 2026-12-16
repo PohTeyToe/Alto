@@ -1,4 +1,4 @@
-// node --test --test-force-exit apps/bakeoff/runner/keyproxy.test.mjs   (the proxy has no close: force-exit ends it)
+// node --test apps/bakeoff/runner/keyproxy.test.mjs
 // The Anthropic key never reaches a craft run (keyproxy.ts, cloud.ts, bin.ts). The real key proxy in front of a fake
 // Anthropic on loopback: upstream gets the key and never a run's token; only Claude Code's paths, models, headers and
 // betas get through; a request from a page or at another address, a third malformed one, a token after its run, and
@@ -57,6 +57,7 @@ before(async () => {
   proxy = await startKeyProxy({ upstream: `http://127.0.0.1:${upstream.address().port}`, apiKey: KEY, hosts: (port) => [`127.0.0.1:${port}`], models: craft.CLAUDE_MODELS, say: (line) => lines.push(line) });
 });
 after(async () => {
+  await proxy?.close();
   upstream.closeAllConnections();
   upstream.close();
   await vite?.close();

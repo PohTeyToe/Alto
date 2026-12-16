@@ -145,6 +145,8 @@ export interface KeyProxy {
   revoke(token: string): void;
   /** The tokens a run's token has counted. */
   used(token: string): number;
+  /** Stops listening and drops every connection, so nothing keeps the process up. */
+  close(): Promise<void>;
 }
 
 /**
@@ -556,5 +558,10 @@ export async function startKeyProxy({ upstream, apiKey, hosts, models, say }: { 
       if (run) shut(run);
     },
     used: (token) => runs.get(hash(token))?.used ?? 0,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }
