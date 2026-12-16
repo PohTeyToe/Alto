@@ -99,7 +99,13 @@ export async function verifyBundle(bytes: Uint8Array, options: VerifyOptions = {
   const wbnHash = signed.app ? signed.app.buildHash : await sha512(signed.bundle);
   const signers = await verifySignatures(signed, wbnHash);
   if (signed.app) {
-    const { base, index } = signed.app;
+    const { base, index, sections } = signed.app;
+    // Whole, it is exactly its sections and its length: no byte the hashes don't account for.
+    const end = sections.get("responses")!.end;
+    const trailer = bytes.subarray(end);
+    if (trailer.length !== 9 || trailer[0] !== 0x48 || new DataView(trailer.buffer, trailer.byteOffset, 9).getBigUint64(1) !== BigInt(bytes.length)) {
+      throw new VerifyError("The bundle's length doesn't match its sections. It may have been changed after signing.");
+    }
     for (const e of index) {
       const raw = bytes.subarray(base + e.offset, base + e.offset + e.length);
       if (raw.length !== e.length || !equal(await sha256(raw), e.sha256)) {
