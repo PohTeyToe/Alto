@@ -11,6 +11,7 @@ import { devIcon, onDevAppsChanged, type DevApp } from "../lib/dev-store";
 import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { newPlacement } from "../lib/origins";
+import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
 import { sha256Hex } from "../lib/swbn/digest";
 
@@ -693,7 +694,18 @@ export function AppPreview({ app, restart }: { app: InstalledApp; restart: numbe
     if (!iframe) return;
     setLoaded(false);
     setProblem(null);
-    return launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) });
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    // The frame permissions Home gives it (AppView): its declared ones, and the grants it holds.
+    void grantsOf(app.bundleId).then((grants) => {
+      if (cancelled) return;
+      iframe.allow = frameAllowFor(app.permissions, grants, app.apis);
+      stop = launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) });
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
     // The build it runs: an update starts it over.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.id, build, restart]);
