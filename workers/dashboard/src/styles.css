@@ -5090,27 +5090,29 @@ button.app-row-more[aria-expanded="true"] {
 }
 
 .settings-dialog nav h2 {
-  margin: 0 10px 16px;
-  font-size: 15px;
+  margin: 0 8px 16px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 .settings-tabs {
   display: grid;
-  gap: 2px;
+  gap: 1px;
 }
 
 .settings-tabs button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 34px;
-  padding: 0 10px;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--muted);
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 400;
   text-align: left;
   white-space: nowrap;
@@ -5121,14 +5123,12 @@ button.app-row-more[aria-expanded="true"] {
 
 .settings-tabs button svg {
   flex: none;
-  opacity: 0.85;
 }
 
 .settings-tabs button:hover,
 .settings-tabs button:focus-visible {
   outline: none;
-  background: var(--fill-hover);
-  color: var(--fg);
+  background: var(--hover);
 }
 
 /* Quick open (src/components/QuickOpen.tsx, ⌘K): a name, then the files with it and where each is, near the top so
@@ -5192,13 +5192,8 @@ button.app-row-more[aria-expanded="true"] {
 
 /* Settings */
 .settings-tabs button[aria-current] {
-  background: var(--fill-hover);
-  color: var(--fg);
-  font-weight: 500;
-}
-
-.settings-tabs button[aria-current] svg {
-  opacity: 1;
+  background: var(--fill-selected);
+  color: var(--ink);
 }
 
 button.settings-close {
@@ -5212,7 +5207,7 @@ button.settings-close {
 
 .settings-pane {
   min-height: 0;
-  padding: 28px 32px 32px;
+  padding: 32px;
   overflow-y: auto;
 }
 
@@ -5231,7 +5226,7 @@ button.settings-close {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 16px;
   align-items: center;
-  margin: 0 0 20px;
+  margin: 0 0 32px;
 }
 
 .settings-head > h2 {
@@ -5249,23 +5244,23 @@ button.settings-close {
 
 .settings .settings-head h2 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 28px;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 32px;
   letter-spacing: -0.01em;
 }
 
 .settings .settings-head .settings-hint {
   max-width: 64ch;
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: 6px 0 0;
+  font-size: 14px;
   line-height: 20px;
   text-wrap: pretty;
 }
 
 /* A pane's parts (Connections' providers), spaced apart under its head. Add account keeps its own card. */
 .settings-pane section section:not(.add-account) {
-  margin: 28px 0 0;
+  margin: 32px 0 0;
   padding: 0;
   border-top: none;
 }
@@ -5273,6 +5268,7 @@ button.settings-close {
 .settings-pane section section > h3 {
   margin: 0;
   font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
 }
 
@@ -5284,32 +5280,32 @@ button.settings-close {
 /* Rows as a ledger (assistant-cloud's Ledger): hairlines between them, the setting's name left, its control right. */
 .settings-pane .settings-row,
 .settings-pane .grant-list li {
-  min-height: 48px;
+  min-height: 56px;
   margin: 0;
-  padding: 8px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--dialog-line);
 }
 
 .settings-pane .settings-row + .settings-hint,
 .settings-pane .settings-key .settings-hint {
-  margin: -4px 0 10px;
-  font-size: 12px;
-  line-height: 18px;
+  margin: -8px 0 12px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 /* A row's name with its detail line under it, not run on after it. */
 .settings-pane .settings-row > span > .settings-hint {
   display: block;
   margin: 2px 0 0;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
-/* A part's line under its name (Connections' providers), as small as a row's. */
+/* A part's line under its name (Connections' providers), as a row's. */
 .settings-pane section section > h3 + .settings-hint {
-  margin: 2px 0 10px;
-  font-size: 12px;
-  line-height: 18px;
+  margin: 2px 0 12px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .settings-pane .grant-list li + li {
@@ -5389,7 +5385,8 @@ button.settings-close {
 .settings-hint {
   margin: 4px 0 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .settings-row,
@@ -5417,15 +5414,21 @@ button.settings-close {
 .settings-saved {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+}
+
+/* Save keeps its word on one line when the row is narrow; the field gives way. */
+.settings-saved button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .settings-saved input {
   height: 32px;
-  padding: 0 8px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
@@ -5932,9 +5935,7 @@ input.picker-folder-name:focus-visible {
 
 .accounts-empty {
   margin: 0 0 20px;
-  padding: 28px 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
+  padding: 48px 24px;
   text-align: center;
 }
 
