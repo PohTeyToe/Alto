@@ -1,9 +1,13 @@
 // Agents (/agents, /agents/<id>; the avatar menu's Agents): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
 // agent's tools and events. Nothing runs an agent here.
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Button } from "../components/Button";
+import { AppIcon } from "../components/AppIcon";
+import { Button, IconButton } from "../components/Button";
+import { Icon } from "../components/Icon";
+import { Menu, MenuItem } from "../components/Menu";
+import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { ownCloudTree, useAccount, signIn } from "../lib/cloud";
 import type { HostFile } from "../lib/live-workers/hosts";
 import { addWithKey, addWithSignIn, loadCloudConnections, probeConnection } from "../lib/connections-account";
@@ -12,6 +16,7 @@ import {
   aliasFrom,
   closeInSession,
   openConnection,
+  renameSession,
   sessionLog,
   setAgentsOpen,
   setSwitches,
@@ -137,7 +142,12 @@ function SessionPage({ id }: { id: string }) {
   const [error, setError] = useState<string>();
   const [opening, setOpening] = useState<"file" | "connection" | false>(false);
   const [log, setLog] = useState<SessionCall[]>();
-  /** Why opening a file or connection failed: shown under Files, next to what it is about. */
+  const [logOpen, setLogOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const apps = useAppsByDid();
+  /** Why opening a file or connection failed: shown under the list, next to what it is about. */
   const [fileError, setFileError] = useState<string>();
   const openWith = (f: () => Promise<AgentSessionView>) => {
     setOpening(false);
@@ -152,6 +162,10 @@ function SessionPage({ id }: { id: string }) {
     const t = setInterval(load, 10_000);
     return () => ((dead = true), clearInterval(t));
   }, [id]);
+  // The log's count shows on its closed row: read once, and again when it opens.
+  useEffect(() => {
+    void sessionLog(id).then(setLog, () => {});
+  }, [id, logOpen]);
   const act = async (f: () => Promise<AgentSessionView | void>) => {
     setError(undefined);
     try {
@@ -163,126 +177,197 @@ function SessionPage({ id }: { id: string }) {
   };
   if (!s) return <AgentsHead>{error ? <p className="agents-error" role="alert">{error}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
+  const connected = s.agents.filter((a) => a.connected).length;
+  const status = ended
+    ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
+    : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}`;
+  const end = () => {
+    if (confirm(`End "${s.name}"? Every agent is disconnected and every file closed. This can't be undone.`)) void act(async () => (await endSession(id), navigate("/agents")));
+  };
   return (
     <>
       <AgentsHead>
-        <h1>{s.name}</h1>
-        <p className="agents-hint">{ended ? `Ended ${when(s.ended!)}. Start a new session to connect again.` : `Started ${when(s.at)}.`}</p>
+        <div className="agents-title">
+          {renaming ? (
+            <form
+              className="agents-rename"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+                setRenaming(false);
+                if (name && name !== s.name) void act(() => renameSession(id, name));
+              }}
+            >
+              <input name="name" aria-label="Session name" defaultValue={s.name} maxLength={80} autoFocus onBlur={(e) => e.currentTarget.form?.requestSubmit()} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
+            </form>
+          ) : (
+            <h1>
+              {ended ? (
+                s.name
+              ) : (
+                <button className="agents-name" title="Rename" onClick={() => setRenaming(true)}>
+                  {s.name}
+                  <Icon name="pencil-edit-02" size={14} />
+                </button>
+              )}
+            </h1>
+          )}
+          {!ended && (
+            <>
+              <IconButton ref={more} label="More" icon="more-horizontal" size="sm" className="agents-more" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+              {menu && (
+                <Menu label={s.name} anchor={more.current} align="end" onClose={() => setMenu(false)}>
+                  <MenuItem icon="pencil-edit-02" onClick={() => setRenaming(true)}>
+                    Rename
+                  </MenuItem>
+                  <MenuItem icon="cancel-01" danger onClick={end}>
+                    End session…
+                  </MenuItem>
+                </Menu>
+              )}
+            </>
+          )}
+        </div>
+        <p className="agents-status">
+          {!ended && <span className={connected ? "agents-dot on" : "agents-dot"} aria-hidden />}
+          {status}
+        </p>
       </AgentsHead>
       {error && <p className="agents-error" role="alert">{error}</p>}
       {!ended && (
-        <section className="agents-section-box" aria-label="Connect">
+        <section className="agents-block" aria-labelledby="connect">
+          <h2 id="connect">Connect</h2>
           <CopyLine label="MCP URL" text={s.url} />
-          <CopyLine label="For clients that read tools once" text={`${s.url}/static`} />
+          <CopyLine label="For clients that read tools once" text={`${s.url}/static`} quiet />
         </section>
       )}
-      <section className="agents-section-box" aria-labelledby="files">
-        <h2 id="files" className="agents-section">Files</h2>
-        {!ended && (
-          <label className="agents-hint">
-            <input type="checkbox" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(id, e.target.checked))} /> Agents can open files: any of yours, read-only unless they ask for more, never beyond your own access
-          </label>
+      <section className="agents-block" aria-labelledby="files">
+        <div className="agents-block-head">
+          <h2 id="files">Files and connections</h2>
+          {!ended && (
+            <div className="agents-block-actions">
+              <button className="ghost" onClick={() => setOpening(opening === "file" ? false : "file")}>
+                <Icon name="add-01" size={14} /> File
+              </button>
+              <button className="ghost" onClick={() => setOpening(opening === "connection" ? false : "connection")}>
+                <Icon name="add-01" size={14} /> Connection
+              </button>
+            </div>
+          )}
+        </div>
+        {!ended && opening === "file" && <OpenFile onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(id, file))} taken={s.files.map((f) => f.alias)} />}
+        {!ended && opening === "connection" && <OpenConnection onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(id, connection, alias))} />}
+        {s.files.length === 0 ? (
+          <p className="agents-empty">{ended ? "None." : s.agentsOpen ? "Nothing open yet. Open a file here, or let an agent open one." : "Nothing open yet. The agent sees only what you open here."}</p>
+        ) : (
+          <ul className="agents-rows">
+            {s.files.map((f) => (
+              <OpenRow key={f.alias} f={f} app={apps.get(f.app)} ended={ended} onClose={() => act(() => closeInSession(id, f.alias))} onSwitch={(sw) => act(() => setSwitches(id, f.alias, sw))} />
+            ))}
+          </ul>
         )}
-        {s.files.length === 0 && <p className="agents-hint">{ended ? "None." : s.agentsOpen ? "No files open." : "No files open. The agent sees only what you open here."}</p>}
-        <ul className="agents-list">
-          {s.files.map((f) => (
-            <OpenRow key={f.alias} f={f} ended={ended} onClose={() => act(() => closeInSession(id, f.alias))} onSwitch={(sw) => act(() => setSwitches(id, f.alias, sw))} />
-          ))}
-        </ul>
         {fileError && (
           <p className="agents-error" role="alert">
             {fileError}
           </p>
         )}
-        {!ended &&
-          (opening === "file" ? (
-            <OpenFile onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(id, file))} taken={s.files.map((f) => f.alias)} />
-          ) : opening ? (
-            <OpenConnection onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(id, connection, alias))} />
-          ) : (
-            <div className="agents-actions">
-              <Button icon="add-01" className="secondary" onClick={() => setOpening("file")}>
-                Open a file…
-              </Button>
-              <Button icon="add-01" className="secondary" onClick={() => setOpening("connection")}>
-                Open a connection…
-              </Button>
-            </div>
-          ))}
-      </section>
-      <section className="agents-section-box" aria-labelledby="log">
-        <h2 id="log" className="agents-section">Log</h2>
-        <p className="agents-hint">Every call an agent made through this session. Only you see it: the arguments can hold private text.</p>
-        {log === undefined ? (
-          <Button className="secondary" onClick={() => void sessionLog(id).then(setLog, (e: Error) => setError(e.message))}>
-            Show the log
-          </Button>
-        ) : log.length === 0 ? (
-          <p className="agents-hint">No calls yet.</p>
-        ) : (
-          <ul className="agents-list agents-log">
-            {log.map((c) => (
-              <li key={c.id} className="agents-row">
-                <span className={c.ok ? "agents-dot on" : "agents-dot agents-dot-bad"} aria-label={c.ok ? "OK" : "Failed"} />
-                <span className="agents-row-name">
-                  <code>
-                    {c.file}.{c.tool}
-                  </code>
-                </span>
-                <span className="agents-row-meta">
-                  {when(c.at)} · {c.by.name} · {c.ms} ms
-                </span>
-                <pre className="agents-log-detail">{c.detail}</pre>
-              </li>
-            ))}
-          </ul>
+        {!ended && (
+          <label className="agents-setting">
+            <span>
+              Agents can open files
+              <span className="agents-setting-hint">Any of yours, read-only unless they ask for more, never beyond your own access.</span>
+            </span>
+            <input type="checkbox" role="switch" className="agents-switch" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(id, e.target.checked))} />
+          </label>
         )}
       </section>
       {!ended && (
-        <section className="agents-section-box" aria-labelledby="agents">
-          <h2 id="agents" className="agents-section">Agents</h2>
-          {s.agents.length === 0 && <p className="agents-hint">None connected yet.</p>}
-          <ul className="agents-list">
-            {s.agents.map((a) => (
-              <li key={a.id} className="agents-row">
-                <span className={a.connected ? "agents-dot on" : "agents-dot"} aria-label={a.connected ? "Connected" : "Not connected"} />
-                <span className="agents-row-name">{a.name}</span>
-                <span className="agents-row-meta">
-                  {a.device ? `${a.device} · ` : ""}
-                  {a.connected ? "Connected" : a.used ? `Last seen ${when(a.used)}` : `Allowed ${when(a.at)}`}
-                </span>
-                <button className="ghost" onClick={() => act(() => disconnectAgent(id, a.id))}>
-                  Disconnect
-                </button>
-              </li>
-            ))}
-          </ul>
+        <section className="agents-block" aria-labelledby="agents">
+          <h2 id="agents">Agents</h2>
+          {s.agents.length === 0 ? (
+            <p className="agents-empty">None connected yet. Add the MCP URL to your agent.</p>
+          ) : (
+            <ul className="agents-rows">
+              {s.agents.map((a) => (
+                <li key={a.id} className="agents-item">
+                  <div className="agents-item-main">
+                    <span className={a.connected ? "agents-dot on" : "agents-dot"} aria-label={a.connected ? "Connected" : "Not connected"} />
+                    <span className="agents-item-name">{a.name}</span>
+                    <span className="agents-item-meta">
+                      {a.device ? `${a.device} · ` : ""}
+                      {a.connected ? "Connected now" : a.used ? `Last seen ${when(a.used)}` : `Allowed ${when(a.at)}`}
+                    </span>
+                    <button className="ghost agents-item-action" onClick={() => act(() => disconnectAgent(id, a.id))}>
+                      Disconnect
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
-      {!ended && (
-        <div className="agents-end">
-          <Button
-            className="danger"
-            onClick={() => {
-              if (confirm(`End "${s.name}"? Every agent is disconnected and every file closed. This can't be undone.`)) void act(async () => (await endSession(id), navigate("/agents")));
-            }}
-          >
-            End session
-          </Button>
-        </div>
-      )}
+      <section className="agents-block" aria-labelledby="log">
+        <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>
+          <Icon name={logOpen ? "arrow-down-01" : "arrow-right-01"} size={14} />
+          <h2>Log</h2>
+          {log && <span className="agents-count">{log.length === 200 ? "200+" : log.length}</span>}
+        </button>
+        {logOpen && (
+          <>
+            <p className="agents-empty">Every call an agent made through this session. Only you see it: the arguments can hold private text.</p>
+            {log?.length ? (
+              <ul className="agents-rows agents-log">
+                {log.map((c) => (
+                  <li key={c.id} className="agents-item">
+                    <div className="agents-item-main">
+                      <span className={c.ok ? "agents-dot on" : "agents-dot agents-dot-bad"} aria-label={c.ok ? "OK" : "Failed"} />
+                      <code className="agents-item-name">
+                        {c.file}.{c.tool}
+                      </code>
+                      <span className="agents-item-meta">
+                        {when(c.at)} · {c.by.name} · {c.ms} ms
+                      </span>
+                    </div>
+                    <pre className="agents-log-detail">{c.detail}</pre>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              log && <p className="agents-empty">No calls yet.</p>
+            )}
+          </>
+        )}
+      </section>
     </>
   );
 }
 
-function CopyLine({ label, text }: { label: string; text: string }) {
+/** The person's installed apps by DID: a file's icon and app name. */
+function useAppsByDid(): Map<string, AppSummary> {
+  const [apps, setApps] = useState<Map<string, AppSummary>>(new Map());
+  useEffect(() => {
+    const load = () => void listApps().then((list) => setApps(new Map(list.filter((a) => a.bundleId).map((a) => [a.bundleId!, a]))));
+    load();
+    return onAppsChanged(load);
+  }, []);
+  return apps;
+}
+
+/** A URL on one line: its middle gives way first, so its start and its end (the session's id) stay readable. */
+function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?: boolean }) {
   const [copied, setCopied] = useState(false);
+  const tail = Math.min(18, Math.floor(text.length / 2));
   return (
-    <div className="agents-copy">
+    <div className={quiet ? "agents-copy quiet" : "agents-copy"}>
       <span className="agents-copy-label">{label}</span>
-      <code>{text}</code>
+      <code className="agents-copy-url" title={text}>
+        <span className="agents-copy-start">{text.slice(0, text.length - tail)}</span>
+        <span className="agents-copy-end">{text.slice(text.length - tail)}</span>
+      </code>
       <button
         className="ghost"
+        aria-label={`Copy ${label}`}
         onClick={() =>
           void navigator.clipboard.writeText(text).then(() => {
             setCopied(true);
@@ -290,6 +375,7 @@ function CopyLine({ label, text }: { label: string; text: string }) {
           })
         }
       >
+        <Icon name={copied ? "tick-02" : "copy-01"} size={14} />
         {copied ? "Copied" : "Copy"}
       </button>
     </div>
@@ -346,30 +432,37 @@ const hostOf = (u: string) => {
   }
 };
 
-/** An open file or connection: its role or server, its switches (read-only tools only, each tool on or off) and Close. */
-function OpenRow({ f, ended, onClose, onSwitch }: { f: SessionFile; ended: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[] }) => void }) {
+/** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
+function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[] }) => void }) {
   const [tools, setTools] = useState(false);
   const on = f.tools.filter((t) => !f.off.includes(t) && (!f.readOnly || f.readOnlyTools.includes(t))).length;
+  const name = f.kind ? f.name : (app?.name ?? f.name);
   return (
-    <li className="agents-row agents-open-row">
-      <span className="agents-row-name">
-        <code>{f.alias}</code> {f.name}
-      </span>
-      <span className="agents-row-meta" title={f.kind ? f.url : f.app}>
-        {f.kind ? `Connection · ${hostOf(f.url ?? "")}` : ROLE[f.role]} · {on} of {f.tools.length} tools · {f.events.length} events{f.kind ? "" : ` · ${f.app}`}{f.kind ? "" : ` · opened by ${f.by ?? "you"}`}
-      </span>
-      {!ended && (
-        <>
-          <button className="ghost" aria-expanded={tools} onClick={() => setTools(!tools)}>
-            Tools
-          </button>
-          <button className="ghost" onClick={onClose}>
+    <li className="agents-item">
+      <div className="agents-item-main">
+        <button className="agents-chevron" aria-expanded={tools} aria-label={`${f.name}'s tools`} disabled={ended} onClick={() => setTools(!tools)}>
+          <Icon name={tools ? "arrow-down-01" : "arrow-right-01"} size={14} />
+        </button>
+        <span className="agents-item-icon">{f.kind ? <span className="icon-tile monogram agents-conn-icon">{[...f.name][0]?.toUpperCase() ?? "?"}</span> : <AppIcon name={name} icon={app?.icon} appKey={app?.key ?? f.app} />}</span>
+        <span className="agents-item-name" title={f.kind ? f.url : `${f.alias} · ${f.app}`}>
+          {f.name}
+        </span>
+        <span className="agents-chip">{f.kind ? "Connection" : ROLE[f.role]}</span>
+        <span className="agents-item-meta">
+          {f.kind ? hostOf(f.url ?? "") : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
+        </span>
+        {!ended && (
+          <button className="ghost agents-item-action" onClick={onClose}>
             Close
           </button>
-        </>
-      )}
+        )}
+      </div>
       {tools && !ended && (
         <div className="agents-tools">
+          <p className="agents-empty">
+            Agents call these as <code>{f.alias}.&lt;tool&gt;</code>
+            {f.events.length ? `, and hear its ${f.events.length} ${f.events.length === 1 ? "event" : "events"}` : ""}.
+          </p>
           <label>
             <input type="checkbox" checked={f.readOnly} onChange={(e) => onSwitch({ readOnly: e.target.checked })} /> Read-only tools only
           </label>
@@ -384,7 +477,7 @@ function OpenRow({ f, ended, onClose, onSwitch }: { f: SessionFile; ended: boole
                   onChange={(e) => onSwitch({ off: e.target.checked ? f.off.filter((x) => x !== t) : [...f.off, t] })}
                 />{" "}
                 <code>{t}</code>
-                {writes ? " (writes)" : ""}
+                {writes ? <span className="agents-tool-writes">writes</span> : null}
               </label>
             );
           })}

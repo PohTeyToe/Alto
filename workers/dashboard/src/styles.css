@@ -6150,9 +6150,6 @@ button.consent-secondary:hover {
   font-weight: 500;
   color: var(--muted);
 }
-.agents-section-box {
-  margin-bottom: 8px;
-}
 .agents-list {
   list-style: none;
   margin: 0 0 8px;
@@ -6202,72 +6199,239 @@ a.agents-row:hover {
 .agents-dot.on {
   background: #22a06b;
 }
-.agents-copy {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 6px 0;
+.button.danger {
+  background: var(--danger);
+  color: var(--on-danger);
 }
-.agents-copy-label {
-  flex: 0 0 120px;
-  padding-top: 4px;
-  font-size: 13px;
+.agents-dot-bad {
+  background: var(--danger);
+}
+.agents-tool-hidden {
   color: var(--muted);
 }
-.agents-copy code {
+
+/* An agent session's page (Agents.tsx SessionPage): calm blocks with hairlines, as Settings has them. */
+.agents-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.agents-title h1 {
   flex: 1;
   min-width: 0;
+}
+.agents-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.agents-name svg {
+  flex: none;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.agents-name:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
+.agents-rename input {
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+}
+.agents-more {
+  flex: none;
+}
+.agents-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.agents-block {
+  padding: 16px 0 8px;
+  border-top: 1px solid var(--border);
+}
+.agents-block h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.agents-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.agents-block-head h2 {
   margin: 0;
+}
+.agents-block-actions {
+  display: flex;
+  gap: 2px;
+}
+.agents-block-actions button.ghost {
+  gap: 4px;
+  font-size: 13px;
+}
+.agents-empty {
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.agents-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 4px 0;
+}
+.agents-copy-label {
+  flex: 0 0 200px;
+  font-size: 13px;
+}
+.agents-copy.quiet .agents-copy-label,
+.agents-copy.quiet .agents-copy-url {
+  color: var(--muted);
+}
+.agents-copy-url {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--fill);
   font-size: 12px;
-  overflow-x: auto;
-  white-space: pre;
+  white-space: nowrap;
+}
+.agents-copy-start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agents-copy-end {
+  flex: none;
+}
+.agents-copy button.ghost {
+  flex: none;
+  gap: 4px;
+  font-size: 13px;
 }
 @media (max-width: 560px) {
   .agents-copy {
     flex-wrap: wrap;
+    gap: 2px 8px;
   }
   .agents-copy-label {
     flex-basis: 100%;
   }
 }
-.agents-end {
-  margin-top: 32px;
+.agents-rows {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
 }
-.button.danger {
-  background: var(--danger);
-  color: var(--on-danger);
+.agents-item + .agents-item {
+  border-top: 1px solid var(--line);
 }
-.agents-actions {
+.agents-item-main {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  min-height: 40px;
+  min-width: 0;
 }
-.agents-dot-bad {
-  background: var(--danger);
+.agents-item-icon {
+  --icon: 24px;
+  display: flex;
+  flex: none;
+}
+.agents-conn-icon {
+  --hue: 220;
+}
+.agents-item-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agents-item-meta {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agents-chip {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.agents-chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+}
+.agents-chevron:hover:not(:disabled) {
+  background: var(--subtle);
+  color: var(--fg);
+}
+.agents-item-action {
+  flex: none;
+}
+/* Close and Disconnect show on hover where there is one; on touch they stay. */
+@media (hover: hover) {
+  .agents-item .agents-item-action {
+    opacity: 0;
+  }
+  .agents-item:is(:hover, :focus-within) .agents-item-action {
+    opacity: 1;
+  }
 }
 .agents-tools {
-  flex-basis: 100%;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 6px;
+  margin: 0 0 10px 28px;
   font-size: 13px;
 }
-.agents-tool-hidden {
-  color: var(--muted);
-}
-.agents-log-detail {
-  flex-basis: 100%;
-  margin: 0;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--fill);
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.agents-tools .agents-empty {
+  margin: 0 0 4px;
 }
 .agents-tools label {
   display: flex;
@@ -6277,4 +6441,111 @@ a.agents-row:hover {
 .agents-tools input {
   margin: 0;
   accent-color: var(--fg);
+}
+.agents-tool-writes {
+  color: var(--muted);
+  font-size: 11px;
+}
+.agents-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  cursor: pointer;
+}
+.agents-setting-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.agents-switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--input);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.agents-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 150ms;
+}
+.agents-switch:checked {
+  background: var(--fg);
+}
+.agents-switch:checked::after {
+  transform: translateX(14px);
+}
+.agents-switch:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.agents-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.agents-disclosure h2 {
+  margin: 0;
+}
+.agents-disclosure svg {
+  color: var(--muted);
+}
+.agents-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 12px;
+}
+.agents-log .agents-item-name {
+  font-size: 12px;
+}
+.agents-log-detail {
+  margin: 0 0 8px 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--fill);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .agents-item-main {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 6px 0;
+  }
+  .agents-item-meta {
+    order: 5;
+    flex-basis: 100%;
+    padding-left: 16px;
+    white-space: normal;
+  }
+  .agents-item-main:has(.agents-item-icon) .agents-item-meta {
+    padding-left: 60px;
+  }
+  .agents-item-action {
+    margin-left: auto;
+  }
 }

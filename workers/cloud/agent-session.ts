@@ -363,6 +363,14 @@ export class AgentSession extends DurableObject<Env> {
     return true;
   }
 
+  /** A new name for the session, from its page. */
+  rename(user: string, name: string): boolean {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    this.#kv.put("meta", { ...m, name } satisfies Meta);
+    return true;
+  }
+
   /** The session page's "Agents can open files" (on unless turned off). */
   setAgentsOpen(user: string, on: boolean): boolean {
     const m = this.#live();
