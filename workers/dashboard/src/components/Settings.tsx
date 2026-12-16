@@ -329,7 +329,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
       ) : p.connected ? (
         <div className="settings-row">
           <span className="settings-saved">
-            {p.connected.avatar && <img src={p.connected.avatar} alt="" width={20} height={20} style={{ borderRadius: "50%" }} />}
+            {p.connected.avatar && <img src={p.connected.avatar} alt="" draggable={false} width={20} height={20} style={{ borderRadius: "50%" }} />}
             <span>@{p.connected.login}</span>
           </span>
           <button type="button" className="ghost" disabled={busy} onClick={() => act(() => disconnect(id))}>
