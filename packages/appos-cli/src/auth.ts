@@ -218,6 +218,14 @@ export function guardSignIn(host: string, fetcher: typeof fetch = fetch, sleep: 
 }
 
 /**
+ * The fetch every `aui-auth/cli` sign-in of this CLI goes through (`auth`, and host.ts's host sign-in): its renewals
+ * guarded (`guardRefresh`) and its wait for an approval kept going through lost connections (`guardSignIn`). A new
+ * `cli()` takes it too.
+ */
+export const signInFetch = (host: string, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>, notice?: (line: string) => void): typeof fetch =>
+  guardRefresh(host, guardSignIn(host, fetcher, sleep, notice), sleep);
+
+/**
  * The sign-in (`aui-auth/cli`) for the host of a URL, and the app the URL names (`appIn`), the host's issuer as last
  * discovered (or discovered now). In the cloud one sign-in serves every app on the host. A host that is its own provider
  * (a personal host) signs a CLI in as an agent for one app, so there the CLI
@@ -229,7 +237,7 @@ export function guardSignIn(host: string, fetcher: typeof fetch = fetch, sleep: 
 export async function auth(url: string, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>, notice?: (line: string) => void) {
   const host = hostOf(url);
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher));
-  const options = { issuer, clientId: host, app: host, fetch: guardRefresh(host, guardSignIn(host, fetcher, sleep, notice), sleep), ...(sleep && { sleep }) };
+  const options = { issuer, clientId: host, app: host, fetch: signInFetch(host, fetcher, sleep, notice), ...(sleep && { sleep }) };
   if (issuer !== host) return cli({ ...options, audience: host });
   // A personal host: its own provider, one sign-in per app.
   const hostWide = cli({ ...options, audience: host });
