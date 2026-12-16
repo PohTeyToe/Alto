@@ -416,6 +416,12 @@ function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, on
   const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<HTMLElement | null>(null);
   const chosen = sides ? [true, false].filter((side) => on.has(side)).map((side) => sides[side ? 0 : 1]) : [];
+  const views = (
+    <>
+      <MenuItem icon="grid-view" checked={view === "grid"} onClick={() => onView("grid")}>Grid</MenuItem>
+      <MenuItem icon="left-to-right-list-bullet" checked={view === "list"} onClick={() => onView("list")}>List</MenuItem>
+    </>
+  );
   return (
     <header className="dev-head">
       <div className="dev-head-text">
@@ -441,7 +447,7 @@ function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, on
           />
         </label>
         <IconButton
-          icon="filter-horizontal"
+          icon={sides ? "filter-horizontal" : view === "grid" ? "grid-view" : "left-to-right-list-bullet"}
           data-badge={on.size > 0 ? "on" : "off"}
           label={!sides ? "View" : chosen.length === 0 ? "Filter" : `Filter: ${chosen.join(", ")}`}
           data-tip={sides ? "Filter" : "View"}
@@ -470,10 +476,14 @@ function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, on
               <MenuSeparator />
             </>
           )}
-          <MenuSub label="View" icon={view === "grid" ? "grid-view" : "left-to-right-list-bullet"}>
-            <MenuItem icon="grid-view" checked={view === "grid"} onClick={() => onView("grid")}>Grid</MenuItem>
-            <MenuItem icon="left-to-right-list-bullet" checked={view === "list"} onClick={() => onView("list")}>List</MenuItem>
-          </MenuSub>
+          {/* Beside Filter's choices, View is a submenu; alone, the menu is View. */}
+          {sides ? (
+            <MenuSub label="View" icon={view === "grid" ? "grid-view" : "left-to-right-list-bullet"}>
+              {views}
+            </MenuSub>
+          ) : (
+            views
+          )}
         </Menu>
       )}
     </header>
