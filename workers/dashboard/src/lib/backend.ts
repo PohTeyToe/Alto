@@ -403,13 +403,16 @@ async function joinedByShell(app: BackendApp, path: string, method: string, body
   return (await actorCall(app, decodeURIComponent(id), "_info", "GET").catch(() => undefined))?.ok === true;
 }
 
-/** A JSON call the shell makes to one LiveWorker (`/actor/<id>/<call>`), on the host its id names. */
-async function actorCall(app: BackendApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+/**
+ * A JSON call the shell makes to one LiveWorker (`/actor/<id>/<call>`), on the host its id names. `accept`: what the
+ * answer may be, for a call whose answer isn't plain JSON (a file's MCP server's).
+ */
+async function actorCall(app: BackendApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal, accept?: string): Promise<Response> {
   const path = `/actor/${id}/${call}`;
   const req = {
     method,
     path,
-    headers: new Headers({ [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }) }),
+    headers: new Headers({ [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(accept && { accept }) }),
     ...(body === undefined ? {} : { body: new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer }),
     ...(signal && { signal }),
   };
@@ -436,16 +439,7 @@ export interface McpEvent {
 
 /** One JSON-RPC list call on a file's MCP server (appos.mcp, its /mcp): its result, from a JSON or an SSE answer. */
 async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "events/list", signal: AbortSignal): Promise<T> {
-  const path = `/actor/${id}/mcp`;
-  const req = {
-    method: "POST",
-    path,
-    headers: new Headers({ [SHELL_CALL_HEADER]: "1", "content-type": "application/json", accept: "application/json, text/event-stream" }),
-    body: new TextEncoder().encode(JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {} })).buffer as ArrayBuffer,
-    signal,
-  };
-  const side = cloudSide(app);
-  const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
+  const res = await actorCall(app, id, "mcp", "POST", { jsonrpc: "2.0", id: 1, method, params: {} }, signal, "application/json, text/event-stream");
   const text = await res.text();
   // A Streamable HTTP server may answer one message as an SSE stream: its first data line is the answer.
   const data = res.headers.get("content-type")?.includes("text/event-stream") ? /^data: ?(.*)$/m.exec(text)?.[1] ?? "" : text;
