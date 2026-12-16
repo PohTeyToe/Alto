@@ -825,7 +825,7 @@ async function servedBuild(database: IDBDatabase, meta: OriginMeta, keys: string
   const app = await remoteApp(meta);
   if (app) return `remote:${app.base}`;
   const bundle = await rangeApp(database, true, meta);
-  if (bundle) return bundle.head.signed.signatures.some((sig) => keys.includes(formatKey(sig.key))) ? hex(bundle.head.list.wbn) : undefined;
+  if (bundle) return bundle.head.signed.signatures.some((sig) => keys.includes(formatKey(sig.key))) ? hex(bundle.head.list.hash) : undefined;
   return (await verifiedBundle(database, meta))?.bundleHash;
 }
 

@@ -90,7 +90,7 @@ async function readFrom(url: string, http: HttpRangeSource | undefined, options:
     throw new Error(`Could not read ${url}: ${e.message}`);
   });
   const did = head.signed.webBundleId;
-  const hash = hex(head.list.wbn);
+  const hash = hex(head.list.hash);
   if (cached && cached.did === did && cached.hash === hash) {
     return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon, parts: [] };
   }

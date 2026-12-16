@@ -229,10 +229,10 @@ export async function verifyPartsHead(
   }
   if (proof) {
     let held = false;
-    for (const text of proof.texts(hex(head.list.wbn))) if ((held = await signedByOne(keys, text, proof.signature))) break;
+    for (const text of proof.texts(hex(head.list.hash))) if ((held = await signedByOne(keys, text, proof.signature))) break;
     if (!held) throw new DeployError(`Sign the upload with a key ${did} lists (pnpm app publish does).`, "no-proof", 403);
   }
-  return { did, hash: hex(head.list.wbn), build: head.list.build };
+  return { did, hash: hex(head.list.hash), build: head.list.build };
 }
 
 /**

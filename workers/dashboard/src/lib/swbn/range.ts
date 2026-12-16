@@ -33,15 +33,20 @@
 // read is checked against its hash before a byte of it is used. Readers that
 // don't know the attribute ignore it: the install path is unchanged.
 //
+// An appOS bundle (sections.ts, AUI-846) needs no list: its head hashes every response, in index order. Its head is
+// read into the same RangeHead and FileList, each file a response ([headers, body]) checked whole, then decoded
+// (FileEntry.response). The list and the apposFiles attribute go once every published app is signed so.
+//
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard
 // and Node share this file.
 import { equal, hex, sha256, sha256Hex, sha512 } from "./digest.ts";
 import { type CborValue } from "./cbor.ts";
-import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { FormatError, isSwbn, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { decodeResponse } from "./sections.ts";
 import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
-import { primaryPath, readWbn } from "./wbn.ts";
+import { pathOfUrl, primaryPath, readWbn } from "./wbn.ts";
 
 
 export const FILES_ATTRIBUTE = "apposFiles";
@@ -65,11 +70,16 @@ export interface FileEntry {
   length: number;
   sha256: Uint8Array;
   table?: FileTable;
+  /**
+   * An appOS bundle's file: offset, length and sha256 are its response's ([headers, body]), and status and headers are
+   * known once it is read (RangeBundle.file fills them in; until then 200 and none).
+   */
+  response?: true;
 }
 
 interface FileList {
-  /** SHA-512 of the .wbn. */
-  wbn: Uint8Array;
+  /** The build's hash: a .swbn's SHA-512 of its .wbn, an appOS bundle's build hash (sections.ts). */
+  hash: Uint8Array;
   version: string;
   build?: number;
   primary: string;
@@ -185,7 +195,7 @@ function decodeFileList(attributes: Map<CborValue, CborValue>): FileList | undef
       ...(t ? { table: t } : {}),
     });
   }
-  const list: FileList = { wbn: wbn as Uint8Array, version: version as string, primary: primary as string, files: out };
+  const list: FileList = { hash: wbn as Uint8Array, version: version as string, primary: primary as string, files: out };
   if (build !== undefined) list.build = build as number;
   if (startupEnd !== undefined) list.startupEnd = startupEnd as number;
   const problem = releaseError({ version: list.version, build: list.build });
@@ -429,8 +439,13 @@ export class HttpRangeSource implements RangeSource {
 export interface RangeHead {
   signed: SignedBundle;
   list: FileList;
-  /** The integrity block's bytes; offsets in the list start after it. */
+  /**
+   * What is kept to check the build again: a .swbn's integrity block, or an appOS bundle's head with its primary page
+   * and manifest (parseHead reads it back alone).
+   */
   block: Uint8Array;
+  /** Where the list's offsets count from: after a .swbn's block, an appOS bundle's responses section. */
+  base: number;
 }
 
 /** Whether a head failed to parse because the read stopped short of its end. */
@@ -438,12 +453,35 @@ export function truncated(error: unknown) {
   return error instanceof FormatError && error.truncated;
 }
 
-/** Parses an integrity block that carries a file list. Signatures are not checked here. */
+/** The list of an appOS bundle, from its head: every response but the sandbox's own (/__appos/), and the release. */
+function appFileList(signed: SignedBundle): FileList {
+  const app = signed.app!;
+  const manifest = bootManifestInfo(app.manifest);
+  if (manifest.buildError) throw new BundleRangeError(manifest.buildError);
+  const files = new Map<string, FileEntry>();
+  let startupEnd: number | undefined;
+  app.index.forEach((e, i) => {
+    const path = pathOfUrl(e.url);
+    if (path === STARTUP_MARKER) startupEnd = e.offset;
+    if (path.startsWith("/__appos/") || files.has(path)) return;
+    const read = app.read.get(i);
+    files.set(path, { path, status: read?.status ?? 200, headers: read?.headers ?? {}, offset: e.offset, length: e.length, sha256: e.sha256, response: true });
+  });
+  const list: FileList = { hash: app.buildHash, version: manifest.version ?? "0", primary: app.primaryPath, files };
+  if (manifest.build !== undefined) list.build = manifest.build;
+  if (startupEnd !== undefined) list.startupEnd = startupEnd;
+  const problem = releaseError({ version: list.version, build: list.build });
+  if (problem) throw new BundleRangeError(problem);
+  return list;
+}
+
+/** Parses an integrity block that carries a file list, or an appOS bundle's head. Signatures are not checked here. */
 export function parseHead(bytes: Uint8Array): RangeHead {
   const signed = parseSignedBundle(bytes);
+  if (signed.app) return { signed, list: appFileList(signed), block: bytes.slice(0, signed.app.end), base: signed.app.base };
   const list = decodeFileList(signed.blockAttributes);
   if (!list) throw new BundleRangeError("This bundle has no signed file list, so it can't be loaded from its URL. Sign it again with a current appos.", "no-list");
-  return { signed, list, block: bytes.slice(0, signed.blockLength) };
+  return { signed, list, block: bytes.slice(0, signed.blockLength), base: signed.blockLength };
 }
 
 /**
@@ -452,11 +490,12 @@ export function parseHead(bytes: Uint8Array): RangeHead {
  * way. Only from the whole bundle: kept, it must be kept whole (the sandbox's stored .swbn).
  */
 export async function wholeHead(swbn: Uint8Array): Promise<RangeHead> {
+  if (!isSwbn(swbn)) return parseHead(swbn);
   const signed = parseSignedBundle(swbn);
   const list =
     decodeFileList(signed.blockAttributes) ??
     decodeFileList(new Map([[FILES_ATTRIBUTE, await buildFileList(swbn.subarray(signed.blockLength))]]))!;
-  return { signed, list, block: swbn.slice(0, signed.blockLength) };
+  return { signed, list, block: swbn.slice(0, signed.blockLength), base: signed.blockLength };
 }
 
 /** Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the block is bigger. */
@@ -473,14 +512,14 @@ export async function readHead(source: RangeSource, first = HEAD_READ): Promise<
       return parseHead(bytes);
     } catch (error) {
       if (!truncated(error) || bytes.length < want || want >= MAX_HEAD) throw error;
-      want = Math.min(want * 4, MAX_HEAD);
+      want = Math.min(Math.max(want * 4, (error as FormatError).need ?? 0), MAX_HEAD);
     }
   }
 }
 
-/** Checks every signature on the head against the .wbn hash the list carries. Returns the signing keys. */
+/** Checks every signature on the head against the build's hash the list carries. Returns the signing keys. */
 export function verifyHead(head: RangeHead): Promise<string[]> {
-  return verifySignatures(head.signed, head.list.wbn);
+  return verifySignatures(head.signed, head.list.hash);
 }
 
 // --- Serving checked bytes
@@ -545,7 +584,7 @@ export async function batchFiles(source: RangeSource, head: RangeHead, at: strin
   }
   if (total > BATCH_BYTES) return undefined;
   const kept = new KeptSource(source);
-  const base = head.block.length;
+  const base = head.base;
   const sorted = [...new Set(entries)].sort((a, b) => a.offset - b.offset);
   const spans: FileEntry[][] = [];
   for (const e of sorted) {
@@ -800,7 +839,7 @@ export class RangeBundle {
   }
 
   #base() {
-    return this.head.block.length;
+    return this.head.base;
   }
 
   /** The entry for a path (bundlePaths). */
@@ -843,8 +882,22 @@ export class RangeBundle {
     return run;
   }
 
-  /** A whole file, checked against its hash. A chunked one (an HTML page of CHUNK_CUTOFF or more) from its checked chunks. */
+  /**
+   * A whole file, checked against its hash. A chunked one (an HTML page of CHUNK_CUTOFF or more) from its checked chunks.
+   * An appOS bundle's response is checked whole, then its status and headers go on `entry` and its body is answered.
+   */
   async file(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
+    if (entry.response) {
+      const res = decodeResponse(await this.#raw(entry, waitUntil));
+      entry.status = res.status;
+      entry.headers = res.headers;
+      return res.body;
+    }
+    return this.#raw(entry, waitUntil);
+  }
+
+  /** A file's bytes as its hash covers them. */
+  async #raw(entry: FileEntry, waitUntil?: WaitUntil): Promise<Uint8Array> {
     const memo = this.#memo.get(entry.offset);
     if (memo) return memo;
     // Stored as its table and chunks (storeAll), never whole: read the same way.
@@ -1069,7 +1122,7 @@ export class RangeBundle {
    */
   respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array, checked?: CheckedChunk, waitUntil?: WaitUntil): Response {
     const headers = new Headers(entry.headers);
-    const answer = rangeAnswer(rangeHeader, entry.status, entry.length, headers);
+    const answer = rangeAnswer(rangeHeader, entry.status, preloaded?.length ?? entry.length, headers);
     if (!answer.body) return new Response(null, { status: answer.status, headers });
     const { range } = answer;
     const body = preloaded ? (range ? preloaded.subarray(range.start, range.end) : preloaded) : this.stream(entry, range, checked, waitUntil);
@@ -1122,7 +1175,10 @@ export function rangeManifest(bundle: RangeBundle): Promise<ManifestJson | undef
   if (!cached) {
     const read = async (path: string) => {
       const e = bundle.head.list.files.get(path);
-      return e?.status === 200 ? new TextDecoder().decode(await bundle.file(e)) : undefined;
+      if (e?.status !== 200) return undefined;
+      const body = await bundle.file(e);
+      // An appOS bundle's status is known once read.
+      return e.status === 200 ? new TextDecoder().decode(body) : undefined;
     };
     const promise = findManifestAsync(read, bundle.head.list.primary).catch((error) => {
       if (manifests.get(bundle) === promise) manifests.delete(bundle);

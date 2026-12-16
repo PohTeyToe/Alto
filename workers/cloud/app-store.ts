@@ -1007,7 +1007,7 @@ export class AppStore extends DurableObject<Env> {
       // A bundle sent whole: its hash as its signed list names it (no list: put refuses it).
       const wholeHash = async (bytes: Uint8Array) => {
         try {
-          return hex((await wholeHead(bytes)).list.wbn);
+          return hex((await wholeHead(bytes)).list.hash);
         } catch {
           return "";
         }

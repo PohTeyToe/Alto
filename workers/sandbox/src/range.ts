@@ -73,7 +73,7 @@ const OLD_PREFIX = "appos-range-";
 export async function migrateRangeCache(head: RangeHead): Promise<void> {
   const names = (await caches.keys()).filter((n) => n.startsWith(OLD_PREFIX));
   if (!names.length) return;
-  const key = hex(head.list.wbn).slice(0, 32);
+  const key = hex(head.list.hash).slice(0, 32);
   if (names.includes(OLD_PREFIX + key)) {
     const from = await caches.open(OLD_PREFIX + key);
     const to = await caches.open(FILES_CACHE);
@@ -157,7 +157,7 @@ export function bundleBatch(url: string): BatchRead | undefined {
 export async function keepOnly(head: RangeHead): Promise<void> {
   if (!(await caches.has(FILES_CACHE))) return;
   const cache = await caches.open(FILES_CACHE);
-  const build = hex(head.list.wbn);
+  const build = hex(head.list.hash);
   const kept = await cache.match(cacheUrl(KEPT_KEY));
   if (kept && (await kept.text()) === build) return;
   const { exact, prefixes } = cacheKeys(head);

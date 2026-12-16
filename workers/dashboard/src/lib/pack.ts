@@ -2,6 +2,7 @@ import { BundleBuilder } from "wbn";
 import { CHUNK_CUTOFF, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./swbn/chunks.ts";
 import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./swbn/wbn.ts";
+import { writeAppBundle, type Exchange } from "./swbn/sections.ts";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote) and the dev relay.
@@ -103,15 +104,31 @@ function startupOrder(index: PackFile, hint?: PackFile) {
 }
 
 /**
- * Builds a .wbn. `/index.html` is also served at `/`, the primary URL, and
- * `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
- * but for TypeScript's standard library.
- * A file of CHUNK_CUTOFF bytes or more gets its chunk table beside it, under
- * /__appos/chunks/ (swbn/range.ts), so it can stream from a static host.
- * The entry page and manifest come first. A Vite build also tells the packer
- * which chunks it needs to start. Other files remain independently readable.
+ * Builds an appOS bundle (swbn/sections.ts): a .wbn whose integrity section hashes each file, unsigned. `/index.html`
+ * is also served at `/`, the primary URL, and `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
+ * but for TypeScript's standard library. The entry page and manifest come first, so the first read of the bundle holds
+ * them with its head. A Vite build also tells the packer which chunks it needs to start (STARTUP_MARKER after them).
  */
 export function packFiles(files: PackFile[]): Uint8Array {
+  const exchanges: Exchange[] = [];
+  const encode = (body: Uint8Array | string) => (typeof body === "string" ? new TextEncoder().encode(body) : body);
+  layout(files, (url, headers, body) => exchanges.push({ url, status: 200, headers, body: encode(body) }), false);
+  return writeAppBundle(exchanges, "/");
+}
+
+/**
+ * The .wbn packFiles wrote before appOS bundles (AUI-846), chunk tables and all: only to recognize such a bundle
+ * (manifestRewriter). Goes with .swbn support.
+ */
+function packLegacy(files: PackFile[]): Uint8Array {
+  const builder = new BundleBuilder("b2");
+  layout(files, (url, headers, body) => builder.addExchange(url, 200, headers, body), true);
+  builder.setPrimaryURL("/");
+  return builder.createBundle();
+}
+
+/** Adds the files in packing order, with the startup marker, directory aliases, and (`tables`) big files' chunk tables. */
+function layout(files: PackFile[], add: (url: string, headers: Record<string, string>, body: Uint8Array | string) => void, tables: boolean) {
   const sorted = files
     .map((f) => ({ ...f, path: normalizePath(f.path) }))
     .filter((f) => !DECLARATION.test(f.path) || TS_LIB.test(f.path))
@@ -122,29 +139,26 @@ export function packFiles(files: PackFile[]): Uint8Array {
   const order = startupOrder(index, hint);
   // Stable within a group, with the path order above as tie breaker.
   sorted.sort((a, b) => (order.get(a.path) ?? 5) - (order.get(b.path) ?? 5));
-  const builder = new BundleBuilder("b2");
   let marked = false;
   for (const file of sorted) {
     if (file === hint) continue;
     // Without a build graph, keep the broad prefetch used by previous readers.
     if (hint && !marked && !order.has(file.path)) {
-      builder.addExchange(STARTUP_MARKER, 200, { "content-type": "application/octet-stream" }, new Uint8Array());
+      add(STARTUP_MARKER, { "content-type": "application/octet-stream" }, new Uint8Array());
       marked = true;
     }
     const headers = { "content-type": mimeFor(file.path) };
-    builder.addExchange(file.path, 200, headers, file.body);
+    add(file.path, headers, file.body);
     const body = typeof file.body === "string" ? new TextEncoder().encode(file.body) : file.body;
-    if (body.length >= CHUNK_CUTOFF) {
-      builder.addExchange(CHUNKS_PREFIX + file.path, 200, { "content-type": "application/octet-stream" }, chunkTable(body));
+    if (tables && body.length >= CHUNK_CUTOFF) {
+      add(CHUNKS_PREFIX + file.path, { "content-type": "application/octet-stream" }, chunkTable(body));
     }
     if (file.path.endsWith("/index.html")) {
       const dir = file.path.slice(0, -"index.html".length);
       const alias = dir === "/" ? "/" : dir.slice(0, -1);
-      if (!sorted.some((f) => f.path === alias)) builder.addExchange(alias, 200, headers, file.body);
+      if (!sorted.some((f) => f.path === alias)) add(alias, headers, file.body);
     }
   }
-  builder.setPrimaryURL("/");
-  return builder.createBundle();
 }
 
 /**
@@ -169,7 +183,8 @@ const apposOf = (manifest: Record<string, unknown>): Record<string, unknown> =>
 /**
  * A function that packs `wbn` again with its manifest as `edit` makes it (withBuild's build, a fork's identity:
  * src/lib/fork.ts), every other file as it was. Only for a bundle packFiles wrote, checked by packing it again to the
- * same bytes; undefined for any other, or one without a manifest.
+ * same bytes (or as packFiles did before appOS bundles), packed again as an appOS bundle; undefined for any other, or
+ * one without a manifest.
  */
 export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<string, unknown>) => Record<string, unknown>) => Uint8Array) | undefined {
   const wbnRead = readWbn(wbn);
@@ -186,7 +201,7 @@ export function manifestRewriter(wbn: Uint8Array): ((edit: (manifest: Record<str
     const startup = files.filter((f) => byPath.get(f.path)!.offset < marker.offset).map((f) => f.path.slice(1));
     files.push({ path: STARTUP_INPUT, body: JSON.stringify(startup) });
   }
-  if (!sameBytes(packFiles(files), wbn)) return undefined;
+  if (!sameBytes(packFiles(files), wbn) && !sameBytes(packLegacy(files), wbn)) return undefined;
   return (edit) => {
     const body = `${JSON.stringify(edit(found.manifest as Record<string, unknown>), null, 2)}\n`;
     return packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));

@@ -101,7 +101,7 @@ export async function upload(did, file, key) {
       return buffer.subarray(0, bytesRead);
     };
     // The proof names this bundle: its hash, as its signed list names it.
-    const hash = hex((await readHead({ read })).list.wbn);
+    const hash = hex((await readHead({ read })).list.hash);
     const at = Date.now();
     const proof =
       typeof key === "object" ? key.proof : `at=${at}&sig=${crypto.sign(null, Buffer.from(partsProof(did, size, hash, at)), crypto.createPrivateKey(readFileSync(key))).toString("base64url")}`;

@@ -249,7 +249,7 @@ async function buildFiles(request: Request, did: string, hash: string, ctx: Ctx)
   let body: Uint8Array | undefined;
   try {
     const head = await readHead(source);
-    if (hex(head.list.wbn) !== hash) return Response.json({ error: "not-found" }, { status: 404, headers: cors });
+    if (hex(head.list.hash) !== hash) return Response.json({ error: "not-found" }, { status: 404, headers: cors });
     body = await batchFiles(source, head, at);
   } catch (e) {
     const gone = (e as { code?: string }).code === "gone";
