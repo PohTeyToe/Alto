@@ -18,6 +18,7 @@ import {
   openConnection,
   renameSession,
   sessionLog,
+  LOG_PAGE,
   setAgentsOpen,
   setSwitches,
   type SessionCall,
@@ -143,6 +144,9 @@ function SessionPage({ id }: { id: string }) {
   const [opening, setOpening] = useState<"file" | "connection" | false>(false);
   const [log, setLog] = useState<SessionCall[]>();
   const [logOpen, setLogOpen] = useState(false);
+  /** Older pages, from "Show older": kept across the newest page's refresh. */
+  const [older, setOlder] = useState<SessionCall[]>([]);
+  const [olderEnd, setOlderEnd] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
@@ -174,6 +178,12 @@ function SessionPage({ id }: { id: string }) {
     } catch (e) {
       setError((e as Error).message);
     }
+  };
+  // The newest page, refreshed, then the older pages "Show older" read: once each, newest first.
+  const rows = log ? [...log, ...older.filter((c) => c.id < (log.at(-1)?.id ?? Infinity))] : undefined;
+  const showOlder = () => {
+    const oldest = rows?.at(-1)?.id;
+    if (oldest) void sessionLog(id, oldest).then((page) => (setOlder((o) => [...o, ...page]), page.length < LOG_PAGE && setOlderEnd(true)), (e: Error) => setError(e.message));
   };
   if (!s) return <AgentsHead>{error ? <p className="agents-error" role="alert">{error}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
@@ -308,7 +318,7 @@ function SessionPage({ id }: { id: string }) {
         </section>
       )}
       <section className="agents-block" aria-labelledby="log">
-        <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>
+        <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => (setLogOpen(!logOpen), setOlder([]), setOlderEnd(false))}>
           <Icon name={logOpen ? "arrow-down-01" : "arrow-right-01"} size={14} />
           <h2>Log</h2>
           {s.logCount !== undefined && <span className="agents-count">{s.logCount}</span>}
@@ -316,9 +326,9 @@ function SessionPage({ id }: { id: string }) {
         {logOpen && (
           <>
             <p className="agents-empty">Every call an agent made through this session. Only you see it: the arguments can hold private text.</p>
-            {log?.length ? (
+            {rows?.length ? (
               <ul className="agents-rows agents-log">
-                {log.map((c) => (
+                {rows.map((c) => (
                   <li key={c.id} className="agents-item">
                     <div className="agents-item-main">
                       <span className={c.ok ? "agents-dot on" : "agents-dot agents-dot-bad"} aria-label={c.ok ? "OK" : "Failed"} />
@@ -335,6 +345,11 @@ function SessionPage({ id }: { id: string }) {
               </ul>
             ) : (
               log && <p className="agents-empty">No calls yet.</p>
+            )}
+            {rows && rows.length >= LOG_PAGE && !olderEnd && rows.length < s.logCount && (
+              <button className="ghost" onClick={showOlder}>
+                Show older
+              </button>
             )}
           </>
         )}
