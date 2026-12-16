@@ -16,6 +16,7 @@ import {
 } from "../lib/apps";
 import { eraseAppData, launch, launchLinks, openSettings, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { primeSalt, runsOn } from "../lib/origins";
+import { focusFrame } from "../lib/frame-focus";
 import { APPS, db, LIVE_FILES, META } from "../lib/db";
 import { loadAccount, ownCloudTree, useAccount, type Account } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
@@ -570,7 +571,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 
   // The app the route shows takes the keyboard once it's there.
   useEffect(() => {
-    if (routed && loaded && !error) frame.current?.focus({ preventScroll: true });
+    if (routed && loaded && !error && frame.current) focusFrame(frame.current);
   }, [routed, loaded, error]);
 
   // A grant change applies on the next navigation without restarting a running app.
