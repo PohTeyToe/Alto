@@ -2,6 +2,7 @@
 // verifyDeploy: signatures, the DID's keys, no downgrade, the actor module), with its LiveWorker module kept beside it.
 // apposd runs only code a kept build carries.
 import { randomBytes } from "node:crypto";
+import { statSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
@@ -25,12 +26,17 @@ export async function keepBundle(
   bytes: Uint8Array,
 ): Promise<BuildRow> {
   const kept = o.store.build(hash);
-  if (kept) {
-    if (kept.did !== did) throw new DeployError("That bundle is another app's.", "wrong-app", 422);
-    return kept;
-  }
+  if (kept && kept.did !== did) throw new DeployError("That bundle is another app's.", "wrong-app", 422);
+  const bundle = bundlePath(o.dataDir, hash);
+  const module = codePath(o.dataDir, hash);
+  const hasBundle = kept && statSync(bundle, { throwIfNoEntry: false })?.isFile();
+  const hasModule = kept && statSync(module, { throwIfNoEntry: false })?.isFile();
+  if (hasBundle && hasModule) return kept;
+
+  // A repair verifies the release already kept at this hash, even if the host has since kept a newer one.
+  const previous = kept ?? newest(o.store.builds(did));
   const lookup = o.lookup ?? systemLookup;
-  const { record, code, swbn } = await verifyDeploy(bytes, newest(o.store.builds(did))?.record, {
+  const { record, code, swbn } = await verifyDeploy(bytes, previous?.record, {
     now: o.now,
     // A did:web app's DID document (asked as /__appos/did?id=<did>), fetched from its publisher at a public address only.
     fetcher: (url) =>
@@ -42,8 +48,9 @@ export async function keepBundle(
   if (record.did !== did) throw new DeployError(`That bundle is ${record.did}, not ${did}, the app this request is for.`, "wrong-app", 422);
   if (!record.backend) throw new DeployError("That app has no LiveWorkers (appos.actors), so it has nothing to run here.", "no-backend", 422);
   await mkdir(join(o.dataDir, "builds"), { recursive: true });
-  await writeAtomic(bundlePath(o.dataDir, hash), swbn);
-  await writeAtomic(codePath(o.dataDir, hash), code);
+  if (!hasBundle) await writeAtomic(bundle, swbn);
+  if (!hasModule) await writeAtomic(module, code);
+  if (kept) return kept;
   const row = { hash, did, record, kept: o.now };
   o.store.keepBuild(row);
   return row;

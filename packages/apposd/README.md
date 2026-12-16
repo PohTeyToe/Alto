@@ -46,7 +46,8 @@ Anything else is refused at `start`, before apposd serves.
   stand.
 - **Runs only code a signed bundle carries.** Each build the shell sends is checked with appOS's own deploy checks:
   the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
-  apposd runs the LiveWorker module out of that build, and nothing else.
+  apposd runs the LiveWorker module out of that build, and nothing else. If a restore leaves the signed bundle or
+  its LiveWorker module missing from `builds/`, sending the same signed build again restores the missing files.
 - **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) is the file's lifecycle:
   it starts on the first request, stops after 5 idle minutes, and starts again on the next one. The box
   (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel walls in:
