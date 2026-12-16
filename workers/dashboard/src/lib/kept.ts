@@ -167,15 +167,16 @@ export function forgetKept(appId: string): Promise<void> {
 }
 
 /**
- * A key pair as the Board's page makes its device key: ECDSA P-384 (the Board's AUI-738), the private key unextractable
- * and for signing. A P-256 pair from before is refused, so the page's P-384 key takes its place: while this still asked
- * for P-256, every P-384 key was dropped, and each restart of an iPhone shell made the page a new one, never paired.
+ * A key pair as the Board's page makes its device key: ECDSA, both halves on one curve, the private key unextractable
+ * and for signing. The curve is the page's choice (P-384 since the Board's AUI-738), not checked here: a copy of the
+ * page's rule once kept only P-256, dropped every P-384 key, and each restart of the iPhone app made a new, unpaired one.
  */
 function isDeviceKey(v: unknown): v is CryptoKeyPair {
   if (typeof CryptoKey === "undefined" || !v || typeof v !== "object") return false;
   const { privateKey: k, publicKey: p } = v as Partial<CryptoKeyPair>;
-  const p384 = (key: CryptoKey) => key.algorithm.name === "ECDSA" && (key.algorithm as EcKeyAlgorithm).namedCurve === "P-384";
-  return k instanceof CryptoKey && p instanceof CryptoKey && k.type === "private" && !k.extractable && k.usages.includes("sign") && p.type === "public" && p384(k) && p384(p);
+  if (!(k instanceof CryptoKey) || !(p instanceof CryptoKey) || k.algorithm.name !== "ECDSA" || p.algorithm.name !== "ECDSA") return false;
+  const curve = (key: CryptoKey) => (key.algorithm as EcKeyAlgorithm).namedCurve;
+  return k.type === "private" && !k.extractable && k.usages.includes("sign") && p.type === "public" && curve(k) === curve(p);
 }
 
 /** The device key's own turn, so its ask never waits behind a file being kept. */
