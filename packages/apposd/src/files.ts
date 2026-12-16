@@ -2,7 +2,8 @@
 // process (@assistant-ui/pinboard/sandbox) running the file's build of the app's class, unchanged, through the kit's
 // boxModules. The box can touch only its own folder; what the host keeps for the file (its blobs' index and bytes, its
 // sealing key) sits in a folder of the host's beside it, which the box never reaches. Pinboard stops an idle file's
-// box, and the next request starts it again on the same folder.
+// box, and the next request starts it again on the same folder. A deleted file's row is gone before its instance is
+// evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -185,9 +186,10 @@ export function fileObject(o: FilesOptions) {
      */
     const live = () =>
       inTurn(async () => {
-        if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
+        // A call waiting while the file was deleted says so, rather than to call again.
         const row = o.store.file(id);
         if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
+        if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
         const was = current && (await current.catch(() => undefined));
         if (was && !was.dead && was.build === row.build && was.origins === originsOf(row.did).join(" ")) return was;
         if (was && !was.dead) await was.box.stop();
