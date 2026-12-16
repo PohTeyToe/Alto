@@ -85,7 +85,7 @@ async function readFrom(url: string, http: HttpRangeSource | undefined, options:
   const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
-    const first = await source.read(0, 16).catch(() => undefined);
+    const first = await source.read(0, 4096).catch(() => undefined);
     if (first && first.length > 10 && !isSigned(first)) throw new BundleRangeError(`${url} isn't a signed bundle.`, "unsigned");
     throw new Error(`Could not read ${url}: ${e.message}`);
   });

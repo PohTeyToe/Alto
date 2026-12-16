@@ -622,14 +622,15 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * Verifies a signed bundle (sandbox rules, with the DID's keys as they are
-   * now) and stores it by the SHA-512 of its inner .wbn. Storing changes no
+   * now) and stores it by its hash (verify.ts bundleHash). Storing changes no
    * instance: each instance decides on its own upgrades (AppRunner).
    */
   async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
     const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
     // An App Store build must carry its signed file list: the shell opens no other (sandbox boot.ts). One sent in parts
     // is refused without it as it starts (verifyDeployRange).
-    if (list && !parseSignedBundle(bytes).blockAttributes.has(FILES_ATTRIBUTE)) {
+    const signed = list ? parseSignedBundle(bytes) : undefined;
+    if (signed && !signed.app && !signed.blockAttributes.has(FILES_ATTRIBUTE)) {
       throw new DeployError("This build was signed without a file list, so appOS won't open it. Sign it again with a current appos (appos resign).", "no-list");
     }
     return this.#keep(result, did, bytes, list);

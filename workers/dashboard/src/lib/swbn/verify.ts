@@ -15,12 +15,11 @@
 // (cloud/), which runs these same checks before it stores or runs an app's
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, type VerifiedIdentity } from "./identity.ts";
-import { isSigned, isSwbn, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
-import { isB2, parseAppBundle } from "./sections.ts";
+import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
 import { parseHead, verifyHead, wholeHead, type RangeHead } from "./range.ts";
-import { equal, hex, sha256, sha512, sha512Hex } from "./digest.ts";
+import { equal, hex, sha256, sha512 } from "./digest.ts";
 import {
   asRelease,
   compareReleases,
@@ -45,12 +44,7 @@ export function bundleHash(swbn: ArrayBuffer): Promise<string> {
   return h;
 }
 
-/** bundleHash of bytes, not kept. */
-export async function bytesHash(bytes: Uint8Array): Promise<string> {
-  if (isSwbn(bytes)) return sha512Hex(parseSignedBundle(bytes).bundle);
-  if (isB2(bytes) && isSigned(bytes)) return hex(parseAppBundle(bytes)!.buildHash);
-  return sha512Hex(bytes);
-}
+export { bytesHash };
 
 export interface VerifiedBundle {
   /** The .wbn inside the signed bundle (an appOS bundle: its own bytes). */

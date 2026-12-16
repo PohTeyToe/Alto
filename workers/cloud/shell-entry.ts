@@ -843,7 +843,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       else to.searchParams.set("publish", "");
       return this.ctx.exports.AppStore.getByName(did).fetch(new Request(to, { method: "POST", body: request.body, headers: { "content-length": request.headers.get("content-length") ?? "" } }));
     }
-    const m =/^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
+    const m =/^\/bundles\/([^/]+)(?:\/((?:[0-9a-f]{64}){1,2}))?(\/info)?$/.exec(path);
     if (m) {
       const did = didIn(m[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);

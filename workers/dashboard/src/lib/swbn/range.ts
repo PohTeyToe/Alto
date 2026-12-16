@@ -522,6 +522,52 @@ export function verifyHead(head: RangeHead): Promise<string[]> {
   return verifySignatures(head.signed, head.list.hash);
 }
 
+/** The most of a bundle checkAllFiles reads at once. */
+const CHECK_READ = 16 * 1024 * 1024;
+
+/**
+ * Reads every file of an appOS bundle's head from `source` and checks each against its hash: what a store that never
+ * holds the bundle whole checks before it keeps it (deploy.ts verifyDeployRange). Files close together are read in one
+ * range; one bigger than CHECK_READ is hashed as a stream (DigestStream, in Workers).
+ */
+export async function checkAllFiles(source: RangeSource, head: RangeHead): Promise<void> {
+  const index = head.signed.app?.index;
+  if (!index) throw new BundleRangeError("Not an appOS bundle.");
+  const entries = [...index].sort((a, b) => a.offset - b.offset);
+  const mismatch = (url: string) => new BundleRangeError(`${url} does not match the bundle's signed hashes.`, "mismatch");
+  for (let i = 0; i < entries.length; ) {
+    const first = entries[i]!;
+    if (first.length > CHECK_READ) {
+      const Digest = (crypto as unknown as { DigestStream?: new (alg: string) => WritableStream<Uint8Array> & { digest: Promise<ArrayBuffer> } }).DigestStream;
+      if (!Digest) throw new BundleRangeError(`${first.url} is too big to check here.`);
+      const digest = new Digest("SHA-256");
+      const writer = digest.getWriter();
+      for (let at = 0; at < first.length; at += CHECK_READ) {
+        const want = Math.min(CHECK_READ, first.length - at);
+        const bytes = await source.read(head.base + first.offset + at, head.base + first.offset + at + want);
+        if (bytes.length !== want) throw mismatch(first.url);
+        await writer.write(bytes);
+      }
+      await writer.close();
+      if (!equal(new Uint8Array(await digest.digest), first.sha256)) throw mismatch(first.url);
+      i++;
+      continue;
+    }
+    let j = i;
+    let end = first.offset;
+    while (j < entries.length && entries[j]!.length <= CHECK_READ && Math.max(end, entries[j]!.offset + entries[j]!.length) - first.offset <= CHECK_READ) {
+      end = Math.max(end, entries[j]!.offset + entries[j]!.length);
+      j++;
+    }
+    const bytes = await source.read(head.base + first.offset, head.base + end);
+    for (const e of entries.slice(i, j)) {
+      const raw = bytes.subarray(e.offset - first.offset, e.offset - first.offset + e.length);
+      if (raw.length !== e.length || !equal(await sha256(raw), e.sha256)) throw mismatch(e.url);
+    }
+    i = j;
+  }
+}
+
 // --- Serving checked bytes
 
 /**

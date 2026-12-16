@@ -18,15 +18,15 @@
 //
 // appOS bundles (sections.ts, AUI-846) are signed inside the .wbn instead: a SignedBundle of format "wbn". Until
 // every published app is signed so, both are read.
-import { equal, sha512 } from "./digest.ts";
+import { equal, hex, sha512 } from "./digest.ts";
 import { CborError, decodeCbor, encodeCbor, readCbor, type CborItem, type CborValue } from "./cbor.ts";
-import { formatKey, parseMultikey, toMultikey, type PublicKey } from "./keys.ts";
-import { CHUNKS_PREFIX } from "./chunks.ts";
 import { buildFileList, FILES_ATTRIBUTE } from "./range.ts";
+import { formatKey, parseMultikey, toMultikey, type PublicKey } from "./keys.ts";
+import { CHUNK_CUTOFF, CHUNKS_PREFIX } from "./chunks.ts";
 import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse } from "./sections.ts";
 import { sha256Sync } from "./sha256.ts";
 import { bootManifestInfo, findManifestAt, type ManifestJson } from "./boot-manifest.ts";
-import { pathOfUrl, readWbn } from "./wbn.ts";
+import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
 
 export { FormatError };
 
@@ -198,6 +198,16 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
   };
 }
 
+/**
+ * A bundle's hash, hex (verify.ts bundleHash): a signed appOS bundle's build hash, a .swbn's SHA-512 of its inner
+ * .wbn, and any other bundle's SHA-512.
+ */
+export async function bytesHash(bytes: Uint8Array): Promise<string> {
+  if (isSwbn(bytes)) return hex(await sha512(parseSignedBundle(bytes).bundle));
+  if (isSigned(bytes)) return hex(parseAppBundle(bytes)!.buildHash);
+  return hex(await sha512(bytes));
+}
+
 /** The .wbn inside a .swbn, an appOS bundle without its signatures, or the bytes as they are if unsigned. */
 export function innerBundle(bytes: Uint8Array): Uint8Array {
   if (isSwbn(bytes)) return parseSignedBundle(bytes).bundle;
@@ -295,14 +305,16 @@ export function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): S
 export function toAppBundle(bytes: Uint8Array): Uint8Array {
   const wbn = innerBundle(bytes);
   if (!isB2(wbn)) throw new Error("Not a Web Bundle");
-  if (parseAppBundle(wbn)) return wbn;
-  const read = readWbn(wbn);
-  const exchanges = [...read.responses]
+  return parseAppBundle(wbn) ? wbn : rewritten(wbn);
+}
+
+/** A b2 bundle written again as an appOS bundle, its files in the same order, `body` changing some. */
+function rewritten(wbn: Uint8Array, body: (path: string, bytes: Uint8Array) => Uint8Array = (_, b) => b): Uint8Array {
+  const exchanges = [...readWbn(wbn).responses]
     .filter((r) => !r.path.startsWith(`${CHUNKS_PREFIX}/`))
     .sort((a, b) => a.offset - b.offset)
-    .map((r) => ({ url: r.url, status: r.status, headers: r.headers, body: r.body }));
-  const primary = sectionPrimary(wbn);
-  return writeAppBundle(exchanges, primary);
+    .map((r) => ({ url: r.url, status: r.status, headers: r.headers, body: body(r.path, r.body) }));
+  return writeAppBundle(exchanges, sectionPrimary(wbn));
 }
 
 /** A b2 bundle's primary URL as written, if it has one. */
@@ -315,19 +327,37 @@ function sectionPrimary(wbn: Uint8Array): string | undefined {
 }
 
 /**
- * Signs `bytes` (an appOS bundle, a .wbn, or a signed bundle's contents) as an appOS bundle signed by `signers`. Its
- * manifest's appos.did must be `did`: the bundle names who it is, and this only signs it.
+ * Signs `bytes` (an appOS bundle, a .wbn, or a signed bundle's contents) as an appOS bundle signed by `signers`, as
+ * `did`: the bundle names who it is in its manifest's appos.did, so a manifest without one gets it here (its file
+ * written again), and one naming another DID is refused. A bundle needs a manifest to be signed.
+ *
+ * A build with a file of CHUNK_CUTOFF bytes or more is signed as a .swbn instead, as `did` (its webBundleId), its
+ * chunk tables in its signed list: appOS bundles have no ranges section yet, and such a file streams by chunk.
  */
-export async function signAppBundle(bytes: Uint8Array, did: string, signers: Signer[]): Promise<Uint8Array> {
+export async function signBundle(bytes: Uint8Array, did: string, signers: Signer[]): Promise<Uint8Array> {
   if (signers.length === 0) throw new Error("No signing key");
-  const unsigned = toAppBundle(bytes);
-  const app = parseAppHead(unsigned);
+  if (hasBigFile(innerBundle(bytes))) return signSwbn(bytes, did, signers);
+  let unsigned = toAppBundle(bytes);
+  let app = parseAppHead(unsigned);
   const named = bootManifestInfo(app.manifest).did;
-  if (named !== did) throw new Error(named ? `The bundle's manifest says it is ${named}, not ${did}.` : `The bundle's manifest names no app (appos.did): set it to ${did} to sign as it.`);
+  if (named !== undefined && named !== did) throw new Error(`The bundle's manifest says it is ${named}, not ${did}.`);
+  if (named === undefined) {
+    const found = findManifestAt(wbnText(readWbn(unsigned)), app.primaryPath);
+    if (!found) throw new Error('The bundle has no app manifest (the file its index page links, <link rel="manifest">) to name it.');
+    const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
+    const json = new TextEncoder().encode(`${JSON.stringify({ ...found.manifest, appos: { ...appos, did } }, null, 2)}\n`);
+    unsigned = rewritten(unsigned, (path, b) => (path === found.path ? json : b));
+    app = parseAppHead(unsigned);
+  }
   const data = signedText(app.buildHash);
   const pairs: [string, Uint8Array][] = [];
   for (const signer of signers) pairs.push([toMultikey(signer.key), await signer.sign(data)]);
   return withSignatures(unsigned, pairs);
+}
+
+/** Whether a b2 bundle has a file of CHUNK_CUTOFF bytes or more: one signed as a .swbn (signBundle). */
+export function hasBigFile(wbn: Uint8Array): boolean {
+  return readWbn(wbn).responses.some((r) => r.length >= CHUNK_CUTOFF);
 }
 
 /**
@@ -351,9 +381,9 @@ export async function signHead(list: Map<string, CborValue>, wbnHash: Uint8Array
 /**
  * Signs a .wbn (or re-signs a .swbn's inner bundle) into a .swbn. The
  * integrity block carries the signed file list (range.ts) so the bundle can
- * also be loaded from a static host by range reads.
+ * also be loaded from a static host by range reads, a big file by its chunk table.
  */
-export async function signBundle(
+export async function signSwbn(
   bytes: Uint8Array,
   webBundleId: string,
   signers: Signer[],
