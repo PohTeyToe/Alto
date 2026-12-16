@@ -69,7 +69,7 @@ function kitFiles(): Record<string, string> {
     // The SDK's packages name each other as workspace packages; in the kit, as the folders beside them.
     // appos-statewire isn't on npm: an app installs it from here (`npm install --install-links /appos/packages/appos-statewire`),
     // with the SDK from npm.
-    "packages/appos-statewire/package.json": (text) => text.replace('"@assistant-ui/appos": "workspace:*"', '"@assistant-ui/appos": ">=0.0.37 <0.1.0"'),
+    "packages/appos-statewire/package.json": (text) => text.replace('"@assistant-ui/appos": "workspace:*"', '"@assistant-ui/appos": ">=0.0.38 <0.1.0"'),
   };
   const files = Object.fromEntries(
     Object.entries({ ...KIT_FILES, ...CLI_FILES }).map(([path, text]) => {

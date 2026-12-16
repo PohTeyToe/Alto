@@ -1,10 +1,15 @@
 # @assistant-ui/appos
 
+## 0.0.38
+
+- `appos()` writes each LiveWorker it builds to `backend/<Class>.js` (the first class whose `main` names that source),
+  so two sources never share a module, and fails the build when the page's build already has a file there.
+
 ## 0.0.37
 
 - `appos()` builds an app's LiveWorkers: a manifest that names a LiveWorker's source
   (`"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`) gets it bundled into the app as one ES
-  module (`backend.js`; only `cloudflare:*` and `node:*` stay imports), and the built manifest names that module. In
+  module (only `cloudflare:*` and `node:*` stay imports), and the built manifest names that module. In
   the app's own backend code, `react` is `@assistant-ui/tap`'s react-shim when the app has it, as statewire hosts
   need. A manifest that names a built module already is left as it is.
 

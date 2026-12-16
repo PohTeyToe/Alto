@@ -74,7 +74,7 @@ export default defineConfig({ plugins: [react(), appos({ out: "../../public/apps
 ```
 
 An app with a LiveWorker names its source in the manifest, and the build bundles it
-into the app (one ES module, `backend.js`) and names that instead:
+into the app (one ES module, `backend/<Class>.js`) and names that instead:
 `"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`.
 
 An app with a server names it, as `withAppOS` finds a Next app's route handlers:
