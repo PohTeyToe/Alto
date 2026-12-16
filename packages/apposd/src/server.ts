@@ -450,9 +450,10 @@ export async function createApposd(options: ApposdOptions) {
     http.all(path, async (c) => (await appTokens.route(c.req.raw)) ?? fail(404, "not-found", "Not a route of this host."));
   http.all(`${APP_API}/*`, (c) => door(c.req.raw));
   // A kept build, by its hash: the `bundle` (and, for an app with no update feed, the `src`) GET /files names. Either
-  // format is served as .swbn, the path the shell takes as a signed bundle (files.ts bundlePath); it reads the bytes.
+  // format is served as .swbn, the path the shell takes as a signed bundle (files.ts bundlePath); it reads the bytes. A
+  // .wbn at the same hash is the same build (the format since AUI-846).
   http.get("/apps/:file", async (c) => {
-    const m = /^(.+)\.swbn$/.exec(c.req.param("file"));
+    const m = /^(.+)\.s?wbn$/.exec(c.req.param("file"));
     if (!m || !BUNDLE_HASH.test(m[1]!) || !store.build(m[1]!)) return fail(404, "no-bundle", "No such build here.");
     const bytes = Readable.toWeb(createReadStream(bundlePath(dataDir, m[1]!))) as ReadableStream<Uint8Array>;
     return new Response(bytes, { headers: { ...cors(), "content-type": "application/webbundle", "cache-control": "public, max-age=31536000, immutable" } });
