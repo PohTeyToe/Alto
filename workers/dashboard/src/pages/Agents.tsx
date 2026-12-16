@@ -172,6 +172,7 @@ function SessionPage({ id }: { id: string }) {
       {!ended && (
         <section className="agents-section-box" aria-label="Connect">
           <CopyLine label="MCP URL" text={s.url} />
+          <CopyLine label="For clients that read tools once" text={`${s.url}/static`} />
         </section>
       )}
       <section className="agents-section-box" aria-labelledby="files">
@@ -349,7 +350,7 @@ function OpenRow({ f, ended, onClose, onSwitch }: { f: SessionFile; ended: boole
         <code>{f.alias}</code> {f.name}
       </span>
       <span className="agents-row-meta" title={f.kind ? f.url : f.app}>
-        {f.kind ? `Connection · ${hostOf(f.url ?? "")}` : ROLE[f.role]} · {on} of {f.tools.length} tools · {f.events.length} events{f.kind ? "" : ` · ${f.app}`}
+        {f.kind ? `Connection · ${hostOf(f.url ?? "")}` : ROLE[f.role]} · {on} of {f.tools.length} tools · {f.events.length} events{f.kind ? "" : ` · ${f.app}`}{f.by ? ` · opened by ${f.by}` : ""}
       </span>
       {!ended && (
         <>

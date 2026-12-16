@@ -64,7 +64,7 @@ import {
 } from "./token";
 import { json } from "./answers";
 import { MEMBERS_ONLY } from "./auth";
-import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource } from "./agent-sessions";
+import { SESSION_APP, SESSION_ID, sessionOfPath, sessionOfResource, sessionPath } from "./agent-sessions";
 import { membershipFrom, type AccountsAnswer } from "./accounts-membership";
 
 interface OAuthDeps {
@@ -132,8 +132,10 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
   if (path === "/oauth/resource" && request.method === "GET") {
     // Any address gets its metadata: whether a file is there is for someone who may know, after sign-in.
     const p = url.searchParams.get("path") ?? "";
-    if (!parseResourcePath(p, origin) && !sessionOfPath(p)) return oauthError("invalid_target", "Not a file's address.", 404);
-    return ok(resourceMetadata(origin, `${origin}${p}`), 200, { "Cache-Control": "public, max-age=300" });
+    const session = sessionOfPath(p);
+    if (!parseResourcePath(p, origin) && !session) return oauthError("invalid_target", "Not a file's address.", 404);
+    // A session's /static is the same resource as its MCP server: one token serves both.
+    return ok(resourceMetadata(origin, `${origin}${session ? sessionPath(session) : p}`), 200, { "Cache-Control": "public, max-age=300" });
   }
   // Registration, tokens and revocation come only through the public route, past its rate limit: never through
   // /api/cloud/oauth/* with a session (or an Origin a script set), which would skip it.

@@ -12,9 +12,15 @@ export const SESSION_ID = /^as_[A-Za-z0-9_-]{22}$/;
 /** The session's MCP server's path on the shell's origin. */
 export const sessionPath = (id: string) => `/agents/${id}/mcp`;
 
-/** The session whose MCP server a path is (/agents/<id>/mcp, one spelling); undefined for anything else. */
+/**
+ * The same session's MCP server for clients that read the tool list only once: two fixed tools, list and call, over
+ * the same tools. Same grants and tokens: a token's resource and aud are always sessionPath's URL.
+ */
+export const STATIC_SUFFIX = "/static";
+
+/** The session whose MCP server a path is (/agents/<id>/mcp, or its /static); undefined for anything else. */
 export function sessionOfPath(pathname: string): string | undefined {
-  const m = /^\/agents\/(as_[A-Za-z0-9_-]{22})\/mcp$/.exec(pathname);
+  const m = /^\/agents\/(as_[A-Za-z0-9_-]{22})\/mcp(?:\/static)?$/.exec(pathname);
   return m?.[1];
 }
 
@@ -41,7 +47,7 @@ export function sessionTokenFits(claims: { iss: string; app: string; lw: string;
 }
 
 /** Names no open file may take as its alias: the session's own tools and statewire's. */
-export const RESERVED_ALIASES = new Set(["session", "wait_for_events", "file"]);
+export const RESERVED_ALIASES = new Set(["session", "files", "wait_for_events", "file"]);
 
 /** An alias as a person may give one: lower-case letters, digits, "-" and "_", no dots (the first dot splits a tool's name). */
 export const ALIAS = /^[a-z0-9][a-z0-9_-]{0,31}$/;

@@ -365,8 +365,10 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    */
   async #atSession(request: Request, url: URL): Promise<Response> {
     const origin = shellOrigins(this.env)[0] ?? "";
-    const id = sessionOfPath(url.pathname.slice(API_PREFIX.length - 1));
-    const pathname = id ? sessionPath(id) : url.pathname.slice(API_PREFIX.length - 1);
+    const asked = url.pathname.slice(API_PREFIX.length - 1);
+    const id = sessionOfPath(asked);
+    // The challenge names the session's one resource, also for its /static.
+    const pathname = id ? sessionPath(id) : asked;
     const challenge = (invalid: boolean) => {
       const headers = new Headers({ "Content-Type": "application/json", ...NO_STORE });
       headers.set("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl(`${origin}${pathname}`)}"${invalid ? ', error="invalid_token"' : ""}`);
@@ -398,7 +400,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       if (v !== null) headers.set(k, v);
     }
     headers.set("x-appos-session-call", JSON.stringify({ user: claims.sub, grant: claims.gid, client: claims.client_id, exp: claims.exp }));
-    const res: Response = await this.ctx.exports.AgentSession.getByName(id).fetch(new Request(`https://appos-cloud.internal${pathname}`, { method: request.method, headers, body }));
+    const res: Response = await this.ctx.exports.AgentSession.getByName(id).fetch(new Request(`https://appos-cloud.internal${asked}`, { method: request.method, headers, body }));
     if (res.headers.get(AGENT_REFUSED) !== null) {
       await res.body?.cancel().catch(() => {});
       return challenge(true);

@@ -68,30 +68,10 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return json({ refresh_token: formatSecret({ kind: "rt", app: SESSION_APP, id, grant: made.grant, secret: made.refresh }), url: `${origin}${sessionPath(id)}` });
   }
   if (rest === "/files" && request.method === "POST") {
-    const body = (await jsonBody(request)) as { app?: unknown; lw?: unknown; name?: unknown; path?: unknown; alias?: unknown; role?: unknown } | null;
-    let app: string | undefined;
-    let lw: string | undefined;
-    let name = cleanText(body?.name, 120);
-    if (typeof body?.path === "string") {
-      const found = await fileAtPath(body.path, exports);
-      if (found) {
-        app = found.app;
-        lw = found.lw;
-        name ??= found.name;
-      }
-    } else if (typeof body?.app === "string" && typeof body?.lw === "string") {
-      app = body.app;
-      lw = body.lw;
-    }
-    const ref = lw ? parseLiveWorkerId(lw) : undefined;
-    if (!app || !lw || !ref || ref.host !== "cloud") return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
-    const mine: Role | null = await exports.AppStore.getByName(app).roleOf(ref.name, ref.key, user);
-    if (!mine) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
-    const asked = body?.role === "viewer" || body?.role === "editor" || body?.role === "owner" ? (body.role as Role) : mine;
-    const role = RANK[asked] <= RANK[mine] ? asked : mine;
-    const alias = typeof body?.alias === "string" && body.alias ? body.alias : aliasFrom(name ?? ref.name);
-    const aud = `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp`;
-    const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, { alias, app, lw, name: name ?? ref.name, role, aud });
+    const body = (await jsonBody(request)) as FileAsk | null;
+    const input = await fileToOpen(body ?? {}, user, origin, exports);
+    if (!input) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
+    const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, input);
     if ("error" in r) return fail(r.error, r.message, r.status);
     return json({ session: await stub.view(user) });
   }
@@ -119,6 +99,45 @@ export async function agentsRoute(request: Request, path: string, user: string, 
 }
 
 /** The file at an address (/<handle>/<folders>/<name>, or the full URL), as the Drive names it. */
+/** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */
+export interface FileAsk {
+  app?: unknown;
+  lw?: unknown;
+  path?: unknown;
+  name?: unknown;
+  alias?: unknown;
+  role?: unknown;
+}
+
+/**
+ * The file `user` asks to open, as AgentSession.openFile takes it: only one they may open, at most at their own role
+ * on it (the page's open and an agent's files.open alike). Undefined: nothing there, or not theirs to open.
+ */
+export async function fileToOpen(ask: FileAsk, user: string, origin: string, exports: any): Promise<{ alias: string; app: string; lw: string; name: string; role: Role; aud: string } | undefined> {
+  let app: string | undefined;
+  let lw: string | undefined;
+  let name = cleanText(ask.name, 120);
+  if (typeof ask.path === "string") {
+    const found = await fileAtPath(ask.path, exports);
+    if (found) {
+      app = found.app;
+      lw = found.lw;
+      name ??= found.name;
+    }
+  } else if (typeof ask.app === "string" && typeof ask.lw === "string") {
+    app = ask.app;
+    lw = ask.lw;
+  }
+  const ref = lw ? parseLiveWorkerId(lw) : undefined;
+  if (!app || !lw || !ref || ref.host !== "cloud") return undefined;
+  const mine: Role | null = await exports.AppStore.getByName(app).roleOf(ref.name, ref.key, user);
+  if (!mine) return undefined;
+  const asked = ask.role === "viewer" || ask.role === "editor" || ask.role === "owner" ? (ask.role as Role) : mine;
+  const role = RANK[asked] <= RANK[mine] ? asked : mine;
+  const alias = typeof ask.alias === "string" && ask.alias ? ask.alias : aliasFrom(name ?? ref.name);
+  return { alias, app, lw, name: name ?? ref.name, role, aud: `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp` };
+}
+
 async function fileAtPath(raw: string, exports: any): Promise<{ app: string; lw: string; name: string } | undefined> {
   let p = raw;
   try {

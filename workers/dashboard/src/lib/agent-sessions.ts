@@ -13,6 +13,8 @@ export interface SessionFile {
   alias: string;
   name: string;
   app: string;
+  /** The agent that opened it; none: the person did. */
+  by?: string;
   lw: string;
   role: "owner" | "editor" | "viewer";
   aud: string;
@@ -101,5 +103,5 @@ export function aliasFrom(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 32)
     .replace(/-+$/, "");
-  return s && !["session", "wait_for_events", "file"].includes(s) ? s : "file";
+  return s && !["session", "files", "wait_for_events", "file"].includes(s) ? s : "file";
 }
