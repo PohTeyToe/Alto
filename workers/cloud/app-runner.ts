@@ -535,6 +535,11 @@ export class AppRunner extends DurableObject<Env> {
     // An agent's grant: its WebSockets are tagged with it, so revoking it closes them (runtime.ts).
     if (agent) headers.set("x-appos-grant", agent.id);
     else headers.delete("x-appos-grant");
+    // The app's own call from its page (Call.direct): AppEntry let it in only from the origin its token was handed to,
+    // so env.appos.origins admits that page for this request (runtime.ts), as it does the shell's.
+    const page = call.direct ? request.headers.get("origin") : null;
+    if (page) headers.set("x-appos-origin", page);
+    else headers.delete("x-appos-origin");
     // Only a personal host's sign-in names an agent (x-appos-agent); the cloud's never does.
     headers.delete("x-appos-agent");
     // The OS role this call serves and the app it serves (Call.serving): env.appos.caller().serving.
@@ -1392,7 +1397,8 @@ export class AppRunner extends DurableObject<Env> {
           owner: meta.owner,
           version: running.version,
           instance: { className: meta.className, name: meta.name, owner: meta.owner },
-          // env.appos.origins: the shell pages whose requests reach this file.
+          // env.appos.origins: the shell pages whose requests reach this file (the runtime adds an app's own page
+          // while its direct call runs: x-appos-origin).
           origins: shellOrigins(this.env),
           // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
