@@ -6,7 +6,7 @@
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { apply, readEdit, type Block, type Edit } from "../backend/src/doc";
@@ -60,19 +60,28 @@ function Doc({ worker }: { worker: LiveWorker }) {
   const canEdit = worker.roles.includes("owner") || worker.roles.includes("editor");
   const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState<string>();
+  /** How many edits the file refused, and the block of the last one, shown again once the editor is drawn anew. */
+  const [refused, setRefused] = useState({ times: 0, block: "" });
   const [outline, setOutline] = useState(true);
   const roomy = useWide();
+  useLayoutEffect(() => {
+    if (refused.block) document.querySelector(`[data-doc-block="${refused.block}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [refused]);
   if (!state) return null;
 
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const headings = blocks.flatMap((b): DocOutlineHeading[] => (b.type in LEVELS && b.text?.trim() ? [{ id: b.id, text: b.text, level: LEVELS[b.type as keyof typeof LEVELS] }] : []));
 
-  /** Sends the file an edit. One it would refuse (a block too long) is never made here, and says why. */
+  /**
+   * Sends the file an edit. One it would refuse (a block too long) is never made here, and says why. What was typed or
+   * pasted stays on the page until a block's text changes, so the editor is drawn again from the file's blocks.
+   */
   function send(raw: Edit) {
     let edit: Edit;
     try {
       edit = readEdit(raw, state!);
     } catch (e) {
+      setRefused(({ times }) => ({ times: times + 1, block: raw.put?.[0]?.id ?? "" }));
       return setProblem(errorText(e));
     }
     if (!Object.keys(edit).length) return;
@@ -88,6 +97,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
 
   return (
     <DocEditor
+      key={refused.times}
       value={blocks.length ? blocks : START}
       onChange={(next) => send(diff(blocks, next))}
       title={state.title}
