@@ -9,7 +9,7 @@ import { cloudTransport } from "appos-statewire/client";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { apply, readEdit, type Block, type Edit } from "../backend/src/doc";
+import { apply, diff, readEdit, type Block, type Edit } from "../backend/src/doc";
 import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/DocEditor";
 import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";
@@ -24,46 +24,6 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 
 /** What a document with no blocks shows, so there is a line to type in. It is kept with the first edit. */
 const START: Block[] = [{ id: "b0", type: "paragraph", text: "" }];
-
-/**
- * The blocks in both lists that changed place: all but the most that kept their order (a longest run, found from the
- * end). Of two that swapped, the lower one moved, so it goes after the other wherever someone else has put that.
- */
-function movedIds(before: Block[], after: Block[]): Set<string> {
-  const at = new Map(before.map((b, i) => [b.id, i]));
-  const stayed = after.flatMap((b) => at.get(b.id) ?? []).reverse();
-  // Patience sorting: ends[k] is the stayed index ending the best falling run of k + 1 places; from[i] is i's previous.
-  const ends: number[] = [];
-  const from: number[] = [];
-  stayed.forEach((place, i) => {
-    let lo = 0;
-    for (let hi = ends.length; lo < hi; ) {
-      const mid = (lo + hi) >> 1;
-      if (stayed[ends[mid]!]! > place) lo = mid + 1;
-      else hi = mid;
-    }
-    from[i] = lo ? ends[lo - 1]! : -1;
-    ends[lo] = i;
-  });
-  const kept = new Set<number>();
-  for (let i = ends.at(-1) ?? -1; i >= 0; i = from[i]!) kept.add(stayed[i]!);
-  return new Set(stayed.filter((place) => !kept.has(place)).map((place) => before[place]!.id));
-}
-
-/**
- * What turns the blocks `before` into `after`: the ones that are new or differ, where the new and moved ones go, and
- * the ones that went. Only those are placed, so someone else's moves of other blocks stay.
- */
-function diff(before: Block[], after: Block[]): Edit {
-  const was = new Map(before.map((b) => [b.id, b]));
-  const ids = new Set(after.map((b) => b.id));
-  const moved = movedIds(before, after);
-  return {
-    put: after.filter((b) => was.get(b.id) !== b && JSON.stringify(was.get(b.id)) !== JSON.stringify(b)),
-    place: after.flatMap((b, i) => (moved.has(b.id) || !was.has(b.id) ? [{ id: b.id, after: after[i - 1]?.id ?? null }] : [])),
-    remove: before.filter((b) => !ids.has(b.id)).map((b) => b.id),
-  };
-}
 
 const LEVELS = { h1: 1, h2: 2, h3: 3 } as const;
 
