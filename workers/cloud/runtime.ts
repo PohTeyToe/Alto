@@ -1131,7 +1131,7 @@ function wrap(Base, name) {
       // fetch(), and only with a caller the platform verified. The supervisor refuses it for a build that doesn't
       // declare appos.mcp, and every other spelling of the segment (/MCP, /mcp/x) before it gets here.
       if (new URL(request.url).pathname === "/mcp") {
-        if (typeof app.onMcp !== "function") return Response.json({ error: "no-mcp", message: "This backend has no onMcp(request)." }, { status: 404 });
+        if (typeof app.onMcp !== "function") return Response.json({ error: "no-onmcp", message: "This backend has no onMcp(request)." }, { status: 404 });
         if (!stamp) return Response.json({ error: "signed-out", message: "Sign in through appOS." }, { status: 401 });
         return run(stamp, () => app.onMcp(request));
       }

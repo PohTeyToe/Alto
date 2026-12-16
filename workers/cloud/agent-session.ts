@@ -572,9 +572,9 @@ export class AgentSession extends DurableObject<Env> {
         refusal = JSON.parse(text) as typeof refusal;
       } catch {}
       // The runner's own refusals, in words for the session page.
-      // Two refusals share the code: the runner's, for a build that doesn't declare appos.mcp, and the runtime's
-      // (runtime.ts), for one that declares it with no onMcp in its backend.
-      if (refusal.error === "no-mcp" && refusal.message?.includes("onMcp")) throw new UpstreamError(`${f.name}'s app declares agent tools (appos.mcp), but its backend doesn't serve them, so it can't be opened in a session.`);
+      // no-mcp: the runner's, for a build that doesn't declare appos.mcp. no-onmcp: the runtime's (runtime.ts), for one
+      // that declares it with no onMcp in its backend.
+      if (refusal.error === "no-onmcp") throw new UpstreamError(`${f.name}'s app declares agent tools (appos.mcp), but its backend doesn't serve them, so it can't be opened in a session.`);
       if (refusal.error === "no-mcp") throw new UpstreamError(`${f.name}'s app serves no agent tools (it doesn't declare appos.mcp), so it can't be opened in a session.`);
       if (refusal.error === "not-member") throw new UpstreamError(`You no longer have access to ${f.name}.`);
       if (refusal.error === "not-started") throw new UpstreamError(`Open ${f.name} in appOS once first, so its app starts in the cloud.`);
