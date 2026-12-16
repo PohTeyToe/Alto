@@ -129,7 +129,7 @@ try {
       if (e instanceof SignedOut) throw new Error(`app publish ${name}: not signed in to appOS for Mint. Run: node apps/mint/cli/mint.ts login (or publish with --local-key).`);
       // The automatic release (--changed runs --if-changed) leaves an app whose key Mint doesn't hold (Draw: its key is
       // Simon's; Riff and PR Summaries: did:keys kept on one Mac): it is published by hand, --local-key.
-      if (e instanceof MintRefused && e.status === 404 && args.includes("--if-changed")) {
+      if (e instanceof MintRefused && e.code === "not-held" && args.includes("--if-changed")) {
         skipped = `app publish ${name}: skipped: ${e.message} Publish it by hand (pnpm app publish ${name} --local-key, with its key).`;
       } else if (!(e instanceof MintUnreachable)) {
         throw new Error(`app publish ${name}: Mint refused to sign it: ${e instanceof Error ? e.message : String(e)} (--local-key signs with this machine's key).`);

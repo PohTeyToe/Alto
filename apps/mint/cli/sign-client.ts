@@ -25,9 +25,12 @@ export class MintUnreachable extends Error {}
 /** Mint answered no: not signed in, no key for the app, a build that wouldn't run. */
 export class MintRefused extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** Mint's code for it ("not-held": Mint holds no key for the app you may sign with), when Mint gave one. */
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -58,8 +61,8 @@ async function send(host: string, path: string, init: RequestInit): Promise<Resp
   }
   if (res.status >= 500) throw new MintUnreachable(`Mint answered ${res.status}.`);
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new MintRefused(body?.message ?? `Mint answered ${res.status}.`, res.status);
+    const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new MintRefused(body?.message ?? `Mint answered ${res.status}.`, res.status, body?.error);
   }
   return res;
 }
