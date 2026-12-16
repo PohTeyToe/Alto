@@ -915,7 +915,8 @@ select:disabled {
   visibility: hidden;
   z-index: 20;
   width: max-content;
-  min-width: min(180px, 100vw - 16px);
+  /* Never narrower than the button it opened from (Menu.tsx sets --anchor-width). */
+  min-width: min(max(180px, var(--anchor-width, 0px)), 100vw - 16px);
   max-width: calc(100vw - 16px);
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
@@ -2912,7 +2913,7 @@ button.icon-button.ask-ai-send:disabled {
   scrollbar-width: thin;
 }
 
-/* Over the panel's body, so a tool's tooltip is; and what's in it can go by the header's own width. */
+/* Over the panel's body; and what's in it can go by the header's own width. */
 .panel-header {
   position: relative;
   z-index: 1;
@@ -2962,17 +2963,6 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--fg);
 }
 
-/* A toggle is at its panel's edge: its tooltip is level with it, not centred past the edge. */
-.panel-header > .icon-button.panel-toggle::after {
-  left: 0;
-  transform: none;
-}
-
-.panel-header-end > .icon-button.panel-toggle::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
 
 /* The line between two panels, with a wider area to grab. A grip shows on hover, while dragging and on focus. */
 .panel-handle {
@@ -3125,13 +3115,6 @@ button.icon-button.panel-toggle[data-filled] {
 .dev button.dev-tool {
   width: 28px;
   height: 28px;
-}
-
-/* More can be the main header's last tool, at the panel's edge: its tooltip ends level with it. */
-.dev .panel-header-title > .dev-tool:last-child::after {
-  left: auto;
-  right: 0;
-  transform: none;
 }
 
 .dev button.dev-tool[aria-pressed="true"] {
@@ -3332,13 +3315,6 @@ button.icon-button.panel-toggle[data-filled] {
   }
 }
 
-/* At the panel's edge: its tooltip ends level with it. */
-.dev .dev-side-head > .icon-button[data-tip]::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .dev-side-fold > svg {
     transition: none;
@@ -3468,36 +3444,6 @@ button.icon-button.panel-toggle[data-filled] {
   transform: scale(1.12);
 }
 
-/* An action's name: the shell's tooltip, over its droplet. */
-.goo-action::after {
-  content: attr(aria-label);
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--radius-full);
-  background: var(--fg);
-  font-size: 13px;
-  line-height: 28px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms ease-in-out;
-}
-
-.goo-action:hover::after,
-.goo-action:focus-visible::after {
-  opacity: 1;
-  transition-delay: 500ms;
-}
-
-@media (hover: none) {
-  .goo-action::after {
-    display: none;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .goo-blob,
@@ -4388,11 +4334,6 @@ button.app-icon {
   height: 16px;
   background: var(--border);
 }
-.home-tab-actions .icon-button[data-tip]::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
 
 /* Home's top row: the title, search, Filter and Add. */
 .home-top {
@@ -4477,7 +4418,7 @@ button.home-search-clear[data-shown] {
 }
 
 /* A round, icon-only button (the design system's IconButton, ghost): pressed, or with its menu open, it holds the
-   hover disc. Its name shows under it as a tooltip (data-tip), an ink pill 8px away, after half a second. */
+   hover disc. Its name shows by it as a tooltip (`tip`, Tooltip.tsx). */
 button.icon-button {
   position: relative;
   flex: none;
@@ -4526,37 +4467,60 @@ button.icon-button-sm {
   transform: scale(1);
   transition: transform 250ms cubic-bezier(0.34, 1.36, 0.64, 1);
 }
-.icon-button[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  z-index: 5;
+
+/* Tooltip.tsx: the design system's tooltip. An ink pill; with a shortcut, its keys in a chip at the end. It fades in
+   with a slight growth from its control, and moves between neighbouring controls at once. */
+.tooltip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
   height: 28px;
-  padding: 0 13px;
+  padding: 0 5px 0 13px;
+  border: 0;
   border-radius: var(--radius-full);
+  outline: none;
   background: var(--fg);
   color: var(--bg);
   font-size: 13px;
   font-weight: var(--weight-medium);
-  line-height: 28px;
+  line-height: 18px;
   white-space: nowrap;
-  transform: translateX(-50%);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms ease-in-out;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
 }
-.icon-button[data-tip]:hover::after,
-.icon-button[data-tip]:focus-visible::after {
-  opacity: 1;
-  transition-delay: 500ms;
+.tooltip > span:only-child {
+  padding-right: 8px;
 }
-.icon-button[aria-expanded="true"]::after {
+.tooltip:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.tooltip[data-closed]:not([data-ending-style]) {
   display: none;
 }
-@media (hover: none) {
-  .icon-button[data-tip]::after {
-    display: none;
+.tooltip[data-instant] {
+  transition: none;
+}
+.tooltip-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 32px;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--bg) 25%, transparent);
+  font-size: 12px;
+  line-height: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    transition: none;
   }
 }
 
@@ -5200,6 +5164,35 @@ button.app-row-more[aria-expanded="true"] {
 }
 .quick-open-note.error {
   color: var(--danger);
+}
+/* Its tabs, along the foot: the design system's CommandPalette's. */
+.quick-open-foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 41px;
+  padding: 0 5px;
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quick-open-foot button {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-subtle);
+  font-size: 14px;
+  line-height: 20px;
+}
+.quick-open-foot button:hover {
+  color: var(--ink);
+}
+.quick-open-foot button[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--ink);
 }
 
 /* Settings */

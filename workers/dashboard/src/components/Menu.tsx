@@ -9,7 +9,7 @@ export interface MenuProps {
   className?: string;
   children: ReactNode;
   onClose: () => void;
-  /** The button it opens from: the menu sits under it (above when there's no room), and gives focus back to it. */
+  /** The button it opens from: the menu sits under it (above when there's no room), at least as wide, and gives focus back to it. */
   anchor?: HTMLElement | null;
   /** Without an anchor, a point: a right-click, a long press. */
   x?: number;
@@ -33,8 +33,10 @@ export function Menu({ label, width, children, anchor, x = 0, y = 0, align = "st
   // Placed before it shows; in a picker (its first item a choice) the checked item, else the first, takes focus.
   useLayoutEffect(() => {
     const el = ref.current!;
-    const m = el.getBoundingClientRect();
     const t = anchor?.getBoundingClientRect();
+    // At least as wide as the button it opens from (styles.css .menu).
+    if (t) el.style.setProperty("--anchor-width", `${t.width}px`);
+    const m = el.getBoundingClientRect();
     const edge = t ? (align === "end" ? t.right : t.left) : x;
     const below = t ? t.bottom + 4 : y;
     const top = t && below + m.height > innerHeight - 8 && t.top - 4 - m.height >= 8 ? t.top - 4 - m.height : below;

@@ -33,8 +33,6 @@ const watchNarrow = (changed: () => void) => {
 };
 const useIsMobile = () => useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches);
 
-const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
-
 type PanelsContextValue = {
   isOpen: (side: Side) => boolean;
   toggle: (side: Side) => void;
@@ -59,7 +57,8 @@ function PanelToggle({ side, close = false }: { side: Side; close?: boolean }) {
   return (
     <IconButton
       label={label}
-      data-tip={`${label} ${MOD}${key.toUpperCase()}`}
+      tip={label}
+      shortcut={`mod+${key}`}
       className="panel-toggle"
       aria-pressed={close ? undefined : open}
       data-filled={open && !close && fill ? "" : undefined}

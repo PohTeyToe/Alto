@@ -423,7 +423,7 @@ export function Dashboard() {
               icon="cancel-01"
               className="home-search-clear"
               label="Clear search"
-              data-tip="Clear"
+              tip="Clear"
               // Always there, so it can fade in and out; out of reach while the field is empty.
               data-shown={query ? "" : undefined}
               tabIndex={query ? 0 : -1}
@@ -440,7 +440,7 @@ export function Dashboard() {
             // The filters are about apps here: where each came from, and its updates.
             disabled={inStore}
             label={filters.size === 0 ? "Filter apps" : `Filter apps: ${[...filters].map((f) => FILTERS[f]).join(", ")}`}
-            data-tip="Filter"
+            tip="Filter"
             aria-haspopup="menu"
             aria-expanded={menu?.kind === "filter"}
             onClick={(e) => toggleMenu("filter", e.currentTarget)}
@@ -466,7 +466,7 @@ export function Dashboard() {
             <span className="home-tab-divider" aria-hidden />
             <IconButton
               label={view === "list" ? "Show apps as a grid" : "Show apps as a list"}
-              data-tip={view === "list" ? "Grid view" : "List view"}
+              tip={view === "list" ? "Grid view" : "List view"}
               onClick={() => showAs(view === "list" ? "grid" : "list")}
             >
               <IconSwap name={view === "list" ? "grid-view" : "left-to-right-list-bullet"} size={18} />

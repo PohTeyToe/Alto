@@ -20,7 +20,7 @@ import { sha256Hex } from "../lib/swbn/digest";
 /** A 28px tool in a bar: an icon, its name as a tooltip. */
 export function Tool({ icon, label, ...props }: { icon: IconName; label: string } & ComponentProps<"button">) {
   return (
-    <IconButton label={label} data-tip={label} {...props} className={`dev-tool ${props.className ?? ""}`.trim()}>
+    <IconButton label={label} tip={label} {...props} className={`dev-tool ${props.className ?? ""}`.trim()}>
       <Icon name={icon} />
     </IconButton>
   );

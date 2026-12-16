@@ -557,7 +557,7 @@ function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, on
           icon={sides ? "filter-horizontal" : view === "grid" ? "grid-view" : "left-to-right-list-bullet"}
           data-badge={on.size > 0 ? "on" : "off"}
           label={!sides ? "View" : chosen.length === 0 ? "Filter" : `Filter: ${chosen.join(", ")}`}
-          data-tip={sides ? "Filter" : "View"}
+          tip={sides ? "Filter" : "View"}
           aria-haspopup="menu"
           aria-expanded={filter !== null}
           onClick={(e) => setFilter(filter ? null : e.currentTarget)}
