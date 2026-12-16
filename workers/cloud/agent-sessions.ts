@@ -115,7 +115,13 @@ export interface LaneRow {
 export function occurrenceFor(name: string, row: LaneRow, epoch: string): { eventId: string; name: string; timestamp: string; data: unknown; _meta?: unknown } | undefined {
   const meta = row.meta ? (JSON.parse(row.meta) as unknown) : undefined;
   const base = { eventId: `${epoch}.${row.seq}`, name, timestamp: row.at, ...(meta !== undefined ? { _meta: meta } : {}) };
-  if (row.name === name) return { ...base, data: JSON.parse(row.data) };
+  if (row.name === name) {
+    const data = JSON.parse(row.data) as Record<string, unknown>;
+    // A call's arguments (detail) are the owner's log's alone. Rows written before d8f6b0c0 still hold them: they are
+    // left out as any row is served, whenever it was written.
+    if (row.name === "session.called" && data && typeof data === "object") delete data.detail;
+    return { ...base, data };
+  }
   if (row.name === "file.event" && row.alias !== null && name === `${row.alias}.${row.event}`) return { ...base, data: (JSON.parse(row.data) as { data: unknown }).data };
   return undefined;
 }
