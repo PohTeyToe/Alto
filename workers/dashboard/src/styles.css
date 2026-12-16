@@ -11,11 +11,20 @@
   --radius-lg: 16px;
   --radius-xl: 20px;
   --radius-full: 9999px;
+  /* Three weights. Medium is ordinary text. Bold is what stands out: titles of rows and dialogs, buttons, the selected
+     tab. Extra bold is the heaviest there is. The system's font draws 450; a font with fixed weights rounds it to 400. */
+  --weight-medium: 400;
+  --weight-bold: 450;
+  --weight-extra-bold: 500;
   --fill-selected: #f0f0f0;
   --overlay: #00000014;
   --accent-soft: #e1e9fb;
   --accent-ink: #143680;
   --thumb-shadow: 0 0 0 1px #0000000d, 0 2px 4px #0000000a;
+  /* Selected text: a wash of blue (Tailwind's blue-500 here, blue-400 in the dark), so the text under it keeps its colour. */
+  --selection: color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent);
+  /* Every scrollbar's thumb is the line colour, on no track. It inherits, so one line covers the shell. */
+  scrollbar-color: var(--border) transparent;
   --bg: #ffffff;
   --fg: #171717;
   --muted: #686868;
@@ -90,6 +99,7 @@
   --accent-soft: color-mix(in srgb, #1f8ae6 24%, transparent);
   --accent-ink: #a7d7fb;
   --thumb-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 2px 4px rgb(0 0 0 / 0.3);
+  --selection: color-mix(in oklab, oklch(70.7% 0.165 254.624) 25%, transparent);
   --hover: var(--fill-hover);
   --line: var(--border);
   --solid: var(--fg);
@@ -102,6 +112,10 @@
 
 * {
   box-sizing: border-box;
+}
+
+::selection {
+  background: var(--selection);
 }
 
 /* No pinch or double-tap zoom on the shell's own chrome (src/lib/viewport.ts). Not on an app frame or anything that
@@ -252,7 +266,7 @@ body {
   border: 1px solid var(--border);
   background: var(--subtle);
   color: var(--fg);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -406,7 +420,7 @@ body {
   color: var(--muted);
   font-size: 15px;
   line-height: 1;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   opacity: 0;
 }
 
@@ -472,7 +486,7 @@ button {
   background: var(--solid);
   color: var(--bg);
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   cursor: pointer;
 }
 
@@ -490,7 +504,7 @@ a.ghost {
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-decoration: none;
   border-radius: var(--radius-full);
 }
@@ -627,7 +641,7 @@ select:disabled {
 
 .app-name {
   color: var(--fg);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 /* Home screen */
@@ -743,7 +757,7 @@ select:disabled {
 .home-invited h3 {
   margin: 0 0 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--muted);
 }
 .home-invited .file-row-open {
@@ -853,7 +867,7 @@ select:disabled {
   background: oklch(0.62 0.11 var(--hue));
   color: #fff;
   font-size: calc(var(--icon, 72px) * 0.42);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   letter-spacing: -0.02em;
 }
 
@@ -953,7 +967,7 @@ select:disabled {
   color: inherit;
   font-size: 13px;
   line-height: 18px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-align: left;
   transition: background-color 150ms ease-in-out;
 }
@@ -1103,7 +1117,7 @@ select:disabled {
 }
 
 .popover strong {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 /* The shell's modal surface. Individual layouts set --dialog-width or supply their own padding. */
@@ -1151,7 +1165,7 @@ select:disabled {
   margin: 0;
   font-size: 16px;
   line-height: 22px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   outline: none;
 }
 
@@ -1219,7 +1233,7 @@ select:disabled {
   border-radius: var(--radius-full);
   font-size: 13px;
   line-height: 18px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   background: var(--solid);
   color: var(--bg);
 }
@@ -1310,7 +1324,7 @@ select:disabled {
 .sharing-sheet h3 {
   margin: 0;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   color: var(--muted);
 }
 
@@ -1425,7 +1439,7 @@ button.sharing-secondary:hover:not(:disabled) {
 
 .sharing-sheet .avatar {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -1586,7 +1600,7 @@ button.ghost.sharing-pick > svg {
 .app-about h2 {
   font-size: 24px;
   line-height: 32px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   letter-spacing: -0.01em;
 }
 
@@ -1635,7 +1649,7 @@ button.info-toggle[aria-expanded="true"] {
 }
 
 button.info-toggle[aria-expanded="true"] {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .info-toggle svg {
@@ -1762,7 +1776,7 @@ p.info-row {
 .info-subhead {
   margin: 16px 0 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--muted);
 }
 
@@ -1773,7 +1787,7 @@ p.info-row {
 }
 
 .info-surface code {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .info-tag {
@@ -1825,7 +1839,7 @@ p.info-row {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 
 .info-schema pre {
@@ -1912,7 +1926,7 @@ p.info-row {
 }
 
 .app-files .app-row-title {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .app-files .info-row {
@@ -2001,7 +2015,7 @@ p.info-row {
   border-radius: var(--radius-lg);
   color: var(--fg);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .toast {
@@ -2415,7 +2429,7 @@ button.ghost.danger:hover {
   margin: 0;
   font-size: 20px;
   line-height: 26px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .ask-ai-suggestions {
   display: flex;
@@ -2549,7 +2563,7 @@ button.icon-button.ask-ai-send:disabled {
 .file-input-prompt {
   margin: 4px 0 0;
   color: var(--fg);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .file-input-zone[data-drag-reject] > .file-input-prompt {
   color: inherit;
@@ -2835,7 +2849,7 @@ button.icon-button.ask-ai-send:disabled {
 .apps-empty b {
   font-size: 16px;
   line-height: 22px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--fg);
 }
 
@@ -2896,7 +2910,6 @@ button.icon-button.ask-ai-send:disabled {
 .panel-body[data-scroll] {
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
 }
 
 /* Over the panel's body, so a tool's tooltip is; and what's in it can go by the header's own width. */
@@ -2926,7 +2939,7 @@ button.icon-button.ask-ai-send:disabled {
 .panel-title {
   min-width: 0;
   padding: 0 4px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3175,7 +3188,7 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--fg);
   font-size: 16px;
   line-height: 24px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-decoration: none;
   transition: background-color 150ms ease-in-out;
 }
@@ -3268,7 +3281,7 @@ button.icon-button.panel-toggle[data-filled] {
   margin: 0;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--ink);
 }
 
@@ -3411,7 +3424,7 @@ button.icon-button.panel-toggle[data-filled] {
   border: 0;
   background: none;
   color: var(--bg);
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 
 .goo button:focus-visible {
@@ -3546,7 +3559,7 @@ button.icon-button.panel-toggle[data-filled] {
   margin: 0;
   font-size: 24px;
   line-height: 32px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   letter-spacing: -0.01em;
 }
 
@@ -3700,7 +3713,7 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-card-title {
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .dev-card-desc {
@@ -3726,7 +3739,7 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-missing h2 {
   margin: 0;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--fg);
 }
 
@@ -3735,7 +3748,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-empty b {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--fg);
 }
 
@@ -3755,7 +3768,7 @@ button.icon-button.panel-toggle[data-filled] {
   height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3775,7 +3788,7 @@ button.icon-button.panel-toggle[data-filled] {
   height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 /* A name being typed (the app's, a file's): the field's edge darkens, as Home's search does; no ring. */
@@ -3796,7 +3809,7 @@ button.icon-button.panel-toggle[data-filled] {
   background: var(--accent-soft);
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--accent-ink);
   white-space: nowrap;
 }
@@ -3886,7 +3899,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-tree-title b {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--fg);
 }
 
@@ -4024,7 +4037,6 @@ button.icon-button.panel-toggle[data-filled] {
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
   font: 12px/18px ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 }
 
@@ -4227,7 +4239,7 @@ button.icon-button.panel-toggle[data-filled] {
 
 /* --- The notifications, in the avatar's menu */
 .account-name {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .account-label {
   margin: 0;
@@ -4295,7 +4307,7 @@ button.app-icon {
   border: none;
   background: none;
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
@@ -4319,7 +4331,7 @@ button.app-icon {
   color: var(--ink-subtle);
   font-size: 13px;
   line-height: 18px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 .tabs [role="tab"]:hover,
@@ -4328,7 +4340,7 @@ button.app-icon {
 }
 .tabs [role="tab"][aria-selected="true"] {
   background: var(--selected);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .tab-label {
   display: inline-grid;
@@ -4338,7 +4350,7 @@ button.app-icon {
   grid-area: 1 / 1;
 }
 .tab-label-sizer {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   visibility: hidden;
 }
 .tabs [role="tab"]:focus-visible,
@@ -4393,7 +4405,7 @@ button.app-icon {
 .home-head {
   margin: 0;
   font-size: 28px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   letter-spacing: -0.02em;
   color: var(--fg);
 }
@@ -4456,11 +4468,11 @@ button.home-search-clear[data-shown] {
   background: none;
   font-size: 13px;
   line-height: 18px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 .home-search input::placeholder {
   color: var(--placeholder);
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   opacity: 1;
 }
 
@@ -4526,7 +4538,7 @@ button.icon-button-sm {
   background: var(--fg);
   color: var(--bg);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   line-height: 28px;
   white-space: nowrap;
   transform: translateX(-50%);
@@ -4650,7 +4662,7 @@ button.file-row-open {
   background: none;
   color: var(--fg);
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-align: left;
   border-radius: var(--radius-sm);
   outline: none;
@@ -4677,7 +4689,7 @@ button.file-row-open {
 }
 .file-row-title {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 .file-row-meta {
   font-size: 12px;
@@ -4774,7 +4786,7 @@ button.file-row-open {
   background: transparent;
   color: var(--ink);
   font-size: 16px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   line-height: 22px;
 }
 .app-section h3 svg {
@@ -4810,7 +4822,7 @@ button.file-row-open {
   color: var(--fg);
   font-size: 11px;
   line-height: 14px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .home-grid .app-label {
   flex: none;
@@ -4860,7 +4872,7 @@ button.app-row-open {
   background: none;
   color: var(--fg);
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-align: left;
   cursor: pointer;
   -webkit-touch-callout: none;
@@ -4900,7 +4912,7 @@ button.app-row-open {
 .app-row-title {
   font-size: 14px;
   line-height: 20px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 /* What the app is, on one line: an app's description leads with a sentence short enough to fit (Dashboard's snippet). */
 .app-row-desc {
@@ -5041,11 +5053,11 @@ button.app-row-more[aria-expanded="true"] {
   color: var(--fg);
   font: inherit;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 .app-field input::placeholder {
   color: var(--placeholder);
-  font-weight: 400;
+  font-weight: var(--weight-medium);
 }
 .app-field-error {
   margin: 6px 14px 0;
@@ -5093,7 +5105,7 @@ button.app-row-more[aria-expanded="true"] {
   margin: 0 8px 16px;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .settings-tabs {
@@ -5113,7 +5125,7 @@ button.app-row-more[aria-expanded="true"] {
   color: var(--ink-secondary);
   font-size: 14px;
   line-height: 20px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-align: left;
   white-space: nowrap;
   transition:
@@ -5177,7 +5189,7 @@ button.app-row-more[aria-expanded="true"] {
   border-radius: 24%;
 }
 .quick-open-ext {
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   color: var(--muted);
 }
 .quick-open-note {
@@ -5245,7 +5257,7 @@ button.settings-close {
 .settings .settings-head h2 {
   margin: 0;
   font-size: 24px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   line-height: 32px;
   letter-spacing: -0.01em;
 }
@@ -5269,7 +5281,7 @@ button.settings-close {
   margin: 0;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .settings-pane p.settings-hint {
@@ -5319,7 +5331,7 @@ button.settings-close {
 .settings-pane .settings-app h3 {
   margin: 0 0 4px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   /* An app not on this device with no name known is shown by its DID. */
   overflow-wrap: anywhere;
 }
@@ -5582,7 +5594,7 @@ button.picker-app {
   background: var(--bg);
   color: var(--fg);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   --icon: 18px;
 }
 
@@ -5593,7 +5605,7 @@ button.picker-app:hover {
 button.picker-app[aria-checked="true"] {
   border-color: transparent;
   background: var(--selected);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .picker-browser {
@@ -5633,7 +5645,7 @@ button.ghost.picker-crumb {
 
 span.picker-crumb {
   color: var(--fg);
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .picker-sep {
@@ -5673,7 +5685,7 @@ span.picker-crumb {
   background: none;
   color: var(--fg);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-align: left;
   cursor: pointer;
 }
@@ -5868,7 +5880,7 @@ input.picker-folder-name:focus-visible {
 }
 
 .grant-list .ai-spend strong {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .grant-list .ai-spend-edit {
@@ -5941,7 +5953,7 @@ input.picker-folder-name:focus-visible {
 
 .accounts-empty-title {
   margin: 0;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .accounts-empty .settings-hint {
@@ -6007,7 +6019,7 @@ input.picker-folder-name:focus-visible {
   border-radius: var(--radius-xs);
   color: var(--muted);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   line-height: 18px;
 }
 
@@ -6129,7 +6141,7 @@ input.picker-folder-name:focus-visible {
 }
 
 .account-agent-name {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 
 .account-row-actions {
@@ -6180,7 +6192,7 @@ button.host-choice {
   border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--fg);
-  font-weight: 400;
+  font-weight: var(--weight-medium);
   text-align: left;
 }
 
@@ -6272,7 +6284,7 @@ button.host-choice small {
 }
 
 .consent-brand {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   letter-spacing: -0.01em;
   color: var(--muted);
 }
@@ -6281,7 +6293,7 @@ button.host-choice small {
   margin: 0;
   font-size: 20px;
   line-height: 1.3;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
 }
 
@@ -6331,7 +6343,8 @@ button.host-choice small {
   border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
-  font: 600 20px/1.2 ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  font: 20px/1.2 var(--font-mono);
+  font-weight: var(--weight-bold);
   letter-spacing: 0.12em;
   text-align: center;
   text-transform: uppercase;
@@ -6399,7 +6412,7 @@ button.consent-secondary:hover {
 .agents-head h1 {
   margin: 8px 0 4px;
   font-size: 22px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .agents-crumbs {
   display: flex;
@@ -6441,7 +6454,7 @@ button.consent-secondary:hover {
 .agents-section {
   margin: 24px 0 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   color: var(--muted);
 }
 .agents-list {
@@ -6467,7 +6480,7 @@ a.agents-row:hover {
   background: var(--fill-hover);
 }
 .agents-row-name {
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
 }
 .agents-row-meta {
@@ -6544,7 +6557,7 @@ a.agents-row:hover {
   color: inherit;
   font: inherit;
   font-size: 22px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .agents-more {
   flex: none;
@@ -6564,7 +6577,7 @@ a.agents-row:hover {
 .agents-block h2 {
   margin: 0 0 8px;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
 }
 .agents-block-head {
   display: flex;
@@ -6662,7 +6675,7 @@ a.agents-row:hover {
   flex: 0 1 auto;
   min-width: 0;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--weight-bold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
