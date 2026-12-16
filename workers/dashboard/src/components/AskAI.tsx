@@ -10,11 +10,11 @@ export interface AskItem {
 }
 
 /**
- * The design system's AskAI, with a Critter for its face: a corner button that opens an assistant in a floating
+ * The design system's AskAI, with a Critter for its face: a critter in the corner that opens an assistant in a floating
  * panel. It draws the conversation it is given; asking and answering are the page's (onSubmit).
  */
-export function AskAI({ label = "Ask AI", title, greeting, suggestions = [], items, busy, onSubmit, onStop, placeholder }: {
-  label?: string;
+export function AskAI({ title, greeting, suggestions = [], items, busy, onSubmit, onStop, placeholder }: {
+  /** What the assistant is called, for people who can't see the critter: the button's name and the panel's. */
   title: string;
   greeting: ReactNode;
   /** Questions offered under the greeting; picking one sends it. */
@@ -59,10 +59,7 @@ export function AskAI({ label = "Ask AI", title, greeting, suggestions = [], ite
     <div ref={root} className="ask-ai" data-open={open ? "" : undefined}>
       <div className="ask-ai-panel" id={id} role="dialog" aria-label={title} inert={!open}>
         <div className="ask-ai-head">
-          <span className="ask-ai-title">
-            <Critter shape="orb" size={24} />
-            {title}
-          </span>
+          <Critter shape="orb" size={24} />
           <IconButton icon="cancel-01" label="Close" size="sm" onClick={shut} />
         </div>
         <div ref={body} className="ask-ai-body" aria-live="polite">
@@ -115,9 +112,8 @@ export function AskAI({ label = "Ask AI", title, greeting, suggestions = [], ite
           )}
         </form>
       </div>
-      <button type="button" className="ask-ai-trigger" aria-expanded={open} aria-controls={id} onClick={() => (open ? shut() : setOpen(true))}>
-        <Critter shape="orb" size={28} />
-        <span>{open ? "Close" : label}</span>
+      <button type="button" className="ask-ai-trigger" aria-label={title} aria-expanded={open} aria-controls={id} onClick={() => (open ? shut() : setOpen(true))}>
+        <Critter shape="orb" size={48} />
       </button>
     </div>
   );

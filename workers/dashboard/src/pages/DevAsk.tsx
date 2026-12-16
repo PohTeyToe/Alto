@@ -19,7 +19,7 @@ function did(name: string, input: Record<string, unknown>, error?: string): AskI
 }
 
 /**
- * The Developer page's Ask AI, in its bottom right corner: an assistant that makes and changes dev apps
+ * The Developer page's assistant, a critter in its bottom right corner: it that makes and changes dev apps
  * (lib/dev-assistant.ts). The conversation lasts as long as the page.
  */
 export function DevAsk({ app }: { app?: { id: string; name: string } }) {
@@ -61,7 +61,7 @@ export function DevAsk({ app }: { app?: { id: string; name: string } }) {
 
   return (
     <AskAI
-      title="Ask AI"
+      title="Assistant"
       greeting={app ? `What should ${app.name} do next?` : "What do you want to make?"}
       suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ["Make a to-do list", "Make a pomodoro timer", "Make a tip calculator"]}
       placeholder={app ? "Ask for a change" : "Describe an app"}

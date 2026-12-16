@@ -2113,17 +2113,17 @@ button.ghost.danger:hover {
   }
 }
 
-/* Ask AI (AskAI.tsx): a button in the corner of its positioned parent, and the panel it opens above itself. */
+/* Ask AI (AskAI.tsx): a critter in the corner of its positioned parent, and the panel it opens above itself. */
 .ask-ai {
   position: absolute;
   right: 16px;
-  bottom: calc(16px + var(--safe-bottom));
+  bottom: calc(24px + var(--safe-bottom));
   z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 12px;
-  max-height: calc(100% - 32px - var(--safe-bottom));
+  max-height: calc(100% - 40px - var(--safe-bottom));
   pointer-events: none;
   font-size: 14px;
   line-height: 20px;
@@ -2133,22 +2133,19 @@ button.ghost.danger:hover {
 }
 .ask-ai-trigger {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 16px 0 8px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   border: 0;
-  border-radius: 9999px;
-  background: var(--solid);
-  color: var(--bg);
-  font: inherit;
-  font-weight: 500;
-  box-shadow: var(--menu-shadow);
+  border-radius: 12px;
+  background: none;
   transition: transform 150ms ease-in-out;
 }
+.ask-ai-trigger:hover {
+  transform: scale(1.06);
+}
 .ask-ai-trigger:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 .ask-ai-trigger:focus-visible {
   outline: 2px solid var(--ring);
@@ -2180,7 +2177,7 @@ button.ghost.danger:hover {
 }
 .ask-ai:not([data-open]) .ask-ai-panel {
   position: absolute;
-  bottom: 56px;
+  bottom: 60px;
 }
 .ask-ai-head {
   flex: none;
@@ -2190,12 +2187,6 @@ button.ghost.danger:hover {
   height: 48px;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--line);
-}
-.ask-ai-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
 }
 .ask-ai-body {
   flex: 1;
