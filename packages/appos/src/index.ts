@@ -2149,15 +2149,9 @@ export const appos = {
    */
   dbat: {
     /** @deprecated backend.token(). */
-    token: (): Promise<{ token: string; expires_in: number }> => dbatToken(),
-    /** @deprecated backend.fetch: the same call, straight to the file's host (appOS's controls still go through the shell). */
-    async fetch(path: string, init: RequestInit = {}): Promise<Response> {
-      const method = (init.method ?? "GET").toUpperCase();
-      const headers = new Headers(init.headers);
-      const encoded = await bodyBytes(init.body, init.signal);
-      if (encoded.type && !headers.has("content-type")) headers.set("content-type", encoded.type);
-      return ownCall(path, { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal });
-    },
+    token: (): Promise<{ token: string; expires_in: number }> => backend.token(),
+    /** @deprecated backend.fetch: the same call. */
+    fetch: (path: string, init: RequestInit = {}): Promise<Response> => backend.fetch(path, init),
     /** @deprecated backend.connect: the same socket. */
     connect: (path: string, protocols: string | string[] = []): Promise<WebSocket> => backend.connect(path, protocols),
   },
