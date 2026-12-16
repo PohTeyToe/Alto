@@ -419,7 +419,8 @@ let boundId: string | undefined;
 let boundChain: string | undefined;
 
 /**
- * Verifies a whole signed .swbn in memory using the unified range/integrity-block path (apposFiles + ByteCache).
+ * Verifies a whole signed bundle in memory by the range path (its head, then ByteCache): an appOS bundle, or a .swbn
+ * with its apposFiles list.
  * Throws VerifyError for unsigned/non-bundle bytes, and for one signed without a file list: every signer writes the
  * list, so a bundle without one is signed again (appos resign). One installed before that is still read (store.ts).
  */
@@ -429,11 +430,11 @@ async function verifyWholeSigned(
 ) {
   if (!isSigned(bytes)) {
     throw new VerifyError(
-      isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles (.swbn)." : "This is not an app bundle.",
+      isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles." : "This is not an app bundle.",
     );
   }
   const head = await wholeHead(bytes);
-  if (!head.signed.blockAttributes.has(FILES_ATTRIBUTE)) {
+  if (!head.signed.app && !head.signed.blockAttributes.has(FILES_ATTRIBUTE)) {
     throw new VerifyError("This app was signed without a file list. Sign it again with a current appos (appos resign).");
   }
   await labelFor(head.signed.webBundleId);

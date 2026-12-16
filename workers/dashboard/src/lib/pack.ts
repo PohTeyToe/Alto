@@ -108,8 +108,13 @@ function startupOrder(index: PackFile, hint?: PackFile) {
  * is also served at `/`, the primary URL, and `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
  * but for TypeScript's standard library. The entry page and manifest come first, so the first read of the bundle holds
  * them with its head. A Vite build also tells the packer which chunks it needs to start (STARTUP_MARKER after them).
+ * A build with a big file is packed as before (packLegacy), and signed as a .swbn (swbn/integrity.ts signBundle).
  */
 export function packFiles(files: PackFile[]): Uint8Array {
+  // A file of CHUNK_CUTOFF or more streams from a static host by its chunk table, which only a .swbn's list signs
+  // until appOS bundles have a ranges section: such a build is packed as before, chunk tables and all.
+  const size = (body: Uint8Array | string) => (typeof body === "string" ? new TextEncoder().encode(body).length : body.length);
+  if (files.some((f) => size(f.body) >= CHUNK_CUTOFF)) return packLegacy(files);
   const exchanges: Exchange[] = [];
   const encode = (body: Uint8Array | string) => (typeof body === "string" ? new TextEncoder().encode(body) : body);
   layout(files, (url, headers, body) => exchanges.push({ url, status: 200, headers, body: encode(body) }), false);
@@ -117,8 +122,9 @@ export function packFiles(files: PackFile[]): Uint8Array {
 }
 
 /**
- * The .wbn packFiles wrote before appOS bundles (AUI-846), chunk tables and all: only to recognize such a bundle
- * (manifestRewriter). Goes with .swbn support.
+ * The .wbn packFiles wrote before appOS bundles (AUI-846), chunk tables and all (a file of CHUNK_CUTOFF bytes or more
+ * gets its table beside it, under /__appos/chunks/, so it streams from a static host): still what a build with such a
+ * file is packed as, and what manifestRewriter recognizes. Goes once appOS bundles have a ranges section.
  */
 function packLegacy(files: PackFile[]): Uint8Array {
   const builder = new BundleBuilder("b2");
