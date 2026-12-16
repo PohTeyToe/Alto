@@ -3095,10 +3095,20 @@ button.icon-button.panel-toggle[data-filled] {
   }
 }
 
+/* Add and Home's places at the top, Resources and Trash at the bottom, and the drafts scroll between them. */
 .dev-side {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 4px 8px 12px;
+  padding: 4px 8px 8px;
+}
+
+.dev-side-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .dev-side-title {
@@ -3122,7 +3132,7 @@ button.icon-button.panel-toggle[data-filled] {
   text-decoration: none;
 }
 
-.dev .dev-side-add {
+.dev .dev-side-nav > .dev-side-row {
   flex: none;
 }
 
@@ -3166,10 +3176,14 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-side-list {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 12px;
+  margin: 12px 0 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .dev-side-list h3,
