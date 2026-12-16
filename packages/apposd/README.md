@@ -48,7 +48,9 @@ Anything else is refused at `start`, before apposd serves.
   the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
   apposd runs the LiveWorker module out of that build, and nothing else. If a restore leaves the signed bundle or
   its LiveWorker module missing from `builds/`, apposd answers that build as `bundle-unknown` (409), so the shell sends
-  it again and the missing files are restored.
+  it again and the missing files are restored. A file whose own build lost its files moves to the build the shell
+  runs, unless the file already ran the lost build: then it answers `build-gone` (409) until a shell that runs that
+  build sends it again, since older code never runs on data a newer build upgraded.
 - **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) is the file's lifecycle:
   it starts on the first request, stops after 5 idle minutes, and starts again on the next one. The box
   (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel walls in:

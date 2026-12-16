@@ -186,7 +186,13 @@ export async function createApposd(options: ApposdOptions) {
     if (hash === file.build) return undefined;
     const running = store.build(file.build);
     // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
-    if (!running || releaseLess(releaseOf(running.record), releaseOf(build.record))) store.setBuild(file.id, hash, now());
+    const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
+    if (!newer && running && keptBuild({ store, dataDir }, file.build)) return undefined;
+    // The file's build can't run here (its files are gone). The shell's own build takes over unless the file's data
+    // already ran the lost build: older code never runs on data a newer build's onUpgrade changed.
+    if (!newer && file.ran === file.build)
+      return fail(409, "build-gone", "This file ran a newer build of the app whose files are gone from this host. Open it from an appOS that runs that build; it sends the build again.", { hash: file.build });
+    store.setBuild(file.id, hash, now());
     return undefined;
   }
 
