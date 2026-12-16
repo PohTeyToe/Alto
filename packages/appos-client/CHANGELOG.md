@@ -1,5 +1,16 @@
 # @assistant-ui/appos
 
+## 0.0.36
+
+- `pack()`, and the `appos()` Vite plugin and the Next.js adapter that use it, write an appOS bundle: a `.wbn` whose
+  integrity section holds a SHA-256 of each file (and of the index and primary URL), unsigned. A build with a file of
+  the chunk cutoff or more is packed as before, with chunk tables. appOS, `@assistant-ui/appos-host` 0.0.50 and the
+  CLI read both formats.
+- A file made on this device while signed out moves to a host only for an app whose manifest says
+  `"appos": { "movesIn": true }`; any other app's file stays on this device.
+- `LanguageModel`: with tools, Stop now stops before the next tool call runs, and each call it didn't run gets an error
+  result ("Stopped before it ran."), so the conversation never holds a call without a result.
+
 ## 0.0.35
 
 - `appos.embedFile(slot, address)`: a file shown in this page, in the app that opens it, live and read-only. appOS,
