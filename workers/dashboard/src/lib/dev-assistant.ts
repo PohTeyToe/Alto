@@ -8,7 +8,20 @@ import { serveAi } from "./capabilities/ai";
 import { runningApps } from "./logs";
 import { TOOL_DEFS } from "./tool-defs";
 import { createTools } from "./tools";
-import { runLoop, type LoopEvents, type LoopTool, type WireMessage } from "./assistant-loop";
+import { runToolLoop, type LoopMessage, type LoopTool } from "../../../../packages/appos-client/src/tool-loop.ts";
+
+export type { LoopMessage as WireMessage };
+
+/** What the page hears as it answers. */
+export interface AssistantEvents {
+  /** A piece of the answer's text. */
+  text: (delta: string) => void;
+  /** A tool the model called, once it ran: `error` is why it failed. */
+  tool: (call: { name: string; input: Record<string, unknown>; error?: string }) => void;
+}
+
+/** The most model calls one question gets: enough to write an app's files and read back what they log. */
+const MAX_STEPS = 24;
 
 /**
  * Who the assistant is where an app is named (the AI question, Settings' App permissions): its AI grant, limit and
@@ -72,15 +85,15 @@ async function* call(options: Record<string, unknown>, signal: AbortSignal): Asy
  */
 export async function askDevAssistant(
   text: string,
-  messages: WireMessage[],
-  { open, navigate, signal, ...events }: { open?: { id: string; name: string }; navigate: (path: string) => void; signal: AbortSignal } & LoopEvents,
+  messages: LoopMessage[],
+  { open, navigate, signal, ...events }: { open?: { id: string; name: string }; navigate: (path: string) => void; signal: AbortSignal } & AssistantEvents,
 ): Promise<void> {
   const impls = createTools({ navigate, runningApps });
   const tools: LoopTool[] = TOOL_DEFS.filter((t) => TOOLS.includes(t.name)).map((t) => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema,
-    run: async (input) => {
+    execute: async (input: Record<string, unknown>) => {
       const out = await impls[t.name](input);
       if (t.name === "create_dev_app") navigate((out as { viewer: string }).viewer);
       return out;
@@ -90,5 +103,16 @@ export async function askDevAssistant(
   if (messages[0]?.role === "system") messages[0] = system;
   else messages.unshift(system);
   messages.push({ role: "user", content: [{ type: "text", text }] });
-  await runLoop(call, messages, tools, events, signal);
+  await runToolLoop({
+    call,
+    options: { maxOutputTokens: 16_000 },
+    messages,
+    tools,
+    signal,
+    maxSteps: MAX_STEPS,
+    failed: (code, message) => Object.assign(new Error(message), { code }),
+    tooMany: () => new Error("That took more steps than one question gets. Ask again to carry on."),
+    onText: events.text,
+    onTool: ({ name, input, error }) => events.tool({ name, input: input as Record<string, unknown>, ...(error && { error }) }),
+  });
 }

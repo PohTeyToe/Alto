@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { AskAI, type AskItem } from "../components/AskAI";
-import type { WireMessage } from "../lib/assistant-loop";
+import type { WireMessage } from "../lib/dev-assistant";
 
 /** A tool call as a line of the conversation: what was done, or what couldn't be. */
 function did(name: string, input: Record<string, unknown>, error?: string): AskItem {
