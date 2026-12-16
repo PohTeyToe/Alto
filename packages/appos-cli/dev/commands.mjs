@@ -85,8 +85,8 @@ const USAGE =
   "             in appOS, App info shows it\n" +
   "  appos secrets <dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
   "             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the appOS\n" +
-  "             cloud: a Next app's .env files, else <dir>/.env or --env; without --key, the Mint at --mint\n" +
-  "             (default: the cloud they go to) signs their digest with the key it holds for the app (appos login)\n" +
+  "             cloud: a Next app's .env files, else <dir>/.env or --env; without --key, Mint signs their digest\n" +
+  "             with the key it holds for the app (appos login): the appOS cloud's, or --mint's for another host\n" +
   "  appos git-setup [<appOS origin>]\n" +
   "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through appos git-credential\n" +
   "  appos git-credential --origin <appOS origin> <get|store|erase>\n" +
@@ -1184,9 +1184,10 @@ function dotenv(file) {
 }
 
 /**
- * Uploads the app server's env, signed with the app's key: --key's, else the one the Mint at --mint (default: the cloud
- * they go to) holds for the app, signed in as for `pnpm app publish` (appos login, or MINT_TOKEN). Mint signs only the
- * values' SHA-256 (workers/cloud/secrets.ts, the sha256 form) and never sees them. The cloud replaces what it had.
+ * Uploads the app server's env (workers/cloud/secrets.ts): their JSON, and a payload naming its SHA-256 signed with the
+ * app's key: --key's, else the one Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
+ * publish` (appos login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the appOS cloud;
+ * for any other host (a personal one) name it. The cloud replaces what it had.
  */
 async function secrets(target, opts) {
   const dir = pathArg(target);
@@ -1200,27 +1201,35 @@ async function secrets(target, opts) {
   if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's appos.did is ${declared} but --did is ${opts.did}.`);
   const did = key ? resolveDid(opts.did, key, declared) : (opts.did ?? declared);
   if (!key && !parseDid(did)) die(`"${did}" is not a supported DID.`);
-  const b64 = (b) => Buffer.from(b).toString("base64url");
   const cloud = (opts.cloud ?? siteOf()).replace(/\/+$/, "");
-  let body;
-  if (key) {
-    const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), secrets: values }));
-    body = { payload: b64(payload), sig: b64(crypto.sign(null, payload, key)) };
-  } else {
-    const mint = (opts.mint ?? cloud).replace(/\/+$/, "");
-    const text = Buffer.from(JSON.stringify(values));
-    const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), sha256: crypto.createHash("sha256").update(text).digest("hex") }));
-    body = { payload: b64(payload), sig: await mintSecretsSig(payload, mint), values: b64(text) };
-  }
+  const mint = key ? undefined : mintFor(opts.mint, cloud);
+  const b64 = (b) => Buffer.from(b).toString("base64url");
+  const text = Buffer.from(JSON.stringify(values));
+  const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), sha256: crypto.createHash("sha256").update(text).digest("hex") }));
+  const sig = key ? b64(crypto.sign(null, payload, key)) : await mintSecretsSig(payload, mint);
   const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ payload: b64(payload), sig, values: b64(text) }),
   }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
   const answer = await res.json().catch(() => ({}));
   if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${answer.message ?? answer.error ?? ""}`);
   const names = Object.keys(values);
   console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
+}
+
+/**
+ * The Mint that signs: --mint (https, or http on this machine), else the appOS cloud's own when the secrets go there.
+ * Never one inferred from another host: the sign-in goes to it.
+ */
+function mintFor(flag, cloud) {
+  if (flag) {
+    const u = URL.parse(flag);
+    if (!u || !(u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)))) die(`--mint is an https origin, not ${flag}.`);
+    return u.origin;
+  }
+  if (URL.parse(cloud)?.origin === new URL(DEFAULT_CLOUD).origin) return new URL(DEFAULT_CLOUD).origin;
+  die(`appos secrets without --key: name the Mint that holds the app's key with --mint <origin> (the appOS cloud's is ${DEFAULT_CLOUD}).`);
 }
 
 /** The secrets' signature from the Mint at `mint`, with the key it holds for the app (apps/mint/cli/sign-client.ts). */

@@ -44,9 +44,12 @@ export interface MintSigned {
   proof: string;
 }
 
-/** The sign-in's headers for one request: MINT_TOKEN's as a bearer, or this machine's device login (throws SignedOut). */
+/**
+ * The sign-in's headers for one request: MINT_TOKEN's as a bearer to MINT_HOST alone (whoever calls, the token goes to no
+ * other host), else this machine's device login for `host` (throws SignedOut).
+ */
 export async function mintHeaders(host: string, method: string, url: string): Promise<Record<string, string>> {
-  if (process.env.MINT_TOKEN) return { authorization: `Bearer ${process.env.MINT_TOKEN}` };
+  if (process.env.MINT_TOKEN && new URL(url).origin === new URL(MINT_HOST).origin) return { authorization: `Bearer ${process.env.MINT_TOKEN}` };
   return deviceHeaders(host, method, url);
 }
 
@@ -108,8 +111,7 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
 }
 
 /**
- * Signs a server secrets upload's payload in its sha256 form (workers/cloud/secrets.ts: the values' digest, never the
- * values) as the app it names, with the key the Mint at `host` holds for it: base64url. `host` is the caller's to name.
+ * Signs a server secrets upload's payload (workers/cloud/secrets.ts: the values' digest, never the values) as the app it names, with the key the Mint at `host` holds for it: base64url. `host` is the caller's to name.
  */
 export async function signSecretsWithMint(payload: Uint8Array, host: string): Promise<string> {
   const res = await send(host, "sign-secrets", { method: "POST", headers: { "content-type": "application/json" }, body: payload as BodyInit });

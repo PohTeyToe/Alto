@@ -316,8 +316,8 @@ export async function mintSignParts(exports: any, user: string, did: unknown, st
 
 /**
  * Signs a server secrets upload's payload (secrets.ts) with the key Mint holds for its app, for whoever may sign its
- * builds: `appos secrets` without --key. Only the sha256 form, a fresh one for that DID (secrets.ts readPayload): the
- * key signs nothing else this way, and Mint sees the values' digest, never a value. It answers only a signature the
+ * builds: `appos secrets` without --key. Only a fresh payload for that DID (secrets.ts readPayload): the key signs
+ * nothing else this way, and Mint sees the values' digest, never a value. It answers only a signature the
  * DID document lists the key for now.
  */
 export async function mintSignSecrets(exports: any, user: string, payload: Uint8Array): Promise<{ did: string; sig: string }> {
@@ -773,9 +773,7 @@ export class MintStore extends DurableObject<MintEnv> {
       const h = this.#held(user, did);
       let text: string;
       try {
-        const read = readPayload(payload, did);
-        if (!read.sha256) throw new SecretsError("Mint signs the values' digest (sha256), never the values: send the payload in its sha256 form.");
-        text = read.text;
+        text = readPayload(payload, did).text;
       } catch (e) {
         if (e instanceof SecretsError) throw new MintError("bad-secrets", e.message, e.status);
         throw e;
