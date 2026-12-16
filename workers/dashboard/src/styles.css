@@ -23,6 +23,8 @@
   --subtle: #f7f7f7;
   --accent: #171717;
   --danger: #701315;
+  /* A destructive button's fill. The design system's danger-ink is for text only, so the fill keeps the shell's red. */
+  --danger-solid: #d1242f;
   --tile-edge: rgb(0 0 0 / 0.08);
   --badge: #1f8ae6;
   /* Form controls, from assistant-cloud's theme (packages/theme/tokens.css): lines and fills are the foreground over
@@ -70,6 +72,7 @@
   --subtle: #111111;
   --accent: #ededed;
   --danger: #ff6369;
+  --danger-solid: var(--danger);
   --tile-edge: rgb(255 255 255 / 0.1);
   --badge: #3b8eff;
   --input: color-mix(in srgb, var(--fg) 14%, transparent);
@@ -891,7 +894,7 @@ select:disabled {
   border-radius: var(--radius-lg);
   background: var(--popover);
   color: var(--ink);
-  box-shadow: 0 0 0 1px #00000008, 0 2px 4px #00000008, 0 8px 24px #00000014;
+  box-shadow: var(--menu-shadow);
   position: fixed;
   left: 0;
   top: 0;
@@ -1245,7 +1248,7 @@ select:disabled {
 }
 
 .dialog-actions > button.danger {
-  background: var(--danger);
+  background: var(--danger-solid);
   color: var(--on-danger);
 }
 
@@ -2210,8 +2213,8 @@ p.info-row {
 }
 
 .app-message button.danger {
-  border-color: var(--danger);
-  background: var(--danger);
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
   color: var(--on-danger);
 }
 
@@ -6488,11 +6491,11 @@ a.agents-row:hover {
   background: #22a06b;
 }
 .button.danger {
-  background: var(--danger);
+  background: var(--danger-solid);
   color: var(--on-danger);
 }
 .agents-dot-bad {
-  background: var(--danger);
+  background: var(--danger-solid);
 }
 .agents-tool-hidden {
   color: var(--muted);
