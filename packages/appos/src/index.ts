@@ -2159,11 +2159,7 @@ export const appos = {
       return ownCall(path, { method, headers, ...(encoded.bytes && method !== "GET" && method !== "HEAD" ? { body: encoded.bytes } : {}), signal: init.signal });
     },
     /** @deprecated backend.connect: the same socket. */
-    async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
-      const h = await getHello();
-      if (await shellIsHome(h, path)) throw new CloudError("unsupported", "This app's host carries no live connections.");
-      return directSocket(await directBackend(h, path), path, typeof protocols === "string" ? [protocols] : protocols);
-    },
+    connect: (path: string, protocols: string | string[] = []): Promise<WebSocket> => backend.connect(path, protocols),
   },
   /**
    * Hands appOS a signed app bundle (.swbn bytes) to install: appOS asks the person in its own prompt, then installs
