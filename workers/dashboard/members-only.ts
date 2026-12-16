@@ -29,16 +29,10 @@ export function isLandingFile(pathname: string): boolean {
 }
 
 /**
- * The refusal page's one script (script-src 'self'): Sign in keeps the #fragment (a link's key, #k=…) where the shell's
- * own signIn() does, since the sign-in redirect drops it; the shell puts it back as it starts, for every page (restoreReturnHash, src/main.tsx).
+ * The refusal page's one script (script-src 'self'), built with the landing page from explore/members-only.ts: Sign in
+ * is the shell's own signIn() (src/lib/sign-in.ts), once only and keeping the #fragment (a link's key, #k=…).
  */
-export const SIGN_IN_SCRIPT = "/members-only.js";
-export const SIGN_IN_JS = `document.getElementById("sign-in")?.addEventListener("click", () => {
-  try {
-    if (location.hash) sessionStorage.setItem("appos:return-hash", JSON.stringify({ path: location.pathname + location.search, hash: location.hash }));
-  } catch {}
-});
-`;
+export const SIGN_IN_SCRIPT = `${EXPLORE}members-only.js`;
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -83,5 +77,5 @@ export function refusal(request: Request, session: Session | null | undefined, e
   }
   const url = new URL(request.url);
   const back = encodeURIComponent(url.pathname + url.search);
-  return page(401, `<p>appOS is private for now. Sign in with an account that has access.</p>\n<a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a>\n<script src="${SIGN_IN_SCRIPT}"></script>`);
+  return page(401, `<p>appOS is private for now. Sign in with an account that has access.</p>\n<a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
 }

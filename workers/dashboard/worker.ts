@@ -20,7 +20,7 @@ import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize } from "./store";
-import { EXPLORE, isLandingFile, isProgramFile, refusal, SIGN_IN_JS, SIGN_IN_SCRIPT } from "./members-only";
+import { EXPLORE, isLandingFile, isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
@@ -986,8 +986,6 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/atproto-client.json") {
     // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
     res = Response.json(atprotoClientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
-  } else if (pathname === SIGN_IN_SCRIPT) {
-    res = new Response(SIGN_IN_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
   } else if (pathname === "/oauth-client.json") {
     res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
   } else if (isStorePath(pathname)) {

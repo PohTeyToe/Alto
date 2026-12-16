@@ -13,5 +13,14 @@ export default defineConfig({
   root,
   publicDir: false,
   plugins: [react(), storeApps(), docs()],
-  build: { outDir: "dist", emptyOutDir: false, assetsDir: "explore/assets", rollupOptions: { input: join(root, "explore/index.html") } },
+  build: {
+    outDir: "dist",
+    emptyOutDir: false,
+    assetsDir: "explore/assets",
+    rollupOptions: {
+      // members-only: the refusal page's script (../members-only.ts SIGN_IN_SCRIPT), at a name the worker knows.
+      input: { index: join(root, "explore/index.html"), "members-only": join(root, "explore/members-only.ts") },
+      output: { entryFileNames: (chunk) => (chunk.name === "members-only" ? "explore/members-only.js" : "explore/assets/[name]-[hash].js") },
+    },
+  },
 });

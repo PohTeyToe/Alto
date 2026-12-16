@@ -21,7 +21,7 @@ const HOME = `/${query.size ? `?${query}` : ""}`;
 
 /**
  * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key, not one of
- * this page's own #ex-… sections), so it is kept for the shell to put back as it starts (members-only.ts SIGN_IN_JS).
+ * this page's own #ex-… sections), so it is kept for the shell to put back as it starts (src/lib/sign-in.ts).
  */
 function open() {
   if (member) return leave(HOME);
