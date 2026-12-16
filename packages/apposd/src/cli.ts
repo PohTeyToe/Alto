@@ -20,8 +20,8 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
   apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
                [--always-on] [--local-network] [--box-memory-mb 256] [--call-ms 10000] [--max-boxes 32]
       Serves the host. --origin is the address appOS reaches it at, https on port 443 with no port in it
-      (https://home-server.example.ts.net); it defaults to http://localhost:<port>, which appOS on this
-      machine can use.
+      (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
+      on port 80, which appOS on this machine can use.
   apposd passwd [--data <dir>]
       Changes the password, and signs every appOS shell out of this host.
   apposd devices [--data <dir>]
@@ -131,7 +131,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (command === "start") {
     const port = int(values.port, "--port", 8787);
-    const origin = values.origin ?? `http://localhost:${port}`;
+    const origin = values.origin ?? (port === 80 ? "http://localhost" : `http://localhost:${port}`);
     const callMs = int(values["call-ms"], "--call-ms", DEFAULT_LIMITS.callMs);
     const host = await createApposd({
       dataDir,
