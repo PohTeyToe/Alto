@@ -329,7 +329,7 @@ function sectionPrimary(wbn: Uint8Array): string | undefined {
 /**
  * Signs `bytes` (an appOS bundle, a .wbn, or a signed bundle's contents) as an appOS bundle signed by `signers`, as
  * `did`: the bundle names who it is in its manifest's appos.did, so a manifest without one gets it here (its file
- * written again), and one naming another DID is refused. A bundle needs a manifest to be signed.
+ * written again), and one naming another DID is refused. One with no manifest is signed as a .swbn, as before.
  *
  * A build with a file of CHUNK_CUTOFF bytes or more is signed as a .swbn instead, as `did` (its webBundleId), its
  * chunk tables in its signed list: appOS bundles have no ranges section yet, and such a file streams by chunk.
@@ -343,7 +343,8 @@ export async function signBundle(bytes: Uint8Array, did: string, signers: Signer
   if (named !== undefined && named !== did) throw new Error(`The bundle's manifest says it is ${named}, not ${did}.`);
   if (named === undefined) {
     const found = findManifestAt(wbnText(readWbn(unsigned)), app.primaryPath);
-    if (!found) throw new Error('The bundle has no app manifest (the file its index page links, <link rel="manifest">) to name it.');
+    // No manifest to name the app in: signed as a .swbn, which names it in its integrity block.
+    if (!found) return signSwbn(bytes, did, signers);
     const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
     const json = new TextEncoder().encode(`${JSON.stringify({ ...found.manifest, appos: { ...appos, did } }, null, 2)}\n`);
     unsigned = rewritten(unsigned, (path, b) => (path === found.path ? json : b));
