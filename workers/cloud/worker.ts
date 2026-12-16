@@ -57,7 +57,7 @@ import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
 import { Directory as HandleDirectory } from "./handles";
 import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
-import { generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
+import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
 import { unnamedStorageNotice } from "./storage-warning";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidKey, type PushDevice, type PushPolicy } from "./push";
@@ -481,7 +481,10 @@ export class Inbox extends DurableObject<Env> {
     if (prev?.name !== p.name || prev?.image !== p.image) this.ctx.storage.kv.put("profile", p);
   }
   profile(): Profile | null {
-    return this.ctx.storage.kv.get<Profile>("profile") ?? null;
+    const p = this.ctx.storage.kv.get<Profile>("profile");
+    if (!p) return null;
+    const { image, ...rest } = p;
+    return { ...rest, ...(cleanImage(image) ? { image: cleanImage(image) } : {}) };
   }
 }
 

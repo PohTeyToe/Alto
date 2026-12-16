@@ -2025,7 +2025,7 @@ export class AppRunner extends DurableObject<Env> {
     const known = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
     const gone = Object.keys(this.#ever())
       .filter((u) => !have.has(u) && u !== meta.owner)
-      .map((id) => ({ id, role: null, ...(known[id]?.name ? { name: known[id].name } : {}), ...(known[id]?.image ? { image: known[id].image } : {}) }));
+      .map((id) => ({ id, role: null, ...(known[id]?.name ? { name: known[id].name } : {}), ...(cleanImage(known[id]?.image) ? { image: cleanImage(known[id]?.image) } : {}) }));
     return [...current, ...gone];
   }
 
@@ -2993,7 +2993,7 @@ export class AppRunner extends DurableObject<Env> {
       id,
       role: id === meta.owner ? ("owner" as const) : g.grants[id],
       ...(known[id]?.name ? { name: known[id].name } : {}),
-      ...(known[id]?.image ? { image: known[id].image } : {}),
+      ...(cleanImage(known[id]?.image) ? { image: cleanImage(known[id]?.image) } : {}),
     }));
   }
 
