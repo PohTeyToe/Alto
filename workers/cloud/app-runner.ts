@@ -21,7 +21,7 @@ import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warni
 import { appNoticeKey, noticeRecipient } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer } from "./runner-reset";
-import { cappedStream, leaving, readRequestCapped } from "./bodies";
+import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
 import { mintCall } from "./mint";
@@ -2676,8 +2676,9 @@ export class AppRunner extends DurableObject<Env> {
       res = cut ? resetAnswer() : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
     }
     log("request", { app: meta.app, kind: "webhook", class: meta.className, status: res.status, ms: Date.now() - started });
-    // The sender learns the status and a short body; nothing the app set in headers goes out.
-    const text = (await res.text().catch(() => "")).slice(0, 2000);
+    // The sender learns the status and a short body; nothing the app set in headers goes out. Only that much of the
+    // app's answer is read: one that is big or never ends is cancelled past it, not held in this runner's memory.
+    const text = await readTextStart(res.body, 2000).catch(() => "");
     const out = new Response(text, { status: res.status, headers: { "Content-Type": res.headers.get("content-type") ?? "text/plain", ...NO_STORE } });
     if (res.headers.has(RUNNER_RESET)) out.headers.set("Retry-After", "1");
     return out;
