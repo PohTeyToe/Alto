@@ -36,7 +36,7 @@ import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
 import { Icon, type IconName } from "./Icon";
-import { DEVICE_PUSH_TEXT, PUSH_READY, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
+import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 
 const PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
@@ -607,8 +607,8 @@ function KeyField({
 
 const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 
-/** Every app's grants, revocable. Shared with App info. */
-export function GrantList({ did, appName, grants }: { did: string; appName: string; grants: Grants }) {
+/** Every app's grants, revocable. Shared with App info. `away`: the app isn't on this device, so there's no Allow. */
+export function GrantList({ did, appName, grants, away = false }: { did: string; appName: string; grants: Grants; away?: boolean }) {
   // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
   const armed = useArmed();
   // Signed in, a change holds at once and waits in the outbox until the account takes it: shown per grant, with why
@@ -630,8 +630,8 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
           <span>{CAPABILITIES[cap].label}</span>
           <span className="settings-saved">
             <span className="settings-hint">{GRANT_LABEL[grants[cap]!]}</span>
-            {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives: Turn off and Reset here, then the app asks. */}
-            {!((isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
+            {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives, and an app not on this device has no prompt here: Turn off and Reset, then the app asks. */}
+            {!((away || isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
               <button
                 type="button"
                 className="ghost"
@@ -683,8 +683,22 @@ function AppPermissions() {
     load();
     return onAppsChanged(load);
   }, []);
+  // The name each app's notifications were allowed under, kept once seen: a Turn off sends no name.
+  const [pushNames, setPushNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    void loadCloudPush().then((p) => {
+      const named = Object.entries(p?.apps ?? {}).flatMap(([did, a]) => (a.name ? [[did, a.name] as const] : []));
+      if (named.length) setPushNames((had) => ({ ...had, ...Object.fromEntries(named) }));
+    });
+  }, [grants]);
   // The Developer page's assistant asks for AI as an app does, and is none of the installed ones.
-  const asked = [...(grants[DEV_ASSISTANT.bundleId] ? [DEV_ASSISTANT] : []), ...apps.filter((a) => grants[a.bundleId])];
+  const here = new Set([DEV_ASSISTANT.bundleId, ...apps.map((a) => a.bundleId)]);
+  // An app removed from this device (or never on it) keeps its grants: the account's still serve it (its pushes, its
+  // AI), so they're listed by DID, under the name its notifications were allowed with when there is one.
+  const away = Object.keys(grants)
+    .filter((did) => !here.has(did))
+    .map((did) => ({ id: did, bundleId: did, name: pushNames[did] ?? did, away: true }));
+  const asked = [...(grants[DEV_ASSISTANT.bundleId] ? [DEV_ASSISTANT] : []), ...apps.filter((a) => grants[a.bundleId]), ...away];
   return (
     <section aria-labelledby="app-permissions">
       <header className="settings-head">
@@ -696,7 +710,8 @@ function AppPermissions() {
         asked.map((a) => (
           <div key={a.id} className="settings-app">
             <h3>{a.name}</h3>
-            <GrantList did={a.bundleId} appName={a.name} grants={grants[a.bundleId]!} />
+            {"away" in a && <p className="settings-hint">Not on this device.</p>}
+            <GrantList did={a.bundleId} appName={a.name} grants={grants[a.bundleId]!} away={"away" in a} />
           </div>
         ))
       )}

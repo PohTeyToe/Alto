@@ -4862,6 +4862,8 @@ button.settings-close {
   margin: 0 0 4px;
   font-size: 14px;
   font-weight: 600;
+  /* An app not on this device with no name known is shown by its DID. */
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 600px) {

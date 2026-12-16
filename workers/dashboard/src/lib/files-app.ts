@@ -9,6 +9,7 @@
 import { getApp, listApps, type InstalledApp } from "./apps";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
+import { callByDid } from "./backend";
 import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
@@ -41,8 +42,14 @@ export async function liveFileToOpen(key: string): Promise<string | undefined> {
 /** appos.files.closeOpenWeb(key): closes a file appos.files.all() listed as open to the web. False when it's gone. */
 export async function closeOpenWebOf(key: string): Promise<boolean> {
   const f = (await loadAllFiles()).find((x) => x.key === key);
-  const app = f?.liveWorker && f.app.id ? await getApp(f.app.id) : undefined;
-  if (!f?.liveWorker || !app) return false;
+  if (!f?.liveWorker) return false;
+  // Its app isn't on this device (removed here, or never installed): the cloud closes it by the app's DID alone.
+  if (f.install && f.host === CLOUD) {
+    await callByDid(f.app.bundleId, f.liveWorker, "_openweb", { open: false });
+    return true;
+  }
+  const app = f.app.id ? await getApp(f.app.id) : undefined;
+  if (!app) return false;
   await setOpenWeb(app, f.liveWorker, false);
   return true;
 }

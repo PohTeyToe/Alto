@@ -480,19 +480,20 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
 }
 
 /**
- * Delete now on a cloud file in Trash, by its app's DID alone: deleting for good runs no app code (the cloud's runner
- * answers _purge before it picks a build, workers/cloud/app-runner.ts #trashCall), so it needs no build, no bundle
- * and no app on this device. Throws the cloud's refusal, as a CloudError.
+ * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), or closing a file to
+ * the web (_openweb { open: false }). Neither runs app code (the cloud's runner answers both before it picks a build,
+ * workers/cloud/app-runner.ts), so they need no build, no bundle and no app on this device: a file whose app was
+ * removed here can still be deleted or closed. Throws the cloud's refusal, as a CloudError.
  */
-export async function purgeByDid(did: string, id: string): Promise<void> {
+export async function callByDid(did: string, id: string, call: "_purge" | "_openweb", body: unknown = {}): Promise<void> {
   dropWarmedInfo(id);
-  const url = backendUrl(`/actor/${id}/_purge`);
+  const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
   const go = async (bearer: string) =>
     fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${bearer}`, [SHELL_CALL_HEADER]: "1", "content-type": "application/json" },
-      body: "{}",
+      body: JSON.stringify(body),
       credentials: "omit",
       cache: "no-store",
       redirect: "manual",
