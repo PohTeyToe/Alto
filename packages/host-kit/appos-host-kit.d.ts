@@ -430,12 +430,13 @@ export interface RelayDelivery {
   headers: [string, string][];
   body: Uint8Array;
 }
-export declare const RELAY_LIMITS: { readonly bodyBytes: number; readonly waiting: number; readonly keepMs: number; readonly attempts: number; readonly perMinute: number; readonly waitS: number; readonly idleMs: number; readonly perAccount: number };
+export declare const RELAY_LIMITS: { readonly bodyBytes: number; readonly waiting: number; readonly keepMs: number; readonly retryMaxMs: number; readonly perMinute: number; readonly waitS: number; readonly idleMs: number; readonly perAccount: number };
 /** A pull's relay expired (nobody pulled it for 30 days): register a new one. */
 export declare class RelayExpired extends Error {}
 /**
- * `onDelivery` resolving acknowledges a delivery; throwing gives it again, up to RELAY_LIMITS.attempts times in a row
- * (counted in memory). Then it is dropped, acknowledged unhandled so the ones behind it come, and `onDropped` hears of it.
+ * `onDelivery` resolving acknowledges a delivery; throwing puts it aside in the cloud and gives it again later (waiting
+ * as long as it has waited, up to RELAY_LIMITS.retryMaxMs) while the ones behind it come. One still failing when
+ * RELAY_LIMITS.keepMs (3 days) runs out is dropped, logged, and `onDropped` hears of it.
  */
 export declare function relayClient(options: {
   cloud: string;
@@ -445,7 +446,7 @@ export declare function relayClient(options: {
 }): {
   /** A new relay: `url` is what env.appos.webhookUrl() answers. */
   register(): Promise<{ id: string; url: string; pull: string }>;
-  /** One round: hands each delivery over in order, acknowledges what was handled or dropped. Returns how many were handled. */
+  /** One round: hands each delivery over in order, acknowledges what was handled or dropped and puts aside what threw. Returns how many were handled. */
   once(relay: { pull: string }, onDelivery: (d: RelayDelivery) => Promise<unknown>, waitS?: number, signal?: AbortSignal): Promise<number>;
   /** Pulls until `signal` aborts. An expired relay is replaced by a new one handed to `onReplaced` (keep it: its url is the webhook URL now); without it, run ends. */
   run(relay: { pull: string }, onDelivery: (d: RelayDelivery) => Promise<unknown>, signal?: AbortSignal, onReplaced?: (relay: { id: string; url: string; pull: string }) => void | Promise<void>): Promise<void>;

@@ -683,7 +683,7 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
  *
  *   POST /api/cloud/cli/token { app | url }   the CLI's accounts access token
  *     (a bearer) for an app token marked via: "cli"; the cloud verifies it.
- *   /api/cloud/cli/relay[/<id>/pull|ack]       a personal host's side of the webhook relay (workers/cloud/relay.ts)
+ *   /api/cloud/cli/relay[/<id>/pull|ack|later] a personal host's side of the webhook relay (workers/cloud/relay.ts)
  *   /api/cloud/cli/drive                       the person's file tree (workers/cloud/drive.ts), as /api/cloud/drive
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
  *   /api/cloud/cli/mint/*                       Mint (workers/cloud/mint.ts), as the person
