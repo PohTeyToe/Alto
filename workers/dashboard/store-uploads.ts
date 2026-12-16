@@ -45,7 +45,8 @@ for (const app of LISTED) {
 /** The published app whose file is at this path, if any. */
 export function appFileAt(pathname: string): AppFile | undefined {
   const p = normalize(pathname);
-  const listed = files.get(p);
+  // A listed app's bundle at .wbn too: the catalog names its .swbn, the address before appOS bundles (AUI-846).
+  const listed = files.get(p) ?? (p.endsWith(".wbn") ? files.get(`${p.slice(0, -".wbn".length)}.swbn`) : undefined);
   if (listed) return listed;
   const m = /^(.*)\/([^/]+)$/.exec(p);
   if (!m) return undefined;
