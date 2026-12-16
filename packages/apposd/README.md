@@ -265,7 +265,8 @@ ends every one of those and every app token cookie made from them: a lost laptop
 devices stay signed in; their apps ask for the password once more. `apposd passwd` changes the password and signs
 every shell out as well. apposd's status page (`/`) signs you out of its pages.
 
-`SIGTERM` (what `systemctl --user stop` and `launchctl bootout` send) stops every box and keeps every file.
+`SIGTERM` (what `systemctl --user stop` and `launchctl bootout` send) stops accepting connections and gives active
+responses up to `--call-ms` to finish. It then disconnects any streams still open, stops every box and keeps every file.
 
 Deleting a file takes it out of the file list immediately. apposd reports success once it has removed the file's
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart

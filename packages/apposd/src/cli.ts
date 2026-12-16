@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import { createApposd } from "./server.ts";
+import { createApposd, DEFAULT_LIMITS } from "./server.ts";
 import { openStore } from "./store.ts";
 
 const USAGE = `apposd: an appOS host on this machine; each live file runs walled off in a box of its own.
@@ -127,12 +127,13 @@ async function main(argv: string[]): Promise<number> {
   if (command === "start") {
     const port = int(values.port, "--port", 8787);
     const origin = values.origin ?? `http://localhost:${port}`;
+    const callMs = int(values["call-ms"], "--call-ms", DEFAULT_LIMITS.callMs);
     const host = await createApposd({
       dataDir,
       origin,
       alwaysOn: values["always-on"] === true,
       localNetwork: values["local-network"] === true,
-      limits: { memoryMb: int(values["box-memory-mb"], "--box-memory-mb", 256), callMs: int(values["call-ms"], "--call-ms", 10_000) },
+      limits: { memoryMb: int(values["box-memory-mb"], "--box-memory-mb", DEFAULT_LIMITS.memoryMb), callMs },
       maxBoxes: int(values["max-boxes"], "--max-boxes", 32),
     });
     try {
@@ -142,7 +143,21 @@ async function main(argv: string[]): Promise<number> {
       const linux = process.platform === "linux" ? `\nOn Linux, see README.md's "Run it on Linux" for bubblewrap and AppArmor.` : "";
       throw new Error(`this machine can't run a file's box, so the host won't start: ${e instanceof Error ? e.message : String(e)}${linux}`, { cause: e });
     }
-    const server = await listenFetch({ fetch: host.fetch }, { port, host: values.listen ?? "127.0.0.1" });
+    const pending = new Set<Promise<Response>>();
+    const server = await listenFetch(
+      {
+        async fetch(request) {
+          const response = Promise.resolve(host.fetch(request));
+          pending.add(response);
+          try {
+            return await response;
+          } finally {
+            pending.delete(response);
+          }
+        },
+      },
+      { port, host: values.listen ?? "127.0.0.1" },
+    );
     console.error(`[apposd] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
     // The shell checks that the host names itself by the address typed, so only this one adds it.
     console.error(`[apposd] Add it in appOS (Settings → Accounts → Add account → Custom) as: ${host.origin}`);
@@ -151,7 +166,16 @@ async function main(argv: string[]): Promise<number> {
       if (closing) return;
       closing = true;
       console.error("[apposd] stopping: every box ends, every file stays.");
-      await server.close();
+      const drained = server.close();
+      // Give ordinary responses one call window to finish. A live stream can otherwise keep the listener open forever.
+      const deadline = setTimeout(() => server.server.closeAllConnections(), Math.min(callMs, 2_147_483_647));
+      try {
+        await drained;
+      } finally {
+        clearTimeout(deadline);
+      }
+      // Disconnecting a client can precede its handler's last write to the store.
+      await Promise.allSettled(pending);
       await host.close();
       process.exit(0);
     };
