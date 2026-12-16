@@ -101,19 +101,20 @@ export function readEdit(input: unknown, doc: Doc): Edit {
 /** Makes the edit in `doc`, in place. Making it twice changes nothing more, so a page lays its own over what the file has. */
 export function apply(doc: Doc, edit: Edit): void {
   if (edit.title !== undefined) doc.title = edit.title;
+  // The order is made here and set once: the file's state keeps and sends each set of it whole.
+  const was = [...doc.order];
+  let order = [...was];
   for (const b of edit.put ?? []) {
-    if (!doc.blocks[b.id]) doc.order = [...doc.order, b.id];
+    if (!doc.blocks[b.id]) order.push(b.id);
     doc.blocks[b.id] = b;
   }
   for (const { id, after } of edit.place ?? []) {
     if (!doc.blocks[id] || id === after || (after !== null && !doc.blocks[after])) continue;
-    const rest = doc.order.filter((o) => o !== id);
-    const at = after === null ? 0 : rest.indexOf(after) + 1;
-    doc.order = [...rest.slice(0, at), id, ...rest.slice(at)];
+    order = order.filter((o) => o !== id);
+    order.splice(after === null ? 0 : order.indexOf(after) + 1, 0, id);
   }
-  for (const id of edit.remove ?? []) {
-    if (!doc.blocks[id]) continue;
-    delete doc.blocks[id];
-    doc.order = doc.order.filter((o) => o !== id);
-  }
+  const gone = new Set((edit.remove ?? []).filter((id) => doc.blocks[id]));
+  for (const id of gone) delete doc.blocks[id];
+  if (gone.size) order = order.filter((o) => !gone.has(o));
+  if (order.length !== was.length || order.some((o, i) => o !== was[i])) doc.order = order;
 }
