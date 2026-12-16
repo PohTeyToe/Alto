@@ -260,6 +260,11 @@ test("a request cut off before usage says is charged its prompt (count_tokens, w
   assert.equal(JSON.parse(count.body).max_tokens, undefined);
 });
 
+test("no API key is refused before the proxy starts", async () => {
+  const { startKeyProxy } = await vite.ssrLoadModule(join(RUNNER, "keyproxy.ts"));
+  for (const apiKey of [undefined, ""]) await assert.rejects(startKeyProxy({ upstream: "https://api.anthropic.com", apiKey, hosts: () => [], models: craft.CLAUDE_MODELS, say: () => {} }), /API key/);
+});
+
 test("an upstream over plain http off this machine is refused", async () => {
   const { startKeyProxy } = await vite.ssrLoadModule(join(RUNNER, "keyproxy.ts"));
   await assert.rejects(startKeyProxy({ upstream: "http://api.example.com", apiKey: KEY, hosts: () => [], models: craft.CLAUDE_MODELS, say: () => {} }), /https/);
