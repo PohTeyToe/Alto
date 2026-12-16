@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatFileSize } from "@ui-sdk/react/file-input";
 import { APP_GLYPHS, EMOJI, ICON_COLORS, IMAGE_SIZE, emojiIcon, glyphIcon, imageIcon, letterIcon, type IconColor } from "../lib/app-icon";
 import { MAX_ICON_BYTES } from "../lib/bundle-meta";
 import { devIcon, newDevAppId, DEV_ICON } from "../lib/dev-store";
@@ -116,8 +117,9 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
         // SVG code pasted anywhere in the dialog is the icon.
         onPaste={(e) => {
           const text = e.clipboardData.getData("text/plain").trim();
-          if (!/^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text) || new Blob([text]).size > MAX_ICON_BYTES) return;
+          if (!/^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) return;
           e.preventDefault();
+          if (new Blob([text]).size > MAX_ICON_BYTES) return fail(`That SVG is larger than ${formatFileSize(MAX_ICON_BYTES)}.`);
           setSvg(text);
           setKind("svg");
         }}
