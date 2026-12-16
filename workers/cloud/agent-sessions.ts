@@ -80,7 +80,8 @@ export const SESSION_EVENTS: Record<string, string> = {
   "session.file.opened": "A file was opened in the session: { file: <alias>, name, app, role, aud }. aud is the file's stable MCP URL, which its signed events name.",
   "session.file.closed": "A file was closed: { file: <alias> }. Its tools are gone and none of its events follow.",
   "session.ended": "The session ended: every grant on it is revoked and every file closed.",
-  "session.called": "A call the session relayed, to a file or a connection: { id, at, file: <alias>, tool, by: { name, grant }, ok, ms, detail }. detail is the arguments as JSON, cut, then the error if there was one.",
+  // No arguments in it: every agent in the session hears it, and arguments can hold private text (the owner's log has them).
+  "session.called": "A call the session relayed, to a file or a connection: { id, at, file: <alias>, tool, by: { name, grant }, ok, ms }. Its arguments are in the owner's log only.",
 };
 
 /** A call log row's detail: the arguments as JSON cut to LOG_DETAIL_CHARS (as Switchboard's), then the error, if one. */

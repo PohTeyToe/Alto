@@ -861,7 +861,8 @@ export class AgentSession extends DurableObject<Env> {
 
   async #callTool(name: string, args: Record<string, unknown>, g: AgentGrant, signal: AbortSignal): Promise<unknown> {
     if (name === "session.files") {
-      return textResult({ files: this.#files().map((f) => ({ alias: f.alias, name: f.name, app: f.app, role: f.role, tools: f.tools.map((t) => t.name), events: f.events.map((e) => e.name) })) });
+      // The tools its switches leave on, as tools/list lists them (visible).
+      return textResult({ files: this.#files().map((f) => ({ alias: f.alias, name: f.name, app: f.app, role: f.role, tools: visible(f).map((t) => t.name), events: f.events.map((e) => e.name) })) });
     }
     if (name === "wait_for_events") return textResult(await this.#wait(args, signal, g.id));
     if (name === "session.request_connection") return this.#ask(args, g);
@@ -901,7 +902,10 @@ export class AgentSession extends DurableObject<Env> {
       .exec(`INSERT INTO calls (at, file, tool, by_name, by_grant, ok, ms, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, row.at, row.file, row.tool, row.by.name, row.by.grant, row.ok ? 1 : 0, row.ms, row.detail)
       .one() as { id: number };
     this.#sql.exec(`DELETE FROM calls WHERE id <= ?`, id - LOG_KEPT);
-    this.#publish("session.called", { id, ...row });
+    // Without detail: the arguments can hold private text, and only the owner's log (log()) shows them. Every agent in
+    // the session hears this event.
+    const { detail: _detail, ...seen } = row;
+    this.#publish("session.called", { id, ...seen });
   }
 
   /** session.request_connection: an agent's ask, shown on the session page until the person connects it or dismisses it. */
