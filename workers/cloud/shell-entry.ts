@@ -40,6 +40,7 @@ import { TOKEN_LIFETIME_S, importSigningKey, mintAppToken, type SigningKey } fro
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import { fail, json } from "./answers";
 import { agentsRoute } from "./agent-sessions-routes";
+import { SESSION_APP } from "./agent-sessions";
 import { deviceSummary, parseDevice, parsePushPolicy, pushDeviceId, pushEndpoint, vapidKey, type PushDevice, type PushDeviceSummary, type PushPolicy, type PushSummary } from "./push";
 import type { AppStore } from "./app-store";
 import { Drive, type DriveOp, type Env, HASH, LIMITS, type Profile, STORE_CATALOG, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
@@ -325,6 +326,11 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   /** What a custom connection is added for, as the shell names it: the app, and one of its files the person may write to. */
   const customInput = async (b: Record<string, unknown>): Promise<CustomInput | Response> => {
     const { app, liveWorker, url, label } = b;
+    // A connection for the person's agent sessions (agent-session.ts): bound to their account, opened per session.
+    if (app === SESSION_APP) {
+      if (liveWorker !== undefined || typeof url !== "string") return fail("bad-request", "Send { app, url } for your agent sessions.", 400);
+      return { app, url, ...(typeof label === "string" ? { label } : {}) };
+    }
     if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
     if (typeof url !== "string") return fail("bad-request", "Send { app, url }.", 400);
     if (liveWorker !== undefined) {

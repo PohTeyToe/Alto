@@ -80,7 +80,21 @@ export const SESSION_EVENTS: Record<string, string> = {
   "session.file.opened": "A file was opened in the session: { file: <alias>, name, app, role, aud }. aud is the file's stable MCP URL, which its signed events name.",
   "session.file.closed": "A file was closed: { file: <alias> }. Its tools are gone and none of its events follow.",
   "session.ended": "The session ended: every grant on it is revoked and every file closed.",
+  "session.called": "A call the session relayed, to a file or a connection: { id, at, file: <alias>, tool, by: { name, grant }, ok, ms, detail }. detail is the arguments as JSON, cut, then the error if there was one.",
 };
+
+/** A call log row's detail: the arguments as JSON cut to LOG_DETAIL_CHARS (as Switchboard's), then the error, if one. */
+export const LOG_DETAIL_CHARS = 1000;
+export function logDetail(args: unknown, error?: string): string {
+  let json: string;
+  try {
+    json = JSON.stringify(args ?? {});
+  } catch {
+    json = "{}";
+  }
+  const cut = json.length > LOG_DETAIL_CHARS ? `${json.slice(0, LOG_DETAIL_CHARS)}…` : json;
+  return error ? `${cut}\n${error.slice(0, 500)}` : cut;
+}
 
 /** One row of the session's lane, as kept. File events are kept once, as "file.event", with their alias and event. */
 export interface LaneRow {

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild-wasm";
 import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
 import { sessionTokenFits } from "./agent-sessions.ts";
 
 const ORIGIN = "https://appos.example.test";
@@ -31,8 +32,8 @@ async function load<T>(entry: string): Promise<T> {
 const { oauthRoute, OAUTH_FRONT } = await load<typeof import("./oauth-routes.ts")>("oauth-routes.ts");
 const { AgentSession } = await load<typeof import("./agent-session.ts")>("agent-session.ts");
 
-/** A Durable Object's storage, in memory: its KV, and SQL that keeps nothing (the lane isn't tested here). */
-function memoryCtx() {
+/** A Durable Object's storage, in memory: its KV, and its SQLite (node:sqlite), as ctx.storage.sql answers. */
+function memoryCtx(exportsOf: Record<string, unknown> = {}) {
   const map = new Map<string, unknown>();
   const kv = {
     get: (k: string) => (map.has(k) ? structuredClone(map.get(k)) : undefined),
@@ -40,8 +41,15 @@ function memoryCtx() {
     delete: (k: string) => map.delete(k),
     list: ({ prefix }: { prefix: string }) => [...map].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)),
   };
-  const sql = { exec: () => ({ one: () => ({ s: null, seq: 1 }), toArray: () => [] }) };
-  return { storage: { kv, sql, getAlarm: async () => null, setAlarm: async () => {}, deleteAlarm: async () => {} }, exports: {} };
+  const db = new DatabaseSync(":memory:");
+  const sql = {
+    exec: (query: string, ...binds: unknown[]) => {
+      const st = db.prepare(query);
+      const rows = /^\s*(SELECT|INSERT.*RETURNING)/is.test(query) ? (st.all(...(binds as never[])) as Record<string, unknown>[]) : (st.run(...(binds as never[])), []);
+      return { one: () => rows[0]!, toArray: () => rows };
+    },
+  };
+  return { storage: { kv, sql, getAlarm: async () => null, setAlarm: async () => {}, deleteAlarm: async () => {} }, exports: exportsOf };
 }
 
 const sessions = new Map<string, any>();
@@ -234,4 +242,79 @@ test("an ended session refuses refreshes and its agents' calls", async () => {
     new Request(url(SESSION), { method: "POST", headers: { "x-appos-session-call": JSON.stringify({ user: c.sub, grant: c.gid, client: c.client_id, exp: Number(c.exp) }) }, body: "{}" }),
   );
   assert.equal(res.status, 401);
+});
+
+// --- Connections in a session (phase 4): one of the person's connections for their sessions, its MCP server reached
+// through the connection egress (ConnectionsAccount.call), which here is a small MCP server that wants initialize first.
+test("a connection opens as <alias>.<tool>, its switches hide tools, and every call is logged as session.called", async () => {
+  const calls: { method: string; sid?: string }[] = [];
+  const account = {
+    list: async (caller: { app: string }) => (caller.app === "agent-session" ? [{ id: "c_" + "x".repeat(32), label: "Linear", url: "https://mcp.linear.example/mcp", provider: "custom", scopes: [] }] : []),
+    call: async (caller: { app: string }, id: string, req: { url: string; headers: Record<string, string>; body: string }) => {
+      assert.equal(caller.app, "agent-session");
+      assert.equal(id, "c_" + "x".repeat(32));
+      const msg = JSON.parse(req.body);
+      calls.push({ method: msg.method, sid: req.headers["mcp-session-id"] });
+      const ok = (result: unknown, headers: Record<string, string> = {}) => ({ ok: { status: 200, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) } });
+      if (msg.method === "initialize") return ok({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "linear" } }, { "mcp-session-id": "sid-1" });
+      if (msg.method === "notifications/initialized") return { ok: { status: 202, headers: {}, body: "" } };
+      if (req.headers["mcp-session-id"] !== "sid-1") return { ok: { status: 400, headers: {}, body: "no session" } };
+      if (msg.method === "tools/list") return ok({ tools: [{ name: "issues.list", annotations: { readOnlyHint: true }, inputSchema: { type: "object" } }, { name: "issue.create", inputSchema: { type: "object" } }] });
+      if (msg.method === "events/list") return ok({ events: [] });
+      if (msg.method === "tools/call") return ok({ content: [{ type: "text", text: `called ${msg.params.name}` }] });
+      return { ok: { status: 200, headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "no" } }) } };
+    },
+  };
+  const id = "as_CCCCCCCCCCCCCCCCCCCCCC";
+  const s = new AgentSession(memoryCtx({ GithubAccount: { getByName: () => rpc(account) } }) as never, {} as never);
+  s.create({ id, owner: "user-bob", name: "work", origin: ORIGIN, url: url(id) });
+  sessions.set(id, s);
+  const opened = await s.openConnection("user-bob", { connection: "c_" + "x".repeat(32) });
+  assert.ok("file" in opened, JSON.stringify(opened));
+  assert.equal(opened.file.alias, "linear");
+  assert.deepEqual(calls.slice(0, 3).map((c) => c.method), ["initialize", "notifications/initialized", "tools/list"]);
+  assert.equal(calls[2]!.sid, "sid-1");
+
+  const { token } = await consent(id);
+  const c = claimsOf(token!.body.access_token);
+  const mcp = async (method: string, params: unknown = {}) => {
+    const res: Response = await s.fetch(new Request(url(id), { method: "POST", headers: { "x-appos-session-call": JSON.stringify({ user: c.sub, grant: c.gid, client: c.client_id, exp: Number(c.exp) }) }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }));
+    return ((await res.json()) as { result: any }).result;
+  };
+  const names = async () => ((await mcp("tools/list")).tools as { name: string }[]).map((t) => t.name).filter((n) => n.startsWith("linear."));
+  assert.deepEqual(await names(), ["linear.issues.list", "linear.issue.create"]);
+  const called = await mcp("tools/call", { name: "linear.issue.create", arguments: { title: "Fix it" } });
+  assert.equal(called.content[0].text, "called issue.create");
+
+  // Read-only tools only: a tool without the hint counts as one that writes, and leaves the list; a call to it is refused.
+  assert.equal(s.setSwitches("user-bob", "linear", { readOnly: true }), true);
+  assert.deepEqual(await names(), ["linear.issues.list"]);
+  const refused = await mcp("tools/call", { name: "linear.issue.create", arguments: {} });
+  assert.equal(refused.isError, true);
+  // A tool switched off, the same.
+  s.setSwitches("user-bob", "linear", { readOnly: false, off: ["issues.list"] });
+  assert.deepEqual(await names(), ["linear.issue.create"]);
+
+  // The log: the one call that went out, with its arguments; and session.called in the lane.
+  const log = s.log("user-bob")!;
+  assert.equal(log.length, 1);
+  assert.equal(log[0]!.file, "linear");
+  assert.equal(log[0]!.tool, "issue.create");
+  assert.equal(log[0]!.by.name, "Claude Code");
+  assert.equal(log[0]!.detail, JSON.stringify({ title: "Fix it" }));
+  assert.equal(s.log("user-mallory"), null);
+  const polled = await mcp("events/poll", { name: "session.called", cursor: `${id}.0` });
+  assert.equal(polled.events.length, 1);
+  assert.equal(polled.events[0].data.tool, "issue.create");
+
+  // An agent asks for a connection; it shows in the session's view until the person connects or dismisses it.
+  await mcp("tools/call", { name: "session.request_connection", arguments: { name: "Twenty", url: "https://mcp.twenty.example/mcp" } });
+  const asks = s.view("user-bob")!.asks;
+  assert.deepEqual(asks.map((a: { name: string; by: string }) => [a.name, a.by]), [["Twenty", "Claude Code"]]);
+  assert.equal(s.dismissAsk("user-bob", asks[0]!.id), true);
+  assert.equal(s.view("user-bob")!.asks.length, 0);
+
+  // Closing it: its tools go, and a call is refused.
+  assert.equal(s.closeFile("user-bob", "linear"), true);
+  assert.deepEqual(await names(), []);
 });
