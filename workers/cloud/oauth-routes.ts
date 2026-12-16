@@ -343,12 +343,12 @@ type Hit = { app: string; id: string; name: string; rest: string[] };
  * The agent session a resource names, when it does and it is the person's, live: as fileFor answers a file. Undefined
  * when the resource names no session; null when it names one that isn't theirs (or ended), the same for one that isn't there.
  */
-async function sessionFor(raw: unknown, user: string, deps: OAuthDeps): Promise<{ hit: Hit; role: Role; url: string; view: { name: string; app: string; path: string } } | null | undefined> {
+async function sessionFor(raw: unknown, user: string, deps: OAuthDeps): Promise<{ hit: Hit; role: Role; url: string; view: { name: string; app: string; path: string; agentsOpen: boolean } } | null | undefined> {
   const id = sessionOfResource(raw, deps.origin);
   if (!id) return undefined;
-  const v: { name: string; url: string; ended?: number } | null = await deps.exports.AgentSession.getByName(id).view(user).catch(() => null);
+  const v: { name: string; url: string; ended?: number; agentsOpen?: boolean } | null = await deps.exports.AgentSession.getByName(id).view(user).catch(() => null);
   if (!v || v.ended !== undefined) return null;
-  return { hit: { app: SESSION_APP, id, name: v.name, rest: [] }, role: "owner", url: v.url, view: { name: v.name, app: SESSION_APP, path: v.url } };
+  return { hit: { app: SESSION_APP, id, name: v.name, rest: [] }, role: "owner", url: v.url, view: { name: v.name, app: SESSION_APP, path: v.url, agentsOpen: v.agentsOpen === true } };
 }
 
 /**

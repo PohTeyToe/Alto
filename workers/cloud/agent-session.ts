@@ -78,8 +78,12 @@ interface Meta {
   url: string;
   origin: string;
   ended?: number;
-  /** "Agents can open files" turned off on the session page: files.list shows only open files, files.open refuses. */
-  agentsOpenOff?: true;
+  /**
+   * "Agents can open files" (files.open, and files.list's available files): true for a session made since it exists.
+   * Absent: off. A session made before it, whose agents agreed only to the files the person opens, keeps that until
+   * the person turns it on. (agentsOpenOff, its first spelling, was on when absent: it is ignored, so off.)
+   */
+  agentsOpen?: boolean;
 }
 
 interface UpTool {
@@ -217,7 +221,7 @@ export class AgentSession extends DurableObject<Env> {
   /** A new session: its owner, name and URL. Once. */
   create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean {
     if (this.#meta()) return false;
-    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin } satisfies Meta);
+    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: true } satisfies Meta);
     log("session-started", {});
     return true;
   }
@@ -236,7 +240,7 @@ export class AgentSession extends DurableObject<Env> {
       at: m.at,
       url: m.url,
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
-      agentsOpen: m.agentsOpenOff !== true,
+      agentsOpen: m.agentsOpen === true,
       files: this.#files().map((f) => ({
         alias: f.alias,
         name: f.name,
@@ -363,8 +367,8 @@ export class AgentSession extends DurableObject<Env> {
   setAgentsOpen(user: string, on: boolean): boolean {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
-    const { agentsOpenOff: _, ...rest } = m;
-    this.#kv.put("meta", (on ? rest : { ...rest, agentsOpenOff: true }) satisfies Meta);
+    const { agentsOpenOff: _, ...rest } = m as Meta & { agentsOpenOff?: true };
+    this.#kv.put("meta", { ...rest, agentsOpen: on } satisfies Meta);
     return true;
   }
 
@@ -921,12 +925,12 @@ export class AgentSession extends DurableObject<Env> {
     if (name === "files.list") {
       // The tools its switches leave on, as tools/list lists them (visible).
       const files = this.#files().map((f) => ({ alias: f.alias, name: f.name, app: f.app, role: f.role, ...(f.kind ? { kind: f.kind } : {}), tools: visible(f).map((t) => t.name), events: f.events.map((e) => e.name) }));
-      return textResult(this.#meta()!.agentsOpenOff ? { files } : { files, available: await this.#available() });
+      return textResult(this.#meta()!.agentsOpen === true ? { files, available: await this.#available() } : { files });
     }
     if (name === "files.open") {
       if (typeof args.file !== "string" || !args.file) return textResult("Send { file }: its address, as files.list gives it.", true);
       const m = this.#live()!;
-      if (m.agentsOpenOff) return textResult("The person turned off agents opening files in this session.", true);
+      if (m.agentsOpen !== true) return textResult("The person turned off agents opening files in this session.", true);
       // Viewer unless the agent asks for more; fileToOpen caps it at the person's own role.
       const role = args.role === "editor" || args.role === "owner" ? args.role : "viewer";
       const input = await fileToOpen({ path: args.file, role }, m.owner, m.origin, this.ctx.exports);
