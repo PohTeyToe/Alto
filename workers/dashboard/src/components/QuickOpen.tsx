@@ -8,7 +8,7 @@ import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
 import { listApps, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
-import { listDevApps, type DevAppSummary } from "../lib/dev-store";
+import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, loadFileTree, openApp, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
@@ -81,6 +81,9 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     icon: { name: f.app.name, icon: f.app.icon, appKey: f.app.key },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));
+  // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
+  const installed = new Set((apps instanceof Error ? [] : apps).map((a) => a.id));
+  const unpromoted = drafts.filter((d) => !promotedApp(d, installed));
   const typed = query.trim();
   // Nothing typed: Home's files in Home's order (the last opened first). Typed: apps, drafts, appOS's places, then files,
   // best match first; equal ones keep that order, so "mark" puts the Markdown app ahead of a file called "Markdown notes".
@@ -89,7 +92,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     : findByName<Hit>(
         [
           ...(apps instanceof Error ? [] : apps).map((a): Hit => ({ key: `app:${a.id}`, name: a.name, meta: "App", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => ({ tab: await openApp(a.id) }) })),
-          ...drafts.map((d): Hit => ({ key: `draft:${d.id}`, name: d.name, meta: "Draft", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
+          ...unpromoted.map((d): Hit => ({ key: `draft:${d.id}`, name: d.name, meta: "Draft", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
           ...PLACES.filter((p) => store || p !== STORE).map(({ name, meta, ...to }): Hit => ({ key: `place:${name}`, name, meta, icon: SHELL_ICON, open: async () => to })),
           ...files,
         ],
