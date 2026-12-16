@@ -20,7 +20,7 @@ import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parsePolicy } from "./ai-account";
 import { aiByRole, pickHolder } from "./roles";
-import { mintCall, mintDeploy, mintPublic } from "./mint";
+import { mintCall, mintDeploy, mintPublic, mintSign } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
@@ -573,6 +573,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
       if (!bytes) return fail("too-big", `A build is capped at ${MAX_DEPLOY_BYTES >> 20} MB.`, 413);
       if (!bytes.length) return fail("bad-request", "Send the app's .wbn (or .swbn) as the body.", 400);
+      if (path === "/cli/mint/sign") {
+        // Only the signed bundle comes back; publishing it is the App Store upload, which takes the proof.
+        const s = await mintSign(this.ctx.exports, user, bytes);
+        return new Response(s.swbn as Uint8Array<ArrayBuffer>, {
+          headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-appos-did": s.did, "x-appos-bundle-hash": s.hash, "x-appos-upload-proof": s.proof },
+        });
+      }
       return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
     } catch (e) {
       if (e instanceof MintError) return fail(e.code, e.message, e.status);
@@ -957,8 +964,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }
     // Mint (workers/cloud/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
-    // /cli/mint/deploy?app=&note=&store= with the bundle as the body.
-    if (path === "/cli/mint/call" || path === "/cli/mint/deploy") return this.#mint(request, path, user);
+    // /cli/mint/deploy?app=&note=&store= with the bundle as the body, and /cli/mint/sign with an app's .wbn (a key Mint holds).
+    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign") return this.#mint(request, path, user);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
     // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.

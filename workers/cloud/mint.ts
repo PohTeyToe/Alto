@@ -9,6 +9,10 @@
 //     production's (mintBundlesInUse).
 //   - production: the deployment its feed lists, and every promotion before it (rollback is promoting an older one).
 //
+// It also holds keys it didn't make (AUI-854): an existing app's own signing key (did:web:…:apps:calendar), added by
+// whoever holds it, so Mint signs that app's .wbn as it is, with no restamp (mintSign). One object per DID ("k:<did>"),
+// the key sealed with the cloud's at-rest secret (ai-keys.ts); only its owner and the accounts they share it with sign.
+//
 // Reached from three doors, all in workers/cloud/worker.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
 // LiveWorker (env.appos.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
@@ -21,6 +25,7 @@ import {
   checkClaimable,
   DEPLOYMENT_ID,
   didDocument,
+  MAX_DEPLOY_BYTES,
   MAX_NOTE,
   MintError,
   mintUrls,
@@ -32,12 +37,23 @@ import {
   type Promotion,
 } from "./mint-core";
 import { readMintDid } from "./mint-did";
+import { keysKey, openKey, sealKey } from "./ai-keys";
+import { signedByDid } from "./deploy";
+import { didFetcher } from "./worker";
+import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
+import { readManifest } from "../dashboard/src/lib/swbn/manifest";
+import { partsProof } from "../dashboard/src/lib/swbn/parts";
+import { fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
+import { parseDid } from "../dashboard/src/lib/swbn/identity";
+import { cleanHandle } from "../dashboard/src/lib/handles";
 
 interface MintEnv {
   /** appOS's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
   APPOS_SHELL_ORIGINS: string;
   /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
   BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>; head(key: string): Promise<unknown | null> };
+  /** The cloud's at-rest secret (ai-keys.ts): seals the keys Mint holds for apps it didn't make. */
+  APPOS_AI_KEYS_SECRET?: string;
 }
 
 /** The AppStore's side, as Mint uses it (workers/cloud/worker.ts). */
@@ -109,6 +125,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 export async function mintCall(exports: any, user: string, op: unknown, input: unknown): Promise<unknown> {
   const dir = exports.MintStore.getByName("dir");
   const i = (input ?? {}) as Record<string, unknown>;
+  if (typeof op === "string" && op.startsWith("key-")) return heldCall(exports, user, op, i);
   if (op === "create-store") {
     const slug = checkSlug("store", i.store);
     await unwrap(dir.claim(user, slug));
@@ -132,6 +149,90 @@ export async function mintDeploy(exports: any, user: string, input: { app: strin
     await unwrap(exports.MintStore.getByName(storeName(slug)).init(slug, user));
   }
   return unwrap(exports.MintStore.getByName(storeName(slug)).deploy(user, input.app, input.bytes, input.note));
+}
+
+// --- Keys Mint holds for apps it didn't make (AUI-854)
+
+/** A held key, in its DID's object: the private half sealed (ai-keys.ts), bound to the DID. */
+interface Held {
+  did: string;
+  owner: string;
+  /** Accounts the owner shared it with: they sign, they don't manage. */
+  members: string[];
+  sealed: { iv: string; ct: string };
+  /** The public half, raw, base64url. */
+  publicRaw: string;
+  created: number;
+}
+
+const heldName = (did: string) => `k:${did}`;
+/** The sealed key's associated data: it opens only as this DID's. */
+const heldSeal = (did: string) => `mint-key:${did}`;
+/** What a key signs on key-add, to show Mint the DID's document lists it. */
+const heldChallenge = (did: string, at: number) => `appos-mint-key:${did}:${at}`;
+const notHeld = (did: string) => new MintError("not-held", `Mint holds no key for ${did} you may sign with.`, 404);
+
+function heldDid(v: unknown): string {
+  const did = typeof v === "string" ? parseDid(v) : undefined;
+  if (!did) throw new MintError("bad-did", `Name the app by its DID (did:web:…), not ${JSON.stringify(v)}.`);
+  return did.id;
+}
+
+/** key-add { did, key } (PKCS#8, base64url), key-remove { did }, key-share / key-unshare { did, member: "@handle" }. */
+async function heldCall(exports: any, user: string, op: string, i: Record<string, unknown>): Promise<unknown> {
+  const did = heldDid(i.did);
+  const held = exports.MintStore.getByName(heldName(did));
+  switch (op) {
+    case "key-add": {
+      let pkcs8: Uint8Array;
+      try {
+        pkcs8 = fromBase64(String(i.key ?? ""));
+      } catch {
+        throw new MintError("bad-key", "Send the private key as PKCS#8, base64url.");
+      }
+      return unwrap(held.heldAdd(user, did, pkcs8));
+    }
+    case "key-remove":
+      return unwrap(held.heldRemove(user, did));
+    case "key-share":
+    case "key-unshare": {
+      let handle: string;
+      try {
+        handle = cleanHandle(i.member);
+      } catch {
+        throw new MintError("no-person", `Name the person by their handle (@name), not ${JSON.stringify(i.member)}.`, 400);
+      }
+      const member: string | null = await exports.Directory.getByName("all").userOf(handle);
+      if (!member) throw new MintError("no-person", `No one has the handle @${handle}.`, 404);
+      return unwrap(held.heldShare(user, did, member, op === "key-share"));
+    }
+    default:
+      throw new MintError("bad-op", `Mint has no ${JSON.stringify(op)}.`, 400);
+  }
+}
+
+/** What mintSign answers: the signed bundle, its hash, and the App Store upload's proof for it (5 minutes). */
+export interface Signed {
+  swbn: Uint8Array;
+  did: string;
+  hash: string;
+  /** at=&sig=: partsProof(did, size, hash, at) signed with the app's key, what POST /api/cloud/store/<did> takes. */
+  proof: string;
+}
+
+/** Signs `bytes` (a .wbn, or a .swbn's contents) as the app its manifest names, with the key Mint holds for it. */
+export async function mintSign(exports: any, user: string, bytes: Uint8Array): Promise<Signed> {
+  if (bytes.length > MAX_DEPLOY_BYTES) throw new MintError("too-big", `A build is capped at ${MAX_DEPLOY_BYTES >> 20} MB.`, 413);
+  const wbn = innerBundle(bytes);
+  let did: string | undefined;
+  try {
+    did = readManifest(wbn).did;
+  } catch {
+    throw new MintError("not-a-bundle", "That isn't a Web Bundle (.wbn) or a signed one (.swbn).");
+  }
+  if (!did) throw new MintError("no-did", "The bundle's manifest names no app (appos.did): Mint signs as the app its manifest names.");
+  if (!parseDid(did)) throw new MintError("bad-did", `The manifest's appos.did isn't a DID: ${JSON.stringify(did)}.`);
+  return unwrap(exports.MintStore.getByName(heldName(did)).heldSign(user, did, wbn));
 }
 
 /** A public file (/mint/<store>/…): a DID document, a feed or the catalog, as JSON; null for none. */
@@ -321,6 +422,97 @@ export class MintStore extends DurableObject<MintEnv> {
     const current = this.#promotions(app)[0];
     const d = current && this.#deployment(current.deployment);
     return d ? [d.hash] : [];
+  }
+
+  // --- a held key ("k:<did>")
+
+  heldAdd(user: string, did: string, pkcs8: Uint8Array): Promise<Answer<unknown>> {
+    return answer(() => this.#heldAdd(user, did, pkcs8));
+  }
+
+  async #heldAdd(user: string, did: string, pkcs8: Uint8Array): Promise<unknown> {
+    const kv = this.ctx.storage.kv;
+    const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already; its owner removes it first.`, 409);
+    if (kv.get<Held>("held") && kv.get<Held>("held")!.owner !== user) throw taken();
+    let key: CryptoKey;
+    try {
+      key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, true, ["sign"]);
+    } catch {
+      throw new MintError("bad-key", "That isn't an Ed25519 private key (PKCS#8).");
+    }
+    const raw = fromBase64(((await crypto.subtle.exportKey("jwk", key)) as JsonWebKey).x ?? "");
+    const at = Date.now();
+    const challenge = heldChallenge(did, at);
+    const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(challenge)));
+    if (!(await signedByDid(did, challenge, sig, this.#didFetcher()))) {
+      throw new MintError("not-listed", `${did}'s DID document doesn't list this key now, or can't be read. Mint holds only a key the app's DID lists.`, 403);
+    }
+    const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), toBase64Url(pkcs8));
+    // Another add may have landed while this one awaited.
+    const had = kv.get<Held>("held");
+    if (had && had.owner !== user) throw taken();
+    kv.put("held", { did, owner: user, members: had?.members ?? [], sealed, publicRaw: toBase64Url(raw), created: had?.created ?? at } satisfies Held);
+    console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-added", did, replaced: !!had }));
+    return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
+  }
+
+  heldRemove(user: string, did: string): Promise<Answer<unknown>> {
+    return answer(() => {
+      this.#owned(user, did);
+      this.ctx.storage.kv.delete("held");
+      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-removed", did }));
+      return { did, removed: true };
+    });
+  }
+
+  heldShare(user: string, did: string, member: string, add: boolean): Promise<Answer<unknown>> {
+    return answer(() => {
+      const h = this.#owned(user, did);
+      const members = add ? [...new Set([...h.members, member])].filter((m) => m !== h.owner) : h.members.filter((m) => m !== member);
+      if (members.length > 50) throw new MintError("too-many", "A key is shared with at most 50 accounts.", 409);
+      this.ctx.storage.kv.put("held", { ...h, members } satisfies Held);
+      return { did, members: members.length };
+    });
+  }
+
+  heldSign(user: string, did: string, wbn: Uint8Array): Promise<Answer<Signed>> {
+    return answer(() => this.#heldSign(user, did, wbn));
+  }
+
+  async #heldSign(user: string, did: string, wbn: Uint8Array): Promise<Signed> {
+    const h = this.#held(user, did);
+    const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+    const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
+    const swbn = await signBundle(wbn, did, [webCryptoSigner(key, fromBase64(h.publicRaw))]);
+    // The checks appOS and the App Store run, against the DID document as it is now: only a build that would run goes back.
+    let hash: string;
+    try {
+      hash = (await verifyBundle(swbn, { fetcher: this.#didFetcher() })).bundleHash;
+    } catch (e) {
+      // Its checks throw VerifyError, and the DID's own (identity.ts) a plain Error: either way, nothing goes back.
+      throw new MintError("refused", `Mint signed it, but it wouldn't run: ${e instanceof Error ? e.message : String(e)}`, 400);
+    }
+    const at = Date.now();
+    const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(partsProof(did, swbn.length, hash, at))));
+    console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed", did, bytes: swbn.length }));
+    return { swbn, did, hash, proof: `at=${at}&sig=${toBase64Url(sig)}` };
+  }
+
+  /** The held key, for its owner or a member; not-held for anyone else, so nobody learns which DIDs Mint holds. */
+  #held(user: string, did: string): Held {
+    const h = this.ctx.storage.kv.get<Held>("held");
+    if (!h || h.did !== did || (h.owner !== user && !h.members.includes(user))) throw notHeld(did);
+    return h;
+  }
+
+  #owned(user: string, did: string): Held {
+    const h = this.#held(user, did);
+    if (h.owner !== user) throw new MintError("forbidden", `Only the key's owner manages Mint's key for ${did}.`, 403);
+    return h;
+  }
+
+  #didFetcher() {
+    return didFetcher(this.env as never, (this.ctx as unknown as { exports: any }).exports);
   }
 
   // --- inside
