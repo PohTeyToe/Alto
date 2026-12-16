@@ -1,6 +1,6 @@
 # @assistant-ui/appos-host
 
-## Unreleased
+## 0.0.50
 
 - Reads appOS bundles: a `.wbn` signed in its own `integrity` and `signature` sections, named by its 64-digit build
   hash, which is how appOS signs apps now. A `.swbn` still loads. An older version takes such a bundle for an unsigned
