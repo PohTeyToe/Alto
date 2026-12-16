@@ -1821,8 +1821,9 @@ export class AppRunner extends DurableObject<Env> {
     if (request.method === "GET") return json(view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
     const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
-    // DELETE { user: <self> }: anyone but the owner leaves.
-    if (request.method === "DELETE" && !isOwner && body?.user === user) {
+    // DELETE { user: <self> }: anyone but the owner leaves (the file's owner, not isOwner: a cap makes that false for them
+    // too), and never from a file another app shows (appos.embedFile), where nothing changes the file.
+    if (request.method === "DELETE" && meta.owner !== user && !call.cap && body?.user === user) {
       await this.#setRole(meta, user, null, { type: "left" });
       return json({ left: true });
     }
