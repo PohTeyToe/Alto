@@ -50,7 +50,7 @@ export function parseRegistry(raw: unknown): Registry {
     const surface = str(s?.surface, 100);
     const title = str(s?.title, 200);
     const page = str(s?.page, 2000);
-    if (!id || !surface || !title || !page || seen.has(id) || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(page)) continue;
+    if (!id || !surface || !title || !page || seen.has(id)) continue;
     seen.add(id);
     const devices = subset(s.devices, ALL_DEVICES);
     const schemes = subset(s.schemes, ALL_SCHEMES);
