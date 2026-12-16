@@ -143,11 +143,16 @@ export interface BoxCaller {
   agent?: string;
   ticket?: string;
 }
+/** boxedLiveWorker's rpc for a method the class doesn't have or that can't be called: answer it 404 `no-method`. */
+export declare class NoMethodError extends Error {}
 /** A boxed LiveWorker as its host calls it. Every answer comes from the box, so it's the app's word. */
 export interface BoxedLiveWorker {
   /** A request for the LiveWorker's fetch(), with the host's x-appos-* headers on it. An x-appos-call on it is dropped. */
   fetch(request: Request): Promise<Response>;
-  /** The class's method, for the caller: liveWorker.call(method, ...args). Throws what the method threw. */
+  /**
+   * The class's method, for the caller: liveWorker.call(method, ...args). Throws what the method threw, or NoMethodError
+   * for a method the class doesn't have or that can't be called.
+   */
   rpc(method: string, args: readonly unknown[], caller: BoxCaller): Promise<unknown>;
   /** The class's onUpgrade(from, to), once the host runs a new version of the backend. */
   upgrade(from: string, to: string): Promise<unknown>;
@@ -157,8 +162,6 @@ export interface BoxedLiveWorker {
  * the one to start. The box runs Node 22.18 or later, which loads TypeScript, and starts in its own folder, where the
  * LiveWorker's storage is kept (liveworker.sqlite).
  */
-/** boxedLiveWorker's rpc for a method the class doesn't have or that can't be called: answer it 404 `no-method`. */
-export declare class NoMethodError extends Error {}
 export declare function boxModules(code: string, className: string): { modules: Record<string, string>; mainModule: string };
 /**
  * The host's calls into a box that runs boxModules, through `fetch`, the box's own (a sandbox's box.fetch). The box is

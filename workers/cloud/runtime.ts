@@ -47,7 +47,9 @@ export const isUnattached = (answer: unknown): boolean =>
  * What __apposRpc answers, before any app code runs, for a method the class doesn't have or that can't be called (a
  * reserved or `_` name): { [FACET_NO_METHOD]: message }. An answer, not a throw, as FACET_UNATTACHED is: a throw is
  * the app's exception, and the app did nothing wrong (a caller may ask for an optional method, as the shell's file
- * picker asks every file for its title()). Each host answers it 404 `no-method` with the message (noMethod).
+ * picker asks every file for its title()). Each host answers it 404 `no-method` with the message (noMethod): the cloud
+ * (app-runner.ts), apposd and the host kit's box (packages/apposd/src/files.ts, packages/host-kit/box.ts NoMethodError),
+ * the dev stub (scripts/app-stub.mjs), and nomOS's host (its appos-host/actors.ts).
  */
 const FACET_NO_METHOD = "appos: this LiveWorker has no such method.";
 /** The refusal's message when `answer` is __apposRpc's no-such-method answer (FACET_NO_METHOD); otherwise undefined. */
