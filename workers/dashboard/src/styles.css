@@ -2225,7 +2225,9 @@ h2 {
 
 /* Dev viewer */
 
-input {
+/* Text-like inputs only: a checkbox or a radio keeps its own look. :where() keeps this as weak as plain `input`, so a
+   class's rule (input.picker-folder-name, .agents-new input) still wins. */
+input:where(:not([type="checkbox"], [type="radio"])) {
   height: 32px;
   min-width: 0;
   padding: 0 10px;
@@ -6273,6 +6275,6 @@ a.agents-row:hover {
   gap: 6px;
 }
 .agents-tools input {
-  width: auto;
   margin: 0;
+  accent-color: var(--fg);
 }
