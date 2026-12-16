@@ -13,7 +13,8 @@ pnpm sandbox    # the app sandbox on :10032, <key>.localhost:10032 per app
 `pnpm dev` also runs the dashboard Worker (:10033) and appOS's cloud (:10034) under `wrangler dev`, their data in
 `.wrangler/`; the page reaches them through `/api/*` (scripts/dev-backend.ts). Sign in at http://localhost:10031: it goes
 through staging accounts (https://accounts.aui.dev) as the client `http://localhost:10031`, which needs no registration,
-and accounts asks you to authorize it, as it does any app it hasn't verified. Staging lets in only the addresses in its `staff_access` table, so ask for yours there
+and accounts asks you to authorize it at each sign-in, as it does any app it hasn't verified (a sign-in lasts until you
+sign out, or two weeks unused). Staging lets in only the addresses in its `staff_access` table, so ask for yours there
 (staging@assistant-ui.com is a shared test account, its password `STAGING_TEST_PASSWORD` in Infisical `/accounts`).
 Against accounts running on your machine:
 

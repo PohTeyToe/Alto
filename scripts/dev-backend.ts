@@ -5,7 +5,9 @@
 //
 // Sign-in goes through staging accounts (https://accounts.aui.dev) as the origin client http://localhost:10031
 // (workers/dashboard/aui.json, environment dev): accounts takes a localhost origin without registration, on its
-// development issuer only. AUI_ISSUER=http://localhost:3000 signs in through a local accounts instead. The local cloud
+// development issuer only, and asks the person to authorize it at each sign-in. Not the registered appos-dev client,
+// which would skip that page: accounts gives a dev client only http://localhost:3000 to 3009, where accounts and the
+// other dashboards run, and the relay, the CLI and the docs name :10031. AUI_ISSUER=http://localhost:3000 signs in through a local accounts instead. The local cloud
 // takes that issuer's tokens for http://localhost:10031; the deployed cloud refuses them (its issuer is production
 // accounts), and the dev server never talks to it.
 //
