@@ -22,8 +22,11 @@
 //                                      Mint doesn't publish it.
 //   mint key add <did> --key <file.pem>
 //                                      Mint holds the app's key (its DID document must list it); you're its owner
-//   mint key create <did>               Mint makes a key for the app and holds it, the private half never leaving it; it
-//                                      signs once the app's DID document lists the public half it prints
+//   mint key create <did> --key <file.pem>
+//                                      Mint makes a key for the app and holds it, the private half never leaving it; it
+//                                      signs once the app's DID document lists the public half it prints. --key is a key
+//                                      the DID lists now (the Mac's): it signs Mint's challenge here, to prove control,
+//                                      and never leaves this machine
 //   mint key remove <did>               Mint forgets it
 //   mint key share|unshare <did> <@handle>
 //                                      who else may sign with it (not manage it)
@@ -37,7 +40,7 @@
 //
 // Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID
 // document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the line that installs it.
-import { createPrivateKey } from "node:crypto";
+import { createPrivateKey, sign as cryptoSign } from "node:crypto";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename, join, relative, resolve } from "node:path";
@@ -62,7 +65,8 @@ const USAGE = `usage:
   mint sign <file.wbn|dir> [--out <file.swbn>]
                                      sign an app whose key Mint holds, as it is (its manifest's appos.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
-  mint key create <did>                  Mint makes the app a key; list it in the DID document
+  mint key create <did> --key <file.pem> Mint makes the app a key (--key, one the DID lists, proves control
+                                         here and stays here); list it in the DID document
   mint key remove <did>
   mint key share|unshare <did> <@handle> who else may sign with it
 add --json for the cloud's answer as it is`;
@@ -260,19 +264,26 @@ async function main() {
     case "key": {
       const [sub, did, member] = args;
       if (!did) die(USAGE, 2);
-      if (sub === "add") {
-        if (typeof flags.key !== "string") die("Name the key: mint key add <did> --key <file.pem>.", 2);
-        let key: string;
+      /** The private key at --key, read here. */
+      const keyFile = () => {
+        if (typeof flags.key !== "string") die(`Name the key: mint key ${sub} <did> --key <file.pem>.`, 2);
         try {
-          key = createPrivateKey(readFileSync(resolve(flags.key))).export({ type: "pkcs8", format: "der" }).toString("base64url");
+          return createPrivateKey(readFileSync(resolve(flags.key as string)));
         } catch {
           return die(`${flags.key} isn't a private key file (PEM).`);
         }
+      };
+      if (sub === "add") {
+        const key = keyFile().export({ type: "pkcs8", format: "der" }).toString("base64url");
         const answer = await call("key-add", { did, key });
         return out(answer, () => say(`Mint ${answer.replaced ? "holds your new key" : "holds the key"} for ${did} (${answer.key}). Sign with: mint sign <file.wbn>`));
       }
       if (sub === "create") {
-        const answer = await call("key-create", { did });
+        const signer = keyFile();
+        // Proof of control: Mint's challenge for this DID and account, signed here; only the signature goes.
+        const { challenge } = await call("key-challenge", { did });
+        const sig = cryptoSign(null, Buffer.from(challenge), signer).toString("base64url");
+        const answer = await call("key-create", { did, challenge, sig });
         return out(answer, () => {
           say(`Mint made a key for ${did}: ${answer.key}`);
           say(`It signs once ${did}'s DID document lists it, in verificationMethod and assertionMethod:`);

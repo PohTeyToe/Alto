@@ -199,60 +199,64 @@ test("a key the app rotated out gives way to the key its DID document lists now;
   listed = [appKey];
 });
 
-test("key-create: Mint makes the key, which signs once the app's DID document lists it", async () => {
-  await call(OWNER, "key-remove", { did: DID });
+const MIN = 60 * 1000;
+const skew = async (ms: number) => assert.equal((await mf.dispatchFetch(`http://cloud/skew?ms=${ms}`)).status, 200);
+
+/** A challenge from key-challenge, as `user`, and its signature by `key` (as mint key create --key makes it). */
+async function proof(user: string, key: Key) {
+  const { challenge } = await call(user, "key-challenge", { did: DID });
+  const priv = await crypto.subtle.importKey("pkcs8", key.pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
+  return { challenge, sig: toBase64Url(new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, priv, new TextEncoder().encode(challenge)))) };
+}
+const create = async (user: string, key: Key) => call(user, "key-create", { did: DID, ...(await proof(user, key)) });
+
+test("key-create: Mint makes the key for whoever proves control of the DID; it signs once the document lists it", async () => {
+  await call(STRANGER, "key-remove", { did: DID });
   listed = [appKey];
-  const made = await call(OWNER, "key-create", { did: DID });
+  const made = await create(OWNER, appKey);
   assert.equal(made.did, DID);
   assert.match(made.key, /^z6Mk/);
-  assert.equal(await call(OWNER, "key-create", { did: DID }), "409 has-key");
+  assert.equal(await create(OWNER, appKey), "409 has-key");
   // Not listed yet: what it signs wouldn't run, so nothing comes back.
   assert.equal(await sign(OWNER, wbn(DID, 7)), "400 refused");
   // Listed beside the publisher's own key: it signs, and the build verifies with the DID document.
-  const mint = { ...appKey, multikey: made.key };
-  listed = [appKey, mint];
+  listed = [appKey, { ...appKey, multikey: made.key }];
   const s = await sign(OWNER, wbn(DID, 7));
   assert.equal(typeof s, "object", String(s));
   if (typeof s === "string") return;
   await verifyBundle(s.swbn, { fetcher: async () => new Response(JSON.stringify(didDoc(listed)), { headers: { "content-type": "application/did+json" } }) });
-  // Listed, it's the app's: another account can't take its place.
-  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
+  // Listed, it's the app's: another controller can't take its place.
+  assert.equal(await create(STRANGER, appKey), "409 held");
   assert.equal(await sign(STRANGER, wbn(DID, 8)), "404 not-held");
   listed = [appKey];
+  await call(OWNER, "key-remove", { did: DID });
 });
 
-const HOUR = 60 * 60 * 1000;
-const skew = async (ms: number) => assert.equal((await mf.dispatchFetch(`http://cloud/skew?ms=${ms}`)).status, 200);
-
-test("a key Mint created is pending for its creator until listed: no other key-create takes it; never listed, it lapses", async () => {
-  await call(OWNER, "key-remove", { did: DID });
+test("key-create needs a fresh proof by a key the DID lists: a stranger can't create or block, and a proof works once", async () => {
   listed = [appKey];
-  // Pending: another account's key-create is refused, however often it asks within the day.
-  const made = await call(OWNER, "key-create", { did: DID });
-  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
-  await skew(23 * HOUR);
-  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
-  // The DID's controller (a key the document lists now) still takes its place.
-  assert.equal((await call(STRANGER, "key-add", { did: DID, key: toBase64Url(appKey.pkcs8) })).replaced, true);
+  const stray = await newKey();
+  // No proof, or a proof by a key the DID doesn't list: refused, and nothing is held that could block the owner.
+  assert.equal(await call(STRANGER, "key-create", { did: DID }), "403 no-proof");
+  assert.equal(await create(STRANGER, stray), "403 bad-proof");
+  const p = await proof(OWNER, appKey);
+  // Another account can't use the owner's challenge.
+  assert.equal(await call(STRANGER, "key-create", { did: DID, ...p }), "403 bad-proof");
+  const made = await call(OWNER, "key-create", { did: DID, ...p });
+  assert.match(made.key, /^z6Mk/);
+  // Replayed: refused.
+  await call(OWNER, "key-remove", { did: DID });
+  assert.equal(await call(OWNER, "key-create", { did: DID, ...p }), "403 bad-proof");
+  // Expired: refused.
+  const late = await proof(OWNER, appKey);
+  await skew(6 * MIN);
+  assert.equal(await call(OWNER, "key-create", { did: DID, ...late }), "403 bad-proof");
+  // A key Mint made that the document never listed gives way to another controller's proof; its holder signs nothing more.
+  assert.match((await create(OWNER, appKey)).key, /^z6Mk/);
+  const second = await newKey();
+  listed = [appKey, second];
+  const theirs = await create(STRANGER, second);
+  assert.equal(theirs.replaced, true);
+  assert.equal(await sign(OWNER, wbn(DID, 9)), "404 not-held");
   await call(STRANGER, "key-remove", { did: DID });
-
-  // The creator lists it and signs; listed, it's the app's past the day too.
-  const mine = await call(OWNER, "key-create", { did: DID });
-  listed = [appKey, { ...appKey, multikey: mine.key }];
-  assert.equal(typeof (await sign(OWNER, wbn(DID, 9))), "object");
-  await skew(50 * HOUR);
-  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
-  // Listed, then dropped: the rotation rule, as for an added key.
   listed = [appKey];
-  assert.match((await call(STRANGER, "key-create", { did: DID })).key, /^z6Mk/);
-  assert.equal(await sign(OWNER, wbn(DID, 10)), "404 not-held");
-
-  // The stranger's key is pending now; never listed, it lapses after a day and another create takes its place.
-  await skew(51 * HOUR);
-  assert.equal(await call(OWNER, "key-create", { did: DID }), "409 held");
-  await skew(76 * HOUR);
-  assert.match((await call(OWNER, "key-create", { did: DID })).key, /^z6Mk/);
-  assert.equal(await sign(STRANGER, wbn(DID, 11)), "404 not-held");
-  assert.ok(made.key);
-  await call(OWNER, "key-remove", { did: DID });
 });
