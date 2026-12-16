@@ -13,6 +13,9 @@
 //   mint promote <app> <deploy id>     put a deploy in production: everyone who has the app gets it on their next
 //                                      update check. An older one is a rollback (Mint signs it again as a new build).
 //   mint rollback <app>                production goes back to the build before
+//   mint unlist <app>                  take it off your store's catalog and empty its feed: nobody new gets it, and
+//                                      installed copies keep the build they run (its DID document stays)
+//   mint relist <app>                  offer it again, at production
 //   mint sign <file.wbn|dir> [--out <file.swbn>]
 //                                      sign an app you hold a key for here, as it is: the app its manifest's appos.did
 //                                      names. Writes the .swbn and prints the App Store upload's proof for it (5 minutes);
@@ -52,6 +55,8 @@ const USAGE = `usage:
   mint deploys <app>                 an app's deploys, newest first
   mint promote <app> <deploy id>     put a deploy in production (an older one is a rollback)
   mint rollback <app>                production goes back to the build before
+  mint unlist <app>                  off your catalog, its feed empty; installed copies keep their build
+  mint relist <app>                  offer it again
   mint sign <file.wbn|dir> [--out <file.swbn>]
                                      sign an app whose key Mint holds, as it is (its manifest's appos.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
@@ -194,7 +199,7 @@ async function main() {
       const answer = await call("apps");
       return out(answer, () => {
         if (!answer.apps.length) say("No apps yet: mint deploy <your build>.");
-        for (const a of answer.apps) say(`${a.slug}  ${a.name}  ${a.production ? `production ${built(a.production)}` : "not in production"}  ${a.deployments} deploys`);
+        for (const a of answer.apps) say(`${a.slug}  ${a.name}  ${a.production ? `production ${built(a.production)}` : "not in production"}  ${a.deployments} deploys${a.unlisted ? "  unlisted" : ""}`);
       });
     }
     case "deploys": {
@@ -218,6 +223,18 @@ async function main() {
           answer.unchanged
             ? `${args[0]} runs ${built(p)} in production already.`
             : `${args[0]} production: ${built(p)}${answer.rollbackOf ? ` (a rollback: the contents of ${answer.rollbackOf}, signed again as build ${p.build})` : ""}. Installed copies take it on their next update check.`,
+        ),
+      );
+    }
+    case "unlist":
+    case "relist": {
+      if (!args[0]) die(USAGE, 2);
+      const answer = await call(command, { app: args[0] });
+      return out(answer, () =>
+        say(
+          command === "unlist"
+            ? `${args[0]} is ${answer.unchanged ? "unlisted already" : "unlisted"}: your catalog doesn't offer it and its feed lists nothing. Installed copies keep the build they run. Offer it again: mint relist ${args[0]}`
+            : `${args[0]} is ${answer.unchanged ? "listed already" : "listed again"}${answer.app.production ? `, at production ${built(answer.app.production)}` : ""}.`,
         ),
       );
     }

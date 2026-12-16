@@ -8,6 +8,7 @@
 //     and public by hash, so each has a link that opens it in appOS. A full AppStore prunes old builds, never
 //     production's (mintBundlesInUse).
 //   - production: the deployment its feed lists, and every promotion before it (rollback is promoting an older one).
+//   - whether the store offers it: unlist and relist (mint-core.ts).
 //
 // It also holds keys it didn't make (AUI-854): an existing app's own signing key (did:web:…:apps:calendar), added by
 // whoever holds it, so Mint signs that app's .wbn as it is, with no restamp (mintSign). One object per DID ("k:<did>"),
@@ -71,6 +72,8 @@ export interface MintApp {
   created: number;
   production: (Deployment & { promoted: number; links: Links }) | null;
   deployments: number;
+  /** When it was unlisted (unlist): off the store's catalog, its feed empty. None while it is listed. */
+  unlisted?: number;
 }
 
 export interface Links {
@@ -88,6 +91,7 @@ interface AppRow {
   description: string | null;
   created: number;
   next_build: number;
+  unlisted: number | null;
 }
 
 /**
@@ -257,6 +261,8 @@ export class MintStore extends DurableObject<MintEnv> {
     sql.exec(`CREATE TABLE IF NOT EXISTS stores (slug TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
     // A store's own.
     sql.exec(`CREATE TABLE IF NOT EXISTS apps (slug TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, created INTEGER NOT NULL, next_build INTEGER NOT NULL)`);
+    // When the app was unlisted; null while it is listed. Apps from before are listed.
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'unlisted'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN unlisted INTEGER`);
     sql.exec(`CREATE TABLE IF NOT EXISTS keys (app TEXT PRIMARY KEY, private_pkcs8 BLOB NOT NULL, public_raw BLOB NOT NULL, created INTEGER NOT NULL)`);
     sql.exec(
       `CREATE TABLE IF NOT EXISTS deployments (id TEXT PRIMARY KEY, app TEXT NOT NULL, build INTEGER NOT NULL, version TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, by TEXT NOT NULL, note TEXT, rollback_of TEXT)`,
@@ -341,6 +347,9 @@ export class MintStore extends DurableObject<MintEnv> {
         const target = this.#deployment(before.deployment)!;
         return this.#promote(user, app, target.id);
       }
+      case "unlist":
+      case "relist":
+        return this.#list(checkSlug("app", i.app), op === "relist");
       default:
         throw new MintError("bad-op", `Mint has no ${JSON.stringify(op)}.`, 400);
     }
@@ -388,7 +397,7 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!s) return null;
     const origin = mintOrigin(this.env);
     if (file === "catalog.json") {
-      const apps = this.#apps().filter((a) => a.production);
+      const apps = this.#apps().filter((a) => a.production && !a.unlisted);
       return {
         name: s.slug,
         // Production's own name and description, as the bundle it links says: a newer deploy not yet promoted isn't listed.
@@ -410,6 +419,7 @@ export class MintStore extends DurableObject<MintEnv> {
       return key ? didDocument(urls.did, new Uint8Array(key.public_raw as ArrayBuffer), urls.feed) : null;
     }
     if (file === "updates.json") {
+      if (row.unlisted) return { versions: [] };
       const current = this.#promotions(row.slug)[0];
       const d = current && this.#deployment(current.deployment);
       return { versions: d ? [{ version: d.version, build: d.build, src: bundleUrl(urls.did, d.hash), hash: d.hash }] : [] };
@@ -528,6 +538,16 @@ export class MintStore extends DurableObject<MintEnv> {
 
   // --- inside
 
+  /** unlist (listed false) and relist: the store's catalog and the app's feed offer it or don't; nothing else changes. */
+  #list(slug: string, listed: boolean): unknown {
+    const unchanged = listed === !this.#app(slug).unlisted;
+    if (!unchanged) {
+      this.ctx.storage.sql.exec(`UPDATE apps SET unlisted = ? WHERE slug = ?`, listed ? null : Date.now(), slug);
+      console.log(JSON.stringify({ src: "appos-cloud", event: listed ? "mint-relisted" : "mint-unlisted", app: slug }));
+    }
+    return { app: this.#listed(this.#app(slug)), ...(unchanged ? { unchanged: true } : {}) };
+  }
+
   async #promote(user: string, slug: string, id: string): Promise<unknown> {
     if (!DEPLOYMENT_ID.test(id)) throw new MintError("bad-deployment", "Name the deployment by its id (d_…).", 400);
     const target = this.#deployment(id);
@@ -633,7 +653,7 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   #appRow(slug: string): AppRow | undefined {
-    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
+    return this.ctx.storage.sql.exec(`SELECT slug, name, description, created, next_build, unlisted FROM apps WHERE slug = ?`, slug).toArray()[0] as never;
   }
 
   #app(slug: string) {
@@ -657,12 +677,13 @@ export class MintStore extends DurableObject<MintEnv> {
       created: row.created,
       production: d ? { ...d, promoted: current.at, links: this.#links(row.slug, d.hash) } : null,
       deployments: n,
+      ...(row.unlisted ? { unlisted: row.unlisted } : {}),
     };
   }
 
   #apps(): MintApp[] {
     return this.ctx.storage.sql
-      .exec(`SELECT slug, name, description, created, next_build FROM apps ORDER BY slug`)
+      .exec(`SELECT slug, name, description, created, next_build, unlisted FROM apps ORDER BY slug`)
       .toArray()
       .map((r) => this.#listed(r as never));
   }
