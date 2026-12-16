@@ -20,7 +20,8 @@ function did(name: string, input: Record<string, unknown>, error?: string): AskI
 
 /**
  * The Developer page's assistant, a critter in its bottom right corner: it that makes and changes dev apps
- * (lib/dev-assistant.ts). The conversation lasts as long as the page.
+ * (lib/dev-assistant.ts). The conversation lasts as long as the page, or until a
+ * new thread.
  */
 export function DevAsk({ app }: { app?: { id: string; name: string } }) {
   const navigate = useNavigate();
@@ -33,21 +34,25 @@ export function DevAsk({ app }: { app?: { id: string; name: string } }) {
   const add = (item: AskItem) => setItems((all) => [...all, item]);
   async function ask(text: string) {
     const stop = (running.current = new AbortController());
+    const thread = messages.current;
+    // What a stopped answer still has to say stays out of a thread started since.
+    const current = () => messages.current === thread;
     add({ kind: "user", text });
     setBusy(true);
     try {
       const { askDevAssistant } = await import("../lib/dev-assistant");
-      await askDevAssistant(text, messages.current, {
+      await askDevAssistant(text, thread, {
         open: app,
         navigate,
         signal: stop.signal,
         // The answer grows in its last line; text after a tool call starts a new one.
         text: (delta) =>
+          current() &&
           setItems((all) => {
             const last = all[all.length - 1];
             return last?.kind === "assistant" ? [...all.slice(0, -1), { kind: "assistant", text: last.text + delta }] : [...all, { kind: "assistant", text: delta }];
           }),
-        tool: ({ name, input, error }) => add(did(name, input, error)),
+        tool: ({ name, input, error }) => current() && add(did(name, input, error)),
       });
     } catch (e) {
       // The shell's refusal is worded for an app: the assistant's own says where its switch is.
@@ -55,8 +60,14 @@ export function DevAsk({ app }: { app?: { id: string; name: string } }) {
       if (!stop.signal.aborted)
         add({ kind: "error", text: denied ? "The assistant can't use AI until you allow it. If you closed the question, reload the page to see it again. If you answered Don't allow, turn it on in Settings, under App permissions." : e instanceof Error ? e.message : String(e) });
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
+  }
+  function startNew() {
+    running.current?.abort();
+    messages.current = [];
+    setItems([]);
+    setBusy(false);
   }
 
   return (
@@ -69,6 +80,7 @@ export function DevAsk({ app }: { app?: { id: string; name: string } }) {
       busy={busy}
       onSubmit={(text) => void ask(text)}
       onStop={() => running.current?.abort()}
+      onNew={startNew}
     />
   );
 }
