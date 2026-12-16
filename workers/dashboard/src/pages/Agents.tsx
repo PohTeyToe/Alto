@@ -171,14 +171,8 @@ function SessionPage({ id }: { id: string }) {
       </AgentsHead>
       {error && <p className="agents-error" role="alert">{error}</p>}
       {!ended && (
-        <section className="agents-section-box" aria-labelledby="connect">
-          <h2 id="connect" className="agents-section">Connect</h2>
-          <p className="agents-hint">Connect any agent that speaks MCP to this URL. It signs in through appOS, and you allow it once.</p>
-          <CopyLine label="URL" text={s.url} />
-          <CopyLine label="Claude Code" text={s.lines.claude} />
-          <CopyLine label="Codex" text={s.lines.codex} />
-          <CopyLine label="harness-launcher" text={s.lines.launcher} block />
-          <CopyLine label="Headless or SSH" text={s.lines.headless} />
+        <section className="agents-section-box" aria-label="Connect">
+          <CopyLine label="MCP URL" text={s.url} />
         </section>
       )}
       <section className="agents-section-box" aria-labelledby="files">
@@ -297,12 +291,12 @@ function SessionPage({ id }: { id: string }) {
   );
 }
 
-function CopyLine({ label, text, block = false }: { label: string; text: string; block?: boolean }) {
+function CopyLine({ label, text }: { label: string; text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="agents-copy">
       <span className="agents-copy-label">{label}</span>
-      {block ? <pre>{text}</pre> : <code>{text}</code>}
+      <code>{text}</code>
       <button
         className="ghost"
         onClick={() =>

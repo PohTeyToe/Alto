@@ -17,7 +17,7 @@ import { instanceName } from "./routing";
 import { toRunner } from "./runner-reset";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AGENT_REFUSED, log, type Call, type Env } from "./worker";
-import { MCP_VERSIONS, SESSION_APP, SESSION_EVENTS, aliasFrom, aliasRefusal, connectLines, logDetail, occurrenceFor, rpcAnswerOf, seqOf, splitTool, type LaneRow } from "./agent-sessions";
+import { MCP_VERSIONS, SESSION_APP, SESSION_EVENTS, aliasFrom, aliasRefusal, logDetail, occurrenceFor, rpcAnswerOf, seqOf, splitTool, type LaneRow } from "./agent-sessions";
 
 /** Events the lane keeps, as statewire keeps per event. */
 const KEPT = 1000;
@@ -213,7 +213,6 @@ export class AgentSession extends DurableObject<Env> {
       at: m.at,
       url: m.url,
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
-      lines: connectLines(m.url, m.id),
       files: this.#files().map((f) => ({
         alias: f.alias,
         name: f.name,

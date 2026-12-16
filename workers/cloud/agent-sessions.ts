@@ -164,20 +164,3 @@ export function rpcAnswerOf(text: string, contentType: string | null, id: number
 
 /** The MCP protocol versions the session speaks, newest first. */
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-
-/** The copy lines the Agents page shows for a session's URL. */
-export function connectLines(url: string, id: string) {
-  return {
-    claude: `claude mcp add --transport http appos ${url}`,
-    codex: `codex mcp add appos --url ${url} && codex mcp login appos`,
-    launcher: JSON.stringify(
-      {
-        servers: { appos: { url, headersCommand: `appos session headers ${id}` } },
-        channel: { subscribe: [{ server: "appos", event: "file.event" }] },
-      },
-      null,
-      2,
-    ),
-    headless: `appos session connect ${url}`,
-  };
-}

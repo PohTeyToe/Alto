@@ -37,7 +37,6 @@ export interface AgentSessionView {
   at: number;
   url: string;
   ended?: number;
-  lines: { claude: string; codex: string; launcher: string; headless: string };
   files: SessionFile[];
   agents: SessionAgent[];
   /** Agents' asks for a connection (session.request_connection). */
