@@ -179,3 +179,21 @@ test("a removed key signs nothing more", async () => {
   assert.equal(await sign(OWNER, wbn(DID, 5)), "404 not-held");
   assert.equal(await call(OWNER, "key-remove", { did: DID }), "404 not-held");
 });
+
+test("a key the app rotated out gives way to the key its DID document lists now; one still listed doesn't", async () => {
+  listed = [appKey];
+  await call(OWNER, "key-add", { did: DID, key: toBase64Url(appKey.pkcs8) });
+  const next = await newKey();
+  // Both listed: the held key is still the app's.
+  listed = [appKey, next];
+  assert.equal(await call(STRANGER, "key-add", { did: DID, key: toBase64Url(next.pkcs8) }), "409 held");
+  // The app drops the held key: the listed one takes its place, under its own holder.
+  listed = [next];
+  assert.deepEqual(await call(STRANGER, "key-add", { did: DID, key: toBase64Url(next.pkcs8) }), { did: DID, key: next.multikey, replaced: true });
+  assert.equal(await sign(OWNER, wbn(DID, 6)), "404 not-held");
+  assert.equal(await call(OWNER, "key-remove", { did: DID }), "404 not-held");
+  assert.equal(typeof (await sign(STRANGER, wbn(DID, 6))), "object");
+  // The rotated-out key can't come back while the document doesn't list it.
+  assert.equal(await call(OWNER, "key-add", { did: DID, key: toBase64Url(appKey.pkcs8) }), "403 not-listed");
+  listed = [appKey];
+});

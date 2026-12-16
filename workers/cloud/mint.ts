@@ -43,8 +43,8 @@ import { didFetcher } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
-import { fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
-import { parseDid } from "../dashboard/src/lib/swbn/identity";
+import { formatKey, fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
+import { allowedKeys, parseDid } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 
 interface MintEnv {
@@ -432,8 +432,7 @@ export class MintStore extends DurableObject<MintEnv> {
 
   async #heldAdd(user: string, did: string, pkcs8: Uint8Array): Promise<unknown> {
     const kv = this.ctx.storage.kv;
-    const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already; its owner removes it first.`, 409);
-    if (kv.get<Held>("held") && kv.get<Held>("held")!.owner !== user) throw taken();
+    const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already, one its DID document still lists; its owner removes it first.`, 409);
     let key: CryptoKey;
     try {
       key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, true, ["sign"]);
@@ -447,12 +446,24 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!(await signedByDid(did, challenge, sig, this.#didFetcher()))) {
       throw new MintError("not-listed", `${did}'s DID document doesn't list this key now, or can't be read. Mint holds only a key the app's DID lists.`, 403);
     }
+    // Another account's key is the app's only while its DID document lists it: one the app rotated out (a leaked key, a
+    // collaborator's who left) gives way to the key listed now. A document that can't be read keeps it.
+    const other = kv.get<Held>("held");
+    const unlisted = async (h: Held) => {
+      const now = await allowedKeys(parseDid(did)!, this.#didFetcher());
+      return now.reached && !now.keys.includes(formatKey({ type: "ed25519", raw: fromBase64(h.publicRaw) }));
+    };
+    const rotated = !!other && other.owner !== user && (await unlisted(other));
+    if (other && other.owner !== user && !rotated) throw taken();
     const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), toBase64Url(pkcs8));
-    // Another add may have landed while this one awaited.
+    // Another add may have landed while this one awaited: only the key just found unlisted gives way.
     const had = kv.get<Held>("held");
-    if (had && had.owner !== user) throw taken();
-    kv.put("held", { did, owner: user, members: had?.members ?? [], sealed, publicRaw: toBase64Url(raw), created: had?.created ?? at } satisfies Held);
-    console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-added", did, replaced: !!had }));
+    const replacing = !!had && had.owner !== user;
+    if (replacing && !(rotated && had.owner === other!.owner && had.publicRaw === other!.publicRaw)) throw taken();
+    // The rotated-out owner's members go with their key.
+    kv.put("held", { did, owner: user, members: replacing ? [] : (had?.members ?? []), sealed, publicRaw: toBase64Url(raw), created: replacing ? at : (had?.created ?? at) } satisfies Held);
+    if (replacing) console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-replaced", did, reason: "unlisted" }));
+    else console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-added", did, replaced: !!had }));
     return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
   }
 
