@@ -45,7 +45,7 @@ import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpe
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, runsOn } from "./origins";
-import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
+import { BOOT_VERSION, ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
@@ -824,6 +824,9 @@ export function launch(
 
   /** The boot page's appos:ready: what it should load. */
   let bootGen = 0;
+  /** The boot page's BOOT_VERSION, and whether a stale one's refusal was opened again already (handleBootError). */
+  let bootVersion = BOOT_VERSION;
+  let staleRetried = false;
   const answerReady = async (gen: number) => {
     hash ??= await sha256Hex(app.bundle);
     if (disposed || gen !== bootGen) return;
@@ -962,6 +965,13 @@ export function launch(
 
   const handleBootError = async (data: BootErrorData) => {
     bootGen++;
+    // A boot page older than this shell's sandbox (the origin's service worker served it from its cache) may refuse a
+    // build it can't read. That worker fetches the current page as it serves the old one: open it once more on that.
+    if (bootVersion < BOOT_VERSION && !staleRetried) {
+      staleRetried = true;
+      setTimeout(() => !disposed && boot(), 1000);
+      return;
+    }
     let moved = false;
     const code = data.code;
     // Gone from its host, or below the floor its publisher's DID document sets now (boot.ts keepFloor): its newest build.
@@ -1442,7 +1452,8 @@ export function launch(
   const handlers: SandboxFrameOptions = {
     // The shell's theme: a choice is the frame's; System, the device's, as color-scheme.ts takes "system".
     colorScheme: theme(),
-    onBootReady: () => {
+    onBootReady: (_post, version) => {
+      bootVersion = version;
       const gen = ++bootGen;
       void answerReady(gen);
     },
