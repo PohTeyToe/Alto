@@ -5,22 +5,23 @@
 // `env.appos.webhookUrl()` with the relay's public URL. A sender POSTs there; the cloud keeps the delivery and
 // answers 202. The host holds an outbound request open (`pull`), gets each delivery, hands it to the LiveWorker's
 // onWebhook, and acknowledges it. A delivery that isn't acknowledged is given again: at least once, like
-// schedules. One the LiveWorker threw on, the host puts aside (`later`): it comes again after `afterS`, and the ones
-// behind it come meanwhile. Any delivery goes after RELAY_LIMITS.keepMs (3 days), logged. The LiveWorker checks the
+// schedules. One the LiveWorker threw on, the host puts aside (`later`): it comes again later while the ones behind it
+// come, and put-aside ones don't count toward the backlog (relay-queue.ts has the rules). The LiveWorker checks the
 // sender itself (a signature), exactly as on a host that takes the POST directly.
 // A relay nobody pulled for RELAY_LIMITS.idleMs (30 days) is gone, its URL 404 like any unknown one; an account has at
 // most RELAY_LIMITS.perAccount (100) at once (its Workspace counts them).
 //
 //   POST /cli/relay                       (the owner's accounts token)  → { id, url, pull }
 //   POST /hook/relay/<id>/<key>           (anyone with the URL)         → 202
-//   GET  /cli/relay/<id>/pull?wait=25     (the owner)                   → { deliveries: [{ seq, at, headers, body }] }
-//   POST /cli/relay/<id>/ack { upTo, seqs? } (the owner)                → { ok }   (up to upTo, and each of seqs)
-//   POST /cli/relay/<id>/later { seq, afterS } (the owner)              → { ok }   (not given again for afterS)
+//   GET  /cli/relay/<id>/pull?wait=25     (the owner)                   → { deliveries: [{ seq, at, headers, body, last? }] }
+//   POST /cli/relay/<id>/ack { seqs }     (the owner)                   → { ok }   (or { upTo }: up to it, put-aside ones kept)
+//   POST /cli/relay/<id>/later { seq }    (the owner)                   → { ok }   (given again later, the cloud says when)
 //   DELETE /cli/relay/<id>                (the owner)                   → 204
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
 import { loggedAlarm } from "./alarm-error";
-import { b64, randomId, timingSafeEqual } from "./b64";
+import { randomId, timingSafeEqual } from "./b64";
+import { RelayQueue } from "./relay-queue.ts";
 import { readJson, readRequestCapped } from "./bodies";
 import { fail, json } from "./answers";
 
@@ -39,13 +40,11 @@ type Exports = { Workspace: { getByName(user: string): { relayGone(id: string): 
 /** One relay: its owner, its key, and the deliveries waiting for the owner's host. */
 export class HookRelay extends DurableObject {
   #waiters = new Set<() => void>();
+  #queue: RelayQueue;
 
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env as never);
-    const sql = ctx.storage.sql;
-    // `due`: put aside by the host (later), not given again before it.
-    sql.exec(`CREATE TABLE IF NOT EXISTS deliveries (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, headers TEXT NOT NULL, body BLOB NOT NULL, due INTEGER)`);
-    if (!sql.exec(`SELECT name FROM pragma_table_info('deliveries') WHERE name = 'due'`).toArray().length) sql.exec(`ALTER TABLE deliveries ADD COLUMN due INTEGER`);
+    this.#queue = new RelayQueue(ctx.storage.sql);
   }
 
   /** Makes the relay `id` for `owner`. */
@@ -94,7 +93,7 @@ export class HookRelay extends DurableObject {
   async #arm(again = false) {
     const meta = this.ctx.storage.kv.get<Meta>("meta");
     if (!meta) return;
-    const oldest = this.ctx.storage.sql.exec(`SELECT min(at) AS at FROM deliveries`).one().at as number | null;
+    const oldest = this.#queue.oldest();
     const idle = (meta.pulled ?? Date.now()) + RELAY_LIMITS.idleMs;
     const next = oldest === null ? idle : Math.min(idle, oldest + RELAY_LIMITS.keepMs);
     const set = again ? null : await this.ctx.storage.getAlarm();
@@ -116,15 +115,12 @@ export class HookRelay extends DurableObject {
     const meta = await this.#meta();
     if (!meta || !timingSafeEqual(key, meta.key)) return { status: 404, error: "not-found" };
     if (body.byteLength > RELAY_LIMITS.bodyBytes) return { status: 413, error: "too-big" };
-    const sql = this.ctx.storage.sql;
     const minute = Math.floor(Date.now() / 60_000);
     const rate = this.ctx.storage.kv.get<{ minute: number; n: number }>("rate");
     const n = rate?.minute === minute ? rate.n + 1 : 1;
     this.ctx.storage.kv.put("rate", { minute, n });
     if (n > RELAY_LIMITS.perMinute) return { status: 429, error: "rate-limited" };
-    this.#expire();
-    if ((sql.exec(`SELECT count(*) AS n FROM deliveries`).one().n as number) >= RELAY_LIMITS.waiting) return { status: 429, error: "backlog" };
-    sql.exec(`INSERT INTO deliveries (at, headers, body) VALUES (?, ?, ?)`, Date.now(), JSON.stringify(headers.filter(([k]) => !DROPPED.test(k))), body);
+    if (!this.#queue.add(headers.filter(([k]) => !DROPPED.test(k)), body)) return { status: 429, error: "backlog" };
     // Unpulled deliveries go after keepMs even if no sender comes again (alarm).
     await this.#arm();
     for (const wake of this.#waiters) wake();
@@ -136,25 +132,15 @@ export class HookRelay extends DurableObject {
     return !!meta && meta.owner === user;
   }
 
-  /** Drops deliveries older than keepMs, and logs how many (a webhook lost: its host never took it in 3 days). */
-  #expire() {
-    const n = this.ctx.storage.sql.exec(`DELETE FROM deliveries WHERE at < ?`, Date.now() - RELAY_LIMITS.keepMs).rowsWritten;
-    if (n) console.log(JSON.stringify({ src: "appos-cloud", event: "relay-expired", count: n }));
-  }
-
   /**
    * The owner's host asks for what is waiting (not put aside, or put aside and due again), holding the request up to
    * `waitS` seconds, or until one put aside is due, when nothing is.
    */
-  async pull(user: string, waitS: number): Promise<{ status: number; deliveries?: { seq: number; at: number; headers: [string, string][]; body: string }[] }> {
+  async pull(user: string, waitS: number): Promise<{ status: number; deliveries?: ReturnType<RelayQueue["ready"]> }> {
     if (!(await this.#owned(user))) return { status: this.#gone(user) };
     // A pull keeps the relay: its idle clock starts again.
     this.ctx.storage.kv.put("meta", { ...this.ctx.storage.kv.get<Meta>("meta")!, pulled: Date.now() });
-    const read = () =>
-      this.ctx.storage.sql
-        .exec(`SELECT seq, at, headers, body FROM deliveries WHERE due IS NULL OR due <= ? ORDER BY seq LIMIT 20`, Date.now())
-        .toArray()
-        .map((r) => ({ seq: r.seq as number, at: r.at as number, headers: JSON.parse(r.headers as string) as [string, string][], body: b64(new Uint8Array(r.body as ArrayBuffer)) }));
+    const read = () => this.#queue.ready();
     let found = read();
     if (!found.length && waitS > 0) {
       await new Promise<void>((resolve) => {
@@ -163,7 +149,7 @@ export class HookRelay extends DurableObject {
           this.#waiters.delete(done);
           resolve();
         };
-        const due = this.ctx.storage.sql.exec(`SELECT min(due) AS due FROM deliveries`).one().due as number | null;
+        const due = this.#queue.nextDue();
         const timer = setTimeout(done, Math.min(Math.min(waitS, RELAY_LIMITS.waitS) * 1000, due === null ? Infinity : Math.max(due - Date.now(), 0)));
         this.#waiters.add(done);
       });
@@ -175,17 +161,16 @@ export class HookRelay extends DurableObject {
   }
 
   /** The host handed these to the LiveWorker (or gave up on them): they are gone. */
-  async ack(user: string, upTo: number, seqs: number[] = []): Promise<{ status: number }> {
+  async ack(user: string, upTo: number | undefined, seqs: number[] = []): Promise<{ status: number }> {
     if (!(await this.#owned(user))) return { status: 404 };
-    this.ctx.storage.sql.exec(`DELETE FROM deliveries WHERE seq <= ?`, upTo);
-    for (const seq of seqs) this.ctx.storage.sql.exec(`DELETE FROM deliveries WHERE seq = ?`, seq);
+    this.#queue.ack(upTo, seqs);
     return { status: 200 };
   }
 
-  /** The LiveWorker threw on `seq`: it waits `afterS` seconds before it is given again, and the ones behind it come. */
-  async later(user: string, seq: number, afterS: number): Promise<{ status: number }> {
+  /** The LiveWorker threw on `seq`: it comes again later (RelayQueue.later), and the ones behind it come. */
+  async later(user: string, seq: number): Promise<{ status: number }> {
     if (!(await this.#owned(user))) return { status: 404 };
-    this.ctx.storage.sql.exec(`UPDATE deliveries SET due = ? WHERE seq = ?`, Date.now() + Math.min(Math.max(afterS, 0), RELAY_LIMITS.keepMs / 1000) * 1000, seq);
+    this.#queue.later(seq);
     return { status: 200 };
   }
 
@@ -194,7 +179,7 @@ export class HookRelay extends DurableObject {
     await loggedAlarm("HookRelay", async () => {
       // #meta drops an expired relay.
       if (!(await this.#meta())) return;
-      this.#expire();
+      this.#queue.expire();
       await this.#arm(true);
     });
   }
@@ -246,14 +231,16 @@ export async function relayRoute(request: Request, path: string, user: string | 
   if (m[2] === "ack" && request.method === "POST") {
     const body = (await readJson(request, 4096)) as { upTo?: unknown; seqs?: unknown } | null | undefined;
     const seqs = body?.seqs ?? [];
-    if (typeof body?.upTo !== "number" || !Array.isArray(seqs) || seqs.length > 20 || !seqs.every((s) => typeof s === "number")) return fail("bad-request", "Send { upTo, seqs? }.", 400);
-    const r: { status: number } = await relay.ack(user, body.upTo, seqs);
+    const upTo = body?.upTo;
+    if ((upTo !== undefined && typeof upTo !== "number") || !Array.isArray(seqs) || seqs.length > 20 || !seqs.every((s) => typeof s === "number")) return fail("bad-request", "Send { seqs }.", 400);
+    const r: { status: number } = await relay.ack(user, upTo as number | undefined, seqs);
     return r.status === 200 ? json({ ok: true }) : fail("not-found", "No such relay.", 404);
   }
   if (m[2] === "later" && request.method === "POST") {
-    const body = (await readJson(request, 1024)) as { seq?: unknown; afterS?: unknown } | null | undefined;
-    if (typeof body?.seq !== "number" || typeof body.afterS !== "number") return fail("bad-request", "Send { seq, afterS }.", 400);
-    const r: { status: number } = await relay.later(user, body.seq, body.afterS);
+    // A host kit from before sends afterS too: the cloud decides when now.
+    const body = (await readJson(request, 1024)) as { seq?: unknown } | null | undefined;
+    if (typeof body?.seq !== "number") return fail("bad-request", "Send { seq }.", 400);
+    const r: { status: number } = await relay.later(user, body.seq);
     return r.status === 200 ? json({ ok: true }) : fail("not-found", "No such relay.", 404);
   }
   if (!m[2] && request.method === "DELETE") {

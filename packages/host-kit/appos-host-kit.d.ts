@@ -429,14 +429,17 @@ export interface RelayDelivery {
   at: number;
   headers: [string, string][];
   body: Uint8Array;
+  /** Its last try: a throw now drops it. */
+  last?: boolean;
 }
-export declare const RELAY_LIMITS: { readonly bodyBytes: number; readonly waiting: number; readonly keepMs: number; readonly retryMaxMs: number; readonly perMinute: number; readonly waitS: number; readonly idleMs: number; readonly perAccount: number };
+export declare const RELAY_LIMITS: { readonly bodyBytes: number; readonly waiting: number; readonly keepMs: number; readonly retryMaxMs: number; readonly aside: number; readonly perMinute: number; readonly waitS: number; readonly idleMs: number; readonly perAccount: number };
 /** A pull's relay expired (nobody pulled it for 30 days): register a new one. */
 export declare class RelayExpired extends Error {}
 /**
  * `onDelivery` resolving acknowledges a delivery; throwing puts it aside in the cloud and gives it again later (waiting
- * as long as it has waited, up to RELAY_LIMITS.retryMaxMs) while the ones behind it come. One still failing when
- * RELAY_LIMITS.keepMs (3 days) runs out is dropped, logged, and `onDropped` hears of it.
+ * as long as it has waited, up to RELAY_LIMITS.retryMaxMs) while the ones behind it come. A throw on its last try
+ * (`last`, before RELAY_LIMITS.keepMs, 3 days, runs out) drops it, logged, and `onDropped` hears of it. Past
+ * RELAY_LIMITS.aside put aside at once, the cloud drops the oldest.
  */
 export declare function relayClient(options: {
   cloud: string;

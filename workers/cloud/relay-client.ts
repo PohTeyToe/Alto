@@ -10,6 +10,8 @@ export const RELAY_LIMITS = {
   keepMs: 3 * 86400_000,
   /** The longest a delivery the LiveWorker threw on waits before it is given again. */
   retryMaxMs: 3600_000,
+  /** Deliveries put aside at once (they don't count toward `waiting`); past it the oldest is dropped. */
+  aside: 20,
   /** Deliveries per minute per relay. */
   perMinute: 120,
   /** The longest a pull waits for a delivery. */
@@ -30,6 +32,8 @@ export interface RelayDelivery {
   headers: [string, string][];
   /** The body's bytes. */
   body: Uint8Array;
+  /** Its last try: keepMs runs out before another. A throw now drops it. */
+  last?: boolean;
 }
 
 /**
@@ -37,9 +41,9 @@ export interface RelayDelivery {
  * `run()` for as long as the host is up. `onDelivery` hands the request to the LiveWorker's onWebhook; when it resolves
  * the delivery is acknowledged. When it throws, the cloud keeps the delivery aside and gives it again later, waiting
  * as long as it has waited so far (1 s, 2 s, 4 s, … up to RELAY_LIMITS.retryMaxMs), while the ones behind it come. A
- * delivery still failing when its RELAY_LIMITS.keepMs (3 days) runs out is dropped: logged, and `onDropped` hears of it
- * (a throw there is run's error like any other; the delivery stays dropped). The schedule lives in the cloud, so a
- * restart keeps it.
+ * throw on its last try (`last`, before RELAY_LIMITS.keepMs, 3 days, runs out) drops it: logged, and `onDropped` hears
+ * of it (a throw there is run's error like any other; the delivery stays dropped). The cloud keeps the schedule, on its
+ * own clock, so a restart keeps it. Past RELAY_LIMITS.aside put aside at once, the cloud drops the oldest (logged there).
  */
 export function relayClient(options: {
   cloud: string;
@@ -58,12 +62,11 @@ export function relayClient(options: {
     const res = await call(`${relay.pull}?wait=${waitS}`, { signal });
     if (res.status === 410) throw new RelayExpired("The relay expired: nobody pulled it for 30 days.");
     if (!res.ok) throw new Error(`The relay answered ${res.status}.`);
-    const { deliveries } = (await res.json()) as { deliveries: { seq: number; at: number; headers: [string, string][]; body: string }[] };
+    const { deliveries } = (await res.json()) as { deliveries: { seq: number; at: number; headers: [string, string][]; body: string; last?: boolean }[] };
     let handled = 0;
-    /** Handled or dropped, before the first put aside (acknowledged up to the last of them), and after it (by seq). */
-    let upTo = 0;
+    /** Handled or dropped: acknowledged by seq, never by a range, which would take the ones put aside too. */
     const seqs: number[] = [];
-    const aside: { seq: number; afterS: number }[] = [];
+    const aside: number[] = [];
     const post = async (route: string, body: unknown) => {
       const res = await call(relay.pull.replace(/\/pull$/, `/${route}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       // Not taken: the deliveries come again (at least once), and the next round backs off.
@@ -71,32 +74,25 @@ export function relayClient(options: {
     };
     try {
       for (const d of deliveries) {
-        const delivery = { seq: d.seq, at: d.at, headers: d.headers, body: Uint8Array.from(atob(d.body), (c) => c.charCodeAt(0)) };
-        let dropped: { error: unknown } | undefined;
+        const delivery: RelayDelivery = { seq: d.seq, at: d.at, headers: d.headers, body: Uint8Array.from(atob(d.body), (c) => c.charCodeAt(0)), ...(d.last && { last: true }) };
         try {
           await onDelivery(delivery);
           handled++;
+          seqs.push(d.seq);
         } catch (error) {
-          // Again after as long as it has waited so far, the last try a minute before the cloud would drop it.
-          const now = Date.now();
-          const last = d.at + RELAY_LIMITS.keepMs - 60_000;
-          if (now < last) {
-            const afterMs = Math.min(Math.max(now - d.at, 1000), RELAY_LIMITS.retryMaxMs, last - now);
-            aside.push({ seq: d.seq, afterS: Math.ceil(afterMs / 1000) });
+          // The cloud says when it comes again, and which try is the last.
+          if (!d.last) {
+            aside.push(d.seq);
             continue;
           }
-          dropped = { error };
-        }
-        if (aside.length) seqs.push(d.seq);
-        else upTo = d.seq;
-        if (dropped) {
+          seqs.push(d.seq);
           console.warn(`relay: dropped delivery ${d.seq}, still failing after ${Math.round(RELAY_LIMITS.keepMs / 3600_000)} h`);
-          await options.onDropped?.(delivery, dropped.error);
+          await options.onDropped?.(delivery, error);
         }
       }
     } finally {
-      if (upTo || seqs.length) await post("ack", seqs.length ? { upTo, seqs } : { upTo });
-      for (const { seq, afterS } of aside) await post("later", { seq, afterS });
+      if (seqs.length) await post("ack", { seqs });
+      for (const seq of aside) await post("later", { seq });
     }
     return handled;
   };
