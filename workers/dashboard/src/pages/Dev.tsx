@@ -29,8 +29,8 @@ const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
 
 /**
  * Developer, in panels (components/Panels.tsx): the dev apps in the left one, and in the main one either all of them
- * (/dev) or the code of the one open to work on (/dev/<id>, DevWorkspace.tsx), which runs in the right panel and logs
- * in the bottom one. Add, an app's menu and its dialogs are here, so the sidebar, the list and the open app share them.
+ * (/dev) or the one open to work on, running (/dev/<id>, DevWorkspace.tsx), with its code in the right panel and its
+ * logs in the bottom one. Add, an app's menu and its dialogs are here, so the sidebar, the list and the open app share them.
  * The sidebar also goes to Home's places: its apps, the Files app, the App Store and Trash. While it is put away, a
  * gooey plus beside the assistant has its first rows and Quick open.
  */
@@ -119,15 +119,15 @@ export function Dev() {
   return (
     <div className="dev">
       <Panels
-        names={{ left: "apps", right: "preview", bottom: "logs" }}
-        // The preview opens at a phone's width, and can be drawn out past the code.
-        sizes={{ right: ["390px", "240px", "70%"] }}
+        names={{ left: "apps", right: "code", bottom: "logs" }}
+        // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
+        sizes={{ left: ["288px", "192px", "400px"], right: ["520px", "280px", "75%"] }}
         defaultOpen={{ right: true }}
         left={
           <DevSide
             apps={apps}
             id={id}
-            addOpen={menu?.kind === "add" && menu.side}
+            addAnchor={menu?.kind === "add" && menu.side ? menu.anchor : undefined}
             onAdd={addMenu}
             menuOpen={menu?.kind === "app" && menu.side ? menu.id : undefined}
             onMenu={appMenu}
@@ -136,7 +136,7 @@ export function Dev() {
             onTrash={() => setTrash(true)}
           />
         }
-        right={working ? <>{app && <DevPreview key={app.id} app={app} restart={restart} />}</> : undefined}
+        right={working ? <>{app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</> : undefined}
         bottom={working ? <DevLogs key={id} logs={logs} /> : undefined}
         headers={{
           left: <DevSideTitle />,
@@ -145,18 +145,12 @@ export function Dev() {
               app={app}
               promoted={Boolean(promotedApp(app, installed))}
               status={status}
-              promoting={promoting === app.id}
-              onPromote={() => void promote(app.id)}
+              onReload={() => setRestart((n) => n + 1)}
               onMenu={(anchor) => appMenu(app.id, anchor)}
               menuOpen={menu?.kind === "app" && !menu.side && menu.id === app.id}
             />
           ),
-          right: (
-            <>
-              <span className="panel-title">Preview</span>
-              <Tool icon="refresh" label="Reload" onClick={() => setRestart((n) => n + 1)} />
-            </>
-          ),
+          right: "Code",
           bottom: id && <DevLogsHead appId={id} count={logs.length} />,
         }}
       >
@@ -179,7 +173,7 @@ export function Dev() {
             </Button>
           </div>
         ) : (
-          app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />
+          app && <DevPreview key={app.id} app={app} restart={restart} />
         )}
         <DevGoo onOpen={() => setMenu(null)} onAdd={addMenu} onFiles={filesApp || store ? () => void openFiles() : undefined} />
       </Panels>
@@ -233,13 +227,24 @@ export function Dev() {
   );
 }
 
-/** The left panel's header: the way back to every app. On a phone the panel is a sheet, which a pick puts away. */
+/** The left panel's header: the way back to every app, and Quick open. On a phone the panel is a sheet, which a pick puts away. */
 function DevSideTitle() {
   const { closeSheet } = usePanels();
   return (
-    <Link to="/dev" className="dev-side-title" onClick={closeSheet}>
-      Developer
-    </Link>
+    <>
+      <Link to="/dev" className="dev-side-title" onClick={closeSheet}>
+        Developer
+      </Link>
+      <Tool
+        icon="search-01"
+        label="Search"
+        className="dev-side-search"
+        onClick={() => {
+          closeSheet();
+          openQuickOpen();
+        }}
+      />
+    </>
   );
 }
 
@@ -261,12 +266,13 @@ function DevGoo({ onOpen, onAdd, onFiles }: {
   return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 
-/** The left panel: Add and Home's places, over the dev apps, over Resources and Trash. */
-function DevSide({ apps, id, addOpen, onAdd, menuOpen, onMenu, onFiles, store, onTrash }: {
+/** The left panel: Add and Home's places, over the dev apps (Drafts, which folds away), over Resources and Trash. */
+function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, onFiles, store, onTrash }: {
   apps: DevAppSummary[] | null;
   /** The app that's open. */
   id: string | undefined;
-  addOpen: boolean;
+  /** The Add here that has its menu open: the row, or the one beside Drafts. */
+  addAnchor: HTMLElement | undefined;
   onAdd: (anchor: HTMLElement) => void;
   /** The app whose menu is open from its row. */
   menuOpen: string | undefined;
@@ -278,6 +284,8 @@ function DevSide({ apps, id, addOpen, onAdd, menuOpen, onMenu, onFiles, store, o
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
+  const [drafts, setDrafts] = useState(true);
+  const addRow = useRef<HTMLButtonElement>(null);
   /** On a phone the panel is a sheet, which a pick puts away. */
   const pick = (go: () => void) => () => {
     closeSheet();
@@ -286,7 +294,7 @@ function DevSide({ apps, id, addOpen, onAdd, menuOpen, onMenu, onFiles, store, o
   return (
     <div className="dev-side">
       <div className="dev-side-nav">
-        <button type="button" className="dev-side-row" aria-haspopup="menu" aria-expanded={addOpen} onClick={(e) => onAdd(e.currentTarget)}>
+        <button ref={addRow} type="button" className="dev-side-row" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === addRow.current} onClick={(e) => onAdd(e.currentTarget)}>
           <Icon name="add-01" />
           Add
         </button>
@@ -308,8 +316,20 @@ function DevSide({ apps, id, addOpen, onAdd, menuOpen, onMenu, onFiles, store, o
         )}
       </div>
       <nav className="dev-side-list" aria-label="Dev apps">
-        {apps && apps.length > 0 && <h3>Drafts</h3>}
-        {apps?.map((a) => (
+        <div className="dev-side-head">
+          <button type="button" className="dev-side-fold" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}>
+            Drafts
+            <Icon name="arrow-right-01" size={14} />
+          </button>
+          <Tool
+            icon="add-01"
+            label="Add"
+            aria-haspopup="menu"
+            aria-expanded={addAnchor !== undefined && addAnchor !== addRow.current}
+            onClick={(e) => onAdd(e.currentTarget)}
+          />
+        </div>
+        {drafts && apps?.map((a) => (
           <div key={a.id} className="dev-side-item">
             <Link to={`/dev/${a.id}`} className="dev-side-row" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
               <AppIcon name={a.name} icon={a.icon} appKey={a.id} />
@@ -325,7 +345,7 @@ function DevSide({ apps, id, addOpen, onAdd, menuOpen, onMenu, onFiles, store, o
             />
           </div>
         ))}
-        {apps?.length === 0 && <p>No apps yet.</p>}
+        {drafts && apps?.length === 0 && <p>No apps yet.</p>}
       </nav>
       <div className="dev-side-nav">
         <a className="dev-side-row" href={EXAMPLES_APP} target="_blank" rel="noopener noreferrer" onClick={closeSheet}>
@@ -341,7 +361,7 @@ function DevSide({ apps, id, addOpen, onAdd, menuOpen, onMenu, onFiles, store, o
   );
 }
 
-/** /dev: every dev app as a card, with a search over them and Add. */
+/** /dev: every dev app as a card, under its title, with a search over them and Add beside it. */
 function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }: {
   apps: DevAppSummary[] | null;
   installed: Set<string>;
@@ -364,11 +384,14 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
   return (
     <div className="dev-home">
       <div className="dev-home-column">
-        <div className="home-top">
-          <h2 className="home-head">Developer</h2>
-          <div className="home-tools">
+        <header className="dev-head">
+          <div className="dev-head-text">
+            <h2>Developer</h2>
+            <p>Make apps and run them, each in its own sandbox.</p>
+          </div>
+          <div className="dev-head-tools">
             <label className="home-search">
-              <Icon name="search-01" size={18} />
+              <Icon name="search-01" />
               <input
                 ref={searchInput}
                 type="text"
@@ -391,12 +414,12 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
                 }}
               />
             </label>
-            <Button icon="add-01" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor !== emptyAdd.current} onClick={(e) => onAdd(e.currentTarget)}>
+            <Button icon="add-01" className="dev-add" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor !== emptyAdd.current} onClick={(e) => onAdd(e.currentTarget)}>
               Add
+              <Icon name="arrow-down-01" size={12} />
             </Button>
           </div>
-          <p className="dev-lede">Make apps and run them, each in its own sandbox.</p>
-        </div>
+        </header>
         {status && <p className="dev-home-status" role="status">{status}</p>}
 
         {shown && shown.length > 0 && (
@@ -432,8 +455,9 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
             title="No apps yet"
             actions={
               <>
-                <Button ref={emptyAdd} icon="add-01" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === emptyAdd.current} onClick={(e) => onAdd(e.currentTarget)}>
+                <Button ref={emptyAdd} icon="add-01" className="dev-add" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === emptyAdd.current} onClick={(e) => onAdd(e.currentTarget)}>
                   Add
+                  <Icon name="arrow-down-01" size={14} />
                 </Button>
                 <Button className="secondary" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>
                   Build with agents

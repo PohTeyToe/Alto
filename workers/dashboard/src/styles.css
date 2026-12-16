@@ -3050,7 +3050,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 /* Its own buttons start plain. Named one by one: its dialogs are inside it too, and keep the shell's buttons. */
-.dev :where(.dev-side-row, .dev-file-open, .dev-card-open, .dev-name, .dev-file-tab button) {
+.dev :where(.dev-side-row, .dev-side-fold, .dev-file-open, .dev-card-open, .dev-name, .dev-file-tab button) {
   height: auto;
   padding: 0;
   border: none;
@@ -3103,7 +3103,7 @@ button.icon-button.panel-toggle[data-filled] {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 4px 8px 8px;
+  padding: 4px 8px 0;
 }
 
 .dev-side-nav {
@@ -3113,11 +3113,27 @@ button.icon-button.panel-toggle[data-filled] {
   gap: 2px;
 }
 
+/* Resources and Trash, under a line the panel's width. */
+.dev-side-nav:last-child {
+  margin: 0 -8px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+
 .dev-side-title {
-  padding: 0 8px;
+  padding: 4px 10px;
+  border-radius: 14px;
   color: var(--fg);
-  font-weight: 500;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
   text-decoration: none;
+  transition: background-color 150ms ease-in-out;
+}
+
+/* Search, at the header's end beside the panel's toggle. */
+.dev-side-search {
+  margin-left: auto;
 }
 
 .dev .dev-side-row,
@@ -3132,6 +3148,13 @@ button.icon-button.panel-toggle[data-filled] {
   border-radius: 8px;
   color: var(--fg);
   text-decoration: none;
+}
+
+.dev .dev-side-row {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 14px;
+  transition: background-color 150ms ease-in-out;
 }
 
 .dev .dev-side-nav > .dev-side-row {
@@ -3153,6 +3176,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-side-row:is(:hover, [aria-expanded="true"]),
+.dev-side-title:hover,
 .dev-file-open:hover {
   background: var(--fill);
 }
@@ -3163,6 +3187,7 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-side-row:focus-visible,
+.dev-side-fold:focus-visible,
 .dev-file-open:focus-visible,
 .dev-card-open:focus-visible,
 .dev-name:focus-visible,
@@ -3183,12 +3208,11 @@ button.icon-button.panel-toggle[data-filled] {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 12px 0 8px;
+  margin: 8px 0;
   overflow-y: auto;
   scrollbar-width: none;
 }
 
-.dev-side-list h3,
 .dev-group h3 {
   margin: 0;
   font-size: 13px;
@@ -3196,15 +3220,69 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--muted);
 }
 
-.dev-side-list h3 {
-  padding: 0 8px;
-  font-size: 12px;
-  line-height: 28px;
+/* Drafts, which folds its apps away, and Add at the row's end: there on hover, focus, an open menu or a touch screen. */
+.dev-side-head {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 10px;
+}
+
+.dev .dev-side-fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  color: var(--muted);
+  transition: color 150ms ease-in-out;
+}
+
+.dev-side-fold:hover {
+  color: var(--fg);
+}
+
+.dev-side-fold > svg {
+  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dev-side-fold[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+
+.dev-side-head > .icon-button {
+  opacity: 0;
+}
+
+.dev-side-list:is(:hover, :focus-within) .dev-side-head > .icon-button,
+.dev-side-head > .icon-button[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .dev-side-head > .icon-button {
+    opacity: 1;
+  }
+}
+
+/* At the panel's edge: its tooltip ends level with it. */
+.dev .dev-side-head > .icon-button[data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dev-side-fold > svg {
+    transition: none;
+  }
 }
 
 .dev-side-list p {
   margin: 0;
-  padding: 4px 8px;
+  padding: 6px 10px;
   color: var(--muted);
 }
 
@@ -3388,19 +3466,96 @@ button.icon-button.panel-toggle[data-filled] {
   max-width: 720px;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 
-/* Search and Add are on the title's line where there's room, and under the description where there isn't. */
-.dev-home .home-top {
-  row-gap: 4px;
+/* The title over its description, with search and Add beside them where the column has room, and under them where
+   it hasn't. */
+
+.dev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
 }
 
-.dev-lede {
-  flex-basis: 100%;
+.dev-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dev-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 400;
+  letter-spacing: -0.5px;
+}
+
+.dev-head p {
   margin: 0;
   font-size: 14px;
   line-height: 20px;
   color: var(--muted);
+}
+
+.dev-head-tools {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Search here is a filled pill with no line, which focus leaves as it is. */
+.dev-home .home-search {
+  flex: none;
+  width: 208px;
+  height: 32px;
+  gap: 6px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  background: var(--fill-hover);
+  color: var(--muted);
+}
+
+.dev-home .home-search input {
+  font-size: 13px;
+}
+
+.dev-home .home-search input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Add, with the arrow of a button that opens a menu. The one beside search is as small as it. */
+.dev .dev-add {
+  padding: 0 10px 0 12px;
+}
+
+.dev .dev-head .dev-add {
+  min-height: 32px;
+  gap: 4px;
+  padding: 0 8px 0 10px;
+}
+
+.dev-add > svg:last-child {
+  opacity: 0.7;
+}
+
+@container (max-width: 575px) {
+  .dev-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .dev-home .home-search {
+    flex: 1;
+    width: auto;
+  }
 }
 
 .dev-home-status,
@@ -3555,14 +3710,21 @@ button.icon-button.panel-toggle[data-filled] {
   border-color: color-mix(in srgb, var(--fg) 30%, var(--bg));
 }
 
+/* Where the app stands: a draft in amber, as work under way; on the home screen in green. */
 .dev-badge {
+  --badge-ink: light-dark(#b45309, #fbbf24);
   flex: none;
-  padding: 0 6px;
-  border: 1px solid var(--border);
+  padding: 1px 8px;
   border-radius: 9999px;
+  background: color-mix(in srgb, var(--badge-ink) 14%, transparent);
   font-size: 12px;
   line-height: 16px;
-  color: var(--muted);
+  font-weight: 500;
+  color: var(--badge-ink);
+}
+
+.dev-badge[data-promoted] {
+  --badge-ink: light-dark(#15803d, #4ade80);
 }
 
 /* What the page last did (added to the home screen), in the room left between the name and the tools. */
@@ -3578,23 +3740,9 @@ button.icon-button.panel-toggle[data-filled] {
   white-space: nowrap;
 }
 
-.dev .dev-promote {
-  flex: none;
-  min-height: 28px;
-  margin: 0 4px;
-  padding: 0 12px;
-  font-size: 13px;
-}
-
-/* A main panel drawn narrow (or a phone) keeps the name: where the app stands goes first, then the button, which More has too. */
-@container (max-width: 600px) {
+/* A main panel drawn very narrow keeps the name: where the app stands goes. */
+@container (max-width: 320px) {
   .dev-badge {
-    display: none;
-  }
-}
-
-@container (max-width: 480px) {
-  .dev .dev-promote {
     display: none;
   }
 }
@@ -3782,37 +3930,108 @@ button.icon-button.panel-toggle[data-filled] {
   }
 }
 
-/* The text beside its line numbers, which scroll with it. Lines don't wrap, so the two stay level. */
+/* The text beside its line numbers, in one scroller; lines don't wrap, so the two stay level. The text shows in
+   colour (appos-ui's highlight.js classes, in GitHub's colours as appos-ui/highlight.css has them) under a see-through
+   textarea that does the typing. The two share every measure, or the caret drifts from the text. */
 .dev-edit {
+  --hl-keyword: light-dark(#cf222e, #ff7b72);
+  --hl-string: light-dark(#0a3069, #a5d6ff);
+  --hl-comment: light-dark(#6e7781, #8b949e);
+  --hl-number: light-dark(#0550ae, #79c0ff);
+  --hl-title: light-dark(#8250df, #d2a8ff);
+  --hl-type: light-dark(#953800, #ffa657);
+  --hl-tag: light-dark(#116329, #7ee787);
   flex: 1;
   min-height: 0;
-  display: flex;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
   font: 12px/18px ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 }
 
+.dev-edit-rows {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+/* The numbers stay at the edge while a long line is scrolled along. */
 .dev-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
   flex: none;
   min-width: 44px;
   padding: 12px 12px 12px 8px;
+  background: var(--bg);
   text-align: right;
   white-space: pre;
   color: var(--placeholder);
-  overflow: hidden;
   user-select: none;
 }
 
-.dev-edit textarea {
+.dev-edit-text {
+  position: relative;
   flex: 1;
-  min-width: 0;
-  padding: 12px 12px 12px 0;
+}
+
+.dev-edit-text > pre,
+.dev-edit-text > textarea {
+  margin: 0;
+  padding: 12px 32px 12px 0;
   border: none;
-  outline: none;
-  resize: none;
-  background: var(--bg);
-  color: var(--fg);
+  border-radius: 0;
   font: inherit;
+  letter-spacing: normal;
+  font-variant-ligatures: none;
   tab-size: 2;
   white-space: pre;
+}
+
+.dev-edit-text > pre {
+  color: var(--fg);
+}
+
+.dev-edit-text > textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg);
+}
+
+.dev-edit :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag) {
+  color: var(--hl-keyword);
+}
+
+.dev-edit :is(.hljs-string, .hljs-regexp, .hljs-selector-attr, .hljs-selector-pseudo) {
+  color: var(--hl-string);
+}
+
+.dev-edit :is(.hljs-comment, .hljs-quote) {
+  color: var(--hl-comment);
+}
+
+.dev-edit :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-property, .hljs-symbol, .hljs-selector-class, .hljs-selector-id) {
+  color: var(--hl-number);
+}
+
+.dev-edit :is(.hljs-title, .hljs-section, .hljs-meta) {
+  color: var(--hl-title);
+}
+
+.dev-edit :is(.hljs-type, .hljs-built_in) {
+  color: var(--hl-type);
+}
+
+.dev-edit :is(.hljs-tag, .hljs-name, .hljs-bullet) {
+  color: var(--hl-tag);
 }
 
 /* What the app wrote to its console, in the bottom panel: how many lines and Clear in its header, the lines under it. */
@@ -3885,16 +4104,10 @@ button.icon-button.panel-toggle[data-filled] {
   color: #f5a524;
 }
 
-/* A phone, or a narrow window (Panels.tsx NARROW): the apps and the preview are sheets, and /dev's search and Add go
-   under its description. */
+/* A phone, or a narrow window (Panels.tsx NARROW): the apps and the preview are sheets. */
 @media (max-width: 760px) {
   .dev-home {
     padding: 8px 16px 16px;
-  }
-  .dev-home .home-tools {
-    order: 1;
-    flex-basis: 100%;
-    margin-top: 12px;
   }
 }
 
