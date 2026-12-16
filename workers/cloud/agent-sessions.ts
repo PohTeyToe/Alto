@@ -165,7 +165,7 @@ export function rpcAnswerOf(text: string, contentType: string | null, id: number
 /** The MCP protocol versions the session speaks, newest first. */
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-/** The copy lines the Agents tab shows for a session's URL. */
+/** The copy lines the Agents page shows for a session's URL. */
 export function connectLines(url: string, id: string) {
   return {
     claude: `claude mcp add --transport http appos ${url}`,
