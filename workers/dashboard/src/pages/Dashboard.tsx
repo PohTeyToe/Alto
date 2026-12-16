@@ -92,6 +92,7 @@ const savedView = (): View => {
 };
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
+const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
 
 /**
  * Home: the user's apps, their drafts and, for its members (workers/dashboard/store.ts), the App Store, each under its
@@ -396,6 +397,7 @@ export function Dashboard() {
     key: draft.id,
     appKey: draft.id,
     name: draft.name,
+    icon: draft.icon,
     status: adding.includes(draft.id) ? "Adding…" : "Draft",
     open: () => editDraft(draft.id),
     ...(!adding.includes(draft.id) && itemMenu(draft.id)),
@@ -421,9 +423,9 @@ export function Dashboard() {
       ? (unpromoted?.length ? "No drafts match." : "No drafts yet. Choose Add → Create to start one.")
       : (installed.length || unpromoted?.length ? "No apps match." : "No apps yet. Drag an app file here.");
 
-  async function createDraft(name: string) {
+  async function createDraft(name: string, made: { id: string; icon?: string }) {
     const { createDevApp } = await import("../lib/dev-apps");
-    const app = await createDevApp(name);
+    const app = await createDevApp(name, "html", made);
     setTab("drafts");
     if (!matches(app)) setQuery("");
     if (!showDrafts) setFilters(new Set());
@@ -620,13 +622,12 @@ export function Dashboard() {
           />
         </Suspense>
       )}
-      {(sheet?.kind === "create" || sheet?.kind === "url") && (
-        <AddAppSheet
-          kind={sheet.kind}
-          onClose={() => setSheet(null)}
-          onSubmit={sheet.kind === "create" ? createDraft : async (url) => go((await openRemoteApp(url)).id)}
-        />
+      {sheet?.kind === "create" && (
+        <Suspense>
+          <CreateAppDialog onClose={() => setSheet(null)} onSubmit={createDraft} />
+        </Suspense>
       )}
+      {sheet?.kind === "url" && <AddAppSheet onClose={() => setSheet(null)} onSubmit={async (url) => go((await openRemoteApp(url)).id)} />}
       {sheet?.kind === "trash" && (
         <TrashSheet
           files={trashed}

@@ -331,13 +331,11 @@ export function ConfirmDialog({
   );
 }
 
-/** The two single-field forms in Home's Add menu. */
-export function AddAppSheet({ kind, onClose, onSubmit }: {
-  kind: "create" | "url";
+/** Open by URL, in Home's Add menu. */
+export function AddAppSheet({ onClose, onSubmit }: {
   onClose: () => void;
   onSubmit: (value: string) => Promise<void>;
 }) {
-  const create = kind === "create";
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -361,8 +359,8 @@ export function AddAppSheet({ kind, onClose, onSubmit }: {
       className="sheet"
       dismissOnBackdrop
       onClose={onClose}
-      heading={create ? "Create app" : "Open by URL"}
-      description={create ? undefined : <p>An app its server hosts, with a web app manifest. It runs in its own sandbox, like any app.</p>}
+      heading="Open by URL"
+      description={<p>An app its server hosts, with a web app manifest. It runs in its own sandbox, like any app.</p>}
     >
       <form
         onSubmit={(e) => {
@@ -377,15 +375,15 @@ export function AddAppSheet({ kind, onClose, onSubmit }: {
         }}
       >
         <label ref={field} className="app-field" data-invalid={error ? "" : undefined}>
-          {!create && <Icon name="link-01" />}
+          <Icon name="link-01" />
           <input
             type="text"
-            inputMode={create ? "text" : "url"}
+            inputMode="url"
             autoFocus
-            aria-label={create ? "App name" : "App URL"}
+            aria-label="App URL"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "app-field-error" : undefined}
-            placeholder={create ? "App name" : "https://example.com/app/"}
+            placeholder="https://example.com/app/"
             value={value}
             readOnly={busy}
             onChange={(e) => {
@@ -393,8 +391,8 @@ export function AddAppSheet({ kind, onClose, onSubmit }: {
               setError(null);
             }}
             spellCheck={false}
-            autoCapitalize={create ? "sentences" : "off"}
-            autoComplete={create ? "off" : "url"}
+            autoCapitalize="off"
+            autoComplete="url"
           />
         </label>
         {error && (
@@ -406,9 +404,7 @@ export function AddAppSheet({ kind, onClose, onSubmit }: {
           <button type="button" className="ghost" onClick={() => dialog.current?.close()}>
             Cancel
           </button>
-          <button disabled={busy || !value.trim()}>
-            {create ? (busy ? "Creating…" : "Create") : (busy ? "Opening…" : "Open")}
-          </button>
+          <button disabled={busy || !value.trim()}>{busy ? "Opening…" : "Open"}</button>
         </div>
       </form>
     </Dialog>
