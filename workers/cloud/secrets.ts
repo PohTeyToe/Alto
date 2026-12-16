@@ -42,7 +42,7 @@ export async function verifySecrets(
   { fetcher }: { fetcher?: (url: string) => Promise<Response> } = {},
 ): Promise<{ secrets: Record<string, string>; iat: number }> {
   const b = body as { payload?: unknown; sig?: unknown; values?: unknown } | null;
-  if (typeof b?.payload !== "string" || typeof b.sig !== "string") throw new SecretsError("Send { payload, sig }.");
+  if (typeof b?.payload !== "string" || typeof b.sig !== "string") throw new SecretsError("Send { payload, sig, values }.");
   let payload: Uint8Array, sig: Uint8Array, values: Uint8Array | undefined;
   try {
     [payload, sig] = [fromBase64(b.payload), fromBase64(b.sig)];
