@@ -6,7 +6,8 @@ Antigravity where a runner has agy signed in), its model and effort; a runner ta
 fresh empty repository with one empty commit and runs on exactly that prompt to its end. Whatever it left uncommitted
 is then committed, and the run's page shows its files as a tree beside each file's change, in color (from an empty
 start, that is the whole diff; lockfiles, generated files and long files start collapsed), compared with the empty
-repository or another run, its commits, and its output: the agent's own trace drawn with atif-ui, or for a run without
+repository or another run, its commits, and its output: the agent's own trace (its prompt, the run's facts, and a row a step on one time axis, each opening to its call and
+result), or for a run without
 one, its log as a conversation drawn with assistant-ui.
 
 - **The file** (`backend/`): the runs live in its SQLite; the page's state is every run's row, and a run's output,
