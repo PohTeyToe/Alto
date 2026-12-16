@@ -177,7 +177,10 @@ export function parseAppBundle(bytes: Uint8Array): AppBundleHead | undefined {
   }
   // The responses section is exactly the responses the index lists, back to back: its count, then each one once.
   const responses = sections.get("responses")!;
-  let next = encodeHead(4, entries.length).length;
+  const count = encodeHead(4, entries.length);
+  if (bytes.length < base + count.length) throw short(base + count.length);
+  if (!equalBytes(bytes.subarray(base, base + count.length), count)) throw bad("the responses aren't the index's");
+  let next = count.length;
   for (const e of [...entries].sort((a, b) => a.offset - b.offset)) {
     if (e.offset !== next) throw bad("the responses aren't the index's, back to back");
     next += e.length;

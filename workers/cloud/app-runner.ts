@@ -1,6 +1,7 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
 import { randomId, timingSafeEqual } from "./b64";
+import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../dashboard/src/lib/swbn/identity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
@@ -39,7 +40,7 @@ import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
 import type { KeysRefusal } from "./app-store";
-import { AGENT_REFUSED, HASH, LIMITS, TooBig, appHeaders, didFetcher, getPublic, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
+import { AGENT_REFUSED, LIMITS, TooBig, appHeaders, didFetcher, getPublic, jsonBody, listedKey, log, readFeed, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
@@ -1097,7 +1098,7 @@ export class AppRunner extends DurableObject<Env> {
       to = { app, className: meta.className, name: ref.key };
     } else {
       const hash = app === meta.app ? (this.#running()?.bundleHash ?? call.client.hash) : ask.hash;
-      const record: Deployed | null = hash && HASH.test(hash) ? await this.#store(app).get(hash) : null;
+      const record: Deployed | null = hash && BUNDLE_HASH.test(hash) ? await this.#store(app).get(hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: hash ?? "" });
       const no = forkTarget(meta.app, meta.className, record);
       if (no) return fail(no.code, no.message, no.status);

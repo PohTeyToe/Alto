@@ -20,7 +20,6 @@ import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
 import { parseHead, verifyHead, wholeHead, type RangeHead } from "./range.ts";
 import { equal, hex, sha256, sha512 } from "./digest.ts";
-import { encodeHead } from "./cbor.ts";
 import {
   asRelease,
   compareReleases,
@@ -102,10 +101,8 @@ export async function verifyBundle(bytes: Uint8Array, options: VerifyOptions = {
   if (signed.app) {
     const { base, index, sections } = signed.app;
     // Whole, it is exactly its sections and its length: no byte the hashes don't account for. (parseAppBundle checked
-    // the table and that the responses fill their section; the section starts with their count.)
+    // the table, and that the responses fill their section after their count.)
     const end = sections.get("responses")!.end;
-    const count = encodeHead(4, index.length);
-    if (!equal(bytes.subarray(base, base + count.length), count)) throw new VerifyError("The bundle's responses don't match its index.");
     const trailer = bytes.subarray(end);
     if (trailer.length !== 9 || trailer[0] !== 0x48 || new DataView(trailer.buffer, trailer.byteOffset, 9).getBigUint64(1) !== BigInt(bytes.length)) {
       throw new VerifyError("The bundle's length doesn't match its sections. It may have been changed after signing.");

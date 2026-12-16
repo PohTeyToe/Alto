@@ -917,8 +917,6 @@ export interface Call {
 
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)
 
-export const HASH = /^(?:[0-9a-f]{64}){1,2}$/;
-
 export function safeDecode(s: string): string {
   try {
     return decodeURIComponent(s);
