@@ -12,7 +12,7 @@
 - A file shown in another app (its hello's `embedded.role` is `"viewer"`) sends `x-appos-role-cap: viewer` on its own
   calls to its host (`appos_cap=viewer` on a socket): the host runs them as a viewer.
 - Fixed: importing `@assistant-ui/appos/next` (0.0.33, 0.0.34) threw ERR_INVALID_URL_SCHEME, and so did
-  `@assistant-ui/appos/vite`.
+  `@assistant-ui/appos/vite`. Publishing now checks that every built entry imports in plain Node.
 - Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("appOS did not answer") after 20
   seconds while appOS's "wants to sign you in" dialog still waited on the person. Requests that wait on the person
   (sign-in, `permissions.request`, `connections.add`, `install`, connecting another host) no longer time out while
