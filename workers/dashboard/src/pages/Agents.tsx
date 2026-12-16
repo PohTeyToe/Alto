@@ -11,7 +11,6 @@ import {
   SESSION_APP,
   aliasFrom,
   closeInSession,
-  dismissAsk,
   openConnection,
   sessionLog,
   setSwitches,
@@ -135,7 +134,7 @@ function SessionRows({ sessions }: { sessions: AgentSessionView[] }) {
 function SessionPage({ id }: { id: string }) {
   const [s, setS] = useState<AgentSessionView>();
   const [error, setError] = useState<string>();
-  const [opening, setOpening] = useState<"file" | "connection" | { name: string; url: string; ask: string } | false>(false);
+  const [opening, setOpening] = useState<"file" | "connection" | false>(false);
   const [log, setLog] = useState<SessionCall[]>();
   /** Why opening a file or connection failed: shown under Files, next to what it is about. */
   const [fileError, setFileError] = useState<string>();
@@ -188,33 +187,11 @@ function SessionPage({ id }: { id: string }) {
             {fileError}
           </p>
         )}
-        {!ended && s.asks.length > 0 && (
-          <ul className="agents-list" aria-label="Asks">
-            {s.asks.map((a) => (
-              <li key={a.id} className="agents-row agents-ask">
-                <span className="agents-row-name">
-                  {a.by} asks to connect {hostOf(a.url)}
-                </span>
-                <span className="agents-row-meta">{a.name} · {a.url}</span>
-                <button className="ghost" onClick={() => setOpening({ name: a.name, url: a.url, ask: a.id })}>
-                  Connect…
-                </button>
-                <button className="ghost" onClick={() => act(() => dismissAsk(id, a.id))}>
-                  Dismiss
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
         {!ended &&
           (opening === "file" ? (
             <OpenFile onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(id, file))} taken={s.files.map((f) => f.alias)} />
           ) : opening ? (
-            <OpenConnection
-              asked={typeof opening === "object" ? opening : undefined}
-              onCancel={() => setOpening(false)}
-              onOpen={(connection, alias) => openWith(() => openConnection(id, connection, alias))}
-            />
+            <OpenConnection onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(id, connection, alias))} />
           ) : (
             <div className="agents-actions">
               <Button icon="add-01" className="secondary" onClick={() => setOpening("file")}>
@@ -414,13 +391,13 @@ function OpenRow({ f, ended, onClose, onSwitch }: { f: SessionFile; ended: boole
  * Open a connection: one of the person's connections for their agent sessions (Settings lists them), or a new one, added
  * here with the server's own sign-in or a key, in appOS: neither ever passes through an agent.
  */
-function OpenConnection({ asked, onOpen, onCancel }: { asked?: { name: string; url: string }; onOpen: (connection: string, alias?: string) => void; onCancel: () => void }) {
+function OpenConnection({ onOpen, onCancel }: { onOpen: (connection: string, alias?: string) => void; onCancel: () => void }) {
   const [mine, setMine] = useState<{ id: string; label: string; url: string }[]>();
   const [pick, setPick] = useState("");
-  const [alias, setAlias] = useState(asked ? aliasFrom(asked.name) : "");
-  const [adding, setAdding] = useState(!!asked);
-  const [url, setUrl] = useState(asked?.url ?? "");
-  const [label, setLabel] = useState(asked?.name ?? "");
+  const [alias, setAlias] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [url, setUrl] = useState("");
+  const [label, setLabel] = useState("");
   const [probe, setProbe] = useState<{ oauth: boolean; signIn?: string }>();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);

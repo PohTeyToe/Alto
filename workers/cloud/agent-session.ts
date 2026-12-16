@@ -22,8 +22,6 @@ import { MCP_VERSIONS, SESSION_APP, SESSION_EVENTS, aliasFrom, aliasRefusal, log
 /** Events the lane keeps, as statewire keeps per event. */
 const KEPT = 1000;
 const HEARTBEAT_MS = { min: 5_000, default: 30_000, max: 60_000 };
-/** wait_for_events answers empty after this, under the 30 s a host may give one call. */
-const WAIT_MS = 25_000;
 /** An agent counts as connected with an open stream, or a call in this long. */
 const CONNECTED_MS = 60_000;
 /** How often the alarm reopens upstream event streams that ended, or closes them once no agent is connected. */
@@ -42,8 +40,6 @@ const LOG_KEPT = 5000;
 const LOG_AFTER_END_MS = 30 * 86400_000;
 /** A connection's events are polled at most this often (its egress answers whole, so there is no stream). */
 const POLL_MS = 15_000;
-/** Connections an agent may ask for at once (session.request_connection). */
-const MAX_ASKS = 20;
 /** What a custom connection a session uses is bound to (connections-account.ts): the person's account, for their sessions. */
 const SESSION_CALLER = { app: SESSION_APP, declared: { custom: true as const } };
 
@@ -228,7 +224,6 @@ export class AgentSession extends DurableObject<Env> {
         readOnlyTools: f.tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name),
         events: f.events.map((e) => e.name),
       })),
-      asks: m.ended !== undefined ? [] : [...this.#kv.list<Ask>({ prefix: "ask:" })].map(([, a]) => a).sort((a, b) => a.at - b.at),
       agents: m.ended !== undefined ? [] : this.#agents()
         .list()
         .map((g) => ({
@@ -265,10 +260,7 @@ export class AgentSession extends DurableObject<Env> {
     if (!c?.url) return { error: "not-found", message: "No such connection for your agent sessions. Add it first.", status: 404 };
     if (this.#files().some((f) => f.connection === c.id)) return { error: "open-already", message: "This connection is open in this session already.", status: 409 };
     const alias = input.alias || aliasFrom(c.label);
-    const out = await this.#open(user, { kind: "connection", connection: c.id, url: c.url, alias, app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] });
-    // An agent's ask for this server is answered.
-    if ("file" in out) for (const [k, a] of this.#kv.list<Ask>({ prefix: "ask:" })) if (sameServer(a.url, c.url)) this.#kv.delete(k);
-    return out;
+    return this.#open(user, { kind: "connection", connection: c.id, url: c.url, alias, app: new URL(c.url).hostname, lw: "", name: c.label, role: "owner", aud: c.url, at: Date.now(), tools: [], events: [] });
   }
 
   async #open(user: string, draft: OpenFile): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
@@ -283,7 +275,7 @@ export class AgentSession extends DurableObject<Env> {
     let events: UpEvent[];
     try {
       const listed = await this.#rpc(draft, "tools/list", {});
-      // A file's own wait_for_events isn't relayed: the session's waits on every open file's events.
+      // A file's own wait_for_events isn't relayed: the session pushes every open file's events itself (file.event).
       tools = ((listed as { tools?: UpTool[] }).tools ?? []).filter((t) => typeof t?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(t.name) && t.name !== "wait_for_events");
       events = (((await this.#rpc(draft, "events/list", {}).catch(() => ({ events: [] }))) as { events?: UpEvent[] }).events ?? []).filter(
         (e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name),
@@ -338,12 +330,6 @@ export class AgentSession extends DurableObject<Env> {
     return true;
   }
 
-  /** The person dismisses an agent's ask for a connection. */
-  dismissAsk(user: string, id: string): boolean {
-    if (this.#meta()?.owner !== user) return false;
-    return this.#kv.delete(`ask:${id}`);
-  }
-
   /** The call log, newest first: only the owner sees it, since arguments can hold private text. */
   log(user: string, before?: number): CallRow[] | null {
     if (this.#meta()?.owner !== user) return null;
@@ -377,7 +363,6 @@ export class AgentSession extends DurableObject<Env> {
     await new Promise((r) => setTimeout(r, 50));
     for (const l of [...this.#listeners]) l.close();
     for (const n of [...this.#notifiers]) n.close();
-    for (const [k] of this.#kv.list({ prefix: "ask:" })) this.#kv.delete(k);
     for (const [k] of this.#kv.list({ prefix: "mcpsid:" })) this.#kv.delete(k);
     // The call log stays readable for LOG_AFTER_END_MS, then goes.
     await this.ctx.storage.setAlarm(Date.now() + LOG_AFTER_END_MS);
@@ -750,20 +735,6 @@ export class AgentSession extends DurableObject<Env> {
         description: "Calls an open file's tool by its alias, for clients that read the tool list only at start: { file: <alias>, tool: <the file's tool>, arguments }.",
         inputSchema: { type: "object", properties: { file: { type: "string" }, tool: { type: "string" }, arguments: { type: "object" } }, required: ["file", "tool"] },
       },
-      {
-        name: "session.request_connection",
-        description:
-          "Asks the person to connect an MCP server to this session: { name, url } (its https MCP URL). It shows on their session page; they connect it in appOS (its key or sign-in never passes through you), and only then does it open here, as <name>.<tool>. Answers at once; session.file.opened follows when it opens.",
-        inputSchema: { type: "object", properties: { name: { type: "string" }, url: { type: "string" } }, required: ["name", "url"] },
-      },
-      {
-        name: "wait_for_events",
-        description:
-          "Waits until one of this session's events happens and returns { events, cursor }. Pass the cursor back on the next call to get only newer events, so none are missed between calls. `names` limits which events to wait for. A call returns no events and a fresh cursor after about 25 seconds; call it again to keep waiting.\n\nEvents:\n" +
-          [...this.#eventNames()].map(([n, e]) => `- ${n}: ${e.description}`).join("\n"),
-        inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" } }, cursor: { type: "string" } } },
-        annotations: { readOnlyHint: true },
-      },
     ];
     const files = this.#files().flatMap((f) =>
       visible(f).map((t) => ({
@@ -808,14 +779,14 @@ export class AgentSession extends DurableObject<Env> {
     if (msg.id === undefined || msg.id === null) return new Response(null, { status: 202 });
     if (msg.method === "events/stream") return this.#stream(msg, g, caller, request.signal);
     try {
-      return json(rpcResult(msg.id, await this.#answer(msg, g, request.signal)));
+      return json(rpcResult(msg.id, await this.#answer(msg, g)));
     } catch (e) {
       if (e instanceof RpcError) return json(rpcError(msg.id, e.code, e.message));
       throw e;
     }
   }
 
-  async #answer(msg: Rpc, g: AgentGrant, signal: AbortSignal): Promise<unknown> {
+  async #answer(msg: Rpc, g: AgentGrant): Promise<unknown> {
     const p = msg.params ?? {};
     switch (msg.method) {
       case "initialize": {
@@ -837,7 +808,7 @@ export class AgentSession extends DurableObject<Env> {
       case "tools/list":
         return { tools: this.#tools() };
       case "tools/call":
-        return this.#callTool(String(p.name ?? ""), (p.arguments ?? {}) as Record<string, unknown>, g, signal);
+        return this.#callTool(String(p.name ?? ""), (p.arguments ?? {}) as Record<string, unknown>, g);
       case "events/list":
         return {
           events: [...this.#eventNames()].map(([name, e]) => ({ name, description: e.description, delivery: ["poll", "push"], inputSchema: { type: "object", properties: {} }, ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })),
@@ -865,13 +836,11 @@ export class AgentSession extends DurableObject<Env> {
     }
   }
 
-  async #callTool(name: string, args: Record<string, unknown>, g: AgentGrant, signal: AbortSignal): Promise<unknown> {
+  async #callTool(name: string, args: Record<string, unknown>, g: AgentGrant): Promise<unknown> {
     if (name === "session.files") {
       // The tools its switches leave on, as tools/list lists them (visible).
       return textResult({ files: this.#files().map((f) => ({ alias: f.alias, name: f.name, app: f.app, role: f.role, tools: visible(f).map((t) => t.name), events: f.events.map((e) => e.name) })) });
     }
-    if (name === "wait_for_events") return textResult(await this.#wait(args, signal, g.id));
-    if (name === "session.request_connection") return this.#ask(args, g);
     if (name === "session.call") {
       if (typeof args.file !== "string" || typeof args.tool !== "string") return textResult("Send { file: <alias>, tool, arguments }.", true);
       return this.#relay(args.file, args.tool, (args.arguments ?? {}) as Record<string, unknown>, g);
@@ -912,56 +881,6 @@ export class AgentSession extends DurableObject<Env> {
     // the session hears this event.
     const { detail: _detail, ...seen } = row;
     this.#publish("session.called", { id, ...seen });
-  }
-
-  /** session.request_connection: an agent's ask, shown on the session page until the person connects it or dismisses it. */
-  #ask(args: Record<string, unknown>, g: AgentGrant): unknown {
-    const name = typeof args.name === "string" ? args.name.trim().slice(0, 60) : "";
-    let url: URL | undefined;
-    try {
-      url = typeof args.url === "string" ? new URL(args.url) : undefined;
-    } catch {}
-    if (!name || !url || url.protocol !== "https:" || url.username || url.password) return textResult("Send { name, url }: a name for it, and its https MCP URL.", true);
-    const asks = [...this.#kv.list<Ask>({ prefix: "ask:" })];
-    if (asks.some(([, a]) => sameServer(a.url, url.href))) return textResult(`${url.hostname} is asked for already.`);
-    if (asks.length >= MAX_ASKS) return textResult("Too many asks wait on the person already.", true);
-    const id = crypto.randomUUID().slice(0, 8);
-    this.#kv.put(`ask:${id}`, { id, name, url: url.href, by: g.name, at: Date.now() } satisfies Ask);
-    return textResult(`Asked the person to connect ${url.hostname}. It opens in this session as ${aliasFrom(name)} once they connect it; session.file.opened says so.`);
-  }
-
-  /** wait_for_events over the lane. */
-  async #wait(args: Record<string, unknown>, signal: AbortSignal, grant: string): Promise<{ events: unknown[]; cursor: string; truncated?: true }> {
-    const all = this.#eventNames();
-    const names = Array.isArray(args.names) ? args.names.filter((n): n is string => typeof n === "string") : [...all.keys()];
-    for (const n of names) if (!all.has(n)) throw new RpcError(-32602, `Unknown event ${n}; this session has ${[...all.keys()].join(", ")}`);
-    const epoch = this.#meta()!.id;
-    const start = this.#start(args.cursor);
-    const pick = (rows: LaneRow[]) => rows.flatMap((r) => names.flatMap((n) => occurrenceFor(n, r, epoch) ?? []));
-    const backlog = pick(this.#after(start.from));
-    if (backlog.length || start.truncated) return { events: backlog, cursor: this.#cursor(this.#head()), ...(start.truncated ? { truncated: true as const } : {}) };
-    return new Promise((resolve) => {
-      const found: unknown[] = [];
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        this.#listeners.delete(listener);
-        resolve({ events: found, cursor: this.#cursor(this.#head()) });
-      };
-      const listener: Listener = {
-        grant,
-        matches: (r) => names.some((n) => occurrenceFor(n, r, epoch) !== undefined),
-        deliver: (r) => {
-          if (found.push(...pick([r])) > 0) setTimeout(finish, 0);
-        },
-        close: finish,
-      };
-      this.#listeners.add(listener);
-      const timer = setTimeout(finish, WAIT_MS);
-      signal.addEventListener("abort", finish);
-    });
   }
 
   /** events/stream: the lane's occurrences of one event, pushed as they come, from the cursor on. */
@@ -1033,16 +952,6 @@ export class AgentSession extends DurableObject<Env> {
   }
 }
 
-/** An agent's ask for a connection (session.request_connection). */
-interface Ask {
-  id: string;
-  name: string;
-  url: string;
-  /** The agent's name, as its consent named it. */
-  by: string;
-  at: number;
-}
-
 /** One relayed call, as the log keeps it and session.called carries it. */
 export interface CallRow {
   id: number;
@@ -1075,17 +984,6 @@ function visible(f: OpenFile): UpTool[] {
 function errorText(result: unknown): string {
   const content = (result as { content?: { type?: string; text?: string }[] } | null)?.content ?? [];
   return content.map((c) => (c.type === "text" ? (c.text ?? "") : "")).join("\n").trim() || "The tool failed.";
-}
-
-/** Whether two MCP URLs are the same server (origin and path). */
-function sameServer(a: string, b: string): boolean {
-  try {
-    const x = new URL(a);
-    const y = new URL(b);
-    return x.origin === y.origin && x.pathname.replace(/\/+$/, "") === y.pathname.replace(/\/+$/, "");
-  } catch {
-    return false;
-  }
 }
 
 class RpcError extends Error {

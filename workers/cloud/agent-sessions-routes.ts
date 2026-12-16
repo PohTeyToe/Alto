@@ -10,7 +10,6 @@
 //   PATCH  /agents/<id>/files/<alias> { readOnly?, off? }   its switches: read-only tools only, tools off
 //   POST   /agents/<id>/connections { connection, alias? }  opens one of their connections for agent sessions
 //   GET    /agents/<id>/log[?before=]           the call log, newest first (only theirs: arguments may be private)
-//   DELETE /agents/<id>/asks/<ask>              dismisses an agent's ask for a connection
 //   DELETE /agents/<id>/agents/<grant>      Disconnect: revokes one agent's grant
 //   POST   /cli/agents/<id>/grant { device? }  the CLI only: a grant for appos-cli and its refresh token
 import { randomId } from "./b64";
@@ -108,8 +107,6 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const rows = await stub.log(user, before);
     return rows ? json({ calls: rows }) : fail("no-session", "No such session.", 404);
   }
-  const ask = /^\/asks\/([^/]+)$/.exec(rest);
-  if (ask && request.method === "DELETE") return (await stub.dismissAsk(user, decodeURIComponent(ask[1]!))) ? json({ session: await stub.view(user) }) : fail("not-found", "No such ask.", 404);
   const file = /^\/files\/([^/]+)$/.exec(rest);
   if (file && request.method === "PATCH") {
     const body = (await jsonBody(request)) as { readOnly?: unknown; off?: unknown } | null;

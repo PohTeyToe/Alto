@@ -39,8 +39,6 @@ export interface AgentSessionView {
   ended?: number;
   files: SessionFile[];
   agents: SessionAgent[];
-  /** Agents' asks for a connection (session.request_connection). */
-  asks: { id: string; name: string; url: string; by: string; at: number }[];
 }
 
 /** One relayed call, in the session's log. */
@@ -91,7 +89,6 @@ export const openConnection = async (id: string, connection: string, alias?: str
 export const setSwitches = async (id: string, alias: string, switches: { readOnly?: boolean; off?: string[] }) =>
   (await call<{ session: AgentSessionView }>(`/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: JSON.stringify(switches) })).session;
 export const sessionLog = async (id: string) => (await call<{ calls: SessionCall[] }>(`/${id}/log`)).calls;
-export const dismissAsk = async (id: string, ask: string) => (await call<{ session: AgentSessionView }>(`/${id}/asks/${encodeURIComponent(ask)}`, { method: "DELETE" })).session;
 export const disconnectAgent = async (id: string, grant: string) => (await call<{ session: AgentSessionView }>(`/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
 
 /** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */
