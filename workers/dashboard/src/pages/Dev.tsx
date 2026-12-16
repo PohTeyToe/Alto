@@ -11,22 +11,22 @@ import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Panels, usePanels } from "../components/Panels";
 import { Tabs } from "../components/Tabs";
-import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { createDevApp, removeDevApp } from "../lib/dev-apps";
+import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
+import { loadCatalog, loadUnpublished, storeApp, storeBuild, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { createDevApp, forkToDraft, removeDevApp } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { DEVICE, folderNames, hostLabel, loadFileTree, newFile, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
-import { filesForkConfirm, forkApp, forkConfirm, forkFiles, ownedFiles } from "../lib/fork";
+import { appBytes } from "../lib/hosted";
 import { CLOUD } from "../lib/live-workers/model";
 import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
 import { DevAsk } from "./DevAsk";
-import { DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
+import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
 
-/** A menu under the button that opened it: Add's, or an app's. `side`: opened from the sidebar, not the page. */
-type DevMenu = { anchor: HTMLElement; side: boolean } & ({ kind: "add" } | { kind: "app"; id: string } | { kind: "store"; app: CatalogApp });
+/** A menu under the button that opened it: Add's, a dev app's, an installed app's or a store app's. `side`: opened from the sidebar, not the page. */
+type DevMenu = { anchor: HTMLElement; side: boolean } & ({ kind: "add" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp });
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
@@ -35,16 +35,20 @@ const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
  * Developer, in panels (components/Panels.tsx): the dev apps in the left one, and in the main one either all of them
  * (/dev) or the one open to work on, running (/dev/<id>, DevWorkspace.tsx), with its code in the right panel and its
  * logs in the bottom one. Add, an app's menu and its dialogs are here, so the sidebar, the list and the open app share them.
- * /dev/store is the App Store and /dev/files every file, laid out as /dev is. The sidebar also goes to Home's apps and
- * Trash. While it is put away, a
+ * /dev/store is the App Store, /dev/apps the apps the person has and /dev/files every file, laid out as /dev is. An
+ * installed app opens as a dev app does (/dev/<its id>), to look at: itself running, beside the files of its build,
+ * read-only. The sidebar also goes to Trash. While it is put away, a
  * gooey plus beside the assistant has its first rows and Quick open.
  */
 export function Dev() {
   const { id: param } = useParams();
-  // /dev/store and /dev/files name a page, not an app: a dev app's id starts "dev-".
+  // /dev/store, /dev/apps and /dev/files name a page, not an app: a dev app's id starts "dev-", and any other id is an
+  // installed app's.
   const inStore = param === "store";
+  const inApps = param === "apps";
   const inFiles = param === "files";
-  const id = inStore || inFiles ? undefined : param;
+  const id = inStore || inApps || inFiles ? undefined : param;
+  const homeId = id && !id.startsWith("dev-") ? id : undefined;
   const navigate = useNavigate();
   const [apps, setApps] = useState<DevAppSummary[] | null>(null);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
@@ -53,8 +57,11 @@ export function Dev() {
   /** App info, open on an app here, with its files. */
   const [info, setInfo] = useState<{ id: string; files: HomeFile[] } | null>(null);
   /** A question a store app's menu asks before it acts. */
-  const [asking, setAsking] = useState<{ title: string; text: string; action: string; run: () => Promise<void> } | null>(null);
   const store = useStoreAccess();
+  /** The repository's apps the store doesn't list yet: for members, as the store is. */
+  const [unpublished, setUnpublished] = useState<CatalogApp[]>([]);
+  /** The store's apps, for their logos. */
+  const [catalog, setCatalog] = useState<CatalogApp[]>([]);
   const [trash, setTrash] = useState(false);
   const [menu, setMenu] = useState<DevMenu | null>(null);
   const [creating, setCreating] = useState(false);
@@ -62,16 +69,19 @@ export function Dev() {
   const [promoting, setPromoting] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : String(e));
-  const { go, goFromHere, opening, storeList } = useOpenApp(fail);
+  const { go, goFromHere, launch, opening, storeList } = useOpenApp(fail);
   /** Saves the open app's unsaved text now (set by its editor). */
   const flush = useRef<() => Promise<void>>(async () => {});
   const appFile = useAppFilePicker();
-  const [app, setApp] = useDevApp(id);
+  const [app, setApp] = useDevApp(homeId ? undefined : id);
+  /** The installed app that's open, whole: undefined while it loads, null when there is none. */
+  const [homeApp, setHomeApp] = useState<{ id: string; app: InstalledApp | null }>();
+  const home = homeApp?.id === homeId ? homeApp?.app : undefined;
   const logs = useLogs(id);
   /** Counts Reloads: each starts the preview over. */
   const [restart, setRestart] = useState(0);
   // An app is open, or on its way: its panels are there. Not for an address that names no app.
-  const working = id !== undefined && app !== null;
+  const working = id !== undefined && (homeId ? home : app) !== null;
 
   useEffect(() => {
     const refresh = () => listDevApps().then(setApps, (e: Error) => setStatus(e.message));
@@ -96,6 +106,38 @@ export function Dev() {
       off();
     };
   }, []);
+
+  useEffect(() => {
+    if (!homeId) return;
+    let stale = false;
+    const load = () => void getApp(homeId).then((found) => !stale && setHomeApp({ id: homeId, app: found ?? null }), () => {});
+    load();
+    // An update is another build: its preview and its code follow it.
+    const off = onAppsChanged(load);
+    return () => {
+      stale = true;
+      off();
+    };
+  }, [homeId]);
+
+  useEffect(() => {
+    let stale = false;
+    if (store) {
+      void loadUnpublished().then((list) => !stale && setUnpublished(list), () => {});
+      void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
+    } else {
+      setUnpublished([]);
+      setCatalog([]);
+    }
+    return () => {
+      stale = true;
+    };
+  }, [store]);
+
+  // An app here shows its logo as the store has it now, as /dev/store does, not the one inside the build it runs,
+  // which may be an older drawing. An app the store doesn't have keeps its own.
+  const logos = new Map([...catalog, ...unpublished].flatMap((c) => (c.icon ? [[c.id, c.icon] as const] : [])));
+  const shownApps = homeApps.map((a) => ({ ...a, icon: logos.get(a.bundleId) ?? a.icon }));
 
   // What one app said doesn't follow the person to the next.
   useEffect(() => setStatus(null), [param]);
@@ -144,29 +186,43 @@ export function Dev() {
       setInfo({ id: app.id, files: files.filter((f) => f.app.id === app.id) });
     });
   const storeDownload = (c: CatalogApp) => onCopy(c, "save", (app) => downloadApp(app.id));
-  /** Fork, as Home has it: one confirm, the fork, then a question about the original's files the person owns. */
+  /**
+   * Fork, in Developer: the app's newest build becomes a draft (forkToDraft), opened to edit unless the person went
+   * elsewhere meanwhile. Nothing is added to Home, and the store's app stays as it is.
+   */
+  const forkInto = (name: string, build: () => Promise<Parameters<typeof forkToDraft>>) => {
+    const at = window.location.href;
+    setStatus(`Forking ${name}…`);
+    void build()
+      .then((from) => forkToDraft(...from))
+      .then(
+        (draft) => (window.location.href === at ? navigate(`/dev/${draft.id}`) : setStatus(`Forked ${name} into Drafts`)),
+        (e: unknown) => setStatus(`Could not fork ${name}: ${e instanceof Error ? e.message : String(e)}`),
+      );
+  };
   const storeFork = (c: CatalogApp) =>
-    setAsking({
-      ...forkConfirm(c),
-      run: () =>
-        new Promise<void>((done) =>
-          onCopy(c, "fork", async (app) => {
-            const fork = await forkApp(app.id);
-            setStatus(`Forked as ${fork.name}`);
-            const original = await getApp(app.id);
-            const files = original ? await ownedFiles(original) : [];
-            if (files.length) setAsking({ ...filesForkConfirm(files.length, fork), run: () => forkFiles(app.id, files, fork.id) });
-            done();
-          }),
-        ),
+    forkInto(c.name, async () => {
+      const { bytes, version, build } = await storeBuild(c);
+      return [bytes, { did: c.id, name: c.name, version, build }];
     });
+  /** The same for an app here: the build it runs becomes the draft. */
+  const homeFork = (a: AppSummary) =>
+    forkInto(a.name, async () => {
+      const whole = await getApp(a.id);
+      if (!whole) throw new Error("The app is no longer here.");
+      return [await appBytes(whole), { did: a.bundleId, name: a.name, version: a.version, build: a.build }];
+    });
+  const homeInfo = (a: AppSummary) =>
+    void loadFileTree().then(({ files }) => setInfo({ id: a.id, files: files.filter((f) => f.app.id === a.id) }), fail);
   const infoApp = info && homeApps.find((a) => a.id === info.id);
 
-  const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "app"; id: string } | { kind: "store"; app: CatalogApp }) =>
+  const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp }) =>
     setMenu((current) => (current?.anchor === anchor ? null : { ...what, anchor, side: anchor.closest(".dev-side") !== null }));
   const addMenu = (anchor: HTMLElement) => toggleMenu(anchor, { kind: "add" });
   const appMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "app", id: appId });
+  const homeMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "home", id: appId });
   const menuApp = menu?.kind === "app" ? apps?.find((a) => a.id === menu.id) : undefined;
+  const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
   const menuPromoted = menuApp && promotedApp(menuApp, installed);
 
   return (
@@ -184,16 +240,27 @@ export function Dev() {
             onAdd={addMenu}
             menuOpen={menu?.kind === "app" && menu.side ? menu.id : undefined}
             onMenu={appMenu}
+            installed={shownApps}
+            homeMenuOpen={menu?.kind === "home" && menu.side ? menu.id : undefined}
+            onHomeMenu={homeMenu}
             store={store}
-            at={inStore ? "store" : inFiles ? "files" : undefined}
+            at={inStore ? "store" : inApps ? "apps" : inFiles ? "files" : undefined}
             onTrash={() => setTrash(true)}
           />
         }
-        right={working ? <>{app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</> : undefined}
+        right={working ? <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</> : undefined}
         bottom={working ? <DevLogs key={id} logs={logs} /> : undefined}
         headers={{
           left: <DevSideTitle />,
-          main: app && (
+          main: home ? (
+            <AppBar
+              app={{ ...home, icon: logos.get(home.bundleId) ?? home.icon }}
+              status={status}
+              onReload={() => setRestart((n) => n + 1)}
+              onMenu={(anchor) => homeMenu(home.id, anchor)}
+              menuOpen={menu?.kind === "home" && !menu.side && menu.id === home.id}
+            />
+          ) : app && (
             <DevBar
               app={app}
               promoted={Boolean(promotedApp(app, installed))}
@@ -215,6 +282,14 @@ export function Dev() {
             onMenu={(app, anchor) => toggleMenu(anchor, { kind: "store", app })}
             menuOpen={menu?.kind === "store" ? menu.app.id : undefined}
           />
+        ) : inApps ? (
+          <DevApps
+            apps={shownApps}
+            status={status}
+            store={store}
+            onMenu={homeMenu}
+            menuOpen={menu?.kind === "home" && !menu.side ? menu.id : undefined}
+          />
         ) : inFiles ? (
           <DevFiles status={status} onOpen={(f) => void openHomeFile(f).then(go, fail)} />
         ) : id === undefined ? (
@@ -226,8 +301,17 @@ export function Dev() {
             addAnchor={menu?.kind === "add" && !menu.side ? menu.anchor : undefined}
             onMenu={appMenu}
             menuOpen={menu?.kind === "app" && !menu.side ? menu.id : undefined}
+            // One with no build uploaded, and no copy here, has nothing to open.
+            unpublished={(query) =>
+              storeList(unpublished, homeApps, query).items.map((s) => (s.added || s.app.latest ? s : { ...s, description: `No build yet · ${s.description}`, open: undefined }))
+            }
+            opening={opening}
+            onStoreMenu={(app, anchor) => toggleMenu(anchor, { kind: "store", app })}
+            storeMenuOpen={menu?.kind === "store" ? menu.app.id : undefined}
           />
-        ) : app === null ? (
+        ) : home ? (
+          <AppPreview key={home.id} app={home} restart={restart} />
+        ) : (homeId ? home : app) === null ? (
           <div className="dev-missing">
             <h2>This app isn&apos;t here</h2>
             <p>It may have been deleted, or the link may be wrong.</p>
@@ -263,12 +347,23 @@ export function Dev() {
           <MenuItem icon="delete-02" danger onClick={() => setDeleting(menuApp)}>Delete</MenuItem>
         </Menu>
       )}
+      {menu?.kind === "home" && menuHome && (
+        <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+          <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
+          <MenuItem icon="information-circle" onClick={() => homeInfo(menuHome)}>App info</MenuItem>
+          <MenuItem icon="download-01" onClick={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))}>Download</MenuItem>
+          {!menuHome.remote && <MenuItem icon="git-fork" onClick={() => homeFork(menuHome)}>Fork to Drafts</MenuItem>}
+        </Menu>
+      )}
       {menu?.kind === "store" && (
         <Menu label={menu.app.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+          {!homeApps.some((a) => a.bundleId === menu.app.id) && (
+            <MenuItem icon="grid-view" onClick={() => onCopy(menu.app, "add", () => setStatus(`Added ${menu.app.name} to your apps`))}>Add to Apps</MenuItem>
+          )}
           <MenuItem icon="add-01" onClick={() => storeNew(menu.app)}>New</MenuItem>
           <MenuItem icon="information-circle" onClick={() => storeInfo(menu.app)}>App info</MenuItem>
           <MenuItem icon="download-01" onClick={() => storeDownload(menu.app)}>Download</MenuItem>
-          <MenuItem icon="git-fork" onClick={() => storeFork(menu.app)}>Fork…</MenuItem>
+          <MenuItem icon="git-fork" onClick={() => storeFork(menu.app)}>Fork to Drafts</MenuItem>
         </Menu>
       )}
       {infoApp && (
@@ -290,21 +385,6 @@ export function Dev() {
             }}
           />
         </Suspense>
-      )}
-      {asking && (
-        <ConfirmDialog
-          // Each question is its own dialog: a closing one's late close event never closes the next.
-          key={asking.title}
-          title={asking.title}
-          text={asking.text}
-          action={asking.action}
-          onClose={() => setAsking((a) => (a === asking ? null : a))}
-          onConfirm={() => {
-            const { run } = asking;
-            setAsking(null);
-            void run().catch(fail);
-          }}
-        />
       )}
       {creating && (
         <Suspense>
@@ -354,7 +434,7 @@ function DevSideTitle() {
   );
 }
 
-/** Add, Quick open, Home and Files as a gooey plus beside the assistant, while the sidebar is put away. */
+/** Add, Quick open, Apps and Files as a gooey plus beside the assistant, while the sidebar is put away. */
 function DevGoo({ onOpen, onAdd }: {
   onOpen: () => void;
   onAdd: (anchor: HTMLElement) => void;
@@ -365,14 +445,17 @@ function DevGoo({ onOpen, onAdd }: {
   const actions: GooeyAction[] = [
     { icon: "add-01", label: "Add", onClick: onAdd },
     { icon: "search-01", label: "Search", onClick: openQuickOpen },
-    { icon: "grid-view", label: "Apps", onClick: () => navigate("/") },
+    { icon: "grid-view", label: "Apps", onClick: () => navigate("/dev/apps") },
     { icon: "folder-01", label: "Files", onClick: () => navigate("/dev/files") },
   ];
   return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 
-/** The left panel: Add and Home's places, over the dev apps (Drafts, which folds away), over Resources and Trash. */
-function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, store, at, onTrash }: {
+/**
+ * The left panel: Add and Developer's pages, over the apps the person has (Installed) and the dev apps (Drafts), each
+ * of which folds away, over Resources and Trash.
+ */
+function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, store, at, onTrash }: {
   apps: DevAppSummary[] | null;
   /** The app that's open. */
   id: string | undefined;
@@ -382,14 +465,20 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, store, at, onTr
   /** The app whose menu is open from its row. */
   menuOpen: string | undefined;
   onMenu: (id: string, anchor: HTMLElement) => void;
+  /** The apps the person has, as Home lists them. */
+  installed: AppSummary[];
+  /** The installed app whose menu is open from its row. */
+  homeMenuOpen: string | undefined;
+  onHomeMenu: (id: string, anchor: HTMLElement) => void;
   /** Whether the person has the App Store. */
   store: boolean;
   /** The page that's open, when it is one of these. */
-  at: "store" | "files" | undefined;
+  at: "store" | "apps" | "files" | undefined;
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
   const [drafts, setDrafts] = useState(true);
+  const [installs, setInstalls] = useState(true);
   const addRow = useRef<HTMLButtonElement>(null);
   /** On a phone the panel is a sheet, which a pick puts away. */
   const pick = (go: () => void) => () => {
@@ -403,7 +492,7 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, store, at, onTr
           <Icon name="add-01" />
           Add
         </button>
-        <Link to="/" className="dev-side-row">
+        <Link to="/dev/apps" className="dev-side-row" aria-current={at === "apps" ? "page" : undefined} onClick={closeSheet}>
           <Icon name="grid-view" />
           Apps
         </Link>
@@ -423,7 +512,31 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, store, at, onTr
           Agents
         </Link>
       </div>
-      <nav className="dev-side-list" aria-label="Dev apps">
+      <nav className="dev-side-list" aria-label="Apps">
+        {installed.length > 0 && (
+          <div className="dev-side-head">
+            <button type="button" className="dev-side-fold" aria-expanded={installs} onClick={() => setInstalls(!installs)}>
+              Installed
+              <Icon name="arrow-right-01" size={14} />
+            </button>
+          </div>
+        )}
+        {installs && installed.map((a) => (
+          <div key={a.id} className="dev-side-item">
+            <Link to={`/dev/${a.id}`} className="dev-side-row" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
+              <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
+              <span>{a.name}</span>
+            </Link>
+            <IconButton
+              size="sm"
+              icon="more-horizontal"
+              label={`More for ${a.name}`}
+              aria-haspopup="menu"
+              aria-expanded={homeMenuOpen === a.id}
+              onClick={(e) => onHomeMenu(a.id, e.currentTarget)}
+            />
+          </div>
+        ))}
         <div className="dev-side-head">
           <button type="button" className="dev-side-fold" aria-expanded={drafts} onClick={() => setDrafts(!drafts)}>
             Drafts
@@ -661,32 +774,118 @@ function DevStore({ list, opening, status, onMenu, menuOpen }: {
               {shelf.label}
               <span className="dev-count">{shelf.items.length}</span>
             </h3>
+            <StoreCards items={shelf.items} view={view} opening={opening} onMenu={onMenu} menuOpen={menuOpen} />
+          </section>
+        ))}
+        {shown?.length === 0 && <p className="dev-home-none">{listed!.items.length ? "No apps match." : listed!.empty}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A store app's card. Without `open` there is nothing of it to open: it only shows. */
+type StoreCard = Omit<StoreItem, "open"> & { open?: () => void };
+
+/** Store apps as cards: one opens its copy here, and is added first when there is none. */
+function StoreCards({ items, view, opening, onMenu, menuOpen }: {
+  items: StoreCard[];
+  view: View;
+  /** The store apps being added now. */
+  opening: string[];
+  onMenu: (app: CatalogApp, anchor: HTMLElement) => void;
+  /** The store app whose menu is open. */
+  menuOpen: string | undefined;
+}) {
+  return (
+    <ul className="dev-cards" data-view={view}>
+      {items.map(({ app: c, added, description, open }) => (
+        <li key={c.id} className="dev-card">
+          <button type="button" className="dev-card-open" disabled={!open || opening.includes(c.id)} onClick={open}>
+            <AppIcon name={c.name} icon={c.icon} appKey={c.id} />
+            <span className="dev-card-text">
+              <span className="dev-card-title">{c.name}</span>
+              <span className="dev-card-desc">
+                {opening.includes(c.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
+              </span>
+            </span>
+          </button>
+          {open && (
+            <IconButton
+              size="sm"
+              icon="more-horizontal"
+              label={`More for ${c.name}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen === c.id}
+              onClick={(e) => onMenu(c, e.currentTarget)}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * /dev/apps: the apps the person has, as cards, as /dev/store has the store's, with a search over them. One opens in
+ * Developer (/dev/<its id>): itself running, beside its code. Add goes to the store, where an app is added to these.
+ */
+function DevApps({ apps, status, store, onMenu, menuOpen }: {
+  apps: AppSummary[];
+  status: string | null;
+  /** Whether the person has the App Store. */
+  store: boolean;
+  onMenu: (id: string, anchor: HTMLElement) => void;
+  /** The app whose menu is open from its card. */
+  menuOpen: string | undefined;
+}) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [view, setView] = useView();
+  const wanted = query.trim().toLowerCase();
+  // The newest first, as /dev has its drafts.
+  const shown = apps.filter((a) => a.name.toLowerCase().includes(wanted)).sort((a, b) => b.addedAt - a.addedAt);
+
+  return (
+    <div className="dev-home">
+      <div className="dev-home-column">
+        <DevHead title="Apps" count={shown.length} lede="The apps you have. Open one to see it run beside its code." search="Search apps" query={query} onQuery={setQuery} view={view} onView={setView}>
+          {store && (
+            <Button icon="add-01" className="dev-add" onClick={() => navigate("/dev/store")}>
+              Add
+            </Button>
+          )}
+        </DevHead>
+        {status && <p className="dev-home-status" role="status">{status}</p>}
+        {shown.length > 0 && (
+          <section className="dev-group" aria-label="Installed">
             <ul className="dev-cards" data-view={view}>
-              {shelf.items.map(({ app: c, added, description, open }) => (
-                <li key={c.id} className="dev-card">
-                  <button type="button" className="dev-card-open" disabled={opening.includes(c.id)} onClick={open}>
-                    <AppIcon name={c.name} icon={c.icon} appKey={c.id} />
+              {shown.map((a) => (
+                <li key={a.id} className="dev-card">
+                  <button type="button" className="dev-card-open" onClick={() => navigate(`/dev/${a.id}`)}>
+                    <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
                     <span className="dev-card-text">
-                      <span className="dev-card-title">{c.name}</span>
-                      <span className="dev-card-desc">
-                        {opening.includes(c.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
-                      </span>
+                      <span className="dev-card-title">{a.name}</span>
+                      <span className="dev-card-desc">{a.description || `Added ${ago(a.addedAt)}`}</span>
                     </span>
                   </button>
                   <IconButton
                     size="sm"
                     icon="more-horizontal"
-                    label={`More for ${c.name}`}
+                    label={`More for ${a.name}`}
                     aria-haspopup="menu"
-                    aria-expanded={menuOpen === c.id}
-                    onClick={(e) => onMenu(c, e.currentTarget)}
+                    aria-expanded={menuOpen === a.id}
+                    onClick={(e) => onMenu(a.id, e.currentTarget)}
                   />
                 </li>
               ))}
             </ul>
           </section>
-        ))}
-        {shown?.length === 0 && <p className="dev-home-none">{listed!.items.length ? "No apps match." : listed!.empty}</p>}
+        )}
+        {apps.length === 0 ? (
+          <AppsEmpty title="No apps yet">{store ? "Add one from the store, or put a draft on the home screen." : "Put a draft on the home screen, or open an app file."}</AppsEmpty>
+        ) : (
+          shown.length === 0 && <p className="dev-home-none">No apps match.</p>
+        )}
       </div>
     </div>
   );
@@ -763,8 +962,11 @@ function DevFiles({ status, onOpen }: { status: string | null; onOpen: (file: Ho
   );
 }
 
-/** /dev: every dev app as a card, under its title, with a search over them and Add beside it. */
-function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }: {
+/**
+ * /dev: every dev app as a card, under its title, with a search over them and Add beside it. Under them, for members,
+ * the repository's apps the store doesn't list yet, as /dev/store has the store's.
+ */
+function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen, unpublished, opening, onStoreMenu, storeMenuOpen }: {
   apps: DevAppSummary[] | null;
   installed: Set<string>;
   status: string | null;
@@ -774,12 +976,20 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
   onMenu: (id: string, anchor: HTMLElement) => void;
   /** The app whose menu is open from its card. */
   menuOpen: string | undefined;
+  /** The unpublished apps matching a search, as the store lists its own. */
+  unpublished: (query: string) => StoreCard[];
+  /** The unpublished apps being added now. */
+  opening: string[];
+  onStoreMenu: (app: CatalogApp, anchor: HTMLElement) => void;
+  /** The unpublished app whose menu is open. */
+  storeMenuOpen: string | undefined;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [on, setOn] = useState<Sides>(new Set());
   const [view, setView] = useView();
   const wanted = query.trim().toLowerCase();
+  const repo = unpublished(query).filter((s) => passes(on, s.added));
   // The newest work first.
   const shown = apps?.filter((a) => a.name.toLowerCase().includes(wanted) && passes(on, Boolean(promotedApp(a, installed)))).sort((a, b) => b.updatedAt - a.updatedAt);
 
@@ -825,7 +1035,13 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
         {apps?.length === 0 ? (
           <AppsEmpty title="No apps yet">Create one, drop an app file here, or have an agent build one.</AppsEmpty>
         ) : (
-          shown?.length === 0 && <p className="dev-home-none">No apps match.</p>
+          shown?.length === 0 && repo.length === 0 && <p className="dev-home-none">No apps match.</p>
+        )}
+        {repo.length > 0 && (
+          <section className="dev-group" aria-label="Unpublished">
+            <h3>Unpublished</h3>
+            <StoreCards items={repo} view={view} opening={opening} onMenu={onStoreMenu} menuOpen={storeMenuOpen} />
+          </section>
         )}
       </div>
     </div>

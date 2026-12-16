@@ -6,8 +6,9 @@ import { Icon, type IconName } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { NARROW, Split, usePanels } from "../components/Panels";
 import type { InstalledApp } from "../lib/apps";
-import { bundleDevApp, createFile, deleteFile, getDevApp, renameFile, updateDevApp, writeFile } from "../lib/dev-apps";
+import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, renameFile, updateDevApp, writeFile } from "../lib/dev-apps";
 import { devIcon, onDevAppsChanged, type DevApp } from "../lib/dev-store";
+import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { newPlacement } from "../lib/origins";
 import { launch } from "../lib/sandbox";
@@ -15,7 +16,8 @@ import { sha256Hex } from "../lib/swbn/digest";
 
 // One dev app, open (/dev/<id>), as the parts Dev.tsx puts in its panels: its name and what's done with it in the main
 // header (DevBar), the app running in the main panel (DevPreview), its files beside the one being edited in the right
-// panel (DevCode) and what it logs in the bottom one (DevLogs).
+// panel (DevCode) and what it logs in the bottom one (DevLogs). An installed app opens the same way, to look at: its
+// header (AppBar), the app itself running (AppPreview) and the files of the build it runs, read-only (AppCode).
 
 /** A 28px tool in a bar: an icon, its name as a tooltip. */
 export function Tool({ icon, label, ...props }: { icon: IconName; label: string } & ComponentProps<"button">) {
@@ -70,6 +72,28 @@ export function DevBar({ app, promoted, status, onReload, onMenu, menuOpen }: {
       <AppIcon name={app.name} icon={devIcon(app.files)} appKey={app.id} />
       <Name key={app.id} app={app} />
       <span className="dev-badge" data-promoted={promoted ? "" : undefined}>{promoted ? "On home screen" : "Draft"}</span>
+      <span className="dev-status" role="status">
+        {status}
+      </span>
+      <Tool icon="refresh" label="Reload" onClick={onReload} />
+      <Tool icon="more-horizontal" label="More" aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => onMenu(e.currentTarget)} />
+    </>
+  );
+}
+
+/** The main header for an installed app: what it is, Reload for its preview, and More. Its name is its publisher's. */
+export function AppBar({ app, status, onReload, onMenu, menuOpen }: {
+  app: Pick<InstalledApp, "name" | "icon" | "key">;
+  status: string | null;
+  onReload: () => void;
+  onMenu: (anchor: HTMLElement) => void;
+  menuOpen: boolean;
+}) {
+  return (
+    <>
+      <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+      <span className="dev-name">{app.name}</span>
+      <span className="dev-badge" data-promoted="">Installed</span>
       <span className="dev-status" role="status">
         {status}
       </span>
@@ -239,9 +263,17 @@ const TIGHT = 480;
 /** The file tree's width when it opens, its smallest and its largest. */
 const FILES = ["220px", "140px", "50%"] as const;
 
-export function DevCode({ app, flush, onApp }: { app: DevApp; flush: { current: () => Promise<void> }; onApp: (app: DevApp) => void }) {
+/** `readOnly`: the files are there to read (an installed app's build), with nothing to make, rename, delete or type. */
+export function DevCode({ app, flush, onApp, readOnly = false }: {
+  app: Pick<DevApp, "id" | "name" | "files" | "assets">;
+  flush: { current: () => Promise<void> };
+  onApp: (app: DevApp) => void;
+  readOnly?: boolean;
+}) {
   const id = app.id;
   const paths = useMemo(() => Object.keys(app.files).sort(), [app.files]);
+  /** The files that aren't text (a forked or installed build's fonts and images): kept as they are, not shown. */
+  const kept = Object.keys(app.assets ?? {}).length;
   const [open, setOpen] = useState<string[]>([]);
   const [picked, setPicked] = useState<string>();
   // Tight (a phone, or the panels beside it drawn wide): the files are behind the one open until they're asked for.
@@ -345,14 +377,16 @@ export function DevCode({ app, flush, onApp }: { app: DevApp; flush: { current: 
             <FileIcon path={path} />
             <span>{nameOf(path)}</span>
           </button>
-          <IconButton
-            size="sm"
-            icon="more-horizontal"
-            label={`More for ${shown(path)}`}
-            aria-haspopup="menu"
-            aria-expanded={menu?.path === path}
-            onClick={(e) => setMenu((m) => (m?.path === path ? null : { path, anchor: e.currentTarget }))}
-          />
+          {!readOnly && (
+            <IconButton
+              size="sm"
+              icon="more-horizontal"
+              label={`More for ${shown(path)}`}
+              aria-haspopup="menu"
+              aria-expanded={menu?.path === path}
+              onClick={(e) => setMenu((m) => (m?.path === path ? null : { path, anchor: e.currentTarget }))}
+            />
+          )}
         </li>
       ),
     ),
@@ -395,7 +429,12 @@ export function DevCode({ app, flush, onApp }: { app: DevApp; flush: { current: 
       <ul className="dev-files" aria-label="Files">
         {rows(treeOf(listed), 0)}
         {wanted && listed.length === 0 && <li className="dev-files-none">No files match.</li>}
-        {adding ? (
+        {!wanted && kept > 0 && (
+          <li className="dev-files-none">
+            {kept === 1 ? "1 more file isn't text (a font, an image)" : `${kept} more files aren't text (fonts, images)`}: kept as built.
+          </li>
+        )}
+        {readOnly ? null : adding ? (
           <PathInput
             depth={0}
             initial=""
@@ -440,7 +479,11 @@ export function DevCode({ app, flush, onApp }: { app: DevApp; flush: { current: 
             ))}
           </div>
           {showing ? (
-            <Editor key={showing} appId={id} path={showing} content={app.files[showing]} flush={flush} discard={discard} />
+            <Editor key={showing} appId={id} path={showing} content={app.files[showing]} flush={flush} discard={discard} readOnly={readOnly} />
+          ) : readOnly ? (
+            <div className="dev-empty">
+              <b>No files to read</b>
+            </div>
           ) : (
             <div className="dev-empty">
               <b>No files yet</b>
@@ -480,12 +523,14 @@ export function DevCode({ app, flush, onApp }: { app: DevApp; flush: { current: 
 
 const AUTOSAVE_MS = 400;
 
-function Editor({ appId, path, content, flush, discard }: {
+function Editor({ appId, path, content, flush, discard, readOnly }: {
   appId: string;
   path: string;
   content: string;
   flush: { current: () => Promise<void> };
   discard: { current: () => void };
+  /** The text is there to read and select: nothing is typed, so nothing is saved. */
+  readOnly: boolean;
 }) {
   const [draft, setDraft] = useState(content);
   const dirty = useRef(false);
@@ -494,11 +539,11 @@ function Editor({ appId, path, content, flush, discard }: {
   const pending = useRef<string | undefined>(undefined);
   const latest = useRef(draft);
   latest.current = draft;
-  // The file's colours (appos-ui/highlight), once its grammar is in; plain until then, and for a kind it has none for.
+  // The file's colours (src/lib/highlight.ts), once its grammar is in; plain until then, and for a kind it has none for.
   const [paint, setPaint] = useState<(text: string) => string>();
   useEffect(() => {
     let stale = false;
-    void import("appos-ui/highlight")
+    void import("../lib/highlight")
       .then((m) => m.highlighterFor(path))
       .then((fn) => !stale && setPaint(() => fn), () => {});
     return () => {
@@ -564,11 +609,12 @@ function Editor({ appId, path, content, flush, discard }: {
           {painted === undefined ? (
             <pre aria-hidden>{`${draft}\n`}</pre>
           ) : (
-            // highlight.js's HTML, which escapes the text it colours.
+            // Shiki's HTML, which escapes the text it colours.
             <pre aria-hidden dangerouslySetInnerHTML={{ __html: `${painted}\n` }} />
           )}
           <textarea
-            aria-label={`Edit ${shown(path)}`}
+            aria-label={readOnly ? shown(path) : `Edit ${shown(path)}`}
+            readOnly={readOnly}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -581,6 +627,7 @@ function Editor({ appId, path, content, flush, discard }: {
               e.currentTarget.scrollLeft = 0;
             }}
             onKeyDown={(e) => {
+              if (readOnly) return;
               if ((e.metaKey || e.ctrlKey) && e.key === "s") {
                 e.preventDefault();
                 void save(draft);
@@ -595,6 +642,75 @@ function Editor({ appId, path, content, flush, discard }: {
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+const NO_FLUSH = { current: async () => {} };
+
+/**
+ * An installed app's code: the files of the build it runs (its stored bundle, or the one its host serves, checked as
+ * appBytes checks it), to read. They are its publisher's and as built; Fork to Drafts makes a copy to edit.
+ */
+export function AppCode({ app }: { app: InstalledApp }) {
+  const [code, setCode] = useState<ReturnType<typeof buildFiles> | Error>();
+  const build = app.bundleHash ?? app.hash;
+  useEffect(() => {
+    let stale = false;
+    setCode(undefined);
+    void appBytes(app)
+      .then((bytes) => buildFiles(new Uint8Array(bytes)))
+      .then(
+        (read) => !stale && setCode(read),
+        (e: unknown) => !stale && setCode(e instanceof Error ? e : new Error(String(e))),
+      );
+    return () => {
+      stale = true;
+    };
+    // The build it runs: an update is another.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.id, build]);
+  if (!code) return null;
+  if (code instanceof Error) {
+    return (
+      <div className="dev-empty" role="alert">
+        <b>Its files couldn&apos;t be read</b>
+        <span>{code.message}</span>
+      </div>
+    );
+  }
+  return <DevCode key={build} app={{ id: app.id, name: app.name, ...code }} flush={NO_FLUSH} onApp={() => {}} readOnly />;
+}
+
+/** Runs an installed app as Home does: itself, on its own origin with its own data, at the page it starts on. */
+export function AppPreview({ app, restart }: { app: InstalledApp; restart: number }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const build = app.bundleHash ?? app.hash;
+  useEffect(() => {
+    const iframe = frame.current;
+    if (!iframe) return;
+    setLoaded(false);
+    setProblem(null);
+    return launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) });
+    // The build it runs: an update starts it over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.id, build, restart]);
+  return (
+    <div className="app-stage">
+      {problem && (
+        <div className="app-loading error" role="alert">
+          {problem}
+        </div>
+      )}
+      <iframe
+        ref={frame}
+        // The app's page never learns this page's address from its referrer (AUI-856).
+        referrerPolicy="no-referrer"
+        className={`app-frame${loaded && !problem ? " loaded" : ""}`}
+        title={`${app.name} preview`}
+      />
     </div>
   );
 }

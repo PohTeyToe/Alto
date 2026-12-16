@@ -1,8 +1,11 @@
 import { committed, done, req } from "./db";
-import { normalizePath, packFiles } from "./pack";
+import { forkWbn, type ForkedFrom } from "./fork-bundle";
+import { normalizePath, packedFiles, packFiles } from "./pack";
 import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
+import { innerBundle } from "./swbn/integrity";
+import { readWbn } from "./swbn/wbn";
 import { DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { starterFiles } from "./starter";
 
@@ -73,11 +76,11 @@ body {
 }
 `;
 
-/** `icon` is an SVG, saved as the app's icon file; without one the app shows its letter. */
+/** `icon` is an SVG, saved as the app's icon file; without one the app shows its letter. `files` go over the template's, with a forked build's `assets`. */
 export async function createDevApp(
   name: string,
   template: Template = "html",
-  { id = newDevAppId(), icon }: { id?: string; icon?: string } = {},
+  { id = newDevAppId(), icon, files, assets }: { id?: string; icon?: string; files?: Record<string, string>; assets?: Record<string, Uint8Array> } = {},
 ): Promise<DevApp> {
   const clean = name.trim();
   if (!clean) throw new Error("A dev app needs a name");
@@ -89,11 +92,45 @@ export async function createDevApp(
     name: clean,
     createdAt: now,
     updatedAt: now,
-    files: { ...(await templateFiles(clean, template)), ...(icon && { [DEV_ICON]: icon }) },
+    files: { ...(await templateFiles(clean, template)), ...(icon && { [DEV_ICON]: icon }), ...files },
+    ...(assets && Object.keys(assets).length ? { assets } : {}),
   };
   await committed((await store("readwrite")).put(app));
   notify({ id: app.id, kind: "created" });
   return app;
+}
+
+/**
+ * A build's files as a dev app keeps them, from its .wbn (signed or not): its text by path, and the rest (a font, an
+ * image) as bytes of their own. Text is what reads as UTF-8, kept to the byte, so packing it again changes nothing.
+ */
+export function buildFiles(bytes: Uint8Array): Required<Pick<DevApp, "files" | "assets">> {
+  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  const files: Record<string, string> = {};
+  const assets: Record<string, Uint8Array> = {};
+  for (const { path, body } of packedFiles(readWbn(innerBundle(bytes)))) {
+    if (typeof body === "string") files[path] = body;
+    else {
+      try {
+        files[path] = text.decode(body);
+      } catch {
+        // Its own bytes: a view would take the whole bundle into the dev app's record with it.
+        assets[path] = body.slice();
+      }
+    }
+  }
+  return { files, assets };
+}
+
+/**
+ * A fork of an app as a draft, to edit: the files of its signed build `bytes`, as built, with its manifest as a fork's
+ * (fork-bundle.ts: no appos.did or update feed, and `from` in appos.heritage), so the draft is the person's own app
+ * and never follows the original. The original stays as it is. Not for a build appOS's packer didn't write.
+ */
+export async function forkToDraft(bytes: ArrayBuffer, from: ForkedFrom & { name: string }): Promise<DevApp> {
+  const wbn = forkWbn(innerBundle(new Uint8Array(bytes)), from);
+  if (!wbn) throw new Error(`${from.name} can't be forked yet: its bundle wasn't packed with appOS's packer.`);
+  return createDevApp(from.name, "empty", buildFiles(wbn));
 }
 
 export async function getDevApp(id: string): Promise<DevApp | undefined> {
@@ -260,7 +297,7 @@ export async function removeDevApp(id: string) {
 
 /** Packs a dev app's files into an unsigned .wbn. */
 function packDevApp(app: DevApp): Uint8Array {
-  return packFiles(Object.entries(app.files).map(([path, body]) => ({ path, body })));
+  return packFiles([...Object.entries(app.files), ...Object.entries(app.assets ?? {})].map(([path, body]) => ({ path, body })));
 }
 
 /** The dev app's release key, made on its first promotion. */
