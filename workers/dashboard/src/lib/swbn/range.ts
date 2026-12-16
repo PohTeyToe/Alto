@@ -526,8 +526,9 @@ export function verifyHead(head: RangeHead): Promise<string[]> {
 const CHECK_READ = 16 * 1024 * 1024;
 
 /**
- * Reads every file of an appOS bundle's head from `source` and checks each against its hash: what a store that never
- * holds the bundle whole checks before it keeps it (deploy.ts verifyDeployRange). Files close together are read in one
+ * Reads every file of an appOS bundle's head from `source` and checks each against its hash, and that nothing follows
+ * but the bundle's length (as verifyBundle checks a whole one): what a store that never holds the bundle whole checks
+ * before it keeps it (deploy.ts verifyDeployRange). Files close together are read in one
  * range; one bigger than CHECK_READ is hashed as a stream (DigestStream, in Workers).
  */
 export async function checkAllFiles(source: RangeSource, head: RangeHead): Promise<void> {
@@ -538,6 +539,12 @@ export async function checkAllFiles(source: RangeSource, head: RangeHead): Promi
   // The responses section starts with their count (parseAppBundle checked that they fill it, back to back).
   const count = encodeHead(4, index.length);
   if (!equal(await source.read(head.base, head.base + count.length), count)) throw mismatch("The responses' count");
+  // And it ends with its length, right after the responses: no byte the build hash doesn't name is kept.
+  const end = head.signed.app!.sections.get("responses")!.end;
+  const tail = await source.read(end, end + 10);
+  if (tail.length !== 9 || tail[0] !== 0x48 || new DataView(tail.buffer, tail.byteOffset, 9).getBigUint64(1) !== BigInt(end + 9)) {
+    throw new BundleRangeError("The bundle's length doesn't match its sections.", "mismatch");
+  }
   for (let i = 0; i < entries.length; ) {
     const first = entries[i]!;
     if (first.length > CHECK_READ) {
