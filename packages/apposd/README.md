@@ -267,6 +267,10 @@ every shell out as well. apposd's status page (`/`) signs you out of its pages.
 
 `SIGTERM` (what `systemctl --user stop` and `launchctl bootout` send) stops every box and keeps every file.
 
+Deleting a file takes it out of the file list immediately. apposd reports success once it has removed the file's
+box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
+apposd. Startup retries unfinished deletions.
+
 ## Security model
 
 | Who | Can | Can't |

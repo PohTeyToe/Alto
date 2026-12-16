@@ -25,6 +25,7 @@ export interface BoxLimits {
 
 export interface FilesOptions {
   store: Store;
+  activeFiles: Map<string, () => Promise<void>>;
   dataDir: string;
   /** The host's origin: the URL a LiveWorker's fetch() sees requests on. */
   origin: string;
@@ -85,6 +86,15 @@ interface Live {
 export function fileObject(o: FilesOptions) {
   return pinned(async (ctx) => {
     const id = ctx.id;
+    // A request already reading its body can reach Pinboard after the file was deleted.
+    if (!o.store.file(id)) {
+      return {
+        fetch() {
+          ctx.abort();
+          return Response.json({ error: "no-actor", message: "This file was deleted." }, { status: 404 });
+        },
+      };
+    }
     const owner = o.store.owner();
     if (!owner) throw new Error("apposd has no owner: run apposd init.");
     const own = hostDir(o.dataDir, id);
@@ -123,8 +133,6 @@ export function fileObject(o: FilesOptions) {
     const originsOf = (did: string) => [...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])];
 
     let current: Promise<Live> | undefined;
-    // Deleted (closed), or this instance ended (stopped): either way it starts no box again.
-    let closed = false;
     let stopped = false;
     // One start or switch at a time: two requests that both find a new build mustn't both start a box for it.
     let turn: Promise<unknown> = Promise.resolve();
@@ -177,7 +185,6 @@ export function fileObject(o: FilesOptions) {
      */
     const live = () =>
       inTurn(async () => {
-        if (closed) throw new FileError("no-actor", "This file was deleted.", 404);
         if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
         const row = o.store.file(id);
         if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
@@ -188,19 +195,22 @@ export function fileObject(o: FilesOptions) {
         return current;
       });
 
-    const stop = async () => {
-      const was = current && (await current.catch(() => undefined));
-      current = undefined;
-      await was?.box.stop();
-    };
-    // In turn, like every start: a call already waiting can't start a box after this, on an instance nothing will stop.
-    ctx.onStop(() =>
+    const stop = () =>
       inTurn(async () => {
         stopped = true;
-        await stop();
+        const was = current && (await current.catch(() => undefined));
+        await was?.box.stop();
+        current = undefined;
         closeDb();
-      }),
-    );
+      });
+    o.activeFiles.set(id, async () => {
+      await stop();
+      ctx.abort();
+    });
+    ctx.onStop(async () => {
+      await stop();
+      o.activeFiles.delete(id);
+    });
 
     const app = new Hono();
     app.post("/control/rpc", async (c) => {
@@ -214,15 +224,6 @@ export function fileObject(o: FilesOptions) {
       }
     });
     app.get("/control/info", (c) => c.json({ storage: blobs.room() }));
-    app.post("/control/stop", async (c) => {
-      await inTurn(async () => {
-        closed = true;
-        await stop();
-        closeDb();
-      });
-      ctx.abort();
-      return c.body(null, 204);
-    });
     app.all("/app/*", async (c) => {
       const url = new URL(c.req.url);
       const path = url.pathname.slice("/app".length) || "/";

@@ -63,6 +63,10 @@ export function openStore(path: string) {
     CREATE INDEX IF NOT EXISTS builds_did ON builds (did);
     CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, did TEXT NOT NULL, class TEXT NOT NULL, build TEXT NOT NULL, ran TEXT, home INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS files_did ON files (did);
+    CREATE TABLE IF NOT EXISTS file_deletions (id TEXT PRIMARY KEY, did TEXT NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS queue_file_deletion AFTER DELETE ON files BEGIN
+      INSERT INTO file_deletions (id, did) VALUES (OLD.id, OLD.did);
+    END;
     CREATE TABLE IF NOT EXISTS reports (n INTEGER PRIMARY KEY, did TEXT NOT NULL, at INTEGER NOT NULL, code TEXT NOT NULL, message TEXT NOT NULL, route TEXT, count INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, secret TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL);
   `);
@@ -248,8 +252,16 @@ export function openStore(path: string) {
     touch(id: string, at: number) {
       db.prepare("UPDATE files SET updated = ? WHERE id = ?").run(at, id);
     },
-    deleteFile(id: string): boolean {
-      return db.prepare("DELETE FROM files WHERE id = ?").run(id).changes > 0;
+    beginFileDeletion(id: string, did: string): boolean {
+      // The trigger records the cleanup in the same transaction that takes the file out of view.
+      if (db.prepare("DELETE FROM files WHERE id = ? AND did = ?").run(id, did).changes) return true;
+      return db.prepare("SELECT 1 FROM file_deletions WHERE id = ? AND did = ?").get(id, did) !== undefined;
+    },
+    pendingFileDeletions(): string[] {
+      return db.prepare("SELECT id FROM file_deletions").all().map((r) => r.id as string);
+    },
+    finishFileDeletion(id: string) {
+      db.prepare("DELETE FROM file_deletions WHERE id = ?").run(id);
     },
 
     addReports(did: string, at: number, reports: ReportRow[]) {

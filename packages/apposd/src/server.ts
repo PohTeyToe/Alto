@@ -100,6 +100,21 @@ export async function createApposd(options: ApposdOptions) {
     store.close();
     throw new Error(`apposd has no owner in ${dataDir}. Run: apposd init --data ${dataDir}`);
   }
+  const activeFiles = new Map<string, () => Promise<void>>();
+  async function finishDeletion(id: string) {
+    if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
+    await activeFiles.get(id)?.();
+    await rm(boxDir(dataDir, id), { recursive: true, force: true });
+    await rm(hostDir(dataDir, id), { recursive: true, force: true });
+    store.finishFileDeletion(id);
+  }
+  for (const id of store.pendingFileDeletions()) {
+    try {
+      await finishDeletion(id);
+    } catch (e) {
+      log(`could not finish deleting ${printable(id)}: ${printable(String(e))}`);
+    }
+  }
   const sessions = createSessions({ store, now });
   const appTokens = await createAppTokens({ store, origin, sessions, lookup: options.lookup ?? systemLookup, now });
   // Each app's page origins, as its tokens named them at the door: kept while this process runs, and learned again
@@ -126,6 +141,7 @@ export async function createApposd(options: ApposdOptions) {
       "/file": {
         object: fileObject({
           store,
+          activeFiles,
           dataDir,
           origin,
           limits: { ...DEFAULT_LIMITS, ...options.limits },
@@ -184,6 +200,12 @@ export async function createApposd(options: ApposdOptions) {
 
   async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
     const id = segments[0] ?? "";
+    if (segments.length === 2 && segments[1] === "_delete" && request.method === "POST") {
+      if (!parseHostLiveWorkerId(id) || !store.beginFileDeletion(id, app)) return fail(404, "no-actor", "There's no such live file here.");
+      await finishDeletion(id);
+      log(`deleted ${id} (${app})`);
+      return json({ deleted: true });
+    }
     const file = parseHostLiveWorkerId(id) ? store.file(id) : undefined;
     // Another app's file is no file at all to this one.
     if (!file || file.did !== app) return fail(404, "no-actor", "There's no such live file here.");
@@ -237,15 +259,8 @@ export async function createApposd(options: ApposdOptions) {
           });
           return fromBoxes(res);
         }
-        case "_delete": {
-          if (method !== "POST") return fail(405, "method", "POST.");
-          store.deleteFile(id);
-          await toFile(id, "control/stop", { method: "POST" });
-          await rm(boxDir(dataDir, id), { recursive: true, force: true });
-          await rm(hostDir(dataDir, id), { recursive: true, force: true });
-          log(`deleted ${id} (${file.did})`);
-          return json({ deleted: true });
-        }
+        case "_delete":
+          return fail(405, "method", "POST.");
         default:
           return fail(404, "not-on-host", `${first} isn't on this host.`);
       }
