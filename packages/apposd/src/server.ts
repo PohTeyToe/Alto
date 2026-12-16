@@ -178,7 +178,10 @@ export async function createApposd(options: ApposdOptions) {
   const bundleUrl = (hash: string) => `${origin}/apps/${hash}.swbn`;
   const hostName = new URL(origin).host;
 
-  /** The build the shell runs (x-appos-client-hash) against the file's: a newer one the host keeps moves the file to it. */
+  /**
+   * The build the shell runs (x-appos-client-hash) against the file's: a newer one the host keeps moves the file to it.
+   * A file never moves to a build older than file.ran, the newest build its data has run.
+   */
   function gate(file: FileRow, hash: string | null): Response | undefined {
     if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
     const build = keptBuild({ store, dataDir }, hash);
@@ -189,9 +192,10 @@ export async function createApposd(options: ApposdOptions) {
     const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
     if (!newer && running && keptBuild({ store, dataDir }, file.build)) return undefined;
     // The file's build can't run here (its files are gone). The shell's own build takes over unless the file's data
-    // already ran the lost build: older code never runs on data a newer build's onUpgrade changed.
-    if (!newer && file.ran === file.build)
-      return fail(409, "build-gone", "This file ran a newer build of the app whose files are gone from this host. Open it from an appOS that runs that build; it sends the build again.", { hash: file.build });
+    // already ran a newer build than it: older code never runs on data a newer build's onUpgrade changed.
+    const ran = file.ran && store.build(file.ran);
+    if (!newer && file.ran && hash !== file.ran && (!ran || releaseLess(releaseOf(build.record), releaseOf(ran.record))))
+      return fail(409, "build-gone", "This file ran a newer build of the app than this one, and its build's files are gone from this host. Open it from an appOS that runs that build; it sends the build again.", { hash: file.build });
     store.setBuild(file.id, hash, now());
     return undefined;
   }
