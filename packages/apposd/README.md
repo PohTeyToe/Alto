@@ -300,8 +300,9 @@ characters shown as escapes, so it can't write your clipboard or forge a log lin
 
 Known limits:
 
-- A built app's bundle is served at `/apps/<hash>.swbn` without sign-in, so a new device can install it. Someone who
-  knows a public app's hash can tell whether this host keeps it.
+- A new device can read a kept bundle without signing in at `/apps/<hash>.swbn` or `/apps/<hash>.wbn`. GET serves
+  the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
+  whether this host keeps it.
 - App tokens have been run end to end through appOS's production shell once, by hand, in Chrome on a Mac, with
   apposd behind `tailscale serve` on 443: sign-in, an app token, a new Markdown file, and typing into it. Safari, where
   the broker frame needs a tap for storage access, hasn't been run.

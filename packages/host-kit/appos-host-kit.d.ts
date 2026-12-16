@@ -69,6 +69,17 @@ export interface Deployed {
   deployedAt: number;
 }
 export declare const MAX_BUNDLE_BYTES: number;
+/** Sets the response's range headers. A selected range ends at the first byte to exclude. */
+export declare function rangeAnswer(
+  rangeHeader: string | null,
+  status: number,
+  size: number,
+  headers: Headers,
+): {
+  status: number;
+  body: boolean;
+  range?: { start: number; end: number };
+};
 export declare class DeployError extends Error {
   readonly code: string;
   readonly status: number;

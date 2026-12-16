@@ -20,6 +20,7 @@ import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cl
 export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
 /** The cap on a signed bundle sent whole, in one request (workers/dashboard/src/lib/swbn/updates.ts BUNDLE_MAX_BYTES). */
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../../workers/dashboard/src/lib/swbn/updates";
+export { rangeAnswer } from "../../workers/dashboard/src/lib/swbn/range";
 export { RESERVED_METHODS, backendModules, noMethod } from "../../workers/cloud/runtime";
 export { BOX_PLATFORM, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, type BoxAttach, type BoxCaller, type BoxPlatform, type BoxedLiveWorker } from "./box";
 export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Role } from "../../workers/dashboard/src/lib/live-workers/model";

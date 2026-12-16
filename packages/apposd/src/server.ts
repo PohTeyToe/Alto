@@ -3,8 +3,7 @@
 // which runs in a Pinboard instance with a walled box of its own (files.ts).
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
-import { createReadStream, mkdirSync } from "node:fs";
-import { Readable } from "node:stream";
+import { mkdirSync, openAsBlob } from "node:fs";
 import { join } from "node:path";
 import { createWorker } from "@assistant-ui/pinboard";
 import { Hono } from "hono";
@@ -27,6 +26,7 @@ import {
   parseDid,
   parseHostLiveWorkerId,
   parseLiveWorkerId,
+  rangeAnswer,
   releaseLess,
   releaseOf,
   shellOnlyCall,
@@ -486,9 +486,20 @@ export async function createApposd(options: ApposdOptions) {
   http.get("/apps/:file", async (c) => {
     const m = /^(.+)\.s?wbn$/.exec(c.req.param("file"));
     if (!m || !BUNDLE_HASH.test(m[1]!) || !keptBuild({ store, dataDir }, m[1]!)) return fail(404, "no-bundle", "No such build here.");
-    const bytes = Readable.toWeb(createReadStream(bundlePath(dataDir, m[1]!))) as ReadableStream<Uint8Array>;
-    return new Response(bytes, { headers: { ...cors(), "content-type": "application/webbundle", "cache-control": "public, max-age=31536000, immutable" } });
+    const bundle = await openAsBlob(bundlePath(dataDir, m[1]!));
+    const headers = new Headers({ ...cors(), "content-type": "application/webbundle" });
+    // HEAD describes the whole bundle. An If-Range validator can't match without an ETag or Last-Modified.
+    const rangeHeader =
+      c.req.method === "GET" && !c.req.raw.headers.has("if-range")
+        ? c.req.raw.headers.get("range")
+        : null;
+    const { status, body, range } = rangeAnswer(rangeHeader, 200, bundle.size, headers);
+    if (!body) return new Response(null, { status, headers });
+    headers.set("cache-control", "public, max-age=31536000, immutable");
+    if (c.req.method === "HEAD") return new Response(null, { status, headers });
+    return new Response(range ? bundle.slice(range.start, range.end) : bundle, { status, headers });
   });
+  http.options("/apps/:file", (c) => preflight(c.req.raw, "GET, HEAD"));
   http.options(`${HOST_API}/*`, (c) => preflight(c.req.raw));
   http.post(`${HOST_API}/token`, (c) => signIn.token(c.req.raw));
   http.all(`${HOST_API}/*`, async (c) => {
@@ -550,13 +561,13 @@ function withCors(res: Response): Response {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
-function preflight(request: Request): Response {
+function preflight(request: Request, methods = "GET, HEAD, POST, PUT, PATCH, DELETE"): Response {
   const asked = request.headers.get("access-control-request-headers") ?? "";
   return new Response(null, {
     status: 204,
     headers: {
       "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
+      "access-control-allow-methods": methods,
       // Authorization isn't covered by "*": name what the request asks for.
       ...(asked && asked.length <= 2048 ? { "access-control-allow-headers": asked } : {}),
       ...(request.headers.get("access-control-request-private-network") === "true" ? { "access-control-allow-private-network": "true" } : {}),
