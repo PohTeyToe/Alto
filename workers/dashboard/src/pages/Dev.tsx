@@ -7,16 +7,19 @@ import { Button, IconButton } from "../components/Button";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../components/GooeyPlus";
 import { ConfirmDialog, Trash } from "../components/HomeSheets";
-import { Icon, IconSwap } from "../components/Icon";
-import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
+import { Icon } from "../components/Icon";
+import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Panels, usePanels } from "../components/Panels";
+import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged } from "../lib/apps";
 import { loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { createDevApp, removeDevApp } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
+import { DEVICE, folderNames, hostLabel, loadFileTree, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { FILES_APP_DID } from "../lib/files-app";
+import { CLOUD } from "../lib/live-workers/model";
 import { openQuickOpen } from "../lib/sandbox";
-import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
+import { useOpenApp } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
 import { DevAsk } from "./DevAsk";
@@ -31,22 +34,21 @@ const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
  * Developer, in panels (components/Panels.tsx): the dev apps in the left one, and in the main one either all of them
  * (/dev) or the one open to work on, running (/dev/<id>, DevWorkspace.tsx), with its code in the right panel and its
  * logs in the bottom one. Add, an app's menu and its dialogs are here, so the sidebar, the list and the open app share them.
- * /dev/store is the App Store, laid out as /dev is. The sidebar also goes to Home's places: its apps, the Files app
- * and Trash. While it is put away, a
+ * /dev/store is the App Store and /dev/files every file, laid out as /dev is. The sidebar also goes to Home's apps and
+ * Trash. While it is put away, a
  * gooey plus beside the assistant has its first rows and Quick open.
  */
 export function Dev() {
   const { id: param } = useParams();
-  // /dev/store names the store, not an app: a dev app's id starts "dev-".
+  // /dev/store and /dev/files name a page, not an app: a dev app's id starts "dev-".
   const inStore = param === "store";
-  const id = inStore ? undefined : param;
+  const inFiles = param === "files";
+  const id = inStore || inFiles ? undefined : param;
   const navigate = useNavigate();
   const [apps, setApps] = useState<DevAppSummary[] | null>(null);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
   /** The apps here by what they are a copy of (a store app's DID). */
   const [copies, setCopies] = useState<Map<string, string>>(new Map());
-  /** The Files app here, if it is. */
-  const [filesApp, setFilesApp] = useState<string>();
   const store = useStoreAccess();
   const [trash, setTrash] = useState(false);
   const [menu, setMenu] = useState<DevMenu | null>(null);
@@ -55,7 +57,7 @@ export function Dev() {
   const [promoting, setPromoting] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : String(e));
-  const { launch, openFromStore, opening } = useOpenApp(fail);
+  const { go, launch, openFromStore, opening } = useOpenApp(fail);
   /** Saves the open app's unsaved text now (set by its editor). */
   const flush = useRef<() => Promise<void>>(async () => {});
   const appFile = useAppFilePicker();
@@ -81,7 +83,6 @@ export function Dev() {
         if (stale) return;
         setInstalled(new Set(list.map((a) => a.id)));
         setCopies(new Map(list.flatMap((a) => (a.bundleId ? [[a.bundleId, a.id] as const] : []))));
-        setFilesApp(list.find((a) => a.bundleId === FILES_APP_DID)?.id);
       }, () => {});
     load();
     const off = onAppsChanged(load);
@@ -109,13 +110,6 @@ export function Dev() {
     }
   }
 
-  /** The Files app, as Home's dock opens it: the one here, or for the App Store's members the store's, which this adds. */
-  async function openFiles() {
-    if (filesApp) return void launch(filesApp);
-    const listed = await loadCatalog().then(storeFilesApp, (e: unknown) => void fail(e));
-    if (listed) openFromStore(listed);
-  }
-
   const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "app"; id: string }) =>
     setMenu((current) => (current?.anchor === anchor ? null : { ...what, anchor, side: anchor.closest(".dev-side") !== null }));
   const addMenu = (anchor: HTMLElement) => toggleMenu(anchor, { kind: "add" });
@@ -138,9 +132,8 @@ export function Dev() {
             onAdd={addMenu}
             menuOpen={menu?.kind === "app" && menu.side ? menu.id : undefined}
             onMenu={appMenu}
-            onFiles={filesApp || store ? () => void openFiles() : undefined}
             store={store}
-            inStore={inStore}
+            at={inStore ? "store" : inFiles ? "files" : undefined}
             onTrash={() => setTrash(true)}
           />
         }
@@ -173,6 +166,8 @@ export function Dev() {
               else openFromStore(c);
             }}
           />
+        ) : inFiles ? (
+          <DevFiles status={status} onOpen={(f) => void openHomeFile(f).then(go, fail)} />
         ) : id === undefined ? (
           <DevHome
             apps={apps}
@@ -194,7 +189,7 @@ export function Dev() {
         ) : (
           app && <DevPreview key={app.id} app={app} restart={restart} />
         )}
-        <DevGoo onOpen={() => setMenu(null)} onAdd={addMenu} onFiles={filesApp || store ? () => void openFiles() : undefined} />
+        <DevGoo onOpen={() => setMenu(null)} onAdd={addMenu} />
       </Panels>
       <DevAsk app={app ? { id: app.id, name: app.name } : undefined} />
 
@@ -268,10 +263,9 @@ function DevSideTitle() {
 }
 
 /** Add, Quick open, Home and Files as a gooey plus beside the assistant, while the sidebar is put away. */
-function DevGoo({ onOpen, onAdd, onFiles }: {
+function DevGoo({ onOpen, onAdd }: {
   onOpen: () => void;
   onAdd: (anchor: HTMLElement) => void;
-  onFiles: (() => void) | undefined;
 }) {
   const { isOpen } = usePanels();
   const navigate = useNavigate();
@@ -280,13 +274,13 @@ function DevGoo({ onOpen, onAdd, onFiles }: {
     { icon: "add-01", label: "Add", onClick: onAdd },
     { icon: "search-01", label: "Search", onClick: openQuickOpen },
     { icon: "grid-view", label: "Apps", onClick: () => navigate("/") },
-    ...(onFiles ? [{ icon: "folder-01" as const, label: "Files", onClick: onFiles }] : []),
+    { icon: "folder-01", label: "Files", onClick: () => navigate("/dev/files") },
   ];
   return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 
 /** The left panel: Add and Home's places, over the dev apps (Drafts, which folds away), over Resources and Trash. */
-function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, onFiles, store, inStore, onTrash }: {
+function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, store, at, onTrash }: {
   apps: DevAppSummary[] | null;
   /** The app that's open. */
   id: string | undefined;
@@ -296,12 +290,10 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, onFiles, store,
   /** The app whose menu is open from its row. */
   menuOpen: string | undefined;
   onMenu: (id: string, anchor: HTMLElement) => void;
-  /** Opens the Files app, when there is one to open. */
-  onFiles: (() => void) | undefined;
   /** Whether the person has the App Store. */
   store: boolean;
-  /** The store is what's open. */
-  inStore: boolean;
+  /** The page that's open, when it is one of these. */
+  at: "store" | "files" | undefined;
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
@@ -323,14 +315,12 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, onFiles, store,
           <Icon name="grid-view" />
           Apps
         </Link>
-        {onFiles && (
-          <button type="button" className="dev-side-row" onClick={pick(onFiles)}>
-            <Icon name="folder-01" />
-            Files
-          </button>
-        )}
+        <Link to="/dev/files" className="dev-side-row" aria-current={at === "files" ? "page" : undefined} onClick={closeSheet}>
+          <Icon name="folder-01" />
+          Files
+        </Link>
         {store && (
-          <Link to="/dev/store" className="dev-side-row" aria-current={inStore ? "page" : undefined} onClick={closeSheet}>
+          <Link to="/dev/store" className="dev-side-row" aria-current={at === "store" ? "page" : undefined} onClick={closeSheet}>
             <Icon name="store-01" />
             Store
           </Link>
@@ -412,29 +402,30 @@ function useView(): [View, (view: View) => void] {
  */
 type Sides = ReadonlySet<boolean>;
 const passes = (on: Sides, is: boolean) => on.size !== 1 || on.has(is);
+const NO_SIDES: Sides = new Set();
 
 /**
- * A page's top in Developer: its title over a line about it, with a search over what it lists, Filter, the grid and
- * list switch, and its own buttons beside them.
+ * A page's top in Developer: its title over a line about it, with a search over what it lists, Filter (whose menu
+ * also has the grid and list choice), and its own buttons beside them.
  */
-function DevHead({ title, lede, search, query, onQuery, sides, on, onSides, view, onView, children }: {
+function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, onSides, view, onView, children }: {
   title: string;
   lede: string;
   /** What the search field is called. */
   search: string;
   query: string;
   onQuery: (query: string) => void;
-  /** What Filter calls the things that are, and the things that aren't. */
-  sides: readonly [is: string, not: string];
-  on: Sides;
-  onSides: (on: Sides) => void;
+  /** What Filter calls the things that are, and the things that aren't; without them its menu has the view alone. */
+  sides?: readonly [is: string, not: string];
+  on?: Sides;
+  onSides?: (on: Sides) => void;
   view: View;
   onView: (view: View) => void;
   children?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<HTMLElement | null>(null);
-  const chosen = [true, false].filter((side) => on.has(side)).map((side) => sides[side ? 0 : 1]);
+  const chosen = sides ? [true, false].filter((side) => on.has(side)).map((side) => sides[side ? 0 : 1]) : [];
   return (
     <header className="dev-head">
       <div className="dev-head-text">
@@ -462,35 +453,37 @@ function DevHead({ title, lede, search, query, onQuery, sides, on, onSides, view
         <IconButton
           icon="filter-horizontal"
           data-badge={on.size > 0 ? "on" : "off"}
-          label={chosen.length === 0 ? "Filter apps" : `Filter apps: ${chosen.join(", ")}`}
-          data-tip="Filter"
+          label={!sides ? "View" : chosen.length === 0 ? "Filter" : `Filter: ${chosen.join(", ")}`}
+          data-tip={sides ? "Filter" : "View"}
           aria-haspopup="menu"
           aria-expanded={filter !== null}
           onClick={(e) => setFilter(filter ? null : e.currentTarget)}
         />
-        <IconButton
-          label={view === "grid" ? "Show apps as a list" : "Show apps as a grid"}
-          data-tip={view === "grid" ? "List view" : "Grid view"}
-          onClick={() => onView(view === "grid" ? "list" : "grid")}
-        >
-          <IconSwap name={view === "grid" ? "left-to-right-list-bullet" : "grid-view"} size={18} />
-        </IconButton>
         {children}
       </div>
       {filter && (
-        <Menu label="Filter apps" anchor={filter} align="end" onClose={() => setFilter(null)}>
-          {[true, false].map((side) => (
-            <MenuItem
-              key={String(side)}
-              checked={on.has(side)}
-              keepOpen
-              onClick={() => onSides(new Set(on.has(side) ? [...on].filter((o) => o !== side) : [...on, side]))}
-            >
-              {sides[side ? 0 : 1]}
-            </MenuItem>
-          ))}
-          <MenuSeparator />
-          <MenuItem disabled={on.size === 0} keepOpen onClick={() => onSides(new Set())}>Reset</MenuItem>
+        <Menu label={sides ? "Filter" : "View"} anchor={filter} align="end" onClose={() => setFilter(null)}>
+          {sides && onSides && (
+            <>
+              {[true, false].map((side) => (
+                <MenuItem
+                  key={String(side)}
+                  checked={on.has(side)}
+                  keepOpen
+                  onClick={() => onSides(new Set(on.has(side) ? [...on].filter((o) => o !== side) : [...on, side]))}
+                >
+                  {sides[side ? 0 : 1]}
+                </MenuItem>
+              ))}
+              <MenuSeparator />
+              <MenuItem disabled={on.size === 0} keepOpen onClick={() => onSides(new Set())}>Reset</MenuItem>
+              <MenuSeparator />
+            </>
+          )}
+          <MenuSub label="View" icon={view === "grid" ? "grid-view" : "left-to-right-list-bullet"}>
+            <MenuItem icon="grid-view" checked={view === "grid"} onClick={() => onView("grid")}>Grid</MenuItem>
+            <MenuItem icon="left-to-right-list-bullet" checked={view === "list"} onClick={() => onView("list")}>List</MenuItem>
+          </MenuSub>
         </Menu>
       )}
     </header>
@@ -562,6 +555,77 @@ function DevStore({ copies, opening, status, onOpen }: {
           </section>
         )}
         {shown?.length === 0 && <p className="dev-home-none">{listed?.length ? "No apps match." : "No apps in the store yet."}</p>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * /dev/files: the files as cards, as /dev has the drafts, a tab for all of them and one for each place they are kept (this
+ * device, appOS cloud and any other host that has one, as the Files app has them), the last opened first, as Home lists them. A card has the file's app's icon, where the file is and when it was last opened; one opens as
+ * Quick open opens it.
+ */
+function DevFiles({ status, onOpen }: { status: string | null; onOpen: (file: HomeFile) => void }) {
+  const [tree, setTree] = useState<{ files: HomeFile[]; folders: HostFolder[] } | Error>();
+  const [reread, setReread] = useState(0);
+  const [query, setQuery] = useState("");
+  /** The tab: a place files are kept, or all of them ("", which no host is called). */
+  const [host, setHost] = useState("");
+  const [view, setView] = useView();
+  useEffect(() => {
+    let stale = false;
+    void loadFileTree().then(
+      (t) => !stale && setTree(t),
+      (e: unknown) => !stale && setTree(e instanceof Error ? e : new Error(String(e))),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [reread]);
+  const loaded = tree && !(tree instanceof Error) ? tree : undefined;
+  const wanted = query.trim().toLowerCase();
+  const hosts = [...new Set([DEVICE, CLOUD, ...(loaded?.files.map((f) => f.host) ?? [])])];
+  const here = loaded?.files.filter((f) => !host || f.host === host);
+  const shown = here?.filter((f) => f.title.toLowerCase().includes(wanted));
+  // Where a file is: its folders on its host, after the host where every host's files show, so two of one name are told apart.
+  const place = (f: HomeFile) => [...(host ? [] : [hostLabel(f.host)]), ...folderNames(loaded?.folders ?? [], f.folder, f.host)].join(" › ");
+
+  return (
+    <div className="dev-home">
+      <div className="dev-home-column">
+        <DevHead title="Files" lede="Everything your apps have saved, on this device and your hosts." search="Search files" query={query} onQuery={setQuery} view={view} onView={setView} />
+        {status && <p className="dev-home-status" role="status">{status}</p>}
+        <Tabs className="dev-tabs" label="Where files are kept" items={[{ value: "", label: "All" }, ...hosts.map((h) => ({ value: h, label: hostLabel(h) }))]} value={host} onChange={setHost}>
+          {tree instanceof Error && (
+            <p className="dev-home-none" role="alert">
+              Couldn&apos;t list your files: {tree.message}{" "}
+              <Button className="secondary" onClick={() => (setTree(undefined), setReread((n) => n + 1))}>
+                Try again
+              </Button>
+            </p>
+          )}
+          {shown && shown.length > 0 && (
+            <section className="dev-group" aria-label="Files">
+              <ul className="dev-cards" data-view={view}>
+                {shown.map((f) => (
+                  <li key={f.key} className="dev-card">
+                    <button type="button" className="dev-card-open" onClick={() => onOpen(f)}>
+                      <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
+                      <span className="dev-card-text">
+                        <span className="dev-card-title">{f.title}</span>
+                        <span className="dev-card-desc">
+                          {[f.app.name, place(f)].filter(Boolean).join(" · ")}
+                          {f.at ? ` · Opened ${ago(f.at)}` : ""}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {shown?.length === 0 && <p className="dev-home-none">{here?.length ? "No files match." : host ? "No files here yet." : "No files yet. Open an app to make one."}</p>}
+        </Tabs>
       </div>
     </div>
   );
