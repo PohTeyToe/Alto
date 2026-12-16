@@ -388,7 +388,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     }
     if (!sessionTokenFits(claims, id, origin)) return challenge(true);
     if (Number(h.get("content-length")) > LIMITS.requestBytes) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
-    let body: Uint8Array | null = null;
+    let body: Uint8Array<ArrayBuffer> | null = null;
     if (request.method === "POST") {
       const bytes = await readRequestCapped(request, LIMITS.requestBytes);
       if (!bytes) return fail("too-big", "Request bodies are capped at 1 MB.", 413);

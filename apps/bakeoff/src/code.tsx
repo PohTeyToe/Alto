@@ -22,6 +22,9 @@ const ICONS: Record<string, LucideIcon> = {
   Agent: Bot,
 };
 
+/** The agent's repository is /work in its container: a path in it shows from there. */
+export const local = (path: string) => (path.startsWith("/work/") ? path.slice("/work/".length) : path);
+
 /** A tool's icon, by its name. */
 export const toolIcon = (name: string): LucideIcon => ICONS[name] ?? Wrench;
 

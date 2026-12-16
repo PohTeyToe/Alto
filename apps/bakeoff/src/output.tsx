@@ -7,7 +7,7 @@ import { cn } from "appos-ui";
 import { Bot, ChevronRight, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 import { useMemo, useState, type ComponentProps } from "react";
 import remarkGfm from "remark-gfm";
-import { Command, Pre, toolIcon, useHighlighted } from "./code";
+import { Command, Pre, local, toolIcon, useHighlighted } from "./code";
 import type { Entry, Run } from "../backend/src/store";
 
 type Part = Exclude<ThreadMessageLike["content"], string>[number];
@@ -97,8 +97,6 @@ const Markdown = () => <MarkdownTextPrimitive className="prose" smooth={false} r
 /** A note of the runner's in the middle of the output. */
 const Note = ({ data }: { data: unknown }) => <p className="text-meta whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{String(data)}</p>;
 
-/** The agent's repository is /work in its container: a path in it shows from there. */
-const local = (arg: string) => (arg.startsWith("/work/") ? arg.slice("/work/".length) : arg);
 
 /**
  * A tool call: its icon, its name and its own title when it gives one (with the main argument under it), else the main

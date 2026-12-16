@@ -12,7 +12,8 @@ import { Markdown } from "appos-ui/markdown";
 import { Bot, ChevronRight, Clock, Coins, Cpu, GitBranch, ListTree, MessageSquareText, Minimize2, TriangleAlert, User, type LucideIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TRACE_CONVERTER, type Run, type TraceChunk } from "../backend/src/store";
-import { Command, Pre, toolIcon } from "./code";
+import { Command, Pre, local, toolIcon } from "./code";
+import { plural } from "./words";
 
 /** The trace as ATIF, or why it can't be read. */
 function traceDocument(agent: Run["agent"], trace: TraceChunk[]): { document: AtifTrajectoriesDocument; problem?: undefined } | { document?: undefined; problem: string } {
@@ -176,8 +177,6 @@ function tokens(n: number): string {
   return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
 }
 
-const plural = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
-
 /** The time now, again every second while `on`. */
 function useNow(on: boolean): number {
   const [now, setNow] = useState(Date.now);
@@ -232,7 +231,13 @@ export function Trace({ run, trace }: { run: Run; trace: TraceChunk[] }) {
   const span = Number.isFinite(origin) ? finish - origin : 0;
 
   // The run's last words, open once it's over: usually its answer.
-  const answer = live ? undefined : rows.findLast((r) => r.depth === 0 && r.badge === "Said")?.id;
+  let answer: string | undefined;
+  for (let i = rows.length - 1; !live && i >= 0; i--) {
+    if (rows[i]!.depth === 0 && rows[i]!.badge === "Said") {
+      answer = rows[i]!.id;
+      break;
+    }
+  }
   const from = Math.max(0, rows.length - shown);
   return (
     <article aria-label="Trace" className="flex max-w-4xl min-w-0 flex-col gap-4 py-5">
@@ -416,8 +421,6 @@ function Opened({ row }: { row: Row }) {
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
-/** The agent's repository is /work in its container: a path in it shows from there. */
-const local = (path: string) => (path.startsWith("/work/") ? path.slice("/work/".length) : path);
 
 /** A tool call's arguments, as fits the tool: a shell command laid out, an edit as a diff, anything else as JSON. */
 function Call({ name, args }: { name: string; args: Record<string, unknown> }) {

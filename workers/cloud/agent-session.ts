@@ -20,7 +20,7 @@
 // was opened with: the app sees an agent of the person, never the token. Events come from one events/stream per event
 // the file lists, opened here with the cursor kept here, so a restart resumes; an alarm every 30 s reopens any that
 // ended while a file is open.
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView } from "./agents";
 import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import { instanceName } from "./routing";

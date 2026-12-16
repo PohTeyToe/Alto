@@ -443,9 +443,10 @@ async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "e
   const text = await res.text();
   // A Streamable HTTP server may answer one message as an SSE stream: its first data line is the answer.
   const data = res.headers.get("content-type")?.includes("text/event-stream") ? /^data: ?(.*)$/m.exec(text)?.[1] ?? "" : text;
-  let out: { result?: T; error?: { message?: string }; message?: string } | null = null;
+  type Answer = { result?: T; error?: { message?: string }; message?: string };
+  let out: Answer | null = null;
   try {
-    out = JSON.parse(data) as typeof out;
+    out = JSON.parse(data) as Answer;
   } catch {
     /* not JSON: refused below */
   }

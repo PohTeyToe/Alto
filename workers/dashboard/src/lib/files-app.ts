@@ -6,7 +6,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on appOS's own domain, so only appOS's key signs a
 // bundle that passes as it.
-import { listApps, type InstalledApp } from "./apps";
+import { listApps, type AppSummary } from "./apps";
 import { forkPlan } from "./file-fork";
 import { forkFile } from "./fork";
 import { callByDid } from "./backend";
@@ -61,7 +61,7 @@ interface FilesOps {
   /** Opens a live file in its app's tab. */
   open(liveFile: string): void;
   /** appOS's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
-  askFork(fork: InstalledApp, fileName: string): Promise<boolean>;
+  askFork(fork: AppSummary, fileName: string): Promise<boolean>;
 }
 
 /** A cloud file the user owns, which their Drive names and places; or the reason it isn't. */
