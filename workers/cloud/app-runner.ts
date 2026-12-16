@@ -2123,7 +2123,8 @@ export class AppRunner extends DurableObject<Env> {
     const bucket = this.env.BLOBS;
     // The prefix is a hash of the instance's name: nothing about the app or the LiveWorker is readable in the bucket.
     const prefix = await sha256Hex(new TextEncoder().encode(this.#name()));
-    this.#blobStore = new Blobs({
+    // Calls that arrived together all awaited the prefix: the first makes the one Blobs (its room holds are in memory).
+    this.#blobStore ??= new Blobs({
       exec: (query, ...params) => this.ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       objects: r2Objects(bucket, prefix),
       most: LIMITS.blobRoomBytes,
