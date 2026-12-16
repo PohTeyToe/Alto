@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useArmed } from "../components/useArmed";
-import { signIn, useAccount } from "../lib/cloud";
+import { useAccount } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
 import { listApps } from "../lib/apps";
 
 // appOS's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the

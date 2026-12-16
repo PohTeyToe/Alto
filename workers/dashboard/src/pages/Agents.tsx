@@ -8,7 +8,8 @@ import { Button, IconButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { ownCloudTree, useAccount, signIn } from "../lib/cloud";
+import { ownCloudTree, useAccount } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
 import { addWithKey, addWithSignIn, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {

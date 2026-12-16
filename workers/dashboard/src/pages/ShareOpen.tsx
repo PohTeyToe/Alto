@@ -23,7 +23,7 @@ import { installCloudBuild } from "../lib/updates";
 import { appHash, installFrom } from "../lib/hosted";
 import { bundleUrl } from "../lib/bundle-url";
 import { backendApp, noteShellJoin, shareCall } from "../lib/backend";
-import { signIn } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
 import { useArmed } from "../components/useArmed";
 import { cleanAppPath } from "../lib/app-url";
 import { BUNDLE_HASH } from "../lib/swbn/integrity";

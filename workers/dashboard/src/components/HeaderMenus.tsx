@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { notifications, signIn, signOut, type CloudNotice } from "../lib/cloud";
+import { notifications, signOut, type CloudNotice } from "../lib/cloud";
+import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { grantsOf, requestPermission } from "../lib/permissions";

@@ -12,8 +12,8 @@ import {
   loadAccount,
   resolvePath,
   shareLink,
-  signIn,
 } from "./cloud";
+import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";

@@ -8,6 +8,7 @@ import { Apps } from "./Apps";
 import { DemoViewer, Demos, demos, type Demo } from "./Demos";
 import { DocReader, Docs, type Doc } from "./Docs";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
+import { leave, signIn } from "../src/lib/sign-in";
 
 /** Signed in and let into Home (worker.ts landingPage sets <html data-signed-in>); never set by the dev server. */
 const member = document.documentElement.hasAttribute("data-signed-in");
@@ -19,29 +20,12 @@ query.delete("error_description");
 const HOME = `/${query.size ? `?${query}` : ""}`;
 
 /**
- * Leaves this page, once: a second tap while the first is on its way (a double tap, or one more while accounts
- * redirects back) started a second sign-in, which cut off the first after it had signed in. Taps count again when the
- * page comes back (Back, from the back-forward cache) or the way out was stopped.
- */
-let leaving = false;
-addEventListener("pageshow", () => (leaving = false));
-function leave(url: string) {
-  if (leaving) return;
-  leaving = true;
-  setTimeout(() => (leaving = false), 10_000);
-  location.assign(url);
-}
-
-/**
  * Home for a member, else sign-in, which comes back to Home. The sign-in drops a #fragment (a link's key, not one of
  * this page's own #ex-… sections), so it is kept for the shell to put back as it starts (members-only.ts SIGN_IN_JS).
  */
 function open() {
   if (member) return leave(HOME);
-  try {
-    if (location.hash && !location.hash.startsWith("#ex-")) sessionStorage.setItem("appos:return-hash", JSON.stringify({ path: HOME, hash: location.hash }));
-  } catch {}
-  leave(`/api/auth/login?return=${encodeURIComponent(HOME)}`);
+  signIn(location.hash.startsWith("#ex-") ? HOME : HOME + location.hash);
 }
 
 export function Explore() {
@@ -59,7 +43,7 @@ export function Explore() {
     </Button>
   );
   const create = (
-    <Button key="create" variant="primary" size="lg" onClick={() => leave(member ? "/dev" : `/api/auth/login?return=${encodeURIComponent("/dev")}`)}>
+    <Button key="create" variant="primary" size="lg" onClick={() => (member ? leave("/dev") : signIn("/dev"))}>
       {t.create}
     </Button>
   );
