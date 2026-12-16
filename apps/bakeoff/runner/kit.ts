@@ -33,6 +33,8 @@ const KIT_FILES = import.meta.glob(
     // appOS's CLI's developer commands, the kit's CLI (KIT_CLI runs them).
     "./packages/appos-cli/dev/commands.mjs",
     "./workers/dashboard/src/lib/pack.ts",
+    // The pack's walk (which files go in, by name), which the commands import from the SDK's source.
+    "./packages/appos-client/src/pack-walk.ts",
     // The signing code the commands and pack.ts import from source, and the OS roles its manifest.ts reads.
     "./workers/dashboard/src/lib/swbn/*.ts",
     "./workers/dashboard/src/lib/roles.ts",
