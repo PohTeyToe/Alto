@@ -20,7 +20,7 @@
     "explore:build": "vite build -c workers/dashboard/explore/vite.config.ts",
     "host:kit": "node packages/host-kit/build.mjs",
     "host:build": "vite build -c packages/appos-host/vite.config.ts && tsc -p packages/appos-host/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-host",
-    "client:build": "vite build -c packages/appos-client/vite.config.ts && tsc -p packages/appos-client/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-client",
+    "client:build": "vite build -c packages/appos/vite.config.ts && tsc -p packages/appos/tsconfig.build.json && node scripts/prune-types.mjs packages/appos",
     "typecheck": "tsc --noEmit && tsc -p packages/appos-cli --noEmit && tsc -p apps/riff && tsc -p apps/harvest/cli && tsc -p apps/bakeoff/runner && tsc -p apps/tracelake/cli && tsc -p apps/mint/cli && pnpm -C packages/apposd typecheck",
     "cloud:deploy": "node scripts/deploy-worker.mjs workers/cloud/wrangler.jsonc",
     "tracehub:sync": "node apps/tracehub/sync.mjs",

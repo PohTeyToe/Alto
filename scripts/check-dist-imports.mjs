@@ -4,7 +4,7 @@
 // `new URL("..", import.meta.url)` as a data: URL, and 0.0.33's ./next threw on import), so npm-publish.yml runs
 // this after the build, before packing.
 //
-//   node scripts/check-dist-imports.mjs packages/appos-client
+//   node scripts/check-dist-imports.mjs packages/appos
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";

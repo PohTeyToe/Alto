@@ -13,7 +13,7 @@ importers:
         version: 4.0.118(zod@4.6.7)
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:packages/appos-client
+        version: link:packages/appos
       '@assistant-ui/react':
         specifier: 0.15.38
         version: 0.15.38(@opentelemetry/api@1.9.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.1.3(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -341,7 +341,7 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../packages/appos-client
+        version: link:../../packages/appos
       '@shikijs/langs':
         specifier: 4.6.0
         version: 4.6.0
@@ -378,7 +378,7 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -418,7 +418,7 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -442,13 +442,13 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
 
   apps/examples/examples/02-embedding/01-without-react/app:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -492,7 +492,7 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -553,7 +553,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -631,7 +631,7 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -699,7 +699,7 @@ importers:
     devDependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -760,7 +760,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -834,7 +834,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -905,7 +905,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -979,7 +979,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1053,7 +1053,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1127,7 +1127,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../../../../../packages/appos-client
+        version: link:../../../../../../packages/appos
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1256,7 +1256,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../../packages/appos-client
+        version: link:../../packages/appos
       appos-ui:
         specifier: workspace:*
         version: link:../../packages/appos-ui
@@ -1410,7 +1410,7 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  packages/appos-client:
+  packages/appos:
     dependencies:
       esbuild-wasm:
         specifier: 0.28.2
@@ -1434,7 +1434,7 @@ importers:
     dependencies:
       '@assistant-ui/appos':
         specifier: workspace:*
-        version: link:../appos-client
+        version: link:../appos
       statewire:
         specifier: 0.37.0
         version: 0.37.0(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)

@@ -47,7 +47,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigned } from "./sign-client.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
-import { isBuildOutput, packPath, packWalk } from "../../../packages/appos-client/src/pack-walk.ts";
+import { isBuildOutput, packPath, packWalk } from "../../../packages/appos/src/pack-walk.ts";
 // @ts-expect-error: plain JS, no types
 import { crashText, logFailure } from "../../../packages/appos-cli/bin/failure-log.js";
 

@@ -16,7 +16,7 @@ export const SHELL_CALL_HEADER = "x-appos-shell";
 
 /**
  * On an app frame's call to a LiveWorker, from the frame of a file another app shows (appos.embedFile), set by the shell
- * on what it carries and by appos-client on the frame's own calls: the call runs as a viewer at most, whatever the
+ * on what it carries and by @assistant-ui/appos on the frame's own calls: the call runs as a viewer at most, whatever the
  * person's role (the only value is "viewer"). It can only lower a role, so the cloud takes it from any caller. A
  * WebSocket names it as ROLE_CAP_PARAM, since a browser's socket carries no headers.
  */

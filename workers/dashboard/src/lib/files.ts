@@ -20,8 +20,8 @@ import { canMakeOnHosts, classesOf, createFile } from "./picker";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 import { movesIn } from "./moves-in";
-// What the shell answers appos.files.all(): the SDK's published types (packages/appos-client).
-import type { FileIndex } from "../../../../packages/appos-client/src/index.ts";
+// What the shell answers appos.files.all(): the SDK's published types (packages/appos).
+import type { FileIndex } from "../../../../packages/appos/src/index.ts";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
 type FileHost = string;

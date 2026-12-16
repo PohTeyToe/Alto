@@ -29,7 +29,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
-import { isBuildOutput, packPath, packWalk } from "../../appos-client/src/pack-walk.ts";
+import { isBuildOutput, packPath, packWalk } from "../../appos/src/pack-walk.ts";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
@@ -175,10 +175,10 @@ let adapterPath;
  * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
  */
 function nextAdapter(dir) {
-  if (existsSync(resolve(repo, "packages/appos-client/src/next/adapter.ts"))) {
+  if (existsSync(resolve(repo, "packages/appos/src/next/adapter.ts"))) {
     if (!adapterPath) {
       run("pnpm", ["client:build"], repo);
-      adapterPath = resolve(repo, "packages/appos-client/dist/next.js");
+      adapterPath = resolve(repo, "packages/appos/dist/next.js");
     }
     return adapterPath;
   }

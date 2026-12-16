@@ -17,8 +17,8 @@ import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin } from "vite";
-import { ApiUses } from "../packages/appos-client/src/apis.ts";
-import { startupAssets } from "../packages/appos-client/src/startup.ts";
+import { ApiUses } from "../packages/appos/src/apis.ts";
+import { startupAssets } from "../packages/appos/src/startup.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 
 /**

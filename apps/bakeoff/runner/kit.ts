@@ -13,17 +13,17 @@ import { dirname, join, resolve, sep } from "node:path";
  */
 export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 
-/** The kit's sources, keyed by their paths in the repository ("./packages/appos-client/README.md"). */
+/** The kit's sources, keyed by their paths in the repository ("./packages/appos/README.md"). */
 const KIT_FILES = import.meta.glob(
   [
-    "./packages/appos-client/README.md",
-    "./packages/appos-client/package.json",
+    "./packages/appos/README.md",
+    "./packages/appos/package.json",
     // The SDK as npm has it, built (vite.config.ts builds it first): its source imports appOS's workers/dashboard/src/lib
     // by paths out of the package, which break once an agent copies it into its repository. The page's entry and its
     // types only: the build tools stay out, and the kit's CLI packs and signs instead.
-    "./packages/appos-client/dist/index.js",
-    "./packages/appos-client/dist/types/packages/appos-client/src/*.d.ts",
-    "!./packages/appos-client/dist/types/packages/appos-client/src/{vite,pack}.d.ts",
+    "./packages/appos/dist/index.js",
+    "./packages/appos/dist/types/packages/appos/src/*.d.ts",
+    "!./packages/appos/dist/types/packages/appos/src/{vite,pack}.d.ts",
     "./packages/appos-statewire/package.json",
     "./packages/appos-statewire/src/**/*",
     "./apps/baseline/**/*",
@@ -62,7 +62,7 @@ function kitFiles(): Record<string, string> {
   ];
   const rewrites: Record<string, (text: string) => string> = {
     // The built SDK's page entry alone, as npm exports it (publishConfig), without the build tools' dependencies.
-    "packages/appos-client/package.json": (text) => {
+    "packages/appos/package.json": (text) => {
       const { name, version, type, publishConfig } = JSON.parse(text) as { name: string; version: string; type: string; publishConfig: { exports: Record<string, unknown> } };
       return `${JSON.stringify({ name, version, type, exports: { ".": publishConfig.exports["."] } }, null, 2)}\n`;
     },

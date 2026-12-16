@@ -31,7 +31,7 @@ import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, 
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
-import { compile } from "../../../packages/appos-client/src/next/routes";
+import { compile } from "../../../packages/appos/src/next/routes";
 import { appPath } from "./app-path";
 import { keepFloor } from "./floor";
 import { AI_GATEWAY_HOST } from "../../dashboard/src/lib/ai-gateway";
@@ -606,7 +606,7 @@ async function inBundle(path: string): Promise<boolean> {
 }
 
 /**
- * Hands a request to the page that made it (packages/appos-client/src/next/page.ts):
+ * Hands a request to the page that made it (packages/appos/src/next/page.ts):
  * it sends route handler requests to the app's server Worker through the backend
  * handle, or runs the server module itself, and model calls to the shell's AI.
  * The response streams back over a MessagePort.

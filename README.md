@@ -12,7 +12,7 @@ Make an app with `pnpm app:new <name>`, run it with `pnpm app dev <name>`, ship 
 
 ```
 apps/       the App Store's apps
-packages/   the libraries: appos-client (@assistant-ui/appos), appos-host (@assistant-ui/appos-host), appos-cli,
+packages/   the libraries: appos (@assistant-ui/appos), appos-host (@assistant-ui/appos-host), appos-cli,
             appos-land (pnpm land, the Board's too), appos-statewire, appos-ui, atif, atif-ui, host-kit (the Node
             host kit nomOS vendors) and apposd (an appOS host you run yourself, on a Mac or Linux, each live file in
             its own box)

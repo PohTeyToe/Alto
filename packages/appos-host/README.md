@@ -45,7 +45,7 @@ import { embedApp, unstable_dbatBroker } from "@assistant-ui/appos-host";
 
 const broker = unstable_dbatBroker({
   host: "https://appos.assistant-ui.workers.dev",
-  clientId: "https://example.com/appos-client.json", // your client metadata, on your origin
+  clientId: "https://example.com/oauth-client.json", // your client metadata, on your origin
   redirectUri: "https://example.com/apps", // listed in its redirect_uris
   onSignInRequired: () => showButton(() => broker.signIn()),
 });

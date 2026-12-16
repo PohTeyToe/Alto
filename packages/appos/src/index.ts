@@ -1,4 +1,4 @@
-// appos-client: what an app's frame uses to reach its LiveWorkers
+// @assistant-ui/appos: what an app's frame uses to reach its LiveWorkers
 // (apps/examples/gallery/docs/01-spec/08-live-workers.md), and to know its own version.
 //
 //   import { appos } from "@assistant-ui/appos";

@@ -8,7 +8,7 @@ import { serveAi } from "./capabilities/ai";
 import { runningApps } from "./logs";
 import { TOOL_DEFS } from "./tool-defs";
 import { createTools } from "./tools";
-import { runToolLoop, type LoopMessage, type LoopTool } from "../../../../packages/appos-client/src/tool-loop.ts";
+import { runToolLoop, type LoopMessage, type LoopTool } from "../../../../packages/appos/src/tool-loop.ts";
 
 export type { LoopMessage as WireMessage };
 

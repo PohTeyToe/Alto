@@ -6,7 +6,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/assistant-ui/appOS.git",
-    "directory": "packages/appos-client"
+    "directory": "packages/appos"
   },
   "type": "module",
   "bin": {
@@ -25,19 +25,19 @@
     },
     "exports": {
       ".": {
-        "types": "./dist/types/packages/appos-client/src/index.d.ts",
+        "types": "./dist/types/packages/appos/src/index.d.ts",
         "default": "./dist/index.js"
       },
       "./vite": {
-        "types": "./dist/types/packages/appos-client/src/vite.d.ts",
+        "types": "./dist/types/packages/appos/src/vite.d.ts",
         "default": "./dist/vite.js"
       },
       "./next": {
-        "types": "./dist/types/packages/appos-client/src/next/adapter.d.ts",
+        "types": "./dist/types/packages/appos/src/next/adapter.d.ts",
         "default": "./dist/next.js"
       },
       "./pack": {
-        "types": "./dist/types/packages/appos-client/src/pack.d.ts",
+        "types": "./dist/types/packages/appos/src/pack.d.ts",
         "default": "./dist/pack.js"
       }
     }
