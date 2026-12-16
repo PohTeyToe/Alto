@@ -16,10 +16,9 @@ import { loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { createDevApp, removeDevApp } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { DEVICE, folderNames, hostLabel, loadFileTree, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
-import { FILES_APP_DID } from "../lib/files-app";
 import { CLOUD } from "../lib/live-workers/model";
 import { openQuickOpen } from "../lib/sandbox";
-import { useOpenApp } from "../lib/use-open-app";
+import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
 import { DevAsk } from "./DevAsk";
@@ -47,8 +46,8 @@ export function Dev() {
   const navigate = useNavigate();
   const [apps, setApps] = useState<DevAppSummary[] | null>(null);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
-  /** The apps here by what they are a copy of (a store app's DID). */
-  const [copies, setCopies] = useState<Map<string, string>>(new Map());
+  /** The apps here, with what each is a copy of (a store app's DID). */
+  const [homeApps, setHomeApps] = useState<{ id: string; bundleId?: string }[]>([]);
   const store = useStoreAccess();
   const [trash, setTrash] = useState(false);
   const [menu, setMenu] = useState<DevMenu | null>(null);
@@ -57,7 +56,7 @@ export function Dev() {
   const [promoting, setPromoting] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : String(e));
-  const { go, launch, openFromStore, opening } = useOpenApp(fail);
+  const { go, opening, storeList } = useOpenApp(fail);
   /** Saves the open app's unsaved text now (set by its editor). */
   const flush = useRef<() => Promise<void>>(async () => {});
   const appFile = useAppFilePicker();
@@ -82,7 +81,7 @@ export function Dev() {
       void listApps().then((list) => {
         if (stale) return;
         setInstalled(new Set(list.map((a) => a.id)));
-        setCopies(new Map(list.flatMap((a) => (a.bundleId ? [[a.bundleId, a.id] as const] : []))));
+        setHomeApps(list);
       }, () => {});
     load();
     const off = onAppsChanged(load);
@@ -156,16 +155,7 @@ export function Dev() {
         }}
       >
         {inStore ? (
-          <DevStore
-            copies={copies}
-            opening={opening}
-            status={status}
-            onOpen={(c) => {
-              const here = copies.get(c.id);
-              if (here) void launch(here);
-              else openFromStore(c);
-            }}
-          />
+          <DevStore list={(catalog, query) => storeList(catalog, homeApps, query)} opening={opening} status={status} />
         ) : inFiles ? (
           <DevFiles status={status} onOpen={(f) => void openHomeFile(f).then(go, fail)} />
         ) : id === undefined ? (
@@ -491,16 +481,15 @@ function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, on
 }
 
 /**
- * /dev/store: the App Store's apps as cards, as /dev has the drafts, with a search over them. One opens as Home's
- * Store tab opens it: the copy here, or added by its first open. Files is left out, as there: it has its own row.
+ * /dev/store: the App Store's apps as cards, as /dev has the drafts, with a search over them. Which apps, what each
+ * says and what opening one does are Home's Store tab's (useOpenApp's storeList).
  */
-function DevStore({ copies, opening, status, onOpen }: {
-  /** The apps here by the store app they are a copy of. */
-  copies: Map<string, string>;
+function DevStore({ list, opening, status }: {
+  /** The store's apps matching a search, as Home lists them. */
+  list: (catalog: readonly CatalogApp[], query: string) => { items: StoreItem[]; empty: string };
   /** The store apps being added now. */
   opening: string[];
   status: string | null;
-  onOpen: (app: CatalogApp) => void;
 }) {
   const [catalog, setCatalog] = useState<CatalogApp[] | Error>();
   const [reread, setReread] = useState(0);
@@ -517,9 +506,8 @@ function DevStore({ copies, opening, status, onOpen }: {
       stale = true;
     };
   }, [reread]);
-  const wanted = query.trim().toLowerCase();
-  const listed = Array.isArray(catalog) ? catalog.filter((c) => c.id !== FILES_APP_DID) : undefined;
-  const shown = listed?.filter((c) => `${c.name} ${c.description}`.toLowerCase().includes(wanted) && passes(on, copies.has(c.id)));
+  const listed = Array.isArray(catalog) ? list(catalog, query) : undefined;
+  const shown = listed?.items.filter((s) => passes(on, s.added));
 
   return (
     <div className="dev-home">
@@ -538,14 +526,14 @@ function DevStore({ copies, opening, status, onOpen }: {
           <section className="dev-group" aria-label="Apps">
             <h3>Apps</h3>
             <ul className="dev-cards" data-view={view}>
-              {shown.map((c) => (
+              {shown.map(({ app: c, added, description, open }) => (
                 <li key={c.id} className="dev-card">
-                  <button type="button" className="dev-card-open" disabled={opening.includes(c.id)} onClick={() => onOpen(c)}>
+                  <button type="button" className="dev-card-open" disabled={opening.includes(c.id)} onClick={open}>
                     <AppIcon name={c.name} icon={c.icon} appKey={c.id} />
                     <span className="dev-card-text">
                       <span className="dev-card-title">{c.name}</span>
                       <span className="dev-card-desc">
-                        {opening.includes(c.id) ? "Opening…" : `${copies.has(c.id) ? "Added · " : ""}${c.needs ? `${c.description} Needs ${c.needs}.` : c.description}`}
+                        {opening.includes(c.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
                       </span>
                     </span>
                   </button>
@@ -554,7 +542,7 @@ function DevStore({ copies, opening, status, onOpen }: {
             </ul>
           </section>
         )}
-        {shown?.length === 0 && <p className="dev-home-none">{listed?.length ? "No apps match." : "No apps in the store yet."}</p>}
+        {shown?.length === 0 && <p className="dev-home-none">{listed!.items.length ? "No apps match." : listed!.empty}</p>}
       </div>
     </div>
   );

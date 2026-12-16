@@ -22,7 +22,7 @@ import { downloadApp, getApp, listApps, madeHere, onAppsChanged, type AppSummary
 import { publisherLabel } from "../lib/publisher";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
+import { snippet, storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { FILES_APP_DID } from "../lib/files-app";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { AGENTS_DOCS } from "../name";
@@ -66,8 +66,6 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
  */
 type Filter = "made" | "added" | "updates";
 const FILTERS: Record<Filter, string> = { made: "Made here", added: "Added", updates: "Updates" };
-/** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
-const snippet = (description?: string) => description?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;
 const passes = (on: ReadonlySet<Filter>, made: boolean, hasUpdate: boolean) =>
   (on.has("made") === on.has("added") || on.has("made") === made) && (!on.has("updates") || hasUpdate);
 
@@ -238,7 +236,7 @@ export function Dashboard() {
   );
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-  const { go, goFromHere, launch, openFromStore, opening } = useOpenApp(fail);
+  const { go, goFromHere, launch, openFromStore, opening, storeList } = useOpenApp(fail);
 
   async function makeNew(appId: string) {
     // Made either way; opened only when the person is still where they asked.
@@ -362,23 +360,19 @@ export function Dashboard() {
     open: () => editDraft(draft.id),
     ...(!adding.includes(draft.id) && itemMenu(draft.id)),
   }));
-  // The store's apps, less Files (the dock's): one here opens as on All; any other is added by its first open.
-  const inCatalog = (inStore ? listed : []).filter((c) => c.id !== FILES_APP_DID);
-  const storeItems: AppsItem[] = inCatalog.filter(matches).map((c) => {
-    const here = [...(apps?.values() ?? [])].find((a) => a.bundleId === c.id);
-    return {
-      key: c.id,
-      appKey: c.id,
-      name: c.name,
-      icon: c.icon,
-      status: opening.includes(c.id) ? "Opening…" : undefined,
-      added: Boolean(here),
-      description: snippet(c.needs ? `${c.description} Needs ${c.needs}.` : c.description),
-      open: () => (here ? void launch(here.id) : openFromStore(c)),
-    };
-  });
+  const inStoreList = storeList(inStore ? listed : [], apps?.values() ?? [], query);
+  const storeItems: AppsItem[] = inStoreList.items.map(({ app: c, added, description, open }) => ({
+    key: c.id,
+    appKey: c.id,
+    name: c.name,
+    icon: c.icon,
+    status: opening.includes(c.id) ? "Opening…" : undefined,
+    added,
+    description,
+    open,
+  }));
   const emptyMessage = inStore
-    ? (inCatalog.length ? "No apps match." : "No apps in the store yet.")
+    ? inStoreList.empty
     : tab === "drafts"
       ? (unpromoted?.length ? "No drafts match." : "No drafts yet. Choose Add → Create to start one.")
       : (installed.length || unpromoted?.length ? "No apps match." : "No apps yet. Drag an app file here.");
