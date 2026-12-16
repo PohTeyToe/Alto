@@ -567,11 +567,15 @@ export class AgentSession extends DurableObject<Env> {
     const text = await res.text();
     const answer = rpcAnswerOf(text, res.headers.get("content-type"), 1);
     if (!answer) {
-      let message = `The file answered ${res.status}.`;
+      let refusal: { error?: string; message?: string } = {};
       try {
-        message = (JSON.parse(text) as { message?: string }).message ?? message;
+        refusal = JSON.parse(text) as typeof refusal;
       } catch {}
-      throw new UpstreamError(message);
+      // The runner's own refusals, in words for the session page.
+      if (refusal.error === "no-mcp") throw new UpstreamError(`${f.name}'s app serves no agent tools (it doesn't declare appos.mcp), so it can't be opened in a session.`);
+      if (refusal.error === "not-member") throw new UpstreamError(`You no longer have access to ${f.name}.`);
+      if (refusal.error === "not-started") throw new UpstreamError(`Open ${f.name} in appOS once first, so its app starts in the cloud.`);
+      throw new UpstreamError(refusal.message ?? `${f.name} answered ${res.status}.`);
     }
     if (answer.error) throw new UpstreamError(answer.error.message ?? "The file refused the call.", answer.error.code);
     return answer.result;
