@@ -32,6 +32,14 @@ export function sessionOfResource(raw: unknown, origin: string): string | undefi
   return id && raw === `${origin}${sessionPath(id)}` ? id : undefined;
 }
 
+/**
+ * Whether a verified file token is for session `id`'s MCP server on `origin`: issued here, for the session (not a
+ * file), with the session's URL as its audience. A token for another session, or for a file, never is.
+ */
+export function sessionTokenFits(claims: { iss: string; app: string; lw: string; aud: string }, id: string, origin: string): boolean {
+  return !!origin && claims.iss === origin && claims.app === SESSION_APP && claims.lw === id && claims.aud === `${origin}${sessionPath(id)}`;
+}
+
 /** Names no open file may take as its alias: the session's own tools and statewire's. */
 export const RESERVED_ALIASES = new Set(["session", "wait_for_events", "file"]);
 
