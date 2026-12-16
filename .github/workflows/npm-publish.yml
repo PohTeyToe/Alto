@@ -40,7 +40,8 @@ jobs:
       - run: node scripts/check-exports.mjs --publish=packages/${{ matrix.package }}
       - run: pnpm ${{ matrix.package == 'appos' && 'client' || 'host' }}:build
       - run: node scripts/check-dist-imports.mjs packages/${{ matrix.package }}
-      # A version npm has staged but not yet released is invisible to npm view; the publish step skips it on npm's 409.
+      # A version npm has staged but not yet released is invisible to npm view; the publish step skips it on npm's refusal
+      # (409 while staged, 403 once its release lands mid-run).
       - name: Is this version on npm yet?
         working-directory: packages/${{ matrix.package }}
         run: |
@@ -103,8 +104,8 @@ jobs:
           if [ "$(cat "$RUNNER_TEMP/pack/publish")" != true ]; then echo "Nothing new to publish."; exit 0; fi
           status=0
           npm publish --access public --loglevel verbose "$RUNNER_TEMP"/pack/*.tgz 2>&1 | tee "$RUNNER_TEMP/publish.log" || status=$?
-          if [ "$status" != 0 ] && grep -q 'Cannot publish over previously staged version' "$RUNNER_TEMP/publish.log"; then
-            echo "npm already has this version staged, waiting for its release; nothing to publish."
+          if [ "$status" != 0 ] && grep -qiE 'Cannot publish over (previously staged version|the previously published versions)' "$RUNNER_TEMP/publish.log"; then
+            echo "npm already has this version, staged or released; nothing to publish."
             exit 0
           fi
           exit "$status"
