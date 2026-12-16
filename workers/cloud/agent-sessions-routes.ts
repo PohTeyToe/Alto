@@ -4,6 +4,7 @@
 //   POST   /agents { name? }                a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
 //   POST   /agents/<id>/end                 ends it (can't be undone)
+//   PATCH  /agents/<id> { agentsOpen }      "Agents can open files" (files.open), on or off
 //   POST   /agents/<id>/files { app, lw, name?, alias?, role? } | { path, alias?, role? }
 //                                           opens one of their files in it (path: its address, for the CLI)
 //   DELETE /agents/<id>/files/<alias>       closes it (a file or a connection)
@@ -57,6 +58,11 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   if (rest === "" && request.method === "GET") {
     const v = await stub.view(user);
     return v ? json({ session: v }) : fail("no-session", "No such session.", 404);
+  }
+  if (rest === "" && request.method === "PATCH") {
+    const body = (await jsonBody(request)) as { agentsOpen?: unknown } | null;
+    if (typeof body?.agentsOpen !== "boolean") return fail("bad-request", "Send { agentsOpen }.", 400);
+    return (await stub.setAgentsOpen(user, body.agentsOpen)) ? json({ session: await stub.view(user) }) : fail("no-session", "No such session, or it ended.", 404);
   }
   if (rest === "/end" && request.method === "POST") return (await stub.end(user)) ? json({ ended: true }) : fail("no-session", "No such session, or it ended.", 404);
   if (rest === "/grant" && request.method === "POST") {

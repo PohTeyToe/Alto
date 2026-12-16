@@ -174,7 +174,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
         <p className="consent-lede">
           {req.session ? (
             <>
-              {req.device ? "A program" : req.client.name} wants to connect to your agent session <strong>{req.file.name}</strong>: use the tools and receive the events of the files you open in it.
+              {req.device ? "A program" : req.client.name} wants to connect to your agent session <strong>{req.file.name}</strong>: list and open any of your files in it, up to your own access to each, and use their tools and events.
             </>
           ) : (
             <>
@@ -187,7 +187,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
           <li>
             <span>As</span>
             <span>
-              {req.session ? `${me}, in the files you open in this session, at the role you open each with. Nothing else, and you can disconnect it in Agents, in appOS's menu.` : `${me}, ${req.role}. It can do what you can do in this file, and nothing in your other files.`}
+              {req.session ? `${me}, in any of your files: it can list and open them in this session (read-only unless it asks for more, never beyond your own access), and use the files you open there. Turn off "Agents can open files" on the session's page to keep it to what you open; disconnect it in Agents, in appOS's menu.` : `${me}, ${req.role}. It can do what you can do in this file, and nothing in your other files.`}
             </span>
           </li>
           <li>

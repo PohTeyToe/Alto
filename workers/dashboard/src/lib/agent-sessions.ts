@@ -39,6 +39,8 @@ export interface AgentSessionView {
   at: number;
   url: string;
   ended?: number;
+  /** "Agents can open files": files.open, and files.list's available files. */
+  agentsOpen: boolean;
   files: SessionFile[];
   agents: SessionAgent[];
 }
@@ -91,6 +93,7 @@ export const openConnection = async (id: string, connection: string, alias?: str
 export const setSwitches = async (id: string, alias: string, switches: { readOnly?: boolean; off?: string[] }) =>
   (await call<{ session: AgentSessionView }>(`/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: JSON.stringify(switches) })).session;
 export const sessionLog = async (id: string) => (await call<{ calls: SessionCall[] }>(`/${id}/log`)).calls;
+export const setAgentsOpen = async (id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(`/${id}`, { method: "PATCH", body: JSON.stringify({ agentsOpen }) })).session;
 export const disconnectAgent = async (id: string, grant: string) => (await call<{ session: AgentSessionView }>(`/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
 
 /** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */

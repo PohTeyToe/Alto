@@ -13,6 +13,7 @@ import {
   closeInSession,
   openConnection,
   sessionLog,
+  setAgentsOpen,
   setSwitches,
   type SessionCall,
   type SessionFile,
@@ -177,7 +178,12 @@ function SessionPage({ id }: { id: string }) {
       )}
       <section className="agents-section-box" aria-labelledby="files">
         <h2 id="files" className="agents-section">Files</h2>
-        {s.files.length === 0 && <p className="agents-hint">{ended ? "None." : "No files open. The agent sees only what you open here."}</p>}
+        {!ended && (
+          <label className="agents-hint">
+            <input type="checkbox" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(id, e.target.checked))} /> Agents can open files: any of yours, read-only unless they ask for more, never beyond your own access
+          </label>
+        )}
+        {s.files.length === 0 && <p className="agents-hint">{ended ? "None." : s.agentsOpen ? "No files open." : "No files open. The agent sees only what you open here."}</p>}
         <ul className="agents-list">
           {s.files.map((f) => (
             <OpenRow key={f.alias} f={f} ended={ended} onClose={() => act(() => closeInSession(id, f.alias))} onSwitch={(sw) => act(() => setSwitches(id, f.alias, sw))} />
@@ -350,7 +356,7 @@ function OpenRow({ f, ended, onClose, onSwitch }: { f: SessionFile; ended: boole
         <code>{f.alias}</code> {f.name}
       </span>
       <span className="agents-row-meta" title={f.kind ? f.url : f.app}>
-        {f.kind ? `Connection · ${hostOf(f.url ?? "")}` : ROLE[f.role]} · {on} of {f.tools.length} tools · {f.events.length} events{f.kind ? "" : ` · ${f.app}`}{f.by ? ` · opened by ${f.by}` : ""}
+        {f.kind ? `Connection · ${hostOf(f.url ?? "")}` : ROLE[f.role]} · {on} of {f.tools.length} tools · {f.events.length} events{f.kind ? "" : ` · ${f.app}`}{f.kind ? "" : ` · opened by ${f.by ?? "you"}`}
       </span>
       {!ended && (
         <>

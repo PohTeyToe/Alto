@@ -78,6 +78,8 @@ interface Meta {
   url: string;
   origin: string;
   ended?: number;
+  /** "Agents can open files" turned off on the session page: files.list shows only open files, files.open refuses. */
+  agentsOpenOff?: true;
 }
 
 interface UpTool {
@@ -234,6 +236,7 @@ export class AgentSession extends DurableObject<Env> {
       at: m.at,
       url: m.url,
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
+      agentsOpen: m.agentsOpenOff !== true,
       files: this.#files().map((f) => ({
         alias: f.alias,
         name: f.name,
@@ -353,6 +356,15 @@ export class AgentSession extends DurableObject<Env> {
     if (Array.isArray(input.off)) next.off = input.off.filter((t): t is string => typeof t === "string" && f.tools.some((x) => x.name === t));
     this.#kv.put(`file:${alias}`, next);
     this.#listChanged();
+    return true;
+  }
+
+  /** The session page's "Agents can open files" (on unless turned off). */
+  setAgentsOpen(user: string, on: boolean): boolean {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    const { agentsOpenOff: _, ...rest } = m;
+    this.#kv.put("meta", (on ? rest : { ...rest, agentsOpenOff: true }) satisfies Meta);
     return true;
   }
 
@@ -759,6 +771,8 @@ export class AgentSession extends DurableObject<Env> {
     const folderOf = new Map(drive.folders.map((f) => [f.id, f]));
     return drive.files
       .filter((d) => d.trashed === undefined)
+      // Drive lists them oldest first: the newest are kept.
+      .reverse()
       .slice(0, MAX_AVAILABLE)
       .map((d) => {
         const path = [d.name];
@@ -777,14 +791,14 @@ export class AgentSession extends DurableObject<Env> {
       {
         name: "files.list",
         description:
-          "The files open in this agent session (each one's alias, name, app, role, tools and events), and the person's own files you may open (available: each one's address and name).",
+          "The files open in this agent session (each one's alias, name, app, role, tools and events), and the person's own files you may open, newest first (available: each one's address and name; absent when the person turned off agents opening files).",
         inputSchema: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
       },
       {
         name: "files.open",
         description:
-          "Opens one of the person's files in this session: { file: its address, as files.list gives it (or its appOS link), role?: \"viewer\" for read-only }. Its tools follow as <alias>.<tool>, at most with the person's own role on it; the session picks the alias.",
+          "Opens one of the person's files in this session: { file: its address, as files.list gives it (or its appOS link), role? }. It opens as viewer (read-only tools) unless you ask for editor or owner, which it gets only up to the person's own role on it. Its tools follow as <alias>.<tool>; the session picks the alias.",
         inputSchema: { type: "object", properties: { file: { type: "string" }, role: { type: "string", enum: ["viewer", "editor", "owner"] } }, required: ["file"] },
       },
       {
@@ -907,12 +921,15 @@ export class AgentSession extends DurableObject<Env> {
     if (name === "files.list") {
       // The tools its switches leave on, as tools/list lists them (visible).
       const files = this.#files().map((f) => ({ alias: f.alias, name: f.name, app: f.app, role: f.role, ...(f.kind ? { kind: f.kind } : {}), tools: visible(f).map((t) => t.name), events: f.events.map((e) => e.name) }));
-      return textResult({ files, available: await this.#available() });
+      return textResult(this.#meta()!.agentsOpenOff ? { files } : { files, available: await this.#available() });
     }
     if (name === "files.open") {
       if (typeof args.file !== "string" || !args.file) return textResult("Send { file }: its address, as files.list gives it.", true);
       const m = this.#live()!;
-      const input = await fileToOpen({ path: args.file, role: args.role }, m.owner, m.origin, this.ctx.exports);
+      if (m.agentsOpenOff) return textResult("The person turned off agents opening files in this session.", true);
+      // Viewer unless the agent asks for more; fileToOpen caps it at the person's own role.
+      const role = args.role === "editor" || args.role === "owner" ? args.role : "viewer";
+      const input = await fileToOpen({ path: args.file, role }, m.owner, m.origin, this.ctx.exports);
       if (!input) return textResult("Nothing there, or it isn't the person's to open.", true);
       const taken = new Set(this.#files().map((f) => f.alias));
       let alias = input.alias;
