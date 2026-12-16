@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { notifications, signIn, signOut, type CloudNotice } from "../lib/cloud";
 import { useAccounts } from "../lib/accounts";
@@ -7,6 +7,7 @@ import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openSettings } from "../lib/sandbox";
+import { onThemeChanged, setTheme, theme, type Theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./Menu";
@@ -17,7 +18,7 @@ import { Icon } from "./Icon";
  * The person's avatar (the first signed-in account's face, or a blank one) and
  * appOS's menu: Manage accounts (the accounts the shell is signed in to, in Settings), the
  * notifications apps sent, Install appOS (Chromium's install dialog, or the
- * iOS hint), Settings, and Sign in or Sign out of the appOS Cloud (where it has a sign-in).
+ * iOS hint), Settings, Sign in or Sign out of the appOS Cloud (where it has a sign-in), and the theme.
  */
 export function HeaderMenus() {
   const { accounts, cloud } = useAccounts();
@@ -27,6 +28,7 @@ export function HeaderMenus() {
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const first = accounts[0];
+  const shown = useSyncExternalStore(onThemeChanged, theme);
 
   return (
     <div className="header-menus">
@@ -81,12 +83,26 @@ export function HeaderMenus() {
           {cloud.status === "signed-out" && <MenuItem onClick={() => void signIn()}>Sign in</MenuItem>}
           {cloud.status === "signed-in" && <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>}
           <MenuSeparator />
+          <MenuLabel>Theme</MenuLabel>
+          {THEMES.map((t) => (
+            <MenuItem key={t.value} checked={shown === t.value} onClick={() => setTheme(t.value)}>
+              {t.label}
+            </MenuItem>
+          ))}
+          <MenuSeparator />
           <MenuLabel>{PRODUCT_NAME} {PRODUCT_VERSION}</MenuLabel>
         </Menu>
       )}
     </div>
   );
 }
+
+/** The shell's theme, kept on this browser (src/lib/theme.ts). System follows the device. */
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
+];
 
 /**
  * The cloud's notifications to the person: what apps sent them (appos.notify()), and appOS's own, each under the name

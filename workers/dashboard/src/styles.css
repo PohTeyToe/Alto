@@ -38,42 +38,43 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
-  color-scheme: light dark;
+  /* Light unless <html data-theme="dark">: the kept choice, else the system's (src/lib/theme.ts, set before the first
+     paint by startup.ts). */
+  color-scheme: light;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.5;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a0a0a;
-    --fg: #ededed;
-    --muted: #8f8f8f;
-    --border: #262626;
-    --subtle: #111111;
-    --accent: #ededed;
-    --danger: #ff6369;
-    --tile-edge: rgb(255 255 255 / 0.1);
-    --badge: #3b8eff;
-    --input: color-mix(in srgb, var(--fg) 14%, transparent);
-    --fill: color-mix(in srgb, var(--fg) 5%, transparent);
-    --fill-hover: color-mix(in srgb, var(--fg) 8%, transparent);
-    --ring: color-mix(in srgb, var(--fg) 60%, transparent);
-    --popover: #171717;
-    --ink: var(--fg);
-    --ink-secondary: #cccccc;
-    --ink-subtle: #a3a3a3;
-    --placeholder: #737373;
-    --selected: var(--fill-hover);
-    --hover: var(--fill-hover);
-    --line: var(--border);
-    --solid: var(--fg);
-    --on-danger: #0a0a0a;
-    --scrim: #00000088;
-    --dialog-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 16px rgb(0 0 0 / 0.4), 0 24px 64px rgb(0 0 0 / 0.6);
-    --menu-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.4);
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8f8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --fg: #ededed;
+  --muted: #8f8f8f;
+  --border: #262626;
+  --subtle: #111111;
+  --accent: #ededed;
+  --danger: #ff6369;
+  --tile-edge: rgb(255 255 255 / 0.1);
+  --badge: #3b8eff;
+  --input: color-mix(in srgb, var(--fg) 14%, transparent);
+  --fill: color-mix(in srgb, var(--fg) 5%, transparent);
+  --fill-hover: color-mix(in srgb, var(--fg) 8%, transparent);
+  --ring: color-mix(in srgb, var(--fg) 60%, transparent);
+  --popover: #171717;
+  --ink: var(--fg);
+  --ink-secondary: #cccccc;
+  --ink-subtle: #a3a3a3;
+  --placeholder: #737373;
+  --selected: var(--fill-hover);
+  --hover: var(--fill-hover);
+  --line: var(--border);
+  --solid: var(--fg);
+  --on-danger: #0a0a0a;
+  --scrim: #00000088;
+  --dialog-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 16px rgb(0 0 0 / 0.4), 0 24px 64px rgb(0 0 0 / 0.6);
+  --menu-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.4);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8f8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 * {
@@ -883,10 +884,8 @@ select:disabled {
   overflow-y: auto;
 }
 
-@media (prefers-color-scheme: dark) {
-  .menu {
-    box-shadow: var(--menu-shadow);
-  }
+[data-theme="dark"] .menu {
+  box-shadow: var(--menu-shadow);
 }
 
 .menu[data-placed] {
@@ -3350,10 +3349,8 @@ button.icon-button.panel-toggle[data-filled] {
   font-style: italic;
 }
 
-@media (prefers-color-scheme: dark) {
-  .dev-logs .log-warn {
-    color: #f5a524;
-  }
+[data-theme="dark"] .dev-logs .log-warn {
+  color: #f5a524;
 }
 
 /* A phone, or a narrow window (Panels.tsx NARROW): the apps and the preview are sheets, and /dev's search and Add go
