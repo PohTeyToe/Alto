@@ -157,15 +157,15 @@ function SessionPage({ id }: { id: string }) {
   const navigate = useNavigate();
   useEffect(() => {
     let dead = false;
-    const load = () => getSession(id).then((v) => !dead && setS(v), (e: Error) => !dead && setError(e.message));
-    void load();
+    // The session and its log (the closed Log row shows its count) refresh together.
+    const load = () => {
+      void getSession(id).then((v) => !dead && setS(v), (e: Error) => !dead && setError(e.message));
+      void sessionLog(id).then((l) => !dead && setLog(l), () => {});
+    };
+    load();
     const t = setInterval(load, 10_000);
     return () => ((dead = true), clearInterval(t));
   }, [id]);
-  // The log's count shows on its closed row: read once, and again when it opens.
-  useEffect(() => {
-    void sessionLog(id).then(setLog, () => {});
-  }, [id, logOpen]);
   const act = async (f: () => Promise<AgentSessionView | void>) => {
     setError(undefined);
     try {
