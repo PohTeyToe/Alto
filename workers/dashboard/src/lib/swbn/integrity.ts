@@ -198,6 +198,9 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
   };
 }
 
+/** A bundle's hash as bytesHash writes it: 64 hex digits (an appOS bundle's build hash) or 128 (a .swbn's SHA-512). */
+export const BUNDLE_HASH = /^(?:[0-9a-f]{64}){1,2}$/;
+
 /**
  * A bundle's hash, hex (verify.ts bundleHash): a signed appOS bundle's build hash, a .swbn's SHA-512 of its inner
  * .wbn, and any other bundle's SHA-512.
