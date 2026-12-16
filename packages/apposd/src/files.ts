@@ -220,7 +220,8 @@ export function fileObject(o: FilesOptions) {
         await stop();
         closeDb();
       });
-      return c.json({ stopped: true });
+      ctx.abort();
+      return c.body(null, 204);
     });
     app.all("/app/*", async (c) => {
       const url = new URL(c.req.url);
