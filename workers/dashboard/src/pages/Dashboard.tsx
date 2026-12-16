@@ -1,4 +1,4 @@
-import { fileRemoveFailed } from "../lib/error-filing";
+import { fileRemoveFailed, fileShellError } from "../lib/error-filing";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { openRemoteApp } from "../lib/remote-apps";
@@ -53,7 +53,7 @@ type Sheet =
   | { kind: "info"; appId: string }
   | { kind: "url" | "create" }
   | { kind: "trash" }
-  | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
+  | { kind: "confirm"; title: string; text: string; action: string; busy?: string; run: () => Promise<void> };
 
 const sheetKeys = new WeakMap<object, number>();
 let sheetCount = 0;
@@ -247,16 +247,20 @@ export function Dashboard() {
 
   async function confirmRemoveApp(app: AppSummary) {
     const { local, ...ask } = await removeAppConfirm(app);
+    // Removing erases the app's origin in a hidden sandbox frame first, which can take many seconds: the dialog stays
+    // up meanwhile, saying so, and closes once the app is gone.
     const run = async () => {
       const started = performance.now();
+      const seconds = () => Math.round((performance.now() - started) / 1000);
       try {
         await removeAppWithFiles(app.id, eraseAppData, local);
+        if (seconds() >= 5) fileShellError("remove-slow", `Removing an app from Home took ${seconds()} s`);
       } catch (e) {
-        fileRemoveFailed("an app from Home", e, Math.round((performance.now() - started) / 1000));
+        fileRemoveFailed("an app from Home", e, seconds());
         throw e;
       }
     };
-    setSheet({ kind: "confirm", ...ask, run });
+    setSheet({ kind: "confirm", ...ask, busy: "Removing…", run });
   }
 
   async function addDraft(id: string) {
@@ -596,10 +600,15 @@ export function Dashboard() {
             const mine = sheet;
             setSheet((s) => (s === mine ? null : s));
           }}
+          busy={sheet.busy}
+          // Up until it's done; a run that asks something next (Fork's files) has put its own sheet up by then.
           onConfirm={() => {
-            const run = sheet.run;
-            setSheet(null);
-            void run().catch(fail);
+            const mine = sheet;
+            const done = () => setSheet((s) => (s === mine ? null : s));
+            return mine.run().then(done, (e: unknown) => {
+              done();
+              fail(e);
+            });
           }}
         />
       )}
