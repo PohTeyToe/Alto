@@ -14,8 +14,11 @@ import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
 import { boxDir, fileObject, hostDir, type BoxLimits } from "./files.ts";
 import {
+  APP_HEADER,
   BUNDLE_HASH,
+  DISCOVERY_PATH,
   DeployError,
+  HOST_API,
   MAX_BUNDLE_BYTES,
   TokenError,
   appPreflight,
@@ -31,7 +34,7 @@ import {
   type DbatClaims,
 } from "./kit.ts";
 import { createSessions } from "./session.ts";
-import { DISCOVERY_PATH, HOST_API, cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
+import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
 import { openStore, type FileRow, type Store } from "./store.ts";
 
 export interface ApposdOptions {
@@ -365,8 +368,8 @@ export async function createApposd(options: ApposdOptions) {
     // The person's agents signed in by device login: apposd has none to list yet.
     if (head === "logins") return fail(404, "no-logins", "This host has no agent sign-ins.");
 
-    const app = request.headers.get("x-appos-app") ?? "";
-    if (!parseDid(app)) return fail(400, "no-app", "Send x-appos-app: the DID of the app the shell runs.");
+    const app = request.headers.get(APP_HEADER) ?? "";
+    if (!parseDid(app)) return fail(400, "no-app", `Send ${APP_HEADER}: the DID of the app the shell runs.`);
 
     if (head === "actors" && segments.length === 1 && method === "GET") return json({ actors: store.files(app).map(entry) });
     if (head === "actors" && segments.length === 2 && method === "POST") {

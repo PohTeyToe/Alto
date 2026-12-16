@@ -4,12 +4,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
+import { HOST_API } from "./kit.ts";
 import { checkPassword, lockout } from "./password.ts";
 import type { Sessions } from "./session.ts";
 import type { Store, TokenRow } from "./store.ts";
 
-export const HOST_API = "/appos-host/v1";
-export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
 const AUTHORIZE_PATH = "/authorize";
 
 const CODE_MS = 60_000;
