@@ -31,6 +31,7 @@ export interface FilesOptions {
   dataDir: string;
   /** The host's origin: the URL a LiveWorker's fetch() sees requests on. */
   origin: string;
+  now: () => number;
   limits: BoxLimits;
   lookup?: Lookup;
   onLog?: (file: string, line: string) => void;
@@ -107,29 +108,57 @@ export function fileObject(o: FilesOptions) {
       if (dbOpen) db.close();
       dbOpen = false;
     };
+    let pendingAt: number | undefined;
+    const persistChange = () => {
+      if (pendingAt === undefined) return;
+      o.store.touch(id, pendingAt);
+      pendingAt = undefined;
+    };
+    const tryPersistChange = () => {
+      try {
+        persistChange();
+      } catch (e) {
+        o.onLog?.(id, `Could not record the modification time: ${messageOf(e)}`);
+      }
+    };
     const blobs = new Blobs({ exec: (q, ...a) => db.prepare(q).all(...a), objects: fileBlobObjects(join(own, "blobs")) });
+    const changes = db.prepare("SELECT total_changes() AS n");
+    let blobWrites = changes.get()!.n;
+    async function blobWrite<T>(operation: Promise<T>) {
+      try {
+        return await operation;
+      } finally {
+        // The index can commit a deletion even if removing its parts later fails.
+        const writes = changes.get()!.n;
+        if (writes !== blobWrites) {
+          blobWrites = writes;
+          pendingAt = o.now();
+          tryPersistChange();
+        }
+      }
+    }
     const sealPath = join(own, "seal-key");
     if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" });
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
+    let lastBoxChange: string | undefined;
     const platform = boxPlatform({
+      storageChanged: (change: unknown) => {
+        if (typeof change !== "string" || change.length !== 36) throw new TypeError("Expected a 36-character storage change ID.");
+        // A retry after a failed write or lost reply keeps the host's time for the original notification.
+        if (change !== lastBoxChange) pendingAt = o.now();
+        lastBoxChange = change;
+        persistChange();
+      },
       profiles: () => people,
       members: () => people.map(({ id, role }) => ({ id, role })),
       sealKey: () => readFileSync(sealPath, "utf8"),
-      blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) => blobs.put(key, bytes, options),
+      blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) => blobWrite(blobs.put(key, bytes, options)),
       blobHead: (key: unknown) => blobs.head(key),
       blobPart: (key: unknown, n: unknown) => blobs.part(key, n),
-      blobDelete: (key: unknown) => blobs.delete(key),
+      blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
     });
     const caller = { user: owner.id, roles: ["owner"] };
-    // When the file last changed, as appOS shows it: to the minute, so written at most once a minute.
-    let touched = 0;
-    const touch = () => {
-      const t = Date.now();
-      if (t - touched < 60_000) return;
-      touched = t;
-      o.store.touch(id, t);
-    };
 
     const originsOf = (did: string) => [...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])];
 
@@ -186,6 +215,7 @@ export function fileObject(o: FilesOptions) {
      */
     const live = () =>
       inTurn(async () => {
+        tryPersistChange();
         // A call waiting while the file was deleted says so, rather than to call again.
         const row = o.store.file(id);
         if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
@@ -202,6 +232,7 @@ export function fileObject(o: FilesOptions) {
         stopped = true;
         const was = current && (await current.catch(() => undefined));
         await was?.box.stop();
+        tryPersistChange();
         current = undefined;
         closeDb();
       });
@@ -219,7 +250,6 @@ export function fileObject(o: FilesOptions) {
       const { method, args } = (await c.req.json()) as { method: string; args: unknown[] };
       try {
         const result = await (await live()).worker.rpc(method, args, caller);
-        touch();
         return c.json({ result: result === undefined ? null : result });
       } catch (e) {
         return answer(e, "rpc-error", 400);
@@ -238,7 +268,6 @@ export function fileObject(o: FilesOptions) {
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
       try {
         const res = await (await live()).worker.fetch(request);
-        if (method !== "GET" && method !== "HEAD") touch();
         return withoutPlatformHeaders(res);
       } catch (e) {
         return answer(e, "fetch-error", 500);

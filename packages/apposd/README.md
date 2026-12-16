@@ -274,6 +274,12 @@ every shell out as well. apposd's status page (`/`) signs you out of its pages.
 `SIGTERM` (what `systemctl --user stop` and `launchctl bootout` send) stops accepting connections and gives active
 responses up to `--call-ms` to finish. It then disconnects any streams still open, stops every box and keeps every file.
 
+The shell lists file changes to the minute. apposd checks SQLite rows and schema changes when a box call ends,
+including key-value writes, and records blob-index changes on puts and deletes. A read-only call or a rolled-back
+`storage.transactionSync` leaves the time alone. SQLite can report a commit even when the final contents are
+unchanged, for example an update that stores the same value or a raw SQL savepoint rolled back and then released.
+Writes made after a response has started streaming are observed when another box call finishes.
+
 Deleting a file takes it out of the file list immediately. apposd reports success once it has removed the file's
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
 apposd. Startup retries unfinished deletions.

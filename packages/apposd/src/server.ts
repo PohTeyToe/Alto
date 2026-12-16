@@ -35,7 +35,7 @@ import {
 } from "./kit.ts";
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
-import { openStore, type FileRow, type Store } from "./store.ts";
+import { fileMinute, openStore, type FileRow, type Store } from "./store.ts";
 
 export interface ApposdOptions {
   /** Where apposd keeps everything: its records, the builds, each file's box folder and the host's folder for it. */
@@ -144,6 +144,7 @@ export async function createApposd(options: ApposdOptions) {
           activeFiles,
           dataDir,
           origin,
+          now,
           limits: { ...DEFAULT_LIMITS, ...options.limits },
           ...(options.lookup ? { lookup: options.lookup } : {}),
           onLog: options.onLog ?? ((file, line) => log(`${file}: ${printable(line)}`)),
@@ -173,7 +174,7 @@ export async function createApposd(options: ApposdOptions) {
     name: f.className,
     role: "owner" as const,
     ...(f.home ? { home: true as const } : {}),
-    updated: Math.floor(f.updated / 60_000) * 60_000,
+    updated: fileMinute(f.updated),
   });
   const bundleUrl = (hash: string) => `${origin}/apps/${hash}.swbn`;
   const hostName = new URL(origin).host;
