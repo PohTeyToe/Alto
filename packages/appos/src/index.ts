@@ -434,6 +434,31 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
   }
 }
 
+/**
+ * Whether the shell is the home of what `path` reaches: a personal host's own page framing the app (nomOS's), which
+ * serves the app's files itself and carries their calls on its port, as appOS's shell did before DBAT. Such a shell
+ * names no broker and doesn't take appos:dbat-broker at all ("unknown", "unsupported"); appOS's shell always takes it,
+ * answering none while nobody is signed in (its Sign in sheet then). Only for the shell's own host: a call to a file on
+ * another host never goes through the shell.
+ */
+let shellHome: Promise<boolean> | undefined;
+async function shellIsHome(h: Hello, path: string): Promise<boolean> {
+  if (h.site || h.dbat) return false;
+  const framedBy = hostOrigin(parentOrigin());
+  const target = callTarget(h, path, parentOrigin());
+  if (!framedBy || target?.host !== framedBy) return false;
+  const asked = (shellHome ??= ask("appos:dbat-broker", targetAsk(target), 15_000).then(
+    () => false,
+    (e: unknown) => {
+      const code = e instanceof CloudError ? e.code : undefined;
+      // No answer this time (a timeout): the next call asks again.
+      if (code === "timeout" && shellHome === asked) shellHome = undefined;
+      return code === "unknown" || code === "unsupported";
+    },
+  ));
+  return asked;
+}
+
 /** For a target on another host: the shell's "Connect <host>" (appos:dbat-connect); true once that host hands out tokens. */
 async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
   if (h.site || target.host === hostOrigin(parentOrigin())) return false;
@@ -931,6 +956,7 @@ const PLATFORM_HEADERS = ["x-appos-role", "x-appos-ai-refused", "x-appos-ai-sinc
  */
 async function ownCall(path: string, init: { method: string; headers: Headers; body?: ArrayBuffer; signal?: AbortSignal | null }): Promise<Response> {
   const h = await getHello();
+  if (await shellIsHome(h, path)) return portCall(path, init.method, init.headers, init.body, init.signal);
   const res = await directFetch(await directBackend(h, path), path, init).catch((e: unknown) => {
     // Signed out of the host: the same sheet as the shell's, with its Sign in.
     if (e instanceof CloudError && e.code === "login_required" && !h.site && callTarget(h, path, parentOrigin())?.host === hostOrigin(parentOrigin())) explain(new CloudError("signed-out", e.message, 401), liveWorkerPathOf(path));
@@ -982,41 +1008,18 @@ export const backend = {
     // The app's data goes straight to its file's host with its own token: the shell never carries it. Only appOS's
     // controls (its files, who is on one, its room and build) go through the shell.
     if (!controlCall(path, method)) return ownCall(path, { method, headers, ...(body && method !== "GET" && method !== "HEAD" ? { body } : {}), signal });
-    const pt = await bridge();
-    // Cancelled while the body was read or the bridge opened: nothing is sent. From here to the post, no await.
-    signal?.throwIfAborted();
-    const id = ++nextId;
-    return new Promise<Response>((resolve, reject) => {
-      pending.set(id, { head: resolve, fail: reject });
-      signal?.addEventListener(
-        "abort",
-        () => {
-          const p = pending.get(id);
-          pending.delete(id);
-          pt.postMessage({ op: "abort", id });
-          const reason = signal.reason ?? new DOMException("Aborted", "AbortError");
-          if (p?.fail) p.fail(reason);
-          else {
-            try {
-              p?.stream?.error(reason);
-            } catch {
-              /* already closed */
-            }
-          }
-        },
-        { once: true },
-      );
-      pt.postMessage({ op: "fetch", id, method, path, headers: [...headers], body }, body ? [body] : []);
-    });
+    return portCall(path, method, headers, body, signal);
   },
 
   /**
    * A WebSocket to the backend, straight from the app's origin with its own token (backend.connect): the shell never
-   * carries it. Live connections reach files in the appOS cloud; another host answers whether it takes them.
+   * carries it. Live connections reach files in the appOS cloud; another host answers whether it takes them. A host
+   * whose own page is the shell (shellIsHome) carries no sockets: "unsupported", and the app uses its HTTP transport.
    */
   async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
     const p = backendPath(path);
     const h = await getHello();
+    if (await shellIsHome(h, p)) throw new CloudError("unsupported", "This app's host carries no live connections.");
     return directSocket(await directBackend(h, p), p, typeof protocols === "string" ? [protocols] : protocols);
   },
 
@@ -1024,6 +1027,36 @@ export const backend = {
   token: (): Promise<{ token: string; expires_in: number }> => dbatToken(),
 
 };
+
+/** One call over the shell's port: appOS's controls, and the app's data on a host whose own page is the shell (shellIsHome). */
+async function portCall(path: string, method: string, headers: Headers, body: ArrayBuffer | undefined, signal: AbortSignal | null | undefined): Promise<Response> {
+  const pt = await bridge();
+  // Cancelled while the body was read or the bridge opened: nothing is sent. From here to the post, no await.
+  signal?.throwIfAborted();
+  const id = ++nextId;
+  return new Promise<Response>((resolve, reject) => {
+    pending.set(id, { head: resolve, fail: reject });
+    signal?.addEventListener(
+      "abort",
+      () => {
+        const p = pending.get(id);
+        pending.delete(id);
+        pt.postMessage({ op: "abort", id });
+        const reason = signal.reason ?? new DOMException("Aborted", "AbortError");
+        if (p?.fail) p.fail(reason);
+        else {
+          try {
+            p?.stream?.error(reason);
+          } catch {
+            /* already closed */
+          }
+        }
+      },
+      { once: true },
+    );
+    pt.postMessage({ op: "fetch", id, method, path, headers: [...headers], body }, body ? [body] : []);
+  });
+}
 
 /** @deprecated backend.connect answers a WebSocket, straight to the host; the shell's relay is gone. */
 export type BackendSocket = WebSocket;
@@ -2128,6 +2161,7 @@ export const appos = {
     /** @deprecated backend.connect: the same socket. */
     async connect(path: string, protocols: string | string[] = []): Promise<WebSocket> {
       const h = await getHello();
+      if (await shellIsHome(h, path)) throw new CloudError("unsupported", "This app's host carries no live connections.");
       return directSocket(await directBackend(h, path), path, typeof protocols === "string" ? [protocols] : protocols);
     },
   },

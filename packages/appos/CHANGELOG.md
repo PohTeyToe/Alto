@@ -1,5 +1,13 @@
 # @assistant-ui/appos
 
+## 0.0.39
+
+- A personal host whose own page frames the app (nomOS's) counts as the app's home: when that shell names no DBAT
+  broker and doesn't take `appos:dbat-broker`, `backend.fetch`'s data calls to its own files go over its port, as
+  before 0.0.35's direct calls, instead of failing with `no-broker` behind appOS's "Sign in to continue" sheet.
+  `backend.connect` there rejects with `unsupported`, so an app falls back to its HTTP transport. appOS's own shell, and
+  files on other hosts, are as before.
+
 ## 0.0.38
 
 - `appos()` writes each LiveWorker it builds to `backend/<Class>.js` (the first class whose `main` names that source),
