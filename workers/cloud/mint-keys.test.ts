@@ -197,3 +197,25 @@ test("a key the app rotated out gives way to the key its DID document lists now;
   assert.equal(await call(OWNER, "key-add", { did: DID, key: toBase64Url(appKey.pkcs8) }), "403 not-listed");
   listed = [appKey];
 });
+
+test("key-create: Mint makes the key, which signs once the app's DID document lists it", async () => {
+  await call(OWNER, "key-remove", { did: DID });
+  listed = [appKey];
+  const made = await call(OWNER, "key-create", { did: DID });
+  assert.equal(made.did, DID);
+  assert.match(made.key, /^z6Mk/);
+  assert.equal(await call(OWNER, "key-create", { did: DID }), "409 has-key");
+  // Not listed yet: what it signs wouldn't run, so nothing comes back.
+  assert.equal(await sign(OWNER, wbn(DID, 7)), "400 refused");
+  // Listed beside the publisher's own key: it signs, and the build verifies with the DID document.
+  const mint = { ...appKey, multikey: made.key };
+  listed = [appKey, mint];
+  const s = await sign(OWNER, wbn(DID, 7));
+  assert.equal(typeof s, "object", String(s));
+  if (typeof s === "string") return;
+  await verifyBundle(s.swbn, { fetcher: async () => new Response(JSON.stringify(didDoc(listed)), { headers: { "content-type": "application/did+json" } }) });
+  // Listed, it's the app's: another account can't take its place.
+  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
+  assert.equal(await sign(STRANGER, wbn(DID, 8)), "404 not-held");
+  listed = [appKey];
+});

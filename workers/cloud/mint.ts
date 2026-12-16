@@ -182,7 +182,7 @@ function heldDid(v: unknown): string {
   return did.id;
 }
 
-/** key-add { did, key } (PKCS#8, base64url), key-remove { did }, key-share / key-unshare { did, member: "@handle" }. */
+/** key-add { did, key } (PKCS#8, base64url), key-create { did }, key-remove { did }, key-share / key-unshare { did, member: "@handle" }. */
 async function heldCall(exports: any, user: string, op: string, i: Record<string, unknown>): Promise<unknown> {
   const did = heldDid(i.did);
   const held = exports.MintStore.getByName(heldName(did));
@@ -196,6 +196,8 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       }
       return unwrap(held.heldAdd(user, did, pkcs8));
     }
+    case "key-create":
+      return unwrap(held.heldCreate(user, did));
     case "key-remove":
       return unwrap(held.heldRemove(user, did));
     case "key-share":
@@ -441,8 +443,6 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   async #heldAdd(user: string, did: string, pkcs8: Uint8Array): Promise<unknown> {
-    const kv = this.ctx.storage.kv;
-    const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already, one its DID document still lists; its owner removes it first.`, 409);
     let key: CryptoKey;
     try {
       key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, true, ["sign"]);
@@ -456,6 +456,30 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!(await signedByDid(did, challenge, sig, this.#didFetcher()))) {
       throw new MintError("not-listed", `${did}'s DID document doesn't list this key now, or can't be read. Mint holds only a key the app's DID lists.`, 403);
     }
+    return this.#hold(user, did, pkcs8, raw, "added");
+  }
+
+  /**
+   * key-create: Mint makes the app's key itself, so no private key ever moves; the caller holds it. It signs nothing
+   * until the app's DID document lists it (mintSign checks the live document), so the answer is what to list there.
+   */
+  heldCreate(user: string, did: string): Promise<Answer<unknown>> {
+    return answer(async () => {
+      const mine = this.ctx.storage.kv.get<Held>("held");
+      if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey({ type: "ed25519", raw: fromBase64(mine.publicRaw) })}). Remove it first for a new one.`, 409);
+      const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+      const pkcs8 = new Uint8Array((await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer);
+      const raw = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+      const out = (await this.#hold(user, did, pkcs8, raw, "created")) as { key: string };
+      return { did, key: out.key, created: true };
+    });
+  }
+
+  /** Keeps `pkcs8` sealed as the key `user` holds for `did`, unless another account holds one the DID still lists. */
+  async #hold(user: string, did: string, pkcs8: Uint8Array, raw: Uint8Array, how: "added" | "created"): Promise<unknown> {
+    const kv = this.ctx.storage.kv;
+    const at = Date.now();
+    const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already, one its DID document still lists; its owner removes it first.`, 409);
     // Another account's key is the app's only while its DID document lists it: one the app rotated out (a leaked key, a
     // collaborator's who left) gives way to the key listed now. A document that can't be read keeps it.
     const other = kv.get<Held>("held");
@@ -473,7 +497,7 @@ export class MintStore extends DurableObject<MintEnv> {
     // The rotated-out owner's members go with their key.
     kv.put("held", { did, owner: user, members: replacing ? [] : (had?.members ?? []), sealed, publicRaw: toBase64Url(raw), created: replacing ? at : (had?.created ?? at) } satisfies Held);
     if (replacing) console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-replaced", did, reason: "unlisted" }));
-    else console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-added", did, replaced: !!had }));
+    else console.log(JSON.stringify({ src: "appos-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
     return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
   }
 

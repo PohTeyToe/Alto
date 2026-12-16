@@ -22,6 +22,8 @@
 //                                      Mint doesn't publish it.
 //   mint key add <did> --key <file.pem>
 //                                      Mint holds the app's key (its DID document must list it); you're its owner
+//   mint key create <did>               Mint makes a key for the app and holds it, the private half never leaving it; it
+//                                      signs once the app's DID document lists the public half it prints
 //   mint key remove <did>               Mint forgets it
 //   mint key share|unshare <did> <@handle>
 //                                      who else may sign with it (not manage it)
@@ -60,6 +62,7 @@ const USAGE = `usage:
   mint sign <file.wbn|dir> [--out <file.swbn>]
                                      sign an app whose key Mint holds, as it is (its manifest's appos.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
+  mint key create <did>                  Mint makes the app a key; list it in the DID document
   mint key remove <did>
   mint key share|unshare <did> <@handle> who else may sign with it
 add --json for the cloud's answer as it is`;
@@ -267,6 +270,14 @@ async function main() {
         }
         const answer = await call("key-add", { did, key });
         return out(answer, () => say(`Mint ${answer.replaced ? "holds your new key" : "holds the key"} for ${did} (${answer.key}). Sign with: mint sign <file.wbn>`));
+      }
+      if (sub === "create") {
+        const answer = await call("key-create", { did });
+        return out(answer, () => {
+          say(`Mint made a key for ${did}: ${answer.key}`);
+          say(`It signs once ${did}'s DID document lists it, in verificationMethod and assertionMethod:`);
+          say(JSON.stringify({ id: `${did}#mint`, type: "Multikey", controller: did, publicKeyMultibase: answer.key }, null, 2));
+        });
       }
       if (sub === "remove") {
         const answer = await call("key-remove", { did });
