@@ -23,7 +23,7 @@ function apis(feed: string): string[] | undefined {
  * page shows them as coming soon, with no way to add them. One leaves this list when it is published and the catalog
  * lists it.
  */
-const SOON: Record<string, string> = { baseline: "create", frame: "create", mail: "accounts", slides: "create" };
+const SOON: Record<string, string> = { baseline: "create" };
 
 /** Such an app, from its manifest: its publisher is its did:web DID's host. */
 function soon([folder, category]: [string, string]) {

@@ -223,6 +223,46 @@
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "shiplog/updates.json",
       "bundle": "shiplog/shiplog.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:docs",
+      "name": "Docs",
+      "category": "create",
+      "description": "Documents in blocks, one per file: headings, lists, to-dos, tables and code.",
+      "icon": "docs/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "docs/updates.json",
+      "bundle": "docs/docs.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:frame",
+      "name": "Frame",
+      "category": "create",
+      "description": "Design on an infinite canvas. Frames, shapes, paths and text, exported as PNG or SVG.",
+      "icon": "frame/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "frame/updates.json",
+      "bundle": "frame/frame.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:slides",
+      "name": "Slides",
+      "category": "create",
+      "description": "Slide decks in Markdown, one per file. Present from any device.",
+      "icon": "slides/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "slides/updates.json",
+      "bundle": "slides/slides.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:mail",
+      "name": "Mail",
+      "category": "accounts",
+      "description": "Your Gmail, read-only: inbox, threads, search and labels. You sign in to Google once in Mail; your mail goes from Google to your file and nowhere else.",
+      "icon": "mail/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "mail/updates.json",
+      "bundle": "mail/mail.swbn"
     }
   ]
 }
