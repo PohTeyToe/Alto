@@ -167,7 +167,16 @@ interface Held {
   /** The public half, raw, base64url. */
   publicRaw: string;
   created: number;
+  /**
+   * When Mint first saw the DID document list the key: an added key's from the start. A key Mint created is pending
+   * for its creator until then: no other account's key-create takes its place within PENDING_MS, while its owner
+   * publishes it.
+   */
+  listed?: number;
 }
+
+/** How long a key Mint created and no DID document has listed yet stays its creator's against another key-create. */
+export const PENDING_MS = 24 * 60 * 60 * 1000;
 
 const heldName = (did: string) => `k:${did}`;
 /** The sealed key's associated data: it opens only as this DID's. */
@@ -480,23 +489,39 @@ export class MintStore extends DurableObject<MintEnv> {
     const kv = this.ctx.storage.kv;
     const at = Date.now();
     const taken = () => new MintError("held", `Mint holds a key for ${did} under another account already, one its DID document still lists; its owner removes it first.`, 409);
-    // Another account's key is the app's only while its DID document lists it: one the app rotated out (a leaked key, a
-    // collaborator's who left) gives way to the key listed now. A document that can't be read keeps it.
+    // Another account's key is the app's while its DID document lists it. One the app listed and then rotated out (a
+    // leaked key, a collaborator's who left) gives way to the key listed now; a document that can't be read keeps it.
+    // One Mint created and no document has listed yet is pending for its creator: only an added key the document lists
+    // now (the DID's controller) takes its place, or anyone once PENDING_MS passed with it never listed.
     const other = kv.get<Held>("held");
-    const unlisted = async (h: Held) => {
+    let rotated = false;
+    if (other && other.owner !== user) {
       const now = await allowedKeys(parseDid(did)!, this.#didFetcher());
-      return now.reached && !now.keys.includes(formatKey({ type: "ed25519", raw: fromBase64(h.publicRaw) }));
-    };
-    const rotated = !!other && other.owner !== user && (await unlisted(other));
-    if (other && other.owner !== user && !rotated) throw taken();
+      const listedNow = now.keys.includes(formatKey({ type: "ed25519", raw: fromBase64(other.publicRaw) }));
+      if (listedNow) this.#sawListed(other);
+      if (!now.reached || listedNow) throw taken();
+      if (!other.listed && how === "created" && at - other.created < PENDING_MS) {
+        throw new MintError("held", `Mint made a key for ${did} for another account, which is publishing it in the app's DID document; it can't be taken while it waits.`, 409);
+      }
+      rotated = true;
+    }
     const sealed = await sealKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), toBase64Url(pkcs8));
     // Another add may have landed while this one awaited: only the key just found unlisted gives way.
     const had = kv.get<Held>("held");
     const replacing = !!had && had.owner !== user;
     if (replacing && !(rotated && had.owner === other!.owner && had.publicRaw === other!.publicRaw)) throw taken();
     // The rotated-out owner's members go with their key.
-    kv.put("held", { did, owner: user, members: replacing ? [] : (had?.members ?? []), sealed, publicRaw: toBase64Url(raw), created: replacing ? at : (had?.created ?? at) } satisfies Held);
-    if (replacing) console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-replaced", did, reason: "unlisted" }));
+    kv.put("held", {
+      did,
+      owner: user,
+      members: replacing ? [] : (had?.members ?? []),
+      sealed,
+      publicRaw: toBase64Url(raw),
+      created: how === "created" || replacing ? at : (had?.created ?? at),
+      // An added key was just seen listed; a created one is pending until it is.
+      ...(how === "added" ? { listed: at } : {}),
+    } satisfies Held);
+    if (replacing) console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-replaced", did, reason: other!.listed ? "unlisted" : how === "added" ? "listed-key" : "pending-expired" }));
     else console.log(JSON.stringify({ src: "appos-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
     return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
   }
@@ -537,10 +562,19 @@ export class MintStore extends DurableObject<MintEnv> {
       // Its checks throw VerifyError, and the DID's own (identity.ts) a plain Error: either way, nothing goes back.
       throw new MintError("refused", `Mint signed it, but it wouldn't run: ${e instanceof Error ? e.message : String(e)}`, 400);
     }
+    // It verified, so the document lists the key: a pending key is the app's now.
+    this.#sawListed(h);
     const at = Date.now();
     const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(partsProof(did, swbn.length, hash, at))));
     console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed", did, bytes: swbn.length }));
     return { swbn, did, hash, proof: `at=${at}&sig=${toBase64Url(sig)}` };
+  }
+
+  /** Notes that the DID document lists `h`'s key, if `h` is still the key held. */
+  #sawListed(h: Held) {
+    const kv = this.ctx.storage.kv;
+    const now = kv.get<Held>("held");
+    if (now && !now.listed && now.owner === h.owner && now.publicRaw === h.publicRaw) kv.put("held", { ...now, listed: Date.now() } satisfies Held);
   }
 
   /** The held key, for its owner or a member; not-held for anyone else, so nobody learns which DIDs Mint holds. */

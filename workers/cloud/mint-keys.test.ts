@@ -1,7 +1,7 @@
 // node --test workers/cloud/mint-keys.test.ts
 // Mint signs an app's .wbn with a key it holds for the app (AUI-854: mintSign, key-add and the rest in workers/cloud/mint.ts),
 // in workerd (Miniflare) with the cloud Worker as it is deployed. The app's DID document is served by the test
-// (outboundService), with test keys only.
+// (outboundService), with test keys only, and the clock moved by an offset on Date.now (/skew).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, test } from "node:test";
@@ -60,7 +60,7 @@ async function sign(user: string, bytes: Uint8Array): Promise<{ swbn: Uint8Array
 
 before(async () => {
   appKey = await newKey();
-  const cloud = (await build({ stdin: { contents: `export * as cloud from "./worker.ts"; export * as mint from "./mint.ts";`, resolveDir: "workers/cloud", loader: "ts" }, bundle: true, write: false, format: "esm", platform: "neutral", mainFields: ["module", "main"], conditions: ["workerd", "worker", "browser", "import"], external: ["cloudflare:*", "node:*"], logLevel: "error" })).outputFiles[0].text;
+  const cloud = (await build({ stdin: { contents: `export * as cloud from "./worker.ts"; export * as mint from "./mint.ts";`, resolveDir: "workers/cloud", loader: "ts" }, bundle: true, write: false, format: "esm", platform: "neutral", mainFields: ["module", "main"], conditions: ["workerd", "worker", "browser", "import"], external: ["cloudflare:*", "node:*"], logLevel: "error", banner: { js: `{ const now = Date.now; globalThis.__skew = 0; Date.now = () => now() + globalThis.__skew; }` } })).outputFiles[0].text;
   const classes = ["AppRunner", "AppStore", "KeyStore", "Inbox", "LiveFile", "FileQuota", "AiAccount", "HookRelay", "SignInRenewals", "Drive", "Directory", "OAuthClients", "Workspace", "GithubAccount", "MintStore", "DbatStore"];
   const entrypoints = ["Gateway", "Tail", "InstanceApi", "AppEntry", "ShellEntry"];
   const main = `import { cloud, mint } from "./cloud.js";
@@ -70,6 +70,7 @@ export default {
     const url = new URL(request.url);
     const user = url.searchParams.get("user");
     try {
+      if (url.pathname === "/skew") { globalThis.__skew = Number(url.searchParams.get("ms")); return Response.json({}); }
       if (url.pathname === "/handle") return Response.json(await ctx.exports.Directory.getByName("all").claim(user, url.searchParams.get("h"), Date.now()));
       if (url.pathname === "/call") {
         const { op, input } = await request.json();
@@ -218,4 +219,40 @@ test("key-create: Mint makes the key, which signs once the app's DID document li
   assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
   assert.equal(await sign(STRANGER, wbn(DID, 8)), "404 not-held");
   listed = [appKey];
+});
+
+const HOUR = 60 * 60 * 1000;
+const skew = async (ms: number) => assert.equal((await mf.dispatchFetch(`http://cloud/skew?ms=${ms}`)).status, 200);
+
+test("a key Mint created is pending for its creator until listed: no other key-create takes it; never listed, it lapses", async () => {
+  await call(OWNER, "key-remove", { did: DID });
+  listed = [appKey];
+  // Pending: another account's key-create is refused, however often it asks within the day.
+  const made = await call(OWNER, "key-create", { did: DID });
+  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
+  await skew(23 * HOUR);
+  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
+  // The DID's controller (a key the document lists now) still takes its place.
+  assert.equal((await call(STRANGER, "key-add", { did: DID, key: toBase64Url(appKey.pkcs8) })).replaced, true);
+  await call(STRANGER, "key-remove", { did: DID });
+
+  // The creator lists it and signs; listed, it's the app's past the day too.
+  const mine = await call(OWNER, "key-create", { did: DID });
+  listed = [appKey, { ...appKey, multikey: mine.key }];
+  assert.equal(typeof (await sign(OWNER, wbn(DID, 9))), "object");
+  await skew(50 * HOUR);
+  assert.equal(await call(STRANGER, "key-create", { did: DID }), "409 held");
+  // Listed, then dropped: the rotation rule, as for an added key.
+  listed = [appKey];
+  assert.match((await call(STRANGER, "key-create", { did: DID })).key, /^z6Mk/);
+  assert.equal(await sign(OWNER, wbn(DID, 10)), "404 not-held");
+
+  // The stranger's key is pending now; never listed, it lapses after a day and another create takes its place.
+  await skew(51 * HOUR);
+  assert.equal(await call(OWNER, "key-create", { did: DID }), "409 held");
+  await skew(76 * HOUR);
+  assert.match((await call(OWNER, "key-create", { did: DID })).key, /^z6Mk/);
+  assert.equal(await sign(STRANGER, wbn(DID, 11)), "404 not-held");
+  assert.ok(made.key);
+  await call(OWNER, "key-remove", { did: DID });
 });
