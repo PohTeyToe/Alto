@@ -9,11 +9,17 @@ import { CLAUDE_MODELS, runCraft } from "./craft.ts";
 import { startKeyProxy } from "./keyproxy.ts";
 import { IMAGE, copyRuns, ensureImage, fileAt, hasAntigravity, plural, runOne, say, serve, sweep, watchDisk } from "./runner.ts";
 
-/** Ends the runner, saying why. */
+/** Ends the runner, saying why: one line, the message's first (a command's stderr after it stays out of the log). */
 const fail = (error: unknown): never => {
-  process.stderr.write(`bakeoff-runner: ${error instanceof Error ? error.message : String(error)}\n`);
+  const first = (text: unknown) => String(text ?? "").split("\n").find((l) => l.trim())?.trim();
+  const message = first(error instanceof Error ? error.message : error) ?? "failed";
+  const stderr = first((error as { stderr?: unknown } | null)?.stderr);
+  process.stderr.write(`bakeoff-runner: ${message}${stderr && !message.includes(stderr) ? `: ${stderr}` : ""}\n`);
   process.exit(1);
 };
+// Anything thrown that nothing caught ends the runner the same way, not as Node's printout of the throwing source line.
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);
 
 if (process.argv[2] === "--kind" && process.argv[3] === "cloud") {
   // appOS Cloud's runner: one run at a time, as BAKEOFF_RUNNER_NAME (a claim fails the runs its name left running).
