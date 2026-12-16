@@ -2,7 +2,7 @@
 // HTML shows as text and only http(s), mailto and #anchor links stay links.
 // A remote image would tell its host who read the document and when, so it
 // shows as a link to it; only data: images show inline.
-import { Marked, type Token, type Tokens } from "marked";
+import { Lexer, Marked, type Token, type Tokens } from "marked";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -66,10 +66,11 @@ export function render(source: string): string {
   return md.parse(source, { async: false });
 }
 
-/** The document's title: its first H1 as plain text, if it has one. */
+/** The document's title: its first H1 as plain text, if it has one. Only that heading's text is read inline. */
 export function titleOf(source: string): string | undefined {
-  const h1 = new Marked({ gfm: true }).lexer(source).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
-  const title = h1 && plain(h1.tokens).replace(/\s+/g, " ").trim();
+  const lexer = new Lexer({ gfm: true });
+  const h1 = lexer.blockTokens(source.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
+  const title = h1 && plain(lexer.inlineTokens(h1.text)).replace(/\s+/g, " ").trim();
   return title || undefined;
 }
 
