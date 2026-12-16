@@ -241,6 +241,8 @@ export class AgentSession extends DurableObject<Env> {
       url: m.url,
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
       agentsOpen: m.agentsOpen === true,
+      // The call log's rows (log() reads them): the page shows the count on its closed Log row.
+      logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
       files: this.#files().map((f) => ({
         alias: f.alias,
         name: f.name,

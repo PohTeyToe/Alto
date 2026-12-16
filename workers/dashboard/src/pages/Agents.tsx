@@ -157,15 +157,15 @@ function SessionPage({ id }: { id: string }) {
   const navigate = useNavigate();
   useEffect(() => {
     let dead = false;
-    // The session and its log (the closed Log row shows its count) refresh together.
+    // The session (with its log's count) and, while the log is open, its rows refresh together.
     const load = () => {
       void getSession(id).then((v) => !dead && setS(v), (e: Error) => !dead && setError(e.message));
-      void sessionLog(id).then((l) => !dead && setLog(l), () => {});
+      if (logOpen) void sessionLog(id).then((l) => !dead && setLog(l), () => {});
     };
     load();
     const t = setInterval(load, 10_000);
     return () => ((dead = true), clearInterval(t));
-  }, [id]);
+  }, [id, logOpen]);
   const act = async (f: () => Promise<AgentSessionView | void>) => {
     setError(undefined);
     try {
@@ -311,7 +311,7 @@ function SessionPage({ id }: { id: string }) {
         <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>
           <Icon name={logOpen ? "arrow-down-01" : "arrow-right-01"} size={14} />
           <h2>Log</h2>
-          {log && <span className="agents-count">{log.length === 200 ? "200+" : log.length}</span>}
+          {s.logCount !== undefined && <span className="agents-count">{s.logCount}</span>}
         </button>
         {logOpen && (
           <>

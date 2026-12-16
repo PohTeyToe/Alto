@@ -41,6 +41,8 @@ export interface AgentSessionView {
   ended?: number;
   /** "Agents can open files": files.open, and files.list's available files. */
   agentsOpen: boolean;
+  /** How many calls the session's log keeps. */
+  logCount: number;
   files: SessionFile[];
   agents: SessionAgent[];
 }
