@@ -30,7 +30,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { changedSinceNewest, releasedBuild, upload } from "./app-store.mjs";
-import { MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
+import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { isSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
 import { SignedOut } from "../packages/appos-cli/src/auth.ts";
 
@@ -105,6 +105,8 @@ const build = (await releasedBuild(did, args.includes("--first"))).build + 1;
 const version = `0.0.${build}`;
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
 let by = "Mint";
+/** Why the automatic release left this app, if it did. */
+let skipped;
 try {
   const node = buildAs(version, build);
   /** Signs on this machine with the key file, and uploads with its proof. */
@@ -125,12 +127,21 @@ try {
       signed = await signWithMint(readFileSync(join(out, "app.wbn")));
     } catch (e) {
       if (e instanceof SignedOut) throw new Error(`app publish ${name}: not signed in to appOS for Mint. Run: node apps/mint/cli/mint.ts login (or publish with --local-key).`);
-      if (!(e instanceof MintUnreachable)) throw new Error(`app publish ${name}: Mint refused to sign it: ${e instanceof Error ? e.message : String(e)} (--local-key signs with this machine's key).`);
-      if (!existsSync(key)) throw new Error(`${e.message} ${noKey}`);
-      console.warn(`app publish ${name}: ${e.message} Signing with this machine's key instead (${key}).`);
-      by = "this machine's key (Mint unreachable)";
+      // The automatic release (--changed runs --if-changed) leaves an app whose key Mint doesn't hold (Draw: its key is
+      // Simon's; Riff and PR Summaries: did:keys kept on one Mac): it is published by hand, --local-key.
+      if (e instanceof MintRefused && e.status === 404 && args.includes("--if-changed")) {
+        skipped = `app publish ${name}: skipped: ${e.message} Publish it by hand (pnpm app publish ${name} --local-key, with its key).`;
+      } else if (!(e instanceof MintUnreachable)) {
+        throw new Error(`app publish ${name}: Mint refused to sign it: ${e instanceof Error ? e.message : String(e)} (--local-key signs with this machine's key).`);
+      } else {
+        if (!existsSync(key)) throw new Error(`${e.message} ${noKey}`);
+        console.warn(`app publish ${name}: ${e.message} Signing with this machine's key instead (${key}).`);
+        by = "this machine's key (Mint unreachable)";
+      }
     }
-    if (signed) {
+    if (skipped) {
+      // Nothing to upload.
+    } else if (signed) {
       if (signed.did !== did) throw new Error(`app publish ${name}: Mint signed it as ${signed.did}, not ${did}.`);
       const file = join(out, `${name}.${isSwbn(signed.swbn) ? "swbn" : "wbn"}`);
       writeFileSync(file, signed.swbn);
@@ -139,6 +150,10 @@ try {
   }
 } finally {
   rmSync(out, { recursive: true, force: true });
+}
+if (skipped) {
+  console.log(skipped);
+  process.exit(0);
 }
 console.log(`\n${title} ${version} is live in the App Store, signed by ${by}.\nInstall: https://appos.assistant-ui.workers.dev/?install=/apps/${name}/${name}.wbn`);
 for (const command of clis) console.log(`CLI: https://appos.assistant-ui.workers.dev/apps/${name}/${command}.mjs`);
