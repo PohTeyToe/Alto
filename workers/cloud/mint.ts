@@ -171,8 +171,8 @@ interface Held {
 
 /** How long a key-create challenge is good for. */
 const CHALLENGE_MS = 5 * 60 * 1000;
-/** Challenges a DID's object keeps unanswered at once; the oldest go first. */
-const MAX_CHALLENGES = 20;
+/** Challenges one account may have open for a DID at once; its oldest go first. Each account's are its own. */
+const MAX_CHALLENGES = 5;
 
 const heldName = (did: string) => `k:${did}`;
 /** The sealed key's associated data: it opens only as this DID's. */
@@ -488,10 +488,11 @@ export class MintStore extends DurableObject<MintEnv> {
     return answer(() => {
       const kv = this.ctx.storage.kv;
       const now = Date.now();
-      const open = Object.entries(kv.get<Record<string, { user: string; expires: number }>>("challenges") ?? {}).filter(([, c]) => c.expires > now);
+      // The account's own: another account asking any number of times never takes the place of one.
+      const open = Object.entries(kv.get<Record<string, { user: string; expires: number }>>(`challenges:${user}`) ?? {}).filter(([, c]) => c.expires > now);
       const nonce = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
       const expires = now + CHALLENGE_MS;
-      kv.put("challenges", Object.fromEntries([...open, [nonce, { user, expires }]].slice(-MAX_CHALLENGES)));
+      kv.put(`challenges:${user}`, Object.fromEntries([...open, [nonce, { user, expires }]].slice(-MAX_CHALLENGES)));
       return { did, challenge: createChallenge(did, user, nonce, expires), expires };
     });
   }
@@ -505,12 +506,12 @@ export class MintStore extends DurableObject<MintEnv> {
     return answer(async () => {
       const kv = this.ctx.storage.kv;
       const [kind, cDid, cUser, nonce, expires] = challenge.split("\n");
-      const open = kv.get<Record<string, { user: string; expires: number }>>("challenges") ?? {};
+      const open = kv.get<Record<string, { user: string; expires: number }>>(`challenges:${user}`) ?? {};
       const issued = nonce !== undefined && open[nonce]?.user === user ? open[nonce] : undefined;
       // Used once by the account it was issued to, whatever comes of it.
       if (issued) {
         delete open[nonce!];
-        kv.put("challenges", open);
+        kv.put(`challenges:${user}`, open);
       }
       const fresh = !!issued && kind === "appos-mint-create" && cDid === did && cUser === user && issued.user === user && String(issued.expires) === expires && issued.expires > Date.now();
       if (!fresh) throw new MintError("bad-proof", "That challenge isn't one Mint issued you for this DID, or it was used or expired. Ask for a new one (mint key create does).", 403);

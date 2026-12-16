@@ -260,3 +260,15 @@ test("key-create needs a fresh proof by a key the DID lists: a stranger can't cr
   await call(STRANGER, "key-remove", { did: DID });
   listed = [appKey];
 });
+
+test("another account asking for challenges in a loop never takes the place of the owner's", async () => {
+  listed = [appKey];
+  const p = await proof(OWNER, appKey);
+  for (let i = 0; i < 40; i++) await call(STRANGER, "key-challenge", { did: DID });
+  assert.match((await call(OWNER, "key-create", { did: DID, ...p })).key, /^z6Mk/);
+  // An account's own are capped: its oldest go first.
+  const first = await proof(STRANGER, appKey);
+  for (let i = 0; i < 5; i++) await call(STRANGER, "key-challenge", { did: DID });
+  assert.equal(await call(STRANGER, "key-create", { did: DID, ...first }), "403 bad-proof");
+  await call(OWNER, "key-remove", { did: DID });
+});
