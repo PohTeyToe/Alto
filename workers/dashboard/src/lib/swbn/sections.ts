@@ -159,6 +159,12 @@ export function parseAppBundle(bytes: Uint8Array): AppBundleHead | undefined {
     if (!equalBytes(sha256Sync(raw(name)), hash)) throw bad(`the ${name} section doesn't match its hash`);
   }
 
+  // Only the sections the format defines, and any other only as the integrity section lists it: no byte of the head
+  // is outside what is hashed but the table and the signatures.
+  for (const name of sections.keys()) {
+    if (!["primary", "index", "integrity", "signature", "responses"].includes(name) && !listed.has(name)) throw bad(`the section ${name} isn't hashed`);
+  }
+
   const index = decode("index");
   if (!(index instanceof Map) || hashes.length !== index.size * 32) throw bad("the index doesn't match its hashes");
   const entries: IndexEntry[] = [];
@@ -169,6 +175,14 @@ export function parseAppBundle(bytes: Uint8Array): AppBundleHead | undefined {
     entries.push({ url, offset, length, sha256: hashes.slice(i * 32, i * 32 + 32) });
     i++;
   }
+  // The responses section is exactly the responses the index lists, back to back: its count, then each one once.
+  const responses = sections.get("responses")!;
+  let next = encodeHead(4, entries.length).length;
+  for (const e of [...entries].sort((a, b) => a.offset - b.offset)) {
+    if (e.offset !== next) throw bad("the responses aren't the index's, back to back");
+    next += e.length;
+  }
+  if (next !== responses.end - responses.start) throw bad("the responses aren't the index's, back to back");
 
   let primary: string | undefined;
   if (sections.has("primary")) {

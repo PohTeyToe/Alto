@@ -40,7 +40,7 @@
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard
 // and Node share this file.
 import { equal, hex, sha256, sha256Hex, sha512 } from "./digest.ts";
-import { type CborValue } from "./cbor.ts";
+import { encodeHead, type CborValue } from "./cbor.ts";
 import { FormatError, isSwbn, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { decodeResponse } from "./sections.ts";
 import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
@@ -535,6 +535,9 @@ export async function checkAllFiles(source: RangeSource, head: RangeHead): Promi
   if (!index) throw new BundleRangeError("Not an appOS bundle.");
   const entries = [...index].sort((a, b) => a.offset - b.offset);
   const mismatch = (url: string) => new BundleRangeError(`${url} does not match the bundle's signed hashes.`, "mismatch");
+  // The responses section starts with their count (parseAppBundle checked that they fill it, back to back).
+  const count = encodeHead(4, index.length);
+  if (!equal(await source.read(head.base, head.base + count.length), count)) throw mismatch("The responses' count");
   for (let i = 0; i < entries.length; ) {
     const first = entries[i]!;
     if (first.length > CHECK_READ) {
