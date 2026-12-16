@@ -14,6 +14,7 @@ import { createDevApp, removeDevApp } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { promoteDevApp } from "../lib/tools";
 import { AGENTS_DOCS } from "../name";
+import { DevAsk } from "./DevAsk";
 import { DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
 
 /** A menu under the button that opened it: Add's, or an app's. `side`: opened from the sidebar, not the page. */
@@ -153,6 +154,7 @@ export function Dev() {
           app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />
         )}
       </Panels>
+      <DevAsk app={app ? { id: app.id, name: app.name } : undefined} />
 
       {appFile.input}
       {menu?.kind === "add" && (

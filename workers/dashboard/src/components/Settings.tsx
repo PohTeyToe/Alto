@@ -17,6 +17,7 @@ import {
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
 import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
+import { DEV_ASSISTANT } from "../lib/dev-assistant";
 import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
@@ -647,7 +648,8 @@ function AppPermissions() {
     load();
     return onAppsChanged(load);
   }, []);
-  const asked = apps.filter((a) => grants[a.bundleId]);
+  // The Developer page's assistant asks for AI as an app does, and is none of the installed ones.
+  const asked = [...(grants[DEV_ASSISTANT.bundleId] ? [DEV_ASSISTANT] : []), ...apps.filter((a) => grants[a.bundleId])];
   return (
     <section aria-labelledby="app-permissions">
       <header className="settings-head">

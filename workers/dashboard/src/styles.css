@@ -2096,6 +2096,227 @@ button.ghost.danger:hover {
   color: var(--danger);
 }
 
+/* A critter (Critter.tsx): Base's own look, the same in both themes. */
+.critter {
+  --field-butter: #f9eda1;
+  --field-coral: #ec9b80;
+  --field-sky: #58b8f4;
+  --field-orchid: #d378d8;
+  --field-mist: #c7e8fb;
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .critter-pupil {
+    transition: transform 120ms ease-out;
+  }
+}
+
+/* Ask AI (AskAI.tsx): a button in the corner of its positioned parent, and the panel it opens above itself. */
+.ask-ai {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  max-height: calc(100% - 32px - var(--safe-bottom));
+  pointer-events: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+.ask-ai > * {
+  pointer-events: auto;
+}
+.ask-ai-trigger {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 8px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--solid);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 500;
+  box-shadow: var(--menu-shadow);
+  transition: transform 150ms ease-in-out;
+}
+.ask-ai-trigger:active {
+  transform: scale(0.97);
+}
+.ask-ai-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ask-ai-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  height: 520px;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--popover);
+  color: var(--ink);
+  box-shadow: var(--menu-shadow);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+.ask-ai[data-open] .ask-ai-panel {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.ask-ai:not([data-open]) .ask-ai-panel {
+  position: absolute;
+  bottom: 56px;
+}
+.ask-ai-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ask-ai-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.ask-ai-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ask-ai-body > p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-ai-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.ask-ai-greeting {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 500;
+}
+.ask-ai-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ask-ai-suggestions > button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink-secondary);
+  font: inherit;
+  text-align: left;
+}
+.ask-ai-suggestions > button:hover {
+  background: var(--fill-hover);
+  color: var(--ink);
+}
+.ask-ai-suggestions > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ask-ai-body > .ask-ai-user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--selected);
+}
+.ask-ai-body > :is(.ask-ai-did, .ask-ai-working) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ask-ai-body > .ask-ai-did + .ask-ai-did {
+  margin-top: -6px;
+}
+.ask-ai-body > .ask-ai-error {
+  color: var(--danger);
+}
+.ask-ai-foot {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0 12px 12px;
+  padding: 4px 4px 4px 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+.ask-ai-foot:focus-within {
+  border-color: color-mix(in srgb, var(--fg) 30%, var(--bg));
+}
+.ask-ai-foot textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  padding: 5px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+.ask-ai-foot textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.ask-ai-foot textarea::placeholder {
+  color: var(--placeholder);
+}
+button.icon-button.ask-ai-send {
+  width: 30px;
+  height: 30px;
+  background: var(--solid);
+  color: var(--bg);
+}
+button.icon-button.ask-ai-send:disabled {
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-ai-trigger,
+  .ask-ai-panel {
+    transition: none;
+  }
+}
+
 /* The file dropper (FileInput.tsx): an area to drop a file on, with a button that opens the picker. */
 .file-input {
   display: flex;
@@ -2676,6 +2897,7 @@ button.icon-button.panel-toggle[data-filled] {
 /* Developer (src/pages/Dev.tsx), in panels: the dev apps in the left one, beside all of them (/dev) or the one open to
    work on (/dev/<id>, src/pages/DevWorkspace.tsx). Its rules start at .dev, so they hold over the shell's later ones. */
 .dev {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
