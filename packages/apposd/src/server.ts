@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import { join } from "node:path";
 import { createWorker } from "@assistant-ui/pinboard";
 import { Hono } from "hono";
-import { bundlePath, keepBundle } from "./bundles.ts";
+import { bundlePath, keepBundle, keptBuild } from "./bundles.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
@@ -181,9 +181,9 @@ export async function createApposd(options: ApposdOptions) {
   /** The build the shell runs (x-appos-client-hash) against the file's: a newer one the host keeps moves the file to it. */
   function gate(file: FileRow, hash: string | null): Response | undefined {
     if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
-    if (hash === file.build) return undefined;
-    const build = store.build(hash);
+    const build = keptBuild({ store, dataDir }, hash);
     if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
+    if (hash === file.build) return undefined;
     const running = store.build(file.build);
     // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
     if (!running || releaseLess(releaseOf(running.record), releaseOf(build.record))) store.setBuild(file.id, hash, now());
@@ -394,7 +394,7 @@ export async function createApposd(options: ApposdOptions) {
       if (!CLASS_RE.test(className)) return fail(400, "bad-class", "Not a class name.");
       const hash = request.headers.get("x-appos-client-hash");
       if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
-      const build = store.build(hash);
+      const build = keptBuild({ store, dataDir }, hash);
       if (!build || build.did !== app) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
       if (!build.record.backend?.classes.includes(className)) return fail(404, "no-class", `This app's backend has no class ${className}.`);
       if (url.searchParams.has("home")) {
@@ -474,7 +474,7 @@ export async function createApposd(options: ApposdOptions) {
   // .wbn at the same hash is the same build (the format since AUI-846).
   http.get("/apps/:file", async (c) => {
     const m = /^(.+)\.s?wbn$/.exec(c.req.param("file"));
-    if (!m || !BUNDLE_HASH.test(m[1]!) || !store.build(m[1]!)) return fail(404, "no-bundle", "No such build here.");
+    if (!m || !BUNDLE_HASH.test(m[1]!) || !keptBuild({ store, dataDir }, m[1]!)) return fail(404, "no-bundle", "No such build here.");
     const bytes = Readable.toWeb(createReadStream(bundlePath(dataDir, m[1]!))) as ReadableStream<Uint8Array>;
     return new Response(bytes, { headers: { ...cors(), "content-type": "application/webbundle", "cache-control": "public, max-age=31536000, immutable" } });
   });

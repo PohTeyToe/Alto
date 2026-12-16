@@ -13,6 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pinned } from "@assistant-ui/pinboard";
 import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboard/sandbox";
 import { Hono } from "hono";
+import { codePath, keptBuild } from "./bundles.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, type BoxedLiveWorker, type Deployed } from "./kit.ts";
 import type { FileRow, Store } from "./store.ts";
@@ -43,7 +44,6 @@ export interface FilesOptions {
 
 export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id);
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
-export const codePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.js`);
 
 /** A call the file can't answer: its status and the JSON the shell gets. */
 /**
@@ -144,7 +144,7 @@ export function fileObject(o: FilesOptions) {
     };
 
     const start = async (row: FileRow): Promise<Live> => {
-      const build = o.store.build(row.build);
+      const build = keptBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");

@@ -7,10 +7,21 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { DeployError, fetchDidDocument, releaseLess, releaseOf, verifyDeploy } from "./kit.ts";
-import { codePath } from "./files.ts";
 import type { BuildRow, Store } from "./store.ts";
 
 export const bundlePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.swbn`);
+export const codePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.js`);
+
+const onDisk = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+/**
+ * A kept build apposd can run: its row and both its files. One whose files are gone (a partial restore) counts as not
+ * kept, so the host answers bundle-unknown and the shell sends the build again, which restores them (keepBundle).
+ */
+export function keptBuild(o: { store: Store; dataDir: string }, hash: string): BuildRow | undefined {
+  const build = o.store.build(hash);
+  return build && onDisk(bundlePath(o.dataDir, hash)) && onDisk(codePath(o.dataDir, hash)) ? build : undefined;
+}
 
 /** The newest of an app's kept builds, by release. */
 export function newest(builds: BuildRow[]): BuildRow | undefined {
@@ -29,8 +40,8 @@ export async function keepBundle(
   if (kept && kept.did !== did) throw new DeployError("That bundle is another app's.", "wrong-app", 422);
   const bundle = bundlePath(o.dataDir, hash);
   const module = codePath(o.dataDir, hash);
-  const hasBundle = kept && statSync(bundle, { throwIfNoEntry: false })?.isFile();
-  const hasModule = kept && statSync(module, { throwIfNoEntry: false })?.isFile();
+  const hasBundle = kept && onDisk(bundle);
+  const hasModule = kept && onDisk(module);
   if (hasBundle && hasModule) return kept;
 
   // A repair verifies the release already kept at this hash, even if the host has since kept a newer one.
