@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at ed16da7b67936e499c3ce9e3f49c1741ffef8bda: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at 9ee8a0303366b378f80e99594109499fc1f4327d: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which
