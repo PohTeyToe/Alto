@@ -395,7 +395,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       body = bytes;
     }
     const headers = new Headers();
-    for (const k of ["content-type", "accept", "mcp-protocol-version", "mcp-session-id", "last-event-id"]) {
+    // user-agent: which client it is, where it hasn't said in initialize (AgentSession #fromClaudeCode).
+    for (const k of ["content-type", "accept", "mcp-protocol-version", "mcp-session-id", "last-event-id", "user-agent"]) {
       const v = h.get(k);
       if (v !== null) headers.set(k, v);
     }
