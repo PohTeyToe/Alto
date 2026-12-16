@@ -1279,6 +1279,18 @@ select:disabled {
   color: var(--muted);
 }
 
+/* Someone else's file: who changes access, and Leave beside it. */
+.sharing-leave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sharing-leave .sharing-quiet {
+  flex: 1;
+  min-width: 0;
+}
+
 .sharing-invite-block {
   display: grid;
   gap: 6px;
