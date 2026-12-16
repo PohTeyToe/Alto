@@ -469,7 +469,8 @@ async function stopFrames(appId: string): Promise<void> {
  * live file. Its frames open in this page stop first, so a running app can't
  * write its data back after the erase. Resolves once the sandbox says it is done.
  */
-async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">): Promise<void> {
+async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">, mark?: (step: EraseMark) => void): Promise<void> {
+  mark?.("stop");
   await stopFrames(app.id);
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
   // app it names. On its erase page (workers/sandbox/src/erase-page.ts), not its boot page: the service worker never
@@ -480,8 +481,9 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   // report, and with no answer, the step the page last said it was on ("load": it never started erasing).
   let step = "load";
   const onOther = (data: Record<string, unknown>) => {
-    if (data.type === "appos:erase-step" && (data.step === "others" || data.step === "origin")) step = data.step;
+    if (data.type === "appos:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
   };
+  mark?.("load");
   await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 60_000, onOther }).done.catch(
     (e: unknown) => {
       throw (e as { code?: unknown } | null)?.code === "no-sandbox" ? Object.assign(e as Error, { step }) : e;
@@ -489,9 +491,19 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   );
 }
 
-/** Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts. */
-export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">): Promise<void> {
-  await eraseOrigin(app);
+/**
+ * Where an erase is, for its timing (remove-app.ts): stopping the app's frames and finding its origin, the erase page
+ * loading, its old and companion origins going, the origin itself, then what the shell kept for it.
+ */
+export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
+
+/**
+ * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
+ * `mark`: called as each step starts.
+ */
+export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">, mark?: (step: EraseMark) => void): Promise<void> {
+  await eraseOrigin(app, mark);
+  mark?.("kept");
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });
 }

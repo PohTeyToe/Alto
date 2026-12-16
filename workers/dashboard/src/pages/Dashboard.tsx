@@ -1,4 +1,3 @@
-import { fileRemoveFailed, fileShellError } from "../lib/error-filing";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { openRemoteApp } from "../lib/remote-apps";
@@ -39,8 +38,8 @@ import {
   trashFiles,
   type HostName,
 } from "../lib/files";
-import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppWithFiles, type LiveFile } from "../lib/live-files";
-import { eraseAppData } from "../lib/sandbox";
+import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, type LiveFile } from "../lib/live-files";
+import { removeAppTimed } from "../lib/remove-app";
 import { getSalt } from "../lib/origins";
 import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
@@ -249,18 +248,7 @@ export function Dashboard() {
     const { local, ...ask } = await removeAppConfirm(app);
     // Removing erases the app's origin in a hidden sandbox frame first, which can take many seconds: the dialog stays
     // up meanwhile, saying so, and closes once the app is gone.
-    const run = async () => {
-      const started = performance.now();
-      const seconds = () => Math.round((performance.now() - started) / 1000);
-      try {
-        await removeAppWithFiles(app.id, eraseAppData, local);
-        if (seconds() >= 5) fileShellError("remove-slow", `Removing an app from Home took ${seconds()} s`);
-      } catch (e) {
-        fileRemoveFailed("an app from Home", e, seconds());
-        throw e;
-      }
-    };
-    setSheet({ kind: "confirm", ...ask, busy: "Removing…", run });
+    setSheet({ kind: "confirm", ...ask, busy: "Removing…", run: () => removeAppTimed(app.id, local, "an app from Home") });
   }
 
   async function addDraft(id: string) {
