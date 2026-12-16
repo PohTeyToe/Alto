@@ -1,6 +1,7 @@
 // appOS's kit for a convert run's agent, mounted read-only at /appos (kit/README.md says what is in it): appOS's docs,
 // its SDK built with its guide, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
 // Files only: the agent gets no access to appOS's repositories.
+import kitCliFiles from "virtual:bakeoff-kit-cli";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -30,20 +31,17 @@ const KIT_FILES = import.meta.glob(
     "!**/node_modules/**",
     "!./apps/**/dist/**",
     "./apps/static-app.vite.ts",
-    // appOS's CLI's developer commands, the kit's CLI (KIT_CLI runs them).
-    "./packages/appos-cli/dev/commands.mjs",
-    "./workers/dashboard/src/lib/pack.ts",
-    // The pack's walk (which files go in, by name), which the commands import from the SDK's source.
-    "./packages/appos-client/src/pack-walk.ts",
-    // The signing code the commands and pack.ts import from source, and the OS roles its manifest.ts reads.
-    "./workers/dashboard/src/lib/swbn/*.ts",
-    "./workers/dashboard/src/lib/roles.ts",
     "./apps/bakeoff/runner/kit/README.md",
     // appOS's docs for app authors (the examples gallery's Docs): the spec, the essays and the guides, under docs/.
     "./apps/examples/gallery/docs/**/*.{md,svg}",
   ],
   { base: "../../../", query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
+/**
+ * appOS's CLI's developer commands (the kit's CLI: KIT_CLI runs them) and every file they import from source, found by
+ * walking their imports at build time (vite.config.ts, kitCli), so the list can't fall behind the code.
+ */
+const CLI_FILES: Record<string, string> = kitCliFiles;
 /**
  * The kit's CLI, scripts/appos.mjs: the appOS CLI's developer commands alone (its whole CLI needs its packages
  * installed, which the kit has none of), as appOS's scripts/appos.mjs ran them before they moved into the CLI.
@@ -72,7 +70,7 @@ function kitFiles(): Record<string, string> {
     "packages/appos-statewire/package.json": (text) => text.replace('"@assistant-ui/appos": "workspace:*"', '"@assistant-ui/appos": "file:../appos-client"'),
   };
   const files = Object.fromEntries(
-    Object.entries(KIT_FILES).map(([path, text]) => {
+    Object.entries({ ...KIT_FILES, ...CLI_FILES }).map(([path, text]) => {
       const [re, to] = moves.find(([re]) => re.test(path))!;
       const at = path.replace(re, to);
       return [at, rewrites[at]?.(text) ?? text];
