@@ -6214,7 +6214,7 @@ a.agents-row:hover {
   font-size: 13px;
   color: var(--muted);
 }
-.agents-copy :is(code, pre) {
+.agents-copy code {
   flex: 1;
   min-width: 0;
   margin: 0;
