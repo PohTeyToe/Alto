@@ -51,6 +51,8 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Why pasted SVG code wasn't taken as the icon; any change to the icon clears it. */
+  const [iconError, setIconError] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind>("glyph");
   const [glyph, setGlyph] = useState<string | null>(null);
   const [emoji, setEmoji] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   const [picture, setPicture] = useState<string>();
 
   useEffect(() => () => void (image && URL.revokeObjectURL(image.src)), [image]);
+  useEffect(() => setIconError(null), [kind, glyph, emoji, color, svg, image]);
   // The picture in the tile follows the crop, a moment behind a drag.
   useEffect(() => {
     if (!image || !crop) return setPicture(undefined);
@@ -85,6 +88,7 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
   // The design system's TextField: a failed try shakes the field once, turns its edge red and slides the message in
   // under it. The next keystroke clears it.
   const field = useRef<HTMLLabelElement>(null);
+  /** A failed submit: it ends busy and puts the message on the name field, so it's for nothing else. */
   const fail = (message: string) => {
     setError(message);
     setBusy(false);
@@ -119,7 +123,8 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
           const text = e.clipboardData.getData("text/plain").trim();
           if (!/^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) return;
           e.preventDefault();
-          if (new Blob([text]).size > MAX_ICON_BYTES) return fail(`That SVG is larger than ${formatFileSize(MAX_ICON_BYTES)}.`);
+          if (new Blob([text]).size > MAX_ICON_BYTES) return setIconError(`That SVG is larger than ${formatFileSize(MAX_ICON_BYTES)}.`);
+          setIconError(null);
           setSvg(text);
           setKind("svg");
         }}
@@ -230,6 +235,11 @@ export default function CreateAppDialog({ onClose, onSubmit }: {
               />
             ))}
         </Tabs>
+        {iconError && (
+          <p className="app-field-error" role="alert">
+            {iconError}
+          </p>
+        )}
         <div className="dialog-actions">
           <button type="button" className="ghost" onClick={() => dialog.current?.close()}>
             Cancel
