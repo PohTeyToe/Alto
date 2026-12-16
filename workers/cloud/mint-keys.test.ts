@@ -12,6 +12,9 @@ import { parseSignedBundle } from "../dashboard/src/lib/swbn/integrity.ts";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
 import { partsProof } from "../dashboard/src/lib/swbn/parts.ts";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify.ts";
+import { encodeCbor } from "../dashboard/src/lib/swbn/cbor.ts";
+import { sha512 } from "../dashboard/src/lib/swbn/digest.ts";
+import { buildFileList } from "../dashboard/src/lib/swbn/range.ts";
 
 const DID = "did:web:held.example.com";
 const DOC_URL = "https://held.example.com/.well-known/did.json";
@@ -72,6 +75,15 @@ export default {
     try {
       if (url.pathname === "/skew") { globalThis.__skew = Number(url.searchParams.get("ms")); return Response.json({}); }
       if (url.pathname === "/handle") return Response.json(await ctx.exports.Directory.getByName("all").claim(user, url.searchParams.get("h"), Date.now()));
+      // What ShellEntry's /cli/mint/sign-parts routes hand mintSignParts.
+      if (url.pathname === "/parts") {
+        const q = url.searchParams, id = q.get("id");
+        const step = request.method === "PUT"
+          ? { step: "part", id, part: Number(q.get("part")), bytes: new Uint8Array(await request.arrayBuffer()) }
+          : id ? { step: "end", id, etags: (await request.json()).etags }
+          : { step: "begin", size: Number(q.get("size")), list: new Uint8Array(await request.arrayBuffer()) };
+        return Response.json(await mint.mintSignParts(ctx.exports, user, q.get("did"), step));
+      }
       if (url.pathname === "/call") {
         const { op, input } = await request.json();
         return Response.json(await mint.mintCall(ctx.exports, user, op, input));
@@ -270,5 +282,58 @@ test("another account asking for challenges in a loop never takes the place of t
   const first = await proof(STRANGER, appKey);
   for (let i = 0; i < 5; i++) await call(STRANGER, "key-challenge", { did: DID });
   assert.equal(await call(STRANGER, "key-create", { did: DID, ...first }), "403 bad-proof");
+  await call(OWNER, "key-remove", { did: DID });
+});
+
+/** Signs `wbn` in parts as `user`, as apps/mint/cli/sign-client.ts does: the .swbn, or "<status> <code>" for a refusal. */
+async function signInParts(user: string, wbn: Uint8Array, list?: Uint8Array): Promise<{ swbn: Uint8Array; hash: string; proof: string } | string> {
+  const q = `user=${user}&did=${encodeURIComponent(DID)}`;
+  const go = async (path: string, init: RequestInit) => {
+    const res = await mf.dispatchFetch(`http://cloud/parts?${q}${path}`, init);
+    const body = (await res.json()) as any;
+    if (!res.ok) throw `${res.status} ${body.code}`;
+    return body;
+  };
+  try {
+    const begun = await go(`&size=${wbn.length}`, { method: "POST", body: (list ?? encodeCbor(await buildFileList(wbn, await sha512(wbn)))) as Uint8Array<ArrayBuffer> });
+    const etags: string[] = [];
+    for (let n = 0; n < begun.parts; n++) {
+      const part = wbn.subarray(n * begun.partBytes, Math.min(wbn.length, (n + 1) * begun.partBytes));
+      etags.push((await go(`&id=${begun.id}&part=${n + 1}`, { method: "PUT", body: part as Uint8Array<ArrayBuffer> })).etag);
+    }
+    const end = await go(`&id=${begun.id}`, { method: "POST", body: JSON.stringify({ etags }) });
+    const block = fromBase64(end.block);
+    const swbn = new Uint8Array(block.length + wbn.length);
+    swbn.set(block);
+    swbn.set(wbn, block.length);
+    return { swbn, hash: end.hash, proof: end.proof };
+  } catch (e) {
+    if (typeof e === "string") return e;
+    throw e;
+  }
+}
+
+test("a build over the cap is signed in parts, never whole in Mint: the .swbn verifies with the DID document's key", async () => {
+  listed = [appKey];
+  await call(OWNER, "key-add", { did: DID, key: toBase64Url(appKey.pkcs8) });
+  // 40 MB: three parts.
+  const big = packFiles([
+    { path: "/index.html", body: `<!doctype html><link rel="manifest" href="/manifest.webmanifest">` },
+    { path: "/manifest.webmanifest", body: JSON.stringify({ name: "Held", version: "1.0.20", appos: { did: DID, build: 20 } }) },
+    { path: "/big.bin", body: "x".repeat(40 * 1024 * 1024) },
+  ]);
+  assert.ok(big.length > 32 * 1024 * 1024);
+  const s = await signInParts(OWNER, big);
+  assert.equal(typeof s, "object", String(s));
+  if (typeof s === "string") return;
+  const verified = await verifyBundle(s.swbn, { fetcher: async () => new Response(JSON.stringify(didDoc([appKey])), { headers: { "content-type": "application/did+json" } }) });
+  assert.equal(verified.bundleHash, s.hash);
+  assert.equal(verified.release.build, 20);
+  const q = new URLSearchParams(s.proof);
+  assert.ok(await crypto.subtle.verify({ name: "Ed25519" }, appKey.publicKey, fromBase64(q.get("sig")!) as Uint8Array<ArrayBuffer>, new TextEncoder().encode(partsProof(DID, s.swbn.length, s.hash, Number(q.get("at"))))));
+  // Refused: a stranger; and a list that names another build than the parts make.
+  assert.equal(await signInParts(STRANGER, big), "404 not-held");
+  const other = wbn(DID, 21);
+  assert.equal(await signInParts(OWNER, big, encodeCbor(await buildFileList(other, await sha512(other)))), "400 not-the-list");
   await call(OWNER, "key-remove", { did: DID });
 });
