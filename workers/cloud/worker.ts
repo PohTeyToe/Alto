@@ -27,6 +27,7 @@
 //   SignInRenewals  one: sign-in renewals in flight (renewals.ts)
 //   OAuthClients    one: registered OAuth clients and their rate limits (oauth-clients.ts)
 //   MintStore       one per Mint store (mint.ts)
+//   AgentSession    one per agent session: its agents' grants, its open files and its lane (agent-session.ts)
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
@@ -598,6 +599,8 @@ export class Directory extends DurableObject<Env> {
 
 /** The files with an agent of theirs a person's Workspace keeps pointers to, for the Accounts page. */
 const FILE_AGENTS = 200;
+/** The agent sessions a person's Workspace lists. */
+const AGENT_SESSIONS = 100;
 
 /** One person's own bookkeeping: their webhook relays' count, and pointers to the files they let an agent into. */
 export class Workspace extends DurableObject<Env> {
@@ -641,6 +644,20 @@ export class Workspace extends DurableObject<Env> {
   }
   forgetFileAgent(n: { app: string; lw: string; grant: string }) {
     this.ctx.storage.kv.delete(`fileagent:${n.app}\n${n.lw}\n${n.grant}`);
+  }
+
+  /** This person's agent sessions (agent-session.ts), by id: at most AGENT_SESSIONS, the oldest go. */
+  noteSession(id: string) {
+    const kv = this.ctx.storage.kv;
+    kv.put(`session:${id}`, Date.now());
+    const all = [...kv.list<number>({ prefix: "session:" })].sort((a, b) => a[1] - b[1]);
+    for (const [k] of all.slice(0, Math.max(0, all.length - AGENT_SESSIONS))) kv.delete(k);
+  }
+  sessions(): string[] {
+    return [...this.ctx.storage.kv.list<number>({ prefix: "session:" })].sort((a, b) => b[1] - a[1]).map(([k]) => k.slice("session:".length));
+  }
+  forgetSession(id: string) {
+    this.ctx.storage.kv.delete(`session:${id}`);
   }
 
   /**
@@ -890,6 +907,12 @@ export interface Call {
    * env.appos.caller().serving. Never from a client.
    */
   serving?: { role: RoleName; app: string };
+  /**
+   * An agent session's relay to the file's MCP server (agent-session.ts): the person's own call to /mcp alone, capped at
+   * the role the file was opened with; `grant`, `client` and `name`, the session's agent that made it (none: the session
+   * itself, listing what the file offers). Never from a client.
+   */
+  session?: { id: string; role: Role; grant?: string; client?: string; name?: string };
 }
 
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)
@@ -934,6 +957,7 @@ export { ConnectionsAccount as GithubAccount };
 export { AppRunner } from "./app-runner";
 export { LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 export { DbatStore } from "./dbat";
+export { AgentSession } from "./agent-session";
 
 /**
  * `search` without the parameters `names` holds (by name as URLSearchParams reads it), the rest byte for byte and in

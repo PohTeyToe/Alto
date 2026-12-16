@@ -36,6 +36,7 @@ import { renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./re
 import { signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
+import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
@@ -346,7 +347,7 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
-const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth)(?:\/|$)/;
+const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth|agents)(?:\/|$)/;
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
 /**
@@ -709,7 +710,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   // The webhook relay's host side (workers/cloud/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address
   // ("File paths") and Mint: the owner's accounts token, as on the token route.
-  if (/^\/api\/cloud\/cli\/(relay|drive|path|mint)(\/|$)/.test(url.pathname)) {
+  if (/^\/api\/cloud\/cli\/(relay|drive|path|mint|agents)(\/|$)/.test(url.pathname)) {
     if (!device) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
     const headers = new Headers({ Authorization: auth!, ...membersOnly(env) });
     if (dpop) headers.set("dpop", dpop);
@@ -759,6 +760,22 @@ async function address(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
   const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://appos-cloud.internal");
+  return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
+}
+
+/**
+ * /agents/<id>/mcp: an agent session's MCP server, to the cloud's AppEntry as /v1/agents/<id>/mcp. As a file's address:
+ * no session and no cookie go along, and never from a page; the agent's token is checked there.
+ */
+async function sessionMcp(request: Request, env: Env): Promise<Response> {
+  if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
+  if (fromBrowser(request)) {
+    return Response.json({ error: "browser", message: "Agents reach an agent session with a token; open it in appOS's Agents tab." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+  const url = new URL(request.url);
+  const headers = new Headers();
+  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
+  const target = new URL(`/v1${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
 
@@ -980,6 +997,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (parseMintPath(pathname)) {
     // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
     res = await mintFile(request, env);
+  } else if (sessionOfPath(pathname) && !isPageLoad(request)) {
+    // An agent session's MCP server (workers/cloud/agent-session.ts): as a file's address, for programs with a token.
+    res = appAnswer(await sessionMcp(request, env));
+    addressed = true;
   } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
     res = appAnswer(await address(request, env));
     if (res.status === 101) return res;
