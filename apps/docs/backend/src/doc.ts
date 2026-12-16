@@ -30,7 +30,10 @@ export type Edit = {
   remove?: string[];
 };
 
-export const MAX = { title: 200, text: 20_000, blocks: 2000, rows: 100, columns: 20, cell: 2000 };
+// `chars` is all the blocks' text and cells together. The file's host loads the whole document (SQLite's rows, then its
+// blocks) and builds a page's snapshot of it: about 6 bytes a character in CJK, so 2,000,000 is some 13 MB of a 128 MB
+// isolate.
+export const MAX = { title: 200, text: 20_000, blocks: 2000, chars: 2_000_000, rows: 100, columns: 20, cell: 2000 };
 
 const ID = /^[\w-]{1,64}$/;
 const list = (value: unknown, what: string): unknown[] => {
@@ -42,6 +45,9 @@ const id = (value: unknown): string => {
   if (typeof value !== "string" || !ID.test(value)) throw new Error("A block's id is 1 to 64 letters, digits, - or _.");
   return value;
 };
+
+/** The characters a block holds: its text, or its table's cells. */
+const chars = (b: Block | undefined): number => b?.rows?.reduce((sum, row) => sum + row.reduce((n, cell) => n + cell.length, 0), 0) ?? b?.text?.length ?? 0;
 
 function block(input: unknown): Block {
   const b = (typeof input === "object" && input ? input : {}) as { [K in keyof Block]?: unknown };
@@ -79,6 +85,13 @@ export function readEdit(input: unknown, doc: Doc): Edit {
   const remove = list(e.remove, "remove").map(id);
   const made = new Set(put.filter((b) => !doc.blocks[b.id]).map((b) => b.id));
   if (doc.order.length + made.size - remove.filter((r) => doc.blocks[r]).length > MAX.blocks) throw new Error(`A document holds at most ${MAX.blocks} blocks.`);
+  // What the blocks it names hold after it, less what they held. One that doesn't grow the document is let through, so
+  // one already past MAX.chars can be trimmed.
+  const sizes = new Map(put.map((b) => [b.id, chars(b)]));
+  for (const r of remove) sizes.set(r, 0);
+  const grows = [...sizes].reduce((sum, [b, n]) => sum + n - chars(doc.blocks[b]), 0);
+  if (grows > 0 && doc.order.reduce((sum, b) => sum + chars(doc.blocks[b]), 0) + grows > MAX.chars)
+    throw new Error(`A document holds at most ${MAX.chars.toLocaleString("en-US")} characters. Start another document for the rest.`);
   if (put.length) edit.put = put;
   if (place.length) edit.place = place;
   if (remove.length) edit.remove = remove;
