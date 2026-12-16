@@ -505,8 +505,10 @@ const NO_SIDES: Sides = new Set();
  * A page's top in Developer: its title over a line about it, with a search over what it lists, Filter (whose menu
  * also has the grid and list choice), and its own buttons beside them.
  */
-function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, onSides, view, onView, children }: {
+function DevHead({ title, count, lede, search, query, onQuery, sides, on = NO_SIDES, onSides, view, onView, children }: {
   title: string;
+  /** How many the page lists, small beside the title. */
+  count?: number;
   lede: string;
   /** What the search field is called. */
   search: string;
@@ -532,7 +534,10 @@ function DevHead({ title, lede, search, query, onQuery, sides, on = NO_SIDES, on
   return (
     <header className="dev-head">
       <div className="dev-head-text">
-        <h2>{title}</h2>
+        <h2>
+          {title}
+          {count !== undefined && <span className="dev-count">{count}</span>}
+        </h2>
         <p>{lede}</p>
       </div>
       <div className="dev-head-tools">
@@ -640,7 +645,7 @@ function DevStore({ list, opening, status, onMenu, menuOpen }: {
   return (
     <div className="dev-home">
       <div className="dev-home-column">
-        <DevHead title="Store" lede="Apps published for appOS. Open one to add it to yours." search="Search the store" query={query} onQuery={setQuery} sides={["Added", "Not added"]} on={on} onSides={setOn} view={view} onView={setView} />
+        <DevHead title="Store" count={shown?.length} lede="Apps published for appOS. Open one to add it to yours." search="Search the store" query={query} onQuery={setQuery} sides={["Added", "Not added"]} on={on} onSides={setOn} view={view} onView={setView} />
         {status && <p className="dev-home-status" role="status">{status}</p>}
         {catalog instanceof Error && (
           <p className="dev-home-none" role="alert">
@@ -652,7 +657,10 @@ function DevStore({ list, opening, status, onMenu, menuOpen }: {
         )}
         {shelves.map((shelf) => (
           <section key={shelf.key} className="dev-group" aria-label={shelf.label}>
-            <h3>{shelf.label}</h3>
+            <h3>
+              {shelf.label}
+              <span className="dev-count">{shelf.items.length}</span>
+            </h3>
             <ul className="dev-cards" data-view={view}>
               {shelf.items.map(({ app: c, added, description, open }) => (
                 <li key={c.id} className="dev-card">

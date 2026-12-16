@@ -3490,6 +3490,13 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--muted);
 }
 
+/* How many a heading's list holds, small and quiet beside it. */
+:is(.dev-head h2, .dev-group h3) > .dev-count {
+  margin-left: 6px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+
 .dev-head-tools {
   flex: none;
   min-width: 0;
@@ -3602,7 +3609,7 @@ button.icon-button.panel-toggle[data-filled] {
   gap: 12px;
   padding: 12px 44px 12px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   color: var(--fg);
   transition:
     border-color 150ms ease-in-out,
@@ -3616,6 +3623,15 @@ button.icon-button.panel-toggle[data-filled] {
 
 .dev-card-open .icon-tile {
   border-radius: var(--radius-md);
+}
+
+/* A card's icon is bare: no hairline around it and no tile behind it. A monogram's colour is the icon itself. */
+.dev-card-open .icon-tile::after {
+  content: none;
+}
+
+.dev-card-open .icon-tile:not(.monogram) {
+  background: none;
 }
 
 .dev-card-text {
@@ -4045,7 +4061,7 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--hl-tag);
 }
 
-/* What the app wrote to its console, in the bottom panel: how many lines and Clear in its header, the lines under it. */
+/* A count beside what it counts: the console's lines in the bottom panel's header, a page's or a shelf's apps by its heading. */
 .dev-count {
   color: var(--muted);
   font-size: var(--text-ui);
