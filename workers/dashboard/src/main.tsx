@@ -98,7 +98,7 @@ function start() {
               {/* Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts). */}
               <Route path="dbcr/callback" element={<DbcrCallback />} />
               <Route element={<Layout />}>
-                {/* Home. /home is the landing page (worker.ts shellFile); the shell at /home (offline, or vite dev) goes to Home. */}
+                {/* Home. The worker sends /home here (worker.ts shellFile); the shell at /home (offline, or vite dev) goes to Home too. */}
                 <Route index element={<Dashboard />} />
                 <Route path="home" element={<ToHome />} />
                 {/* An open file, then the page its app is on (src/lib/app-url.ts). */}

@@ -79,7 +79,7 @@ export function HeaderMenus() {
             </MenuItem>
           )}
           <MenuItem onClick={() => openSettings()}>Settings</MenuItem>
-          <MenuItem onClick={() => location.assign("/home")}>About {PRODUCT_NAME}</MenuItem>
+          <MenuItem onClick={() => location.assign("/explore")}>About {PRODUCT_NAME}</MenuItem>
           {cloud.status === "signed-out" && <MenuItem onClick={() => void signIn()}>Sign in</MenuItem>}
           {cloud.status === "signed-in" && <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>}
           <MenuSeparator />
