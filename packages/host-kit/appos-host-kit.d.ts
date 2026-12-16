@@ -110,6 +110,11 @@ export declare function backendModules(
     storageBytes?: number;
   },
 ): Record<string, { js: string }>;
+/**
+ * A host call's rpc answer for a method the class doesn't have or that can't be called (before any app code runs): its
+ * message, to answer 404 `no-method`; undefined for any other answer.
+ */
+export declare function noMethod(answer: unknown): string | undefined;
 
 // --- A LiveWorker in a box (packages/host-kit/box.ts)
 /** What a boxed LiveWorker is, as the cloud attaches a facet: env.appos's identity, instance, version and origins. */
@@ -152,6 +157,8 @@ export interface BoxedLiveWorker {
  * the one to start. The box runs Node 22.18 or later, which loads TypeScript, and starts in its own folder, where the
  * LiveWorker's storage is kept (liveworker.sqlite).
  */
+/** boxedLiveWorker's rpc for a method the class doesn't have or that can't be called: answer it 404 `no-method`. */
+export declare class NoMethodError extends Error {}
 export declare function boxModules(code: string, className: string): { modules: Record<string, string>; mainModule: string };
 /**
  * The host's calls into a box that runs boxModules, through `fetch`, the box's own (a sandbox's box.fetch). The box is

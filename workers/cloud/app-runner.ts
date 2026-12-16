@@ -16,7 +16,7 @@ import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal a
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, neverExpiringLive, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
-import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
+import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
 import { appNoticeKey, noticeRecipient } from "./push";
@@ -515,6 +515,9 @@ export class AppRunner extends DurableObject<Env> {
         const result = await this.#withFacet((facet) =>
           facet.__apposRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
         ).finally(() => ticket && this.#callerTickets.delete(ticket));
+        // A method the class doesn't have: the caller's miss, not the app's error (runtime.ts FACET_NO_METHOD).
+        const refused = noMethod(result);
+        if (refused !== undefined) return fail("no-method", refused, 404);
         this.#noteChange();
         return json({ result: result === undefined ? null : result });
       } catch (e) {
