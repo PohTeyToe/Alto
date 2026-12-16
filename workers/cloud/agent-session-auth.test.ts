@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild-wasm";
+import { createServer } from "node:http";
 import { sessionTokenFits } from "./agent-sessions.ts";
 
 const ORIGIN = "https://appos.example.test";
@@ -189,6 +190,38 @@ test("a token for one session never reaches another", async () => {
     new Request(url(SESSION), { method: "POST", headers: { "x-appos-session-call": JSON.stringify({ user: c.sub, grant: c.gid, client: c.client_id, exp: Number(c.exp) }) }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }),
   );
   assert.equal(own.status, 200);
+});
+
+test("the appos CLI's MCP client (packages/appos-cli mcp-app.ts) connects, lists the session's tools and calls one", async () => {
+  const { token } = await consent(SESSION);
+  const c = claimsOf(token!.body.access_token);
+  // The session's MCP server over HTTP, with the grant AppEntry would have checked.
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const ch of req) chunks.push(ch as Buffer);
+    const headers = new Headers();
+    for (const k of ["content-type", "accept", "mcp-protocol-version"]) if (req.headers[k]) headers.set(k, String(req.headers[k]));
+    headers.set("x-appos-session-call", JSON.stringify({ user: c.sub, grant: c.gid, client: c.client_id, exp: Number(c.exp) }));
+    const answer: Response = await sessions.get(SESSION).fetch(new Request(url(SESSION), { method: req.method, headers, ...(req.method === "POST" ? { body: Buffer.concat(chunks) } : {}) }));
+    res.writeHead(answer.status, Object.fromEntries(answer.headers));
+    if (req.method === "GET") return res.end();
+    res.end(Buffer.from(await answer.arrayBuffer()));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as { port: number };
+  const { Client, StreamableHTTPClientTransport } = await import(`${import.meta.dirname}/../../packages/appos-cli/node_modules/@modelcontextprotocol/client/dist/index.mjs`);
+  // As mcp-app.ts connectOnce makes it.
+  const client = new Client({ name: "appos-cli", version: "test" }, { versionNegotiation: { mode: "auto" } });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token!.body.access_token}` } } }));
+    const { tools } = await client.listTools();
+    assert.ok(tools.some((t: { name: string }) => t.name === "session.files"));
+    const result = await client.callTool({ name: "session.files", arguments: {} });
+    assert.deepEqual(result.structuredContent, { files: [] });
+  } finally {
+    await client.close().catch(() => {});
+    server.close();
+  }
 });
 
 test("an ended session refuses refreshes and its agents' calls", async () => {
