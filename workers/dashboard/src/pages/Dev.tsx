@@ -417,6 +417,11 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, store, at, onTr
             Store
           </Link>
         )}
+        {/* Agent sessions (Agents.tsx), which ask a person who is signed out to sign in. */}
+        <Link to="/agents" className="dev-side-row">
+          <Icon name="ai-magic" />
+          Agents
+        </Link>
       </div>
       <nav className="dev-side-list" aria-label="Dev apps">
         <div className="dev-side-head">
