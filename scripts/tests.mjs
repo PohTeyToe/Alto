@@ -6,8 +6,9 @@
 //   node scripts/tests.mjs changed <base> <head>  runs the test scripts' files in the folders <base>..<head> changed
 //
 // A package is a folder with a package.json that pnpm-workspace.yaml lists, or the root. Its `test` script is
-// `node --test` and its globs, relative to it. `changed` runs a test file when a file in its own folder changed (the
-// root's tests, which span the repo, by their folder), so a push runs the tests beside what it touched.
+// `node --test` and its globs, relative to it. `changed` runs a package's tests when anything in it changed; the root's,
+// which span the repo, by folder: a test runs when its own folder changed, and one in apps/<app>/test when anything in
+// apps/<app> did (testsFor).
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -48,6 +49,29 @@ function pickedUp(pkgs) {
   return byPackage;
 }
 
+/**
+ * The test files to run for the changed files: a package's (not the root's) all of them when any file under its folder
+ * changed; the root's each when a file in its own folder changed, or, for one in apps/<app>/test, anywhere in
+ * apps/<app>. `picked`: each package's folder ("" the root) and its test files, relative to the repo.
+ */
+export function testsFor(changed, picked) {
+  const run = [];
+  for (const { dir, files } of picked) {
+    const mine = changed.filter((f) => f.startsWith(`${dir}/`) && !picked.some((o) => o.dir.length > dir.length && o.dir.startsWith(`${dir}/`) && f.startsWith(`${o.dir}/`)));
+    const take = dir
+      ? mine.length ? [...files] : []
+      : [...files].filter((t) => {
+          const area = /^(apps\/[^/]+)\/test$/.exec(dirname(t))?.[1];
+          return changed.some((f) => !picked.some((o) => o.dir && f.startsWith(`${o.dir}/`)) && (dirname(f) === dirname(t) || (area !== undefined && f.startsWith(`${area}/`))));
+        });
+    if (take.length) run.push({ dir, files: take });
+  }
+  return run;
+}
+
+if (import.meta.main) main();
+
+function main() {
 const [cmd, base, head] = process.argv.slice(2);
 const pkgs = packages();
 const picked = pickedUp(pkgs);
@@ -64,10 +88,11 @@ if (cmd !== "changed" || !base || !head) {
   process.exit(2);
 }
 
-const changed = new Set(git("diff", "--name-only", `${base}...${head}`).split("\n").filter(Boolean).map((f) => dirname(f)));
+const changed = git("diff", "--name-only", `${base}...${head}`).split("\n").filter(Boolean);
 let failed = false;
-for (const [p, files] of picked) {
-  const run = [...files].filter((f) => changed.has(dirname(f)) && existsSync(join(root, f)));
+for (const { dir, files } of testsFor(changed, [...picked].map(([p, files]) => ({ dir: p.dir, files })))) {
+  const p = pkgs.find((x) => x.dir === dir);
+  const run = files.filter((f) => existsSync(join(root, f)));
   if (!run.length) continue;
   const r = spawnSync(process.execPath, [...p.flags, "--test", "--test-reporter=dot", ...run.map((f) => relative(join(root, p.dir), join(root, f)))], { cwd: join(root, p.dir), stdio: ["ignore", "ignore", "inherit"] });
   if (r.status !== 0) {
@@ -76,3 +101,4 @@ for (const [p, files] of picked) {
   }
 }
 process.exit(failed ? 1 : 0);
+}
