@@ -993,6 +993,50 @@ select:disabled {
   color: var(--menu-subtle);
 }
 
+/* HeaderMenus.tsx: the version, and the theme beside it. */
+.menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.theme-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--fill);
+}
+
+.theme-toggle > button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--ink-subtle);
+}
+
+.theme-toggle > button:hover {
+  color: var(--ink);
+}
+
+.theme-toggle > button[aria-checked="true"] {
+  background: var(--popover);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.theme-toggle > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 /* Popover.tsx: the button is the implicit anchor, even inside a scrolling dialog. */
 .popover {
   position: fixed;
