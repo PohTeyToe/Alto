@@ -771,7 +771,6 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
   const [query, setQuery] = useState("");
   const [on, setOn] = useState<Sides>(new Set());
   const [view, setView] = useView();
-  const emptyAdd = useRef<HTMLButtonElement>(null);
   const wanted = query.trim().toLowerCase();
   // The newest work first.
   const shown = apps?.filter((a) => a.name.toLowerCase().includes(wanted) && passes(on, Boolean(promotedApp(a, installed)))).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -780,7 +779,7 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
     <div className="dev-home">
       <div className="dev-home-column">
         <DevHead title="Developer" lede="Make apps and run them, each in its own sandbox." search="Search apps" query={query} onQuery={setQuery} sides={["On the home screen", "Not on the home screen"]} on={on} onSides={setOn} view={view} onView={setView}>
-          <Button icon="add-01" className="dev-add" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor !== emptyAdd.current} onClick={(e) => onAdd(e.currentTarget)}>
+          <Button icon="add-01" className="dev-add" aria-haspopup="menu" aria-expanded={addAnchor !== undefined} onClick={(e) => onAdd(e.currentTarget)}>
             Add
             <Icon name="arrow-down-01" size={12} />
           </Button>
@@ -816,22 +815,7 @@ function DevHome({ apps, installed, status, onAdd, addAnchor, onMenu, menuOpen }
           </section>
         )}
         {apps?.length === 0 ? (
-          <AppsEmpty
-            title="No apps yet"
-            actions={
-              <>
-                <Button ref={emptyAdd} icon="add-01" className="dev-add" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === emptyAdd.current} onClick={(e) => onAdd(e.currentTarget)}>
-                  Add
-                  <Icon name="arrow-down-01" size={14} />
-                </Button>
-                <Button className="secondary" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>
-                  Build with agents
-                </Button>
-              </>
-            }
-          >
-            Create one, drop an app file here, or have an agent build one.
-          </AppsEmpty>
+          <AppsEmpty title="No apps yet">Create one, drop an app file here, or have an agent build one.</AppsEmpty>
         ) : (
           shown?.length === 0 && <p className="dev-home-none">No apps match.</p>
         )}

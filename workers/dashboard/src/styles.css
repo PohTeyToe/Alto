@@ -44,7 +44,8 @@
   /* Home's ink and surfaces, after the appOS design system (Menu, Dialog, Tabs, Button, the search field). */
   --ink: #171717;
   --ink-secondary: #444444;
-  --ink-subtle: #8f8f8f;
+  /* Quiet text: section labels, unselected tabs. As dark as agentbase's muted text (4.7:1 on the ground). */
+  --ink-subtle: #737373;
   --placeholder: #8f8f8f;
   --selected: #f3f3f3;
   --hover: #0000000d;
@@ -2288,7 +2289,7 @@ input:where(:not([type="checkbox"], [type="radio"])) {
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--ink-subtle);
+  color: var(--placeholder);
   opacity: 1;
 }
 
@@ -2809,8 +2810,8 @@ button.icon-button.ask-ai-send:disabled {
   }
 }
 
-/* Apps, none yet (src/components/AppsEmpty.tsx): a dashed box over the room left, with an icon tile, a title, a line
-   under it and the ways to start. */
+/* Apps, none yet (src/components/AppsEmpty.tsx): a box over the room left, dashed in the line colour, with a title
+   and a line under it. */
 .apps-empty {
   flex: 1;
   min-width: 0;
@@ -2820,22 +2821,13 @@ button.icon-button.ask-ai-send:disabled {
   justify-content: center;
   gap: 8px;
   padding: 48px 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
   text-align: center;
   text-wrap: balance;
   font-size: var(--text-body);
   line-height: var(--leading-body);
   color: var(--muted);
-}
-
-.apps-empty-icon {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 8px;
-  border-radius: var(--radius-md);
-  background: var(--selected);
-  color: var(--ink-secondary);
 }
 
 .apps-empty b {
@@ -2850,14 +2842,6 @@ button.icon-button.ask-ai-send:disabled {
   margin: 0;
   font-size: var(--text-ui);
   line-height: var(--leading-ui);
-}
-
-.apps-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 /* Panels (src/components/Panels.tsx): a main area with up to three panels that open and close, split by hairlines. */
@@ -3182,7 +3166,7 @@ button.icon-button.panel-toggle[data-filled] {
   gap: 6px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  color: var(--ink-secondary);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -3190,7 +3174,6 @@ button.icon-button.panel-toggle[data-filled] {
   height: 30px;
   padding: 0 8px;
   border-radius: var(--radius-md);
-  color: var(--ink-secondary);
   transition: background-color 150ms ease-in-out;
 }
 
@@ -3209,7 +3192,7 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-side-row > svg,
 .dev-file-open > svg {
   flex: none;
-  color: var(--muted);
+  color: var(--ink-secondary);
 }
 
 .dev-side-row:is(:hover, [aria-expanded="true"]),
@@ -5077,7 +5060,7 @@ button.app-row-more[aria-expanded="true"] {
   border: none;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--ink-secondary);
+  color: var(--ink);
   font-size: var(--text-body);
   line-height: var(--leading-body);
   font-weight: var(--weight-medium);
