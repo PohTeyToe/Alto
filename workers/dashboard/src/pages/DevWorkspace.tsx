@@ -56,7 +56,6 @@ export function useLogs(appId: string | undefined): LogEntry[] {
   return logs;
 }
 
-/** The open app in the main header: its name, where it stands, and what's done with it. */
 /** The main header: the app, where it stands (a draft, or on the home screen), Reload for its preview, and More. */
 export function DevBar({ app, promoted, status, onReload, onMenu, menuOpen }: {
   app: DevApp;
