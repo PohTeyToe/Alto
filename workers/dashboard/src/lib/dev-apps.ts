@@ -4,6 +4,7 @@ import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 import { DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { starterFiles } from "./starter";
 
 export type Template = "html" | "react" | "empty";
 
@@ -58,33 +59,10 @@ createRoot(document.getElementById("root")).render(h(App));
       "/style.css": STARTER_CSS,
     };
   }
-  return {
-    "/index.html": `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${title}</title>
-    <meta name="color-scheme" content="light dark" />
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body>
-    <main>
-      <h1>${title}</h1>
-      <p id="out"></p>
-    </main>
-    <script type="module" src="/main.js"></script>
-  </body>
-</html>
-`,
-    "/main.js": `const out = document.getElementById("out");
-out.textContent = "Edit main.js and this page reloads.";
-console.log("${title.replace(/["\\]/g, "")} started");
-`,
-    "/style.css": STARTER_CSS,
-  };
+  return starterFiles(title);
 }
 
+/** The React template's style sheet. */
 const STARTER_CSS = `:root {
   color-scheme: light dark;
   font-family: ui-sans-serif, system-ui, sans-serif;
