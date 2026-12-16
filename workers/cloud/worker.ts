@@ -15,7 +15,8 @@
 //   KeyStore        one: the platform key that signs app tokens
 //   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
 //   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
-//   Directory       one: handles, each person's unique name here (handles.ts)
+//   Directory       one: handles, each person's unique name here, and their latest sign-in's membership, email
+//                   included, for members-only checks (handles.ts)
 //   Workspace       one per user: their webhook relays' count, which files they let an agent into, and which app
 //                   holds each of their OS roles (roles.ts)
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
@@ -472,7 +473,7 @@ export class Inbox extends DurableObject<Env> {
   apps(): string[] {
     return this.ctx.storage.kv.get<string[]>("apps") ?? [];
   }
-  /** The person's name and avatar as accounts last gave them (ShellEntry, on each app token). No email is kept. */
+  /** The person's name and avatar as accounts last gave them (ShellEntry, on each app token). No email: only the Directory keeps one (handles.ts). */
   setProfile(p: Profile) {
     const prev = this.ctx.storage.kv.get<Profile>("profile");
     if (prev?.name !== p.name || prev?.image !== p.image) this.ctx.storage.kv.put("profile", p);
@@ -658,7 +659,7 @@ export class Workspace extends DurableObject<Env> {
   }
 }
 
-/** What appOS knows of a person besides their id: a display name and an avatar URL. Never an email. */
+/** What appOS shows of a person besides their id: a display name and an avatar URL. Never an email. */
 export interface Profile {
   name?: string;
   image?: string;
