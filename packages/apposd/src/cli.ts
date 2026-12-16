@@ -16,7 +16,7 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
 
   apposd init [--name <your name>] [--data <dir>]
       Makes this host's owner, and asks for the password that approves appOS on it.
-      --password-stdin reads the password from stdin instead (for scripts).
+      For scripts, pass --name and read the password from stdin with --password-stdin.
   apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
                [--always-on] [--local-network] [--box-memory-mb 256] [--call-ms 10000] [--max-boxes 32]
       Serves the host. --origin is the address appOS reaches it at, https on port 443 with no port in it
@@ -105,10 +105,15 @@ async function main(argv: string[]): Promise<number> {
       const existing = store.owner();
       if (command === "init" && existing) throw new Usage(`This host already has an owner (${existing.name}). To change the password: apposd passwd`);
       if (command === "passwd" && !existing) throw new Usage("This host has no owner yet. Run: apposd init");
-      const password = await readPassword(values["password-stdin"] === true);
+      const fromStdin = values["password-stdin"] === true;
+      const suppliedName = values.name?.trim();
+      if (command === "init" && fromStdin && !suppliedName)
+        throw new Usage("Pass a non-empty --name <your name> when using init --password-stdin.");
+      const password = await readPassword(fromStdin);
       const hash = await hashPassword(password);
       if (command === "init") {
-        const name = values.name?.trim() || (await ask("Your name, as appOS shows this host's account: ")).trim();
+        const name =
+          suppliedName || (await ask("Your name, as appOS shows this host's account: ")).trim();
         if (!name) throw new Usage("Give a name: apposd init --name <your name>");
         store.setOwner({ id: `u_${randomBytes(12).toString("base64url")}`, name: name.slice(0, 100), password: hash });
         console.log(`apposd: ${name} owns this host. Start it with: apposd start${values.data ? ` --data ${dataDir}` : ""}`);
@@ -199,10 +204,12 @@ function ask(question: string, hidden = false): Promise<string> {
         if (s.includes(question)) process.stderr.write(question);
       };
     }
+    // Ctrl-D closes the prompt without calling its answer callback.
+    rl.once("close", () => resolve(""));
     rl.question(question, (answer) => {
+      resolve(answer);
       rl.close();
       if (hidden) process.stderr.write("\n");
-      resolve(answer);
     });
   });
 }

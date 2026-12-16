@@ -248,6 +248,8 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.apposd.
 
 ## Options
 
+- For scripted setup, pipe the password into `node packages/apposd/src/cli.ts init --name "Your Name" --password-stdin`.
+  This requires a non-empty owner name.
 - `--origin`: the address shells reach this host at. Every sign-in and proof is checked against it.
 - `--always-on`: tells appOS this is a server that stays up.
 - `--local-network`: tells appOS it's on your own network (a tailnet or your LAN), so apps opened on its files may
