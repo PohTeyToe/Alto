@@ -65,7 +65,7 @@ async function main(argv: string[]): Promise<number> {
     strict: true,
     allowPositionals: command === "revoke",
   });
-  if (values.help || !command || command === "help") {
+  if (values.help || !command || command === "help" || command === "--help" || command === "-h") {
     console.log(USAGE);
     return command ? 0 : 2;
   }

@@ -248,6 +248,8 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.apposd.
 
 ## Options
 
+Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and their options.
+
 - For scripted setup, pipe the password into `node packages/apposd/src/cli.ts init --name "Your Name" --password-stdin`.
   This requires a non-empty owner name.
 - `--origin`: the address shells reach this host at. It defaults to `http://localhost:<port>`, or `http://localhost`
