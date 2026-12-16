@@ -417,6 +417,61 @@ async function actorCall(app: BackendApp, id: string, call: string, method: stri
   return (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
 }
 
+/** A tool of a file's MCP server, as its tools/list names it. */
+export interface McpTool {
+  name: string;
+  title?: string;
+  description?: string;
+  inputSchema?: unknown;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+}
+
+/** An event of a file's MCP server, as its events/list (statewire's useMcpEvent) names it. */
+export interface McpEvent {
+  name: string;
+  description?: string;
+  inputSchema?: unknown;
+  payloadSchema?: unknown;
+}
+
+/** One JSON-RPC list call on a file's MCP server (appos.mcp, its /mcp): its result, from a JSON or an SSE answer. */
+async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "events/list", signal: AbortSignal): Promise<T> {
+  const path = `/actor/${id}/mcp`;
+  const req = {
+    method: "POST",
+    path,
+    headers: new Headers({ [SHELL_CALL_HEADER]: "1", "content-type": "application/json", accept: "application/json, text/event-stream" }),
+    body: new TextEncoder().encode(JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {} })).buffer as ArrayBuffer,
+    signal,
+  };
+  const side = cloudSide(app);
+  const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
+  const text = await res.text();
+  // A Streamable HTTP server may answer one message as an SSE stream: its first data line is the answer.
+  const data = res.headers.get("content-type")?.includes("text/event-stream") ? /^data: ?(.*)$/m.exec(text)?.[1] ?? "" : text;
+  let out: { result?: T; error?: { message?: string }; message?: string } | null = null;
+  try {
+    out = JSON.parse(data) as typeof out;
+  } catch {
+    /* not JSON: refused below */
+  }
+  if (!res.ok || !out?.result) throw new CloudError("mcp", out?.error?.message ?? out?.message ?? `The host answered ${res.status}.`);
+  return out.result;
+}
+
+/**
+ * What a file's MCP server offers agents, for App info: its tools and the events it emits. Read-only: it lists and
+ * calls nothing. Listing starts the file on its host. A server with no events (an older statewire) lists none.
+ */
+export async function mcpListing(app: BackendApp, id: string): Promise<{ tools: McpTool[]; events: McpEvent[] }> {
+  const signal = AbortSignal.timeout(15_000);
+  const [tools, events] = await Promise.all([
+    mcpList<{ tools?: McpTool[] }>(app, id, "tools/list", signal),
+    mcpList<{ events?: McpEvent[] }>(app, id, "events/list", signal).catch(() => ({ events: [] })),
+  ]);
+  return { tools: tools.tools ?? [], events: events.events ?? [] };
+}
+
 /** A host's refusal, as a CloudError: its JSON error, else its status. */
 function refusal(res: Response, out: { error?: string; message?: string } | null): CloudError {
   return new CloudError(out?.error ?? "error", out?.message ?? `The host answered ${res.status}.`);

@@ -1605,7 +1605,18 @@ button.info-toggle[aria-expanded="true"] {
   gap: 8px;
 }
 
-.info-row dt svg {
+.info-card dl {
+  margin: 0;
+}
+
+.info-row .info-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.info-row dt svg,
+.info-row .info-label svg {
   color: var(--muted);
 }
 
@@ -1648,6 +1659,89 @@ p.info-row {
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
+}
+
+/* App info's Tools and events: a heading per list, each entry's name, its words and its schema folded. */
+.info-subhead {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.info-surface li > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.info-surface code {
+  font-weight: 500;
+}
+
+.info-tag {
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.info-schema {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.info-schema summary {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.info-schema summary::marker {
+  content: none;
+}
+
+.info-schema summary::-webkit-details-marker {
+  display: none;
+}
+
+.info-schema summary svg {
+  flex: none;
+  align-self: center;
+  transition: transform var(--motion);
+}
+
+.info-schema:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+
+.info-schema summary > span {
+  flex: none;
+}
+
+.info-schema summary code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.info-schema pre {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--fill);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .info-card :where(.info-row, .settings-saved) button.ghost,
