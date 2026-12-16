@@ -49,7 +49,7 @@ import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { formatKey, fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { allowedKeys, parseDid } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
-import { readSecrets, SecretsError } from "./secrets";
+import { readPayload, SecretsError } from "./secrets";
 
 interface MintEnv {
   /** appOS's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
@@ -316,9 +316,9 @@ export async function mintSignParts(exports: any, user: string, did: unknown, st
 
 /**
  * Signs a server secrets upload's payload (secrets.ts) with the key Mint holds for its app, for whoever may sign its
- * builds: `appos secrets` without --key. Mint signs only a fresh secrets upload for that DID (secrets.ts readSecrets),
- * so the key signs nothing else this way, and answers only a signature the DID document lists the key for now. The
- * values pass through, never kept or logged.
+ * builds: `appos secrets` without --key. Only the sha256 form, a fresh one for that DID (secrets.ts readPayload): the
+ * key signs nothing else this way, and Mint sees the values' digest, never a value. It answers only a signature the
+ * DID document lists the key for now.
  */
 export async function mintSignSecrets(exports: any, user: string, payload: Uint8Array): Promise<{ did: string; sig: string }> {
   let did: unknown;
@@ -771,10 +771,11 @@ export class MintStore extends DurableObject<MintEnv> {
   heldSignSecrets(user: string, did: string, payload: Uint8Array): Promise<Answer<{ did: string; sig: string }>> {
     return answer(async () => {
       const h = this.#held(user, did);
-      let text: string, count: number;
+      let text: string;
       try {
-        const read = readSecrets(payload, did);
-        [text, count] = [read.text, Object.keys(read.secrets).length];
+        const read = readPayload(payload, did);
+        if (!read.sha256) throw new SecretsError("Mint signs the values' digest (sha256), never the values: send the payload in its sha256 form.");
+        text = read.text;
       } catch (e) {
         if (e instanceof SecretsError) throw new MintError("bad-secrets", e.message, e.status);
         throw e;
@@ -786,7 +787,7 @@ export class MintStore extends DurableObject<MintEnv> {
       if (!(await signedByDid(did, text, sig, this.#didFetcher()))) {
         throw new MintError("not-listed", `${did}'s DID document doesn't list the key Mint holds for it now, or can't be read.`, 403);
       }
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed-secrets", did, count }));
+      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed-secrets", did }));
       return { did, sig: toBase64Url(sig) };
     });
   }

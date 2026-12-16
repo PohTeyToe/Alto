@@ -107,8 +107,11 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
   return { swbn, did: end.did, hash: end.hash, proof: end.proof };
 }
 
-/** Signs a server secrets upload's payload (workers/cloud/secrets.ts) as the app it names, with the key Mint holds for it: base64url. */
-export async function signSecretsWithMint(payload: Uint8Array, host = MINT_HOST): Promise<string> {
+/**
+ * Signs a server secrets upload's payload in its sha256 form (workers/cloud/secrets.ts: the values' digest, never the
+ * values) as the app it names, with the key the Mint at `host` holds for it: base64url. `host` is the caller's to name.
+ */
+export async function signSecretsWithMint(payload: Uint8Array, host: string): Promise<string> {
   const res = await send(host, "sign-secrets", { method: "POST", headers: { "content-type": "application/json" }, body: payload as BodyInit });
   return ((await res.json()) as { sig: string }).sig;
 }
