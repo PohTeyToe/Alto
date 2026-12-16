@@ -49,6 +49,7 @@ import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { formatKey, fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { allowedKeys, parseDid } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
+import { readSecrets, SecretsError } from "./secrets";
 
 interface MintEnv {
   /** appOS's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
@@ -311,6 +312,23 @@ export interface SignedHead {
 export async function mintSignParts(exports: any, user: string, did: unknown, step: SignParts): Promise<unknown> {
   const id = heldDid(did);
   return unwrap(exports.MintStore.getByName(heldName(id)).heldParts(user, id, step));
+}
+
+/**
+ * Signs a server secrets upload's payload (secrets.ts) with the key Mint holds for its app, for whoever may sign its
+ * builds: `appos secrets` without --key. Mint signs only a fresh secrets upload for that DID (secrets.ts readSecrets),
+ * so the key signs nothing else this way, and answers only a signature the DID document lists the key for now. The
+ * values pass through, never kept or logged.
+ */
+export async function mintSignSecrets(exports: any, user: string, payload: Uint8Array): Promise<{ did: string; sig: string }> {
+  let did: unknown;
+  try {
+    did = JSON.parse(new TextDecoder().decode(payload))?.did;
+  } catch {
+    did = undefined;
+  }
+  const id = heldDid(did);
+  return unwrap(exports.MintStore.getByName(heldName(id)).heldSignSecrets(user, id, payload));
 }
 
 /** A public file (/mint/<store>/…): a DID document, a feed or the catalog, as JSON; null for none. */
@@ -748,6 +766,29 @@ export class MintStore extends DurableObject<MintEnv> {
     } finally {
       await bucket.delete(u.key).catch(() => {});
     }
+  }
+
+  heldSignSecrets(user: string, did: string, payload: Uint8Array): Promise<Answer<{ did: string; sig: string }>> {
+    return answer(async () => {
+      const h = this.#held(user, did);
+      let text: string, count: number;
+      try {
+        const read = readSecrets(payload, did);
+        [text, count] = [read.text, Object.keys(read.secrets).length];
+      } catch (e) {
+        if (e instanceof SecretsError) throw new MintError("bad-secrets", e.message, e.status);
+        throw e;
+      }
+      const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+      const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
+      const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(text)));
+      // The check the cloud and hosts run, against the DID document as it is now: only an upload they'd take goes back.
+      if (!(await signedByDid(did, text, sig, this.#didFetcher()))) {
+        throw new MintError("not-listed", `${did}'s DID document doesn't list the key Mint holds for it now, or can't be read.`, 403);
+      }
+      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed-secrets", did, count }));
+      return { did, sig: toBase64Url(sig) };
+    });
   }
 
   /** The held key, for its owner or a member; not-held for anyone else, so nobody learns which DIDs Mint holds. */

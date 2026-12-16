@@ -22,7 +22,7 @@ import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parsePolicy } from "./ai-account";
 import { aiByRole, pickHolder } from "./roles";
-import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts } from "./mint";
+import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
@@ -609,6 +609,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         if (!list) return fail("too-big", "The file list is too big.", 413);
         return json(await mintSignParts(this.ctx.exports, user, q.get("did"), { step: "begin", size: Number(q.get("size")), list }));
       }
+      if (path === "/cli/mint/sign-secrets") {
+        // A server secrets upload's payload (secrets.ts), signed with the key Mint holds for its app: { did, sig }.
+        const payload = await readRequestCapped(request, MAX_UPLOAD_BYTES);
+        if (!payload) return fail("too-big", SECRETS_TOO_BIG, 413);
+        return json(await mintSignSecrets(this.ctx.exports, user, payload));
+      }
       if (path === "/cli/mint/call") {
         const body = (await jsonBody(request)) as { op?: unknown; input?: unknown } | null;
         if (!body || typeof body.op !== "string") return fail("bad-request", "Send { op, input }.", 400);
@@ -1010,8 +1016,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     // Mint (workers/cloud/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
     // /cli/mint/deploy?app=&note=&store= with the bundle as the body, and /cli/mint/sign with an app's .wbn (a key Mint holds).
-    // /cli/mint/sign-parts: the same for a build over the cap, in parts.
-    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts") return this.#mint(request, path, user);
+    // /cli/mint/sign-parts: the same for a build over the cap, in parts. /cli/mint/sign-secrets: a secrets upload's payload.
+    if (path === "/cli/mint/call" || path === "/cli/mint/deploy" || path === "/cli/mint/sign" || path === "/cli/mint/sign-parts" || path === "/cli/mint/sign-secrets") return this.#mint(request, path, user);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
     // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.

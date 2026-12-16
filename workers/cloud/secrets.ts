@@ -1,7 +1,7 @@
 // An app's server secrets: the environment its appos.server module gets in
 // the cloud (worker.ts), never part of the bundle. The publisher sets them
 // with `appos secrets <dir> --key <keyfile>`, which signs them with the key
-// that signs the app's bundles:
+// that signs the app's bundles, or without --key by Mint, with the key it holds for the app (mint.ts mintSignSecrets):
 //
 //   POST /api/cloud/secrets/<did>   { payload, sig }   (base64url)
 //   payload: JSON { type: "appos-secrets", did, iat (ms), secrets: { NAME: value } }
@@ -39,7 +39,6 @@ export async function verifySecrets(
   did: string,
   { fetcher }: { fetcher?: (url: string) => Promise<Response> } = {},
 ): Promise<{ secrets: Record<string, string>; iat: number }> {
-  const now = Date.now();
   const b = body as { payload?: unknown; sig?: unknown } | null;
   if (typeof b?.payload !== "string" || typeof b.sig !== "string") throw new SecretsError("Send { payload, sig }.");
   let payload: Uint8Array, sig: Uint8Array;
@@ -48,6 +47,16 @@ export async function verifySecrets(
   } catch {
     throw new SecretsError("payload and sig are base64url.");
   }
+  const { text, secrets, iat } = readSecrets(payload, did);
+  if (!(await signedByDid(did, text, sig, fetcher))) throw new SecretsError(`Sign the secrets with a key ${did} lists now.`, 403);
+  return { secrets, iat };
+}
+
+/**
+ * An upload's payload, checked as the cloud and hosts take it, before any signature: what Mint signs (mint.ts
+ * heldSignSecrets), so its key signs nothing but a fresh secrets upload for its own DID.
+ */
+export function readSecrets(payload: Uint8Array, did: string): { text: string; secrets: Record<string, string>; iat: number } {
   if (payload.length > MAX_SECRETS_BYTES) throw new SecretsError(SECRETS_TOO_BIG, 413);
   let text: string;
   let p: { type?: unknown; did?: unknown; iat?: unknown; secrets?: unknown };
@@ -58,7 +67,7 @@ export async function verifySecrets(
     throw new SecretsError("The payload is not JSON.");
   }
   if (p?.type !== SECRETS_TYPE || p.did !== did) throw new SecretsError(`This upload is not for ${did}'s secrets.`);
-  if (typeof p.iat !== "number" || Math.abs(now - p.iat) > SKEW_MS) throw new SecretsError("The upload is too old or from the future; check the clock.");
+  if (typeof p.iat !== "number" || Math.abs(Date.now() - p.iat) > SKEW_MS) throw new SecretsError("The upload is too old or from the future; check the clock.");
   const s = p.secrets;
   if (!s || typeof s !== "object" || Array.isArray(s)) throw new SecretsError("secrets must be { NAME: value }.");
   const entries = Object.entries(s as Record<string, unknown>);
@@ -70,6 +79,5 @@ export async function verifySecrets(
       throw new SecretsError(`${name} must be a string of at most 8 KB.`);
     }
   }
-  if (!(await signedByDid(did, text, sig, fetcher))) throw new SecretsError(`Sign the secrets with a key ${did} lists now.`, 403);
-  return { secrets: Object.fromEntries(entries) as Record<string, string>, iat: p.iat };
+  return { text, secrets: Object.fromEntries(entries) as Record<string, string>, iat: p.iat };
 }

@@ -1,5 +1,6 @@
 // Signing a build through Mint from the machine that has it (workers/cloud/mint.ts mintSign, mintSignParts): `mint sign`
-// (cli/mint.ts) and `pnpm app publish` (scripts/app-publish.mjs). A build up to WHOLE_MAX goes in one request and comes
+// (cli/mint.ts) and `pnpm app publish` (scripts/app-publish.mjs). And a server secrets upload's payload (mintSignSecrets):
+// `appos secrets` without --key (packages/appos-cli/dev/commands.mjs). A build up to WHOLE_MAX goes in one request and comes
 // back signed. A bigger one goes in parts: its signed file list (built here, range.ts buildFileList), then the .wbn
 // 16 MB at a time; Mint hashes it as a stream, signs the integrity block alone and answers it, and the .swbn is put
 // together here. Either way the answer carries the App Store upload's proof for it (5 minutes).
@@ -104,4 +105,10 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
   swbn.set(block);
   swbn.set(wbn, block.length);
   return { swbn, did: end.did, hash: end.hash, proof: end.proof };
+}
+
+/** Signs a server secrets upload's payload (workers/cloud/secrets.ts) as the app it names, with the key Mint holds for it: base64url. */
+export async function signSecretsWithMint(payload: Uint8Array, host = MINT_HOST): Promise<string> {
+  const res = await send(host, "sign-secrets", { method: "POST", headers: { "content-type": "application/json" }, body: payload as BodyInit });
+  return ((await res.json()) as { sig: string }).sig;
 }

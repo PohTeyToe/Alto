@@ -36,6 +36,8 @@ import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFro
 import { bytesHash, isSigned, isSwbn, isWebBundle, parseSignedBundle, signBundle as signApp, signSwbn } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
+import { SignedOut } from "../src/auth.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
@@ -81,9 +83,10 @@ const USAGE =
   "  appos origin <did> --parent <origin> [--sandbox <origin template>]\n" +
   "             the app's origin in the page at <origin> that embeds it (a page with a salt: only it knows);\n" +
   "             in appOS, App info shows it\n" +
-  "  appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
+  "  appos secrets <dir> [--key <keyfile>] [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
   "             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the appOS\n" +
-  "             cloud: a Next app's .env files, else <dir>/.env or --env\n" +
+  "             cloud: a Next app's .env files, else <dir>/.env or --env; without --key, Mint signs them\n" +
+  "             with the key it holds for the app (appos login first)\n" +
   "  appos git-setup [<appOS origin>]\n" +
   "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through appos git-credential\n" +
   "  appos git-credential --origin <appOS origin> <get|store|erase>\n" +
@@ -1180,28 +1183,44 @@ function dotenv(file) {
   return values;
 }
 
-/** Uploads the app server's env, signed with the app's key; the cloud replaces what it had. */
+/**
+ * Uploads the app server's env, signed with the app's key: --key's, else the one Mint holds for the app (signed in as
+ * for `pnpm app publish`: appos login, or MINT_TOKEN). The cloud replaces what it had.
+ */
 async function secrets(target, opts) {
-  if (!opts.key) die("appos secrets needs --key <keyfile>: the key that signs the app.");
   const dir = pathArg(target);
   const values = serverEnv(dir, opts.env && resolve(dir, opts.env));
-  const key = readKey(pathArg(opts.key));
+  const key = opts.key && readKey(pathArg(opts.key));
   // The secrets are for the app's DID, its manifest's: never the key's by default when there is no build to read it from.
   const built = findBuilt(dir);
   if (!built && !(opts.did)) die(`appos secrets found no build of ${dir} to read the app's DID from its manifest: build it (appos pack ${target}), or name the DID with --did.`);
-  const did = resolveDid(opts.did, key, built ? declaredDid(wbnManifest(pack(built, true))) : undefined);
+  const declared = built ? declaredDid(wbnManifest(pack(built, true))) : undefined;
+  if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's appos.did is ${declared} but --did is ${opts.did}.`);
+  const did = key ? resolveDid(opts.did, key, declared) : (opts.did ?? declared);
+  if (!key && !parseDid(did)) die(`"${did}" is not a supported DID.`);
   const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), secrets: values }));
   const b64 = (b) => Buffer.from(b).toString("base64url");
   const cloud = (opts.cloud ?? siteOf()).replace(/\/+$/, "");
   const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ payload: b64(payload), sig: b64(crypto.sign(null, payload, key)) }),
+    body: JSON.stringify({ payload: b64(payload), sig: key ? b64(crypto.sign(null, payload, key)) : await mintSecretsSig(payload) }),
   }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
   const body = await res.json().catch(() => ({}));
   if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${body.message ?? body.error ?? ""}`);
   const names = Object.keys(values);
   console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${body.rev}).`);
+}
+
+/** The secrets' signature from Mint, with the key it holds for the app (apps/mint/cli/sign-client.ts). */
+async function mintSecretsSig(payload) {
+  try {
+    return await signSecretsWithMint(payload);
+  } catch (e) {
+    if (e instanceof SignedOut) die("appos secrets without --key signs through Mint: sign in first (appos login), or pass --key.");
+    if (e instanceof MintRefused && e.code === "not-held") die(`${e.message} Pass --key <keyfile> to sign with your own.`);
+    die(`Mint didn't sign the secrets: ${e.message}`);
+  }
 }
 
 // --- git's credential helper
