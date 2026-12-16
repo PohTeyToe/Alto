@@ -10,7 +10,7 @@
 //   DELETE /agents/<id>/files/<alias>       closes it (a file or a connection)
 //   PATCH  /agents/<id>/files/<alias> { readOnly?, off? }   its switches: read-only tools only, tools off
 //   POST   /agents/<id>/connections { connection, alias? }  opens one of their connections for agent sessions
-//   GET    /agents/<id>/log[?before=]           the call log, newest first (only theirs: arguments may be private)
+//   GET    /agents/<id>/log[?before=|?after=]           the call log, newest first (only theirs: arguments may be private)
 //   DELETE /agents/<id>/agents/<grant>      Disconnect: revokes one agent's grant
 //   POST   /cli/agents/<id>/grant { device? }  the CLI only: a grant for appos-cli and its refresh token
 import { randomId } from "./b64";
@@ -92,8 +92,10 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return json({ session: await stub.view(user) });
   }
   if (rest === "/log" && request.method === "GET") {
-    const before = Number(new URL(request.url).searchParams.get("before")) || undefined;
-    const rows = await stub.log(user, before);
+    const q = new URL(request.url).searchParams;
+    const before = Number(q.get("before")) || undefined;
+    const after = q.has("after") && Number.isSafeInteger(Number(q.get("after"))) ? Number(q.get("after")) : undefined;
+    const rows = await stub.log(user, before, after);
     return rows ? json({ calls: rows }) : fail("no-session", "No such session.", 404);
   }
   const file = /^\/files\/([^/]+)$/.exec(rest);

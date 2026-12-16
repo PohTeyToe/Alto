@@ -94,8 +94,19 @@ export const openConnection = async (id: string, connection: string, alias?: str
   (await call<{ session: AgentSessionView }>(`/${id}/connections`, { method: "POST", body: JSON.stringify({ connection, ...(alias ? { alias } : {}) }) })).session;
 export const setSwitches = async (id: string, alias: string, switches: { readOnly?: boolean; off?: string[] }) =>
   (await call<{ session: AgentSessionView }>(`/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: JSON.stringify(switches) })).session;
-/** The call log, newest first, 200 at a time: `before`, the oldest id already shown, for the page before it. */
-export const sessionLog = async (id: string, before?: number) => (await call<{ calls: SessionCall[] }>(`/${id}/log${before ? `?before=${before}` : ""}`)).calls;
+/**
+ * The call log, newest first, 200 at a time: `before`, the oldest id shown, for the page before it; `after`, the newest
+ * id shown, for the calls since (the oldest 200 of them, when more came).
+ */
+export const sessionLog = async (id: string, at: { before?: number; after?: number } = {}) =>
+  (await call<{ calls: SessionCall[] }>(`/${id}/log${at.before ? `?before=${at.before}` : at.after !== undefined ? `?after=${at.after}` : ""}`)).calls;
+
+/** Calls from two reads as one list, newest first: one row per id. */
+export function mergeCalls(a: SessionCall[], b: SessionCall[]): SessionCall[] {
+  const byId = new Map<number, SessionCall>();
+  for (const c of [...a, ...b]) byId.set(c.id, c);
+  return [...byId.values()].sort((x, y) => y.id - x.id);
+}
 /** The log's page size (agent-session.ts log()). */
 export const LOG_PAGE = 200;
 export const renameSession = async (id: string, name: string) => (await call<{ session: AgentSessionView }>(`/${id}`, { method: "PATCH", body: JSON.stringify({ name }) })).session;

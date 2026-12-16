@@ -396,12 +396,15 @@ export class AgentSession extends DurableObject<Env> {
   }
 
   /** The call log, newest first: only the owner sees it, since arguments can hold private text. */
-  log(user: string, before?: number): CallRow[] | null {
+  log(user: string, before?: number, after?: number): CallRow[] | null {
     if (this.#meta()?.owner !== user) return null;
-    return this.#sql
-      .exec(`SELECT id, at, file, tool, by_name, by_grant, ok, ms, detail FROM calls WHERE id < ? ORDER BY id DESC LIMIT 200`, before ?? Number.MAX_SAFE_INTEGER)
-      .toArray()
-      .map((r) => rowOf(r as Record<string, unknown>));
+    // after: the calls since the newest one shown, oldest of them first in the query so a burst over 200 leaves no
+    // gap (the next refresh reads on from there); answered newest first, as every page is.
+    const rows =
+      after !== undefined
+        ? this.#sql.exec(`SELECT id, at, file, tool, by_name, by_grant, ok, ms, detail FROM calls WHERE id > ? ORDER BY id ASC LIMIT 200`, after).toArray().reverse()
+        : this.#sql.exec(`SELECT id, at, file, tool, by_name, by_grant, ok, ms, detail FROM calls WHERE id < ? ORDER BY id DESC LIMIT 200`, before ?? Number.MAX_SAFE_INTEGER).toArray();
+    return rows.map((r) => rowOf(r as Record<string, unknown>));
   }
 
   /** Disconnect: revokes one agent's grant; what it has open closes. */

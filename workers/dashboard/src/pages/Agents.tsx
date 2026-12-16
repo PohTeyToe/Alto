@@ -18,6 +18,7 @@ import {
   openConnection,
   renameSession,
   sessionLog,
+  mergeCalls,
   LOG_PAGE,
   setAgentsOpen,
   setSwitches,
@@ -142,11 +143,12 @@ function SessionPage({ id }: { id: string }) {
   const [s, setS] = useState<AgentSessionView>();
   const [error, setError] = useState<string>();
   const [opening, setOpening] = useState<"file" | "connection" | false>(false);
+  /** The log's rows shown, newest first: the first page, the calls since (each refresh) and older pages (Show older). */
   const [log, setLog] = useState<SessionCall[]>();
   const [logOpen, setLogOpen] = useState(false);
-  /** Older pages, from "Show older": kept across the newest page's refresh. */
-  const [older, setOlder] = useState<SessionCall[]>([]);
   const [olderEnd, setOlderEnd] = useState(false);
+  /** The newest call shown, for the refresh's `after` (the interval's closure would see a stale log). */
+  const newest = useRef<number | undefined>(undefined);
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
@@ -164,7 +166,18 @@ function SessionPage({ id }: { id: string }) {
     // The session (with its log's count) and, while the log is open, its rows refresh together.
     const load = () => {
       void getSession(id).then((v) => !dead && setS(v), (e: Error) => !dead && setError(e.message));
-      if (logOpen) void sessionLog(id).then((l) => !dead && setLog(l), () => {});
+      if (logOpen) {
+        const after = newest.current;
+        void sessionLog(id, after === undefined ? {} : { after }).then((l) => {
+          if (dead) return;
+          setLog((shown) => {
+            const next = mergeCalls(shown ?? [], l);
+            newest.current = next[0]?.id ?? newest.current;
+            return next;
+          });
+          if (after === undefined && l.length < LOG_PAGE) setOlderEnd(true);
+        }, () => {});
+      }
     };
     load();
     const t = setInterval(load, 10_000);
@@ -179,11 +192,10 @@ function SessionPage({ id }: { id: string }) {
       setError((e as Error).message);
     }
   };
-  // The newest page, refreshed, then the older pages "Show older" read: once each, newest first.
-  const rows = log ? [...log, ...older.filter((c) => c.id < (log.at(-1)?.id ?? Infinity))] : undefined;
+  const rows = log;
   const showOlder = () => {
-    const oldest = rows?.at(-1)?.id;
-    if (oldest) void sessionLog(id, oldest).then((page) => (setOlder((o) => [...o, ...page]), page.length < LOG_PAGE && setOlderEnd(true)), (e: Error) => setError(e.message));
+    const oldest = log?.at(-1)?.id;
+    if (oldest) void sessionLog(id, { before: oldest }).then((page) => (setLog((shown) => mergeCalls(shown ?? [], page)), page.length < LOG_PAGE && setOlderEnd(true)), (e: Error) => setError(e.message));
   };
   if (!s) return <AgentsHead>{error ? <p className="agents-error" role="alert">{error}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
@@ -318,7 +330,7 @@ function SessionPage({ id }: { id: string }) {
         </section>
       )}
       <section className="agents-block" aria-labelledby="log">
-        <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => (setLogOpen(!logOpen), setOlder([]), setOlderEnd(false))}>
+        <button id="log" className="agents-disclosure" aria-expanded={logOpen} onClick={() => (setLogOpen(!logOpen), setLog(undefined), (newest.current = undefined), setOlderEnd(false))}>
           <Icon name={logOpen ? "arrow-down-01" : "arrow-right-01"} size={14} />
           <h2>Log</h2>
           {s.logCount !== undefined && <span className="agents-count">{s.logCount}</span>}
@@ -346,7 +358,7 @@ function SessionPage({ id }: { id: string }) {
             ) : (
               log && <p className="agents-empty">No calls yet.</p>
             )}
-            {rows && rows.length >= LOG_PAGE && !olderEnd && rows.length < s.logCount && (
+            {rows && rows.length > 0 && !olderEnd && rows.length < s.logCount && (
               <button className="ghost" onClick={showOlder}>
                 Show older
               </button>
