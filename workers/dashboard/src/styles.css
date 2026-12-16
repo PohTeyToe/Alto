@@ -11,6 +11,11 @@
   --radius-lg: 16px;
   --radius-xl: 20px;
   --radius-full: 9999px;
+  --fill-selected: #f0f0f0;
+  --overlay: #00000014;
+  --accent-soft: #e1e9fb;
+  --accent-ink: #143680;
+  --thumb-shadow: 0 0 0 1px #0000000d, 0 2px 4px #0000000a;
   --bg: #ffffff;
   --fg: #171717;
   --muted: #686868;
@@ -77,6 +82,11 @@
   --ink-subtle: #a3a3a3;
   --placeholder: #737373;
   --selected: var(--fill-hover);
+  --fill-selected: var(--fill-hover);
+  --overlay: color-mix(in srgb, var(--fg) 16%, transparent);
+  --accent-soft: color-mix(in srgb, #1f8ae6 24%, transparent);
+  --accent-ink: #a7d7fb;
+  --thumb-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 2px 4px rgb(0 0 0 / 0.3);
   --hover: var(--fill-hover);
   --line: var(--border);
   --solid: var(--fg);
@@ -453,7 +463,7 @@ body {
 
 button {
   height: 32px;
-  padding: 0 12px;
+  padding: 0 16px;
   border: 1px solid var(--solid);
   border-radius: var(--radius-full);
   background: var(--solid);
@@ -464,7 +474,7 @@ button {
 }
 
 button:disabled {
-  opacity: 0.4;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -473,7 +483,7 @@ a.ghost {
   height: 28px;
   display: inline-flex;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
@@ -485,7 +495,7 @@ a.ghost {
 button.ghost:hover,
 a.ghost:hover {
   color: var(--fg);
-  background: var(--subtle);
+  background: var(--hover);
 }
 
 /* Select: assistant-cloud's Select (apps/web/components/ui/select.tsx) on a native <select>, so keyboards, screen
@@ -493,12 +503,12 @@ a.ghost:hover {
    select also gets the list, and the others open their own. */
 select {
   appearance: none;
-  height: 32px;
+  height: 28px;
   min-width: 0;
-  padding: 0 32px 0 10px;
-  border: 1px solid var(--input);
-  border-radius: var(--radius-sm);
-  background: var(--fill) var(--chevron) no-repeat right 10px center / 14px 14px;
+  padding: 0 28px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg) var(--chevron) no-repeat right 8px center / 14px 14px;
   color: var(--fg);
   font: inherit;
   font-size: 13px;
@@ -510,12 +520,12 @@ select {
 }
 
 select:hover:not(:disabled) {
-  background-color: var(--fill-hover);
+  background-color: var(--selected);
 }
 
 select:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 0;
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 select:disabled {
@@ -539,7 +549,7 @@ select:disabled {
   }
 
   select:open {
-    background-color: var(--fill-hover);
+    background-color: var(--selected);
   }
 
   ::picker(select) {
@@ -1073,7 +1083,7 @@ select:disabled {
   max-height: 40dvh;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: 12px 16px;
+  padding: 12px;
   border: 0;
   border-radius: var(--radius-lg);
   background: var(--popover);
@@ -1136,14 +1146,16 @@ select:disabled {
 
 .dialog-header h2 {
   margin: 0;
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 500;
   outline: none;
 }
 
 .dialog-header p {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
   color: var(--muted);
 }
 
@@ -1211,7 +1223,7 @@ select:disabled {
 
 .button {
   flex: none;
-  min-height: 36px;
+  min-height: 32px;
   white-space: nowrap;
   transition: background-color 150ms ease-in-out;
 }
@@ -1229,7 +1241,7 @@ select:disabled {
 
 .button.secondary:hover:not(:disabled),
 .dialog-actions > button.ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  box-shadow: inset 0 0 0 100vmax var(--hover);
 }
 
 .dialog-actions > button.danger {
@@ -1238,7 +1250,7 @@ select:disabled {
 }
 
 .dialog-actions > button.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 90%, black);
+  box-shadow: inset 0 0 0 100vmax var(--overlay);
 }
 
 .button:focus-visible,
@@ -2252,20 +2264,28 @@ h2 {
 /* Text-like inputs only: a checkbox or a radio keeps its own look. :where() keeps this as weak as plain `input`, so a
    class's rule (input.picker-folder-name, .agents-new input) still wins. */
 input:where(:not([type="checkbox"], [type="radio"])) {
-  height: 32px;
+  height: 36px;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
+  transition: border-color 150ms ease-in-out;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-subtle);
+  opacity: 1;
+}
+
+/* A field being typed in darkens its edge, as the design system's TextField does; no ring. */
 input:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: -1px;
+  outline: none;
+  border-color: var(--ink-subtle);
 }
 
 button.ghost.danger:hover {
@@ -2788,9 +2808,7 @@ button.icon-button.ask-ai-send:disabled {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 32px 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-xl);
+  padding: 48px 24px;
   text-align: center;
   text-wrap: balance;
   font-size: 14px;
@@ -2804,21 +2822,23 @@ button.icon-button.ask-ai-send:disabled {
   display: grid;
   place-items: center;
   margin-bottom: 8px;
-  border-radius: var(--radius-lg);
-  background: var(--fill-hover);
-  color: var(--fg);
+  border-radius: var(--radius-md);
+  background: var(--selected);
+  color: var(--ink-secondary);
 }
 
 .apps-empty b {
   font-size: 16px;
-  line-height: 24px;
+  line-height: 22px;
   font-weight: 500;
   color: var(--fg);
 }
 
 .apps-empty p {
-  max-width: 384px;
+  max-width: 360px;
   margin: 0;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .apps-empty-actions {
@@ -3164,20 +3184,21 @@ button.icon-button.panel-toggle[data-filled] {
 .dev .dev-file-open {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  color: var(--fg);
+  color: var(--ink-secondary);
   text-decoration: none;
 }
 
 .dev .dev-side-row {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--radius-lg);
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  color: var(--ink-secondary);
   transition: background-color 150ms ease-in-out;
 }
 
@@ -3202,12 +3223,13 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-side-row:is(:hover, [aria-expanded="true"]),
 .dev-side-title:hover,
 .dev-file-open:hover {
-  background: var(--fill);
+  background: var(--hover);
 }
 
 .dev-side-row[aria-current],
 .dev-file-open[aria-current] {
-  background: var(--selected);
+  background: var(--fill-selected);
+  color: var(--ink);
 }
 
 .dev-side-row:focus-visible,
@@ -3239,20 +3261,21 @@ button.icon-button.panel-toggle[data-filled] {
 
 .dev-group h3 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 /* Drafts, which folds its apps away, and Add at the row's end: there on hover, focus, an open menu or a touch screen. */
 .dev-side-head {
   flex: none;
-  height: 32px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 0 4px 0 10px;
+  padding: 0 2px 0 8px;
 }
 
 .dev .dev-side-fold {
@@ -3260,7 +3283,7 @@ button.icon-button.panel-toggle[data-filled] {
   align-items: center;
   gap: 4px;
   border-radius: var(--radius-sm);
-  color: var(--muted);
+  color: var(--ink-subtle);
   transition: color 150ms ease-in-out;
 }
 
@@ -3516,10 +3539,10 @@ button.icon-button.panel-toggle[data-filled] {
 
 .dev-head h2 {
   margin: 0;
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 24px;
+  line-height: 32px;
   font-weight: 400;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.01em;
 }
 
 .dev-head p {
@@ -3571,22 +3594,7 @@ button.icon-button.panel-toggle[data-filled] {
 /* Search here is a filled pill with no line, which focus leaves as it is. */
 .dev-home .home-search {
   flex: none;
-  width: 208px;
-  height: 32px;
-  gap: 6px;
-  padding: 0 6px 0 8px;
-  border: 0;
-  background: var(--fill-hover);
-  color: var(--muted);
-}
-
-.dev-home .home-search input {
-  font-size: 13px;
-}
-
-.dev-home .home-search input::placeholder {
-  color: var(--muted);
-  font-weight: 400;
+  width: 220px;
 }
 
 /* Add, with the arrow of a button that opens a menu. The one beside search is as small as it. */
@@ -3685,10 +3693,14 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-card-title {
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
 }
 
 .dev-card-desc {
+  font-size: 13px;
+  line-height: 18px;
   color: var(--muted);
 }
 
@@ -3768,21 +3780,25 @@ button.icon-button.panel-toggle[data-filled] {
   border-color: color-mix(in srgb, var(--fg) 30%, var(--bg));
 }
 
-/* Where the app stands: a draft in amber, as work under way; on the home screen in green. */
+/* Where the app stands, as the design system's Badge: a draft in its accent, as work under way; on the home screen neutral. It has no amber or green. */
 .dev-badge {
-  --badge-ink: light-dark(#b45309, #fbbf24);
   flex: none;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--badge-ink) 14%, transparent);
+  background: var(--accent-soft);
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
-  color: var(--badge-ink);
+  color: var(--accent-ink);
+  white-space: nowrap;
 }
 
 .dev-badge[data-promoted] {
-  --badge-ink: light-dark(#15803d, #4ade80);
+  background: var(--selected);
+  color: var(--ink-secondary);
 }
 
 /* What the page last did (added to the home screen), in the room left between the name and the tools. */
@@ -3935,8 +3951,8 @@ button.icon-button.panel-toggle[data-filled] {
   display: flex;
   align-items: center;
   padding: 0 4px 0 10px;
-  border-radius: var(--radius-full);
-  color: var(--muted);
+  border-radius: var(--radius-sm);
+  color: var(--ink-subtle);
 }
 
 .dev-file-tab:hover,
@@ -4386,13 +4402,13 @@ button.app-icon {
 }
 /* Search: a pill with a magnifier. Focus is a slightly darker border, with no ring. */
 .home-search {
-  flex: 0 1 260px;
+  flex: 0 1 240px;
   min-width: 0;
-  height: 36px;
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--ink-subtle);
@@ -4419,7 +4435,7 @@ button.home-search-clear[data-shown] {
   pointer-events: auto;
 }
 .home-search:focus-within {
-  border-color: color-mix(in srgb, var(--fg) 30%, var(--bg));
+  border-color: var(--ink-subtle);
 }
 .home-search svg {
   flex: none;
@@ -4433,7 +4449,8 @@ button.home-search-clear[data-shown] {
   border-radius: 0;
   outline: none;
   background: none;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 400;
 }
 .home-search input::placeholder {
@@ -4456,15 +4473,15 @@ button.icon-button {
   border: none;
   border-radius: 50%;
   background: none;
-  color: var(--muted);
+  color: var(--ink-secondary);
   transition:
     background-color 150ms ease-in-out,
     color 150ms ease-in-out;
 }
 button.icon-button:hover:not(:disabled),
 button.icon-button[aria-expanded="true"] {
-  background: var(--fill-hover);
-  color: var(--fg);
+  background: var(--hover);
+  color: var(--ink);
 }
 button.icon-button-lg {
   width: 36px;
@@ -4499,7 +4516,7 @@ button.icon-button-sm {
   left: 50%;
   z-index: 5;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: var(--radius-full);
   background: var(--fg);
   color: var(--bg);
@@ -6738,30 +6755,30 @@ a.agents-row:hover {
   flex: none;
   position: relative;
   width: 32px;
-  height: 18px;
+  height: 20px;
   margin: 0;
   border-radius: var(--radius-full);
-  background: var(--input);
+  background: var(--overlay);
   cursor: pointer;
-  transition: background-color 150ms;
+  transition: background-color 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .agents-switch::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--bg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transition: transform 150ms;
+  box-shadow: var(--thumb-shadow);
+  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .agents-switch:checked {
-  background: var(--fg);
+  background: var(--solid);
 }
 .agents-switch:checked::after {
-  transform: translateX(14px);
+  transform: translateX(12px);
 }
 .agents-switch:focus-visible {
   outline: 2px solid var(--fg);
