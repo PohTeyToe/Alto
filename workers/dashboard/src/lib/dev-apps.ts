@@ -1,12 +1,16 @@
 import { committed, done, req } from "./db";
-import { forkWbn, type ForkedFrom } from "./fork-bundle";
+import { forkedManifest, forkWbn, type ForkedFrom } from "./fork-bundle";
 import { normalizePath, packedFiles, packFiles } from "./pack";
 import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 import { innerBundle } from "./swbn/integrity";
 import { readWbn } from "./swbn/wbn";
-import { DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { forgetKept } from "./use-kept";
+
+/** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */
+const ZIP_MAX_BYTES = 32 * 1024 * 1024;
 import { starterFiles } from "./starter";
 
 export type Template = "html" | "react" | "empty";
@@ -105,21 +109,69 @@ export async function createDevApp(
  * image) as bytes of their own. Text is what reads as UTF-8, kept to the byte, so packing it again changes nothing.
  */
 export function buildFiles(bytes: Uint8Array): Required<Pick<DevApp, "files" | "assets">> {
+  return textAndAssets(packedFiles(readWbn(innerBundle(bytes))));
+}
+
+function textAndAssets(entries: Iterable<{ path: string; body: Uint8Array | string }>): Required<Pick<DevApp, "files" | "assets">> {
   const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   const files: Record<string, string> = {};
   const assets: Record<string, Uint8Array> = {};
-  for (const { path, body } of packedFiles(readWbn(innerBundle(bytes)))) {
+  for (const { path, body } of entries) {
     if (typeof body === "string") files[path] = body;
     else {
       try {
         files[path] = text.decode(body);
       } catch {
-        // Its own bytes: a view would take the whole bundle into the dev app's record with it.
+        // Its own bytes: a view would take the whole bundle (or archive) into the dev app's record with it.
         assets[path] = body.slice();
       }
     }
   }
   return { files, assets };
+}
+
+/**
+ * A .zip's files as a new draft (Add's "Zip file…"; the Code panel's Download zip writes one): text as files to edit,
+ * the rest kept as they are. A zip of a folder holds everything inside that folder, which isn't part of the app, and a
+ * Mac adds its own entries; neither is kept. Named by the manifest in it, else for the file. A manifest that names
+ * a DID is made a fork's (fork-bundle.ts), so the draft runs as the person's own app.
+ */
+export async function zipToDraft(file: File): Promise<DevApp> {
+  const { unzipSync } = await import("fflate");
+  let size = 0;
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+      filter: (entry) => {
+        if (entry.name.endsWith("/") || entry.name.startsWith("__MACOSX/") || entry.name.split("/").pop() === ".DS_Store") return false;
+        if ((size += entry.originalSize) > ZIP_MAX_BYTES) throw new Error("big");
+        return true;
+      },
+    });
+  } catch (e) {
+    throw new Error(e instanceof Error && e.message === "big" ? `${file.name} holds more than 32 MB.` : `${file.name} isn't a .zip file.`);
+  }
+  const names = Object.keys(entries);
+  if (!names.length) throw new Error(`${file.name} has no files in it.`);
+  const folder = `${names[0]!.split("/")[0]}/`;
+  const inside = names.every((name) => name.startsWith(folder)) ? folder.length : 0;
+  const made = textAndAssets(names.map((name) => ({ path: normalizePath(name.slice(inside)), body: entries[name]! })));
+  let name: string | undefined;
+  try {
+    const at = "/manifest.webmanifest" in made.files ? "/manifest.webmanifest" : "/manifest.json";
+    const manifest = JSON.parse(made.files[at] ?? "null") as { name?: unknown; short_name?: unknown; version?: unknown; appos?: { did?: unknown; build?: unknown } } | null;
+    name = [manifest?.name, manifest?.short_name].find((n): n is string => typeof n === "string" && !!n.trim());
+    // A published app's files (an installed app's Download zip) name its DID, which a draft's key can't sign as: the
+    // draft is a fork of it, as Fork to Drafts makes one.
+    const did = manifest?.appos?.did;
+    if (manifest && typeof did === "string") {
+      const from = { did, name, ...(typeof manifest.version === "string" && { version: manifest.version }), ...(Number.isInteger(manifest.appos?.build) && { build: manifest.appos!.build as number }) };
+      made.files[at] = `${JSON.stringify(forkedManifest(manifest, from, new Date().toISOString().slice(0, 10)), null, 2)}\n`;
+    }
+  } catch {
+    // Not a manifest that reads: named for the file.
+  }
+  return createDevApp(name ?? (file.name.replace(/\.zip$/i, "").trim() || "App"), "empty", made);
 }
 
 /**
@@ -292,6 +344,7 @@ export async function removeDevApp(id: string) {
     const release = app.releaseKey;
     if (release && !(await (await import("./apps")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
   }
+  forgetKept(codeKey(id));
   notify({ id, kind: "removed" });
 }
 

@@ -7,13 +7,14 @@ import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { NARROW, Split, usePanels } from "../components/Panels";
 import type { InstalledApp } from "../lib/apps";
 import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, renameFile, updateDevApp, writeFile } from "../lib/dev-apps";
-import { devIcon, onDevAppsChanged, type DevApp } from "../lib/dev-store";
+import { codeKey, devIcon, onDevAppsChanged, type DevApp } from "../lib/dev-store";
 import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { newPlacement } from "../lib/origins";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
 import { sha256Hex } from "../lib/swbn/digest";
+import { useKept } from "../lib/use-kept";
 
 // One dev app, open (/dev/<id>), as the parts Dev.tsx puts in its panels: its name and what's done with it in the main
 // header (DevBar), the app running in the main panel (DevPreview), its files beside the one being edited in the right
@@ -261,6 +262,7 @@ function PathInput({ initial, depth, onCommit, onCancel }: {
 
 /** Narrower than this, the Code panel shows its files or the one open, not both. */
 const TIGHT = 480;
+const CODE_LEFT = { tabs: [] as string[], picked: null as string | null, shut: [] as string[] };
 /** The file tree's width when it opens, its smallest and its largest. */
 const FILES = ["220px", "140px", "50%"] as const;
 
@@ -275,8 +277,14 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
   const paths = useMemo(() => Object.keys(app.files).sort(), [app.files]);
   /** The files that aren't text (a forked or installed build's fonts and images): kept as they are, not shown. */
   const kept = Object.keys(app.assets ?? {}).length;
-  const [open, setOpen] = useState<string[]>([]);
-  const [picked, setPicked] = useState<string>();
+  // How the app's code was left, kept on this device (codeKey): the tabs that are open, the one shown, the folders shut.
+  const [left, setLeft] = useKept(codeKey(id), CODE_LEFT);
+  const open = left.tabs;
+  const picked = left.picked ?? undefined;
+  const shut = useMemo(() => new Set(left.shut), [left.shut]);
+  const setOpen = (next: string[] | ((tabs: string[]) => string[])) => setLeft((l) => ({ ...l, tabs: typeof next === "function" ? next(l.tabs) : next }));
+  const setPicked = (path: string | undefined) => setLeft((l) => ({ ...l, picked: path ?? null }));
+  const setShut = (edit: (current: Set<string>) => Set<string>) => setLeft((l) => ({ ...l, shut: [...edit(new Set(l.shut))] }));
   // Tight (a phone, or the panels beside it drawn wide): the files are behind the one open until they're asked for.
   const root = useRef<HTMLDivElement>(null);
   // A phone's is, before it's measured.
@@ -289,21 +297,43 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const [folded, setFolded] = useState(tight);
+  // Hidden by hand where there is room for them stays hidden, for every app.
+  const [hidden, setHidden] = useKept("appos:dev-code-files-hidden", false);
+  const [folded, fold] = useState(tight || hidden);
   const [was, setWas] = useState(tight);
   if (was !== tight) {
     setWas(tight);
-    setFolded(tight);
+    fold(tight || hidden);
   }
+  const setFolded = (next: boolean) => {
+    fold(next);
+    if (!tight) setHidden(next);
+  };
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
-  const [shut, setShut] = useState<Set<string>>(() => new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ path: string; anchor: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   /** Drops the editor's unsaved text (set by the Editor): a file being deleted isn't written back. */
   const discard = useRef(() => {});
+
+  /** Every file of the app, as a .zip: the text as it is now (the editor's saved first), the others as built. */
+  const downloadZip = async () => {
+    await flush.current();
+    const now = readOnly ? app : ((await getDevApp(id)) ?? app);
+    const { zipSync, strToU8 } = await import("fflate");
+    const entries = [...Object.entries(now.files).map(([path, text]) => [path, strToU8(text)] as const), ...Object.entries(now.assets ?? {})];
+    const zip = zipSync(Object.fromEntries(entries.map(([path, bytes]) => [shown(path), bytes])));
+    const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${app.name.trim().replace(/[\\/:*?"<>|]+/g, "-") || "app"}.zip`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
 
   // Nothing is picked at first, and a pick can name a file that's since gone: then it's the page the app starts on.
   const showing = picked && picked in app.files ? picked : "/index.html" in app.files ? "/index.html" : paths[0];
@@ -425,6 +455,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
             setQuery("");
           }}
         />
+        <Tool icon="download-01" label="Download zip" onClick={() => void downloadZip()} />
         <Tool icon="sidebar-left" label="Hide files" onClick={() => setFolded(true)} />
       </div>
       <ul className="dev-files" aria-label="Files">

@@ -3819,7 +3819,8 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 .dev-code.tight:not(.folded) :is(#dev-code-main, .panel-handle) {
-  display: none;
+  /* Over the panel's own inline display. */
+  display: none !important;
 }
 
 .dev-tree,

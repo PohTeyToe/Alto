@@ -13,7 +13,7 @@ import { Panels, usePanels } from "../components/Panels";
 import { Tabs } from "../components/Tabs";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
 import { loadCatalog, loadUnpublished, storeApp, storeBuild, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { createDevApp, forkToDraft, removeDevApp } from "../lib/dev-apps";
+import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { DEVICE, folderNames, hostLabel, loadFileTree, newFile, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { appBytes } from "../lib/hosted";
@@ -21,6 +21,7 @@ import { CLOUD } from "../lib/live-workers/model";
 import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
+import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
 import { DevAsk } from "./DevAsk";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
@@ -30,6 +31,7 @@ type DevMenu = { anchor: HTMLElement; side: boolean } & ({ kind: "add" } | { kin
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
+const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
 
 /**
  * Developer, in panels (components/Panels.tsx): the dev apps in the left one, and in the main one either all of them
@@ -65,6 +67,8 @@ export function Dev() {
   const [trash, setTrash] = useState(false);
   const [menu, setMenu] = useState<DevMenu | null>(null);
   const [creating, setCreating] = useState(false);
+  /** Add's "Zip file…", open. */
+  const [zipping, setZipping] = useState(false);
   const [deleting, setDeleting] = useState<DevAppSummary | null>(null);
   const [promoting, setPromoting] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -232,6 +236,7 @@ export function Dev() {
         // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
         sizes={{ left: ["288px", "192px", "400px"], right: ["520px", "280px", "75%"] }}
         defaultOpen={{ right: true }}
+        keep="appos:dev-panels"
         left={
           <DevSide
             apps={apps}
@@ -331,6 +336,7 @@ export function Dev() {
         <Menu label="Add" anchor={menu.anchor} align={menu.side ? "start" : "end"} onClose={() => setMenu(null)}>
           <MenuItem icon="pencil-edit-02" onClick={() => setCreating(true)}>Create…</MenuItem>
           <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
+          <MenuItem icon="folder-01" onClick={() => setZipping(true)}>Zip file…</MenuItem>
           <MenuSeparator />
           <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
         </Menu>
@@ -389,6 +395,15 @@ export function Dev() {
       {creating && (
         <Suspense>
           <CreateAppDialog onClose={() => setCreating(false)} onSubmit={async (name, made) => navigate(`/dev/${(await createDevApp(name, "html", made)).id}`)} />
+        </Suspense>
+      )}
+      {zipping && (
+        <Suspense>
+          <AppFileDialog
+            kind="zip"
+            onClose={() => setZipping(false)}
+            onFile={(file) => void zipToDraft(file).then((draft) => navigate(`/dev/${draft.id}`), (e: Error) => setStatus(`Could not add ${file.name}: ${e.message}`))}
+          />
         </Suspense>
       )}
       {trash && <Trash onClose={() => setTrash(false)} onError={fail} />}
@@ -477,8 +492,8 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
-  const [drafts, setDrafts] = useState(true);
-  const [installs, setInstalls] = useState(true);
+  const [drafts, setDrafts] = useKept("appos:dev-side-drafts", true);
+  const [installs, setInstalls] = useKept("appos:dev-side-installed", true);
   const addRow = useRef<HTMLButtonElement>(null);
   /** On a phone the panel is a sheet, which a pick puts away. */
   const pick = (go: () => void) => () => {

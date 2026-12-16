@@ -28,6 +28,9 @@ export interface DevApp {
 
 export type DevAppSummary = Omit<DevApp, "files" | "assets"> & { fileCount: number; icon?: string };
 
+/** Where an app's code panel is kept as it was left (useKept's key; DevWorkspace.tsx DevCode): forgotten with a dev app. */
+export const codeKey = (id: string) => `appos:dev-code:${id}`;
+
 /** A new dev app's id. Create app makes it first, so the letter it previews has the colour the app will have. */
 export const newDevAppId = () => `dev-${crypto.randomUUID()}`;
 
