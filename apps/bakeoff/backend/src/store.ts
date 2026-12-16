@@ -246,10 +246,13 @@ export class Store {
       }
     }
     sql(`CREATE TABLE IF NOT EXISTS files (run INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, lines INTEGER NOT NULL, text TEXT, skipped TEXT, PRIMARY KEY (run, path))`);
-    // A file's git blob id and mode.
-    for (const column of ["oid TEXT", "mode TEXT"]) {
+    // A file's git blob id and mode. The id is blob_oid: a column named oid shadows the rowid, which newer SQLite (a
+    // personal host's) refuses to add, so there an insert of oid wrote the id into the rowid ("datatype mismatch").
+    for (const column of ["mode TEXT", "blob_oid TEXT"]) {
       try {
         sql(`ALTER TABLE files ADD COLUMN ${column}`);
+        // Files from before, kept in a real oid column where SQLite added one (appOS cloud).
+        if (column === "blob_oid TEXT" && sql(`SELECT 1 FROM pragma_table_info('files') WHERE name = 'oid'`).length) sql(`UPDATE files SET blob_oid = oid`);
       } catch {
         // Added already.
       }
@@ -386,13 +389,13 @@ export class Store {
         ...(e.error ? { error: true as const } : {}),
         ...(e.title != null && { title: String(e.title) }),
       })),
-      files: this.#sql(`SELECT path, size, lines, text, skipped, oid, mode FROM files WHERE run = ? ORDER BY path`, id).map((f) => ({
+      files: this.#sql(`SELECT path, size, lines, text, skipped, blob_oid, mode FROM files WHERE run = ? ORDER BY path`, id).map((f) => ({
         path: String(f.path),
         size: Number(f.size),
         lines: Number(f.lines),
         ...(f.text != null && { text: String(f.text) }),
         ...(f.skipped != null && { skipped: String(f.skipped) as File["skipped"] }),
-        ...(f.oid != null && { oid: String(f.oid) }),
+        ...(f.blob_oid != null && { oid: String(f.blob_oid) }),
         ...(f.mode != null && { mode: String(f.mode) as File["mode"] }),
       })),
       commits: r ? (JSON.parse(String(r.commits)) as Commit[]) : [],
@@ -512,7 +515,7 @@ export class Store {
     if (removed.length) this.#sql(`DELETE FROM files WHERE run = ? AND path IN (SELECT value FROM json_each(?))`, id, JSON.stringify(removed));
     for (const f of files) {
       this.#sql(
-        `INSERT OR REPLACE INTO files (run, path, size, lines, text, skipped, oid, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO files (run, path, size, lines, text, skipped, blob_oid, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         id, f.path, f.size, f.lines, f.text ?? null, f.skipped ?? null, f.oid ?? null, f.mode ?? null,
       );
     }
