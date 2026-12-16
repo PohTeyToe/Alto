@@ -193,6 +193,8 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
   const [limit, setLimit] = useState(PAGE);
   const [list, setList] = useState<Kept<MailList> & { query: string }>();
   const [problem, setProblem] = useState<Problem>();
+  /** Bumped by Sign in / Try again: the list is read again through the effect, so a later read cancels it. */
+  const [again, setAgain] = useState(0);
   const [open, setOpen] = useState<string>();
   const [loading, setLoading] = useState(false);
 
@@ -227,7 +229,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
     },
     [worker],
   );
-  useEffect(() => load(query, limit), [load, query, limit]);
+  useEffect(() => load(query, limit), [load, query, limit, again]);
 
   function search(e: FormEvent) {
     e.preventDefault();
@@ -278,7 +280,7 @@ function Mailbox({ worker, status, onSettings }: { worker: LiveWorker; status: S
           {(problem || shown?.stale) && <p className="px-gutter py-2 text-meta text-destructive">{shown ? `Shown as read ${ago(shown.at)}. ` : ""}{problem?.text ?? shown?.stale}</p>}
           {problem && (
             <div className="px-gutter pb-2">
-              <Button variant={problem.signIn ? "default" : "ghost"} size="sm" disabled={loading} onClick={() => load(query, limit)}>
+              <Button variant={problem.signIn ? "default" : "ghost"} size="sm" disabled={loading} onClick={() => setAgain((n) => n + 1)}>
                 {problem.signIn ? "Sign in" : "Try again"}
               </Button>
             </div>
