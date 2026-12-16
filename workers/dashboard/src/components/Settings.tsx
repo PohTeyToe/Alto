@@ -36,7 +36,8 @@ import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
 import { Icon, type IconName } from "./Icon";
-import { DEVICE_PUSH_TEXT, PUSH_READY, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
+import { DEVICE_PUSH_TEXT, PUSH_READY, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
+import type { PushDeviceSummary } from "../../../cloud/push";
 
 const PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
   { id: "ai", title: "AI & voice", icon: "ai-magic" },
@@ -107,43 +108,77 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
 }
 
 /**
- * Notifications (src/lib/push.ts): this device's part, turned on here. Which apps may send them is each app's grant,
- * under App permissions; the account holds both.
+ * Notifications (src/lib/push.ts): this device's part, turned on here, and every device it's on for, any of which
+ * (a lost or stolen one) is removed here. Which apps may send them is each app's grant, under App permissions; the
+ * account holds both.
  */
 function NotificationsSection() {
   const account = useAccount();
+  const signedIn = account.status === "signed-in";
   const device = useDevicePush();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // The account's devices, and which is this one's subscription (none while it's off here).
+  const [devices, setDevices] = useState<{ list: PushDeviceSummary[]; here?: string }>();
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  const read = () => Promise.all([loadPushDevices(), thisPushDeviceId()]).then(([list, here]) => setDevices({ list, here }), fail);
+  useEffect(() => {
+    if (signedIn && device) void read();
+  }, [signedIn, device]);
   // Called in the click itself: the browser asks only then.
   const act = (fn: () => Promise<void>) => {
     setBusy(true);
     fn()
-      .then(
-        () => setError(undefined),
-        (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
-      )
+      .then(() => {
+        setError(undefined);
+        return read();
+      }, fail)
       .finally(() => setBusy(false));
   };
+  // On here, but removed from the account on another device: it gets nothing, so it's off until turned on again.
+  const state = device === "on" && devices?.here && !devices.list.some((d) => d.id === devices.here) ? "off" : device;
+  const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   return (
     <section aria-labelledby="notifications">
       <header className="settings-head">
         <h2 id="notifications">Notifications</h2>
         <p className="settings-hint">Apps you allow notify each device where this is on, even with appOS closed. Notices show on the lock screen and stay in the avatar menu.</p>
       </header>
-      {account.status !== "signed-in" ? (
+      {!signedIn ? (
         <p className="settings-hint">Sign in to get notifications.</p>
       ) : (
-        <div className="settings-row">
-          <span>
-            This device <span className="settings-hint">{device ? DEVICE_PUSH_TEXT[device] : "Checking…"}</span>
-          </span>
-          {(device === "off" || device === "on") && (
-            <button type="button" className={device === "on" ? "ghost" : undefined} disabled={busy} onClick={() => act(device === "on" ? turnOffPush : turnOnPush)}>
-              {device === "on" ? "Turn off" : "Turn on"}
-            </button>
+        <>
+          <div className="settings-row">
+            <span>
+              This device <span className="settings-hint">{state ? DEVICE_PUSH_TEXT[state] : "Checking…"}</span>
+            </span>
+            {(state === "off" || state === "on") && (
+              <button type="button" className={state === "on" ? "ghost" : undefined} disabled={busy} onClick={() => act(state === "on" ? turnOffPush : turnOnPush)}>
+                {state === "on" ? "Turn off" : "Turn on"}
+              </button>
+            )}
+          </div>
+          {devices && devices.list.length > 0 && (
+            <>
+              <h3 id="push-devices">Your devices</h3>
+              <p className="settings-hint">Notifications are on for these. Remove one you lost or no longer use, and it gets no more.</p>
+              {devices.list.map((d) => {
+                const name = d.label ?? "Unknown device";
+                const added = `${d.id === devices.here ? "This device, added" : "Added"} ${day(d.at)}`;
+                return (
+                  <div key={d.id} className="settings-row">
+                    <span>
+                      {name} <span className="settings-hint">{added}</span>
+                    </span>
+                    <button type="button" className="ghost" disabled={busy} aria-label={`Remove ${name} (${added})`} onClick={() => act(() => removePushDevice(d.id))}>
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </>
           )}
-        </div>
+        </>
       )}
       {error && (
         <p className="settings-hint" role="alert">

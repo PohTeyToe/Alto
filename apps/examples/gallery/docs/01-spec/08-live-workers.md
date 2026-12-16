@@ -199,6 +199,7 @@ const same = await board.profiles();            // in the app
 - At most 30 notices per file per hour, pushed or not.
 - Pushes: an app that lists `"notifications"` in its manifest's `appos.apis` gets its notices pushed to the person's devices, even with appOS closed. A manifest without `appos.apis` doesn't get pushes; it has to list it. appOS asks the person as the app opens, or from its newest notice in the account menu. It only asks someone signed in, and the app's page can't raise the question or read the answer. Each person allows each app once, on any device; the later decision wins. They turn notifications on for each device in Settings, Notifications.
 - A push shows the app's name, as it was when the person allowed it, as its title, with the notice's title and body under it.
+- Settings, Notifications also lists every device the person turned notifications on for, by its browser and system ("Chrome on Mac"; "Unknown device" for one turned on before devices were named) and the day it was added, and marks this one. Removing a device there, from any other, stops its pushes: a lost or stolen one too. Turning on an 11th device ends the oldest's.
 - In the cloud only, for now.
 
 ## Webhooks

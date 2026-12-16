@@ -431,21 +431,22 @@ export class Inbox extends DurableObject<Env> {
     this.ctx.storage.kv.put("push-decided", next.decided);
     return stands;
   }
-  #devices(): PushDevice[] {
+  /** The devices the person turned notifications on for, newest first: ShellEntry lists them by id (GET /push/devices), never by endpoint. */
+  devices(): PushDevice[] {
     return this.ctx.storage.kv.get<PushDevice[]>("push-devices") ?? [];
   }
   /** A device turned on, in place of its subscription before; past MAX_DEVICES the oldest goes. */
   addDevice(d: PushDevice) {
-    this.ctx.storage.kv.put("push-devices", [d, ...this.#devices().filter((x) => x.endpoint !== d.endpoint)].slice(0, MAX_DEVICES));
+    this.ctx.storage.kv.put("push-devices", [d, ...this.devices().filter((x) => x.endpoint !== d.endpoint)].slice(0, MAX_DEVICES));
   }
   /** A device turned off or signed out of, or one its push service says is gone. */
   removeDevices(endpoints: string[]) {
-    const all = this.#devices();
+    const all = this.devices();
     const rest = all.filter((x) => !endpoints.includes(x.endpoint));
     if (rest.length !== all.length) this.ctx.storage.kv.put("push-devices", rest);
   }
   async #push(n: Notice, name: string) {
-    const devices = this.#devices();
+    const devices = this.devices();
     if (!devices.length) return;
     let key;
     try {
