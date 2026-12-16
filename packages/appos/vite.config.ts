@@ -1,4 +1,4 @@
-// Builds dist/ (`pnpm client:build`) for @assistant-ui/appos: the SDK an app imports, and the build tools that make it
+// Builds dist/ (`pnpm client:build`) for @assistant-ui/appos: the SDK an app imports (and its ./statewire), and the build tools that make it
 // a bundle (appos() for Vite, the Next.js adapter, pack()), which import appOS's own workers/dashboard/src/lib (packing, the manifest), so
 // the published package carries a bundle of it. In this repo apps import the source (package.json `exports`); the
 // published exports are publishConfig's. dist/ is a build output: npm Publish builds it before it packs, and the appOS
@@ -20,6 +20,8 @@ export default defineConfig({
       entry: {
         index: here("./src/index.ts"),
         pack: here("./src/pack.ts"),
+        // Statewire for appOS apps: statewireFile for the backend, cloudTransport for the page. statewire is a peer.
+        statewire: here("./src/statewire.ts"),
         // The appos-pack bin (Node).
         "appos-pack": here("./src/pack-cli.ts"),
         // The Vite plugin (Node), which packs a `vite build`'s output with pack().
@@ -33,7 +35,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rolldownOptions: {
-      external: [/^node:/, /^vite(\/|$)/, "wbn", "esbuild-wasm"],
+      external: [/^node:/, /^vite(\/|$)/, /^statewire(\/|$)/, "wbn", "esbuild-wasm"],
       output: { chunkFileNames: "chunks/[name].js" },
     },
   },

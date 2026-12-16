@@ -1,5 +1,16 @@
 # @assistant-ui/appos
 
+## 0.0.40
+
+- `@assistant-ui/appos/statewire`: Statewire for appOS apps, from the package rather than appOS's repository (it was
+  `appos-statewire`, never on npm). The LiveWorker serves a file's Statewire host with `statewireFile` (and keeps its
+  MCP events with `fileEvents`; `canWrite` and `AppOSClaims` read the caller's roles), and the page connects over
+  `cloudTransport`. It needs statewire 0.38, an optional peer dependency: an app that doesn't use it needs no
+  `statewire`. The names are the same as `appos-statewire/server` and `appos-statewire/client`, now in one entry. The
+  file's host is served with statewire's `serveHost` (0.38 moved the router it used to `@statewire/router`).
+- The deprecated `appos.dbat.fetch` and `appos.dbat.token` are `backend.fetch` and `backend.token`: appOS's controls
+  among `dbat.fetch`'s calls go through the shell again, instead of straight to the file's host.
+
 ## 0.0.39
 
 - A personal host whose own page frames the app (nomOS's) counts as the app's home: when that shell names no DBAT

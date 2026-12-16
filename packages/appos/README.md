@@ -28,6 +28,29 @@ the person. Keep only what can be rebuilt from there (a view setting, a copy
 for speed) in the frame. A secret a person gives the app goes to its backend,
 sealed with `env.appos.sealKey()`.
 
+## Shared state with Statewire
+
+`@assistant-ui/appos/statewire` serves a file's state from its LiveWorker
+with [Statewire](https://www.npmjs.com/package/statewire), live to the page
+and as an MCP server to agents. Install `statewire` (0.38) beside it; an app
+that doesn't use Statewire needs neither.
+
+```ts
+// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite
+import { fileEvents, statewireFile } from "@assistant-ui/appos/statewire";
+#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }
+fetch(request) { return this.#serve(request); } // the page, at /sw
+onMcp(request) { return this.#serve(request); } // agents
+
+// the page
+import { cloudTransport } from "@assistant-ui/appos/statewire";
+const { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });
+```
+
+Callers are the people appOS verified (`this.caller.auth`, their roles in
+`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page
+attaches only from appOS's own pages.
+
 ## Making the bundle
 
 Pack a built app (an unsigned `.wbn`, which a site embeds from its own URL):

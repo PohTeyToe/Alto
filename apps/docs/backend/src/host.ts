@@ -1,5 +1,5 @@
 // Docs' Statewire host: the file's document for the page, its one command, and its MCP server for agents, all one
-// instance, served by appos-statewire's statewireFile (docsHost). The document lives in the file's SQLite (Store), a
+// instance, served by @assistant-ui/appos/statewire's statewireFile (docsHost). The document lives in the file's SQLite (Store), a
 // row per block; the state is what the page shows, read from there when the host is built and kept in step by each edit.
 //
 //   State   { title, blocks: { [id]: block }, order: [id] }
@@ -9,11 +9,11 @@
 //   Events  changed   the document changed, on the page or by an agent
 //
 // The page sends an edit per keystroke, so `changed` is raised once a second at most (index.ts). Its events live in the
-// file's SQLite too (appos-statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or upgrades. Hooks
+// file's SQLite too (@assistant-ui/appos/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or upgrades. Hooks
 // come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "appos-statewire/server";
+import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@assistant-ui/appos/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -62,7 +62,7 @@ export class Store {
 /** The file as the host reads and writes it. Docs (index.ts) gives it. */
 interface DocsFile {
   doc: Store;
-  /** The file's events (appos-statewire's fileEvents). */
+  /** The file's events (@assistant-ui/appos/statewire's fileEvents). */
   events: FileEvents;
   /** Tells agents the document changed (`changed`), `by` whoever changed it. */
   changed(doc: Doc, by: StatewireHost.Caller): void;
@@ -138,7 +138,7 @@ const DocsHost = resource((file: DocsFile) => {
 });
 
 /**
- * The file's Statewire host as one fetch handler (appos-statewire's statewireFile): its state for the page at /sw, and
+ * The file's Statewire host as one fetch handler (@assistant-ui/appos/statewire's statewireFile): its state for the page at /sw, and
  * its MCP server for onMcp's request. Built once per LiveWorker, on its first request; `env` is the LiveWorker's.
  */
 export const docsHost = (file: DocsFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => DocsHost(file), env, sql);

@@ -184,10 +184,10 @@ export const convertPrompt = (from: Run) => `This repository holds what a coding
 
 ${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
 
-Make it an appOS app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`appos()\` from \`@assistant-ui/appos/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm and /appos/packages/appos-statewire; don't copy appOS's code into the repository.
+Make it an appOS app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`appos()\` from \`@assistant-ui/appos/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm; don't copy appOS's code into the repository.
 
 1. The page stays a static site.
-2. What has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker: name its source in the manifest's appos.actors. A Statewire host moves onto appos-statewire's statewireFile, as /appos/examples/baseline does.
+2. What has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker: name its source in the manifest's appos.actors. A Statewire host moves onto statewireFile from @assistant-ui/appos/statewire, as /appos/examples/baseline does.
 3. Leave appos.network, appos.did and appos.update out of the manifest: Bakeoff signs the app with a key of its own.
 4. Build it with \`npx vite build\`.
 

@@ -218,7 +218,7 @@ const same = await board.profiles();            // in the app
 ```
 
 ```js
-import { statewireFile } from "appos-statewire/server";
+import { statewireFile } from "@assistant-ui/appos/statewire";
 
 export class Notes extends DurableObject {
   onMcp(request) {

@@ -57,6 +57,18 @@
     "./vite": [
       "AppOSPluginOptions",
       "appos"
+    ],
+    "./statewire": [
+      "AppOSClaims",
+      "FileEvents",
+      "Sql",
+      "canWrite",
+      "cloudTransport",
+      "fileEvents",
+      "statewireFile"
     ]
+  },
+  "approvedBy": {
+    "./statewire": "Simon, Dec 15, AUI-1009 step 13: Statewire for appOS apps ships as this entry, not as a package of its own"
   }
 }

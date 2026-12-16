@@ -1,12 +1,14 @@
-// appos-statewire/server: a file's Statewire host, for its page and its agents, as the baseline app serves it
-// (apps/baseline/backend/src/index.ts):
+// @assistant-ui/appos/statewire: Statewire for appOS apps (statewire 0.38, an optional peer dependency).
+//
+// The backend's half, statewireFile: a file's Statewire host, for its page and its agents, as the baseline app serves
+// it (apps/baseline/backend/src/index.ts):
 //
 //   #host?: (request: Request) => Promise<Response>;
 //   #serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }
 //   onMcp(request) { return this.#serve(request); }    // agents: the file's address + /mcp
 //   fetch(request) { return this.#serve(request); }    // the page: /sw, Statewire's stream and frames; else 404
 //
-// One host instance is the file. The page attaches to its state at /sw (cloudTransport, in appos-statewire/client),
+// One host instance is the file. The page attaches to its state at /sw (cloudTransport, below),
 // and agents reach its MCP server (statewire/mcp's useMcpServer, declared by the manifest's appos.mcp) at /mcp.
 // What appOS adds to Statewire:
 //   - every attach and MCP request is authorized as the user the platform verified (env.appos.passport), so
@@ -20,8 +22,30 @@
 // in the constructor, keeps them, so a cursor resumes after a restart or an upgrade, and every change raises its event
 // through it, so one made while the host isn't built yet is kept too. A command passes its caller,
 // events.emit(name, payload, this.caller), and the MCP session whose request ran it doesn't hear it back.
-import { credential, statewire, type StatewireHost } from "statewire/host";
+//
+// The page's half, cloudTransport: a Statewire transport to an appOS LiveWorker.
+//
+//   const board = await appos.liveWorkers.open(id);
+//   const { state, commands } = useStatewire({ transport: cloudTransport(board) });
+//
+// The transport is StatewireHttp (SSE + POST frames) on the LiveWorker's /sw
+// path, sent through the LiveWorker (LiveWorker.fetch, on backend.fetch): the backend has no
+// URL, so nothing here goes through the page's fetch. The shell adds the app
+// token and this build's version to every request, /frames included, and
+// refreshes the token itself. Version negotiation between client and host
+// is Statewire's own (Statewire-Version and Statewire-Protocol headers), on
+// top of the cloud's upgrade rules.
+//
+// It keeps a page's commands through a stream refused for a moment (Statewire's refusalGraceMs): a 403 or 410 within
+// REFUSAL_GRACE_MS of the first in a row, Statewire attaches again and sends the commands it still holds under their
+// own numbers, which the file's host remembers (fileClients), so none is lost and none runs twice. A 410 is the file's
+// host closing for a restart; a 403 is often a token that was being refreshed. Refused past that, the stream stops,
+// and the page reports why to appOS (stream-stopped: the reason and status only).
+import { type Statewire } from "statewire";
+import { credential, serveHost, type StatewireHost } from "statewire/host";
+import { StatewireHttp } from "statewire/http";
 import type { StatewireMcp } from "statewire/mcp";
+import { appos, type LiveWorker } from "./index.ts";
 
 /** What command handlers see as `this.caller.claims`; `this.caller.auth` is the user's id. */
 export interface AppOSClaims {
@@ -62,7 +86,7 @@ const refused = () => new Response(null, { status: 403 });
  *   - allowedOrigins: an attach that carries an Origin must come from one of env.appos.origins; with no
  *     list, none is let in (a CLI or an agent sends no Origin, so it isn't asked).
  */
-function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, "authorize" | "allowedOrigins"> {
+function appOSStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "authorize" | "allowedOrigins"> {
   const appos = () => (env as AppOSEnv | undefined)?.appos;
   return {
     authorize: async ({ httpHeaders }) => {
@@ -82,25 +106,22 @@ function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, "author
   };
 }
 
-/** Where the file's one host instance is in the handler: a request goes on to its path under it. */
-const AT = "/file/this";
-
 /**
  * The file's Statewire host as one fetch handler: its state for the page at /sw/stream and /sw/frames (Statewire over
  * HTTP, cloudTransport), and its MCP server (useMcpServer) at /mcp, which is onMcp's request; any other path is 404.
  * Who calls is the person the platform verified (appOSStatewireOptions: `this.caller.auth` is their id, `this.caller.claims` AppOSClaims), and a page's
  * attach comes only from env.appos.origins. A command a page sends again after a restart never runs twice (fileClients,
  * in `sql`, the LiveWorker's SQLite). Build it once per LiveWorker, on its first request (env.appos is ready then).
+ * The LiveWorker is the one instance, so the host is served alone (statewire's serveHost), with no router.
  */
-export function statewireFile(host: () => ReturnType<StatewireHost.Config["hosts"][string]>, env: unknown, sql: Sql): (request: Request) => Promise<Response> {
-  const clients = fileClients(sql);
+export function statewireFile(host: () => Parameters<typeof serveHost>[0], env: unknown, sql: Sql): (request: Request) => Promise<Response> {
   // waitForEvents: every app's MCP server with events lists statewire's wait_for_events.
-  const handler = statewire({ hosts: { "/file": () => host() }, clients: () => clients, clientIdleMs: CLIENT_IDLE_MS, mcp: { waitForEvents: true }, ...appOSStatewireOptions(env) });
+  const handler = serveHost(host(), { clients: fileClients(sql), clientIdleMs: CLIENT_IDLE_MS, mcp: { waitForEvents: true }, ...appOSStatewireOptions(env) });
   return async (request) => {
     const url = new URL(request.url);
     const sub = url.pathname === "/mcp" ? "/mcp" : url.pathname.startsWith("/sw/") ? url.pathname.slice("/sw".length) : undefined;
     if (sub === undefined) return Response.json({ error: "not-found", message: "Not found." }, { status: 404 });
-    return handler(new Request(new URL(`${AT}${sub}${url.search}`, url), request));
+    return handler(new Request(new URL(`${sub}${url.search}`, url), request));
   };
 }
 
@@ -180,7 +201,7 @@ export function fileEvents(sql: Sql): FileEvents {
   const waiting: [string, Record<string, unknown>, StatewireHost.Caller | undefined][] = [];
   const tell = (name: string, data: Record<string, unknown>, by: StatewireHost.Caller | undefined) => {
     const emit = emitters![name] as ((data: Record<string, unknown>, options?: { by: StatewireHost.Caller }) => void) | undefined;
-    if (!emit) throw new Error(`appos-statewire: no MCP event ${name}`);
+    if (!emit) throw new Error(`@assistant-ui/appos/statewire: no MCP event ${name}`);
     emit(data, by && { by });
   };
   return {
@@ -230,4 +251,35 @@ export function fileEvents(sql: Sql): FileEvents {
       };
     },
   };
+}
+
+type HttpOptions = Parameters<typeof StatewireHttp>[0];
+
+type Commands = Statewire.Commands;
+
+/** How long a run of 403s and 410s is taken for a passing refusal. */
+const REFUSAL_GRACE_MS = 15_000;
+
+export function cloudTransport<TState = unknown, TCommands extends Commands = Commands>(
+  liveWorker: LiveWorker,
+  options: Omit<HttpOptions, "url" | "fetch"> = {},
+) {
+  return StatewireHttp<TState, TCommands>({
+    refusalGraceMs: REFUSAL_GRACE_MS,
+    ...options,
+    // A backend path, not a URL: only backend.fetch understands it.
+    url: `${liveWorker.path}/sw`,
+    fetch: async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      // Statewire passes `${url}/stream` and `${url}/frames`: backend paths under the LiveWorker's. LiveWorker.fetch
+      // gives sign-in, update and approval problems the SDK's own sheets, for this LiveWorker.
+      if (typeof input !== "string" || !input.startsWith(`${liveWorker.path}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
+      return liveWorker.fetch(input.slice(liveWorker.path.length), init);
+    },
+    onChange: (connection: Parameters<NonNullable<HttpOptions["onChange"]>>[0]) => {
+      options.onChange?.(connection);
+      // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says.
+      if (connection.status === "stopped")
+        appos.reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
+    },
+  } as HttpOptions);
 }

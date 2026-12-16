@@ -165,11 +165,11 @@ const { allowed, bytes } = await appos.requestStorage(8 * 1024 ** 3); // room fo
 
 ## Sync with Statewire
 
-For shared state, use Statewire through `appos-statewire`. Each file is one Statewire host: the page gets live state and typed commands, and agents get the same host's MCP server ([MCP](08-live-workers.md#mcp)). The data lives in the LiveWorker's own SQLite, and the host's state is what the page shows. The baseline app (`apps/baseline`) is built this way, and every new app starts as a copy of it (`pnpm app:new <name>`). Who may attach is already wired: the user `env.appos.passport` names, from a page on one of `env.appos.origins` or from no page at all (a CLI or an agent).
+For shared state, use Statewire through `@assistant-ui/appos/statewire` (install `statewire` beside it). Each file is one Statewire host: the page gets live state and typed commands, and agents get the same host's MCP server ([MCP](08-live-workers.md#mcp)). The data lives in the LiveWorker's own SQLite, and the host's state is what the page shows. The baseline app (`apps/baseline`) is built this way, and every new app starts as a copy of it (`pnpm app:new <name>`). Who may attach is already wired: the user `env.appos.passport` names, from a page on one of `env.appos.origins` or from no page at all (a CLI or an agent).
 
 ```js
 // backend.js
-import { fileEvents, statewireFile } from "appos-statewire/server";
+import { fileEvents, statewireFile } from "@assistant-ui/appos/statewire";
 const NotesHost = resource((file) => {
   const [state] = useStatewireState(() => ({ notes: file.notes.all() }));
   const added = useMcpEvent({ description: "A new note.", payload: NOTE });
@@ -192,7 +192,7 @@ export class Notes extends DurableObject {
 }
 
 // the app
-import { cloudTransport } from "appos-statewire/client";
+import { cloudTransport } from "@assistant-ui/appos/statewire";
 const { state, commands } = useStatewire({ transport: cloudTransport(notes) });
 ```
 

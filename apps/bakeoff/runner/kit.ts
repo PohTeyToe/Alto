@@ -19,13 +19,13 @@ const KIT_FILES = import.meta.glob(
     "./packages/appos/README.md",
     "./packages/appos/package.json",
     // The SDK as npm has it, built (vite.config.ts builds it first): its source imports appOS's workers/dashboard/src/lib
-    // by paths out of the package, which break once an agent copies it into its repository. The page's entry and its
-    // types only: the build tools stay out, and the kit's CLI packs and signs instead.
-    "./packages/appos/dist/index.js",
+    // by paths out of the package, which break once an agent copies it into its repository. The page's entry, its
+    // Statewire and the chunk they share (src.js), and their types only: the build tools stay out, and the kit's CLI
+    // packs and signs instead.
+    "./packages/appos/dist/{index,statewire}.js",
+    "./packages/appos/dist/chunks/src.js",
     "./packages/appos/dist/types/packages/appos/src/*.d.ts",
     "!./packages/appos/dist/types/packages/appos/src/{vite,pack}.d.ts",
-    "./packages/appos-statewire/package.json",
-    "./packages/appos-statewire/src/**/*",
     "./apps/baseline/**/*",
     "./apps/draw/**/*",
     "!**/node_modules/**",
@@ -61,15 +61,13 @@ function kitFiles(): Record<string, string> {
     [/^\.\//, ""],
   ];
   const rewrites: Record<string, (text: string) => string> = {
-    // The built SDK's page entry alone, as npm exports it (publishConfig), without the build tools' dependencies.
+    // The built SDK's page entry and its Statewire, as npm exports them (publishConfig), without the build tools'
+    // dependencies.
     "packages/appos/package.json": (text) => {
       const { name, version, type, publishConfig } = JSON.parse(text) as { name: string; version: string; type: string; publishConfig: { exports: Record<string, unknown> } };
-      return `${JSON.stringify({ name, version, type, exports: { ".": publishConfig.exports["."] } }, null, 2)}\n`;
+      const exports = { ".": publishConfig.exports["."], "./statewire": publishConfig.exports["./statewire"] };
+      return `${JSON.stringify({ name, version, type, exports }, null, 2)}\n`;
     },
-    // The SDK's packages name each other as workspace packages; in the kit, as the folders beside them.
-    // appos-statewire isn't on npm: an app installs it from here (`npm install --install-links /appos/packages/appos-statewire`),
-    // with the SDK from npm.
-    "packages/appos-statewire/package.json": (text) => text.replace('"@assistant-ui/appos": "workspace:*"', '"@assistant-ui/appos": ">=0.0.38 <0.1.0"'),
   };
   const files = Object.fromEntries(
     Object.entries({ ...KIT_FILES, ...CLI_FILES }).map(([path, text]) => {
