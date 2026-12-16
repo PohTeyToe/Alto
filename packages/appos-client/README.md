@@ -73,6 +73,10 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [react(), appos({ out: "../../public/apps/assistant.wbn" })] });
 ```
 
+An app with a LiveWorker names its source in the manifest, and the build bundles it
+into the app (one ES module, `backend.js`) and names that instead:
+`"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`.
+
 An app with a server names it, as `withAppOS` finds a Next app's route handlers:
 `appos({ server: { main: "server.ts", routes: ["/api/chat", "/api/items/[id]"] } })`.
 `main`, relative to the Vite root, is a module whose default export is

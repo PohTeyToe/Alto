@@ -1,5 +1,13 @@
 # @assistant-ui/appos
 
+## 0.0.37
+
+- `appos()` builds an app's LiveWorkers: a manifest that names a LiveWorker's source
+  (`"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`) gets it bundled into the app as one ES
+  module (`backend.js`; only `cloudflare:*` and `node:*` stay imports), and the built manifest names that module. In
+  the app's own backend code, `react` is `@assistant-ui/tap`'s react-shim when the app has it, as statewire hosts
+  need. A manifest that names a built module already is left as it is.
+
 ## 0.0.36
 
 - `pack()`, and the `appos()` Vite plugin and the Next.js adapter that use it, write an appOS bundle: a `.wbn` whose

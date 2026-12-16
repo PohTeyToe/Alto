@@ -184,16 +184,14 @@ export const convertPrompt = (from: Run) => `This repository holds what a coding
 
 ${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
 
-Make it an appOS app that someone can install and use, with nothing else to set up.
+Make it an appOS app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`appos()\` from \`@assistant-ui/appos/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm and /appos/packages/appos-statewire; don't copy appOS's code into the repository.
 
-appOS's docs, its SDK with its guide, and two example apps are in /appos, read-only: start with /appos/README.md. An appOS app is one signed bundle of a static page and, when it needs one, a backend that runs in appOS's cloud as a LiveWorker. Its page runs in a sandboxed frame that reaches only its own origin and its LiveWorker: no server of its own, and no fetch or WebSocket to anywhere else.
+1. The page stays a static site.
+2. What has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker: name its source in the manifest's appos.actors. A Statewire host moves onto appos-statewire's statewireFile, as /appos/examples/baseline does.
+3. Leave appos.network, appos.did and appos.update out of the manifest: Bakeoff signs the app with a key of its own.
+4. Build it with \`npx vite build\`.
 
-1. Build the frontend as a static site.
-2. Port any server logic onto appOS's own state and backend model: what can live in the page stays there; what has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker, reached through appos-client. A Statewire host moves onto appos-statewire's statewireFile, as /appos/examples/baseline does.
-3. Write its web app manifest with no appos.network, appos.did or appos.update: Bakeoff signs the app with a key of its own.
-4. Leave the built app in /work/dist: index.html, the manifest it links, and the LiveWorker's module if it has one. Check that it packs with \`node /appos/scripts/appos.mjs pack dist --no-build\`.
-
-Don't sign or publish it: when you end, Bakeoff packs /work/dist, signs it with a key made for this run alone and keeps it with the run, where it can be played. The npm registry is reachable; appOS isn't. Commit your work.`;
+Don't sign or publish it: when you end, Bakeoff takes the build, signs it with a key made for this run alone and keeps it with the run, where it can be played. The npm registry is reachable; appOS isn't. Commit your work.`;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 

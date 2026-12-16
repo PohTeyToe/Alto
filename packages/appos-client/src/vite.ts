@@ -13,11 +13,14 @@
 // build writes and `vite` (dev) serves (default-manifest.ts says what it
 // holds). An app with a server names it (`server`), as withAppOS finds a
 // Next app's route handlers: the build bundles it into _appos/server.js and
-// declares it in the manifest. The build also lists the appOS APIs the app's
+// declares it in the manifest. A LiveWorker whose manifest names its source
+// (`"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`) is
+// bundled into the app as one module, and the manifest names that. The build also lists the appOS APIs the app's
 // code calls in the manifest's appos.apis (apis.ts). Imports carry .ts so Node can run this file
 // with type stripping.
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
@@ -178,6 +181,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
       // As Vite empties build.outDir: only a folder inside the root, and only when the bundle goes there.
       if (inside(dir, target) && inside(root, dir) && emptyBundleDir !== false) rmSync(dir, { recursive: true, force: true });
       if (server) await buildServer(config, server, outDir);
+      await buildActors(config, outDir);
       // The APIs the code calls, in the manifest's appos.apis: what it adds, said.
       const manifestFile = linkedManifest(outDir);
       const said = manifestFile && uses?.declare(manifestFile, outDir);
@@ -218,6 +222,67 @@ async function buildServer(config: ResolvedConfig, server: { main: string; route
   const manifestFile = linkedManifest(outDir);
   if (!manifestFile) throw new Error("appos(): an app with a server needs a web app manifest, to declare it in.");
   declareServer(manifestFile, [...server.routes]);
+}
+
+/**
+ * The app's LiveWorkers whose manifest names their source rather than a built module (appos.actors' `main` is a file
+ * under the Vite root, not in the build): each source bundled into `outDir` as one ES module that imports only
+ * cloudflare:* and node:* (backend.js, or backend-<file>.js for a second source), and the built manifest's `main`
+ * names it. In the app's own backend code "react" is tap's react-shim when the app has it (statewire's hosts are tap
+ * resources), as appOS's own apps build theirs.
+ */
+async function buildActors(config: ResolvedConfig, outDir: string): Promise<void> {
+  const manifestFile = linkedManifest(outDir);
+  if (!manifestFile) return;
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  const actors: Record<string, { main?: unknown }> | undefined = manifest.appos?.actors;
+  if (!actors || typeof actors !== "object") return;
+  const built = new Map<string, string>();
+  for (const [name, actor] of Object.entries(actors)) {
+    const main = typeof actor?.main === "string" ? actor.main.replace(/^\/+/, "") : undefined;
+    if (!main || existsSync(join(outDir, main))) continue;
+    const entry = resolve(config.root, main);
+    if (!existsSync(entry) || statSync(entry).isDirectory()) throw new Error(`appos(): appos.actors.${name}.main is ${main}, which is neither in the build nor a file under the Vite root (${config.root}).`);
+    let file = built.get(entry);
+    if (!file) {
+      file = built.size ? `backend-${basename(entry, extname(entry))}.js` : "backend.js";
+      await bundleActor(config, entry, outDir, file);
+      built.set(entry, file);
+    }
+    actor.main = file;
+  }
+  if (built.size) writeFileSync(manifestFile, JSON.stringify(manifest));
+}
+
+/** One LiveWorker's source, bundled with Vite into `outDir`/`file`. */
+async function bundleActor(config: ResolvedConfig, entry: string, outDir: string, file: string): Promise<void> {
+  const { build } = await import("vite");
+  let shim: string | undefined;
+  try {
+    shim = createRequire(join(config.root, "package.json")).resolve("@assistant-ui/tap/react-shim");
+  } catch {
+    // No tap here: "react" stays react.
+  }
+  await build({
+    configFile: false,
+    root: config.root,
+    mode: config.mode,
+    logLevel: "warn",
+    resolve: { alias: config.resolve.alias },
+    // The app's own "react" (not a package's: the shim itself imports react), as appOS's own apps build theirs.
+    plugins: shim ? [{ name: "appos-backend-react-shim", enforce: "pre", resolveId: (source, importer) => (source === "react" && importer && !/[\\/]node_modules[\\/]/.test(importer) ? shim : null) }] : [],
+    define: { ...config.define, "process.env.NODE_ENV": JSON.stringify("production") },
+    publicDir: false,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      copyPublicDir: false,
+      target: "es2022",
+      minify: config.build.minify,
+      lib: { entry, formats: ["es"], fileName: () => file },
+      rolldownOptions: { external: [/^cloudflare:/, /^node:/], output: { codeSplitting: false } },
+    },
+  });
 }
 
 /** The manifest the built index.html links, in `outDir`; undefined when it links none the build has. */
