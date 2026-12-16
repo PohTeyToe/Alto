@@ -8,6 +8,8 @@ export const RELAY_LIMITS = {
   waiting: 100,
   /** A delivery nobody pulled is dropped after this long. */
   keepMs: 3 * 86400_000,
+  /** Hand-overs of one delivery that throw in a row before the host drops it (acknowledges it unhandled). */
+  attempts: 5,
   /** Deliveries per minute per relay. */
   perMinute: 120,
   /** The longest a pull waits for a delivery. */
@@ -33,10 +35,19 @@ export interface RelayDelivery {
 /**
  * `register()` once per LiveWorker (keep what it answers: `url` is what env.appos.webhookUrl() gives the app), then
  * `run()` for as long as the host is up. `onDelivery` hands the request to the LiveWorker's onWebhook; when it resolves
- * the delivery is acknowledged, when it throws it comes again (at least once).
+ * the delivery is acknowledged, when it throws it comes again (at least once), up to RELAY_LIMITS.attempts times in a
+ * row. Then it is dropped, acknowledged unhandled so the ones behind it aren't held up, and `onDropped` hears of it (a
+ * throw there is run's error like any other; the delivery stays dropped). The count is in memory: a restart starts over.
  */
-export function relayClient(options: { cloud: string; token: () => Promise<string | null>; fetch?: typeof fetch }) {
+export function relayClient(options: {
+  cloud: string;
+  token: () => Promise<string | null>;
+  fetch?: typeof fetch;
+  onDropped?: (delivery: RelayDelivery, error: unknown) => void | Promise<void>;
+}) {
   const doFetch = options.fetch ?? fetch;
+  /** Per relay (by its pull URL): the delivery onDelivery last threw on, and how many times in a row. */
+  const failing = new Map<string, { seq: number; attempts: number }>();
   const cloud = options.cloud.replace(/\/$/, "");
   const call = async (url: string, init: RequestInit = {}) => {
     const token = await options.token();
@@ -52,9 +63,23 @@ export function relayClient(options: { cloud: string; token: () => Promise<strin
     let upTo: number | undefined;
     try {
       for (const d of deliveries) {
-        await onDelivery({ seq: d.seq, at: d.at, headers: d.headers, body: Uint8Array.from(atob(d.body), (c) => c.charCodeAt(0)) });
+        const delivery = { seq: d.seq, at: d.at, headers: d.headers, body: Uint8Array.from(atob(d.body), (c) => c.charCodeAt(0)) };
+        let dropped: { error: unknown } | undefined;
+        try {
+          await onDelivery(delivery);
+          handled++;
+        } catch (error) {
+          const last = failing.get(relay.pull);
+          const attempts = last?.seq === d.seq ? last.attempts + 1 : 1;
+          if (attempts < RELAY_LIMITS.attempts) {
+            failing.set(relay.pull, { seq: d.seq, attempts });
+            throw error;
+          }
+          dropped = { error };
+        }
+        failing.delete(relay.pull);
         upTo = d.seq;
-        handled++;
+        if (dropped) await options.onDropped?.(delivery, dropped.error);
       }
     } finally {
       if (upTo !== undefined) {
@@ -76,7 +101,7 @@ export function relayClient(options: { cloud: string; token: () => Promise<strin
   return {
     /** A new relay. `url` is public; `pull` and `id` are the host's own. */
     register,
-    /** One round: waits for deliveries, hands each over in order, acknowledges what was handled. Returns how many. */
+    /** One round: waits for deliveries, hands each over in order, acknowledges what was handled or dropped. Returns how many were handled. */
     once,
     /**
      * Pulls until `signal` aborts (the pull in flight and a backoff end with it), backing off after an error. A relay
