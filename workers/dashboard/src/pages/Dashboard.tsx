@@ -549,7 +549,7 @@ export function Dashboard() {
             </MenuItem>
           )}
           {!forkRefusal(menuApp) && (
-            <MenuItem icon="copy-01" onClick={() => setSheet({ kind: "confirm", ...forkConfirm(menuApp), run: () => runFork(menuApp) })}>
+            <MenuItem icon="git-fork" onClick={() => setSheet({ kind: "confirm", ...forkConfirm(menuApp), run: () => runFork(menuApp) })}>
               Fork…
             </MenuItem>
           )}
