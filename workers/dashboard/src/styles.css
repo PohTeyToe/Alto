@@ -3464,6 +3464,9 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-home-column {
   width: 100%;
   max-width: 720px;
+  /* As tall as what's in it, so the page's bottom padding comes after the last card. */
+  height: max-content;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   container-type: inline-size;
@@ -3508,6 +3511,28 @@ button.icon-button.panel-toggle[data-filled] {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Filter and the grid and list switch, as small as the search beside them. */
+.dev-head-tools > button.icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+/* As list rows: one to a line, with no edge until hovered. */
+.dev-cards[data-view="list"] {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.dev .dev-cards[data-view="list"] .dev-card-open {
+  --icon: 28px;
+  padding: 8px 44px 8px 10px;
+  border-color: transparent;
+}
+
+.dev-cards[data-view="list"] .dev-card-open .icon-tile {
+  border-radius: 7px;
 }
 
 /* Search here is a filled pill with no line, which focus leaves as it is. */
