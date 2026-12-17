@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import {
   CompositeAttachmentAdapter,
@@ -16,6 +16,7 @@ import {
 import { AskAI, type AskItem } from "../components/AskAI";
 import type { WireMessage } from "../lib/dev-assistant";
 import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
+import { loadRoles, onRolesChanged } from "../lib/roles-account";
 import { useKept } from "../lib/use-kept";
 import { NOT_RUN } from "../../../../packages/appos/src/tool-loop.ts";
 
@@ -126,7 +127,16 @@ export function useDevAssistant(inChat: boolean) {
   now.current = { inChat, navigate };
   const self = useRef<AssistantRuntime | undefined>(undefined);
   const [kept, setModel] = useKept("appos:dev-chat-model", DEFAULT_CHAT_MODEL);
-  const model = chatModel(kept).id;
+  // A kept GPT pick asks the default Claude model, and says so, while no app holds the AI gateway role (or signed out):
+  // appOS would answer it with Claude anyway.
+  const [gateway, setGateway] = useState(false);
+  useEffect(() => {
+    const load = () => void loadRoles().then((r) => setGateway(!!r.holders["ai-gateway"]), () => setGateway(false));
+    load();
+    return onRolesChanged(load);
+  }, []);
+  const picked = chatModel(kept);
+  const model = picked.gateway && !gateway ? DEFAULT_CHAT_MODEL : picked.id;
   const asks = useRef(model);
   asks.current = model;
 
