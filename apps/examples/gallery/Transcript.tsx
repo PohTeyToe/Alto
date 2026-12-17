@@ -217,6 +217,13 @@ function PopoverColumn({ children }: { children: ReactNode }) {
     const top = above ? a.top - c.top - GAP - height : a.bottom - c.top + GAP;
     setPlace({ left, top, arrow: Math.max(12, Math.min(anchorX - left, width - 12)), above });
   }, [shown]);
+  // Once placed, focus moves into it: onto its scrolling body (tabIndex -1), so arrow keys and Page Up/Down scroll it.
+  useEffect(() => {
+    if (!place) return;
+    const body = card.current?.querySelector<HTMLElement>(".response-body") ?? card.current;
+    body?.setAttribute("tabindex", "-1");
+    body?.focus({ preventScroll: true });
+  }, [place]);
   useEffect(() => {
     if (!shown) return;
     const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && close(true);
@@ -248,6 +255,12 @@ function PopoverColumn({ children }: { children: ReactNode }) {
               role="dialog"
               aria-label={shown.label}
               data-above={place?.above || undefined}
+              // Nothing inside takes focus: Tab leaves it, closing it, back on the statement it came from.
+              onKeyDown={(e) => {
+                if (e.key !== "Tab") return;
+                e.preventDefault();
+                close(true);
+              }}
               style={place ? { left: place.left, top: place.top, ["--arrow" as string]: `${place.arrow}px` } : { visibility: "hidden" }}
             >
               {shown.content}

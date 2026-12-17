@@ -693,6 +693,9 @@ code {
   overflow: auto;
   min-height: 0;
 }
+.response-popover .response-body:focus-visible {
+  outline: none;
+}
 .response-body {
   margin: 0;
   padding: 12px;
