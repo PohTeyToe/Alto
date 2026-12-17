@@ -118,7 +118,7 @@ function createRelay(
    * browser has none of what the newest tab of the first installed.
    */
   const devSlots = new Map<string, StoredPush>();
-  /** The pushes sent to each browser, by its id, less any it said failed: a dev slot's build is replayed only to one without it. */
+  /** The pushes sent to each browser, by its id, less any it didn't install: a dev slot's build is replayed only to one without it. */
   const reached = new Map<string, Set<string>>();
   const expected = Buffer.from(token);
 
@@ -151,12 +151,13 @@ function createRelay(
         resolve({ ok: false, error: "no-dashboard" });
         return;
       }
-      // A push counts as this browser's once sent, so a reload before its answer (or one that cut the answer off)
-      // doesn't get it again; one the dashboard says failed doesn't count.
+      // A push counts as this browser's from when it is sent, so a reload while it installs doesn't get it again; any
+      // answer but success (a failure, or none in time) takes it back, and the browser's next connect gets it.
       const had = event === "push" ? (reached.get(client.browser) ?? reached.set(client.browser, new Set()).get(client.browser)!) : undefined;
       had?.add(data.id);
       const timer = setTimeout(() => {
         pending.delete(data.id);
+        had?.delete(data.id);
         resolve({ ok: false, error: "timeout" });
       }, timeoutMs);
       pending.set(data.id, {
