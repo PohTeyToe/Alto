@@ -2,9 +2,11 @@ import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
 import { DOCS, DOCS_AREA } from "./Docs.tsx";
+import { markdownHtml } from "./markdown.ts";
 import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 
 const Source = lazy(() => import("./Source.tsx"));
+const Trajectory = lazy(() => import("./Trajectory.tsx"));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/main.tsx",
 // "#/ai/host/src/host.tsx"), or #/<slug>/trajectory and #/<slug>/prompt for those tabs. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-appos, #/signing/keys (gallery/Docs.tsx).
@@ -23,8 +25,8 @@ function useRoute(): { slug: string; file?: string } {
 // The page: the examples in the sidebar; the open one's README, then tabs: App (the running app, the default), then a
 // Code tab per codebase, each its file tree beside the open file's code, as Bakeoff shows a run's files (an app alone
 // has one, Code; a host and an app have Host Code and App Code; a file in the URL opens the tab of its codebase), then
-// Trajectory (the agent run that built the example) and Prompt (what it was built from). No example keeps those yet, so
-// both show an empty state.
+// Trajectory (the agent run that built the example, drawn with atif-ui) and Prompt (what it was built from), each an
+// empty state for an example that doesn't keep it.
 export function App() {
   const route = useRoute();
   const doc = DOCS.find((d) => d.slug === route.slug);
@@ -117,10 +119,24 @@ export function App() {
               <Source key={open.dir} slug={example.slug} codebase={open} file={current} />
             </Suspense>
           )}
-          {tab === "trajectory" && (
-            <Empty tab="trajectory">No trajectory for this example yet: the agent run that built it isn't kept with it.</Empty>
-          )}
-          {tab === "prompt" && <Empty tab="prompt">No prompt for this example yet: the prompt it was built from isn't kept with it.</Empty>}
+          {tab === "trajectory" &&
+            (example.trajectory ? (
+              <section className="pane trajectory-pane" id="panel-trajectory" role="tabpanel" aria-labelledby="tab-trajectory">
+                <Suspense fallback={<p className="muted pad">Loading…</p>}>
+                  <Trajectory load={example.trajectory} />
+                </Suspense>
+              </section>
+            ) : (
+              <Empty tab="trajectory">No trajectory for this example yet: the agent run that built it isn't kept with it.</Empty>
+            ))}
+          {tab === "prompt" &&
+            (example.prompt ? (
+              <section className="pane prompt-pane" id="panel-prompt" role="tabpanel" aria-labelledby="tab-prompt">
+                <Prompt load={example.prompt} />
+              </section>
+            ) : (
+              <Empty tab="prompt">No prompt for this example yet: the prompt it was built from isn't kept with it.</Empty>
+            ))}
         </main>
       )}
     </div>
@@ -135,6 +151,20 @@ function Empty({ tab, children }: { tab: "trajectory" | "prompt"; children: Reac
       <p className="muted">{children}</p>
     </section>
   );
+}
+
+/** What the agent that built the example was asked, as it was written. */
+function Prompt({ load }: { load: () => Promise<string> }) {
+  const [text, setText] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    load().then((t) => live && setText(t));
+    return () => {
+      live = false;
+    };
+  }, [load]);
+  if (text === undefined) return <p className="muted pad">Loading…</p>;
+  return <article className="doc" dangerouslySetInnerHTML={{ __html: markdownHtml(text) }} />;
 }
 
 /** The example's own host page, or for an app alone the gallery's: the app's bundle, as <AppOSApp> embeds it. */
