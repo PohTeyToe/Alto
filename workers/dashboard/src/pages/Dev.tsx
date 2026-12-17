@@ -19,6 +19,8 @@ import { loadFileTree, newFile, openHomeFile, type HomeFile } from "../lib/files
 import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
+import type { DevApp } from "../lib/dev-store";
+import { isStarter } from "../lib/starter";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
@@ -296,9 +298,7 @@ export function Dev() {
               app ? (
                 // The preview stays running behind the code.
                 <>
-                  <div className="chat-side-view" hidden={showCode}>
-                    <DevPreview key={app.id} app={app} restart={restart} />
-                  </div>
+                  <ChatPreview key={app.id} app={app} restart={restart} hidden={showCode} />
                   {showCode && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}
                 </>
               ) : undefined
@@ -349,8 +349,8 @@ export function Dev() {
               store={store ? { items: Array.isArray(catalog) ? storeList(catalog, homeApps, "").items : catalog, retry: () => setCatalogTry((n) => n + 1) } : undefined}
               opening={opening}
               status={status}
-              tools={assistant.tools}
-              onTools={assistant.setTools}
+              model={assistant.model}
+              onModel={assistant.setModel}
             />
           ) : inConnectors ? (
             <DevConnectors open={skill?.name} onOpen={setSkillName} />
@@ -520,6 +520,38 @@ function DevSideTitle() {
         }}
       />
     </>
+  );
+}
+
+/**
+ * The Chat page's app, running: the design system's SkeletonReveal. While the assistant is writing an app that has
+ * no page of its own yet (it is still the welcome page), a skeleton of a page pulses in its place; the app cross-fades
+ * in once it has one, or the assistant stops.
+ */
+function ChatPreview({ app, restart, hidden }: { app: DevApp; restart: number; hidden: boolean }) {
+  const running = useAuiState((s) => s.thread.isRunning);
+  const loading = running && isStarter(app.files["/index.html"]);
+  return (
+    <div className="chat-side-view reveal" hidden={hidden} data-loading={loading ? "" : undefined} aria-busy={loading || undefined}>
+      <div className="reveal-skeleton" aria-hidden>
+        <span className="skeleton" style={{ width: 96, height: 24 }} />
+        <span className="skeleton" style={{ width: "72%" }} />
+        <span className="skeleton" style={{ width: "56%" }} />
+        <span className="skeleton" style={{ width: "100%", height: 32, borderRadius: "var(--radius-full)" }} />
+        {[64, 48, 72].map((width) => (
+          <span key={width} className="reveal-row">
+            <span className="skeleton" style={{ width: 36, height: 36, borderRadius: "var(--radius-md)" }} />
+            <span className="reveal-lines">
+              <span className="skeleton" style={{ width: 72 }} />
+              <span className="skeleton" style={{ width: `${width}%` }} />
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className="reveal-content">
+        <DevPreview app={app} restart={restart} />
+      </div>
+    </div>
   );
 }
 

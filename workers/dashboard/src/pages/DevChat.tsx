@@ -15,10 +15,11 @@ import { AppIcon } from "../components/AppIcon";
 import { IconButton } from "../components/Button";
 import { Critter } from "../components/Critter";
 import { Icon } from "../components/Icon";
-import { Menu, MenuItem, MenuLabel } from "../components/Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { NARROW, usePanels } from "../components/Panels";
 import type { AppSummary } from "../lib/apps";
-import type { AssistantTools } from "../lib/dev-assistant";
+import { chatModel, CLAUDE_MODELS, GPT_MODELS, type ChatModel } from "../lib/dev-models";
+import { loadRoles } from "../lib/roles-account";
 import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
@@ -30,12 +31,12 @@ const SUGGESTIONS = ["Make a to-do list", "Make a pomodoro timer", "Make a tip c
  * /dev/chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
  * assistant-ui in the design system's parts: Composer (its card on a new thread, its one line under a conversation),
  * Attachment's chip, Message, ToolCall and ThinkingIndicator. A new thread offers requests to try, as pills, and its
- * composer has a tray, whose Tools turns the assistant's Create, Edit and Plan on and off. The composer's plus opens
+ * composer names the model the assistant asks, over a menu of them. The composer's plus opens
  * Apps, Files and the Store as lists: the apps as Home has them (a draft is the app the thread is about), the files
  * as the Files app has them, over the device's own picker, and the store's apps as Home's Store tab has them. The sidebar's Chat starts a new thread here and its Chats lists the others. The
  * app the thread is about (`appId`) runs in the right panel, which opens for it; the conversation stays here.
  */
-export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, tools, onTools }: {
+export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, model, onModel }: {
   appId: string | undefined;
   /** The dev apps, for Apps. */
   apps: DevAppSummary[] | null;
@@ -54,8 +55,9 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
   opening: string[];
   /** Developer's last word on what it did: how opening a store app or a file went, here where it was asked for. */
   status: string | null;
-  tools: AssistantTools;
-  onTools: (tools: AssistantTools) => void;
+  /** The model the assistant asks (lib/dev-models.ts), by id. */
+  model: string;
+  onModel: (model: string) => void;
 }) {
   const aui = useAui();
   const empty = useAuiState((s) => s.thread.isEmpty);
@@ -111,6 +113,10 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
               {/* The device's file picker, which Files' first row opens. */}
               <ComposerPrimitive.AddAttachment ref={upload} hidden tabIndex={-1} aria-hidden />
               <span className="chat-composer-space" />
+              <button type="button" className="chat-ghost chat-model" aria-label={`Model: ${chatModel(model).name}`} aria-haspopup="menu" aria-expanded={menu?.kind === "model"} onClick={(e) => toggleMenu("model", e.currentTarget)}>
+                <span>{chatModel(model).name}</span>
+                <Icon name="arrow-down-01" />
+              </button>
               <AuiIf condition={(s) => s.thread.capabilities.dictation}>
                 {listening ? (
                   <ComposerPrimitive.StopDictation asChild>
@@ -137,18 +143,10 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
               )}
             </div>
           </ComposerPrimitive.Root>
-          {/* The design system's Composer tray: ghost buttons that scope the request, on a shelf under the card. */}
-          {empty && (
-            <div className="chat-tray">
-              <button type="button" className="chat-tray-button" aria-haspopup="menu" aria-expanded={menu?.kind === "tools"} onClick={(e) => toggleMenu("tools", e.currentTarget)}>
-                <Icon name="wrench-01" />
-                <span>Tools</span>
-              </button>
-            </div>
-          )}
           </div>
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
+      {menu?.kind === "model" && <ModelMenu anchor={menu.anchor} onClose={() => setMenu(null)} model={model} onModel={onModel} />}
       {menu?.kind === "add" && (
         <Menu label="Add" anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon="grid-view" keepOpen onClick={() => show("apps")}>Apps</MenuItem>
@@ -175,13 +173,6 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
       )}
       {menu?.kind === "files" && <FilesMenu anchor={menu.anchor} onClose={() => setMenu(null)} onUpload={() => upload.current?.click()} onFile={onFile} />}
       {menu?.kind === "store" && store && <StoreMenu anchor={menu.anchor} onClose={() => setMenu(null)} store={store} opening={opening} />}
-      {menu?.kind === "tools" && (
-        <Menu label="Tools" anchor={menu.anchor} onClose={() => setMenu(null)}>
-          <MenuItem icon="add-01" description="Make new apps" checked={tools.create} keepOpen onClick={() => onTools({ ...tools, create: !tools.create })}>Create</MenuItem>
-          <MenuItem icon="pencil-edit-02" description="Change an app's files" checked={tools.edit} keepOpen onClick={() => onTools({ ...tools, edit: !tools.edit })}>Edit</MenuItem>
-          <MenuItem icon="left-to-right-list-bullet" description="Say the steps before taking them" checked={tools.plan} keepOpen onClick={() => onTools({ ...tools, plan: !tools.plan })}>Plan</MenuItem>
-        </Menu>
-      )}
     </ThreadPrimitive.Root>
   );
 }
@@ -262,7 +253,7 @@ function Answer() {
 const Plain = ({ text }: TextMessagePartProps) => <>{text}</>;
 const Said = ({ text }: TextMessagePartProps) => <p>{text}</p>;
 
-type MenuKind = "add" | "apps" | "files" | "store" | "tools";
+type MenuKind = "add" | "apps" | "files" | "store" | "model";
 
 /** What is read when a list opens: undefined until it is in, an Error when it couldn't be. */
 function useRead<T>(read: () => Promise<T>): T | Error | undefined {
@@ -275,6 +266,30 @@ function useRead<T>(read: () => Promise<T>): T | Error | undefined {
     };
   }, []);
   return value;
+}
+
+/**
+ * The models the assistant can ask: Claude's, which appOS calls itself, and ChatGPT's, which only the AI Gateway app
+ * can call with the person's OpenAI key, so they are offered once that app holds the AI gateway role (Settings, Roles).
+ */
+function ModelMenu({ anchor, onClose, model, onModel }: { anchor: HTMLElement; onClose: () => void; model: string; onModel: (model: string) => void }) {
+  const roles = useRead(loadRoles);
+  const gateway = !!roles && !(roles instanceof Error) && !!roles.holders["ai-gateway"];
+  const row = (m: ChatModel, off?: boolean) => (
+    <MenuItem key={m.id} description={m.description} checked={m.id === model} disabled={off} onClick={() => onModel(m.id)}>
+      {m.name}
+    </MenuItem>
+  );
+  return (
+    <Menu key={roles ? "in" : "wait"} label="Model" anchor={anchor} align="end" onClose={onClose}>
+      <MenuLabel>Claude</MenuLabel>
+      {CLAUDE_MODELS.map((m) => row(m))}
+      <MenuSeparator />
+      <MenuLabel>ChatGPT</MenuLabel>
+      {GPT_MODELS.map((m) => row(m, !gateway))}
+      {!gateway && <MenuItem disabled>Needs the AI Gateway app with your OpenAI key</MenuItem>}
+    </Menu>
+  );
 }
 
 /** How many of a list a menu holds. */

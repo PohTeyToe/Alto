@@ -3511,25 +3511,14 @@ button.icon-button.panel-toggle[data-filled] {
   color: var(--muted);
 }
 
-/* The composer and, on a new thread, its tray: a shelf of ghost buttons tucked under the card. */
+/* The composer, and the ghost button that names its model. */
 .chat-composer-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
 }
-.chat-tray {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: calc(100% - 26px);
-  max-width: 614px;
-  margin-top: -20px;
-  padding: 26px 6px 6px;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--subtle);
-}
-.chat .chat-tray-button {
+.chat .chat-ghost {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -3548,15 +3537,15 @@ button.icon-button.panel-toggle[data-filled] {
   background: none;
   transition: background-color 150ms ease-in-out;
 }
-.chat-tray-button > span {
+.chat-ghost > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.chat .chat-tray-button:hover,
-.chat .chat-tray-button[aria-expanded="true"] {
+.chat .chat-ghost:hover,
+.chat .chat-ghost[aria-expanded="true"] {
   background: var(--hover);
 }
-.chat-tray-button:focus-visible {
+.chat-ghost:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -3644,7 +3633,7 @@ button.icon-button.panel-toggle[data-filled] {
   min-height: 28px;
   padding: 4px 0;
 }
-.chat:not([data-empty]) :is(.chat-mic, .chat-primary) {
+.chat:not([data-empty]) :is(.chat-model, .chat-mic, .chat-primary) {
   order: 2;
 }
 button.icon-button:is(.chat-add, .chat-mic) {
@@ -7556,4 +7545,85 @@ a.agents-row:hover {
 .menu.chat-pick {
   width: 280px;
   max-height: min(380px, calc(100dvh - 16px));
+}
+
+/* The design system's SkeletonReveal: shapes that pulse in the content's place, then cross-fade into it. */
+.reveal {
+  display: grid;
+}
+.reveal > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+.reveal-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 400ms ease-in-out,
+    visibility 0s linear 400ms;
+}
+.reveal-content {
+  display: flex;
+  flex-direction: column;
+  transition:
+    opacity 400ms ease-in-out,
+    filter 400ms ease-in-out;
+}
+.reveal[data-loading] .reveal-skeleton {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+.reveal[data-loading] .reveal-content {
+  opacity: 0;
+  filter: blur(2px);
+  visibility: hidden;
+  transition: none;
+}
+.skeleton {
+  display: block;
+  flex: none;
+  height: 12px;
+  border-radius: var(--radius-xs);
+  background: var(--fill-selected);
+  animation: skeleton-pulse 900ms ease-in-out infinite alternate;
+}
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+.reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.reveal-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chat-side-view.reveal {
+  display: grid;
+}
+.chat-side-view.reveal[hidden] {
+  display: none;
+}
+/* The composer's model: the picked one's name over a menu of them. */
+.chat .chat-model {
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+}
+.chat-model .icon {
+  width: 14px;
+  height: 14px;
 }

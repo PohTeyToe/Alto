@@ -14,7 +14,8 @@ import {
   type ThreadMessage,
 } from "@assistant-ui/react";
 import { AskAI, type AskItem } from "../components/AskAI";
-import type { AssistantTools, WireMessage } from "../lib/dev-assistant";
+import type { WireMessage } from "../lib/dev-assistant";
+import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { useKept } from "../lib/use-kept";
 import { NOT_RUN } from "../../../../packages/appos/src/tool-loop.ts";
 
@@ -39,9 +40,6 @@ export function toolWords(name: string, input: Record<string, unknown>): { doing
     : ["Listing", "Listed", "Couldn't list", "apps"];
   return { doing, done, failed, what };
 }
-
-/** The assistant's tools as they start: all on. */
-const TOOLS_ON: AssistantTools = { create: true, edit: true, plan: true };
 
 type Part = ThreadAssistantMessagePart;
 
@@ -127,9 +125,10 @@ export function useDevAssistant(inChat: boolean) {
   const now = useRef({ inChat, navigate });
   now.current = { inChat, navigate };
   const self = useRef<AssistantRuntime | undefined>(undefined);
-  const [tools, setTools] = useKept("appos:dev-chat-tools", TOOLS_ON);
-  const allow = useRef(tools);
-  allow.current = tools;
+  const [kept, setModel] = useKept("appos:dev-chat-model", DEFAULT_CHAT_MODEL);
+  const model = chatModel(kept).id;
+  const asks = useRef(model);
+  asks.current = model;
 
   const adapter = useMemo<ChatModelAdapter>(
     () => ({
@@ -165,7 +164,7 @@ export function useDevAssistant(inChat: boolean) {
             if (!app || !now.current.inChat) now.current.navigate(to);
           },
           signal: abortSignal,
-          allow: allow.current,
+          model: asks.current,
           // The answer grows in its last part; text after a tool call starts a new one.
           text: (delta) => {
             const end = parts[parts.length - 1];
@@ -221,7 +220,7 @@ export function useDevAssistant(inChat: boolean) {
 
   const setApp = useCallback((app: string | undefined) => void runtime.threads.mainItem.updateCustom(app ? { app } : undefined).catch(() => {}), [runtime]);
 
-  return { runtime, startNew, appId, setApp, open, tools, setTools };
+  return { runtime, startNew, appId, setApp, open, model, setModel };
 }
 
 /** A thread in an address (/dev/chat/<this>): its id, without the prefix assistant-ui gives one made on this page. */
