@@ -768,7 +768,8 @@ select:disabled {
 /* The picked apps' actions (components/SelectBar.tsx, which places it): a bar like the header's, by their icons. */
 .select-bar {
   position: absolute;
-  z-index: 1;
+  /* Over the sticky dock (.dock-area), which comes later at the same level. */
+  z-index: 2;
   translate: -50%;
   animation: menu-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

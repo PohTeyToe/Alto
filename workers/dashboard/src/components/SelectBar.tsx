@@ -29,10 +29,16 @@ export function SelectBar({ ids, children }: { ids: string[]; children: ReactNod
   useLayoutEffect(place);
   const placed = useRef(place);
   placed.current = place;
+  // And on a resize, or a scroll of Home (its scroller, in capture): the icons move under the sticky dock, so where it
+  // fits changes.
   useEffect(() => {
-    const onResize = () => placed.current();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const onMove = () => placed.current();
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, { capture: true });
+    };
   }, []);
   return (
     <div ref={ref} className="float-bar select-bar" role="toolbar" aria-label={ids.length === 1 ? "1 app selected" : `${ids.length} apps selected`}>
