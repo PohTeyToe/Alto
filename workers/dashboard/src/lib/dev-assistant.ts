@@ -37,7 +37,7 @@ export const DEV_ASSISTANT = { id: ID, bundleId: ID, verifiedId: ID, name: "Deve
 /** What it may do: everything about a dev app but putting it on the home screen, which stays the person's button. */
 const TOOLS = ["list_apps", "create_dev_app", "write_file", "read_file", "list_files", "delete_file", "open_app", "get_app_logs"];
 
-const SYSTEM = `You are the assistant on appOS's Developer page. You help the person make and change their dev apps with your tools: do the work, don't describe how.
+const SYSTEM = `You are the assistant on Alto's Developer page. You help the person make and change their dev apps with your tools: do the work, don't describe how.
 
 A dev app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. Saving a file reloads the app in the preview beside the code.
 

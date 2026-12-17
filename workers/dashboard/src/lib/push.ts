@@ -87,9 +87,9 @@ const changed = () => listeners.forEach((fn) => fn());
 
 /** What each state means, where the person turns notifications on (Settings) or allows an app (its prompt). */
 export const DEVICE_PUSH_TEXT: Record<DevicePush, string> = {
-  unsupported: "This browser can't get notifications from appOS. Your other devices can.",
-  "home-screen": "On iPhone and iPad, notifications come only to appOS on the Home Screen: in Safari, tap Share, then Add to Home Screen.",
-  blocked: "Notifications are blocked for appOS in this browser's settings.",
+  unsupported: "This browser can't get notifications from Alto. Your other devices can.",
+  "home-screen": "On iPhone and iPad, notifications come only to Alto on the Home Screen: in Safari, tap Share, then Add to Home Screen.",
+  blocked: "Notifications are blocked for Alto in this browser's settings.",
   off: "Off on this device.",
   on: "On for this device.",
 };
@@ -103,7 +103,7 @@ async function devicePush(): Promise<DevicePush> {
 
 /** The service worker, once it runs; it registers a moment after the page loads (src/lib/pwa.ts). */
 async function worker(): Promise<ServiceWorkerRegistration> {
-  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("appOS's service worker isn't running. Reload appOS and try again.")), 10_000));
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Alto's service worker isn't running. Reload Alto and try again.")), 10_000));
   return Promise.race([navigator.serviceWorker.ready, timeout]);
 }
 
@@ -117,14 +117,14 @@ const dropDevice = (endpoint: string, keepalive = false) =>
  * browser's question only then, so it's asked before anything here awaits. Throws why not.
  */
 export function turnOnPush(): Promise<void> {
-  if (!supported()) return Promise.reject(new Error("This browser can't get notifications from appOS."));
+  if (!supported()) return Promise.reject(new Error("This browser can't get notifications from Alto."));
   const asked = Notification.permission === "granted" ? Promise.resolve("granted") : Notification.requestPermission();
   return (async () => {
-    if ((await asked) !== "granted") throw new Error("The browser didn't allow notifications for appOS. Try again, or allow them in this browser's settings.");
+    if ((await asked) !== "granted") throw new Error("The browser didn't allow notifications for Alto. Try again, or allow them in this browser's settings.");
     const account = await loadAccount();
-    if (account.status !== "signed-in") throw new Error("Sign in to appOS to get notifications.");
+    if (account.status !== "signed-in") throw new Error("Sign in to Alto to get notifications.");
     const key = (await loadCloudPush())?.key;
-    if (!key) throw new Error("Notifications aren't set up on this appOS yet.");
+    if (!key) throw new Error("Notifications aren't set up on this Alto yet.");
     const reg = await worker();
     // A new subscription for this account: the one before ends, whoever's it was, and leaves the account if it was this one's.
     const before = await reg.pushManager.getSubscription();

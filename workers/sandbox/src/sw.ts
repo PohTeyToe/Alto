@@ -465,7 +465,7 @@ async function serveRange(
     if (!(error instanceof BundleRangeError) && !self.navigator.onLine) {
       return text(503, `You're offline, and ${entry.path} isn't on this device yet. Reconnect and try again.`);
     }
-    return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
+    return text(502, `Alto: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -479,7 +479,7 @@ async function serveRemote(app: RemoteMeta, url: URL, parent: string | null): Pr
   try {
     res = await fetchOnAppServer(app.base, upstream);
   } catch (error) {
-    return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
+    return text(502, `Alto: ${error instanceof Error ? error.message : String(error)}`);
   }
   const status = res.status;
   const type = res.headers.get("content-type") ?? "application/octet-stream";
@@ -614,7 +614,7 @@ async function inBundle(path: string): Promise<boolean> {
 async function relayToPage(event: FetchEvent): Promise<Response> {
   const request = event.request;
   const client = event.clientId ? await self.clients.get(event.clientId) : undefined;
-  if (!client || client.type !== "window") return text(503, "appOS: only the app's page can reach its server.");
+  if (!client || client.type !== "window") return text(503, "Alto: only the app's page can reach its server.");
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
   const { port1, port2 } = new MessageChannel();
   return new Promise<Response>((resolve) => {
@@ -627,7 +627,7 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
         port1.close();
       },
     });
-    const timer = setTimeout(() => finish(text(504, "appOS: the app's page did not answer.")), 60_000);
+    const timer = setTimeout(() => finish(text(504, "Alto: the app's page did not answer.")), 60_000);
     const finish = (res: Response) => {
       clearTimeout(timer);
       if (!settled) resolve(res);
@@ -645,7 +645,7 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
         port1.close();
       } else if (m.op === "error") {
         if (settled) controller?.error(new Error(m.message));
-        else finish(text(502, `appOS: ${m.message}`));
+        else finish(text(502, `Alto: ${m.message}`));
         port1.close();
       }
     };
@@ -750,7 +750,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       serveBootFile(event, url.pathname)
         .catch(() => fetch(event.request))
-        .catch(() => text(503, "appOS couldn't load this sandbox page. Try again.")),
+        .catch(() => text(503, "Alto couldn't load this sandbox page. Try again.")),
     );
     return;
   }
@@ -861,10 +861,10 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       // which tells appOS to boot the app the long way (on a companion
       // origin, companion.ts gets the bundle from the app again).
       if (navigate && (!APP_ORIGIN || record === "tampered")) return fetch(event.request);
-      if (record === "tampered") return text(500, `appOS refused ${url.pathname}: it doesn't match the app's signed bundle. Open the app again to reinstall it.`);
+      if (record === "tampered") return text(500, `Alto refused ${url.pathname}: it doesn't match the app's signed bundle. Open the app again to reinstall it.`);
       return text(404, "Not found in bundle");
     } catch (error) {
-      return text(500, `appOS sandbox error: ${error}`);
+      return text(500, `Alto sandbox error: ${error}`);
     }
 }
 
@@ -879,7 +879,7 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
 async function companionBundle(url: URL): Promise<Response> {
   try {
     const database = await getDb();
-    const none = () => text(404, "appOS: this app opens no page on its companion origin (appos.companion).");
+    const none = () => text(404, "Alto: this app opens no page on its companion origin (appos.companion).");
     // A range-loaded app hands over its checked head (the integrity block) as the bytes, and the companion reads the
     // files from the bundle's URL as this origin does.
     const meta = await servedMeta(database, false);
@@ -887,7 +887,7 @@ async function companionBundle(url: URL): Promise<Response> {
     const ranged = range && (await rangeApp(database, false, meta));
     if (range && ranged) {
       if (!(await rangeCompanionPages(ranged)).length) return none();
-      if (!range.url) return text(404, "appOS: companion pages require a URL-served bundle.");
+      if (!range.url) return text(404, "Alto: companion pages require a URL-served bundle.");
       const { block, ...meta } = range;
       const record: CompanionBundle = { kind: "range", meta };
       const headers = { "x-appos-companion": encodeURIComponent(JSON.stringify(record)), "cache-control": "no-store" };
@@ -895,16 +895,16 @@ async function companionBundle(url: URL): Promise<Response> {
       return new Response(block as BodyInit, { headers: { ...headers, "content-type": "application/octet-stream" } });
     }
     const verified = await verifiedBundle(database, meta);
-    if (!verified) return text(404, "appOS: this app has no verified bundle to share.");
+    if (!verified) return text(404, "Alto: this app has no verified bundle to share.");
     // An app that names no companion page hands its bundle to nobody: nothing runs on its companion origin.
     if (!verified.companion.length) return none();
     const headers = { "x-appos-companion": encodeURIComponent(JSON.stringify(verified.record)), "cache-control": "no-store" };
     if (url.searchParams.get("have") === verified.bundleHash || url.searchParams.has("record")) return new Response(null, { status: 204, headers });
     const bytes = await readBundleBytes(database, verified.bundleHash);
-    if (!bytes) return text(404, "appOS: this app has no verified bundle to share.");
+    if (!bytes) return text(404, "Alto: this app has no verified bundle to share.");
     return new Response(bytes as BodyInit, { headers: { ...headers, "content-type": "application/octet-stream" } });
   } catch (error) {
-    return text(500, `appOS sandbox error: ${error}`);
+    return text(500, `Alto sandbox error: ${error}`);
   }
 }
 
@@ -1029,7 +1029,7 @@ function companionFetch(event: FetchEvent, app: string): void {
       const verified = await verifiedBundle(database, await servedMeta(database, true));
       // Not the app's bundle (now dropped): companion.ts gets it again.
       if (!verified) return fetch(request);
-      if (!verified.companion.includes(url.pathname)) return text(403, `appOS: ${url.pathname} isn't a page this app opens on its companion origin (appos.companion).`);
+      if (!verified.companion.includes(url.pathname)) return text(403, `Alto: ${url.pathname} isn't a page this app opens on its companion origin (appos.companion).`);
       return serveApp(event, url);
     })(),
   );

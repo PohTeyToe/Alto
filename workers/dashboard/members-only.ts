@@ -42,7 +42,7 @@ function page(status: number, body: string): Response {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>appOS</title>
+<title>Alto</title>
 <style>
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; background: #fff; color: #111; }
   main { max-width: 22rem; padding: 2rem; text-align: center; }
@@ -52,7 +52,7 @@ function page(status: number, body: string): Response {
   @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } p { color: #aaa; } a, button { background: #eee; color: #111; } }
 </style>
 <main>
-<h1>appOS</h1>
+<h1>Alto</h1>
 ${body}
 </main>
 </html>
@@ -68,14 +68,14 @@ export function refusal(request: Request, session: Session | null | undefined, e
   if (session && isStoreMember(session, extraMembers)) return null;
   if (!pageLoad) {
     return session
-      ? Response.json({ error: "not-a-member", message: "appOS is private for now, and this account has no access." }, { status: 403, headers: { "Cache-Control": "no-store" } })
-      : Response.json({ error: "sign-in-required", message: "appOS is private for now. Sign in with an account that has access." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+      ? Response.json({ error: "not-a-member", message: "Alto is private for now, and this account has no access." }, { status: 403, headers: { "Cache-Control": "no-store" } })
+      : Response.json({ error: "sign-in-required", message: "Alto is private for now. Sign in with an account that has access." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
   if (session) {
     const who = session.user.email ? escape(session.user.email) : "This account";
-    return page(403, `<p>appOS is private for now. ${who} has no access.</p>\n<form method="post" action="/api/auth/logout"><button>Sign out</button></form>`);
+    return page(403, `<p>Alto is private for now. ${who} has no access.</p>\n<form method="post" action="/api/auth/logout"><button>Sign out</button></form>`);
   }
   const url = new URL(request.url);
   const back = encodeURIComponent(url.pathname + url.search);
-  return page(401, `<p>appOS is private for now. Sign in with an account that has access.</p>\n<a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
+  return page(401, `<p>Alto is private for now. Sign in with an account that has access.</p>\n<a id="sign-in" href="/api/auth/login?return=${back}">Sign in</a>\n<script type="module" src="${SIGN_IN_SCRIPT}"></script>`);
 }

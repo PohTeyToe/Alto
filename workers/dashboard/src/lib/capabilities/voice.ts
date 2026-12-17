@@ -52,7 +52,7 @@ interface VoiceProvider {
 }
 
 /** Where the user picks and sets up transcription; every message that needs them there names it. */
-const VOICE_SETTINGS = "appOS Settings → AI & voice";
+const VOICE_SETTINGS = "Alto Settings → AI & voice";
 
 // --- This browser: Web Speech
 
@@ -476,7 +476,7 @@ async function openMic(): Promise<Mic> {
     throw new CapabilityError(
       name === "NotAllowedError" ? "denied" : "unavailable",
       name === "NotAllowedError"
-        ? "The browser blocked the microphone for appOS. Allow it in the site settings, or in your system's privacy settings."
+        ? "The browser blocked the microphone for Alto. Allow it in the site settings, or in your system's privacy settings."
         : name === "NotFoundError"
           ? "No microphone found."
           : `The microphone couldn't start (${name}).`,
@@ -557,7 +557,7 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
     const disposers: (() => void)[] = hold ? [hold()] : [];
     cleanup = () => disposers.splice(0).reverse().forEach((d) => d());
     try {
-      if (!(await allowed())) throw new CapabilityError("denied", "The microphone is turned off for this app. Turn it on in appOS Settings.");
+      if (!(await allowed())) throw new CapabilityError("denied", "The microphone is turned off for this app. Turn it on in Alto Settings.");
       // Stopped (or the frame closed) while the prompt was up: the mic never opens.
       if (over) return;
       const { provider, fallback } = await pickProvider();

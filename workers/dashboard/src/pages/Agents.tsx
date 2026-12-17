@@ -581,7 +581,7 @@ function OpenConnection({ onOpen, onCancel }: { onOpen: (connection: string, ali
         <button type="button" className="ghost" onClick={onCancel}>
           Cancel
         </button>
-        {probe && <span className="agents-hint">Its {probe.oauth ? "sign-in" : "key"} stays in appOS: agents only call its tools through this session.</span>}
+        {probe && <span className="agents-hint">Its {probe.oauth ? "sign-in" : "key"} stays in Alto: agents only call its tools through this session.</span>}
         {error && <span className="agents-error">{error}</span>}
       </form>
     );

@@ -174,7 +174,7 @@ export const declares = (apis: readonly Api[] | undefined, api: Api): boolean =>
 
 /** What a call to an API the manifest doesn't list answers ("not-declared"): the entry to add. */
 export const notDeclared = (api: Api): string =>
-  `This app's manifest doesn't list "${api}" in appos.apis, so appOS refuses the call. Add "${api}" to appos.apis in its manifest.`;
+  `This app's manifest doesn't list "${api}" in appos.apis, so Alto refuses the call. Add "${api}" to appos.apis in its manifest.`;
 
 /** What appos.permissions may list, and the iframe allow feature each delegates. */
 const FRAME_PERMISSIONS = { "local-network": "local-network-access", "clipboard-read": "clipboard-read" } as const;

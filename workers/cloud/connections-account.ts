@@ -447,12 +447,12 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       try {
         client = await sdk.registerClient(info.authorizationServerUrl, {
           metadata,
-          clientMetadata: { client_name: "appOS", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
+          clientMetadata: { client_name: "Alto", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
           fetchFn,
         });
       } catch (e) {
         if (e instanceof Refusal) throw e;
-        throw customRefusal("unavailable", `${url.hostname} didn't register appOS for a sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}. Use a key instead.`);
+        throw customRefusal("unavailable", `${url.hostname} didn't register Alto for a sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}. Use a key instead.`);
       }
       const state = randomId(24);
       const { authorizationUrl, codeVerifier } = await sdk.startAuthorization(info.authorizationServerUrl, { metadata, clientInformation: client, redirectUrl: redirectUri, state, resource });

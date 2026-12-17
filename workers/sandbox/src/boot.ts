@@ -433,7 +433,7 @@ async function verifyWholeSigned(
 ) {
   if (!isSigned(bytes)) {
     throw new VerifyError(
-      isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles." : "This is not an app bundle.",
+      isWebBundle(bytes) ? "This app is not signed. Alto runs only signed bundles." : "This is not an app bundle.",
     );
   }
   const head = await wholeHead(bytes);
@@ -872,7 +872,7 @@ async function handle(origin: string, message: unknown) {
 }
 
 if (window.parent === window) {
-  say("This sandbox only runs apps opened from appOS or embedded in a site.");
+  say("This sandbox only runs apps opened from Alto or embedded in a site.");
 } else if (!label) {
   say("This origin does not belong to an app.");
   window.parent.postMessage({ type: "appos:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` }, "*");

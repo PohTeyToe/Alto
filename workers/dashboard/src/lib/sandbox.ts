@@ -219,7 +219,7 @@ async function cloudRequest(
   const here = liveFile?.id ?? app.id;
   // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.
   if (current.remote && msg.type !== "appos:new-grain" && msg.type !== "appos:open-grain" && msg.type !== "appos:set-title") {
-    throw new CloudError("unavailable", "Apps from a URL have no appOS cloud backend.");
+    throw new CloudError("unavailable", "Apps from a URL have no Alto cloud backend.");
   }
   switch (msg.type) {
     case "appos:new-grain": {
@@ -276,7 +276,7 @@ async function cloudRequest(
     case "appos:open-web": {
       // appos.requestOpenWeb(): appOS's own prompt opens this frame's file to the open web.
       const actor = liveFile?.actor;
-      if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the appOS cloud open to the web.");
+      if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud open to the web.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
       return { ...(await requestOpenWeb(current, actor, title)) };
     }
@@ -354,7 +354,7 @@ async function cloudRequest(
     case "appos:share-sheet": {
       // appos.share(id): the shell's one Share sheet for the file, the same for every app.
       const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
-      if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the appOS cloud are shared here.");
+      if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud are shared here.");
       // Only a file of this app's: the one it runs, or another of its files the person has.
       const own = liveFile?.actor === liveWorker || !!liveFile?.actors?.includes(liveWorker) || (await liveFilesOf(app.id)).some((g) => g.actor === liveWorker);
       if (!own) throw new CloudError("no-file", "That isn't one of this app's files.");
@@ -445,7 +445,7 @@ export function sandboxOrigin(key: string): string {
 /** Why apps can't run from this page's host, or undefined when they can (see sandboxOrigin). */
 const NO_APP_HOST =
   !import.meta.env.VITE_APPOS_SANDBOX_ORIGIN && location.hostname !== "localhost" && location.hostname !== "127.0.0.1"
-    ? `Apps can't run from ${location.hostname}: open appOS on localhost, or build it with VITE_APPOS_SANDBOX_ORIGIN.`
+    ? `Apps can't run from ${location.hostname}: open Alto on localhost, or build it with VITE_APPOS_SANDBOX_ORIGIN.`
     : undefined;
 
 /**
@@ -1125,7 +1125,7 @@ export function launch(
             type: "appos:backend:reply",
             id: typeof id === "string" ? id : "",
             error: "no-cloud",
-            message: "Apps from a URL have no appOS cloud backend.",
+            message: "Apps from a URL have no Alto cloud backend.",
           });
           break;
         }
@@ -1263,9 +1263,9 @@ export function launch(
         const releaseHold = hold?.();
         try {
           if (provider ? !declared?.[provider] : !declared) {
-            throw new ConnectionError("not-declared", provider ? PROVIDER_REFUSALS[provider]["not-declared"] : "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
+            throw new ConnectionError("not-declared", provider ? PROVIDER_REFUSALS[provider]["not-declared"] : "This app doesn't declare appos.connections in its manifest, so Alto keeps no connections for it.");
           }
-          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to appOS and connect ${words.name} in Settings.` : "Sign in to appOS first.");
+          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to Alto and connect ${words.name} in Settings.` : "Sign in to Alto first.");
           if (op === "list") {
             reply({ connections: await connectionList(a.bundleId, declared) });
           } else if (op === "add") {
@@ -1616,5 +1616,5 @@ export function callActor(to: unknown, own: string | undefined): string | undefi
   const p = typeof to === "string" ? parseLiveWorkerId(to) : undefined;
   if (!p) throw new CloudError("bad-target", "Name a file or the app's server.");
   if (p.host === CLOUD || p.host === parseLiveWorkerId(own)?.host || liveWorkerHost(p.host)) return to as string;
-  throw new CloudError("bad-target", "This appOS doesn't know that file's host.");
+  throw new CloudError("bad-target", "This Alto doesn't know that file's host.");
 }

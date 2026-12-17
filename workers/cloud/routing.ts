@@ -119,7 +119,7 @@ export async function checkShell(
   }
   if (origin !== null && !shellOrigins.includes(origin)) throw new OriginError(`Requests from ${origin} are refused.`);
   const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin") throw new OriginError("Only the appOS shell reaches app backends.");
+  if (site !== null && site !== "same-origin") throw new OriginError("Only the Alto shell reaches app backends.");
   return claims.lbl;
 }
 

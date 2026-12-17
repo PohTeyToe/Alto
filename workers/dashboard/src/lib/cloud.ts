@@ -228,7 +228,7 @@ async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 async function cloudAnswer<T>(res: Response): Promise<T> {
   const type = res.headers.get("content-type") ?? "";
-  if (!type.includes("json")) throw new CloudError("unavailable", `The appOS cloud didn't answer as expected (${res.status}). Try again.`);
+  if (!type.includes("json")) throw new CloudError("unavailable", `The Alto cloud didn't answer as expected (${res.status}). Try again.`);
   const body = (await res.json()) as T & { error?: string; message?: string };
   if (!res.ok) throw new CloudError(body.error ?? "error", body.message ?? `Something went wrong (${res.status}). Try again.`);
   return body;
@@ -307,7 +307,7 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
 /** A bundle the cloud stores, by hash; checked against the hash before it is used. */
 export async function fetchCloudBundle(did: string, hash: string): Promise<ArrayBuffer> {
   const res = await fetch(bundleUrl(did, hash), { credentials: "omit" });
-  if (!res.ok) throw new CloudError("not-found", "The appOS cloud has no build with that hash.");
+  if (!res.ok) throw new CloudError("not-found", "The Alto cloud has no build with that hash.");
   const bytes = await res.arrayBuffer();
   if ((await bundleHash(bytes)) !== hash) throw new CloudError("bad-hash", "The bundle does not match its hash.");
   return bytes;
@@ -357,7 +357,7 @@ function forgetTokens() {
 
 /** An app token for `did`, minted by the cloud for the signed-in person. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
-  if (signingOut) throw new CloudError("signed-out", "Signing out of appOS.");
+  if (signingOut) throw new CloudError("signed-out", "Signing out of Alto.");
   const cached = tokens.get(did);
   if (!fresh && cached && cached.exp * 1000 - Date.now() > 120_000) return cached;
   if (!fresh) {
@@ -374,7 +374,7 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
         { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did }) },
         SESSION_ANSWER_MS,
       ).catch(() => {
-        throw new CloudError("unreachable", "appOS can't reach the cloud right now.");
+        throw new CloudError("unreachable", "Alto can't reach the cloud right now.");
       });
       const t = await cloudAnswer<AppToken>(res);
       // Kept only while it is the signed-in person's (forgetTokens may have run while it was minted).

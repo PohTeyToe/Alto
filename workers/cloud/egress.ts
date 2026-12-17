@@ -124,22 +124,22 @@ const isIpLiteral = (host: string) => v4(host) !== undefined || v6(host) !== und
  */
 export async function checkEgress(url: URL, network: Network, lookup: (host: string) => Promise<string[]> = resolve): Promise<EgressVerdict> {
   const host = url.hostname;
-  if (url.protocol !== "https:" || url.port !== "") return { ok: false, status: 403, reason: "not-https", message: `appOS: backends fetch https on port 443 only, not ${url.protocol}//${url.host}.` };
+  if (url.protocol !== "https:" || url.port !== "") return { ok: false, status: 403, reason: "not-https", message: `Alto: backends fetch https on port 443 only, not ${url.protocol}//${url.host}.` };
   if (network !== "public" && !network.includes(host)) {
-    return { ok: false, status: 403, reason: "not-listed", message: `appOS: ${url.host} is not in this app's appos.network.` };
+    return { ok: false, status: 403, reason: "not-listed", message: `Alto: ${url.host} is not in this app's appos.network.` };
   }
   if (isIpLiteral(host) || !isPublicHost(host) || isPlatformHost(host)) {
-    return { ok: false, status: 403, reason: "platform", message: `appOS: ${url.host} is an appOS or private host; backends can't fetch it.` };
+    return { ok: false, status: 403, reason: "platform", message: `Alto: ${url.host} is an Alto or private host; backends can't fetch it.` };
   }
   let addresses: string[];
   try {
     addresses = await lookup(host);
   } catch {
-    return { ok: false, status: 502, reason: "unresolved", message: `appOS: couldn't look up ${host}.` };
+    return { ok: false, status: 502, reason: "unresolved", message: `Alto: couldn't look up ${host}.` };
   }
-  if (addresses.length === 0) return { ok: false, status: 502, reason: "unresolved", message: `appOS: ${host} has no address.` };
+  if (addresses.length === 0) return { ok: false, status: 502, reason: "unresolved", message: `Alto: ${host} has no address.` };
   if (addresses.some(isPrivateAddress)) {
-    return { ok: false, status: 403, reason: "private-address", message: `appOS: ${host} resolves to a private address; backends can't fetch it.` };
+    return { ok: false, status: 403, reason: "private-address", message: `Alto: ${host} resolves to a private address; backends can't fetch it.` };
   }
   return { ok: true, addresses };
 }

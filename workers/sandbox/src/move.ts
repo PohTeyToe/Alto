@@ -356,7 +356,7 @@ export async function moveIn(say: (text: string) => void): Promise<void> {
     else if (navigator.onLine) {
       await writeMoveFailed(db);
       // The person's data is still on the old origin: say so, long enough to read, then the app opens as it is.
-      say("This app's earlier data hasn't come over yet. appOS tries again when you open the app later.");
+      say("This app's earlier data hasn't come over yet. Alto tries again when you open the app later.");
       await new Promise((r) => setTimeout(r, MOVE_NOTICE_MS));
     }
   } finally {

@@ -55,9 +55,9 @@ function checkRequest(req: unknown, scopes: readonly string[], who: Who): Checke
     if (v && typeof v === "object" && !Array.isArray(v)) input = v as Record<string, unknown>;
   } catch {}
   if (!input) throw refusal("bad-request", "body is a JSON object.");
-  if (input.repo !== undefined && input.repo !== who.id) throw refusal("bad-request", "appOS publishes to the person's own repo. Leave repo out.");
+  if (input.repo !== undefined && input.repo !== who.id) throw refusal("bad-request", "Alto publishes to the person's own repo. Leave repo out.");
   const collection = typeof input.collection === "string" ? input.collection : "";
-  if (!scopes.includes(`repo:${collection}`)) throw refusal("scope", `This app may not publish ${collection.slice(0, 120) || "that"}: it doesn't declare repo:${collection.slice(0, 120)} in appos.connections.atproto, or the user allowed it before it did (they allow it again in appOS Settings).`);
+  if (!scopes.includes(`repo:${collection}`)) throw refusal("scope", `This app may not publish ${collection.slice(0, 120) || "that"}: it doesn't declare repo:${collection.slice(0, 120)} in appos.connections.atproto, or the user allowed it before it did (they allow it again in Alto Settings).`);
   return { method: "POST", url, headers: new Headers({ "content-type": "application/json" }), body: JSON.stringify({ ...input, repo: who.id }) };
 }
 
@@ -130,7 +130,7 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
         return (await client(origin).authorize({ target: { type: "account", identifier: identifier as never }, redirectUri })).url.href;
       } catch (e) {
         if (e instanceof Refusal) throw e;
-        if (e instanceof OAuthResolverError) throw refusal("bad-request", "appOS couldn't find that Atmosphere account. Check the handle.");
+        if (e instanceof OAuthResolverError) throw refusal("bad-request", "Alto couldn't find that Atmosphere account. Check the handle.");
         throw refusal("unavailable", `The Atmosphere account's server refused the sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}`);
       }
     },

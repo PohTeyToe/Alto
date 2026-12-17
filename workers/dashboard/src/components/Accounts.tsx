@@ -117,7 +117,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         <dl className="account-details">
           {a.host === CLOUD && <HandleRow />}
           <div className="account-detail">
-            <dt>appOS ID</dt>
+            <dt>Alto ID</dt>
             <dd>
               <code>{a.id}</code>
               <button type="button" className="ghost" onClick={() => void navigator.clipboard.writeText(a.id!).then(() => setCopied(true))}>
@@ -324,7 +324,7 @@ function AddAccount({
                 </span>
                 <span>
                   <strong>Custom…</strong>
-                  <small>Another appOS host, like your own server</small>
+                  <small>Another Alto host, like your own server</small>
                 </span>
               </button>
             </li>
@@ -349,7 +349,7 @@ function AddAccount({
               spellCheck={false}
             />
           </label>
-          <p className="settings-hint">The host's address, or your account on it (you@home.example.com). You'll sign in there and approve appOS.</p>
+          <p className="settings-hint">The host's address, or your account on it (you@home.example.com). You'll sign in there and approve Alto.</p>
           <span className="add-account-actions">
             <button type="button" className="ghost" onClick={() => (onError(undefined), setCustom(false))}>
               Back

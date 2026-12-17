@@ -90,7 +90,7 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
           <section aria-labelledby="connections-pane">
             <header className="settings-head">
               <h2 id="connections-pane">Connections</h2>
-              <p className="settings-hint">Connect once. Apps ask before using it, and appOS acts for them as you; they never see your sign-in.</p>
+              <p className="settings-hint">Connect once. Apps ask before using it, and Alto acts for them as you; they never see your sign-in.</p>
             </header>
             <ProviderSection id="github" title="GitHub" hint="Read-only unless you allow an app more." />
             <ProviderSection
@@ -145,7 +145,7 @@ function NotificationsSection() {
     <section aria-labelledby="notifications">
       <header className="settings-head">
         <h2 id="notifications">Notifications</h2>
-        <p className="settings-hint">Apps you allow notify each device where this is on, even with appOS closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
+        <p className="settings-hint">Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
       </header>
       {!signedIn ? (
         <p className="settings-hint">Sign in to get notifications.</p>
@@ -203,7 +203,7 @@ function AppearanceSection() {
     <section aria-labelledby="appearance">
       <header className="settings-head">
         <h2 id="appearance">Appearance</h2>
-        <p className="settings-hint">How appOS looks in this browser.</p>
+        <p className="settings-hint">How Alto looks in this browser.</p>
       </header>
       <div className="settings-row">
         <span id="theme-choice">Theme</span>
@@ -246,7 +246,7 @@ function AiSection() {
     <section aria-labelledby="ai-voice">
       <header className="settings-head">
         <h2 id="ai-voice">AI &amp; voice</h2>
-        <p className="settings-hint">Apps call AI and transcription through appOS and never see your keys. Each app spends up to the daily limit you set.</p>
+        <p className="settings-hint">Apps call AI and transcription through Alto and never see your keys. Each app spends up to the daily limit you set.</p>
       </header>
       {ai && (
         <>
@@ -312,7 +312,7 @@ function RolesSection() {
         <p className="settings-hint">Pick the app that does a job for all your apps, like serving AI calls. Only you can change it.</p>
       </header>
       {!signedIn ? (
-        <p className="settings-hint">Sign in to pick one. Until then, appOS does each job.</p>
+        <p className="settings-hint">Sign in to pick one. Until then, Alto does each job.</p>
       ) : (
         state &&
         (Object.keys(ROLES) as RoleName[]).map((role) => {
@@ -406,7 +406,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
       {!signedIn ? (
         <p className="settings-hint">Sign in to connect {name}.</p>
       ) : !p ? null : !p.configured ? (
-        <p className="settings-hint">{title} isn't set up on this appOS yet.</p>
+        <p className="settings-hint">{title} isn't set up on this Alto yet.</p>
       ) : p.connected ? (
         <div className="settings-row">
           <span className="settings-saved">
@@ -440,7 +440,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
       )}
       {p?.connected && p.install && (
         <p className="settings-hint">
-          For private repos, <a href={p.install} target="_blank" rel="noreferrer">install appOS's GitHub App</a> on their owner.
+          For private repos, <a href={p.install} target="_blank" rel="noreferrer">install Alto's GitHub App</a> on their owner.
         </p>
       )}
       {error && (
@@ -568,10 +568,10 @@ function AiKeyField({ local }: { local: string | undefined }) {
         !signedIn
           ? "On this device. Used while you're signed out."
           : saved
-            ? "Encrypted in your appOS account. Used on every device and in the cloud."
+            ? "Encrypted in your Alto account. Used on every device and in the cloud."
             : deviceOnly
               ? "Only on this device, and not in use while you're signed in. Save it to your account to use it."
-              : "Saved encrypted to your appOS account, for every device and the cloud."
+              : "Saved encrypted to your Alto account, for every device and the cloud."
       }
     />
   );

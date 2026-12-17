@@ -219,7 +219,7 @@ export function ownerMayChangeMembers(method: string, call: Pick<Call, "shell" |
 }
 
 /** Why a call to share a file (add someone, change a role, make or read links) is refused: the Share sheet's alone. */
-const SHELL_SHARES = "Only appOS's Share sheet adds people to a file, changes their roles and makes its links. An app may take someone off it; a CLI or an agent can't change it.";
+const SHELL_SHARES = "Only Alto's Share sheet adds people to a file, changes their roles and makes its links. An app may take someone off it; a CLI or an agent can't change it.";
 
 export class AppRunner extends DurableObject<Env> {
   /**
@@ -421,13 +421,13 @@ export class AppRunner extends DurableObject<Env> {
     const trashCall = target.call === "_delete" || target.call === "_restore" || target.call === "_purge";
     // A CLI (an agent on its person's device login) moves a file to Trash and back; deleting it for good is the
     // person's own act, in appOS (Simon, 2026-12-11: "deletions should go through after, say, 30 days in trash").
-    if (target.call === "_purge" && call.via === "cli") return fail("shell-only", "Only appOS itself deletes a file for good. Trash keeps it 30 days, then deletes it.", 403);
+    if (target.call === "_purge" && call.via === "cli") return fail("shell-only", "Only Alto itself deletes a file for good. Trash keeps it 30 days, then deletes it.", 403);
     if (meta.deleted !== undefined && !(isOwner && trashCall)) {
       return fail("no-actor", "This file was deleted.", 404);
     }
     if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
     // A share link is joined in the shell, once the person said yes (ShareOpen), never by an app's own call.
-    if (target.call === "_join") return call.shell ? this.#join(request, user, isMember) : fail("shell-only", "A share link is joined in appOS, once you say yes.", 403);
+    if (target.call === "_join") return call.shell ? this.#join(request, user, isMember) : fail("shell-only", "A share link is joined in Alto, once you say yes.", 403);
     // A role's or a service's call reaches the home file only for its owner, as the host sends it (roles.ts toHome).
     if (call.serving && (!isOwner || target.call !== undefined)) return fail("bad-call", "A role's or a service's call goes to the person's own home file.", 400);
     if (!isMember) {
@@ -771,7 +771,7 @@ export class AppRunner extends DurableObject<Env> {
     // The host's own call for an OS role (Call.serving) carries none either.
     if ((call.via === "cli" || call.agent || call.serving || call.session) && !hash) {
       if (this.#running()) return;
-      return fail("not-started", "Open this file in appOS once; a CLI can't start its LiveWorker.", 409);
+      return fail("not-started", "Open this file in Alto once; a CLI can't start its LiveWorker.", 409);
     }
     if (!version || !hash) {
       return fail("client-version", "Send x-appos-client-version and x-appos-client-hash.", 400);
@@ -1784,7 +1784,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 429);
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
-    if (!had) await inbox.add({ app: meta.app, title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in appOS Home.", at: now } satisfies Notice);
+    if (!had) await inbox.add({ app: meta.app, title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in Alto Home.", at: now } satisfies Notice);
     return undefined;
   }
 
@@ -2170,7 +2170,7 @@ export class AppRunner extends DurableObject<Env> {
   async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner gives it room.", 403);
-    if (call.via || call.agent) return fail("forbidden", "Only appOS's own prompt gives a file room.", 403);
+    if (call.via || call.agent) return fail("forbidden", "Only Alto's own prompt gives a file room.", 403);
     const body = (await jsonBody(request)) as { bytes?: unknown } | null;
     const bytes = body?.bytes;
     if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return fail("bad-request", "Send { bytes: <a whole number> }.", 400);
@@ -2415,7 +2415,7 @@ export class AppRunner extends DurableObject<Env> {
     const refused = (code: RefusalCode, message = CUSTOM_REFUSALS[code]) => ({ refused: code, message });
     const meta = this.#meta();
     const declared = this.#running()?.connections;
-    if (!meta || !declared) return refused("not-declared", "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
+    if (!meta || !declared) return refused("not-declared", "This app doesn't declare appos.connections in its manifest, so Alto keeps no connections for it.");
     const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
     if (!held || held.exp < Date.now()) return refused("no-caller");
     const liveWorker = this.#id(meta);
@@ -2753,7 +2753,7 @@ export class AppRunner extends DurableObject<Env> {
   async #openWebCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner opens it to the web.", 403);
-    if (call.via || call.agent) return fail("forbidden", "Only appOS's own prompt opens a file to the web.", 403);
+    if (call.via || call.agent) return fail("forbidden", "Only Alto's own prompt opens a file to the web.", 403);
     const body = (await jsonBody(request)) as { open?: unknown } | null;
     if (typeof body?.open !== "boolean") return fail("bad-request", "Send { open: true } or { open: false }.", 400);
     if (body.open) {
@@ -2892,7 +2892,7 @@ export class AppRunner extends DurableObject<Env> {
    * (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly).
    */
   async #agentsCall(request: Request, call: Call, user: string, isOwner: boolean): Promise<Response> {
-    if (call.via || call.agent) return fail("forbidden", "Agents are managed in appOS's Share sheet.", 403);
+    if (call.via || call.agent) return fail("forbidden", "Agents are managed in Alto's Share sheet.", 403);
     const agents = this.#agents();
     if (request.method === "GET") return json({ agents: agents.list().filter((g) => isOwner || g.user === user) });
     if (request.method !== "DELETE") return fail("method", "GET or DELETE.", 405);

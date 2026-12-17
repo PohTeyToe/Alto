@@ -28,7 +28,7 @@ export interface ShellModel {
 /** The model for a call signed out: Anthropic's, with the key on this device. */
 async function keyModel(hint: string | undefined): Promise<ShellModel> {
   const key = (await loadAiSettings()).anthropicKey;
-  if (!key) throw new CapabilityError("not-configured", "Set up AI in appOS Settings.");
+  if (!key) throw new CapabilityError("not-configured", "Set up AI in Alto Settings.");
   const { createAnthropic } = await import("@ai-sdk/anthropic");
   const provider = createAnthropic({
     apiKey: key,
@@ -41,7 +41,7 @@ async function keyModel(hint: string | undefined): Promise<ShellModel> {
 /** Errors as plain data: the AI SDK's carry functions and responses. Anthropic's 401, 429 and 400 by their codes. */
 function plainError(e: unknown): { code: string; message: string } {
   const status = (e as { statusCode?: unknown } | undefined)?.statusCode;
-  if (status === 401) return { code: "not-configured", message: "The AI provider refused the key. Check it in appOS Settings." };
+  if (status === 401) return { code: "not-configured", message: "The AI provider refused the key. Check it in Alto Settings." };
   const { code, message } = plainAiError(e);
   return { code: status === 429 ? "rate-limited" : status === 400 ? "bad-request" : code, message };
 }
@@ -111,7 +111,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
     if (msg?.op !== "stream") return;
     const doneHold = (releaseHold = hold?.());
     try {
-      if (!(await allowed())) throw new CapabilityError("denied", "AI is turned off for this app. Turn it on in appOS Settings.");
+      if (!(await allowed())) throw new CapabilityError("denied", "AI is turned off for this app. Turn it on in Alto Settings.");
       const options = sanitizeAiOptions(msg.options);
       const meter = callMeter(options);
       const { model, end } = await modelFor(did, typeof msg.model === "string" ? msg.model : undefined, meter, options);

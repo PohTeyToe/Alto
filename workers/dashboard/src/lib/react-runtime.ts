@@ -18,7 +18,7 @@ async function readReact(cacheOnly: boolean) {
 /** The new-project template copies the verified source into the project's own files. */
 export async function reactSource() {
   const bytes = await readReact(false);
-  if (!bytes) throw new Error("Couldn't load React for this project. Reload appOS and try again.");
+  if (!bytes) throw new Error("Couldn't load React for this project. Reload Alto and try again.");
   return new TextDecoder().decode(bytes);
 }
 

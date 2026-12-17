@@ -184,7 +184,7 @@ export async function zipToDraft(file: File): Promise<DevApp> {
  */
 export async function forkToDraft(bytes: ArrayBuffer, from: ForkedFrom & { name: string }): Promise<DevApp> {
   const wbn = forkWbn(innerBundle(new Uint8Array(bytes)), from);
-  if (!wbn) throw new Error(`${from.name} can't be forked yet: its bundle wasn't packed with appOS's packer.`);
+  if (!wbn) throw new Error(`${from.name} can't be forked yet: its bundle wasn't packed with Alto's packer.`);
   return createDevApp(from.name, "empty", buildFiles(wbn));
 }
 

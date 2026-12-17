@@ -274,10 +274,10 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                 ref={whoField}
                 value={who}
                 onChange={(e) => (setWho(e.target.value), setInviteError(""))}
-                aria-label="Invite by handle or appOS ID"
+                aria-label="Invite by handle or Alto ID"
                 aria-invalid={inviteError ? true : undefined}
                 aria-describedby={inviteError ? "sharing-invite-error" : undefined}
-                placeholder="@handle or appOS ID"
+                placeholder="@handle or Alto ID"
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}

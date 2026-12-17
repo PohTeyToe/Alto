@@ -210,7 +210,7 @@ export function ShareOpen() {
     return (
       <div className="share-open" role="alert">
         <h2>Sign in to join this file</h2>
-        <p>Someone shared it with you through appOS.</p>
+        <p>Someone shared it with you through Alto.</p>
         <button type="button" onClick={() => signIn()}>
           Sign in
         </button>

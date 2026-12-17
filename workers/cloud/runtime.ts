@@ -1159,7 +1159,7 @@ function wrap(Base, name) {
       // declare appos.mcp, and every other spelling of the segment (/MCP, /mcp/x) before it gets here.
       if (new URL(request.url).pathname === "/mcp") {
         if (typeof app.onMcp !== "function") return Response.json({ error: "no-onmcp", message: "This backend has no onMcp(request)." }, { status: 404 });
-        if (!stamp) return Response.json({ error: "signed-out", message: "Sign in through appOS." }, { status: 401 });
+        if (!stamp) return Response.json({ error: "signed-out", message: "Sign in through Alto." }, { status: 401 });
         return run(stamp, () => app.onMcp(request));
       }
       const handler = app.fetch;

@@ -79,7 +79,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: init.body ? { "content-type": "application/json" } : undefined,
   });
   const body = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
-  if (!res.ok || !body) throw new SessionError(body?.error ?? "error", body?.message ?? `The appOS cloud answered ${res.status}.`);
+  if (!res.ok || !body) throw new SessionError(body?.error ?? "error", body?.message ?? `The Alto cloud answered ${res.status}.`);
   return body;
 }
 

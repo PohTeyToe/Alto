@@ -301,7 +301,7 @@ function checkUpdate(
   via: Pick<Held, "from" | "src">,
   entry?: UpdateEntry,
 ) {
-  if (found.did !== app.bundleId) throw new UpdateError("This update is signed by a different publisher, so appOS didn't install it.");
+  if (found.did !== app.bundleId) throw new UpdateError("This update is signed by a different publisher, so Alto didn't install it.");
   // A pinned app takes only its key's builds (src/lib/app-source.ts).
   const refused = pinRefuses(app, found.signed);
   if (refused) throw new UpdateError(refused);
@@ -797,7 +797,7 @@ function applyPending(id: string, action: "prepare" | "launch" | "explicit" = "e
       }
       // A temporarily unreachable publisher can be retried. Never run the candidate on cached authority.
       const retry = error instanceof PublisherUnavailableError;
-      const text = retry ? "Couldn't reach this app's publisher to check the update. appOS tries again later." : message(error);
+      const text = retry ? "Couldn't reach this app's publisher to check the update. Alto tries again later." : message(error);
       await updateApp(id, {
         ...(!retry && { pendingBundle: undefined }),
         updates: { ...(!retry && { pending: undefined }), lastError: text, lastCheck: Date.now() },
@@ -933,7 +933,7 @@ export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<
 export function updateStatus(app: AppSummary): string | undefined {
   const u = app.updates;
   const held = heldFor(app);
-  if (held && !held.allowed) return `Update waiting for your OK: ${releaseLabel(held)} wants to reach ${hostsText(held.hosts)}. appOS asks when you open ${app.name}.`;
+  if (held && !held.allowed) return `Update waiting for your OK: ${releaseLabel(held)} wants to reach ${hostsText(held.hosts)}. Alto asks when you open ${app.name}.`;
   if (!takesUpdates(app)) return undefined;
   if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. Reopen ${app.name} after closing its other tabs to update.`;
   if (u?.available) return `Update available: ${releaseLabel(u.available)}.`;

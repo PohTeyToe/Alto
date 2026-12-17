@@ -16,7 +16,7 @@ export const ROLES = {
   "ai-gateway": {
     title: "AI gateway",
     /** What serves the role while no app holds it. */
-    builtIn: "appOS",
+    builtIn: "Alto",
     hint: "Serves every app's AI calls with your provider keys. The apps that call it never see the keys.",
   },
 } as const;

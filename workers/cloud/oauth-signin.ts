@@ -244,7 +244,7 @@ export function cookieOf(header: string | null, name: string): string | undefine
 const WORDS: Record<string, string> = {
   done: "You're signed in. Go back to the app.",
   expired: "That sign-in ran out or was already used. Start it again in the app.",
-  "signed-out": "Sign in to this appOS first, then start the sign-in again in the app.",
+  "signed-out": "Sign in to this Alto first, then start the sign-in again in the app.",
   "not-yours": "That sign-in was started by someone else. Start your own in the app.",
   "other-browser": "That sign-in was started in another browser. Start it again here, in the app.",
   "not-found": "There's no sign-in waiting here. Start it again in the app.",

@@ -585,7 +585,7 @@ export class AgentSession extends DurableObject<Env> {
   async #upstream(f: OpenFile, message: unknown, signal?: AbortSignal, by?: { grant: string; client: string; name: string }): Promise<Response> {
     const m = this.#meta()!;
     const ref = parseLiveWorkerId(f.lw);
-    if (!ref || ref.host !== "cloud") throw new UpstreamError("This file isn't in the appOS cloud.");
+    if (!ref || ref.host !== "cloud") throw new UpstreamError("This file isn't in the Alto cloud.");
     const target = { kind: "actor" as const, className: ref.name, name: ref.key, path: "/mcp" };
     const call: Call = {
       app: f.app,
@@ -631,7 +631,7 @@ export class AgentSession extends DurableObject<Env> {
       if (refusal.error === "no-onmcp") throw new UpstreamError(`${f.name}'s app declares agent tools (appos.mcp), but its backend doesn't serve them, so it can't be opened in a session.`);
       if (refusal.error === "no-mcp") throw new UpstreamError(`${f.name}'s app serves no agent tools (it doesn't declare appos.mcp), so it can't be opened in a session.`);
       if (refusal.error === "not-member") throw new UpstreamError(`You no longer have access to ${f.name}.`);
-      if (refusal.error === "not-started") throw new UpstreamError(`Open ${f.name} in appOS once first, so its app starts in the cloud.`);
+      if (refusal.error === "not-started") throw new UpstreamError(`Open ${f.name} in Alto once first, so its app starts in the cloud.`);
       throw new UpstreamError(refusal.message ?? `${f.name} answered ${res.status}.`);
     }
     if (answer.error) throw new UpstreamError(answer.error.message ?? "The file refused the call.", answer.error.code);
@@ -831,7 +831,7 @@ export class AgentSession extends DurableObject<Env> {
       {
         name: "files.open",
         description:
-          "Opens one of the person's files in this session: { file: its address, as files.list gives it (or its appOS link), role? }. It opens as viewer (read-only tools) unless you ask for editor or owner, which it gets only up to the person's own role on it. Its tools follow as <alias>.<tool>; the session picks the alias.",
+          "Opens one of the person's files in this session: { file: its address, as files.list gives it (or its Alto link), role? }. It opens as viewer (read-only tools) unless you ask for editor or owner, which it gets only up to the person's own role on it. Its tools follow as <alias>.<tool>; the session picks the alias.",
         inputSchema: { type: "object", properties: { file: { type: "string" }, role: { type: "string", enum: ["viewer", "editor", "owner"] } }, required: ["file"] },
       },
       {
@@ -923,9 +923,9 @@ export class AgentSession extends DurableObject<Env> {
         return {
           protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[1],
           capabilities: { tools: { listChanged: !fixed }, extensions: { [EVENTS_EXTENSION]: {} } },
-          serverInfo: { name: "appos-session", title: `appOS agent session ${this.#meta()!.name}`, version: "1.0.0" },
+          serverInfo: { name: "appos-session", title: `Alto agent session ${this.#meta()!.name}`, version: "1.0.0" },
           instructions:
-            `This is an appOS agent session, "${this.#meta()!.name}". Files are open in it; each open file's tools are named <alias>.<tool>, and its events arrive as file.event (and <alias>.<event>). ` +
+            `This is an Alto agent session, "${this.#meta()!.name}". Files are open in it; each open file's tools are named <alias>.<tool>, and its events arrive as file.event (and <alias>.<event>). ` +
             "files.list lists what is open and what you may open; files.open and files.close open and close files. " +
             (fixed ? "Here the session's tools are reached through two: list gives them with their schemas, call calls one by name. " : "") +
             (cc ? "Your client doesn't show MCP notifications, so call wait_for_events (with the cursor it last gave, as since) to get the open files' events. " : "") +
@@ -1001,7 +1001,7 @@ export class AgentSession extends DurableObject<Env> {
     if (name === "files.close") {
       const f = typeof args.alias === "string" ? this.#file(args.alias) : undefined;
       if (!f) return textResult("Nothing is open under that alias.", true);
-      if (f.kind) return textResult("A connection is the person's to close, in appOS.", true);
+      if (f.kind) return textResult("A connection is the person's to close, in Alto.", true);
       this.closeFile(this.#meta()!.owner, f.alias);
       return textResult(`Closed ${f.alias}.`);
     }

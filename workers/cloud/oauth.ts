@@ -352,7 +352,7 @@ export function clientFrom(meta: unknown, kind: "cimd" | "dcr", id: string): Cli
   // A registration that asks for a client secret is registered as public, which its answer says (RFC 7591 §3.2.1): PKCE is
   // the proof either way. A metadata document is the client's own word, so one that needs a secret is refused.
   const auth = m.token_endpoint_auth_method ?? "none";
-  if (auth !== "none" && kind === "cimd") throw new OAuthError("invalid_client_metadata", 'appOS takes public clients only: token_endpoint_auth_method "none", with PKCE.');
+  if (auth !== "none" && kind === "cimd") throw new OAuthError("invalid_client_metadata", 'Alto takes public clients only: token_endpoint_auth_method "none", with PKCE.');
   const uris = m.redirect_uris;
   if (!Array.isArray(uris) || uris.length === 0 || uris.length > OAUTH.redirectUris) {
     throw new OAuthError("invalid_redirect_uri", `A client lists 1 to ${OAUTH.redirectUris} redirect_uris.`);
@@ -364,7 +364,7 @@ export function clientFrom(meta: unknown, kind: "cimd" | "dcr", id: string): Cli
     redirect_uris.push(ok);
   }
   const grants = Array.isArray(m.grant_types) ? m.grant_types.filter((g): g is string => typeof g === "string") : ["authorization_code"];
-  if (!grants.includes("authorization_code")) throw new OAuthError("invalid_client_metadata", "appOS issues tokens through the authorization_code grant.");
+  if (!grants.includes("authorization_code")) throw new OAuthError("invalid_client_metadata", "Alto issues tokens through the authorization_code grant.");
   const responses = Array.isArray(m.response_types) ? m.response_types : ["code"];
   if (!responses.includes("code")) throw new OAuthError("invalid_client_metadata", 'response_types must include "code".');
   const host = kind === "cimd" ? new URL(id).hostname : undefined;

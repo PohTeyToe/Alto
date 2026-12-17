@@ -193,14 +193,14 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
   if (path === "/oauth/request" || path === "/oauth/decide" || path === "/oauth/device") {
     if (request.method !== "POST") return pageError("method", "POST.", 405);
     const person = await deps.person();
-    if (!person) return pageError("signed-out", "Sign in to appOS first.", 401);
+    if (!person) return pageError("signed-out", "Sign in to Alto first.", 401);
     const body = ((await readJson(request, 64 * 1024)) ?? null) as Record<string, unknown> | null;
     if (path === "/oauth/device") return deviceRequest(body, person, deps);
     return path === "/oauth/request" ? authorizeRequest(body, person, deps) : decide(body, person.sub, deps);
   }
   if (path === "/oauth/agents") {
     const person = await deps.person();
-    if (!person) return pageError("signed-out", "Sign in to appOS first.", 401);
+    if (!person) return pageError("signed-out", "Sign in to Alto first.", 401);
     if (request.method === "GET") return fileAgents(person.sub, deps);
     if (request.method === "DELETE") return endFileAgent(((await readJson(request, 64 * 1024)) ?? null) as Record<string, unknown> | null, person.sub, deps);
     return pageError("method", "GET or DELETE.", 405);
@@ -228,7 +228,7 @@ async function clientOf(id: unknown, deps: OAuthDeps, person = false): Promise<C
   const doc = clientDocUrl(id);
   if (doc) {
     // appOS's own origins never publish a client: anyone who can put a file there would borrow appOS's name.
-    if (deps.ownHost(doc.hostname)) throw new OAuthError("invalid_client", "A client's metadata document can't be on appOS's own hosts.");
+    if (deps.ownHost(doc.hostname)) throw new OAuthError("invalid_client", "A client's metadata document can't be on Alto's own hosts.");
     const store = deps.exports.OAuthClients.getByName("cimd");
     const known: ClientInfo | null = await store.document(id);
     if (known) return known;
@@ -236,7 +236,7 @@ async function clientOf(id: unknown, deps: OAuthDeps, person = false): Promise<C
     try {
       fetched = await deps.fetchDoc(id, OAUTH.clientDocBytes);
     } catch (e) {
-      throw new OAuthError("invalid_client", `appOS couldn't read this client's metadata document (${e instanceof Error ? e.message : String(e)}).`);
+      throw new OAuthError("invalid_client", `Alto couldn't read this client's metadata document (${e instanceof Error ? e.message : String(e)}).`);
     }
     let meta: unknown;
     try {
@@ -252,7 +252,7 @@ async function clientOf(id: unknown, deps: OAuthDeps, person = false): Promise<C
     const info: ClientInfo | null = await deps.exports.OAuthClients.getByName("dcr").registered(id, person);
     if (info) return info;
   }
-  throw new OAuthError("invalid_client", "appOS doesn't recognize the program that sent you here. Try connecting from it again.");
+  throw new OAuthError("invalid_client", "Alto doesn't recognize the program that sent you here. Try connecting from it again.");
 }
 
 /**
@@ -277,24 +277,24 @@ async function authorizeRequest(body: Record<string, unknown> | null, person: { 
   const given = q.get("redirect_uri");
   const redirect = given ?? (client.redirect_uris.length === 1 ? client.redirect_uris[0] : undefined);
   if (!redirect || !redirectMatches(client.redirect_uris, redirect, client.native)) {
-    return pageError("invalid_request", `${client.client_name} asked to send you back to an address it didn't register. appOS won't send you there.`);
+    return pageError("invalid_request", `${client.client_name} asked to send you back to an address it didn't register. Alto won't send you there.`);
   }
   // Only appOS's own clients return to appOS's own origins: another's "Returns to" would read as appOS itself, and its
   // code would land where anyone who can put a file there could read it.
-  if (client.kind !== "appos" && deps.ownHost(new URL(redirect).hostname)) return pageError("invalid_request", "A client's redirect URI can't be on appOS's own hosts.");
+  if (client.kind !== "appos" && deps.ownHost(new URL(redirect).hostname)) return pageError("invalid_request", "A client's redirect URI can't be on Alto's own hosts.");
   const state = q.get("state") ?? undefined;
   // A client that registered itself is nobody appOS can vouch for: its redirect URI gets a code once the person allows
   // it, never an error the page would send them to without asking (RFC 9700 §4.11.2).
   const back = (error: string, message: string) =>
     pageError(error, message, 400, client.kind !== "dcr" ? { redirect: redirectWith(redirect, { error, error_description: message, state }, origin), client: { name: client.client_name } } : {});
-  if (q.get("response_type") !== "code") return back("unsupported_response_type", 'appOS answers response_type "code" only.');
+  if (q.get("response_type") !== "code") return back("unsupported_response_type", 'Alto answers response_type "code" only.');
   if (q.get("code_challenge_method") !== "S256" || !isChallenge(q.get("code_challenge"))) {
-    return back("invalid_request", "appOS needs PKCE: a code_challenge with code_challenge_method S256.");
+    return back("invalid_request", "Alto needs PKCE: a code_challenge with code_challenge_method S256.");
   }
   const session = await sessionFor(q.get("resource"), person.sub, deps);
   if (session === null) return back("invalid_target", "This agent session isn't yours, or it ended.");
   const resource = session ? undefined : parseResource(q.get("resource"), origin);
-  if (!session && !resource) return back("invalid_target", "Name the file as resource: its address on appOS (https://…/<handle>/<folders>/<name>), or a URL under it.");
+  if (!session && !resource) return back("invalid_target", "Name the file as resource: its address on Alto (https://…/<handle>/<folders>/<name>), or a URL under it.");
   const found = session ?? (await fileFor(resource!, person.sub, exports));
   if (!found) return back("invalid_target", `Nothing at ${resource!.url} is shared with you.`);
   const { hit, role } = found;
@@ -389,7 +389,7 @@ async function deviceAuthorization(request: Request, deps: OAuthDeps): Promise<R
   if (!client || !takesDeviceGrant(client)) return oauthError("unauthorized_client", "This client doesn't use the device grant.");
   const sessionId = sessionOfResource(f.get("resource"), origin);
   const resource = sessionId ? { url: f.get("resource")! } : parseResource(f.get("resource"), origin);
-  if (!resource) return oauthError("invalid_target", "Name the file as resource: its address on appOS (https://…/<handle>/<folders>/<name>), or a URL under it.");
+  if (!resource) return oauthError("invalid_target", "Name the file as resource: its address on Alto (https://…/<handle>/<folders>/<name>), or a URL under it.");
   const deviceCode = `dc.${newSecret()}`;
   const deviceName = cleanDeviceName(f.get("device_name"));
   const started: { userCode: string } | null = await exports.OAuthClients.getByName("device").startDevice(
@@ -573,7 +573,7 @@ async function decideDevice(r: Record<string, unknown>, runner: { stub: any; cla
   return ok({ allowed: true });
 }
 
-const NOT_A_MEMBER = "You are no longer an appOS member, so this agent's access ended.";
+const NOT_A_MEMBER = "You are no longer an Alto member, so this agent's access ended.";
 
 /** A kept membership older than this is asked about again at accounts, when the cloud can ask. */
 const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
@@ -604,7 +604,7 @@ async function membershipNow(request: Request, user: string, deps: OAuthDeps): P
   return now === undefined ? "unknown" : now ? "member" : "not-member";
 }
 
-const MEMBERSHIP_UNKNOWN = "appOS couldn't check your membership just now: try again in a minute.";
+const MEMBERSHIP_UNKNOWN = "Alto couldn't check your membership just now: try again in a minute.";
 
 /** POST /oauth/token: authorization_code (PKCE S256), refresh_token and the device grant (RFC 8628), for public clients. */
 async function token(request: Request, deps: OAuthDeps): Promise<Response> {
@@ -616,7 +616,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
   let resource: string | undefined;
   if (f.has("resource")) {
     const r = sessionOfResource(f.get("resource"), origin) ? { url: f.get("resource")! } : parseResource(f.get("resource"), origin);
-    if (!r) return oauthError("invalid_target", "resource is not a file's address on this appOS.");
+    if (!r) return oauthError("invalid_target", "resource is not a file's address on this Alto.");
     resource = r.url;
   }
   const grantType = f.get("grant_type");
@@ -674,7 +674,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     }
     answer = await runner.stub.platformAgentRefresh({ app: rt.app, className: runner.className, grant: rt.grant, secret: rt.secret, client, ...(resource ? { resource } : {}) });
   } else {
-    return oauthError("unsupported_grant_type", "appOS takes authorization_code, refresh_token and the device grant.");
+    return oauthError("unsupported_grant_type", "Alto takes authorization_code, refresh_token and the device grant.");
   }
   if ("error" in answer) return oauthError(answer.error, answer.description);
   const { signing } = await deps.keys();

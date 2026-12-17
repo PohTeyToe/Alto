@@ -573,7 +573,7 @@ async function appBackend(request: Request, env: Env, direct: string | undefined
   const site = request.headers.get("sec-fetch-site");
   if (!direct && ((origin !== null && origin !== url.origin) || (site !== null && site !== "same-origin"))) {
     return Response.json(
-      { error: "wrong-origin", message: "Only the appOS shell, or an app with its own token, reaches app backends." },
+      { error: "wrong-origin", message: "Only the Alto shell, or an app with its own token, reaches app backends." },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -630,7 +630,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   } catch (e) {
     // The cloud worker threw: say so as JSON the shell can read and retry, never a bare 500.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));
-    res = Response.json({ error: "cloud-error", message: "The appOS cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
+    res = Response.json({ error: "cloud-error", message: "The Alto cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
   }
   if (res.ok && storeOnlyLatest(url.pathname) && !(session && isStoreMember(session, env.STORE_EXTRA_MEMBERS))) {
     const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };
@@ -777,7 +777,7 @@ async function address(request: Request, env: Env): Promise<Response> {
 async function sessionMcp(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (fromBrowser(request)) {
-    return Response.json({ error: "browser", message: "Agents reach an agent session with a token; open it in Agents, in appOS's menu." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "browser", message: "Agents reach an agent session with a token; open it in Agents, in Alto's menu." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const url = new URL(request.url);
   const headers = new Headers();

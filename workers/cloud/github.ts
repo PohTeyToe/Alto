@@ -155,7 +155,7 @@ function checkRequest(req: unknown, scopes: readonly GithubScope[]): { method: s
   const r = req as GithubRequest | null;
   if (!r || typeof r !== "object" || typeof r.path !== "string") throw refusal("bad-request", "Send { method, path, headers?, body? }.");
   const method = (typeof r.method === "string" ? r.method : "GET").toUpperCase();
-  if (!METHODS.has(method)) throw refusal("bad-request", `appOS doesn't send ${method} to GitHub.`);
+  if (!METHODS.has(method)) throw refusal("bad-request", `Alto doesn't send ${method} to GitHub.`);
   let path = r.path;
   if (path.startsWith(`${GITHUB_API}/`)) path = path.slice(GITHUB_API.length);
   if (path.length > 2048 || !PATH.test(path)) throw refusal("bad-request", "path is a GitHub API path, like /repos/owner/repo.");
@@ -168,7 +168,7 @@ function checkRequest(req: unknown, scopes: readonly GithubScope[]): { method: s
   } catch {
     throw refusal("bad-request", "path is a GitHub API path, like /repos/owner/repo.");
   }
-  if (BLOCKED.some((re) => re.test(decoded))) throw refusal("bad-request", `appOS doesn't send ${decoded} for apps.`);
+  if (BLOCKED.some((re) => re.test(decoded))) throw refusal("bad-request", `Alto doesn't send ${decoded} for apps.`);
   const body = r.body === undefined || r.body === null ? null : r.body;
   if (body !== null && typeof body !== "string") throw refusal("bad-request", "body is a string (JSON for GitHub's API).");
   if (body !== null && new TextEncoder().encode(body).length > MAX_REQUEST_BODY) throw refusal("bad-request", "The request body is over 1 MB.");

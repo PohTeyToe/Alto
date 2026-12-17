@@ -51,7 +51,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const out = (await res.json().catch(() => ({ message: "The appOS cloud didn't answer. Try again." }))) as T & { error?: string; message?: string; redirect?: string; client?: { name: string } };
+  const out = (await res.json().catch(() => ({ message: "The Alto cloud didn't answer. Try again." }))) as T & { error?: string; message?: string; redirect?: string; client?: { name: string } };
   if (!res.ok) throw Object.assign(new Error(out.message ?? `Something went wrong (${res.status}). Try again.`), { body: out });
   return out;
 }
@@ -100,7 +100,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Sign in to continue</h1>
-        <p className="consent-note">An agent wants to act as you in one of your appOS files. Sign in to see what it asks.</p>
+        <p className="consent-note">An agent wants to act as you in one of your Alto files. Sign in to see what it asks.</p>
         <div className="consent-actions">
           <button type="button" onClick={() => signIn()}>
             Sign in
@@ -112,7 +112,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Can't continue</h1>
-        <p className="consent-note">{account.unreachable ? "appOS can't reach the cloud right now. Try again in a moment." : "The appOS cloud is not available here."}</p>
+        <p className="consent-note">{account.unreachable ? "Alto can't reach the cloud right now. Try again in a moment." : "The Alto cloud is not available here."}</p>
       </>
     );
   } else if (state.step === "code") {
@@ -189,21 +189,21 @@ export function Authorize({ device = false }: { device?: boolean }) {
             <span>As</span>
             <span>
               {req.session ? req.file.agentsOpen
-                  ? `${me}, in any of your files: it can list and open them in this session (read-only unless it asks for more, never beyond your own access), and use the files you open there. Turn off "Agents can open files" on the session's page to keep it to what you open; disconnect it in Agents, in appOS's menu.`
-                  : `${me}, in the files you open in this session, at the role you open each with. Nothing else, and you can disconnect it in Agents, in appOS's menu.` : `${me}, ${req.role}. It can do what you can do in this file, and nothing in your other files.`}
+                  ? `${me}, in any of your files: it can list and open them in this session (read-only unless it asks for more, never beyond your own access), and use the files you open there. Turn off "Agents can open files" on the session's page to keep it to what you open; disconnect it in Agents, in Alto's menu.`
+                  : `${me}, in the files you open in this session, at the role you open each with. Nothing else, and you can disconnect it in Agents, in Alto's menu.` : `${me}, ${req.role}. It can do what you can do in this file, and nothing in your other files.`}
             </span>
           </li>
           <li>
             <span>Agent</span>
             <span>
               {req.client.kind === "appos" ? (
-                <>appOS's own.</>
+                <>Alto's own.</>
               ) : req.client.kind === "cimd" ? (
                 <>
                   Published at <span className="consent-path">{req.client.url}</span>
                 </>
               ) : (
-                <>Registered itself here. appOS can't check its name.</>
+                <>Registered itself here. Alto can't check its name.</>
               )}
             </span>
           </li>
@@ -211,7 +211,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
             <li>
               <span>It says</span>
               <span>
-                <strong>{req.device ?? "Nothing about itself"}</strong> (its own words: appOS can't check them)
+                <strong>{req.device ?? "Nothing about itself"}</strong> (its own words: Alto can't check them)
               </span>
             </li>
           ) : (
@@ -259,7 +259,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
   return (
     <div className="consent">
       <main className="consent-card" aria-live="polite">
-        <div className="consent-brand">appOS</div>
+        <div className="consent-brand">Alto</div>
         {body}
       </main>
     </div>

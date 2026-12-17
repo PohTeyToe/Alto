@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "appOS",
-  "short_name": "appOS",
+  "name": "Alto",
+  "short_name": "Alto",
   "version": "0.0.1",
   "description": "A home screen for signed web apps.",
   "start_url": "/",

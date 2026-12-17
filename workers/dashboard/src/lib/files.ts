@@ -65,9 +65,9 @@ export interface HomeFile {
 /** What a host says of a file besides its entry: its name there, its folder and its address. */
 export type HostName = Pick<HostFile, "title" | "folder" | "path">;
 
-export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "appOS cloud" : host);
+export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "Alto cloud" : host);
 /** The same inside a sentence: "on this device", "on the appOS cloud". */
-export const hostInSentence = (host: FileHost) => (host === DEVICE ? "this device" : host === CLOUD ? "the appOS cloud" : host);
+export const hostInSentence = (host: FileHost) => (host === DEVICE ? "this device" : host === CLOUD ? "the Alto cloud" : host);
 
 /** Where a file is stored, in words: its host, and how it is shared. */
 export function fileLocation(f: Pick<HomeFile, "host" | "role" | "liveFile" | "workspace">): string {

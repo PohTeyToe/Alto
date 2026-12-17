@@ -690,7 +690,7 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
   return (
     <div className="app-message" role="status" data-no-longer-opens>
       <h2>{app.name} can no longer open</h2>
-      <p>This copy can't be verified anymore, so appOS won't run it. You can remove it from this device.</p>
+      <p>This copy can't be verified anymore, so Alto won't run it. You can remove it from this device.</p>
       {dev && <p>{detail}</p>}
       <RemoveApp app={app} className="danger" />
       <ForkButton app={app} />
@@ -887,12 +887,12 @@ function AccessBar({
   const who = user?.name && user.email ? `${user.name} (${user.email})` : (user?.name ?? user?.email ?? "another account");
   const [text, action, act] =
     problem === "signed-out"
-      ? ["You're signed out of appOS.", "Sign in", onSignIn]
+      ? ["You're signed out of Alto.", "Sign in", onSignIn]
       : problem === "sign-in-required"
         ? ["Sign in to use this app.", "Sign in", onSignIn]
       : problem === "not-member"
           ? [`You're signed in as ${who}, who isn't on ${file}.`, "Switch account", onSwitch]
-          : ["appOS can't reach your account right now. It keeps trying.", "Try again", onRetry];
+          : ["Alto can't reach your account right now. It keeps trying.", "Try again", onRetry];
   return (
     <div className="app-access" role="status" data-access={problem}>
       <span>{text}</span>

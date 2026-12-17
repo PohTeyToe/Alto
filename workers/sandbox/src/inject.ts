@@ -72,7 +72,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
     window.parent.postMessage({ type: "appos:empty" }, "*");
     window.stop();
     document.documentElement.replaceChildren();
-    throw new Error("appOS: this app's page runs only where appOS opened it.");
+    throw new Error("Alto: this app's page runs only where Alto opened it.");
   }
 
   // The parent checked here, for the app's SDK (@assistant-ui/appos), which talks only to it.

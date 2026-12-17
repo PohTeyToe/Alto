@@ -59,7 +59,7 @@ function brandIn(slug: string): boolean {
 /** Refuses a store name kept back (RESERVED_STORES), or one made of appOS's name (BRANDS). */
 export function checkClaimable(slug: string): void {
   if (RESERVED_STORES.has(slug) || brandIn(slug.toLowerCase())) {
-    throw new MintError("reserved", `The store name ${slug} is kept for appOS.`, 409);
+    throw new MintError("reserved", `The store name ${slug} is kept for Alto.`, 409);
   }
 }
 

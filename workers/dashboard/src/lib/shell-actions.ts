@@ -31,7 +31,7 @@ export function mayAct(appId: string, now = Date.now()): boolean {
   return ok;
 }
 
-export const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
+export const RATE_LIMITED = `Too many requests to Alto at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
 /**
  * appos.connections.add after the person cancelled the app's dialog: refused ("rate-limited", no dialog) for
@@ -55,7 +55,7 @@ export function mayAdd(appId: string, now = Date.now()): boolean {
   return true;
 }
 
-export const ADD_PAUSED = `You cancelled this app's last Add connection, so appOS won't ask again for ${ADD_PAUSE_MS / 60_000} minutes.`;
+export const ADD_PAUSED = `You cancelled this app's last Add connection, so Alto won't ask again for ${ADD_PAUSE_MS / 60_000} minutes.`;
 
 /**
  * The person's answer to an app's Add connection dialog, in its queue. A cancel also refuses the app's dialogs

@@ -61,7 +61,7 @@ function showNotice() {
     "font:13px -apple-system, system-ui, sans-serif;box-shadow:0 4px 16px rgb(0 0 0 / 0.12)";
   box.setAttribute("role", "status");
   const text = document.createElement("span");
-  text.textContent = "appOS updated. Reload to get the new version.";
+  text.textContent = "Alto updated. Reload to get the new version.";
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload";

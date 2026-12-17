@@ -9,7 +9,7 @@ export const DBCR_CALLBACK = "/dbcr/callback";
 export function clientMetadata(origin: string) {
   return {
     client_id: `${origin}/oauth-client.json`,
-    client_name: "appOS",
+    client_name: "Alto",
     client_uri: origin,
     logo_uri: `${origin}/icons/icon-192.png`,
     redirect_uris: [`${origin}/accounts`],

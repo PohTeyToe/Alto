@@ -110,7 +110,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     return {};
   }
   if (op === "mkdir" || op === "folder" || op === "rmdir") {
-    if (msg.host !== CLOUD) throw new CloudError("unsupported", "Only the appOS cloud keeps folders yet.");
+    if (msg.host !== CLOUD) throw new CloudError("unsupported", "Only the Alto cloud keeps folders yet.");
     const r = await driveChange(
       op === "mkdir"
         ? { op, name: msg.name, parent: str(msg.parent) ?? "" }
@@ -168,7 +168,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       return { kind };
     }
     case "share": {
-      if (f.host !== CLOUD || !f.liveWorker || f.workspace || f.install) throw new CloudError("unsupported", "Only files in the appOS cloud are shared with people yet.");
+      if (f.host !== CLOUD || !f.liveWorker || f.workspace || f.install) throw new CloudError("unsupported", "Only files in the Alto cloud are shared with people yet.");
       ops.share(f.app.id, f.liveWorker, f.title);
       return {};
     }

@@ -31,13 +31,13 @@ export function rolesOf(exports: any, user: string): Promise<RolesState> {
  * refusal.
  */
 export async function pickHolder(exports: any, user: string, role: unknown, app: unknown): Promise<RolesState | Response> {
-  if (!isRole(role)) return fail("bad-role", "Name a role appOS knows, like ai-gateway.", 400);
+  if (!isRole(role)) return fail("bad-role", "Name a role Alto knows, like ai-gateway.", 400);
   const workspace = exports.Workspace.getByName(user);
   if (app === null) return workspace.setRole(role, null);
-  if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID, or null for appOS's own.", 400);
-  if (!mayHoldRole(role, app)) return fail("not-allowed", "Only apps appOS lists for this role can hold it.", 403);
+  if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID, or null for Alto's own.", 400);
+  if (!mayHoldRole(role, app)) return fail("not-allowed", "Only apps Alto lists for this role can hold it.", 403);
   const latest: Deployed | null = await exports.AppStore.getByName(app).latest();
-  if (!latest) return fail("not-uploaded", "Open this app in appOS once, signed in, so the cloud has it.", 409);
+  if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
   if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (appos.roles).", 403);
   return workspace.setRole(role, app);
 }
@@ -83,7 +83,7 @@ export async function toHolder(
   const { role, caller, ...rest } = opts;
   return (
     (await toHome(exports, { ...rest, serving: { role, app: caller } })) ??
-    NO_FILE("Your AI gateway app isn't set up yet. Open it once, or pick appOS's own in Settings, under Roles.")
+    NO_FILE("Your AI gateway app isn't set up yet. Open it once, or pick Alto's own in Settings, under Roles.")
   );
 }
 

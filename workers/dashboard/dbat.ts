@@ -360,7 +360,7 @@ if (parent !== window) parent.postMessage({ type: "dbat:ready" }, "*");
 `;
 
 /** The name a host's pages show: its own (DbatDeps.hostName), cut to a line, or "appOS". */
-const hostNameOf = (deps: DbatDeps) => (deps.hostName?.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) || "appOS");
+const hostNameOf = (deps: DbatDeps) => (deps.hostName?.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) || "Alto");
 
 function brokerPage(host: URL, setCookies: string[], name: string): Response {
   return page(

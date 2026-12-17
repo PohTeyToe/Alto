@@ -9,7 +9,7 @@ import { loadHosts, onHostsChanged, type SavedHosts } from "./live-workers/saved
 import { CLOUD } from "./live-workers/model";
 
 /** The appOS cloud's name as people read it. */
-export const CLOUD_NAME = "appOS Cloud";
+export const CLOUD_NAME = "Alto Cloud";
 
 export interface ShellAccount {
   /** "cloud", or the host's name in file ids (its URL's host). */

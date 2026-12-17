@@ -183,7 +183,7 @@ export const LIMITS = {
 } as const;
 
 /** What every request without the platform's sign-in gets, unless it reaches a file its owner opened to the web. */
-export const signedOut = () => fail("signed-out", "Sign in to appOS to use this app's cloud.", 401);
+export const signedOut = () => fail("signed-out", "Sign in to Alto to use this app's cloud.", 401);
 
 
 export function log(event: string, fields: Record<string, unknown>) {
@@ -685,8 +685,8 @@ export interface Profile {
 // --- AI: each user's own key and per-app spend limits (ai-account.ts)
 
 const REFUSALS: Record<string, (limit?: number | null) => Refusal> = {
-  ask: () => ({ status: 403, type: "invalid_request_error", code: "ask", message: "The user hasn't allowed AI for this app yet. appOS is asking them." }),
-  denied: () => ({ status: 403, type: "invalid_request_error", code: "denied", message: "AI is turned off for this app. The user can turn it on in appOS Settings." }),
+  ask: () => ({ status: 403, type: "invalid_request_error", code: "ask", message: "The user hasn't allowed AI for this app yet. Alto is asking them." }),
+  denied: () => ({ status: 403, type: "invalid_request_error", code: "denied", message: "AI is turned off for this app. The user can turn it on in Alto Settings." }),
   "no-key": () => ({ status: 403, type: "invalid_request_error", code: "no-key", message: NO_KEY_MESSAGE }),
   "over-limit": (limit) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null) }),
 };

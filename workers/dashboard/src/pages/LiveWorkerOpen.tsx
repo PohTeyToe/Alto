@@ -46,7 +46,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
       let files: HostFile[];
       if (ref.host === CLOUD) {
         const account = await loadAccount(attempt > 0);
-        if (account.status === "unavailable") return account.unreachable ? { kind: "unreachable", host: CLOUD } : { kind: "error", message: "The appOS cloud is not available here." };
+        if (account.status === "unavailable") return account.unreachable ? { kind: "unreachable", host: CLOUD } : { kind: "error", message: "The Alto cloud is not available here." };
         if (account.status !== "signed-in") return { kind: "sign-in" };
         try {
           files = (await cloudTree(account.user.id)).files;
@@ -99,7 +99,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
     return (
       <div className="share-open" role="alert">
         <h2>Sign in to open this file</h2>
-        <p>It's in the appOS cloud.</p>
+        <p>It's in the Alto cloud.</p>
         <button type="button" onClick={() => signIn(here)}>
           Sign in
         </button>

@@ -302,7 +302,7 @@ export function DbatBroker() {
     ref,
     name: BROKER_NAME,
     src: "/dbat/frame",
-    title: "appOS",
+    title: "Alto",
     sandbox: "allow-scripts allow-same-origin allow-storage-access-by-user-activation",
     allow: "storage-access",
     "aria-hidden": shown ? undefined : true,
@@ -348,7 +348,7 @@ export function AllowSheet() {
     createElement(
       "div",
       { className: "dialog allow-sheet", role: "dialog", "aria-label": `Allow ${host}` },
-      createElement("p", { className: "notice" }, `${browserName()} needs your OK for appOS to reach ${host}.`),
+      createElement("p", { className: "notice" }, `${browserName()} needs your OK for Alto to reach ${host}.`),
       createElement("div", { ref: slot, className: "allow-sheet-slot" }),
       createElement("div", { className: "dialog-actions" }, createElement("button", { type: "button", className: "ghost", onClick: () => allowNeeded(want.host, false) }, "Not now")),
     ),

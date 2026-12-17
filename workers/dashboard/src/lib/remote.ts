@@ -36,7 +36,7 @@ export function normalizeAppUrl(raw: unknown, devOrigins: readonly string[] = []
     if (url.protocol !== "https:") return { error: "Apps from a URL must use https." };
     if (url.port !== "") return { error: "Apps from a URL must use the standard https port." };
     if (!isPublicHost(url.hostname)) return { error: `${url.hostname} is not a public host.` };
-    if (isPlatformHost(url.hostname)) return { error: "That is an appOS address, not an app." };
+    if (isPlatformHost(url.hostname)) return { error: "That is an Alto address, not an app." };
   }
   let path = url.pathname;
   const last = path.slice(path.lastIndexOf("/") + 1);

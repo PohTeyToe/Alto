@@ -235,7 +235,7 @@ const MAX_METADATA = 16 * 1024;
  */
 export async function discoverHost(origin: string, doFetch: typeof fetch = fetch): Promise<HostSignIn> {
   const host = new URL(origin).host;
-  const notHost = (why: string) => new HostError("not-a-host", `${host} isn't an appOS host: ${why}`);
+  const notHost = (why: string) => new HostError("not-a-host", `${host} isn't an Alto host: ${why}`);
   let res: Response;
   try {
     res = await doFetch(`${origin}${DISCOVERY_PATH}`, {
@@ -248,9 +248,9 @@ export async function discoverHost(origin: string, doFetch: typeof fetch = fetch
   } catch {
     // A network error, an answer without CORS (a site that isn't an appOS host), or the browser refusing a host on the
     // user's own network (Local Network Access): the page can't tell which.
-    throw new HostError("no-host", `Couldn't reach ${host}'s sign-in. Check the address. If the host is on your own network, allow appOS to access it when your browser asks.`);
+    throw new HostError("no-host", `Couldn't reach ${host}'s sign-in. Check the address. If the host is on your own network, allow Alto to access it when your browser asks.`);
   }
-  if (!res.ok) throw notHost(`it has no sign-in for appOS (${DISCOVERY_PATH} answered ${res.status}).`);
+  if (!res.ok) throw notHost(`it has no sign-in for Alto (${DISCOVERY_PATH} answered ${res.status}).`);
   const text = await res.text();
   if (text.length > MAX_METADATA) throw notHost("its sign-in metadata is too big.");
   let doc: Record<string, unknown>;

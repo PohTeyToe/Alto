@@ -53,7 +53,7 @@ export function Explore() {
   return (
     <>
       <NavBar
-        brand="appOS"
+        brand="Alto"
         brandHref="/explore"
         links={[
           { label: t.apps, href: "#ex-apps", current: true },

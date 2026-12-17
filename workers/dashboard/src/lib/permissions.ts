@@ -50,13 +50,13 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     label: "GitHub",
     ask: "wants to use your GitHub",
     detail:
-      "appOS makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.",
+      "Alto makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.",
   },
   atproto: {
     label: "Atmosphere account",
     ask: "wants to publish to your Atmosphere account",
     detail:
-      "appOS publishes for it as you: it can add, change and delete records of the kinds it names. Anyone can see what it publishes. It can't read anything in your account, such as your DMs, or change the account itself, and it never sees your sign-in.",
+      "Alto publishes for it as you: it can add, change and delete records of the kinds it names. Anyone can see what it publishes. It can't read anything in your account, such as your DMs, or change the account itself, and it never sees your sign-in.",
   },
   // For an app that declares clipboard-read (appos.permissions), asked when the app asks; see frameAllowFor.
   clipboard: {
@@ -75,7 +75,7 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     label: "Notifications",
     ask: "wants to send you notifications",
     detail:
-      "Its notices reach the devices where you turned notifications on, even with appOS closed, under its name. They can show on your lock screen. Recent notices also show in appOS, in the avatar's menu.",
+      "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name. They can show on your lock screen. Recent notices also show in Alto, in the avatar's menu.",
   },
 };
 
@@ -103,7 +103,7 @@ export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.r
 
 /** The prompt's words for an app that may also change things on GitHub (appos.connections.github scopes include "write"). */
 export const GITHUB_WRITE_DETAIL =
-  "appOS makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as appOS's GitHub App allows. It never sees your GitHub sign-in.";
+  "Alto makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as Alto's GitHub App allows. It never sees your GitHub sign-in.";
 
 /** The AI prompt's words while an AI gateway app holds the role (Settings, Roles): its keys and limits apply, not appOS's. */
 export const AI_GATEWAY_DETAIL = "It can send text and files to your AI gateway app, which uses its own keys and limits.";
@@ -220,7 +220,7 @@ export const coversScopes = (allowed: readonly string[], wanted: readonly string
  */
 export async function setGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
   const account = await loadAccount();
-  if (cap === "notifications" && account.status !== "signed-in") throw new Error("Sign in to appOS to get notifications.");
+  if (cap === "notifications" && account.status !== "signed-in") throw new Error("Sign in to Alto to get notifications.");
   if (inAccount(cap) && account.status === "signed-in") {
     const c = cap as "ai" | "notifications" | ProviderCapability;
     if (!grant) await enqueue(account.user.id, { kind: "reset", did, cap: c });

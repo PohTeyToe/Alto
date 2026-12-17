@@ -38,7 +38,7 @@ type Refusal = { code: string; message: string; status: number };
 export function forkCaller(method: string, who: { isOwner: boolean; shell?: true; via?: string; agent?: unknown }): Refusal | undefined {
   if (method !== "POST") return { code: "method", message: "POST.", status: 405 };
   if (!who.isOwner) return { code: "forbidden", message: "Only the file's owner can fork it.", status: 403 };
-  if (!who.shell || who.via || who.agent) return { code: "shell-only", message: "A file is forked in appOS itself, once its owner says yes.", status: 403 };
+  if (!who.shell || who.via || who.agent) return { code: "shell-only", message: "A file is forked in Alto itself, once its owner says yes.", status: 403 };
   return undefined;
 }
 

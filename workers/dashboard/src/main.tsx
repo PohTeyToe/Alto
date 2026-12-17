@@ -57,8 +57,8 @@ const isApposDesktop = () => "apposDesktop" in window;
 if (isApposDesktop()) {
   createRoot(document.getElementById("root")!).render(
     <div className="app-message" role="alert">
-      <h2>appOS Desktop is gone</h2>
-      <p>Use appOS in your browser at {location.origin}. You can delete the Desktop app.</p>
+      <h2>Alto Desktop is gone</h2>
+      <p>Use Alto in your browser at {location.origin}. You can delete the Desktop app.</p>
     </div>,
   );
   window.apposStarted = true;
@@ -86,7 +86,7 @@ function start() {
       <ErrorBoundary
         fallback={(error) => (
           <div className="app-message" role="alert">
-            <h2>appOS stopped</h2>
+            <h2>Alto stopped</h2>
             <p>{errorText(error)}</p>
             <button onClick={() => location.reload()}>Reload</button>
           </div>

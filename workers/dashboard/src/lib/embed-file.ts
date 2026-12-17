@@ -11,9 +11,9 @@ import { cleanHandle } from "./handles";
 /** The cloud's answer for an address (cloud.ts resolvePath): the file's app (DID), its LiveWorker, the person's role. */
 export type FileAt = { app: string; id: string; role: string; hash?: string };
 
-export const NOT_A_FILE = "This isn't the address of a file in appOS.";
+export const NOT_A_FILE = "This isn't the address of a file in Alto.";
 export const NOT_HERE = "Nothing is at this address, or it isn't shared with you.";
-export const SIGN_IN = "Sign in to appOS to see this file.";
+export const SIGN_IN = "Sign in to Alto to see this file.";
 export const NOT_NOW = "This file can't be reached right now.";
 export const NOT_EMBEDDABLE = "This app doesn't allow its files to be shown in other apps.";
 

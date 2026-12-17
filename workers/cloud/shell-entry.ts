@@ -337,7 +337,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     if (typeof url !== "string") return fail("bad-request", "Send { app, url }.", 400);
     if (liveWorker !== undefined) {
       const file = typeof liveWorker === "string" ? runnerOf(app, liveWorker) : undefined;
-      if (!file) return fail("bad-request", "liveWorker is the id of one of the app's files in the appOS cloud.", 400);
+      if (!file) return fail("bad-request", "liveWorker is the id of one of the app's files in the Alto cloud.", 400);
       const no: { error: string; message: string } | null = await file.stub.platformConnectionRefusal({ app, className: file.ref.name, user });
       if (no) return fail(no.error, no.message, 403);
     }
@@ -400,7 +400,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     if (path === "/connections/custom/oauth" && request.method === "POST") {
       const b = await body();
       if (b.code === undefined && b.state === undefined) {
-        if (!fromShell()) return fail("bad-origin", "Add connections from appOS's own page.", 403);
+        if (!fromShell()) return fail("bad-origin", "Add connections from Alto's own page.", 403);
         const input = await customInput(b);
         if (input instanceof Response) return input;
         const r: { url: string } | { refused: RefusalCode; message: string } = await account.startCustom(user, input, `${origin}/settings/connections`, typeof b.signIn === "string" ? b.signIn.slice(0, 253) : undefined);
@@ -440,7 +440,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       if (!env.APPOS_AI_KEYS_SECRET) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 503);
       const { code, state, iss, account: as } = await body();
       if (code === undefined && state === undefined) {
-        if (!fromShell()) return fail("bad-origin", `Connect ${provider.label} from appOS's own page.`, 403);
+        if (!fromShell()) return fail("bad-origin", `Connect ${provider.label} from Alto's own page.`, 403);
         const r: { url: string } | { refused: RefusalCode; message: string } = await account.startConnect(user, provider.id, `${origin}/settings/${provider.id}`, typeof as === "string" ? as.slice(0, 600) : undefined);
         return "refused" in r ? refused(r) : json(r);
       }
@@ -780,10 +780,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return await this.#route(request);
     } catch (e) {
       // Never a bare 500 to the shell: JSON it can read, and retry.
-      if (e instanceof NotAMember) return fail("not-a-member", "appOS is private for now, and this account has no access.", 403);
+      if (e instanceof NotAMember) return fail("not-a-member", "Alto is private for now, and this account has no access.", 403);
       if (e instanceof SignInUnavailable) {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
-        return fail("sign-in-unavailable", "appOS couldn't check your sign-in just now. Try again.", 503);
+        return fail("sign-in-unavailable", "Alto couldn't check your sign-in just now. Try again.", 503);
       }
       // A call Cloudflare dropped on the way (runner-reset.ts isDropped): the next try goes through.
       if (isDropped(e)) {
@@ -791,7 +791,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         return cutAnswer();
       }
       log("shell-error", { path: new URL(request.url).pathname, error: e instanceof Error ? e.message.slice(0, 300) : String(e) });
-      return fail("cloud-error", "The appOS cloud hit an error. Try again.", 500);
+      return fail("cloud-error", "The Alto cloud hit an error. Try again.", 500);
     }
   }
 

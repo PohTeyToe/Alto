@@ -539,11 +539,11 @@ export const utcDay = () => new Date().toISOString().slice(0, 10);
 
 /** What an app sees when it is over its limit. */
 export function overLimitMessage(limit: SpendLimit): string {
-  return `This app reached its AI spend limit for today (${formatLimit(limit)}). The user can raise it in appOS.`;
+  return `This app reached its AI spend limit for today (${formatLimit(limit)}). The user can raise it in Alto.`;
 }
 
 /** What an app sees when the user has no AI key. */
-export const NO_KEY_MESSAGE = "Add your AI key in appOS Settings.";
+export const NO_KEY_MESSAGE = "Add your AI key in Alto Settings.";
 
 /**
  * A finish part with what the call cost, for the app (appos.LanguageModel's usage): providerMetadata.appos =

@@ -88,10 +88,10 @@ export const MAX_KEY_CHARS = 4096;
 
 /** The words a custom connection's refusals go out with. A provider has its own (PROVIDER_REFUSALS). */
 export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
-  "bad-request": "That isn't a request appOS sends for a connection.",
-  "not-configured": "This appOS can't keep connections yet.",
-  "not-connected": "Sign in to appOS first.",
-  "not-declared": "This app doesn't declare appos.connections.custom in its manifest, so appOS keeps no connections for it.",
+  "bad-request": "That isn't a request Alto sends for a connection.",
+  "not-configured": "This Alto can't keep connections yet.",
+  "not-connected": "Sign in to Alto first.",
+  "not-declared": "This app doesn't declare appos.connections.custom in its manifest, so Alto keeps no connections for it.",
   ask: "The person hasn't added this connection for the app.",
   denied: "The person didn't add the connection.",
   scope: "This connection doesn't allow that.",
@@ -109,14 +109,14 @@ export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
  */
 export const PROVIDER_REFUSALS: Record<"github" | "atproto", Record<RefusalCode, string>> = {
   github: {
-    "bad-request": "That isn't a GitHub API request appOS sends.",
-    "not-configured": "GitHub isn't set up on this appOS yet.",
-    "not-connected": "Connect GitHub in appOS Settings first.",
-    "not-declared": "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
+    "bad-request": "That isn't a GitHub API request Alto sends.",
+    "not-configured": "GitHub isn't set up on this Alto yet.",
+    "not-connected": "Connect GitHub in Alto Settings first.",
+    "not-declared": "This app doesn't declare appos.connections.github in its manifest, so Alto makes no GitHub calls for it.",
     ask: "The user hasn't allowed this app to use their GitHub yet. Ask with appos.permissions.request(\"github\").",
-    denied: "GitHub is turned off for this app. The user can reset it in appOS Settings, and the app asks again.",
+    denied: "GitHub is turned off for this app. The user can reset it in Alto Settings, and the app asks again.",
     scope: "This app may only read from GitHub: the user allowed it read access, or it declares only \"read\".",
-    reconnect: "GitHub no longer accepts appOS's sign-in for this user. Connect GitHub again in appOS Settings.",
+    reconnect: "GitHub no longer accepts Alto's sign-in for this user. Connect GitHub again in Alto Settings.",
     "too-large": `GitHub's answer is over ${MAX_ANSWER >> 20} MB.`,
     unavailable: "GitHub didn't answer. Try again.",
     "no-caller": "env.appos.github calls GitHub as the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
@@ -124,14 +124,14 @@ export const PROVIDER_REFUSALS: Record<"github" | "atproto", Record<RefusalCode,
     host: "GitHub's token goes only to api.github.com.",
   },
   atproto: {
-    "bad-request": "That isn't a request appOS sends to an Atmosphere account.",
-    "not-configured": "Atmosphere accounts connect on appOS's own https pages only.",
-    "not-connected": "Connect your Atmosphere account in appOS Settings first.",
-    "not-declared": "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
+    "bad-request": "That isn't a request Alto sends to an Atmosphere account.",
+    "not-configured": "Atmosphere accounts connect on Alto's own https pages only.",
+    "not-connected": "Connect your Atmosphere account in Alto Settings first.",
+    "not-declared": "This app doesn't declare appos.connections.atproto in its manifest, so Alto publishes nothing for it.",
     ask: 'The user hasn\'t allowed this app to publish to their Atmosphere account yet. Ask with appos.permissions.request("atproto").',
-    denied: "The Atmosphere account is turned off for this app. The user can reset it in appOS Settings, and the app asks again.",
-    scope: "appOS only publishes for apps: createRecord, putRecord and deleteRecord, in a collection the app declares and the user allowed.",
-    reconnect: "The Atmosphere account no longer accepts appOS's sign-in. Connect it again in appOS Settings.",
+    denied: "The Atmosphere account is turned off for this app. The user can reset it in Alto Settings, and the app asks again.",
+    scope: "Alto only publishes for apps: createRecord, putRecord and deleteRecord, in a collection the app declares and the user allowed.",
+    reconnect: "The Atmosphere account no longer accepts Alto's sign-in. Connect it again in Alto Settings.",
     "too-large": `The answer is over ${MAX_ANSWER >> 20} MB.`,
     unavailable: "The Atmosphere account's server didn't answer. Try again.",
     "no-caller": "env.appos.connections publishes as the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
@@ -200,7 +200,7 @@ export function checkCustomRequest(req: unknown, address: string): { method: str
   const r = req as ConnectionRequest | null;
   if (!r || typeof r !== "object" || typeof r.url !== "string") throw customRefusal("bad-request", "Send { method, url, headers?, body? }.");
   const method = (typeof r.method === "string" ? r.method : "GET").toUpperCase();
-  if (!METHODS.has(method)) throw customRefusal("bad-request", `appOS doesn't send ${method} for a connection.`);
+  if (!METHODS.has(method)) throw customRefusal("bad-request", `Alto doesn't send ${method} for a connection.`);
   const url = parseCustomUrl(r.url);
   if (!url) throw customRefusal("bad-request", "url is a full https URL on the connection's server.");
   if (!underAddress(url, address)) {

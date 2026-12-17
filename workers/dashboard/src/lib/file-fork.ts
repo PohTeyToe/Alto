@@ -49,7 +49,7 @@ export function forksOf<T extends Pick<ForkApp, "bundleId" | "source" | "signedH
 
 /** What a fork call does, or why it is refused: the file's LiveWorker, and the fork it goes into (absent: a duplicate). */
 export function forkPlan<T extends ForkApp>(f: ForkFile, apps: Iterable<T>, into: unknown): { liveWorker: string; into?: T } | { error: string; message: string } {
-  if (f.host !== "cloud" || !f.liveWorker || f.workspace || f.install) return { error: "unsupported", message: "Only files in the appOS cloud can be forked yet." };
+  if (f.host !== "cloud" || !f.liveWorker || f.workspace || f.install) return { error: "unsupported", message: "Only files in the Alto cloud can be forked yet." };
   if (f.role !== "owner") return { error: "forbidden", message: `Only its owner can fork ${f.title}.` };
   if (into === undefined) return { liveWorker: f.liveWorker };
   const fork = forksOf(f.app, apps).find((a) => a.bundleId === into);

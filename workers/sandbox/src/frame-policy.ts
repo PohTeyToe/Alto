@@ -33,13 +33,13 @@ export function frameParent(origin: string, parentIsTop: boolean): FrameParent {
     url = undefined;
   }
   // An origin as the browser writes it: scheme, host and port, nothing else ("null" for an opaque one isn't).
-  if (!url || url.origin !== origin) return { refused: "appOS apps can't run in a page with no origin (a file, a data: URL or a sandboxed frame).", origin };
+  if (!url || url.origin !== origin) return { refused: "Alto apps can't run in a page with no origin (a file, a data: URL or a sandboxed frame).", origin };
   const host = url.hostname.toLowerCase();
   // An app's page is on an app's label; any other name under an app suffix (a developer's foo.localhost) is a site.
   const isApp = isAppLabel(originLabel(host));
   const site = url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HTTP_HOSTS.includes(host));
   if (!isApp && !site) {
-    return { refused: `${origin} can't embed appOS apps: the page around the app must be an https page (or http on localhost or 127.0.0.1), or an appOS app.`, origin };
+    return { refused: `${origin} can't embed Alto apps: the page around the app must be an https page (or http on localhost or 127.0.0.1), or an Alto app.`, origin };
   }
   // The rule: an app as the top page frames no apps. appOS and the sites that embed apps put an app's pages in a frame;
   // at the top (someone opened its address), the page runs without them (inject.ts), and hosts nothing.

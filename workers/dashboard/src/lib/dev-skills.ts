@@ -19,7 +19,7 @@ export interface Skill {
 const APP_ICON: Skill = {
   name: "app-icon",
   title: "App icon",
-  description: "Draw a dev app's icon, /favicon.svg, in the style of appOS's published apps. Use it for every app you create, unless the person gave an icon or asked for none, and whenever they ask for a new icon.",
+  description: "Draw a dev app's icon, /favicon.svg, in the style of Alto's published apps. Use it for every app you create, unless the person gave an icon or asked for none, and whenever they ask for a new icon.",
   body: `An app's icon is the SVG file /favicon.svg at its root. Write it with write_file right after create_dev_app, before the app's other files, so the app has its icon while the rest is written.
 
 The icon is a picture of the one thing the app is for (a slide on a stand for a presentations app, a calendar page for a calendar), built from two to four large, soft shapes laid over each other. It is not a letter, not a logo on a coloured square, and not a line drawing.

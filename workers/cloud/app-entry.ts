@@ -43,8 +43,8 @@ function nothingAtAddress(origin: string, pathname: string, invalid = false): Re
   headers.append("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl(`${origin}${resource}`)}"${invalid ? ', error="invalid_token"' : ""}`);
   if (git) headers.append("WWW-Authenticate", 'Basic realm="appOS", charset="UTF-8"');
   const body = git
-    ? "Nothing here, or not for you. Git asks for a password: give it an appOS token for this repository, or an access token from the file's app.\n"
-    : JSON.stringify({ error: invalid ? "invalid_token" : "signed-out", message: "Nothing here, or not for you. Sign in through appOS (the resource metadata in WWW-Authenticate) for a token for this address." });
+    ? "Nothing here, or not for you. Git asks for a password: give it an Alto token for this repository, or an access token from the file's app.\n"
+    : JSON.stringify({ error: invalid ? "invalid_token" : "signed-out", message: "Nothing here, or not for you. Sign in through Alto (the resource metadata in WWW-Authenticate) for a token for this address." });
   return new Response(body, { status: 401, headers });
 }
 
@@ -186,7 +186,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (!target) return fail("not-found", "No such cloud path.", 404);
     // What only appOS's shell does (Trash, deleting, sharing, opening to the web, agents, room): never an app's own call.
     if (direct && shellOnlyCall(url.pathname.slice(API_PREFIX.length - 1), request.method)) {
-      return fail("shell-only", "Only appOS itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.", 403);
+      return fail("shell-only", "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.", 403);
     }
     if (target.kind === "whoami") return json({ user: claims.sub, app: claims.aud });
     if (target.kind === "actors") {
@@ -214,7 +214,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli");
     if (target.kind === "network") {
       // The shell runs this build on the person's device: what it may reach is theirs to allow (server-network.ts).
-      if (claims.via === "cli") return fail("shell-only", "Only appOS itself says which build a person runs.", 403);
+      if (claims.via === "cli") return fail("shell-only", "Only Alto itself says which build a person runs.", 403);
       if (request.method !== "POST") return fail("method", "POST.", 405);
       const store = this.ctx.exports.AppStore.getByName(claims.aud);
       const record: Deployed | null = BUNDLE_HASH.test(hash) ? await store.get(hash) : null;
@@ -373,7 +373,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const challenge = (invalid: boolean) => {
       const headers = new Headers({ "Content-Type": "application/json", ...NO_STORE });
       headers.set("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl(`${origin}${pathname}`)}"${invalid ? ', error="invalid_token"' : ""}`);
-      return new Response(JSON.stringify({ error: invalid ? "invalid_token" : "signed-out", message: "Sign in through appOS (the resource metadata in WWW-Authenticate) for a token for this agent session." }), { status: 401, headers });
+      return new Response(JSON.stringify({ error: invalid ? "invalid_token" : "signed-out", message: "Sign in through Alto (the resource metadata in WWW-Authenticate) for a token for this agent session." }), { status: 401, headers });
     };
     const h = request.headers;
     if (!id || !origin || h.get("origin") !== null || h.get("sec-fetch-site") !== null || h.get("cookie") !== null || url.search) return challenge(false);
@@ -555,7 +555,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (added.length) {
       return fail(
         "network-unapproved",
-        `This build of the app wants to reach ${hostsText(added)}, which you haven't allowed. Open the app in appOS and allow its update first.`,
+        `This build of the app wants to reach ${hostsText(added)}, which you haven't allowed. Open the app in Alto and allow its update first.`,
         409,
         { reaches: added },
       );

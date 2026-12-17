@@ -632,7 +632,7 @@ export class AppStore extends DurableObject<Env> {
     // is refused without it as it starts (verifyDeployRange).
     const signed = list ? parseSignedBundle(bytes) : undefined;
     if (signed && !signed.app && !signed.blockAttributes.has(FILES_ATTRIBUTE)) {
-      throw new DeployError("This build was signed without a file list, so appOS won't open it. Sign it again with a current appos (appos resign).", "no-list");
+      throw new DeployError("This build was signed without a file list, so Alto won't open it. Sign it again with a current appos (appos resign).", "no-list");
     }
     return this.#keep(result, did, bytes, list);
   }

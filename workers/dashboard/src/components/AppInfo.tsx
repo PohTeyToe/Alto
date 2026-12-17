@@ -162,7 +162,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
       }
     >
       {publisher.unsigned && (
-        <p className="notice">No publisher signature. appOS signed it on this device so it can run in its own sandbox.</p>
+        <p className="notice">No publisher signature. Alto signed it on this device so it can run in its own sandbox.</p>
       )}
       {app.problem && (
         <p className="error" role="alert">
@@ -460,14 +460,14 @@ function AppPermissions({ did, name, declared, network }: { did: string; name: s
 /** appos.network as App info says it: what the app's backend may reach in the cloud (workers/cloud/egress.ts). */
 function networkDetail(network: "public" | string[]): string {
   return network === "public"
-    ? "Declared by the app. Its backend can reach any public website over https, never a private network or appOS itself."
+    ? "Declared by the app. Its backend can reach any public website over https, never a private network or Alto itself."
     : `Declared by the app. Its backend can reach ${network.join(", ")} over https.`;
 }
 
 /** appos.permissions as App info shows them: the app declares them, and the browser asks before the first use, after appOS's own prompt (ASKED_FRAME_PERMISSIONS: the clipboard and the local network). */
 const DECLARED: Record<FramePermission, { label: string; detail: string }> = {
-  "local-network": { label: "Local network", detail: "Declared by the app. appOS asks you as it first opens, then your browser asks before it first reaches a device on your network." },
-  "clipboard-read": { label: "Clipboard", detail: "Declared by the app. appOS asks you when the app first needs it, then your browser asks before it first reads what you copied." },
+  "local-network": { label: "Local network", detail: "Declared by the app. Alto asks you as it first opens, then your browser asks before it first reaches a device on your network." },
+  "clipboard-read": { label: "Clipboard", detail: "Declared by the app. Alto asks you when the app first needs it, then your browser asks before it first reads what you copied." },
 };
 
 const MODE_LABELS: Record<UpdateMode, string> = {

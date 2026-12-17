@@ -80,10 +80,10 @@ type Message =
 
 async function checkSignedIn() {
   const acct = await loadAccount();
-  if (acct.status === "unavailable" && acct.unreachable) throw new CloudError("unreachable", "appOS can't reach your account right now.");
+  if (acct.status === "unavailable" && acct.unreachable) throw new CloudError("unreachable", "Alto can't reach your account right now.");
   // This appOS has no cloud at all (no sign-in configured): an app's server runs in its page, as outside appOS.
-  if (acct.status === "unavailable") throw new CloudError("no-cloud", "The appOS cloud is not available here.");
-  if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in to appOS first.");
+  if (acct.status === "unavailable") throw new CloudError("no-cloud", "The Alto cloud is not available here.");
+  if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in to Alto first.");
 }
 
 async function token(did: string, fresh = false) {
@@ -655,8 +655,8 @@ export function serveBackend(
         const sharing = shareCallOf(path);
         if (sharing) {
           onShareCall?.(decodeURIComponent(sharing));
-          res = jsonError(403, "shell-only", "Only appOS's Share sheet changes who a file is shared with. It opens for the person right after a click in the app.");
-        } else res = jsonError(403, "shell-only", "Only appOS itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.");
+          res = jsonError(403, "shell-only", "Only Alto's Share sheet changes who a file is shared with. It opens for the person right after a click in the app.");
+        } else res = jsonError(403, "shell-only", "Only Alto itself makes this call. An app can't delete, restore, fork, join or share a file, or change its web access, storage, agents or network.");
       }
       else if (m.body !== undefined && (!(m.body instanceof ArrayBuffer) || m.body.byteLength > MAX_BODY)) {
         res = jsonError(413, "too-big", "Request bodies are capped at 1 MB.");

@@ -132,7 +132,7 @@ function parseAppSigned(bytes: Uint8Array): SignedBundle {
     const k = parseMultikey(key);
     return k ? [{ key: k, signature: sig, attributes: new Uint8Array() }] : [];
   });
-  if (!signatures.length) throw new FormatError("no signature appOS can check");
+  if (!signatures.length) throw new FormatError("no signature Alto can check");
   const did = bootManifestInfo(app.manifest).did;
   if (!did) throw new FormatError("its manifest names no appos.did");
   return { format: "wbn", webBundleId: did, signatures, stripped: new Uint8Array(), bundle: bytes, blockAttributes: new Map(), blockLength: 0, app };

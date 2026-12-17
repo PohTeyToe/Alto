@@ -533,7 +533,7 @@ const CHECK_READ = 16 * 1024 * 1024;
  */
 export async function checkAllFiles(source: RangeSource, head: RangeHead): Promise<void> {
   const index = head.signed.app?.index;
-  if (!index) throw new BundleRangeError("Not an appOS bundle.");
+  if (!index) throw new BundleRangeError("Not an Alto bundle.");
   const entries = [...index].sort((a, b) => a.offset - b.offset);
   const mismatch = (url: string) => new BundleRangeError(`${url} does not match the bundle's signed hashes.`, "mismatch");
   // parseAppBundle checked the responses fill their section after their count. The file ends with its length, right

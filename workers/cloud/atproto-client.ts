@@ -12,7 +12,7 @@ const ATPROTO_SCOPE = "atproto repo:*";
 export function atprotoClientMetadata(origin: string) {
   return {
     client_id: `${origin}/atproto-client.json`,
-    client_name: "appOS",
+    client_name: "Alto",
     client_uri: origin,
     redirect_uris: [`${origin}/settings/atproto`] as [string],
     scope: ATPROTO_SCOPE,

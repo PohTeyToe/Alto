@@ -77,5 +77,5 @@ if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
   const repaired = await repair().catch(() => false);
   if (window.apposStarted) return;
   if (repaired) location.reload();
-  else document.getElementById("root").textContent = "Couldn't start appOS. Reconnect and reload.";
+  else document.getElementById("root").textContent = "Couldn't start Alto. Reconnect and reload.";
 }, { once: true });`;

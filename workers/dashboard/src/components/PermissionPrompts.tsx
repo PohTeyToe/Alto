@@ -122,7 +122,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
   const signIn = () => {
     // Opened by this click, so the browser lets it; it goes to the server's sign-in once the cloud names it.
     const popup = window.open("about:blank", "_blank", "popup,width=560,height=720");
-    if (!popup) return setError("Your browser blocked the sign-in window. Allow pop-ups for appOS, then try again.");
+    if (!popup) return setError("Your browser blocked the sign-in window. Allow pop-ups for Alto, then try again.");
     // The server's pages get no handle on this tab (they could send it anywhere): the answer comes back on a
     // BroadcastChannel (connections-account.ts finishSignIn), and this tab keeps its handle on the window.
     popup.opener = null;
@@ -136,7 +136,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       description={<p>{prompt.publisher}</p>}
     >
       <p className="notice">
-        appOS keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
+        Alto keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
       </p>
       {prompt.fileName && (
         <p className="notice">
@@ -199,7 +199,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
         {!provider
           ? "No AI key yet. Add your AI key in Settings → AI & voice, then try again."
           : notice.signedOut
-            ? `${provider.title} works through your appOS account. Sign in to appOS, connect ${provider.name} in Settings, then try again.`
+            ? `${provider.title} works through your Alto account. Sign in to Alto, connect ${provider.name} in Settings, then try again.`
             : `${provider.title} isn't connected yet. Connect it in Settings, then try again.`}
       </p>
       <div className="dialog-actions">
@@ -322,7 +322,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
         <>
           <p className="notice">
             Anyone on the internet can then send requests to this file, at its address or at links {prompt.appName} makes for it.{" "}
-            {prompt.appName} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
+            {prompt.appName} decides who gets in, for example with access tokens it gives out. Alto doesn't check them.
           </p>
           <p className="notice">You can close it again in App info or Files.</p>
         </>
@@ -352,18 +352,18 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
     answered.current = true;
     answerUrlInstallPrompt(prompt.id, install);
   };
-  const who = prompt.asker === "agent" ? "An agent using appOS" : "A link";
+  const who = prompt.asker === "agent" ? "An agent using Alto" : "A link";
   // A refused address may be long (a data: URL): its start is enough to know it.
   const shown = prompt.href.length > 300 ? `${prompt.href.slice(0, 300)}…` : prompt.href;
   if (!prompt.url) {
     return (
       <Dialog
         onClose={() => answer(false)}
-        heading="appOS didn't install this app"
+        heading="Alto didn't install this app"
       >
-        <p className="notice">{who} asked appOS to install an app from this address:</p>
+        <p className="notice">{who} asked Alto to install an app from this address:</p>
         <code className="install-address">{shown}</code>
-        <p className="notice">appOS installs apps only from https addresses, so it didn't ask you.</p>
+        <p className="notice">Alto installs apps only from https addresses, so it didn't ask you.</p>
         <div className="dialog-actions">
           <button type="button" autoFocus onClick={() => answer(false)}>
             OK
@@ -377,7 +377,7 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
       onClose={() => answer(false)}
       heading={`Install an app from ${prompt.url.host}?`}
     >
-      <p className="notice">{who} asked appOS to install the app at this address:</p>
+      <p className="notice">{who} asked Alto to install the app at this address:</p>
       <code className="install-address">{prompt.url.href}</code>
       <p className="notice">Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
       <div className="dialog-actions">
@@ -429,8 +429,8 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
           `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
         ) : (
           installed
-            ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data.`
-            : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data.`
+            ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; Alto hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data.`
+            : `${prompt.appName} made or holds this app; Alto hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data.`
         )}
       </p>
       <div className="dialog-actions">
@@ -478,7 +478,7 @@ function LeaveDialog({ prompt }: { prompt: LeavePrompt }) {
           It is for {prompt.file.name} on {prompt.file.host}.
         </p>
       )}
-      <p className="notice">This tab goes to the sign-in page {prompt.appName} uses, and comes back to appOS after.</p>
+      <p className="notice">This tab goes to the sign-in page {prompt.appName} uses, and comes back to Alto after.</p>
       <div className="dialog-actions">
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Cancel
@@ -513,11 +513,11 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
       <p className="notice">
         {prompt.reason === "unreachable"
           ? prompt.blocked
-            ? `${prompt.host} is on your local network, and your browser blocks this appOS from it: allow Local network access for this site in the browser's site settings, then Continue.`
-            : `This appOS can't reach ${prompt.host} yet. If your browser asks, allow it to reach devices on your local network.`
+            ? `${prompt.host} is on your local network, and your browser blocks this Alto from it: allow Local network access for this site in the browser's site settings, then Continue.`
+            : `This Alto can't reach ${prompt.host} yet. If your browser asks, allow it to reach devices on your local network.`
           : prompt.reason === "login_required"
             ? `Sign in to ${prompt.host} so your apps can reach your files there.`
-            : `Let this appOS use your account on ${prompt.host} so your apps can reach your files there.`}
+            : `Let this Alto use your account on ${prompt.host} so your apps can reach your files there.`}
       </p>
       {prompt.reason !== "unreachable" && <p className="notice">You go to {prompt.host} to sign in, then come back here.</p>}
       <div className="dialog-actions">
@@ -553,7 +553,7 @@ function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {
       description={<p>{prompt.publisher}</p>}
     >
       <p className="notice">
-        With {prompt.to}, {prompt.appName}'s backend could send your data there; {prompt.from} can't. Not now keeps {prompt.from}, and appOS asks again the
+        With {prompt.to}, {prompt.appName}'s backend could send your data there; {prompt.from} can't. Not now keeps {prompt.from}, and Alto asks again the
         next time you open {prompt.appName}.
       </p>
       <div className="dialog-actions">

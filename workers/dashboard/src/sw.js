@@ -157,8 +157,8 @@ self.addEventListener("push", (event) => {
   const key = text(p?.key);
   const path = text(p?.path);
   event.waitUntil(
-    self.registration.showNotification(text(p?.name) ?? "appOS", {
-      body: lines.length ? lines.join("\n") : "Open appOS to see it.",
+    self.registration.showNotification(text(p?.name) ?? "Alto", {
+      body: lines.length ? lines.join("\n") : "Open Alto to see it.",
       icon: "/icons/icon-192.png",
       ...(key ? { tag: key } : {}),
       ...(typeof p?.at === "number" ? { timestamp: p.at } : {}),

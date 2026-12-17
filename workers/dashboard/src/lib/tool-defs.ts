@@ -36,7 +36,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "create_dev_app",
     title: "Create dev app",
     description:
-      "Creates a dev app: an app whose source files live in appOS and reload live as you " +
+      "Creates a dev app: an app whose source files live in Alto and reload live as you " +
       "write them. Plain HTML, CSS and ES modules run with no build step; bare imports " +
       "(e.g. react) need an import map, e.g. to https://esm.sh. The html template starts " +
       "with index.html, main.js and style.css, a welcome page to write over; react adds React's own files (/react/) and an " +
@@ -103,7 +103,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "open_app",
     title: "Open app",
     description:
-      "Shows an app in appOS. Dev apps open in the Dev viewer with their files and logs; " +
+      "Shows an app in Alto. Dev apps open in the Dev viewer with their files and logs; " +
       "installed apps open full screen. Logs are collected only while an app is open.",
     inputSchema: {
       type: "object",
@@ -147,7 +147,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "install_app_from_url",
     title: "Install app from URL",
     description:
-      "Downloads an app bundle (.swbn or .wbn) and installs it, once the person says yes in appOS. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.",
+      "Downloads an app bundle (.swbn or .wbn) and installs it, once the person says yes in Alto. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.",
     inputSchema: {
       type: "object",
       properties: { url: { type: "string", description: "URL of a .swbn or .wbn file." } },

@@ -74,7 +74,7 @@ export const refusalResponse = (r: Refusal) =>
 export async function gatewayResponse(request: Request, opts: CallBudget): Promise<Response> {
   const url = new URL(request.url);
   if (!/^\/v\d+\/ai\/language-model$/.test(url.pathname)) {
-    return gatewayError(404, "not_found", `appOS's AI gateway serves language models only, not ${url.pathname}.`);
+    return gatewayError(404, "not_found", `Alto's AI gateway serves language models only, not ${url.pathname}.`);
   }
   if (request.method !== "POST") return gatewayError(404, "not_found", "POST a language model call.");
   // Read only up to the cap, declared length or not.
@@ -175,7 +175,7 @@ export async function modelCall(
     // Stopped after it went out: the provider may have billed it.
     await end(call.signal?.aborted ? meter.cost(modelId) : 0);
     const { message, status } = plain(e);
-    if (status === 401) return refusalResponse({ status: 403, type: "invalid_request_error", code: "bad-key", message: "Anthropic refused the AI key saved in appOS Settings." });
+    if (status === 401) return refusalResponse({ status: 403, type: "invalid_request_error", code: "bad-key", message: "Anthropic refused the AI key saved in Alto Settings." });
     if (status === 429) return gatewayError(429, "rate_limit_exceeded", message);
     if (status === 400) return gatewayError(400, "invalid_request_error", message);
     return gatewayError(502, "internal_server_error", message);

@@ -91,7 +91,7 @@ interface VerifyOptions {
 
 export async function verifyBundle(bytes: Uint8Array, options: VerifyOptions = {}): Promise<VerifiedBundle> {
   if (!isSigned(bytes)) {
-    throw new VerifyError(isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles (.swbn)." : "This is not an app bundle.");
+    throw new VerifyError(isWebBundle(bytes) ? "This app is not signed. Alto runs only signed bundles (.swbn)." : "This is not an app bundle.");
   }
   const signed = parseSignedBundle(bytes);
   // A .swbn: one SHA-512 of the .wbn, which the signatures sign and is the bundle's hash. An appOS bundle: its build

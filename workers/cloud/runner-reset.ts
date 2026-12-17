@@ -53,7 +53,7 @@ export const isRestart = (e: unknown): boolean =>
 
 /** The answer to a request a reset or a dropped connection cut off: try again in a second. */
 export function cutAnswer(): Response {
-  return Response.json({ error: "restarting", message: "appOS was interrupted. Try again." }, { status: 503, headers: { "Retry-After": "1", "Cache-Control": "no-store" } });
+  return Response.json({ error: "restarting", message: "Alto was interrupted. Try again." }, { status: 503, headers: { "Retry-After": "1", "Cache-Control": "no-store" } });
 }
 
 /** A runner's cutAnswer, marked for the edge (toRunner). */

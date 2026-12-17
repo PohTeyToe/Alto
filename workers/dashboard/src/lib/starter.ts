@@ -71,7 +71,7 @@ export function starterFiles(title: string): Record<string, string> {
           </div>
           <div>
             <dt><code>style.css</code></dt>
-            <dd>How the page looks, in light and in dark. It starts as a small copy of appOS's own look.</dd>
+            <dd>How the page looks, in light and in dark. It starts as a small copy of Alto's own look.</dd>
           </div>
           <div>
             <dt><code>main.js</code></dt>
@@ -133,7 +133,7 @@ export function starterFiles(title: string): Record<string, string> {
         <h2>Good to know</h2>
         <ul>
           <li>Files are text. Draw pictures as SVG.</li>
-          <li>This draft is kept in this browser. Clearing the browser's data for appOS removes it.</li>
+          <li>This draft is kept in this browser. Clearing the browser's data for Alto removes it.</li>
           <li>The home screen copy keeps its own data, apart from what the app keeps while it runs here.</li>
           <li>
             What an app puts in <code>localStorage</code> or IndexedDB is a cache, and some browsers empty it when
