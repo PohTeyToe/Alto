@@ -16,7 +16,8 @@
 // It also keeps what a command sends to /dev/null. bash opens a redirection's file itself (`2>/dev/null`, `>/dev/null`),
 // for a builtin in the shell and for a program in the process it starts before the program runs. When it opens
 // exactly /dev/null to write, this gives it a pipe instead, whose other end a process of its own reads to its end:
-// it keeps the first CAP bytes in /trace/bakeoff/null/<id>.txt and drops the rest, so a write never waits or fails, as
+// it keeps the first CAP bytes in /trace/bakeoff/null/<id>.txt (whole UTF-8 characters, up to the first byte that
+// isn't UTF-8; <id>.cut when it cut any) and drops the rest, so a write never waits or fails, as
 // /dev/null's never do. Where that can't be set up, the open is /dev/null's. A read of /dev/null, or any other path,
 // is never touched. It writes
 //
@@ -120,18 +121,58 @@ static int (*real_dup2)(int, int);
 static int (*real_close)(int);
 static int (*real_fcntl)(int, int, ...);
 
-/** The process that reads a keeper pipe's end `in` to its end: the first CAP bytes to `out`, the rest dropped. */
-static void keep(int in, int out) {
-  char buf[65536];
-  size_t kept = 0;
+/**
+ * How many bytes at the start of buf[0..n) are whole UTF-8 characters, as a strict decoder takes them (no overlong
+ * form, no surrogate, nothing past U+10FFFF); *bad when it stopped at a byte that can't start or go on one (rather than
+ * at a character the end cut off).
+ */
+static size_t whole(const unsigned char *b, size_t n, int *bad) {
+  size_t i = 0;
+  *bad = 0;
+  while (i < n) {
+    unsigned c = b[i];
+    size_t len = c < 0x80 ? 1 : c >= 0xC2 && c <= 0xDF ? 2 : c >= 0xE0 && c <= 0xEF ? 3 : c >= 0xF0 && c <= 0xF4 ? 4 : 0;
+    if (!len) return *bad = 1, i;
+    unsigned lo = c == 0xE0 ? 0xA0 : c == 0xF0 ? 0x90 : 0x80;
+    unsigned hi = c == 0xED ? 0x9F : c == 0xF4 ? 0x8F : 0xBF;
+    for (size_t j = 1; j < len; j++) {
+      if (i + j >= n) return i;
+      unsigned d = b[i + j];
+      if (d < (j == 1 ? lo : 0x80) || d > (j == 1 ? hi : 0xBF)) return *bad = 1, i;
+    }
+    i += len;
+  }
+  return i;
+}
+
+/**
+ * The process that reads a keeper pipe's end `in` to its end, keeping in `out` the first CAP bytes of whole UTF-8
+ * characters, up to the first byte that isn't UTF-8 (the run's record takes text alone), and dropping the rest. When
+ * it cut anything, `cut` (the same name, .cut) says so.
+ */
+static void keep(int in, int out, const char *cut) {
+  unsigned char held[CAP + 65536];
+  size_t have = 0, kept = 0;
+  int done = 0, bad = 0;
   for (;;) {
+    unsigned char buf[65536];
     ssize_t n = read(in, buf, sizeof buf);
     if (n < 0 && errno == EINTR) continue;
     if (n <= 0) break;
-    if (kept < CAP + 1) {
-      size_t take = (size_t)n < CAP + 1 - kept ? (size_t)n : CAP + 1 - kept;
-      if (write(out, buf, take) > 0) kept += take;
-    }
+    if (done) continue;
+    memcpy(held + have, buf, (size_t)n);
+    have += (size_t)n;
+    size_t ok = whole(held, have, &bad);
+    if (kept + ok > CAP) ok = whole(held, CAP - kept, &bad), done = 1;
+    if (bad) done = 1;
+    if (ok && write(out, held, ok) > 0) kept += ok;
+    memmove(held, held + ok, have - ok);
+    have -= ok;
+  }
+  // A character the end cut off is a cut too.
+  if (done || have) {
+    int f = open(cut, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (f >= 0) (void)!write(f, "cut\n", 4), close(f);
   }
 }
 
@@ -165,7 +206,9 @@ static int keeper(int flags) {
       dup2(fds[0], 0);
       dup2(out, 1);
       close_range(2, ~0U, 0);
-      keep(0, 1);
+      char cut[100];
+      snprintf(cut, sizeof cut, "%.*s.cut", (int)(strlen(path) - 4), path);
+      keep(0, 1, cut);
     }
     _exit(0);
   }

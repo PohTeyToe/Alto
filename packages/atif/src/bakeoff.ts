@@ -25,8 +25,7 @@ export const BAKEOFF_NAMESPACE = "com.assistant-ui.bakeoff";
 const LOG = "bakeoff/commands.jsonl";
 const IO = "bakeoff/io.jsonl";
 const OUTPUT_MAX = 64 * 1024;
-/** What io.c keeps of each open of /dev/null (it keeps a byte past it, so a cut one shows). */
-const NULL_MAX = 64 * 1024;
+
 /** How much of a call's command the record keeps (commands.bash). */
 const CALL_MAX = 65536;
 
@@ -194,13 +193,12 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files
   }
   for (const [id, { cmd, fds }] of keepers) {
     const text = files.get(`bakeoff/null/${id}.txt`);
-    if (!cmd || !text || !fds.size) continue;
+    if (!cmd || !(text || files.has(`bakeoff/null/${id}.cut`)) || !fds.size) continue;
     const d = (cmd.out.discarded ??= {});
-    const bytes = new TextEncoder().encode(text);
-    const kept = bytes.length > NULL_MAX ? new TextDecoder().decode(bytes.subarray(0, NULL_MAX)).replace(/\uFFFD$/, "") : text;
-    if (bytes.length > NULL_MAX) d.truncated = true;
+    // io.c keeps 64 KB of whole characters at most, and says when it cut any.
+    if (files.has(`bakeoff/null/${id}.cut`)) d.truncated = true;
     const to = fds.has(1) ? "stdout" : "stderr";
-    d[to] = (d[to] ?? "") + kept;
+    d[to] = (d[to] ?? "") + text;
   }
   // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
   // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each
