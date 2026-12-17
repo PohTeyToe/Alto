@@ -2,8 +2,8 @@
 // file's code beside it, as Bakeoff shows a run's files. Both are Pierre's and as they come: the tree is @pierre/trees,
 // the code @pierre/diffs's File (GitHub's light or dark theme, code-theme.ts, by the page's prefers-color-scheme), an image as itself.
 // The example's highlighted lines (what its agent changed, or its essential lines: essentials.ts) are highlighted, and
-// the tree marks the files that have them. Loaded on the first visit to a Code
-// tab, so the App tab doesn't pay for them.
+// the tree marks the files that have them. A chunk of its own, which the page loads and draws hidden once it is idle
+// (App.tsx useMounted), so the App tab doesn't wait for it and the Code tab opens at once.
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -59,7 +59,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
     [contents, showing],
   );
   return (
-    <section className="pane source-pane" id="panel-source" role="tabpanel" aria-labelledby={`tab-source-${codebase.dir}`}>
+    <section className="pane source-pane">
       <aside className="files">
         <Files slug={slug} codebase={codebase} current={file} />
       </aside>

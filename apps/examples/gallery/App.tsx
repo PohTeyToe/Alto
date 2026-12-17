@@ -120,27 +120,37 @@ export function App() {
                 </HostBoundary>
               </div>
             </section>
-            {example.codebases
-              .filter((c) => opened.has(`${example.slug}:code:${c.dir}`))
-              .map((c) => (
-                <div key={c.dir} className="pane-slot" hidden={!(tab === "code" && c === open)}>
+            {/* Each tab's panel is there from the start, for its tab to name; what it shows is drawn once mounted. */}
+            {example.codebases.map((c) => (
+              <div
+                key={c.dir}
+                className="pane-slot"
+                id={`panel-source-${c.dir}`}
+                role="tabpanel"
+                aria-labelledby={`tab-source-${c.dir}`}
+                hidden={!(tab === "code" && c === open)}
+              >
+                {opened.has(`${example.slug}:code:${c.dir}`) && (
                   <Suspense fallback={<section className="pane source-pane" />}>
                     <Source slug={example.slug} codebase={c} file={c === open ? current : (lastFile.current.get(`${example.slug}:${c.dir}`) ?? c.main)} />
                   </Suspense>
-                </div>
-              ))}
-            {opened.has(`${example.slug}:source`) &&
-              (example.prompt || example.trajectory ? (
-                <section className="pane transcript-pane" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden={tab !== "source"}>
-                  <Suspense fallback={<div className="transcript-scroll" />}>
-                    <Transcript prompt={example.prompt} trajectory={example.trajectory} />
-                  </Suspense>
-                </section>
-              ) : (
-                <section className="pane empty-pane" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden={tab !== "source"}>
-                  <p className="muted">No source for this example yet: the prompt it was made from and the agent's run aren't kept with it.</p>
-                </section>
-              ))}
+                )}
+              </div>
+            ))}
+            <div className="pane-slot" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden={tab !== "source"}>
+              {opened.has(`${example.slug}:source`) &&
+                (example.prompt || example.trajectory ? (
+                  <section className="pane transcript-pane">
+                    <Suspense fallback={<div className="transcript-scroll" />}>
+                      <Transcript prompt={example.prompt} trajectory={example.trajectory} />
+                    </Suspense>
+                  </section>
+                ) : (
+                  <section className="pane empty-pane">
+                    <p className="muted">No source for this example yet: the prompt it was made from and the agent's run aren't kept with it.</p>
+                  </section>
+                ))}
+            </div>
           </div>
         </main>
       )}
