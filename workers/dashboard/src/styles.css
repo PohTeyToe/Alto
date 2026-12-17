@@ -845,15 +845,16 @@ select:disabled {
   width: 18px;
   height: 18px;
 }
-/* The Files tab: the Files app's own icon, at the glyphs' size, bare: no tile, no edge. */
+/* The Files tab: the Files app's own icon, at the glyphs' size, bare: no tile, no edge. Without one, its monogram
+   keeps its tile. */
 .float-bar.home-tabs button.home-tab-app {
   --icon: 18px;
 }
-.float-bar.home-tabs button.home-tab-app .icon-tile {
+.float-bar.home-tabs button.home-tab-app .icon-tile:not(.monogram) {
   border-radius: 0;
   background: none;
 }
-.float-bar.home-tabs button.home-tab-app .icon-tile::after {
+.float-bar.home-tabs button.home-tab-app .icon-tile:not(.monogram)::after {
   content: none;
 }
 .float-bar.home-tabs button.home-tab-app .icon-tile img {
