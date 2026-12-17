@@ -21,6 +21,7 @@ import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import type { DevApp } from "../lib/dev-store";
 import { isStarter } from "../lib/starter";
+import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
@@ -532,25 +533,29 @@ function ChatPreview({ app, restart, hidden }: { app: DevApp; restart: number; h
   const running = useAuiState((s) => s.thread.isRunning);
   const loading = running && isStarter(app.files["/index.html"]);
   return (
-    <div className="chat-side-view reveal" hidden={hidden} data-loading={loading ? "" : undefined} aria-busy={loading || undefined}>
-      <div className="reveal-skeleton" aria-hidden>
-        <span className="skeleton" style={{ width: 96, height: 24 }} />
-        <span className="skeleton" style={{ width: "72%" }} />
-        <span className="skeleton" style={{ width: "56%" }} />
-        <span className="skeleton" style={{ width: "100%", height: 32, borderRadius: "var(--radius-full)" }} />
-        {[64, 48, 72].map((width) => (
-          <span key={width} className="reveal-row">
-            <span className="skeleton" style={{ width: 36, height: 36, borderRadius: "var(--radius-md)" }} />
-            <span className="reveal-lines">
-              <span className="skeleton" style={{ width: 72 }} />
-              <span className="skeleton" style={{ width: `${width}%` }} />
-            </span>
-          </span>
-        ))}
-      </div>
-      <div className="reveal-content">
+    <div className="chat-side-view" hidden={hidden}>
+      <SkeletonReveal
+        loading={loading}
+        skeleton={
+          <div className="chat-side-skeleton">
+            <Skeleton width={96} height={24} />
+            <Skeleton width="72%" />
+            <Skeleton width="56%" />
+            <Skeleton width="100%" height={32} radius="var(--radius-full)" />
+            {[64, 48, 72].map((width) => (
+              <span key={width} className="chat-side-row">
+                <Skeleton width={36} height={36} radius="var(--radius-md)" />
+                <span className="chat-side-lines">
+                  <Skeleton width={72} />
+                  <Skeleton width={`${width}%`} />
+                </span>
+              </span>
+            ))}
+          </div>
+        }
+      >
         <DevPreview app={app} restart={restart} />
-      </div>
+      </SkeletonReveal>
     </div>
   );
 }

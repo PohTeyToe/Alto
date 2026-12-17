@@ -7547,76 +7547,34 @@ a.agents-row:hover {
   max-height: min(380px, calc(100dvh - 16px));
 }
 
-/* The design system's SkeletonReveal: shapes that pulse in the content's place, then cross-fade into it. */
-.reveal {
-  display: grid;
-}
-.reveal > * {
-  grid-area: 1 / 1;
-  min-width: 0;
+/* Chat's right panel while the assistant writes a new app: the design system's SkeletonReveal, drawn as a page. */
+.chat-side-view > .reveal {
+  flex: 1;
   min-height: 0;
 }
-.reveal-skeleton {
+.chat-side-view .reveal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.chat-side-skeleton {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 24px;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity 400ms ease-in-out,
-    visibility 0s linear 400ms;
 }
-.reveal-content {
-  display: flex;
-  flex-direction: column;
-  transition:
-    opacity 400ms ease-in-out,
-    filter 400ms ease-in-out;
-}
-.reveal[data-loading] .reveal-skeleton {
-  opacity: 1;
-  visibility: visible;
-  transition: none;
-}
-.reveal[data-loading] .reveal-content {
-  opacity: 0;
-  filter: blur(2px);
-  visibility: hidden;
-  transition: none;
-}
-.skeleton {
-  display: block;
-  flex: none;
-  height: 12px;
-  border-radius: var(--radius-xs);
-  background: var(--fill-selected);
-  animation: skeleton-pulse 900ms ease-in-out infinite alternate;
-}
-@keyframes skeleton-pulse {
-  to {
-    opacity: 0.45;
-  }
-}
-.reveal-row {
+.chat-side-row {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-top: 8px;
 }
-.reveal-lines {
+.chat-side-lines {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.chat-side-view.reveal {
-  display: grid;
-}
-.chat-side-view.reveal[hidden] {
-  display: none;
 }
 /* The composer's model: the picked one's name over a menu of them. */
 .chat .chat-model {
