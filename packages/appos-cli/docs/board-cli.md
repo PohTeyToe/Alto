@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at 9ee8a0303366b378f80e99594109499fc1f4327d: change it there, then pnpm -C packages/appos-cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.
@@ -18,7 +18,7 @@ This CLI stays for named agents (`BOARD_AGENT`, a standing agent's folder), whic
 npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && appos setup
 ```
 
-The appOS CLI's Board module is this code: appOS takes a copy of `src` (but the tests, and `edition.ts`, `self-update.ts` and `release.ts`, which it has its own of), `docs` and this README with its `pnpm sync:board`, and `src/edition.ts` is where the two CLIs differ. So where this file says `board`, the appOS CLI's is `appos board` (or its board command), and its config folder is `~/.config/appos`.
+The appOS CLI's Board module is this code: appOS takes a copy of `src` (but `edition.ts`, `self-update.ts` and `release.ts`, which it has its own of), `docs` and this README with its `pnpm sync:board`, and `src/edition.ts` is where the two CLIs differ. So where this file says `board`, the appOS CLI's is `appos board` (or its board command), and its config folder is `~/.config/appos`.
 
 appos copies this CLI's config folder at its first command, so the boards, the sign-in and the paired devices come along. `appos setup` adds the board command and takes the board plugin out of Claude Code, since the appos plugin does its work.
 
@@ -59,9 +59,9 @@ Its Claude Code plugin is installed in Claude Code itself, so every `claude` ses
 
 The `board` command is a launcher in npm's global bin (`--bin <dir>` for another folder) that runs the CLI on the Node that built it, by its full path: a harness that puts an older Node first on its PATH still runs the hooks and `board mcp` on this one. Install again after you remove that Node. The plugins go in when `claude`, `codex` and `agy` are on the PATH (`--no-plugin`: none).
 
-Installing again, or building (`pnpm build`, `pnpm test`), keeps `board` working the whole time. The CLI is built into a new folder (`dist-<time>-<pid>`, by `scripts/build.sh`, one build at a time), and `dist`, a link, switches to it in one rename. A command that starts during a build runs the old CLI or the new one. The build before stays for commands still running on it; older ones are removed.
+Installing again, or building (`pnpm build`), keeps `board` working the whole time. The CLI is built into a new folder (`dist-<time>-<pid>`, by `scripts/build.sh`, one build at a time), and `dist`, a link, switches to it in one rename. A command that starts during a build runs the old CLI or the new one. The build before stays for commands still running on it; older ones are removed.
 
-Try everything against a board on this machine, without touching your config: `packages/cli/scripts/try.sh`. All test steps: [docs/testing.md](https://github.com/assistant-ui/board/blob/main/packages/cli/docs/testing.md).
+Try everything against a board on this machine, without touching your config: `packages/cli/scripts/try.sh`.
 
 ## What is here
 

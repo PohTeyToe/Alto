@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at 9ee8a0303366b378f80e99594109499fc1f4327d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open
@@ -33,7 +33,7 @@ export type SessionState = "open" | "wrapping" | "ended";
 /** `agent`: the agent of the owner's that answers in it (AUI-439: he picks one beside Send when several are connected). */
 /** `closedAt`: when the owner closed its tab (AUI-485): open still; no tab of his until he opens it again, or a message there opens it (AUI-536). */
 /**
- * `launch`: a session agent's session (AUI-719): its owner asked for a coding agent of that kind (claude, antigravity),
+ * `launch`: a session agent's session (AUI-719): its owner asked for a coding agent of that kind (claude, codex, antigravity),
  * which answers there as `agent`; `heardAt`: when it first showed up.
  */
 export type Session = { id: string; title: string | null; state: SessionState; startedAt: number; endsAt?: number; endedAt?: number; digest?: string; by?: string; agent?: string; closedAt?: number; launch?: string; heardAt?: number };
@@ -89,7 +89,7 @@ const SESSION_MESSAGE_RULE = (id: string, sid: string) =>
  */
 const LAUNCH_SESSION_AGENT = (kind: string, sid: string, name: string) => `harness-launcher start ${kind} --session ${sid} --name ${name}`;
 
-export const SESSION_AGENT_KINDS: Record<string, string> = { claude: "Claude Code", antigravity: "Antigravity" };
+export const SESSION_AGENT_KINDS: Record<string, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 /** The command that answers in a session, under one of its messages when `id` names it: a session event's `next`. */
 const SESSION_SAY = (sid: string, id?: string) => `board session say --session ${sid}${id ? ` --reply-to ${id}` : ""} '<reply>'`;

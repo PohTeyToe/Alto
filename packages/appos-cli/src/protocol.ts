@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/protocol.ts at 9ee8a0303366b378f80e99594109499fc1f4327d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/protocol.ts at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The parts of the `board` protocol this client reads and writes (the target schema: tasks, steps, agents, events,
  * commands, refusals). Only target-schema shapes: nothing here reads the older card shape.
@@ -8,7 +8,7 @@ export const BOARD_PROTOCOL = { name: "board", version: "2026-11-22" } as const;
 /**
  * The CLI contract this CLI speaks (x-board-cli-contract): a board refuses a CLI below its own, and nothing else locks a
  * CLI out. The board's copy, and when to bump it (both together): CLI_CONTRACT in packages/board-engine's
- * protocol/board.ts. cli.test.ts checks they match; update.ts reads this line from dist/protocol.js on disk.
+ * protocol/board.ts. Keep them the same; update.ts reads this line from dist/protocol.js on disk.
  */
 export const CLI_CONTRACT = 1;
 

@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/codex-integration.md at 9ee8a0303366b378f80e99594109499fc1f4327d: change it there, then pnpm -C packages/appos-cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/codex-integration.md at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board. -->
 # Codex on the board: the plugin, `board codex`, and agentdoc's way
 
 Nov 25, 2026, against codex-cli 0.142.5 (the one inside Codex.app).
@@ -53,7 +53,6 @@ codex-cli 0.142.5 ran with a temporary `CODEX_HOME`, a local stand-in for the Op
 - **With the plugin installed too.** There was one agent (the same id), its hooks ran, and the wake-up still worked.
 - **Approvals.** For a turn the board started, Codex asks the TUI (the thread's subscriber), so the person approves as usual.
 - **Sandbox.** Under Codex's default sandbox (no network) with nobody to approve, a headless agent's `board note` hung, and the app server's own `-c` didn't reach the threads it starts. So the headless thread starts in workspace-write with the network on; then the note landed.
-- **Tests.** `src/codex-wake.test.ts` covers this with a stand-in Codex (a WebSocket app server and a TUI client).
 
 ## Limits of `board codex`
 

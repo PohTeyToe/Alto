@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/antigravity-integration.md at 9ee8a0303366b378f80e99594109499fc1f4327d: change it there, then pnpm -C packages/appos-cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/antigravity-integration.md at 8ef724395f80aed7feeb716843693aed57b74c00: change it there, then pnpm -C packages/appos-cli sync:board. -->
 # Antigravity on the board
 
 Dec 3, 2026, against the Antigravity CLI (`agy`) 1.5.24, run with a stand-in model on a board on this machine.
@@ -59,7 +59,6 @@ With the real `agy` 1.5.24, never signed in. A stand-in Gemini server on this ma
 - **Terminal UI.** `board antigravity` under a terminal did the same: registered, listener started, woken by a task, note landed, gone on exit.
 - **Busy agent.** A message sent while the agent was in a turn reached it in that turn.
 - **MCP.** `tasks` works. `events` refuses with "no agent": Antigravity starts the MCP server with no conversation in its environment, so it can't tell which agent reads. Use `board events` instead.
-- **Tests.** `src/antigravity.test.ts` runs the hook mapping, the install and the listener's whole life (join, wake, once per conversation, goodbye) against a stand-in `agy`.
 
 Not checked:
 
