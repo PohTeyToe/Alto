@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pnpm app:new <name> [<Title>] [--single] [--description <text>]: a new appOS app, apps/<name>, as a copy of the baseline app (apps/baseline), which
 // has every feature apps share and nothing else: auto updates from its own feed, a Statewire host for the page's live
-// state, an MCP server for agents (which the appOS CLI reaches with `appos attach`), and appos-ui's look.
+// state, an MCP server for agents (which the appOS CLI reaches with `appos attach`), and the kit's look (appos-ui/kit).
 //
 //   - Copies apps/baseline to apps/<name>, with Baseline and baseline, as whole words, renamed to <Title> and <name>,
 //     and a dev port of its own. Its manifest's description is --description, or empty: the baseline's is about the

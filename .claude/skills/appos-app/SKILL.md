@@ -31,9 +31,8 @@ pnpm install
 pnpm app:stub <name>                                                             # the page, live, at the address it prints
 ```
 
-`app:new` copies `apps/baseline`, which already has everything apps share: a live file, roles, agent tools and updates.
-Its page is still in appos-ui's older look: draw it with the kit instead (`design.md`), `appos-ui/kit.css` in place of
-`appos-ui/styles.css` and the kit's components in place of `appos-ui`'s. Read the four files below before you change them, then replace its notes with your app. It also makes the app's signing key in `~/.config/appos/keys`, outside the repo: never print, move or commit it.
+`app:new` copies `apps/baseline`, which already has everything apps share: a live file, roles, agent tools and updates,
+on a page drawn with the kit. Read the four files below before you change them, then replace its notes with your app. It also makes the app's signing key in `~/.config/appos/keys`, outside the repo: never print, move or commit it.
 
 | File | Holds |
 |---|---|

@@ -14,8 +14,6 @@ Use the kit's component or class when there is one, and its tokens for everythin
 out in an app's CSS is a mistake. Don't mix in `appos-ui` (its Button, Dialog...) or Tailwind classes: that is the older
 look. Its modules without one (`appos-ui/live`'s `useCanWrite`, `keys`, `clipboard`, `ago`) are fine.
 
-For `apps/`, this page wins over `workers/dashboard/src/lib/skills/design.md`.
-
 ## The page
 
 - **Ground.** The page is `--ground`. What the app is about stands on it: a canvas that fills the window, or one column up

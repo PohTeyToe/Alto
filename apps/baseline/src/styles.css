@@ -1,2 +1,49 @@
-/* The look is appOS's (packages/appos-ui): nomOS's and the Board's tokens, type and components. */
-@import "appos-ui/styles.css";
+/* The look is the kit's (appos-ui/kit.css, .claude/skills/appos-app/design.md). Below is only Baseline's own. */
+@import "appos-ui/kit.css";
+
+/* One column of notes on the ground, clear of the bar; what scrolls fades out under it. */
+.page {
+  height: 100%;
+  overflow-y: auto;
+  padding: 72px 16px 96px;
+  -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
+  mask-image: linear-gradient(transparent 16px, #000 60px);
+}
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.column > .field {
+  padding-right: 2px;
+}
+
+/* A note: its words, and Remove. The card's 16 less its 6 is a row's 10. */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 2px 7px 10px;
+  border-radius: 10px;
+  list-style: none;
+}
+.note > p {
+  flex: 1;
+  min-width: 0;
+  margin: 5px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.card {
+  margin: 0;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}

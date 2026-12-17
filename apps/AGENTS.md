@@ -1,1 +1,1 @@
-- Before creating or styling an app, read `workers/dashboard/src/lib/skills/design.md`: the Base design system's rules. Every app follows it.
+- Before creating or styling an app, read `.claude/skills/appos-app/design.md`: the kit, appOS apps' design system. Every app follows it.

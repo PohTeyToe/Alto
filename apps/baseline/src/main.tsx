@@ -1,11 +1,13 @@
 // Baseline's page: the file's notes, live for everyone on the file. The state and the commands are the file's
 // Statewire host's (backend/src/host.ts), over cloudTransport; an agent's note shows the moment it is added. Nothing
-// is kept here. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
+// is kept here. Drawn with the kit (appos-ui/kit, .claude/skills/appos-app/design.md): the notes on the ground, the
+// controls floating over them.
 import "./styles.css";
+import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
-import { Button, confirm, Input } from "appos-ui";
-import { Offline, useCanWrite, Waiting } from "appos-ui/live";
+import { Confirm, Icon, IconButton, Toasts, Waiting, type Toast } from "appos-ui/kit";
+import { useCanWrite } from "appos-ui/live";
 import { useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -13,23 +15,25 @@ import type { Commands, State } from "../backend/src/host";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
+type Note = State["notes"][number];
+
 function Notes({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
   const [text, setText] = useState("");
-  const [problem, setProblem] = useState<string>();
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [removing, setRemoving] = useState<Note>();
 
   async function run(work: () => Promise<unknown>) {
     try {
       await work();
-      setProblem(undefined);
     } catch (e) {
-      setProblem(errorText(e));
+      setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
     }
   }
 
-  /** The note on its way: Add waits until it's in (disabled), so neither it nor a note typed meanwhile is lost or added twice. */
+  /** The note on its way: Add waits until it's in, so neither it nor a note typed meanwhile is lost or added twice. */
   const adding = useRef(false);
   const [sending, setSending] = useState(false);
 
@@ -46,52 +50,72 @@ function Notes({ worker }: { worker: LiveWorker }) {
     });
   }
 
-  if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the notes…" failed="The notes didn't load." />;
   return (
     <>
-      <Offline connection={connection} unsaved={canEdit} className="pt-3" />
-      {canEdit ? (
-        <form aria-label="Add a note" className="flex items-center gap-1 py-3" onSubmit={add}>
-          <Input aria-label="Note" placeholder="A note" value={text} className="h-control flex-1" onChange={(e) => setText(e.target.value)} />
-          <Button type="submit" variant="secondary" disabled={!text.trim() || sending}>
-            Add
-          </Button>
-        </form>
+      <Bar viewOnly={!!state && !canEdit} />
+      {!state ? (
+        <Waiting connection={connection} worker={worker} what="notes" />
       ) : (
-        <p className="py-3 text-meta text-muted-foreground">View only</p>
+        <main className="page">
+          <div className="column">
+            {canEdit && (
+              <form aria-label="Add a note" className="field" onSubmit={add}>
+                <input aria-label="Note" placeholder={state.notes.length ? "A note" : "No notes yet. Add one"} value={text} onChange={(e) => setText(e.target.value)} />
+                <IconButton type="submit" icon={ArrowUp02Icon} label="Add" className="send" disabled={!text.trim() || sending} />
+              </form>
+            )}
+            {state.notes.length > 0 && (
+              <ul className="card">
+                {state.notes.map((note) => (
+                  <li key={note.id} className="note">
+                    <p>{note.text}</p>
+                    {canEdit && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setRemoving(note)} />}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!canEdit && !state.notes.length && <p className="quiet">No notes yet.</p>}
+            <p className="quiet">Agents reach this file with the Alto CLI: appos attach &lt;this file's link, from Share&gt;.</p>
+          </div>
+        </main>
       )}
-      {problem && <p className="pb-2 text-meta text-destructive">{problem}</p>}
-      {state.notes.map((note) => (
-        <article key={note.id} className="flex items-baseline gap-2 border-b py-2.5">
-          <p className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{note.text}</p>
-          {canEdit && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              onClick={async () => (await confirm({ title: "Remove this note?", text: "It's gone for everyone on the file.", action: "Remove" })) && void run(() => commands.remove(note.id))}
-            >
-              Remove
-            </Button>
-          )}
-        </article>
-      ))}
-      {!state.notes.length && <p className="py-6 text-center text-muted-foreground">No notes yet.</p>}
-      <footer className="pt-4 pb-8 text-meta text-muted-foreground">
-        <p>Agents reach this file with the Alto CLI: appos attach &lt;this file's link, from Share&gt;.</p>
-      </footer>
+      <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => run(() => commands.remove(removing!.id))}>
+        It's gone for everyone on the file.
+      </Confirm>
+      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
 }
 
-function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
+function Bar({ viewOnly }: { viewOnly?: boolean }) {
   return (
-    <div className="text-body">
-      <header className="sticky top-0 z-10 flex h-bar items-center border-b bg-background px-gutter">
-        <h1 className="text-title">Baseline</h1>
-      </header>
-      <main className="mx-auto max-w-3xl px-gutter">{worker ? <Notes worker={worker} /> : <p className="py-6 text-center text-muted-foreground">{problem}</p>}</main>
-    </div>
+    <header className="bar">
+      <div className="bar-side">
+        <h1 className="pill is-words">
+          <Icon name={Note01Icon} />
+          <span>Baseline</span>
+        </h1>
+      </div>
+      <div className="bar-side">
+        {viewOnly && (
+          <p className="pill is-words">
+            <span>View only</span>
+          </p>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
+  if (worker) return <Notes worker={worker} />;
+  return (
+    <>
+      <Bar />
+      <div className="alone" role="alert">
+        <p>{problem}</p>
+      </div>
+    </>
   );
 }
 
