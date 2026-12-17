@@ -148,6 +148,7 @@ async function cloudRequest(
   msg: Record<string, unknown>,
   embed?: EmbedOf,
   loadCurrent?: () => Promise<InstalledApp>,
+  open: (id: string) => void = (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
 ): Promise<Record<string, unknown>> {
   if (SHELL_ACTIONS.has(String(msg.type)) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
   // A file another app shows (appos.embedFile) is read-only: its frame starts and reads, and changes nothing through
@@ -229,7 +230,7 @@ async function cloudRequest(
       if (!id) throw new CloudError("cancelled", "No file was made.");
       const made = (await getLiveFile(id))!;
       // Not over another tab the person went to while it was made: the app gets the file either way.
-      if (window.location.pathname === at) window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: made.id }));
+      if (window.location.pathname === at) open(made.id);
       // Not `id`: that names the request its reply answers.
       return { file: made.id, kind: made.kind };
     }
@@ -248,7 +249,7 @@ async function cloudRequest(
       // appos.openLiveFile(id): another of this app's own files, in its tab, as App info opens it.
       const file = typeof msg.file === "string" ? await getLiveFile(msg.file) : undefined;
       if (!file || file.app !== app.id) throw new CloudError("no-file", "That file is gone.");
-      window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: file.id }));
+      open(file.id);
       return {};
     }
     case "appos:files-open": {
@@ -269,7 +270,7 @@ async function cloudRequest(
       const file = ownAt(own, msg.address);
       // Another app's, one they can't reach, or nothing: the same answer.
       if (!file) throw new CloudError("no-file", "None of this app's files you can open is at that address.");
-      window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openHomeFile(file) }));
+      open(await openHomeFile(file));
       return {};
     }
     case "appos:open-web": {
@@ -557,6 +558,11 @@ interface LaunchHandlers {
    * found. A refusal from another LiveWorker than the file's says nothing about the file.
    */
   onAccess?: (problem: AccessProblem | null) => void;
+  /**
+   * The frame is shown outside a tab (Developer's preview): a file of its own the app opens or makes
+   * (appos.files.open(address), newLiveFile(), openLiveFile()) comes here, by its live file's id, not to a tab.
+   */
+  onOpenFile?: (id: string) => void;
 }
 
 /** sign-in-required: signed out, and the app's server (its route handlers) answered so: it runs only signed in. */
@@ -671,7 +677,7 @@ const movesGoing = new Map<string, Promise<boolean>>();
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
   { startPath, persist = true, liveFile, embed, early, paints = false, hold }: LaunchOptions = {},
 ): () => void {
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
@@ -1064,7 +1070,7 @@ export function launch(
         return;
       }
       const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
-      void cloudRequest(app, liveFile, msg, embed, currentApp)
+      void cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile)
         .then(reply, (e: unknown) =>
           reply({
             ...(e instanceof CloudError ? e.details : {}),

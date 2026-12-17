@@ -735,10 +735,11 @@ export function AppPreview({ app, restart, file, onFile }: { app: InstalledApp; 
       </div>
     );
   }
-  return <AppFrame key={file?.id} app={app} restart={restart} file={file} />;
+  return <AppFrame key={file?.id} app={app} restart={restart} file={file} onFile={onFile} />;
 }
 
-function AppFrame({ app, restart, file }: { app: InstalledApp; restart: number; file: LiveFile | undefined }) {
+/** `onFile`: a file the app opens or makes, its own start page's pick among them, runs here too, not in a tab. */
+function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: number; file: LiveFile | undefined; onFile: (file: LiveFile | undefined) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -754,7 +755,12 @@ function AppFrame({ app, restart, file }: { app: InstalledApp; restart: number; 
     void grantsOf(app.bundleId).then((grants) => {
       if (cancelled) return;
       iframe.allow = frameAllowFor(app.permissions, grants, app.apis);
-      stop = launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) }, { liveFile: file });
+      stop = launch(
+        iframe,
+        app,
+        { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false), onOpenFile: (id) => void getLiveFile(id).then(onFile) },
+        { liveFile: file },
+      );
     });
     return () => {
       cancelled = true;
