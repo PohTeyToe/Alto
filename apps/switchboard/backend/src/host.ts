@@ -252,7 +252,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
   };
   const idOf = (id: unknown) => {
     if (id === undefined) return undefined;
-    if (typeof id !== "string" || !id || id.length > MAX_ID_CHARS) throw new StatewireReject("A connection is the id appOS gave when it was connected.", { code: "bad-connection" });
+    if (typeof id !== "string" || !id || id.length > MAX_ID_CHARS) throw new StatewireReject("A connection is the id Alto gave when it was connected.", { code: "bad-connection" });
     return id;
   };
 
@@ -376,7 +376,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
     }
     tools[`${RESERVED}.connect`] ??= tool({
       description:
-        "Adds a connection to this Switchboard: a remote MCP server by its https URL (the file's owner only). Its tools then list as <connection>.<tool>; your MCP client may need to reconnect to see them. The connection then waits: the owner connects it on Switchboard's page in appOS, where they sign in at the server or give its key, so keys and sign-ins never pass through an agent.",
+        "Adds a connection to this Switchboard: a remote MCP server by its https URL (the file's owner only). Its tools then list as <connection>.<tool>; your MCP client may need to reconnect to see them. The connection then waits: the owner connects it on Switchboard's page in Alto, where they sign in at the server or give its key, so keys and sign-ins never pass through an agent.",
       parameters: {
         type: "object",
         properties: { name: { type: "string", description: "What to call it, such as Twenty." }, url: { type: "string", description: "The MCP server's https URL." } },
@@ -384,7 +384,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       },
       execute: async ({ name, url }: { name: string; url: string }, { caller }: StatewireMcp.Context) => {
         const added = await commands.as(caller).add({ name, url });
-        return { ...added, next: "The file's owner connects it on Switchboard's page in appOS, where they sign in at the server or give its key. Keys and sign-ins never go through agents." };
+        return { ...added, next: "The file's owner connects it on Switchboard's page in Alto, where they sign in at the server or give its key. Keys and sign-ins never go through agents." };
       },
     });
     // Why a tool is missing: not connected yet, failing, limited to read-only tools, or turned off by the owner. The

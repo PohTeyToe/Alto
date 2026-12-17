@@ -493,7 +493,7 @@ function Play({ client, worker, run, runs, canEdit, onProblem }: { client: Clien
     <Button
       size="sm"
       disabled={busy}
-      title={made?.app ? `Install ${made.app.name} in appOS and open it` : "Have an agent make this an appOS app you can play"}
+      title={made?.app ? `Install ${made.app.name} in Alto and open it` : "Have an agent make this an Alto app you can play"}
       onClick={() => act(async () => (made?.app ? install(worker, made) : go({ run: (await client.commands.play(run.id)).id, output: true })))}
     >
       {busy ? <LoaderCircle className="animate-spin" /> : run.craft ? <AppWindow aria-hidden /> : <PlayIcon aria-hidden />}
@@ -583,7 +583,7 @@ function Related({ run, runs }: { run: Run; runs: Run[] }) {
         <span>
           {"Makes "}
           <a href={`/runs/${run.from}`} className={link}>{`run ${run.from}`}</a>
-          {` an appOS app${run.app ? `: ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}`}
+          {` an Alto app${run.app ? `: ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}`}
         </span>
       ) : (
         <span>
@@ -626,7 +626,7 @@ function RunPage({ client, worker, run, runs, output, picked, again, canEdit, pr
         ) : (
           <details className="group">
             <summary className="cursor-pointer list-none text-message marker:hidden [&::-webkit-details-marker]:hidden">
-              {`Make run ${run.from}'s output an appOS app`}
+              {`Make run ${run.from}'s output an Alto app`}
               <span className="ml-2 text-meta text-muted-foreground group-open:hidden">What the agent was told</span>
             </summary>
             <p className="mt-2 text-meta whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{run.prompt}</p>
@@ -766,9 +766,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Bakeoff" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open ${NAME} from appOS. (${errorText(e)})` };
+    return { problem: `Open ${NAME} from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: `Open a ${NAME} file from appOS's Home.` };
+  if (!id) return { problem: `Open a ${NAME} file from Alto's Home.` };
   fileId = id;
   try {
     return { worker: await appos.liveWorkers.open(id) };

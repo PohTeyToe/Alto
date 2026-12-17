@@ -14,7 +14,7 @@ export const makerOf = (run: Run) => (run.craft ? "Craft Anything" : AGENTS[run.
 export const hostOf = (address: string) => (URL.canParse(address) ? new URL(address).host : address);
 
 /** What a run is, in a line: its prompt, or for a convert run, what it makes. */
-export const titleOf = (run: Run) => (run.from === undefined ? run.prompt : `Make run ${run.from}'s output an appOS app${run.app ? `: ${run.app.name}` : ""}`);
+export const titleOf = (run: Run) => (run.from === undefined ? run.prompt : `Make run ${run.from}'s output an Alto app${run.app ? `: ${run.app.name}` : ""}`);
 
 /** What went wrong, in the words it came with: a CloudError or a command the file refused says its own message. */
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -953,8 +953,8 @@ function cloneCommand(url: string) {
 
 /** Why there is no clone URL, when the repository is on the server. */
 function noCloneUrl(): string {
-  if (otherHost) return "Git reaches repositories in the appOS cloud by their address. This one is on another host, which has no addresses yet.";
-  if (openWeb) return "It gets its address when its owner next opens appOS Home.";
+  if (otherHost) return "Git reaches repositories in the Alto cloud by their address. This one is on another host, which has no addresses yet.";
+  if (openWeb) return "It gets its address when its owner next opens Alto Home.";
   return "Not open to git from the web yet.";
 }
 
@@ -2109,7 +2109,7 @@ async function newRepo() {
   try {
     await appos.newLiveFile();
   } catch {
-    say("Open CodeStorage from appOS to make new repositories.");
+    say("Open CodeStorage from Alto to make new repositories.");
   }
 }
 
@@ -2170,7 +2170,7 @@ async function reposView(): Promise<ReactNode> {
       <section className={NARROW}>
         {top}
         <Empty>
-          <p>Open CodeStorage from appOS to see your repositories.</p>
+          <p>Open CodeStorage from Alto to see your repositories.</p>
         </Empty>
       </section>
     );
@@ -2205,7 +2205,7 @@ async function reposView(): Promise<ReactNode> {
           </Button>
         </Empty>
       )}
-      <p className={NOTE}>Each repository is a file in appOS. Rename, move, share or delete one in Files.</p>
+      <p className={NOTE}>Each repository is a file in Alto. Rename, move, share or delete one in Files.</p>
     </section>
   );
 }
@@ -2429,7 +2429,7 @@ async function cloneView(): Promise<ReactNode> {
       <section aria-label="Clone" className={NARROW}>
         {title}
         <Box className={cn(BOX_BODY, "grid gap-3")}>
-          <p>This repository is only on this device. Open it signed in to appOS and it moves to the server, where you can make it clonable with git.</p>
+          <p>This repository is only on this device. Open it signed in to Alto and it moves to the server, where you can make it clonable with git.</p>
           <p className={NOTE}>
             Or download it as a git bundle (Code → Clone → Download bundle) and <Code_>git clone</Code_> the file.
           </p>
@@ -2459,7 +2459,7 @@ async function cloneView(): Promise<ReactNode> {
         ) : openWeb ? (
           <p>{noCloneUrl()}</p>
         ) : (
-          <p>Only you and the people you share it with in appOS reach this repository. To clone and push it with git from any computer, open it to the web.</p>
+          <p>Only you and the people you share it with in Alto reach this repository. To clone and push it with git from any computer, open it to the web.</p>
         )}
         {url && (
           <p className={NOTE}>
@@ -2657,7 +2657,7 @@ const Notice = () => (
   <div role="note" className="shrink-0 border-b bg-sidebar">
     <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-gutter py-2.5 text-muted-foreground">
       <Laptop className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1">This repository is only on this device. Sign in to appOS and open it again: it moves to the server, where your other devices open it and you can make it clonable.</span>
+      <span className="min-w-0 flex-1">This repository is only on this device. Sign in to Alto and open it again: it moves to the server, where your other devices open it and you can make it clonable.</span>
     </div>
   </div>
 );

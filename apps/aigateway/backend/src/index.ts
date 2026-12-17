@@ -150,7 +150,7 @@ export class Gateway extends DurableObject {
     if (new URL(request.url).pathname !== ROLE_PATH) return new Response("Not found", { status: 404 });
     const caller = this.#caller();
     // Only the host's own call for the role carries serving, and only to its owner's home file.
-    if (caller?.serving?.role !== "ai-gateway" || caller.role !== "owner") return gatewayError(403, "invalid_request_error", "Only appOS sends AI calls here.");
+    if (caller?.serving?.role !== "ai-gateway" || caller.role !== "owner") return gatewayError(403, "invalid_request_error", "Only Alto sends AI calls here.");
     if (request.method !== "POST") return gatewayError(404, "not_found", "POST a language model call.");
     return this.#call(request, caller.serving.app);
   }

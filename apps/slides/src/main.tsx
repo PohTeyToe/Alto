@@ -589,7 +589,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
           </div>
         )}
         <footer className={cn("pt-4 pb-8 text-meta text-muted-foreground", !slides.length && "text-center")}>
-          <p>Agents reach this deck with the appOS CLI: appos attach &lt;this file's link, from Share&gt;.</p>
+          <p>Agents reach this deck with the Alto CLI: appos attach &lt;this file's link, from Share&gt;.</p>
         </footer>
       </main>
     </div>
@@ -623,9 +623,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Slides" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Slides from appOS. (${errorText(e)})` };
+    return { problem: `Open Slides from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open a deck from appOS's Home, or make one with New file." };
+  if (!id) return { problem: "Open a deck from Alto's Home, or make one with New file." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

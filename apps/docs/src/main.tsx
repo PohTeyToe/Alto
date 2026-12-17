@@ -114,9 +114,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Docs" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Docs from appOS. (${errorText(e)})` };
+    return { problem: `Open Docs from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open a document from appOS's Home, or make one with New file." };
+  if (!id) return { problem: "Open a document from Alto's Home, or make one with New file." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

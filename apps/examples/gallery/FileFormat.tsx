@@ -28,10 +28,10 @@ export default function FileFormat() {
     <article className="doc">
       <h1>{FILE_FORMAT.title}</h1>
       <p className="doc-note">
-        Not built yet. appOS reads <code>.wbn</code> and <code>.swbn</code> today; see Signing.
+        Not built yet. Alto reads <code>.wbn</code> and <code>.swbn</code> today; see Signing.
       </p>
       <p>
-        An appOS app ships as a <dfn>{name}</dfn> (<code>{ext}</code>): one signed header that names the app, its build
+        An Alto app ships as a <dfn>{name}</dfn> (<code>{ext}</code>): one signed header that names the app, its build
         and every file with its hash, followed by the files' bytes. The same signed header is delivered two ways, both
         first-class: <strong>packed</strong>, as one <code>{ext}</code> file read by range from any static host, a USB
         stick or an email; and <strong>exploded</strong>, as a directory served over plain HTTP. Either way the host is
@@ -106,7 +106,7 @@ file = {
         </li>
         <li>
           Paths under <code>{BUNDLE.reserved}</code> belong to the format, and paths under <code>/__appos/</code> to the
-          appOS runtime: neither may be in <code>files</code>.
+          Alto runtime: neither may be in <code>files</code>.
         </li>
         <li>
           A request for <code>/</code> is served <code>/index.html</code>, and <code>/a</code> or <code>/a/</code> is
@@ -164,7 +164,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
         Each signature signs the head's first 12 bytes (the magic and the format version) followed by the header's H
         bytes. Nothing else: not the lengths, not the other signatures, not the body. A reader must verify every
         signature, and refuse the bundle if one fails, if a key's type doesn't match its <code>alg</code>, or if an{" "}
-        <code>alg</code> is unknown. Both algorithms are WebCrypto's, so the sandbox verifies in the browser. appOS
+        <code>alg</code> is unknown. Both algorithms are WebCrypto's, so the sandbox verifies in the browser. Alto
         verifies only <code>ed25519</code> today.
       </p>
 
@@ -245,7 +245,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
         </li>
         <li>
           <strong>Unsigned.</strong> A bundle with no signatures has no <code>id</code>. Its identity is the URL it was
-          loaded from (https, or http on localhost for development), labelled the same way from the URL, and appOS opens
+          loaded from (https, or http on localhost for development), labelled the same way from the URL, and Alto opens
           it only from the embedding site's own origin: whoever controls that URL controls the app.
         </li>
       </ul>
@@ -254,7 +254,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
       <p>
         Every {name} holds a web app manifest, the one its primary page links with{" "}
         <code>&lt;link rel="manifest"&gt;</code>. Besides <code>name</code>, <code>description</code> and{" "}
-        <code>version</code> (what App info shows), appOS's own settings sit in an <code>appos</code> member:
+        <code>version</code> (what App info shows), Alto's own settings sit in an <code>appos</code> member:
       </p>
       <Code>{`{
   "name": "Todo",
@@ -275,7 +275,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
           equal them (the header carries them so a reader knows the release before it reads a file).
         </li>
         <li>
-          <code>update</code> and <code>channels</code>: where appOS looks for newer builds.
+          <code>update</code> and <code>channels</code>: where Alto looks for newer builds.
         </li>
         <li>
           <code>permissions</code>: browser features the app's frame needs, delegated when the frame is made.
@@ -298,7 +298,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
         </li>
       </ol>
 
-      <h2>Loading one in appOS</h2>
+      <h2>Loading one in Alto</h2>
       <p>
         A load instruction will reach the app's sandbox origin as a message to its boot page, or in the URL fragment it
         opens with. It will name the bundle one of three ways, and the boot page will run every check above before it
@@ -319,7 +319,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
           [
             <code>seed</code>,
             "bytes, optional",
-            <>Bytes appOS already read as it added the app (the head, or a prefix of the packed file). Reads they cover are answered from them, and checked all the same.</>,
+            <>Bytes Alto already read as it added the app (the head, or a prefix of the packed file). Reads they cover are answered from them, and checked all the same.</>,
           ],
         ]}
       />

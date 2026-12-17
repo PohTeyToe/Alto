@@ -154,7 +154,7 @@ export class Blueprints extends DurableObject<Env> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const who = whoOf(this.env.appos.caller());
-    if (!who) return fail(401, "signed-out", "Sign in through appOS.");
+    if (!who) return fail(401, "signed-out", "Sign in through Alto.");
     if (path.startsWith("/sw/")) return this.#statewire(request);
     try {
       return await this.#route(request, url, path, who);

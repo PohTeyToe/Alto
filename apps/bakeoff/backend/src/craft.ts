@@ -6,7 +6,7 @@
 // answer back to Craft Anything at its next report. On Ready the runner packs and signs the app Craft Anything built.
 
 /** Where a run runs: a runner on a machine of the owner's, or appOS's own in the cloud. */
-export const PLACES = { local: "This computer", cloud: "appOS Cloud" } as const;
+export const PLACES = { local: "This computer", cloud: "Alto Cloud" } as const;
 export type Place = keyof typeof PLACES;
 export const isPlace = (place: unknown): place is Place => typeof place === "string" && Object.hasOwn(PLACES, place);
 /**
@@ -114,7 +114,7 @@ export function refusal(craft: Craft, place: Place): string | undefined {
     if (url?.protocol !== "https:" && url?.protocol !== "http:") return `${JSON.stringify(craft.target)} isn't a web address (http or https).`;
   }
   if (craft.mode === "deep" && place !== "local") return "Deep reads the target's own code, so it runs only on this computer.";
-  if (place === "cloud" && craft.target === undefined) return "appOS Cloud rebuilds a web address: give it one, or run on this computer.";
+  if (place === "cloud" && craft.target === undefined) return "Alto Cloud rebuilds a web address: give it one, or run on this computer.";
   return undefined;
 }
 

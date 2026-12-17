@@ -410,9 +410,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Mail" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Mail from appOS. (${errorText(e)})` };
+    return { problem: `Open Mail from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open Mail from appOS's Home." };
+  if (!id) return { problem: "Open Mail from Alto's Home." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

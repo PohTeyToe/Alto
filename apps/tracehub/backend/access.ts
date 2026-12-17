@@ -15,15 +15,15 @@ export class NoGithub extends Error {}
 
 const WHY = "TraceHub shows a repository's traces to people with write access to it on GitHub.";
 const REASONS: Record<string, string> = {
-  "not-connected": `Connect GitHub in appOS Settings. ${WHY}`,
-  ask: `Open TraceHub in appOS and allow it to use your GitHub. ${WHY}`,
-  denied: `GitHub is turned off for TraceHub: reset it for TraceHub in appOS Settings, then open TraceHub and allow it. ${WHY}`,
-  reconnect: `GitHub no longer accepts appOS's sign-in: connect GitHub again in appOS Settings. ${WHY}`,
+  "not-connected": `Connect GitHub in Alto Settings. ${WHY}`,
+  ask: `Open TraceHub in Alto and allow it to use your GitHub. ${WHY}`,
+  denied: `GitHub is turned off for TraceHub: reset it for TraceHub in Alto Settings, then open TraceHub and allow it. ${WHY}`,
+  reconnect: `GitHub no longer accepts Alto's sign-in: connect GitHub again in Alto Settings. ${WHY}`,
 };
 
 /** Whether the caller has write access to the repository on GitHub. Throws NoGithub when GitHub can't be asked. */
 export async function mayAccess(github: Github | undefined, scope: RepoScope): Promise<boolean> {
-  if (!github) throw new NoGithub(`This appOS offers no GitHub. ${WHY}`);
+  if (!github) throw new NoGithub(`This Alto offers no GitHub. ${WHY}`);
   try {
     return MAINTAINERS.includes((await github.permission(scope.owner, scope.repo)) ?? "");
   } catch (e) {

@@ -222,7 +222,7 @@ function AppDetail({ worker, slug, onBack }: { worker: LiveWorker; slug: string;
       {data && (
         <p className="pt-4 text-meta text-muted-foreground">
           Everyone who has {data.app.name} gets production on their next update check. A link opens that one build; anyone with it can open it. Promoting an
-          older build rolls back: Mint signs its contents again as a new build, since appOS never goes down a build. Unlisting takes it off your catalog
+          older build rolls back: Mint signs its contents again as a new build, since Alto never goes down a build. Unlisting takes it off your catalog
           and empties its feed, so nobody new gets it; its identity stays, and relisting offers production again.
         </p>
       )}
@@ -293,9 +293,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Mint" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Mint from appOS. (${errorText(e)})` };
+    return { problem: `Open Mint from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open Mint from appOS's Home." };
+  if (!id) return { problem: "Open Mint from Alto's Home." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

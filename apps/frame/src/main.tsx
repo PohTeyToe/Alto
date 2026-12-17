@@ -18,7 +18,7 @@ async function page(): Promise<ReactNode> {
     // Not knowing which file this is, the page opens none (and so writes none) until it asks again.
     console.error("[frame] couldn't tell which file to open:", error);
     return (
-      <Problem title="This design can't be opened" text="appOS didn't say which file this is. Nothing was changed.">
+      <Problem title="This design can't be opened" text="Alto didn't say which file this is. Nothing was changed.">
         <button type="button" onClick={() => location.reload()} className="h-7 rounded-md bg-mark px-3 text-[12px] font-medium text-mark-foreground hover:brightness-110">
           Try again
         </button>

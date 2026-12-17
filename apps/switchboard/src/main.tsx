@@ -68,7 +68,7 @@ function Switchboard({ worker }: { worker: LiveWorker }) {
         {!state.log.length && <p className="py-3 text-muted-foreground">Calls your agents make show here.</p>}
       </section>
       <footer className="pt-6 pb-8 text-meta text-muted-foreground">
-        <p>appOS keeps each connection's key or sign-in and sends it only to that server. Switchboard never sees them, but it keeps the address, with any key in it.</p>
+        <p>Alto keeps each connection's key or sign-in and sends it only to that server. Switchboard never sees them, but it keeps the address, with any key in it.</p>
       </footer>
     </>
   );
@@ -188,7 +188,7 @@ function Tools({ c, owner, run, commands }: { c: ShownConnection; owner: boolean
           ))}
         </div>
       </div>
-      {limit === "read-only" && <p className="mt-1">Only the tools its server marks read-only. The server decides that mark, and appOS doesn't check it.</p>}
+      {limit === "read-only" && <p className="mt-1">Only the tools its server marks read-only. The server decides that mark, and Alto doesn't check it.</p>}
       <ul className="mt-1">
         {c.tools.map((t) => (
           <ToolRow key={t.name} c={c} t={t} owner={owner} run={run} commands={commands} />
@@ -208,7 +208,7 @@ function ToolRow({ c, t, owner, run, commands }: { c: ShownConnection; t: ShownT
     <li className="flex items-start gap-3 py-1">
       <p className={cn("min-w-0 flex-1", !t.on && "opacity-60")}>
         <span className="font-mono text-foreground">{name}</span>
-        {said && <span title="What the tool's server says of it. appOS doesn't check it."> ({said})</span>}
+        {said && <span title="What the tool's server says of it. Alto doesn't check it."> ({said})</span>}
         {held && <span> Off: not marked read-only.</span>}
         {t.description && <span> {t.description}</span>}
       </p>
@@ -291,9 +291,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
     const file = await appos.liveFile();
     id = file?.actor ?? (await appos.files.open({ kind: "Switchboard" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Switchboard from appOS. (${errorText(e)})` };
+    return { problem: `Open Switchboard from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open a Switchboard file from appOS's Home." };
+  if (!id) return { problem: "Open a Switchboard file from Alto's Home." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

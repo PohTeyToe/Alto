@@ -33,7 +33,7 @@ export const shellCall: Call = async function* (options, signal, model) {
 
 const MODEL = {
   id: "appos",
-  name: "appOS",
+  name: "Alto",
   family: "appos",
   version: "1",
   // The shell's provider picks the model; these are what its default (a Claude model) takes, and the most the cloud lets
@@ -55,7 +55,7 @@ export function languageModelProvider(call: Call) {
   return {
     vendor: "appos",
     extensionId: EXTENSION_ID,
-    label: "appOS",
+    label: "Alto",
     models: [MODEL],
     async sendChatRequest(_modelId: string, messages: readonly unknown[], options: unknown, signal: AbortSignal) {
       const request = (options ?? {}) as RequestOptions;

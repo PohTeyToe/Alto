@@ -61,7 +61,7 @@ const USAGE = `usage:
                                     marked again; snoozed needs --until, when it comes back;
                                     park can take one too
   harvest login <link>              sign in, and post to the Harvest file at this link
-                                    (Share in appOS, Copy link)
+                                    (Share in Alto, Copy link)
 statuses: ${STATUSES}
 sources: ${SOURCES.join(" ")}`;
 
@@ -85,7 +85,7 @@ function savedFile(): McpFile {
     file = undefined;
   }
   if (typeof file === "string" && file) return asFile(file);
-  return die(`Harvest needs a sign-in, and the file to post to: harvest login <its link> (Share in appOS, Copy link). Harvest has no URL that takes posts without one.`);
+  return die(`Harvest needs a sign-in, and the file to post to: harvest login <its link> (Share in Alto, Copy link). Harvest has no URL that takes posts without one.`);
 }
 
 /** What to say when this machine isn't signed in: a sign-in needs a person at a terminal, so an agent asks its owner. */
@@ -251,7 +251,7 @@ const showOne = (id: string) => withHarvest((client) => wholeOf(client, id));
  * in to as the appOS CLI signs in (a device login only at a terminal), and saved as the file to post to.
  */
 async function login(raw: string) {
-  if (!URL.canParse(raw)) die(`That isn't a link: harvest login <the file's link> (Share in appOS, Copy link).`, 2);
+  if (!URL.canParse(raw)) die(`That isn't a link: harvest login <the file's link> (Share in Alto, Copy link).`, 2);
   const say = (line: string) => process.stdout.write(`${line}\n`);
   const human = !!(process.stdin.isTTY && process.stdout.isTTY);
   const signingIn = async <T>(at: string, work: () => Promise<T>): Promise<T> => {

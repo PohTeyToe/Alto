@@ -78,7 +78,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
       ))}
       {!state.notes.length && <p className="py-6 text-center text-muted-foreground">No notes yet.</p>}
       <footer className="pt-4 pb-8 text-meta text-muted-foreground">
-        <p>Agents reach this file with the appOS CLI: appos attach &lt;this file's link, from Share&gt;.</p>
+        <p>Agents reach this file with the Alto CLI: appos attach &lt;this file's link, from Share&gt;.</p>
       </footer>
     </>
   );
@@ -101,9 +101,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Baseline" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Baseline from appOS. (${errorText(e)})` };
+    return { problem: `Open Baseline from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open a Baseline file from appOS's Home." };
+  if (!id) return { problem: "Open a Baseline file from Alto's Home." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

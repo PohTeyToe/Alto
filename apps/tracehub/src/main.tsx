@@ -351,9 +351,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Host" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open TraceHub from appOS. (${errorText(e)})` };
+    return { problem: `Open TraceHub from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Each TraceHub host is a file in appOS, on a server: make one, or open one shared with you." };
+  if (!id) return { problem: "Each TraceHub host is a file in Alto, on a server: make one, or open one shared with you." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

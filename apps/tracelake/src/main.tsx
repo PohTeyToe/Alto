@@ -276,9 +276,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Tracelake" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open ${NAME} from appOS. (${errorText(e)})` };
+    return { problem: `Open ${NAME} from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: `Open a ${NAME} file from appOS's Home.` };
+  if (!id) return { problem: `Open a ${NAME} file from Alto's Home.` };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {

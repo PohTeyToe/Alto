@@ -871,9 +871,9 @@ async function start() {
     id = (await appos.liveFile())?.actor;
     if (!id) id = (await appos.files.open({ kind: "Blueprints" }))?.ids[0];
   } catch (e) {
-    return root.render(<Problem text={`Open Blueprints from appOS. (${errorText(e)})`} />);
+    return root.render(<Problem text={`Open Blueprints from Alto. (${errorText(e)})`} />);
   }
-  if (!id) return root.render(<Problem text="Open a Blueprints file from appOS's Home." />);
+  if (!id) return root.render(<Problem text="Open a Blueprints file from Alto's Home." />);
   fileId = id;
   try {
     setWorker(await appos.liveWorkers.open(id));

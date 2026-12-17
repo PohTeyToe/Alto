@@ -178,7 +178,7 @@ export class Harvest extends DurableObject<Env> {
     // The platform names the caller; nothing else reaches fetch() (agents' MCP comes through onMcp).
     const caller = this.env.appos.caller();
     this.#rearm();
-    if (!caller?.user) return error(401, "signed-out", "Sign in through appOS.");
+    if (!caller?.user) return error(401, "signed-out", "Sign in through Alto.");
     if (path.startsWith("/sw/")) return this.#serve(request);
     const roles = caller.roles;
     const source = url.searchParams.get("source");

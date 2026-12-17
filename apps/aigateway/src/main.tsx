@@ -87,7 +87,7 @@ function Gateway() {
   return (
     <>
       <p className="py-3 text-muted-foreground">
-        Your keys stay in this app. To have it serve your apps' AI calls, open appOS Settings and pick AI Gateway under Roles. Apps never see a key. A call
+        Your keys stay in this app. To have it serve your apps' AI calls, open Alto Settings and pick AI Gateway under Roles. Apps never see a key. A call
         for a provider you have no key for goes to the first provider below that has one, on its default model.
       </p>
       {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
@@ -131,9 +131,9 @@ async function start(): Promise<{ problem?: string }> {
   try {
     id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Gateway" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open AI Gateway from appOS, signed in. (${errorText(e)})` };
+    return { problem: `Open AI Gateway from Alto, signed in. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open AI Gateway from appOS's Home." };
+  if (!id) return { problem: "Open AI Gateway from Alto's Home." };
   try {
     worker = await appos.liveWorkers.open(id);
     return {};

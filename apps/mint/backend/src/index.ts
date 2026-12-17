@@ -11,7 +11,7 @@ type Host = { call(name: string, payload: unknown): Promise<unknown> };
 export class Mint extends DurableObject {
   async mint(op: unknown, input: unknown): Promise<unknown> {
     const host = (this.env as { appos?: { host?: Host } }).appos?.host;
-    if (!host) throw new Error("This host doesn't run Mint: open Mint in appOS Cloud.");
+    if (!host) throw new Error("This host doesn't run Mint: open Mint in Alto Cloud.");
     return host.call("mint", { op, input: input ?? {} });
   }
 

@@ -464,7 +464,7 @@ async function login(raw: string) {
   const say = (line: string) => process.stdout.write(`${line}\n`);
   const url = new URL(raw);
   // appOS's tab link (/apps/<id>) names the file only in that browser.
-  if (/^\/apps\/[^/]+\/?$/.test(url.pathname)) die("That is appOS's link to an open tab, which only your browser knows. Copy the command from Tracelake's page instead: it names the file by its address.", 2);
+  if (/^\/apps\/[^/]+\/?$/.test(url.pathname)) die("That is Alto's link to an open tab, which only your browser knows. Copy the command from Tracelake's page instead: it names the file by its address.", 2);
   const address = addressIn(url);
   if (address && (await fileHost(address))) return loginToFile(address, say);
   const signingIn = async <T>(at: string, work: () => Promise<T>): Promise<T> => {
@@ -552,7 +552,7 @@ async function run(flags: Record<string, string>) {
   );
   if (report.full) {
     const left = report.left ? ` About ${mb(report.left)} raw (roughly ${mb(report.left / 5)} stored) is still to send.` : "";
-    die(`Stopped: ${report.full}${left} It stays on this machine; the file's owner can give the file more room on its page in appOS (Make room), and the next run goes on from here.`);
+    die(`Stopped: ${report.full}${left} It stays on this machine; the file's owner can give the file more room on its page in Alto (Make room), and the next run goes on from here.`);
   }
 }
 

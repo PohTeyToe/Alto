@@ -23,7 +23,7 @@ const label = (r: PrRef) => `${r.owner}/${r.repo}#${r.pr}`;
 function githubProblem(e: unknown, ref: PrRef, viaAppos: boolean): string {
   const m = message(e);
   if (viaAppos && /^GitHub 40[34]/.test(m))
-    return `GitHub didn't show ${label(ref)} to you through appOS. If it's private, install appOS's GitHub App on ${ref.owner} (appOS Settings → Connections), or check the link.`;
+    return `GitHub didn't show ${label(ref)} to you through Alto. If it's private, install Alto's GitHub App on ${ref.owner} (Alto Settings → Connections), or check the link.`;
   if (/^GitHub 401/.test(m)) return "GitHub refused the token. Paste a new one under GitHub token.";
   if (/^GitHub 40[34]/.test(m)) return `GitHub didn't show ${label(ref)} to your token. Give the token read access to ${ref.owner}/${ref.repo} (Contents and Pull requests), or check the link.`;
   if (/^GitHub rate limit/.test(m)) return "GitHub's rate limit was reached. Try again in a few minutes.";
@@ -73,7 +73,7 @@ function TokenForm({ store, onSaved, onCancel, why }: { store: Store; onSaved: (
       </h2>
       {why && <p className="mt-1.5 text-[13.5px] leading-relaxed">{why}</p>}
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-        Until you connect GitHub in appOS, use your own GitHub token: a{" "}
+        Until you connect GitHub in Alto, use your own GitHub token: a{" "}
         <a href={TOKEN_URL} className="text-brand underline underline-offset-2">
           fine-grained token
         </a>{" "}
@@ -206,10 +206,10 @@ function App({ store }: { store: Store }) {
         if (!viaAppos || !isUnavailable(e)) throw e;
         viaAppos = false;
         if (!token) {
-          setNeedToken("appOS has no GitHub connected for PR Summaries. Connect it in appOS Settings → Connections, then summarize again.");
+          setNeedToken("Alto has no GitHub connected for PR Summaries. Connect it in Alto Settings → Connections, then summarize again.");
           return;
         }
-        setNeedToken("appOS has no GitHub connected for PR Summaries, so it uses your pasted token.");
+        setNeedToken("Alto has no GitHub connected for PR Summaries, so it uses your pasted token.");
         return fetchPr(ref, token, signal);
       }
     };
@@ -335,7 +335,7 @@ function App({ store }: { store: Store }) {
         {!busy && !current && saved.length === 0 && (
           <p className="mx-auto mt-6 max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">
             {canWrite
-              ? "Paste a pull request. Claude reads it (the diff, the files after it and linked issues) and writes one page: what changed, how, and the API changes. It runs on your Anthropic key from appOS Settings → AI & voice."
+              ? "Paste a pull request. Claude reads it (the diff, the files after it and linked issues) and writes one page: what changed, how, and the API changes. It runs on your Anthropic key from Alto Settings → AI & voice."
               : "No summaries yet."}
           </p>
         )}

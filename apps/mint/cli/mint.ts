@@ -53,7 +53,7 @@ import { crashText, logFailure } from "../../../packages/appos-cli/bin/failure-l
 
 const HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 const USAGE = `usage:
-  mint login                         sign in to appOS
+  mint login                         sign in to Alto
   mint store [<name>]                your store; with a name, make it
   mint deploy [<dir|file>] [--app <name>] [--note "<text>"] [--store <name>]
                                      deploy a build (.wbn/.swbn, dist/app.wbn, or a built folder)
@@ -116,7 +116,7 @@ async function signedIn(method: string, to: string): Promise<Record<string, stri
   try {
     return await mintHeaders(HOST, method, to);
   } catch (e) {
-    if (e instanceof SignedOut) die(`Not signed in to appOS. Run: mint login`, 2);
+    if (e instanceof SignedOut) die(`Not signed in to Alto. Run: mint login`, 2);
     throw e;
   }
 }
@@ -127,7 +127,7 @@ async function cloud(path: string, init: RequestInit): Promise<any> {
   for (const [k, v] of Object.entries(await signedIn(init.method ?? "GET", to))) headers.set(k, v);
   const res = await fetch(to, { ...init, headers });
   const body = (await res.json().catch(() => null)) as any;
-  if (!res.ok) die(body?.message ?? `appOS answered ${res.status}.`);
+  if (!res.ok) die(body?.message ?? `Alto answered ${res.status}.`);
   return body;
 }
 
@@ -197,7 +197,7 @@ async function main() {
       const d = answer.deployment;
       return out(answer, () => {
         say(`Deployed ${app} ${built(d)} from ${from}: ${d.id}`);
-        say(`Open it in appOS: ${d.links.open}`);
+        say(`Open it in Alto: ${d.links.open}`);
         if (answer.replacedDid) say(`Its manifest named ${answer.replacedDid}; Mint signs it as ${answer.did}.`);
         say(`Put it in production: mint promote ${app} ${d.id}`);
       });
@@ -251,7 +251,7 @@ async function main() {
       try {
         signed = await signWithMint(bytes, HOST);
       } catch (e) {
-        if (e instanceof SignedOut) die(`Not signed in to appOS. Run: mint login`, 2);
+        if (e instanceof SignedOut) die(`Not signed in to Alto. Run: mint login`, 2);
         if (e instanceof MintRefused || e instanceof MintUnreachable) die(e.message);
         throw e;
       }

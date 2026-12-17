@@ -42,7 +42,7 @@ export interface Connections {
   fetch(id: string, url: string, init?: { method?: string; headers?: Record<string, string> | Headers; body?: string | null }): Promise<Response>;
 }
 
-export const NOT_CONNECTED = "This connection isn't connected yet. Connect it on Switchboard's page in appOS.";
+export const NOT_CONNECTED = "This connection isn't connected yet. Connect it on Switchboard's page in Alto.";
 
 /**
  * fetch for a connection, through appOS: each request goes out as `connections.fetch(id, url, ...)`, where appOS adds
@@ -61,7 +61,7 @@ export function connectionFetch(connections: Connections | undefined, id: string
       res = await connections.fetch(id, String(input), { method, headers: new Headers(init?.headers), body: typeof init?.body === "string" ? init.body : null });
     } catch (e) {
       const code = (e as { code?: unknown } | undefined)?.code;
-      if (code === "not-found") throw new UpstreamError("This connection was removed in appOS. Connect it again on Switchboard's page.", "unauthorized");
+      if (code === "not-found") throw new UpstreamError("This connection was removed in Alto. Connect it again on Switchboard's page.", "unauthorized");
       if (code === "reconnect") throw new UpstreamError("The server no longer accepts this connection's sign-in. Connect it again on Switchboard's page.", "unauthorized");
       throw new UpstreamError(e instanceof Error ? e.message : String(e), "unreachable");
     }

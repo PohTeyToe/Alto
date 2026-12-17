@@ -153,7 +153,7 @@ export class Host extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     this.#setup();
     const caller = this.env.appos.caller();
-    if (!caller?.user) return error(401, "Sign in to appOS with a role in this TraceHub host.");
+    if (!caller?.user) return error(401, "Sign in to Alto with a role in this TraceHub host.");
     const roles = caller.roles ?? [];
     if (!roles.length) return error(403, "Only people with a role in this TraceHub host read or upload here.");
     const url = new URL(request.url);

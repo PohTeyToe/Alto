@@ -703,7 +703,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   const mcp = useMcpServer({
     name: "bakeoff",
     instructions:
-      "Bakeoff runs coding agents on prompts, each in a fresh empty repository or on a base (a public git repository, or another run's files), and keeps what each built. start queues a run; craft queues Craft Anything on a request (rebuilding a web address, or from the request alone), and answer answers its questions; list and get read them; play makes a finished run's output an appOS app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, the agent's own session files with add_trace, a craft run's progress with progress and its check pictures with add_image, a convert or craft run's signed app with add_app, and ends the run with finish.",
+      "Bakeoff runs coding agents on prompts, each in a fresh empty repository or on a base (a public git repository, or another run's files), and keeps what each built. start queues a run; craft queues Craft Anything on a request (rebuilding a web address, or from the request alone), and answer answers its questions; list and get read them; play makes a finished run's output an Alto app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, the agent's own session files with add_trace, a craft run's progress with progress and its check pictures with add_image, a convert or craft run's signed app with add_app, and ends the run with finish.",
     tools: {
       list: tool({
         description: "Every run, newest first, without output or files; and agents, the agents the file's runners run.",
@@ -741,7 +741,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         execute: ({ prompt, agent, model, effort, base }, { caller }) => commands.as(caller).start(prompt, agent as Agent | undefined, model, effort, base as RunBase | undefined),
       }),
       play: tool({
-        description: "Makes a finished build run's output an app you can play (a convert or craft run made one already): queues a convert run, in which an agent turns the output into an appOS app and the runner packs and signs it. Answers the convert run's id; a run that has one already (not failed) answers that one.",
+        description: "Makes a finished build run's output an app you can play (a convert or craft run made one already): queues a convert run, in which an agent turns the output into an Alto app and the runner packs and signs it. Answers the convert run's id; a run that has one already (not failed) answers that one.",
         parameters: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
         execute: ({ id }, { caller }) => commands.as(caller).play(id),
       }),
@@ -786,8 +786,8 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           properties: {
             runner: { type: "string", description: "This runner's name, the same at every start." },
             agents: { type: "array", items: { type: "string", enum: Object.keys(AGENTS) } },
-            kinds: { type: "array", items: { type: "string", enum: [...KINDS_OF_RUN] }, description: "The kinds of run it runs: build (the default), base (a build run with base: it starts from that repository or run's files), convert (a run with from: make that run's output an appOS app) and craft (Craft Anything on a request)." },
-            on: { type: "string", enum: Object.keys(PLACES), description: "Where it runs: local, a runner on the owner's computer, or cloud, appOS's." },
+            kinds: { type: "array", items: { type: "string", enum: [...KINDS_OF_RUN] }, description: "The kinds of run it runs: build (the default), base (a build run with base: it starts from that repository or run's files), convert (a run with from: make that run's output an Alto app) and craft (Craft Anything on a request)." },
+            on: { type: "string", enum: Object.keys(PLACES), description: "Where it runs: local, a runner on the owner's computer, or cloud, Alto's." },
             ticket: { type: "string", description: "New for each claim, the same when it is sent again after a lost answer: the run that claim took comes back, not failed." },
           },
           required: ["runner", "agents"],

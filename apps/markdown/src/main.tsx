@@ -261,7 +261,7 @@ async function place(incoming: string) {
     // The new file takes it from here: on a host, it moves into the file (moveIn).
     if (made) await saveDoc(made.id, incoming);
   } catch {
-    say("Open Markdown from appOS to make new documents.");
+    say("Open Markdown from Alto to make new documents.");
   }
 }
 
@@ -275,7 +275,7 @@ async function newDocument() {
   try {
     await appos.newLiveFile();
   } catch {
-    say("Open Markdown from appOS to make new documents.");
+    say("Open Markdown from Alto to make new documents.");
   }
 }
 

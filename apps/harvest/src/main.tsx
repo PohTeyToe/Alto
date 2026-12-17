@@ -548,9 +548,9 @@ async function start(): Promise<string | undefined> {
     id = (await appos.liveFile())?.actor;
     if (!id) id = (await appos.files.open({ kind: "Harvest" }))?.ids[0];
   } catch (e) {
-    return `Open Harvest from appOS. (${errorText(e)})`;
+    return `Open Harvest from Alto. (${errorText(e)})`;
   }
-  if (!id) return "Open a Harvest file from appOS's Home.";
+  if (!id) return "Open a Harvest file from Alto's Home.";
   try {
     worker = await appos.liveWorkers.open(id);
   } catch (e) {

@@ -151,7 +151,7 @@ async function load(src: Source) {
     asking = true;
     say(
       blocked
-        ? `Couldn't reach ${src.name}. If it's on your local network, allow local network access for appOS, then reload.`
+        ? `Couldn't reach ${src.name}. If it's on your local network, allow local network access for Alto, then reload.`
         : `Couldn't load the scenes: ${e instanceof Error ? e.message : String(e)}`,
     );
     return;
