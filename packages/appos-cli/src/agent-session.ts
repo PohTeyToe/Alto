@@ -16,7 +16,7 @@
  * All take `--host <host>` (the appOS site by default). Nothing here prints a refresh token; `headers` prints the
  * access token, which lasts an hour and reaches that session alone.
  */
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Usage, flag, has, parseArgs } from "./args.ts";
@@ -62,13 +62,33 @@ function idOf(raw: string | undefined): string {
 type View = { id: string; name: string; url: string; at: number; ended?: number; files: { alias: string; name: string; role: string; tools: string[]; events: string[] }[]; agents: { name: string; connected: boolean }[] };
 const line = (s: View) => `${s.id}  ${s.name}${s.ended ? " (ended)" : ""}  ${s.files.length} files  ${s.agents.filter((a) => a.connected).length}/${s.agents.length} agents connected\n    ${s.url}`;
 
-/** How long a refresh may hold the grants' lock before it counts as left by a process that died holding it. */
-const LOCK_STALE_MS = 30_000;
+/**
+ * How long a refresh may hold the grants' lock before it counts as left behind: under harness-launcher's 15 s limit on
+ * a headersCommand, which kills a holder without letting it remove the lock.
+ */
+const LOCK_STALE_MS = 10_000;
+
+/** Whether the process whose pid the lock holds is gone; false while the lock is new and has none yet. */
+const holderGone = (lock: string) => {
+  let pid: number;
+  try {
+    pid = Number(readFileSync(join(lock, "pid"), "utf8"));
+  } catch {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ESRCH";
+  }
+};
 
 /**
- * Runs `fn` holding `agent-sessions.json.lock` (a folder: making one is atomic), one process at a time. A refresh token
- * rotates on every use and appOS revokes the whole grant when a used one comes back, so two processes must never
- * refresh from the same token.
+ * Runs `fn` holding `agent-sessions.json.lock` (a folder: making one is atomic, with its holder's pid in it), one
+ * process at a time. A refresh token rotates on every use and appOS revokes the whole grant when a used one comes back,
+ * so two processes must never refresh from the same token. A waiter takes over a lock whose holder is gone, or that is
+ * older than LOCK_STALE_MS.
  */
 async function withGrants<T>(fn: () => Promise<T>): Promise<T> {
   const lock = `${grantsFile()}.lock`;
@@ -76,11 +96,12 @@ async function withGrants<T>(fn: () => Promise<T>): Promise<T> {
   for (;;) {
     try {
       mkdirSync(lock);
+      writeFileSync(join(lock, "pid"), String(process.pid));
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       try {
-        if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmSync(lock, { recursive: true, force: true });
+        if (holderGone(lock) || Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmSync(lock, { recursive: true, force: true });
       } catch {}
       await new Promise((r) => setTimeout(r, 50));
     }
@@ -115,7 +136,7 @@ async function refresh(id: string): Promise<string> {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: "appos-cli", resource: g.url }),
-    signal: AbortSignal.timeout(LOCK_STALE_MS / 2),
+    signal: AbortSignal.timeout(LOCK_STALE_MS - 2_000),
   });
   const out = (await res.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string } | null;
   if (!res.ok || !out?.access_token || !out.refresh_token) {
