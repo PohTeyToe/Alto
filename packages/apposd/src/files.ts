@@ -47,6 +47,10 @@ export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
 /** Pinboard wraps streamed responses. This marks the app's own 503 so the host can forward it without reading it. */
 export const APP_503_HEADER = "x-appos-app-503";
+/** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here (pinboard 0.21.3 and later). */
+export const REFUSAL_HEADER = "pinned-refusal";
+/** Pinboard's reason when every box slot is taken. */
+export const CAPACITY_REFUSAL = "instance-capacity";
 /** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
 const BOX_DATABASE = "liveworker.sqlite";
 
@@ -440,12 +444,12 @@ function attachOf(record: Deployed, row: FileRow, owner: string, origins: string
   };
 }
 
-/** Strip the app's x-appos-* headers before setting the host's own. */
+/** Strip the app's x-appos-* headers and Pinboard's refusal header before setting the host's own. */
 function appAnswer(res: Response): Response {
   const headers = new Headers(res.headers);
   let changed = false;
   for (const k of Array.from(headers.keys())) {
-    if (k.startsWith("x-appos-")) {
+    if (k.startsWith("x-appos-") || k === REFUSAL_HEADER) {
       headers.delete(k);
       changed = true;
     }
