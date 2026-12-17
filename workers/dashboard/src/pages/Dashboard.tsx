@@ -8,7 +8,6 @@ import {
   AppGrid,
   AppsSkeleton,
   ConfirmDialog,
-  StoreSheet,
   Trash,
   useLongPress,
   type AppsItem,
@@ -16,7 +15,8 @@ import {
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
-import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
+import { downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
@@ -37,8 +37,8 @@ import {
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, type LiveFile } from "../lib/live-files";
 import { removeAppTimed } from "../lib/remove-app";
-import { getSalt } from "../lib/origins";
-import { openQuickOpen } from "../lib/sandbox";
+import { openQuickOpen, openSettings } from "../lib/sandbox";
+import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 
@@ -58,18 +58,41 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
 
+/** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
+const DOCK_MAX = 8;
+/** The shell's own icons, which start in the dock, in this order: the Files app and the shell's pages that aren't apps. */
+const DOCKED = ["files", STORE_ID, "developer", "agents", "settings", "trash"];
+
 /**
- * Home, as a phone's home screen: the person's apps, an icon and a name each, and nothing over them. At the bottom,
- * Search (quick open, Layout.tsx) and the dock: the Files app, the App Store for its members
- * (workers/dashboard/store.ts; a sheet, which /?tab=store opens too), Developer (where drafts are until they are added
- * here) and Trash. A right-click or a long press on the ground opens Add's menu; on an app, the app's. Settings is in
- * the avatar's menu.
+ * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
+ * grid, or to the dock if it is one of the shell's own (DOCKED) and the dock has room.
+ */
+function placed(keys: string[], saved: SavedHome): HomeLayout {
+  const here = new Set(keys);
+  const known = new Set([...saved.order, ...(saved.dock ?? [])]);
+  const dock = (saved.dock ?? []).filter((k) => here.has(k)).slice(0, DOCK_MAX);
+  for (const k of DOCKED) if (here.has(k) && !known.has(k) && dock.length < DOCK_MAX) dock.push(k);
+  const rest = keys.filter((k) => !dock.includes(k));
+  const rank = new Map(saved.order.map((k, i) => [k, i]));
+  // A stable sort: icons never placed keep the order they came in, after the placed ones.
+  return { grid: rest.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity)), dock };
+}
+
+/**
+ * Home, as a phone's home screen: the person's apps, an icon and a name each, and nothing over them, with a dock at
+ * the bottom under Search (quick open, Layout.tsx). The dock starts with the shell's own icons: the Files app, and the
+ * shell's pages that aren't apps: the App Store for its members (src/store), Developer (where drafts are until they
+ * are added here), Agents (agent sessions, signed in), Settings and Trash. A drag moves any icon among the others, into
+ * the dock or out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the
+ * ground opens Add's menu; on an app, the app's.
  */
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
-  /** The store's catalog, or why it didn't load; a count that reads the catalog again. */
-  const [catalog, setCatalog] = useState<CatalogApp[] | Error>();
-  const [reread, setReread] = useState(0);
+  /** Home's layout as last saved, and, while an icon is dragged, as the drag has it. */
+  const [saved, setSaved] = useState<SavedHome>({ order: [] });
+  const [dragged, setDragged] = useState<HomeLayout | null>(null);
+  /** The store's catalog, for the dock's Files while none is here. */
+  const [catalog, setCatalog] = useState<CatalogApp[]>();
   const [liveFiles, setLiveFiles] = useState<LiveFile[]>([]);
   const [liveWorkers, setLiveWorkers] = useState<Map<string, LiveWorkerEntry[]>>(new Map());
   const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
@@ -84,20 +107,24 @@ export function Dashboard() {
   const appFile = useAppFilePicker();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
-  // The App Store: only for its members (workers/dashboard/store.ts). The address says when its sheet is up.
+  // The App Store: only for its members (workers/dashboard/store.ts).
   const store = useStoreAccess();
-  const [params, setParams] = useSearchParams();
-  const inStore = store && params.get("tab") === "store";
-  const showStore = (shown: boolean) => setParams((p) => (shown ? p.set("tab", "store") : p.delete("tab"), p), { replace: true });
+  // The store was Home's Store tab (/?tab=store) from Dec 14 to Dec 16, 2026: a link to it opens the store. This can go Jan 16, 2027.
+  const [params] = useSearchParams();
+  const wantsStore = store && params.get("tab") === "store";
+  useEffect(() => {
+    if (wantsStore) navigate(`/apps/${STORE_ID}`, { replace: true });
+  }, [wantsStore]);
   const account = useAccount().status;
 
   // This device's apps and files.
   useEffect(() => {
     let stale = false;
     const refresh = () =>
-      void Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers()]).then(
-        ([list, all, hide]) => {
+      void Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout()]).then(
+        ([list, all, hide, home]) => {
           if (stale) return;
+          setSaved(home);
           setApps(new Map(list.map((a) => [a.id, a])));
           setLiveFiles(all);
           setHidden(hide);
@@ -177,7 +204,7 @@ export function Dashboard() {
   );
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-  const { go, goFromHere, launch, openFromStore, opening, storeList } = useOpenApp(fail);
+  const { go, goFromHere, launch, openFromStore } = useOpenApp(fail);
 
   async function makeNew(appId: string) {
     // Made either way; opened only when the person is still where they asked.
@@ -223,39 +250,58 @@ export function Dashboard() {
     menu: (x, y) => setMenu({ kind: "app", appId: a.id, x, y }),
   });
 
-  // The Files app is in the dock, not the grid: the one here, or for the App Store's members the store's, which the
-  // first click adds.
+  // The Files app is one of the shell's own icons, not one of the apps: the one here, or for the App Store's members
+  // the store's, which the first click adds.
   const filesApp = [...(apps?.values() ?? [])].find((a) => a.bundleId === FILES_APP_DID);
   const noFiles = Boolean(apps) && !filesApp;
-  // The store's catalog: read each time the App Store shows, and for the dock's Files while none is here.
+  // The store's catalog, for the dock's Files while none is here.
   useEffect(() => {
-    if (!store || !(inStore || noFiles)) return;
+    if (!store || !noFiles) return;
     let stale = false;
-    void loadCatalog().then(
-      (list) => !stale && setCatalog(list),
-      (e: Error) => !stale && setCatalog(e),
-    );
-    // Recover this install's salt while the person browses. Only an open contacts an app's origin.
-    if (inStore && navigator.onLine) void getSalt().catch(() => {});
+    void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
     return () => {
       stale = true;
     };
-  }, [store, inStore, noFiles, reread]);
-  const listed = Array.isArray(catalog) ? catalog : [];
-  const storeFiles = storeFilesApp(listed);
+  }, [store, noFiles]);
+  const storeFiles = storeFilesApp(catalog ?? []);
 
-  const items = [...(apps?.values() ?? [])].filter((a) => a !== filesApp).map(appItem);
-  const inStoreList = storeList(inStore ? listed : [], apps?.values() ?? [], "");
-  const storeItems: AppsItem[] = inStoreList.items.map(({ app: c, added, description, open }) => ({
-    key: c.id,
-    appKey: c.id,
-    name: c.name,
-    icon: c.icon,
-    status: opening.includes(c.id) ? "Opening…" : undefined,
-    added,
-    description,
-    open,
-  }));
+  // Every icon on Home by its key: an app's id, or one of the shell's own (DOCKED).
+  const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
+  const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
+  // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
+  if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
+  else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
+  if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
+  icons.set("developer", { key: "developer", name: "Developer", icon: "/icons/developer.svg", appKey: "developer", open: () => navigate("/dev") });
+  // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in, as in the avatar's menu.
+  if (account === "signed-in") icons.set("agents", { key: "agents", name: "Agents", icon: "/icons/agents.svg", appKey: "agents", open: () => navigate("/agents") });
+  icons.set("settings", { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => openSettings() });
+  icons.set("trash", { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) });
+  const layout = dragged ?? placed([...icons.keys()], saved);
+  const iconsAt = (keys: string[]) => keys.flatMap((k) => icons.get(k) ?? []);
+
+  // A drag moves an icon; a touch held still on an app opens its menu.
+  const drag = useHomeDrag({
+    layout,
+    dockMax: DOCK_MAX,
+    onLift: (key, x, y) => icons.get(key)?.menu?.(x, y),
+    onDragStart: () => {
+      setMenu(null);
+      // A drag isn't an open: what the press warmed up is let go.
+      for (const a of apps?.values() ?? []) {
+        unhover(a.id);
+        unpress(a.id);
+      }
+    },
+    onMove: setDragged,
+    onDrop: (next, changed) => {
+      setDragged(null);
+      if (!changed) return;
+      const home = { order: next.grid, dock: next.dock };
+      setSaved(home);
+      void setHomeLayout(home).catch(fail);
+    },
+  });
 
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
@@ -281,17 +327,6 @@ export function Dashboard() {
     return () => document.removeEventListener("keydown", onKey);
   }, [sheet]);
 
-  const dockItems: AppsItem[] = [
-    ...(filesApp
-      ? [appItem(filesApp)]
-      : store && storeFiles
-        ? [{ key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) }]
-        : []),
-    ...(store ? [{ key: "store", name: "App Store", icon: "/icons/store.svg", appKey: "store", open: () => showStore(true) }] : []),
-    { key: "developer", name: "Developer", icon: "/icons/developer.svg", appKey: "developer", open: () => navigate("/dev") },
-    { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) },
-  ];
-
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
 
   return (
@@ -314,8 +349,8 @@ export function Dashboard() {
       )}
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view="grid" />}>
-        {items.length > 0 && <AppGrid items={items} className="home-grid" />}
-        {apps && !items.length && <p className="home-empty">No apps yet. Drag an app file here, or make one in Developer.</p>}
+        {apps && <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />}
+        {apps && !shown.length && <p className="home-empty">No apps yet. Drag an app file here, or make one in Developer.</p>}
       </SkeletonReveal>
 
       <div className="dock-area">
@@ -323,7 +358,8 @@ export function Dashboard() {
           <Icon name="search-01" size={12} />
           Search
         </button>
-        <AppGrid items={dockItems} className="dock" label="Dock" />
+        {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
+        <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
       </div>
       {appFile.input}
 
@@ -389,14 +425,6 @@ export function Dashboard() {
         </Suspense>
       )}
       {sheet?.kind === "url" && <AddAppSheet onClose={() => setSheet(null)} onSubmit={async (url) => go((await openRemoteApp(url)).id)} />}
-      {inStore && (
-        <StoreSheet
-          items={catalog instanceof Error ? catalog : catalog && storeItems}
-          empty={inStoreList.empty}
-          onRetry={() => (setCatalog(undefined), setReread((n) => n + 1))}
-          onClose={() => showStore(false)}
-        />
-      )}
       {sheet?.kind === "trash" && (
         <Trash files={trashed} onClose={() => setSheet(null)} onChanged={() => setRelist((n) => n + 1)} onError={fail} />
       )}

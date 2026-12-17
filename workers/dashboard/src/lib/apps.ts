@@ -1,6 +1,6 @@
 import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
-import { APPS, committed, db, META, req, store } from "./db";
+import { APPS, committed, db, done, META, req, store } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
@@ -592,6 +592,33 @@ function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
 }
 
 const ORDER_KEY = "home-order";
+
+const DOCK_KEY = "home-dock";
+
+/**
+ * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: "files", "store", "developer",
+ * "trash") in the grid's order, and the ones in the dock in its order. `dock` is missing until the person has moved
+ * an icon: Home then puts its own there.
+ */
+export interface SavedHome {
+  order: string[];
+  dock?: string[];
+}
+
+export async function getHomeLayout(): Promise<SavedHome> {
+  const meta = (await db()).transaction(META, "readonly").objectStore(META);
+  const [order, dock] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY))]);
+  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}) };
+}
+
+/** Saves Home's layout after a drag there. */
+export async function setHomeLayout(layout: Required<SavedHome>): Promise<void> {
+  const tx = (await db()).transaction(META, "readwrite");
+  tx.objectStore(META).put([...layout.order], ORDER_KEY);
+  tx.objectStore(META).put([...layout.dock], DOCK_KEY);
+  await done(tx);
+  notifyAppsChanged();
+}
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;

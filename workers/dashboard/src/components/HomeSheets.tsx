@@ -1,9 +1,10 @@
-// Home's app grid, the App Store's list and Home's sheets. Shared dialogs live in Dialog.tsx.
+// Home's app grid, the App Store's list (src/store) and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
-import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
+import { Skeleton } from "./SkeletonReveal";
+import type { HomeDrag } from "./useHomeDrag";
 import { listApps } from "../lib/apps";
 import { listAllLiveWorkers, purgeFile, restoreFile, trashFiles, type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
@@ -86,23 +87,45 @@ export function useLongPress() {
 
 /**
  * Home's apps, and its dock (`label` "Dock"). Opening an app goes into it, or to its start page for a file-based
- * app (src/lib/files.ts, openApp).
+ * app (src/lib/files.ts, openApp). With `drag` (useHomeDrag), a drag moves an icon, and a touch held still opens
+ * its menu through it (its onLift) in place of the long press here. `listRef`: the list, which the drag measures.
  */
-export function AppGrid({ items, className = "", label = "Apps" }: { items: AppsItem[]; className?: string; label?: string }) {
+export function AppGrid({ items, className = "", label = "Apps", drag, listRef }: {
+  items: AppsItem[];
+  className?: string;
+  label?: string;
+  drag?: HomeDrag;
+  listRef?: React.Ref<HTMLUListElement>;
+}) {
   const longPress = useLongPress();
   return (
-    <ul className={`app-grid ${className}`.trim()} aria-label={label}>
-      {items.map((a) => (
-        <li key={a.key}>
-          <button type="button" className="app-icon" aria-description={note(a)} {...openHandlers(a, longPress)}>
-            <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
-            <AddedMark added={a.added} size={12} />
-            {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
-            <span className="app-label">{a.name}</span>
-            {a.status && <span className="status-badge">{a.status}</span>}
-          </button>
-        </li>
-      ))}
+    // --n: how many icons, for a list that sizes them to fit (the dock on a phone).
+    <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef} style={{ "--n": items.length } as React.CSSProperties}>
+      {items.map((a) => {
+        const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
+        return (
+          <li key={a.key} data-id={a.key}>
+            <button
+              type="button"
+              className="app-icon"
+              aria-description={note(a)}
+              {...handlers}
+              onClick={(e) => (drag?.consumeClick(e.detail) ? e.preventDefault() : handlers.onClick(e))}
+              onPointerDown={(e) => {
+                handlers.onPointerDown(e);
+                drag?.onPointerDown(a.key, e);
+              }}
+              onContextMenu={openHandlers(a, longPress).onContextMenu}
+            >
+              <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+              <AddedMark added={a.added} size={12} />
+              {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
+              <span className="app-label">{a.name}</span>
+              {a.status && <span className="status-badge">{a.status}</span>}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -307,30 +330,6 @@ export function ConfirmDialog({
         </>
       }
     />
-  );
-}
-
-/**
- * The App Store, from Home's dock: the store's apps, each with a check once it is in your apps and a plus until then.
- * One opens its copy here, and is added first when there is none. `items`: undefined while the store loads, an Error
- * when it couldn't.
- */
-export function StoreSheet({ items, empty, onRetry, onClose }: { items: AppsItem[] | Error | undefined; empty: string; onRetry: () => void; onClose: () => void }) {
-  return (
-    <Dialog className="sheet store-sheet" dismissOnBackdrop onClose={onClose} focusHeading heading="App Store" actions={<button>Done</button>}>
-      {items instanceof Error ? (
-        <p className="sheet-empty" role="alert">
-          {items.message}{" "}
-          <button type="button" className="ghost" onClick={onRetry}>
-            Try again
-          </button>
-        </p>
-      ) : (
-        <SkeletonReveal loading={!items} skeleton={<AppsSkeleton view="list" />}>
-          {items && (items.length ? <AppList items={items} label="App Store" /> : <p className="sheet-empty">{empty}</p>)}
-        </SkeletonReveal>
-      )}
-    </Dialog>
   );
 }
 

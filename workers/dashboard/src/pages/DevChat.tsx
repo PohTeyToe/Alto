@@ -31,7 +31,7 @@ import { toolWords } from "./DevAsk";
  * Attachment's chip, Message, ToolCall and ThinkingIndicator. A new thread offers requests to try, as pills, and its
  * composer names the model the assistant asks, over a menu of them. The composer's plus opens
  * Apps, Files and the Store as lists: the apps as Home has them (a draft is the app the thread is about), the files
- * as the Files app has them, over the device's own picker, and the store's apps as Home's App Store has them. The sidebar's Chat starts a new thread here and its Chats lists the others. The
+ * as the Files app has them, over the device's own picker, and the store's apps as the App Store has them. The sidebar's Chat starts a new thread here and its Chats lists the others. The
  * app the thread is about (`appId`) runs in the right panel, which opens for it; the conversation stays here.
  */
 export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, model, onModel, gateway }: {
@@ -45,7 +45,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
   /** A pick of one of the person's files opens it in its app. */
   onFile: (file: HomeFile) => void;
   /**
-   * The store's apps as Home's App Store lists them, from the catalog Developer already has (undefined while it loads, an
+   * The store's apps as the App Store lists them, from the catalog Developer already has (undefined while it loads, an
    * Error when it couldn't, with Try again); missing for a person without the App Store.
    */
   store: { items: StoreItem[] | Error | undefined; retry: () => void } | undefined;
@@ -317,7 +317,7 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
   );
 }
 
-/** The store's apps as Home's App Store has them (useOpenApp's storeList): one opens its copy here, and is added first when there is none. */
+/** The store's apps as the App Store has them (useOpenApp's storeList): one opens its copy here, and is added first when there is none. */
 function StoreMenu({ anchor, onClose, store, opening }: { anchor: HTMLElement; onClose: () => void; store: { items: StoreItem[] | Error | undefined; retry: () => void }; opening: string[] }) {
   const { items, retry } = store;
   return (

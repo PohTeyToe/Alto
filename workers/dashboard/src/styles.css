@@ -698,7 +698,7 @@ button.home-find {
   outline-offset: 2px;
 }
 
-/* The dock: Files, the App Store, Developer and Trash, with icons as large as the apps' and no names. Its corner is
+/* The dock: Files and the shell's own pages to begin with, with icons as large as the apps' and no names. Its corner is
    an icon's and its padding, so the two stay concentric. Each icon's name shows above it on hover or focus. */
 .app-grid.dock {
   --dock-pad: 12px;
@@ -711,6 +711,16 @@ button.home-find {
 
 .dock li {
   position: relative;
+}
+
+/* Emptied, the dock keeps its place and shows only while an icon is dragged, to take it back. */
+.app-grid.dock:empty {
+  min-width: calc(var(--icon) + 2 * var(--dock-pad) + 2px);
+  min-height: calc(var(--icon) + 2 * var(--dock-pad) + 2px);
+  visibility: hidden;
+}
+.app-reordering .app-grid.dock:empty {
+  visibility: visible;
 }
 
 .dock button.app-icon {
@@ -882,6 +892,19 @@ button.home-find {
   line-height: var(--leading-caption);
 }
 
+/* A drag on Home moves an icon, in the grid or the dock (components/useHomeDrag.ts): the one held is a little larger
+   and over the rest, which slide out of its way. No name shows over the dock meanwhile. */
+.app-grid > li:is(.is-dragging, .is-settling) {
+  position: relative;
+  z-index: 2;
+}
+.app-grid > li:is(.is-dragging, .is-lifted) .icon-tile {
+  transform: scale(1.08);
+}
+.app-reordering .dock .app-label {
+  opacity: 0;
+}
+
 .app-reordering,
 .app-reordering * {
   cursor: grabbing !important;
@@ -893,8 +916,11 @@ button.home-find {
   .home {
     padding: 28px 16px 16px;
   }
+  /* The dock fits the screen: past four icons they shrink (--n, HomeSheets.tsx AppGrid: how many there are). */
   .app-grid.dock {
-    gap: clamp(8px, 5vw, 20px);
+    --dock-gap: clamp(8px, 4vw, 16px);
+    --icon: min(60px, (100vw - 34px - 2 * var(--dock-pad) - (var(--n) - 1) * var(--dock-gap)) / var(--n));
+    gap: var(--dock-gap);
   }
   .app-grid {
     --icon: 60px;
@@ -2073,11 +2099,23 @@ p.info-row {
   visibility: hidden;
 }
 
-/* The built-in page in a pane: an app's start page (start/). */
+/* The built-in pages in a pane: the App Store (store/) and an app's start page (start/). */
+.store-pane,
 .start-pane {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.store h1 {
+  margin: 0 0 8px;
+  font-size: var(--text-title-lg);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.02em;
+}
+.store-empty {
+  margin: 16px 0 0;
+  color: var(--muted);
+}
+.store,
 .start {
   width: 100%;
   max-width: 640px;

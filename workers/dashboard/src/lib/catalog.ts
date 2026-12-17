@@ -179,7 +179,7 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
 }
 
 /**
- * Home's open of a store app that isn't here yet (its App Store, its dock's Files): added (storeApp), then opened as
+ * Home's open of a store app that isn't here yet (the App Store, Home's dock's Files): added (storeApp), then opened as
  * Home opens any app (openApp). Answers the tab to go to. Its sandbox starts on the click, ahead of the install
  * (store-boot.ts), and the shell's own offline downloads wait for it (prioritizeApp).
  */
@@ -222,7 +222,7 @@ function storeAccess(key: string): Promise<boolean> {
   return access.open;
 }
 
-/** Home's App Store: shown once the catalog loads, so signed out or outside the organization it stays hidden. */
+/** The App Store: shown once the catalog loads, so signed out or outside the organization it stays hidden. */
 export function useStoreAccess(): boolean {
   const account = useAccount();
   const key = account.status === "signed-in" ? `in:${account.user.id}` : account.status;
