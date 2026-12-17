@@ -10,10 +10,14 @@ Base is a quiet, monochrome, tone-driven system for AI app interfaces (chat, com
 The feel: near-white grey ground, white raised surfaces, black ink, pill controls, big soft panel corners, almost no shadow, no bold, no colour except a single blue accent and semantic red/green.
 
 ## In a dev app
+A dev app is plain HTML, CSS and ES modules with no build step and nothing loaded from another site. This section wins over the rest of this page there.
 - Build every dev app with Base by default. If the person asks for another style (playful, brutalist, retro, a brand's colours, "like a terminal"), their word wins: change the tokens first (colours, font, radius), then whatever else the style needs, and keep the states every control has, the spacing scale and both themes. If they ask for one change ("make it green", "square corners"), change that token and leave the rest as Base.
-- A dev app is plain HTML, CSS and ES modules with no build step and nothing loaded from another site. Declare the tokens you use as custom properties at the top of style.css, each colour as `light-dark(light, dark)` under `color-scheme: light dark`, so the app follows the person's theme.
-- An app is product UI: use the compact density.
-- "Building components (code)" describes Base's own React code and does not apply here. Draw an icon as an inline SVG in the Hugeicons style (24px viewBox, stroke 1.5, round caps and joins, `currentColor`). Geist cannot be loaded, so the stack falls back to the system font.
+- The look is the appOS layer, and its tokens are already in the app: the `:root` block at the top of the starter's style.css, each colour with its dark value in the `prefers-color-scheme: dark` block under it. read_file /style.css before you rewrite it, and keep those names and values; a restyle changes values, not names. A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), the starter's tokens win.
+- Values the starter doesn't have yet, light then dark: accent #1f8ae6 / #3b8eff; hover #0000000d / #ffffff14; line #eeeeee / #262626; success ink #047857 / #34d399; danger ink #701315 / #ff6369 on danger soft #fdeded / #ff63691a.
+- The theme follows the system only. No theme toggle, no `data-theme`, nothing stored.
+- Icons are inline SVG drawn in the Hugeicons style (24px viewBox, stroke 1.5, round caps and joins, `currentColor`), not its packages. Charts are inline SVG too, coloured with the tokens: Diagrammatic can't be loaded.
+- An app is product UI: use the compact density. The font is the system's, as in the starter.
+- "Building components (code)" describes Base's own React code and does not apply here.
 - The app has to work at 375px wide.
 
 ## Priority of rules

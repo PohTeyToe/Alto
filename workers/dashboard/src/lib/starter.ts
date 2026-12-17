@@ -171,7 +171,7 @@ console.log(${JSON.stringify(`${title} started`)});
   --muted: #686868;
   --ink-subtle: #737373;
   --border: #e6e6e6;
-  --fill: #f5f5f5;
+  --fill: #f3f3f3;
   --solid: #303030;
 
   /* Corners. */
