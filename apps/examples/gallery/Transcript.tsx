@@ -15,7 +15,7 @@ import {
 } from "atif-ui/atif";
 import { File } from "@pierre/diffs/react";
 import { fold } from "cmdfold";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
 
@@ -118,7 +118,7 @@ const CLEAR = ":host { --diffs-light-bg: transparent; --diffs-dark-bg: transpare
  */
 const shifted = (p: Piece) =>
   p.body
-    ? `code { margin-inline-start: ${(p.shift ?? 2) - 1}ch; border-inline-start: 1px dotted color-mix(in srgb, var(--muted) 45%, transparent); } [data-line] { padding-inline-start: 2ch; }`
+    ? `code { margin-inline-start: ${(p.shift ?? 2) - 1}ch; } [data-line] { padding-inline-start: 2ch; }`
     : p.shift
       ? `[data-line] { margin-inline-start: ${p.shift}ch; }`
       : "";
@@ -194,8 +194,9 @@ interface Piece {
   lang?: "bash" | "text";
   shift?: number;
   body?: true;
-  /** The heredoc this piece's last line opens (`<<'EOF'`), or closes (its last line is the delimiter). */
-  opens?: string;
+  /** The heredoc this piece's last line opens: where `<<'EOF'` is on it, and its length. Or `closes`: the piece is
+   * the line that ends one, the word alone. */
+  opens?: { at: number; length: number };
   closes?: true;
 }
 
@@ -216,7 +217,7 @@ function pieces(command: string): Piece[] {
     if (!open) continue;
     const end = lines.findIndex((l, j) => j > i && l.replace(/^\t+/, "") === open[2]);
     if (end < 0) continue;
-    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", opens: open[0] });
+    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", opens: { at: open.index, length: open[0].length } });
     bash = [];
     const at = /^ */.exec(lines[i])![0].length;
     const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
@@ -237,25 +238,136 @@ const TerminalIcon = () => (
   </svg>
 );
 
+interface Guide {
+  left: number;
+  top: number;
+  height: number;
+}
+
+/**
+ * A command's indent guides, as an editor draws them (VS Code's): at each indent column (every 2), a line from the
+ * first to the last of a run of lines nested deeper than that column, blank lines inside it included, line box to
+ * line box. The command's lines are on one grid: a piece's lines start at its column (`data-base`: a heredoc's body
+ * 2 in from the line that opens it), plus their own indentation. Measured from the drawn lines, again when they
+ * change or wrap differently.
+ */
+function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guide[] {
+  const [guides, setGuides] = useState<Guide[]>([]);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const measure = (): boolean => {
+      const origin = box.getBoundingClientRect();
+      const lines: { indent?: number; top: number; bottom: number }[] = [];
+      let col0: number | undefined;
+      let ch = 0;
+      for (const piece of box.querySelectorAll<HTMLElement>(".shell-piece")) {
+        const root = piece.querySelector("diffs-container")?.shadowRoot;
+        if (!root?.querySelector("[data-line]")) return false;
+        const base = Number(piece.dataset.base ?? 0);
+        for (const line of root.querySelectorAll<HTMLElement>("[data-line]")) {
+          const r = line.getBoundingClientRect();
+          const text = line.textContent ?? "";
+          if (col0 === undefined) {
+            const style = getComputedStyle(line);
+            ch = parseFloat(style.fontSize) * 0.6;
+            const probe = document.createElement("canvas").getContext("2d");
+            if (probe) {
+              probe.font = `${style.fontSize} ${style.fontFamily}`;
+              ch = probe.measureText("0").width;
+            }
+            col0 = r.left + parseFloat(style.paddingInlineStart) - origin.left - base * ch;
+          }
+          const blank = text.trim() === "";
+          lines.push({ ...(!blank && { indent: base + (/^ */.exec(text)![0].length) }), top: r.top - origin.top, bottom: r.bottom - origin.top });
+        }
+      }
+      if (col0 === undefined) return false;
+      const out: Guide[] = [];
+      const deepest = Math.max(0, ...lines.map((l) => l.indent ?? 0));
+      for (let col = 0; col < deepest; col += 2) {
+        let start = -1;
+        let end = -1;
+        const flush = () => {
+          if (start >= 0) out.push({ left: col0! + col * ch, top: lines[start]!.top, height: lines[end]!.bottom - lines[start]!.top });
+          start = end = -1;
+        };
+        lines.forEach((l, i) => {
+          if (l.indent === undefined) return; // a blank line belongs to the run around it
+          if (l.indent > col) {
+            // A run starts at the line under its parent, the last line at this column or less.
+            if (start < 0) start = i;
+            end = i;
+          } else {
+            flush();
+          }
+        });
+        flush();
+      }
+      setGuides((before) => (JSON.stringify(before) === JSON.stringify(out) ? before : out));
+      return true;
+    };
+    // Diffs draws each piece in a shadow root of its own, after this mounts: measure once they are all drawn, then
+    // whenever one redraws or the box changes width (lines wrap differently).
+    const resize = new ResizeObserver(() => void measure());
+    const mutations = new MutationObserver(() => void measure());
+    let frame = 0;
+    const wait = () => {
+      if (!measure()) {
+        frame = requestAnimationFrame(wait);
+        return;
+      }
+      resize.observe(box);
+      for (const host of box.querySelectorAll("diffs-container")) if (host.shadowRoot) mutations.observe(host.shadowRoot, { childList: true, subtree: true });
+    };
+    wait();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutations.disconnect();
+    };
+  }, [ref, parts.length]);
+  return guides;
+}
+
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const response = useResponse(action, cwd);
   const state = stateOf(action);
   const parts = pieces(fold(action.canonical!.shell_command!.command));
+  const command = useRef<HTMLSpanElement>(null);
+  const guides = useGuides(command, parts);
   return (
     <>
       <button type="button" className="shell-row" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={response.open}>
         <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
           <TerminalIcon />
         </span>
-        <span className="shell-command">
+        <span className="shell-command" ref={command}>
           {parts.map((p, i) => (
             <CommandPiece key={i} piece={p} />
+          ))}
+          {guides.map((g, i) => (
+            <span key={i} className="indent-guide" style={{ left: g.left, top: g.top, height: g.height }} aria-hidden="true" />
           ))}
         </span>
       </button>
       {response.element}
     </>
   );
+}
+
+/** Marks the tokens that make up `<<'EOF'` on the piece's last line, by where it is on the line, for DELIMITER. */
+function markDelimiter(root: ShadowRoot, opens: { at: number; length: number }) {
+  const line = [...root.querySelectorAll("[data-line]")].pop();
+  if (!line) return;
+  let offset = 0;
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const end = offset + (node.textContent ?? "").length;
+    const span = node.parentElement;
+    if (span && span !== line && end > opens.at && offset < opens.at + opens.length && (node.textContent ?? "").trim()) span.setAttribute("data-delimiter", "");
+    offset = end;
+  }
 }
 
 /** A heredoc's delimiter, `<<'EOF'` and its closing `EOF`: one muted pair, whatever the bash grammar made of them. */
@@ -269,41 +381,30 @@ function CommandPiece({ piece: p }: { piece: Piece }) {
   const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const host = el.current?.querySelector("diffs-container");
-    const root = host?.shadowRoot;
-    if (!p.opens || !host) return;
-    const mark = (root: ShadowRoot) => {
-      const line = [...root.querySelectorAll("[data-line]")].pop();
-      if (!line) return;
-      let left = p.opens!.length;
-      for (const span of [...line.querySelectorAll("span")].reverse()) {
-        if (left <= 0 || span.children.length) continue;
-        const text = span.textContent ?? "";
-        if (text.trim() === "") continue;
-        span.setAttribute("data-delimiter", "");
-        left -= text.length;
-      }
-    };
+    if (!p.opens || !(host instanceof HTMLElement)) return;
+    const opens = p.opens;
+    const prepare = (root: ShadowRoot) => markDelimiter(root, opens);
     let observer: MutationObserver | undefined;
     const start = () => {
-      if (!host.shadowRoot) return false;
-      mark(host.shadowRoot);
-      observer = new MutationObserver(() => mark(host.shadowRoot!));
-      observer.observe(host.shadowRoot, { childList: true, subtree: true });
+      const root = host.shadowRoot;
+      if (!root) return false;
+      prepare(root);
+      observer = new MutationObserver(() => prepare(root));
+      observer.observe(root, { childList: true, subtree: true });
       return true;
     };
     let frame = 0;
     const wait = () => {
       if (!start()) frame = requestAnimationFrame(wait);
     };
-    if (root) start();
-    else wait();
+    wait();
     return () => {
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [p.opens]);
+  }, [p.opens?.at, p.opens?.length]);
   return (
-    <span ref={el} className="shell-piece">
+    <span ref={el} className="shell-piece" data-base={p.body ? (p.shift ?? 2) : (p.shift ?? 0)}>
       <File
         file={{ name: p.name, contents: p.text, lang: p.lang }}
         options={{

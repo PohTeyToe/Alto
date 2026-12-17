@@ -484,7 +484,15 @@ code {
 .shell-piece {
   display: block;
 }
+/* Indent guides (Transcript.tsx useGuides): VS Code's, a faint 1px line at each indent column of a command. */
+.indent-guide {
+  position: absolute;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+  pointer-events: none;
+}
 .shell-command {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
