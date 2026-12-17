@@ -10,7 +10,7 @@ import { listenFetch } from "@assistant-ui/pinboard/node";
 import { apposdCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import { createApposd, DEFAULT_LIMITS, NoOwnerError } from "./server.ts";
+import { createApposd, DEFAULT_LIMITS } from "./server.ts";
 import { openStore } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -161,10 +161,6 @@ async function main(argv: string[]): Promise<number> {
       localNetwork: values["local-network"] === true,
       limits: { memoryMb: int(values["box-memory-mb"], "--box-memory-mb", DEFAULT_LIMITS.memoryMb), callMs },
       maxBoxes: int(values["max-boxes"], "--max-boxes", 32),
-    }).catch((error: unknown) => {
-      if (error instanceof NoOwnerError && values.data === undefined)
-        throw new Error(noOwner.message, { cause: error });
-      throw error;
     });
     try {
       await checkBoxes();
