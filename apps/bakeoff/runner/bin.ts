@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // bakeoff-runner's command line (runner.ts says what it does): `bakeoff-runner <link>` runs a file's queued runs,
-// `bakeoff-runner --kind cloud <link>` runs its craft runs for appOS Cloud (cloud.ts), `bakeoff-runner copy <from> <to>`
+// `bakeoff-runner --kind cloud <link>` runs its craft runs for Alto Cloud (cloud.ts), `bakeoff-runner copy <from> <to>`
 // copies one file's ended runs into another. Apart from runner.ts, so a test can import that without starting it.
 import { hostname } from "node:os";
 import { SignedOut, bearer, signIn, signInAt } from "../../../packages/appos-cli/src/auth.ts";
@@ -22,7 +22,7 @@ process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
 
 if (process.argv[2] === "--kind" && process.argv[3] === "cloud") {
-  // appOS Cloud's runner: one run at a time, as BAKEOFF_RUNNER_NAME (a claim fails the runs its name left running).
+  // Alto Cloud's runner: one run at a time, as BAKEOFF_RUNNER_NAME (a claim fails the runs its name left running).
   const link = process.argv[4];
   const settings = cloudSettings(process.env);
   if (!link || !URL.canParse(link)) {
@@ -38,7 +38,7 @@ if (process.argv[2] === "--kind" && process.argv[3] === "cloud") {
   const claude = { proxy, base: `http://127.0.0.1:${proxy.port}`, key: settings.apiKey, tokens: settings.tokens };
   // Signed out (a new container's first start): the device grant, its link and code in the output, as `appos login`.
   await bearer({ url: link, name: "bakeoff" }).catch((error: unknown) => (error instanceof SignedOut ? signIn(signInAt(link), say) : Promise.reject(error)));
-  say(`${settings.name} runs ${link}'s craft runs for appOS Cloud, one at a time, each up to ${settings.timeoutMs / 60_000} minutes and ${settings.tokens.toLocaleString("en")} tokens.`);
+  say(`${settings.name} runs ${link}'s craft runs for Alto Cloud, one at a time, each up to ${settings.timeoutMs / 60_000} minutes and ${settings.tokens.toLocaleString("en")} tokens.`);
   const file = fileAt(link);
   watchDisk();
   await serve(file, settings.name, { agents: ["claude-code"], kinds: ["craft"], on: "cloud" }, (run) => runCloud(file, run, settings, claude)).catch(fail);

@@ -1,5 +1,5 @@
-// appOS Cloud's runner: `bakeoff-runner --kind cloud <the Bakeoff file's link>`, in the runner image (Dockerfile's
-// cloud stage) on a container host. It takes only craft runs queued for appOS Cloud, one at a time; more runs at once
+// Alto Cloud's runner: `bakeoff-runner --kind cloud <the Bakeoff file's link>`, in the runner image (Dockerfile's
+// cloud stage) on a container host. It takes only craft runs queued for Alto Cloud, one at a time; more runs at once
 // are more containers, each a runner of its own name and sign-in (README). Its container started behind the run's
 // firewall (firewall.sh), so nothing in it reaches the host's private addresses, its LAN or its tailnet (the host's
 // public address is the deploy's to keep closed: README). The runner runs as root, holding the key (in its key proxy)
@@ -27,7 +27,7 @@ import sign from "./sign.mjs?raw";
 import { ensureKit } from "./kit.ts";
 import { RUNS, SCRIPT_MS, collectArgs, helper, say, sleep, uploadApp, type Bakeoff, type Built } from "./runner.ts";
 
-/** What appOS Cloud's runner runs with, from its environment. */
+/** What Alto Cloud's runner runs with, from its environment. */
 interface CloudSettings {
   /** The runner's name, the same at every start, so a claim fails the runs it left running when it stopped. */
   name: string;
@@ -48,12 +48,12 @@ const whole = (value: string | undefined, fallback: number, min: number, max: nu
 
 /** The settings in `env`, or why it can't run with them; the key and the upstream are gone from `env` after. */
 export function cloudSettings(env: Record<string, string | undefined>): CloudSettings | { error: string } {
-  if (!env.BAKEOFF_RUNNER_NAME) return { error: "Give each appOS Cloud runner a name of its own that stays the same when its container restarts: BAKEOFF_RUNNER_NAME." };
-  if (!env.BAKEOFF_RUN_UID) return { error: "Give each appOS Cloud runner on a host a uid of its own for its runs, the same when its container restarts: BAKEOFF_RUN_UID." };
-  if (env.CLAUDE_CODE_OAUTH_TOKEN) return { error: "appOS Cloud's runner never uses a Claude Code sign-in: unset CLAUDE_CODE_OAUTH_TOKEN and give it ANTHROPIC_API_KEY (with ANTHROPIC_BASE_URL for a gateway)." };
+  if (!env.BAKEOFF_RUNNER_NAME) return { error: "Give each Alto Cloud runner a name of its own that stays the same when its container restarts: BAKEOFF_RUNNER_NAME." };
+  if (!env.BAKEOFF_RUN_UID) return { error: "Give each Alto Cloud runner on a host a uid of its own for its runs, the same when its container restarts: BAKEOFF_RUN_UID." };
+  if (env.CLAUDE_CODE_OAUTH_TOKEN) return { error: "Alto Cloud's runner never uses a Claude Code sign-in: unset CLAUDE_CODE_OAUTH_TOKEN and give it ANTHROPIC_API_KEY (with ANTHROPIC_BASE_URL for a gateway)." };
   // A run's requests leave from the runner's address, so a gateway that takes them without a key would let a run past
   // the key proxy (its token, budget and checks): a gateway checks the key, which only the proxy holds.
-  if (!env.ANTHROPIC_API_KEY) return { error: env.ANTHROPIC_BASE_URL ? "ANTHROPIC_BASE_URL's gateway needs ANTHROPIC_API_KEY too, a key the gateway checks: without one, a run could call the gateway itself, past the key proxy's budget." : "Give appOS Cloud's runner ANTHROPIC_API_KEY: the account its builds are paid from." };
+  if (!env.ANTHROPIC_API_KEY) return { error: env.ANTHROPIC_BASE_URL ? "ANTHROPIC_BASE_URL's gateway needs ANTHROPIC_API_KEY too, a key the gateway checks: without one, a run could call the gateway itself, past the key proxy's budget." : "Give Alto Cloud's runner ANTHROPIC_API_KEY: the account its builds are paid from." };
   // The run shares the container's loopback: over plain http, it could listen where a gateway should be and take the key.
   if (env.ANTHROPIC_BASE_URL && !(URL.canParse(env.ANTHROPIC_BASE_URL) && new URL(env.ANTHROPIC_BASE_URL).protocol === "https:")) return { error: "ANTHROPIC_BASE_URL is an https address here." };
   const minutes = whole(env.BAKEOFF_RUN_MINUTES, 30, 1, 120, "BAKEOFF_RUN_MINUTES");
@@ -74,11 +74,11 @@ export function cloudSettings(env: Record<string, string | undefined>): CloudSet
   return settings;
 }
 
-/** Why appOS Cloud won't run `run`, or undefined: only a Clean room craft of a web address. */
+/** Why Alto Cloud won't run `run`, or undefined: only a Clean room craft of a web address. */
 function cloudRefusal(run: Run): string | undefined {
-  if (!run.craft) return "appOS Cloud runs only craft runs.";
-  if (run.craft.mode !== "clean") return "appOS Cloud runs only Clean room crafts: run Deep on this computer.";
-  if (!run.craft.target) return "appOS Cloud rebuilds a web address: queue it again with one, or run it on this computer.";
+  if (!run.craft) return "Alto Cloud runs only craft runs.";
+  if (run.craft.mode !== "clean") return "Alto Cloud runs only Clean room crafts: run Deep on this computer.";
+  if (!run.craft.target) return "Alto Cloud rebuilds a web address: queue it again with one, or run it on this computer.";
   return undefined;
 }
 
@@ -155,7 +155,7 @@ const asRun = (args: string[], cwd: string, home: string, input = ""): Promise<s
 const asRunStopped = (...args: Parameters<typeof asRun>) => asRun(...args).finally(killAll);
 
 /**
- * The sandbox in appOS Cloud's container: Craft Anything as the run user on the run's folder, with `env` (what Claude
+ * The sandbox in Alto Cloud's container: Craft Anything as the run user on the run's folder, with `env` (what Claude
  * Code gets) and nothing else of the runner's.
  */
 function processSandbox(run: Run, dir: string, env: Record<string, string>): Sandbox {
@@ -218,19 +218,19 @@ try { writeFileSync("/proc/self/oom_score_adj", "0"); process.stdout.write("lowe
  * its oom_score_adj: the runner needs CAP_SYS_RESOURCE for that, README). Throws if not.
  */
 export async function startClean(runUid: number): Promise<void> {
-  if (idsOf(RUN_USER).uid !== runUid) throw new Error(`appOS Cloud's run user isn't at BAKEOFF_RUN_UID (${runUid}): start the runner with its image's entrypoint, whose firewall.sh sets it.`);
+  if (idsOf(RUN_USER).uid !== runUid) throw new Error(`Alto Cloud's run user isn't at BAKEOFF_RUN_UID (${runUid}): start the runner with its image's entrypoint, whose firewall.sh sets it.`);
   // statfs counts a tmpfs without a cap as 0 inodes, and one at the kernel's default as half the host's memory pages.
   const uncapped = Object.entries(SHARED).filter(([dir, most]) => {
     const { files } = statfsSync(dir);
     return files === 0 || files > most;
   });
-  if (uncapped.length) throw new Error(`appOS Cloud's runner needs ${uncapped.map(([dir, most]) => `${dir} at nr_inodes=${most}`).join(", ")} or fewer (README): an empty file there takes the host's memory, which no limit of the container's holds.`);
+  if (uncapped.length) throw new Error(`Alto Cloud's runner needs ${uncapped.map(([dir, most]) => `${dir} at nr_inodes=${most}`).join(", ")} or fewer (README): an empty file there takes the host's memory, which no limit of the container's holds.`);
   await cleanUp();
-  if ((await asRun([LOWER], "/", "/tmp")) !== "kept") throw new Error("appOS Cloud's runner can't keep a run behind it on this host: the run can lower its oom_score_adj (run it with --cap-add SYS_RESOURCE, README).");
+  if ((await asRun([LOWER], "/", "/tmp")) !== "kept") throw new Error("Alto Cloud's runner can't keep a run behind it on this host: the run can lower its oom_score_adj (run it with --cap-add SYS_RESOURCE, README).");
 }
 
 /**
- * Runs one craft run claimed for appOS Cloud, or fails it at once if it isn't one appOS Cloud runs; then cleans up,
+ * Runs one craft run claimed for Alto Cloud, or fails it at once if it isn't one Alto Cloud runs; then cleans up,
  * whether the run ended or threw.
  */
 export async function runCloud(file: Pick<Bakeoff, "call">, run: Run, settings: CloudSettings, claude: Claude): Promise<void> {
