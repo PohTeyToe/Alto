@@ -24,11 +24,9 @@ export interface Base {
   changed: Record<string, string>;
   /** The base's files the app has as they were. Any other file of the app is the agent's. */
   unchanged: string[];
-  /** The base's files the app no longer has. */
+  /** The base's files the app no longer has. One it has under another path (an agent's `git mv index.html site/`)
+   * isn't: it is in `changed` (its lines that differ highlighted) or `unchanged` by its new path. */
   removed: string[];
-  /** The base's files the app has under another path (an agent's `git mv index.html site/`): new path to old. A moved
-   * file is in `changed` (its lines that differ highlighted) or `unchanged` by its new path. */
-  moved?: Record<string, string>;
 }
 
 const root = resolve(import.meta.dirname, "..");
@@ -103,7 +101,7 @@ for (const file of appFiles.filter((f) => !base.files.includes(f) && !LOCKFILE.t
   else changed[file] = text.toString("utf8");
 }
 unchanged.sort();
-const out: Base = { ...base.where, changed, unchanged, removed, ...(Object.keys(moved).length && { moved }) };
+const out: Base = { ...base.where, changed, unchanged, removed };
 writeFileSync(join(app, "../base.json"), `${JSON.stringify(out, null, 2)}\n`);
 const added = appFiles.filter((f) => !base.files.includes(f) && !moved[f] && !LOCKFILE.test(f)).length;
 console.log(`base.json: ${Object.keys(changed).length} changed, ${Object.keys(moved).length} moved, ${added} new, ${removed.length} removed.`);

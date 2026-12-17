@@ -8,10 +8,5 @@
     "site/main.js",
     "site/style.css"
   ],
-  "removed": [],
-  "moved": {
-    "site/index.html": "index.html",
-    "site/main.js": "main.js",
-    "site/style.css": "style.css"
-  }
+  "removed": []
 }
