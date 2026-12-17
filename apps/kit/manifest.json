@@ -1,0 +1,13 @@
+{
+  "name": "Kit",
+  "short_name": "Kit",
+  "description": "How an appOS app looks and is made: the design system's components live, with their code, its tokens, rules and icons, and the skill agents build with.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "appos": {
+    "apis": [],
+    "did": "did:web:appos.assistant-ui.workers.dev:apps:kit",
+    "update": "https://appos.assistant-ui.workers.dev/apps/kit/updates.json"
+  }
+}

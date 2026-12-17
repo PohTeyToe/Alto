@@ -74,8 +74,8 @@
   color: var(--hl-deleted);
 }
 .hljs-emphasis {
-  @apply italic;
+  font-style: italic;
 }
 .hljs-strong {
-  @apply font-semibold;
+  font-weight: 600;
 }

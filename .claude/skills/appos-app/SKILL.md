@@ -1,0 +1,93 @@
+---
+name: appos-app
+description: Make an appOS app in this repo, or design, restyle or add to one under apps/. Covers the whole way from a one-line idea to an app that runs (the file and its backend, live state, agent tools, the page, the icon, checking it) and the design system every new app is drawn in (the kit). Use it whenever someone asks for a new app, screen, panel, menu or dialog in apps/, even if they say nothing about how it should look.
+---
+
+# Make an appOS app
+
+An appOS app is a static page plus one small backend per file. People own the files; the app is a screen over them. Every
+file is live for everyone on it, and for their agents, through the same commands.
+
+Read [design.md](design.md) before you write any markup or CSS. It is how every new app looks. If the person asks for
+another look, theirs wins.
+
+## 1. Decide before you build
+
+Settle these from what was asked. Ask only if a wrong guess would mean starting over.
+
+- **What one file is.** A deck, a board, a trip. If the app is one thing per person rather than many files, it is
+  `--single`.
+- **What the person sees first**, and the one thing they do most. The page is built around that, not around a menu of
+  features.
+- **What an agent does with the file.** These are the MCP tools, and the page uses the same commands.
+
+Look through `apps/` first: one that does nearly this is a better start than a blank page.
+
+## 2. Make it
+
+```sh
+pnpm app:new <name> "<Title>" --description "<what it does, in a line or two>"   # add --single for one file a person
+pnpm install
+pnpm app:stub <name>                                                             # the page, live, at the address it prints
+```
+
+`app:new` copies `apps/baseline`, which already has everything apps share: a live file, roles, agent tools and updates.
+Its page is still in appos-ui's older look: draw it with the kit instead (`design.md`), `appos-ui/kit.css` in place of
+`appos-ui/styles.css` and the kit's components in place of `appos-ui`'s. Read the four files below before you change them, then replace its notes with your app. It also makes the app's signing key in `~/.config/appos/keys`, outside the repo: never print, move or commit it.
+
+| File | Holds |
+|---|---|
+| `backend/src/host.ts` | `Store` (SQLite), the `State` the page shows, the `Commands`, the MCP tools |
+| `backend/src/index.ts` | the LiveWorker. It rarely changes |
+| `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
+| `manifest.json` | name, description, and the appOS APIs it uses (`appos.apis`) |
+| `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
+
+## 3. Build it right
+
+**Data**
+- Real data goes in the file's backend. The page's own storage is a cache that Safari empties at every quit: a view
+  setting at most.
+- A command names things by id, changes as little as it can, and gives the same result when it is sent twice: the page makes a new thing's id, so adding
+  it again adds nothing (baseline's `add` is simpler than that).
+- Check every input in the command, with limits, and refuse in words a person can act on:
+  `throw new StatewireReject("A list holds at most 500 items.", { code: "full" })`. Check `canWrite(this)` in every command
+  that changes something.
+- People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
+  nothing else.
+
+**What every page handles.** The kit has a piece for each.
+- Opening, and a file that won't open: `Waiting`.
+- Offline, and a save that failed: `Toasts`. What the person typed is never lost.
+- A viewer: no controls that change the file, and the bar says "View only" (`useCanWrite`).
+- An empty file: one line on what goes here, beside the control that adds it.
+- Anything that is gone for good or for everyone: `Confirm` first.
+- Somebody else's change arriving while this person is typing: `useDraft`.
+- A change shows at once, before the server answers: `useStatewire`'s `optimistic` (`apps/docs/src/main.tsx`).
+
+**Where an app runs.** It is a sandboxed frame: no full screen, print, `alert`, `confirm`, `prompt` or reading the
+clipboard, and a request is at most 1 MB. A model call is `appos.LanguageModel`, on the person's own key
+(`apps/code/src/language-model.ts`). `appos.openExternal` opens `https` links only. The SDK is `packages/appos/README.md`.
+
+**Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in
+`apps/baseline`. No tests in the repo: write checks in a temporary folder.
+
+## 4. Look at it
+
+Types alone prove nothing about a screen. Run `node node_modules/typescript/bin/tsc --noEmit` (an error in a file you didn't
+touch isn't yours: say so and go on), then open the stub and look
+at real pictures of it. A check script can import `startStub` from `scripts/app-stub.mjs` and drive the page with the
+repo's Playwright (`channel: "chrome"`). The top of that file says how to call the app's tools as an agent, and its `platform`
+option adds more people. The stub has no `_info`, so a page that asks for the file's name logs one 404 there.
+
+- [ ] 1280 and 375 wide, light and dark, each with a menu, a panel and a dialog open
+- [ ] Empty, and with much more in it than usual, long words included
+- [ ] Hover and keyboard focus on every control, and every icon button's tooltip
+- [ ] `?role=viewer`
+- [ ] An agent's change through MCP shows on the open page at once
+- [ ] The checklist at the end of design.md
+- [ ] No errors in the console
+
+Fix what you see before you say it is done. Then tell the person how to open it, and what you didn't check.
+
+Publishing an app, and adding it to the App Store's catalog, is for a person to decide: ask first.

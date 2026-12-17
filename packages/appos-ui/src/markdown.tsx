@@ -1,7 +1,7 @@
 // What a person or an agent wrote, as Markdown in appOS's document look (.prose, styles.css). Raw HTML in it shows as
 // text, and its links open in a new tab. A remote image would tell its host who read the text and when, so it shows as
 // a link to it (as text inside a link); an image from the app's own origin shows.
-import { createContext, useContext, type ComponentProps } from "react";
+import { createContext, useContext, type ComponentProps, type ReactElement } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -26,10 +26,11 @@ export function Image({ node: _, ...props }: ComponentProps<"img"> & { node?: un
   return inLink ? label : <a href={src} target="_blank" rel="noreferrer">{label}</a>;
 }
 
-export function Markdown({ text }: { text: string }) {
+/** `pre` draws its fenced code, such as in color. */
+export function Markdown({ text, pre }: { text: string; pre?: (props: ComponentProps<"pre">) => ReactElement }) {
   return (
     <div className="prose">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: Link, img: Image }}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: Link, img: Image, ...(pre && { pre }) }}>
         {text}
       </ReactMarkdown>
     </div>

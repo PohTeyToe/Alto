@@ -44,7 +44,7 @@ const REPO = join(import.meta.dirname, "..");
 const REPO_APPS = join(REPO, "apps");
 
 /** The apps Developer's sidebar lists, for now: these folders of apps/. */
-const REPO_SHOWN = new Set(["braindump", "clock", "docs", "draw", "files", "frame", "slides"]);
+const REPO_SHOWN = new Set(["braindump", "clock", "docs", "draw", "files", "frame", "kit", "slides"]);
 
 /** Those apps: each folder with a manifest, by name, with its icon as a data URL. */
 function repoApps() {

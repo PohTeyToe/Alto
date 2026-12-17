@@ -1,0 +1,587 @@
+/* Pieces with a file of their own: code, sidebar, waterfall, dialog and what fades as it scrolls. */
+
+/* --before and --after are how much of an edge fades: nothing at the end of what scrolls. */
+.scroll-fade {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+}
+.scroll-fade.is-x {
+  min-width: 0;
+  overflow: auto hidden;
+  mask-image: linear-gradient(to right, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+}
+.scroll-fade.is-x:dir(rtl) {
+  mask-image: linear-gradient(to left, transparent, #000 var(--before, 0px), #000 calc(100% - var(--after, 0px)), transparent);
+}
+.scroll-fade.is-x > div {
+  display: flex;
+  width: max-content;
+}
+
+.code-block {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  text-align: start;
+}
+.code-block.is-bare {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 6px 0 16px;
+  color: var(--ink-2);
+}
+.code-head > span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-block > pre {
+  max-height: 420px;
+  margin: 0;
+  padding: 2px 16px 16px;
+  overflow: auto;
+  font: 400 12.5px/20px var(--mono);
+  letter-spacing: 0;
+  scrollbar-color: var(--line-2) transparent;
+  scrollbar-width: thin;
+  tab-size: 2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.code-block.is-bare > pre {
+  padding-top: 12px;
+}
+.code-block code {
+  font: inherit;
+}
+.code-block [class^="hljs-"] {
+  font-weight: 400;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  text-align: start;
+}
+.sidebar:has(> .sidebar-name) {
+  padding-top: 8px;
+}
+.sidebar-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px 0 18px;
+}
+.sidebar-name > span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 450;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-nav {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  padding: 0 8px;
+}
+.sidebar-list {
+  flex: 1;
+  padding: 0 8px 8px;
+}
+.sidebar-section + .sidebar-section {
+  margin-top: 8px;
+}
+.sidebar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin-bottom: 2px;
+  padding: 0 2px 0 10px;
+  color: var(--ink-2);
+}
+.sidebar-label > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+.sidebar-label > button:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.sidebar-label > button > svg {
+  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sidebar-label > [aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.sidebar-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-2);
+  transition: opacity 120ms ease-out;
+}
+.sidebar-group > p {
+  padding: 2px 10px 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.sidebar-group + .sidebar-group > p {
+  padding-top: 10px;
+}
+.sidebar-item {
+  position: relative;
+}
+.sidebar-item + .sidebar-item:not(.sidebar-nav > *) {
+  margin-top: 2px;
+}
+.sidebar-item > :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 120ms ease-out;
+}
+.sidebar-item.has-end > :is(a, button) {
+  padding-right: 34px;
+}
+.sidebar-item > :is(a, button) > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.sidebar-item:hover > :is(a, button),
+.sidebar-item > :is(a, button):focus-visible {
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+}
+.sidebar-item > [aria-current] {
+  background: var(--hover) !important;
+}
+.sidebar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-text[data-slides] {
+  text-overflow: clip;
+}
+.sidebar-text[data-slides] > span {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--ink) 42%, var(--ink-3) 50%, var(--ink) 58%) 100% 0 / 300% 100% no-repeat;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  translate: calc(var(--slide) * -1) 0;
+  transition: translate var(--slide-time) linear 250ms;
+  animation: shimmer 2s linear infinite;
+}
+@starting-style {
+  .sidebar-text[data-slides] > span {
+    translate: 0 0;
+  }
+}
+.sidebar-item small {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-size: 10px;
+  line-height: 16px;
+}
+.sidebar-item > .sidebar-end {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+@media (hover: hover) {
+  .sidebar-item:not(:hover) > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])),
+  .sidebar-section:not(:hover) > .sidebar-label > .sidebar-end:not(:focus-within, :has([aria-expanded="true"])) {
+    opacity: 0;
+  }
+}
+.sidebar-foot {
+  flex: none;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+}
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 12px;
+  transition: background-color 120ms ease-out;
+}
+.sidebar-account:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--hover);
+}
+.sidebar-account > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-account small {
+  color: var(--ink-2);
+  font-size: inherit;
+}
+.sidebar-account > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.trace {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+.trace > * {
+  min-width: 0;
+}
+.trace-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--ink-2);
+  line-height: 20px;
+  text-decoration: none;
+  transition: color 80ms ease-out;
+}
+:is(a, button).trace-step:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.trace-step[data-status="failed"] {
+  color: var(--danger);
+}
+:is(a, button).trace-step[data-status="failed"]:is(:hover, :focus-visible) {
+  color: var(--danger-ink);
+}
+.trace-step[data-status="waiting"] {
+  color: var(--ink-3);
+}
+.trace-step > svg {
+  flex: none;
+}
+.trace-step > .trace-title ~ svg {
+  margin-inline-start: -4px;
+  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.trace-step[aria-expanded="true"] > .trace-title ~ svg {
+  rotate: 90deg;
+}
+.trace-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trace-step > small {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.trace-inside {
+  margin: 8px 0 4px 7px;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--line);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.trace-inside pre {
+  max-height: 200px;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--track);
+  color: var(--ink);
+  font: 400 12px/18px var(--mono);
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--track);
+  color: var(--ink);
+  text-align: start;
+}
+.notice.is-info {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.notice.is-good {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.notice.is-warning {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.notice.is-problem {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+}
+.notice > svg {
+  flex: none;
+  margin-block: 6px;
+}
+.notice-words {
+  flex: 1 1 130px;
+  min-width: 0;
+  padding-block: 4px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.notice-words > p {
+  font-weight: 500;
+}
+.notice-words > div {
+  opacity: 0.85;
+}
+.notice > :is(.tb, .ib) {
+  margin-inline-start: auto;
+  color: inherit;
+}
+.notice > :is(.tb, .ib):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.waterfall {
+  container-type: inline-size;
+  width: 100%;
+  padding: 12px 8px 8px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  text-align: start;
+}
+.waterfall > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+}
+.waterfall > header > h3 {
+  font-weight: 500;
+}
+.waterfall > p {
+  padding: 4px 8px 8px;
+  color: var(--ink-2);
+}
+.waterfall li {
+  animation: waterfall-in 250ms var(--ease);
+}
+@keyframes waterfall-in {
+  from {
+    opacity: 0;
+    translate: -6px 0;
+  }
+}
+.waterfall-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+@container (max-width: 360px) {
+  .waterfall-row {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 52px;
+    gap: 8px;
+  }
+}
+button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--hover);
+}
+.waterfall-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.waterfall-name > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waterfall-name > svg {
+  flex: none;
+  color: var(--ink-3);
+  transition: rotate 150ms var(--ease);
+}
+[aria-expanded="true"] > .waterfall-name > svg {
+  rotate: 90deg;
+}
+.waterfall-line {
+  position: relative;
+  height: 6px;
+}
+.waterfall-line > i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 999px;
+  background: var(--ink-3);
+  transition: width 250ms linear;
+}
+.waterfall-line > [data-status="running"] {
+  background: var(--blue);
+  animation: skeleton 900ms ease-in-out infinite alternate;
+}
+.waterfall-line > [data-status="failed"] {
+  background: var(--danger);
+}
+.waterfall-time {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.waterfall-detail {
+  padding: 4px 8px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.waterfall-detail > div {
+  display: flex;
+  gap: 12px;
+}
+.waterfall-detail dt {
+  flex: none;
+  width: 64px;
+  color: var(--ink-2);
+}
+.waterfall-detail dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  width: min(var(--width), 100% - 32px);
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  transition:
+    opacity 150ms ease-out,
+    scale 150ms var(--ease);
+}
+.dialog[open] {
+  display: flex;
+}
+.dialog-head {
+  flex: none;
+  padding: 20px 52px 0 20px;
+}
+.dialog-head > h2 {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.dialog-head > p {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+.dialog-body {
+  margin-top: 16px;
+  padding: 1px 20px 20px;
+}
+.dialog-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.dialog-foot > .outline-btn {
+  height: 32px;
+}
+.dialog > .dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--ink-3);
+}
+.dialog:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.97;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waterfall-line > [data-status="running"] {
+    animation: none !important;
+  }
+  .sidebar-text[data-slides] > span {
+    animation: none !important;
+    transition: none !important;
+    -webkit-text-fill-color: currentColor;
+  }
+}

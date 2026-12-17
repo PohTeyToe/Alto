@@ -1,0 +1,362 @@
+/* Kit's own parts: the page that shows things. The things are the kit's (appos-ui/kit.css). */
+@import "appos-ui/kit.css";
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+code {
+  font: 12px/18px var(--mono);
+}
+
+.page {
+  height: 100%;
+  overflow-y: auto;
+  padding: 72px 16px 96px;
+}
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.intro h1,
+.piece h2 {
+  font: 500 14px/20px var(--font);
+}
+.intro h1 {
+  font-size: 15px;
+}
+.intro p,
+.about {
+  margin-top: 2px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.bar .tb[aria-current] {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+
+/* A piece: its name, when to use it, and the thing itself with its code under it. */
+.piece > :is(.card, .shown, .tiles, .pairs) {
+  margin-top: 12px;
+}
+.shown {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.stage {
+  --under: var(--ground);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 144px;
+  padding: 32px 16px;
+  overflow: hidden;
+  background: var(--ground);
+}
+.stage.is-bar {
+  min-height: 160px;
+}
+.stage.is-layout {
+  height: 400px;
+  padding: 0;
+}
+.stage.is-page {
+  min-height: 336px;
+}
+.shown-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.shown > .code-block {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 10px;
+}
+.row > code {
+  flex: 1;
+  min-width: 0;
+}
+.row-end {
+  padding-right: 6px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.row > .ib {
+  color: var(--ink-3);
+}
+.token {
+  display: block;
+  flex: none;
+  padding: 4px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.token > span {
+  display: block;
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+}
+.gap {
+  flex: none;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--navy);
+}
+.row:has(> .gap) {
+  gap: 12px;
+}
+.track {
+  flex: none;
+  width: 64px;
+  height: 16px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.track > span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--solid);
+  transition: translate var(--ease);
+}
+.is-motion:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.is-motion:is(:hover, :focus-visible) .track > span {
+  translate: 48px 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 20px 12px;
+}
+.tiles > li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.tiles small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.tile {
+  width: 72px;
+  height: 56px;
+  margin-bottom: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.pairs {
+  display: grid;
+  gap: 24px;
+}
+.pairs > li {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.pairs h3 {
+  grid-column: 1 / -1;
+}
+.pair {
+  min-width: 0;
+}
+.pair-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 112px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.pair-stage .toast {
+  padding: 8px 14px;
+}
+.pair > p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.pair.is-no > p {
+  color: var(--danger);
+}
+.mock {
+  display: grid;
+  gap: 4px;
+  width: 136px;
+}
+.mock > b {
+  font-weight: 500;
+}
+.mock > span {
+  color: var(--ink-2);
+}
+.mock > span:is(.picked, [style]) {
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+.mock > .picked {
+  background: var(--pick);
+  color: var(--ink);
+}
+.mock > .picked + span {
+  padding-left: 8px;
+}
+.mock.is-boxed,
+.mock.is-boxed > * {
+  padding: 6px 8px;
+  border: 1px solid var(--ink-4);
+  border-radius: 6px;
+}
+
+.field.find {
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+.find > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.find + .about {
+  margin: 12px 0;
+}
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 4px;
+}
+.icons button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+}
+.icons button:is(:hover, :focus-visible) {
+  background: var(--press);
+}
+.icons-wait {
+  display: grid;
+  place-items: center;
+  height: 160px;
+}
+
+/* A page of the skill, for reading. */
+.doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.doc {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.doc :is(p, ul, ol, pre, table) {
+  margin: 0 0 12px;
+}
+.doc :is(h2, h3) {
+  margin: 32px 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.doc :is(strong, th) {
+  font-weight: 500;
+}
+.doc ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+.doc li {
+  margin-bottom: 4px;
+}
+.doc li:has(> input) {
+  margin-left: -18px;
+  list-style: none;
+}
+.doc li > input {
+  margin-right: 6px;
+}
+.doc a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.doc :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+.doc :is(th, td) {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+@media (max-width: 720px) {
+  .row > code + .row-end {
+    display: none;
+  }
+  .doc :is(th, td):first-child {
+    min-width: 128px;
+  }
+}
+
+.highlight {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  font-size: 15px;
+  line-height: 24px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.highlight mark {
+  background: var(--select);
+  color: inherit;
+}
+.highlight > .row-end {
+  font-size: 12px;
+  line-height: 16px;
+}

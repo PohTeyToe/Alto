@@ -115,7 +115,7 @@ export async function highlighterFor(path: string): Promise<((text: string) => s
 function grammar(lang: string): Promise<void> {
   let load = loading.get(lang);
   if (!load) {
-    load = GRAMMARS[lang]().then((m) => hljs.registerLanguage(lang, m.default));
+    load = GRAMMARS[lang]!().then((m) => hljs.registerLanguage(lang, m.default));
     loading.set(lang, load);
   }
   return load;

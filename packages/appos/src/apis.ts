@@ -50,8 +50,9 @@ export class ApiUses {
     this.root = root;
   }
 
-  /** Reads one module of the app (`file`, absolute). Skips this package's own, and anything not a file. */
+  /** Reads one module of the app (`file`, absolute). Skips this package's own, anything not a file, and a file taken as text (Vite's `?raw`), which isn't run. */
   scan(code: string, file: string): void {
+    if (/\?(?:.*&)?raw\b/.test(file)) return;
     if (file.startsWith("\0") || !isAbsolute(file) || file.startsWith(OWN) || /[\\/]node_modules[\\/]@assistant-ui[\\/]appos[\\/]/.test(file)) return;
     for (const [api, re, call] of USES) {
       if (!this.found.has(api) && re.test(code)) this.found.set(api, { call, file: relative(this.root, file.split("?")[0]) });
