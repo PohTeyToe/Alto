@@ -837,6 +837,45 @@ export async function updateNow(id: string, { asked = false }: { asked?: boolean
   return askIfHeld(id)(result);
 }
 
+/**
+ * Update, pressed on an app whose build its host no longer keeps (AppView's Gone). A staged build goes in first, with
+ * no question: it needs no new hosts. Else a build held for new hosts is asked about, once, even after an earlier Not
+ * now; with none held, the feed is checked now and a newly held build asked about the same way. After a Not now, the
+ * newest build in the feed that needs no new hosts goes in, when there is one newer than this; else the answer is held.
+ */
+export async function updateGone(id: string): Promise<CheckResult> {
+  if ((await getApp(id))?.updates?.pending) {
+    const staged = await applyPending(id);
+    if (staged.status === "updated") return staged;
+  }
+  const result = heldFor(await getApp(id)) ? ((await askHeld(id, { opening: true })) ?? { status: "none" }) : await updateNow(id, { asked: true });
+  if (result.status !== "held") return result;
+  const fallback = await withoutNewHosts(id).catch((): CheckResult => ({ status: "none" }));
+  return fallback.status === "updated" ? fallback : result;
+}
+
+/** The newest build in the app's feed, newer than its own, that needs no new hosts, installed; "none" without one. */
+function withoutNewHosts(id: string): Promise<CheckResult> {
+  return after(id, async () => {
+    const app = await getApp(id);
+    const feed = app && feedUrl(app);
+    const url = feed && checkUpdateUrl(feed, DEV_ORIGINS);
+    if (!app || !url || typeof url === "string") return { status: "none" };
+    const held = heldFor(app);
+    const newer = (await feedEntries(url.href)).filter((e) => compareReleases(e, releaseOf(app)) > 0 && (!held || e.hash !== held.hash)).sort((a, b) => compareReleases(b, a));
+    for (const entry of newer) {
+      try {
+        return await apply(app, entry);
+      } catch (error) {
+        // This one wants new hosts too: an older one may not.
+        if (error instanceof NetworkHeld) continue;
+        return recordFailure(id, error);
+      }
+    }
+    return { status: "none" };
+  });
+}
+
 /** Checks every app that takes updates and is due, now and periodically. */
 export function startUpdateChecks(): () => void {
   let stopped = false;

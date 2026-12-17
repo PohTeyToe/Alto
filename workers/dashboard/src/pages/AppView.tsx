@@ -44,7 +44,7 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { appForHostFile, appForOpen, askHeld, takesUpdates, updateNow, updateToFloor, type FloorUpdate } from "../lib/updates";
+import { appForHostFile, appForOpen, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
@@ -700,8 +700,8 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
 
 /**
  * An app whose build its host no longer keeps (code "gone": a feed keeps only its newest few), with a feed: the person
- * updates it to the feed's newest now, with its data. A newer build that wants to reach new hosts asks for them first
- * (askHeld), on every press. Removing it stays, second.
+ * updates it now, with its data (updates.ts updateGone: a staged build first, a build that wants new hosts asked about
+ * once a press). Removing it stays, second.
  */
 function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) {
   const [updating, setUpdating] = useState(false);
@@ -709,11 +709,7 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
   const update = async () => {
     setUpdating(true);
     setFailed(undefined);
-    // A build already held for new hosts is asked about once per press, even after an earlier Not now; a Not now here
-    // ends the press. Otherwise the feed is checked now, which asks about a newly held build itself.
-    const r =
-      (await askHeld(app.id, { opening: true }).catch(() => undefined)) ??
-      (await updateNow(app.id, { asked: true }).catch((e: unknown) => ({ status: "failed" as const, error: errorMessage(e) })));
+    const r = await updateGone(app.id).catch((e: unknown) => ({ status: "failed" as const, error: errorMessage(e) }));
     if (r.status === "updated") return onUpdated();
     setUpdating(false);
     setFailed(
