@@ -2,10 +2,13 @@
 // appos.network lists, every address public. apposd then connects to an address the check answered, so a name that
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
 import { lookup as dnsLookup } from "node:dns/promises";
+import type { IncomingMessage } from "node:http";
 import type { LookupFunction } from "node:net";
 import { request as httpsRequest } from "node:https";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { isIP } from "node:net";
+import { createBrotliDecompress, createGunzip } from "node:zlib";
 import { checkEgress, isPrivateAddress, type Network } from "./kit.ts";
 
 export type Lookup = (host: string) => Promise<string[]>;
@@ -37,7 +40,7 @@ export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
     const url = new URL(request.url);
     const verdict = await checkEgress(url, network, lookup);
     if (!verdict.ok) return new Response(verdict.message, { status: verdict.status, headers: { "content-type": "text/plain; charset=utf-8" } });
-    return send(request, url, verdict.addresses[0]!);
+    return send("box", request, url, verdict.addresses[0]!);
   };
 }
 
@@ -57,10 +60,11 @@ export async function checkedGet(
   const addresses = await lookup(name).catch(() => [] as string[]);
   if (addresses.length === 0) throw new Error(`couldn't look up ${name}.`);
   if (addresses.some(isPrivateAddress)) throw new Error(`${name} resolves to a private address.`);
-  return send(new Request(url, { ...(init.signal ? { signal: init.signal } : {}), ...(init.headers ? { headers: init.headers } : {}) }), url, addresses[0]!);
+  const request = new Request(url, { ...(init.signal ? { signal: init.signal } : {}), ...(init.headers ? { headers: init.headers } : {}) });
+  return send("host", request, url, addresses[0]!);
 }
 
-async function send(request: Request, url: URL, address: string): Promise<Response> {
+async function send(caller: "box" | "host", request: Request, url: URL, address: string): Promise<Response> {
   const family = address.includes(":") ? 6 : 4;
   const pinned: LookupFunction = (_host, options, cb) => {
     if (options.all) (cb as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address, family }]);
@@ -83,14 +87,37 @@ async function send(request: Request, url: URL, address: string): Promise<Respon
       }
       const status = res.statusCode ?? 502;
       const empty = [101, 204, 205, 304].includes(status) || request.method === "HEAD";
+      const encoding = caller === "box" ? res.headers["content-encoding"] : undefined;
+      let stream: ReadableStream<Uint8Array> | null = null;
       if (empty) res.resume();
-      // The body streams: the box's own limit (the sandbox reads at most limits.memoryMb of it) applies as it arrives.
-      resolve(new Response(empty ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>), { status, statusText: res.statusMessage ?? "", headers: out }));
+      else if (encoding === "gzip" || encoding === "br") stream = decodedBody(res, encoding, signal);
+      else stream = Readable.toWeb(res) as ReadableStream<Uint8Array>;
+      resolve(new Response(stream, { status, statusText: res.statusMessage ?? "", headers: out }));
     });
     req.on("error", (e) => {
       clearTimeout(timer);
       reject(e);
     });
     req.end(body);
+  });
+}
+
+// Workerd keeps the headers and delivers decoded bytes. Read the decoder directly so the box gets its final
+// error even on a truncated body, and let the sandbox count decoded bytes against its response limit.
+function decodedBody(res: IncomingMessage, encoding: "gzip" | "br", signal: AbortSignal): ReadableStream<Uint8Array> {
+  const decoder = encoding === "gzip" ? createGunzip() : createBrotliDecompress({ rejectGarbageAfterEnd: true });
+  const chunks = decoder.iterator();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      void pipeline(res, decoder, { signal }).catch((error) => controller.error(error));
+    },
+    async pull(controller) {
+      const { done, value } = await chunks.next();
+      if (done) return controller.close();
+      controller.enqueue(value);
+    },
+    cancel() {
+      decoder.destroy();
+    },
   });
 }

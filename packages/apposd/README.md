@@ -65,6 +65,8 @@ Anything else is refused at `start`, before apposd serves.
     Finish consuming the iterator before starting another scan.
   - It has no sockets, and its `fetch()` goes through apposd, which sends only https to hosts the app's
     `appos.network` lists. Every address must be public, and apposd connects to the address it checked.
+    For `Content-Encoding: gzip` or `Content-Encoding: br`, the box reads the decoded body and sees the original
+    headers. The box's response limit applies to the decoded bytes.
   - It has memory and time limits. A box that crashes or passes a limit is started again on the next call.
 - **Streams answers.** A body reaches the caller as the app writes it, so Statewire's HTTP transport stays live
   through the shell. An open stream can outlast a call's time limit, and its box makes it on a tenth of a core. A stream ends,
