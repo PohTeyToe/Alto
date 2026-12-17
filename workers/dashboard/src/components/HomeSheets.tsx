@@ -4,6 +4,7 @@ import { Dialog } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
+import { TOOLTIP_DELAY } from "./Tooltip";
 import type { HomeDrag } from "./useHomeDrag";
 import { listApps } from "../lib/apps";
 import { listAllLiveWorkers, purgeFile, restoreFile, trashFiles, type TrashFile } from "../lib/files";
@@ -100,9 +101,28 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
   listRef?: React.Ref<HTMLUListElement>;
 }) {
   const longPress = useLongPress();
+  const cooling = useRef<number | undefined>(undefined);
+  // The dock's names open like Tooltip's: after TOOLTIP_DELAY, but at once while one has opened (data-warm), until the
+  // pointer has been off the dock as long again (UI SDK's warm window).
+  const warmth = className !== "dock" ? {} : {
+    onTransitionStart: (e: React.TransitionEvent<HTMLUListElement>) => {
+      if (e.propertyName === "opacity" && (e.target as Element).matches(".app-icon:hover .app-label")) e.currentTarget.dataset.warm = "";
+    },
+    onPointerEnter: () => clearTimeout(cooling.current),
+    onPointerLeave: (e: React.PointerEvent<HTMLUListElement>) => {
+      const list = e.currentTarget;
+      cooling.current = window.setTimeout(() => delete list.dataset.warm, TOOLTIP_DELAY);
+    },
+  };
   return (
     // --n: how many icons, for a list that sizes them to fit (the dock on a phone).
-    <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef} style={{ "--n": items.length } as React.CSSProperties}>
+    <ul
+      className={`app-grid ${className}`.trim()}
+      aria-label={label}
+      ref={listRef}
+      style={{ "--n": items.length, "--tooltip-delay": `${TOOLTIP_DELAY}ms` } as React.CSSProperties}
+      {...warmth}
+    >
       {items.map((a) => {
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
         return (

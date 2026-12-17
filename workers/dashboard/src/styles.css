@@ -962,7 +962,7 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 }
 
 /* A dock icon's name: the Tooltip, above it. Its look and motion are .tooltip's (that rule names it too); here only
-   where it sits, and its open delay on hover, Tooltip.tsx's. */
+   where it sits, and its open delay on hover, Tooltip.tsx's (--tooltip-delay), none while the dock is warm (AppGrid). */
 .dock .app-label {
   position: absolute;
   left: 50%;
@@ -979,7 +979,10 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   transform: translateX(-50%);
 }
 .dock .app-icon:hover .app-label {
-  transition-delay: 400ms;
+  transition-delay: var(--tooltip-delay);
+}
+.dock[data-warm] .app-icon:hover .app-label {
+  transition-delay: 0s;
 }
 
 @media (hover: none) {

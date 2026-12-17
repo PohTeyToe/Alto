@@ -5,6 +5,9 @@
 import type { ReactElement, ReactNode } from "react";
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
 
+/** How long the pointer rests on a control before its name opens, in ms; a neighbour's opens at once after one has. */
+export const TOOLTIP_DELAY = 400;
+
 export function Tooltip({ trigger, children, shortcut, side = "top" }: {
   /** The control it names: one element. */
   trigger: ReactElement;
@@ -15,7 +18,7 @@ export function Tooltip({ trigger, children, shortcut, side = "top" }: {
   side?: "top" | "right" | "bottom" | "left";
 }) {
   return (
-    <TooltipRoot delay={400} shortcut={shortcut}>
+    <TooltipRoot delay={TOOLTIP_DELAY} shortcut={shortcut}>
       <TooltipTrigger render={trigger} />
       <TooltipContent className="tooltip" side={side} sideOffset={6}>
         <span>{children}</span>
