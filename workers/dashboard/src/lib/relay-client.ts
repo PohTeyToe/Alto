@@ -66,7 +66,7 @@ export function connectRelay(
     if (!res?.ok || closed) return;
     token = ((await res.json()) as { token: string }).token;
     if (closed) return;
-    source = new EventSource(`${BASE}/events?token=${encodeURIComponent(token)}`);
+    source = new EventSource(`${BASE}/events?token=${encodeURIComponent(token)}&browser=${encodeURIComponent(browserId())}`);
     source.addEventListener("push", (e) => void onPush(e as MessageEvent));
     source.addEventListener("call", (e) => void onCall(e as MessageEvent));
     // `appos dev` pushed a new build (installed by the newest tab): open
@@ -78,4 +78,22 @@ export function connectRelay(
     closed = true;
     source?.close();
   };
+}
+
+/**
+ * This browser's name for the relay, kept across reloads and tabs: the relay replays an `appos dev` build only to a
+ * browser it hasn't reached, so a dev app removed here stays removed until the next push. Without storage, each load
+ * is a new one.
+ */
+function browserId(): string {
+  const key = "appos:relay-browser";
+  try {
+    const kept = localStorage.getItem(key);
+    if (kept) return kept;
+    const made = crypto.randomUUID();
+    localStorage.setItem(key, made);
+    return made;
+  } catch {
+    return crypto.randomUUID();
+  }
 }

@@ -3,8 +3,10 @@
 //   POST /__appos/push          `appos push` uploads an app (token required);
 //                               ?dev=1 (`appos dev`) also tells every open
 //                               dashboard, so open views of it reload, and a
-//                               dashboard opened later (another browser) gets
-//                               the slot's latest build
+//                               dashboard opened later in another browser gets
+//                               the slot's latest build (once: a reload or a
+//                               new tab is a connect too, and a dev app
+//                               removed there stays removed until a new push)
 //   POST /__appos/mcp           MCP (streamable HTTP) with the appOS tools (token required)
 //   GET  /__appos/cli.mjs       the zero-dependency `appos` CLI, for other machines
 //   GET  /__appos/relay/token   the token, for the dashboard page itself only
@@ -47,6 +49,8 @@ function loadToken(file: string): string {
 
 interface Client {
   res: ServerResponse;
+  /** The dashboard's browser, which every tab and reload of it shares (relay-client.ts browserId). */
+  browser: string;
 }
 
 interface Pending {
@@ -114,6 +118,8 @@ function createRelay(
    * browser has none of what the newest tab of the first installed.
    */
   const devSlots = new Map<string, StoredPush>();
+  /** The pushes sent to each browser, by its id, less any it said failed: a dev slot's build is replayed only to one without it. */
+  const reached = new Map<string, Set<string>>();
   const expected = Buffer.from(token);
 
   const tokenOk = (given: string | null | undefined) => {
@@ -145,11 +151,21 @@ function createRelay(
         resolve({ ok: false, error: "no-dashboard" });
         return;
       }
+      // A push counts as this browser's once sent, so a reload before its answer (or one that cut the answer off)
+      // doesn't get it again; one the dashboard says failed doesn't count.
+      const had = event === "push" ? (reached.get(client.browser) ?? reached.set(client.browser, new Set()).get(client.browser)!) : undefined;
+      had?.add(data.id);
       const timer = setTimeout(() => {
         pending.delete(data.id);
         resolve({ ok: false, error: "timeout" });
       }, timeoutMs);
-      pending.set(data.id, { resolve, timer });
+      pending.set(data.id, {
+        resolve: (reply) => {
+          if (!reply.ok) had?.delete(data.id);
+          resolve(reply);
+        },
+        timer,
+      });
       send(client, event, data);
     });
 
@@ -295,7 +311,7 @@ function createRelay(
           "x-accel-buffering": "no",
         });
         res.write(": appos relay\n\n");
-        const client: Client = { res };
+        const client: Client = { res, browser: url.searchParams.get("browser")?.slice(0, 100) || randomUUID() };
         clients.push(client);
         const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
         req.on("close", () => {
@@ -305,8 +321,10 @@ function createRelay(
         });
         // Deliver pushes that came in while no dashboard was open.
         const waiting = new Set(queued.splice(0));
-        // And the dev slots' latest builds: this dashboard may be another browser's, with none of them.
-        for (const push of devSlots.values()) waiting.add(push);
+        // And the dev slots' latest builds this browser hasn't installed: it may be another browser, with none of them.
+        // One it has (a reload, a new tab) isn't sent again, so a dev app removed there stays removed.
+        const had = reached.get(client.browser);
+        for (const push of devSlots.values()) if (!had?.has(push.id)) waiting.add(push);
         for (const push of waiting) {
           keep(push);
           void ask("push", { id: push.id, slot: push.slot } as never, PUSH_TIMEOUT_MS);
