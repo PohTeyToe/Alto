@@ -12,7 +12,7 @@ import { apposdCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
-import { APP_503_HEADER, CAPACITY_REFUSAL, REFUSAL_HEADER, boxDir, fileObject, hostDir, type BoxLimits } from "./files.ts";
+import { CAPACITY_REFUSAL, REFUSAL_HEADER, boxDir, fileObject, hostDir, type BoxLimits } from "./files.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -311,23 +311,12 @@ export async function createApposd(options: ApposdOptions) {
    * Pinboard's refusals are recognized by REFUSAL_HEADER, never by their body.
    */
   async function fromBoxes(res: Response): Promise<Response> {
-    const refusal = res.headers.get(REFUSAL_HEADER);
-    if (refusal === CAPACITY_REFUSAL || (refusal === null && (await unmarkedCapacityRefusal(res)))) {
+    if (res.headers.get(REFUSAL_HEADER) === CAPACITY_REFUSAL) {
       await res.body?.cancel();
       return fail(503, "host-busy", `This host runs at most ${maxBoxes} files at once. Try again once one has been idle for a while.`, { retryAfter: 1 });
     }
-    for (const k of [APP_503_HEADER, REFUSAL_HEADER]) if (res.headers.has(k)) res.headers.delete(k);
+    if (res.headers.has(REFUSAL_HEADER)) res.headers.delete(REFUSAL_HEADER);
     return withCors(res);
-  }
-
-  /** Pinboard before 0.21.3 left its capacity refusal unmarked: an unmarked 503 (no APP_503_HEADER) with its detail. */
-  async function unmarkedCapacityRefusal(res: Response): Promise<boolean> {
-    if (res.status !== 503 || res.headers.has(APP_503_HEADER) || res.headers.get("retry-after") !== "1") return false;
-    const said = (await res
-      .clone()
-      .json()
-      .catch(() => undefined)) as { detail?: unknown } | undefined;
-    return said?.detail === "instance capacity reached; retry";
   }
 
   /**

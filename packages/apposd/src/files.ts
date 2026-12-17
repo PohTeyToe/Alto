@@ -45,9 +45,7 @@ export interface FilesOptions {
 
 export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id);
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
-/** Pinboard wraps streamed responses. This marks the app's own 503 so the host can forward it without reading it. */
-export const APP_503_HEADER = "x-appos-app-503";
-/** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here (pinboard 0.21.3 and later). */
+/** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
 export const REFUSAL_HEADER = "pinned-refusal";
 /** Pinboard's reason when every box slot is taken. */
 export const CAPACITY_REFUSAL = "instance-capacity";
@@ -369,7 +367,7 @@ function attachOf(record: Deployed, row: FileRow, owner: string, origins: string
   };
 }
 
-/** Strip the app's x-appos-* headers and Pinboard's refusal header before setting the host's own. */
+/** The app's answer without x-appos-* headers or Pinboard's refusal header: those are the platform's word, never an app's. */
 function appAnswer(res: Response): Response {
   const headers = new Headers(res.headers);
   let changed = false;
@@ -378,10 +376,6 @@ function appAnswer(res: Response): Response {
       headers.delete(k);
       changed = true;
     }
-  }
-  if (res.status === 503) {
-    headers.set(APP_503_HEADER, "1");
-    changed = true;
   }
   return changed ? new Response(res.body, { status: res.status, statusText: res.statusText, headers }) : res;
 }
