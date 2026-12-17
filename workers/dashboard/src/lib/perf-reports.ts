@@ -19,6 +19,10 @@ export interface PerfReport {
   durations: number[];
   scripts?: { url: string; fn?: string; char?: number; invoker?: string; ms: number }[];
   blockingMs?: number;
+  /** INP's: how its time split, waiting for the page to take the input, its handlers, and waiting for the next paint. */
+  phases?: { inputMs: number; handlersMs: number; paintMs: number };
+  /** When each frame was (INP: its interaction began), oldest first. */
+  times?: string[];
   /** The device and the page's state in fixed words (slow-spots.ts): "desktop chromium 8 cores 8 GB on battery after hidden". */
   device?: string;
   at: string;
@@ -59,9 +63,12 @@ export function cleanPerfReport(raw: unknown): PerfReport | undefined {
   }).slice(0, 3);
   const target = text(r.target, 120);
   const blockingMs = num(r.blockingMs, 600_000);
+  const p = r.phases as Record<string, unknown> | undefined;
+  const phases = p && typeof p === "object" ? { inputMs: num(p.inputMs, 600_000), handlersMs: num(p.handlersMs, 600_000), paintMs: num(p.paintMs, 600_000) } : undefined;
+  const times = (Array.isArray(r.times) ? r.times : []).flatMap((t) => (typeof t === "string" && !Number.isNaN(Date.parse(t)) ? [new Date(t).toISOString()] : [])).slice(-20);
   const device = typeof r.device === "string" && /^[\w .-]{1,80}$/.test(r.device) ? r.device : undefined;
   const at = typeof r.at === "string" && !Number.isNaN(Date.parse(r.at)) ? new Date(r.at).toISOString() : new Date().toISOString();
-  return { source, route, interaction, ...(target && { target }), count, durations, ...(scripts.length && { scripts }), ...(blockingMs && { blockingMs }), ...(device && { device }), at };
+  return { source, route, interaction, ...(target && { target }), count, durations, ...(scripts.length && { scripts }), ...(blockingMs && { blockingMs }), ...(phases && phases.inputMs !== undefined && phases.handlersMs !== undefined && phases.paintMs !== undefined && { phases: phases as PerfReport["phases"] }), ...(times.length && { times }), ...(device && { device }), at };
 }
 
 /** A request's `{ app, version?, reports }` reports, checked: undefined unless an array of at most MAX_PERF; the rest dropped. */

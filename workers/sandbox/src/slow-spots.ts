@@ -7,6 +7,8 @@
  * URLs without queries only, and the device and page state as fixed words (`device`: cores, memory, browser engine and
  * form, power, and whether the frame came as the page was hidden or shown). A frame that overlaps a time the page was
  * away (hidden, frozen, in the back-forward cache) or runs past 30 s isn't one: its clock ran while nothing was drawn.
+ * The same goes for the interactions INP is taken from. INP also says when its interaction began (`times`) and how
+ * its time split (`phases`): waiting for the page to take the input, its handlers, and waiting for the next paint.
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (error-filing.ts).
@@ -22,7 +24,8 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   for (const [ev, type] of [["pointerdown", "tap"], ["keydown", "typing"], ["scroll", "scroll"], ["wheel", "scroll"]] as const)
     window.addEventListener(ev, (e) => void (lastAct = { type, at: e.timeStamp }), { capture: true, passive: true });
   const actOf = (start: number) => (lastAct && start - lastAct.at < 1000 && start >= lastAct.at - 50 ? lastAct.type : start - started < 5000 ? "load" : "idle");
-  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; device?: string; at: string };
+  type Phases = { inputMs: number; handlersMs: number; paintMs: number };
+  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; times?: string[]; device?: string; at: string };
   const groups = new Map<string, Group>();
   let flushAt = 0;
   let hour = { start: Date.now(), sent: 0 };
@@ -85,7 +88,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
     ]
       .filter(Boolean)
       .join(" ");
-  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number } = {}, start?: number) => {
+  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; times?: string[] } = {}, start?: number) => {
     if (!(ms >= 50)) return;
     const extra = { ...more, device: start === undefined ? deviceOf() : deviceOf(start, start + ms) };
     const route = location.pathname;
@@ -141,12 +144,21 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   let firstHidden = document.visibilityState === "hidden" ? 0 : Infinity;
   addEventListener("visibilitychange", () => document.visibilityState === "hidden" && (firstHidden = Math.min(firstHidden, performance.now())), { capture: true });
   watch("largest-contentful-paint", {}, (e) => void (!lcpDone && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element) })));
-  const inputs = new Map<number, { ms: number; target?: string }>();
+  // An interaction is several events (pointerdown, pointerup, click) with one id: its longest event names it and is its
+  // time. The events that ran before the same paint (a pointerup's frame also runs the click) say how that time split.
+  type Input = { ms: number; target?: string; start: number; handlersFrom: number; handlersTo: number };
+  type Ran = { end: number; from: number; to: number };
+  const inputs = new Map<number, Input & { ran: Ran[] }>();
   watch("event", { durationThreshold: 40 }, (e) => {
     if (!e.interactionId) return;
     lcpDone = true;
     const was = inputs.get(e.interactionId);
-    if (!was || e.duration > was.ms) inputs.set(e.interactionId, { ms: e.duration, target: `${e.name}${shape(e.target) ? ` ${shape(e.target)}` : ""}` });
+    const ran = [...(was?.ran ?? []), { end: e.startTime + e.duration, from: e.processingStart, to: e.processingEnd }].slice(-8);
+    const longest = !was || e.duration > was.ms ? { ms: e.duration, target: `${e.name}${shape(e.target) ? ` ${shape(e.target)}` : ""}`, start: e.startTime } : was;
+    // An event's end is its paint, to 8 ms (the browser rounds durations so).
+    const paint = ran.filter((r) => Math.abs(r.end - (longest.start + longest.ms)) <= 8);
+    const same = paint.length ? paint : ran.slice(-1);
+    inputs.set(e.interactionId, { ms: longest.ms, target: longest.target, start: longest.start, handlersFrom: Math.min(...same.map((r) => r.from)), handlersTo: Math.max(...same.map((r) => r.to)), ran });
     if (inputs.size > 500) inputs.delete(inputs.keys().next().value!);
   });
   let cls = 0;
@@ -161,9 +173,17 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
     if (!vitalsTold) {
       vitalsTold = true;
       if (lcp && lcp.ms >= 2500) addPerf("lcp", lcp.ms, "load", lcp.target ? { target: lcp.target } : {});
-      const worst = [...inputs.values()].sort((a, b) => b.ms - a.ms);
+      // One whose paint came while the page was away timed the time away, as a frame would. A page hidden before its
+      // paint ends the event at the hide, a moment before the hide is seen here: within 50 ms of it is away too.
+      const worst = [...inputs.values()].filter((i) => !wasAway(i.start, i.start + i.ms + 50)).sort((a, b) => b.ms - a.ms);
       const inp = worst[Math.min(worst.length - 1, Math.floor(worst.length / 50))];
-      if (inp && inp.ms >= 200) addPerf("inp", inp.ms, /key|input/.test(inp.target ?? "") ? "typing" : "tap", inp.target ? { target: inp.target } : {});
+      if (inp && inp.ms >= 200) {
+        const inputMs = Math.round(Math.max(0, inp.handlersFrom - inp.start));
+        const handlersMs = Math.round(Math.max(0, inp.handlersTo - inp.handlersFrom));
+        const phases = { inputMs, handlersMs, paintMs: Math.max(0, Math.round(inp.ms) - inputMs - handlersMs) };
+        const times = [new Date(performance.timeOrigin + inp.start).toISOString()];
+        addPerf("inp", inp.ms, /key|input/.test(inp.target ?? "") ? "typing" : "tap", { ...(inp.target && { target: inp.target }), phases, times }, inp.start);
+      }
       if (cls >= 0.1) addPerf("cls", cls * 1000, "load");
     }
     clearTimeout(flushAt);
