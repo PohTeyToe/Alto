@@ -3545,9 +3545,6 @@ button.icon-button.panel-toggle[data-filled] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.chat-tray-button:first-child {
-  flex: 0 1 auto;
-}
 .chat .chat-tray-button:hover,
 .chat .chat-tray-button[aria-expanded="true"] {
   background: var(--hover);
@@ -7547,4 +7544,9 @@ a.agents-row:hover {
 .menu-media .icon-tile {
   --icon: 20px;
   border-radius: var(--radius-xs);
+}
+/* A list the Chat page's plus leads to (Apps, Files, Store): a menu of a fixed width that scrolls past ten rows or so. */
+.menu.chat-pick {
+  width: 280px;
+  max-height: min(380px, calc(100dvh - 16px));
 }
