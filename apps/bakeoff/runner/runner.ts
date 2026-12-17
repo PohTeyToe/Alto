@@ -71,6 +71,7 @@ import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type
 import dockerfile from "./Dockerfile?raw";
 import firewall from "./firewall.sh?raw";
 import sandbox from "./sandbox.sh?raw";
+import commands from "./commands.bash?raw";
 import collect from "./collect.mjs?raw";
 import seed from "./seed.mjs?raw";
 import baseScript from "./base.sh?raw";
@@ -855,7 +856,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         ...(antigravity
           ? ["-v", `${join(secrets, "token")}:/run/agy/token:ro`]
           : CLAUDE_ENV),
-        IMAGE, "bash", "-c", withFirewall(sandbox), "sandbox", run.prompt, run.model ?? "", run.effort ?? "", run.agent,
+        IMAGE, "bash", "-c", withFirewall(sandbox), "sandbox", run.prompt, run.model ?? "", run.effort ?? "", run.agent, commands,
       ],
       { env: { PATH: process.env.PATH, HOME: process.env.HOME, ...(!antigravity && { CLAUDE_CODE_OAUTH_TOKEN: token }) }, stdio: ["ignore", "pipe", "pipe"] },
     );

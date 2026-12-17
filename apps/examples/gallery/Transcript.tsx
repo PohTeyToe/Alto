@@ -14,8 +14,9 @@ import {
   type Step,
 } from "atif-ui/atif";
 import { File } from "@pierre/diffs/react";
+import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
 import { fold } from "cmdfold";
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
 
@@ -27,11 +28,14 @@ const said = (step: Step) =>
     .join("")
     .trim();
 
+/** A part of the agent's turn: what it said, what it thought (a summary, when the trace keeps one), or its calls. */
+type Part = { text: string } | { thought: string } | { calls: Action[] };
+
 /** A turn: the person's message, or the agent's steps up to the next one, each its words and calls in order. */
-type Turn = { who: "user"; text: string } | { who: "agent"; parts: ({ text: string } | { calls: Action[] })[] };
+type Turn = { who: "user"; text: string } | { who: "agent"; parts: Part[] };
 
 /** Adds a call to the turn: to the block before it when that is calls of the same tool, with no words between. */
-function addCall(turn: { parts: ({ text: string } | { calls: Action[] })[] }, action: Action) {
+function addCall(turn: { parts: Part[] }, action: Action) {
   const last = turn.parts.at(-1);
   if (last && "calls" in last && last.calls[0].name === action.name) last.calls.push(action);
   else turn.parts.push({ calls: [action] });
@@ -59,6 +63,7 @@ function turnsOf(document: AtifTrajectoriesDocument | undefined, prompt: string 
         addCall(turn, action);
         actions.delete(action.action_id);
       } else if (part.action_id === undefined && (part.type ?? "text") === "text" && part.text?.trim()) turn.parts.push({ text: part.text });
+      else if (part.type === "reasoning" && part.reasoning?.text?.trim()) turn.parts.push({ thought: part.reasoning.text.trim() });
     }
     for (const action of actions.values()) addCall(turn, action);
   }
@@ -132,10 +137,18 @@ const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : actio
 /** The response of a call, in a dialog: Esc or a click outside closes it, and focus goes back to the call. */
 function useResponse(action: Action, cwd?: string) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // One command of a shell call (Command), when a click picked one: its own output and exit status.
+  const [picked, setPicked] = useState<BakeoffCommand>();
   const { description, subject } = atifActionLabel(action, cwd);
-  const title = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
-  const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
-  const open = () => dialog.current?.showModal();
+  const call = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
+  const title = picked ? picked.text.split("\n", 1)[0]! : call;
+  const output = picked
+    ? [picked.output?.trimEnd(), picked.truncated && "…", picked.exit_code === undefined ? "Exit status not recorded." : `Exit status ${picked.exit_code}.`].filter(Boolean).join("\n")
+    : [outputOf(action), action.error?.message].filter(Boolean).join("\n");
+  const open = (command?: BakeoffCommand) => {
+    setPicked(command);
+    dialog.current?.showModal();
+  };
   const element = (
     <dialog ref={dialog} className="response" aria-label={`Response: ${title}`} onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}>
       <div className="response-head">
@@ -148,14 +161,16 @@ function useResponse(action: Action, cwd?: string) {
       <pre className="response-body">{output || "No output."}</pre>
     </dialog>
   );
-  return { title, open, element };
+  return { title: call, open, element };
 }
 
 /**
  * A run of calls to one tool with no words between them. Shell commands are lines of their own, each after a terminal icon that
  * says how it ended (green done, red failed, grey unknown), laid out by cmdfold (which breaks lines only where the
  * shell allows them, its continuation lines indented under the icon) and highlighted as the Code tab highlights, a
- * heredoc's body in the language of the file it writes (pieces). Any
+ * heredoc's body in the language of the file it writes (pieces). When Bakeoff recorded the call's commands, each line
+ * that ran has a dot of its own, green or red by its own exit status, a line that didn't is faded, and a click on one
+ * opens that command's own output (lineCommands). Any
  * other tool's calls are a block, each call's input as JSON. A click on a call opens what came back.
  */
 function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
@@ -196,6 +211,8 @@ interface Piece {
    * the line that ends one, the word alone. */
   opens?: { at: number; length: number };
   closes?: true;
+  /** Its first line's index in the folded command. */
+  from: number;
 }
 
 /**
@@ -209,23 +226,25 @@ function pieces(command: string): Piece[] {
   const out: Piece[] = [];
   const lines = command.split("\n");
   let bash: string[] = [];
+  let from = 0;
   for (let i = 0; i < lines.length; i++) {
+    if (!bash.length) from = i;
     bash.push(lines[i]);
     const open = HEREDOC.exec(lines[i]);
     if (!open) continue;
     const end = lines.findIndex((l, j) => j > i && l.replace(/^\t+/, "") === open[2]);
     if (end < 0) continue;
-    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", opens: { at: open.index, length: open[0].length } });
+    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", opens: { at: open.index, length: open[0].length }, from });
     bash = [];
     const at = /^ */.exec(lines[i])![0].length;
     const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
     const text = lines.slice(i + 1, end).join("\n");
     // An empty body (`<<'EOF'` then `EOF`) is no piece: nothing to draw.
-    if (end > i + 1) out.push({ ...(target ? { name: target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }), text, shift: at + 2, body: true });
-    out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at, closes: true });
+    if (end > i + 1) out.push({ ...(target ? { name: target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }), text, shift: at + 2, body: true, from: i + 1 });
+    out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at, closes: true, from: end });
     i = end;
   }
-  if (bash.length) out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
+  if (bash.length) out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", from });
   return out.filter((p) => p.lang !== "bash" || p.text !== "" || out.length === 1);
 }
 
@@ -250,6 +269,25 @@ const MessageIcon = () => (
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
   </Icon>
 );
+/** Lucide's "brain" (ISC), before what the agent thought. */
+const ThoughtIcon = () => (
+  <Icon>
+    <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+    <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+    <path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" />
+  </Icon>
+);
+
+/** A summary of the agent's thinking, faint: its first two lines, the rest on a click. */
+function Thought({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button type="button" className="thought" data-open={open || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
+      {text}
+    </button>
+  );
+}
+
 const CheckIcon = () => (
   <Icon>
     <path d="M20 6 9 17l-5-5" />
@@ -395,21 +433,82 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
   return guides;
 }
 
+/**
+ * A shell command's text as a line of the folded command holds it, to compare with what bash ran (the commands Bakeoff
+ * recorded): no `if`/`then`/`do` around it, no `&&` or `;` after it, bash's `1>&2` as `>&2`, and no spaces.
+ */
+function bare(text: string): string {
+  let t = text.split("\n", 1)[0]!.trim();
+  for (let was = ""; was !== t; ) {
+    was = t;
+    t = t
+      .replace(/^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/, "")
+      .replace(/\s*(?:&&|\|\||\|&|\||;|&)$/, "")
+      .replace(/;\s*(?:then|do)$/, "")
+      .trim();
+  }
+  return t.replace(/(^|\s)1>&/g, "$1>&").replace(/\s+/g, "");
+}
+
+/**
+ * Each line of the folded command with the command it ran, when Bakeoff recorded the call's commands (packages/atif's
+ * bakeoff.ts): the last time it ran (a loop's body runs more than once), or "skipped" for a line that never did. A
+ * line that is no command (a heredoc's body, `done`) is undefined. Commands are matched to lines in order, a line
+ * after the one before or, when a loop goes round again, from the top.
+ */
+function lineCommands(lines: string[], parts: Piece[], recorded: BakeoffCommand[]): (BakeoffCommand | "skipped" | undefined)[] {
+  const keys = lines.map((l) => bare(l));
+  const commandLine = lines.map(() => true);
+  for (const p of parts) if (p.body || p.closes) for (let i = p.from; i < p.from + p.text.split("\n").length; i++) commandLine[i] = false;
+  const out: (BakeoffCommand | "skipped" | undefined)[] = lines.map((l, i) => (commandLine[i] && /^(?!(?:done|fi|esac|\}|\)|else|then|do)\W*$)/.test(l.trim()) ? "skipped" : undefined));
+  let at = 0;
+  for (const c of recorded) {
+    const key = bare(c.text);
+    const match = (i: number) => commandLine[i] && (keys[i] === key || keys[i]!.replace(/\)+$/, "") === key);
+    let i = keys.findIndex((_, j) => j >= at && match(j));
+    if (i < 0) i = keys.findIndex((_, j) => match(j));
+    if (i < 0) continue;
+    out[i] = c;
+    at = i + 1;
+  }
+  return out;
+}
+
+const commandState = (c: BakeoffCommand | "skipped" | undefined) => (c === "skipped" ? "skipped" : c?.exit_code === undefined ? "unknown" : c.exit_code === 0 ? "done" : "failed");
+
+/** A line's mark: a dot before a command that ran, green or red by how it ended (grey when the record can't tell). */
+const DOT = `content: ""; position: absolute; left: 0.2ch; top: calc(0.5lh - 3px); width: 6px; height: 6px; border-radius: 50%;`;
+const MARKS: Record<string, string> = {
+  done: `${DOT} background: light-dark(#1a7f37, #3fb950);`,
+  failed: `${DOT} background: light-dark(#cf222e, #f85149);`,
+  unknown: `${DOT} box-shadow: inset 0 0 0 1px light-dark(#8c959f, #6e7681);`,
+};
+
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const response = useResponse(action, cwd);
   const state = stateOf(action);
-  const parts = pieces(fold(action.canonical!.shell_command!.command));
+  const folded = fold(action.canonical!.shell_command!.command);
+  const parts = pieces(folded);
   const command = useRef<HTMLSpanElement>(null);
   const guides = useGuides(command, parts);
+  const recorded = (action.extensions?.[BAKEOFF_NAMESPACE] as { commands?: BakeoffCommand[] } | undefined)?.commands;
+  const lines = recorded && lineCommands(folded.split("\n"), parts, recorded);
+  // A click on a line that ran opens what that command printed and how it ended; anywhere else, the whole call's.
+  const open = (e: MouseEvent) => {
+    const line = e.nativeEvent.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-line"));
+    const piece = e.nativeEvent.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("shell-piece"));
+    const picked = line && piece && lines?.[Number(piece.dataset.from) + Number(line.dataset.line) - 1];
+    response.open(typeof picked === "object" ? picked : undefined);
+  };
   return (
     <>
-      <button type="button" className="shell-row" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={response.open}>
+      <button type="button" className="shell-row" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={open}>
         <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
           <TerminalIcon />
         </span>
         <span className="shell-command" ref={command}>
           {parts.map((p, i) => (
-            <CommandPiece key={i} piece={p} />
+            <CommandPiece key={i} piece={p} marks={lines && marksOf(p, lines)} />
           ))}
           {guides.map((g, i) => (
             <span key={i} className="indent-guide" style={{ left: g.left, top: g.top, height: g.height }} aria-hidden="true" />
@@ -442,7 +541,22 @@ const DELIMITER = "[data-delimiter] { color: var(--muted) !important; }";
  * One piece of a command, highlighted. A heredoc's closing line is all delimiter; on the line that opens one, the
  * tokens that make up `<<'EOF'` are marked after Diffs draws them (again whenever it draws them again).
  */
-function CommandPiece({ piece: p }: { piece: Piece }) {
+/**
+ * The piece's lines' marks, as CSS on its own lines (Diffs numbers a piece's lines from 1): every line moved right to
+ * make room for them, a dot before a command that ran, and a line that didn't faded.
+ */
+function marksOf(p: Piece, lines: (BakeoffCommand | "skipped" | undefined)[]): string {
+  let css = "[data-line] { position: relative; padding-inline-start: 1.5ch !important; }";
+  p.text.split("\n").forEach((_, i) => {
+    const c = lines[p.from + i];
+    if (c === undefined) return;
+    const state = commandState(c);
+    css += state === "skipped" ? ` [data-line="${i + 1}"] { opacity: 0.45; }` : ` [data-line="${i + 1}"]::before { ${MARKS[state]} }`;
+  });
+  return css;
+}
+
+function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const host = el.current?.querySelector("diffs-container");
@@ -469,7 +583,7 @@ function CommandPiece({ piece: p }: { piece: Piece }) {
     };
   }, [p.opens?.at, p.opens?.length]);
   return (
-    <span ref={el} className="shell-piece" data-base={p.body ? (p.shift ?? 2) : (p.shift ?? 0)}>
+    <span ref={el} className="shell-piece" data-base={p.body ? (p.shift ?? 2) : (p.shift ?? 0)} data-from={p.from}>
       <File
         file={{ name: p.name, contents: p.text, lang: p.lang }}
         options={{
@@ -477,7 +591,7 @@ function CommandPiece({ piece: p }: { piece: Piece }) {
           disableFileHeader: true,
           disableLineNumbers: true,
           overflow: "wrap",
-          unsafeCSS: `${COMMAND} ${shifted(p)} ${DELIMITER}${p.closes ? " [data-line] span { color: var(--muted) !important; }" : ""}`,
+          unsafeCSS: `${COMMAND} ${shifted(p)} ${DELIMITER}${p.closes ? " [data-line] span { color: var(--muted) !important; }" : ""} ${marks ?? ""}`,
         }}
       />
     </span>
@@ -489,7 +603,7 @@ function Call({ action, cwd }: { action: Action; cwd?: string }) {
   const { description } = atifActionLabel(action, cwd);
   return (
     <div className="call-one" data-failed={atifActionFailed(action) || undefined}>
-      <button type="button" className="call-open" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={response.open}>
+      <button type="button" className="call-open" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={() => response.open()}>
         {description && <span className="call-line">{description}</span>}
         <File
           file={{ name: "input.json", contents: JSON.stringify(action.arguments ?? {}, null, 2), lang: "json" }}
@@ -546,6 +660,10 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
                   {"text" in part ? (
                     <Block icon={<MessageIcon />} final={i === turns.length - 1 && j === turn.parts.length - 1}>
                       <Text text={part.text} />
+                    </Block>
+                  ) : "thought" in part ? (
+                    <Block icon={<ThoughtIcon />}>
+                      <Thought text={part.thought} />
                     </Block>
                   ) : (
                     <Calls calls={part.calls} cwd={cwd} />

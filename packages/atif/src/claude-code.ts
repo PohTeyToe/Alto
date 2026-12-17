@@ -8,6 +8,8 @@
 //   <project>/<session id>/tool-results/<name>.txt        a tool's output too large for the log, which keeps a
 //                                                         ~2 KB preview of it inside <persisted-output>
 //   <project>/<session id>/…                              anything else of the session's (custom-title.json, …)
+//   bakeoff/…                                             not Claude Code's: a Bakeoff run's record of each command
+//                                                         its Bash calls ran (bakeoff.ts), onto those calls
 //
 // A log is a tree through uuid/parentUuid. What the converter reads of it, by line type:
 //
@@ -38,6 +40,7 @@
 // OpenRouter's plain reasoning inside redacted_thinking, and how a tool result's content becomes text.
 import { lineCounts } from "appos-ui/diff-counts";
 import type { Action, AtifTrajectoriesDocument, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
+import { addBakeoffCommands } from "./bakeoff.ts";
 import { NAMESPACE, documentMeta, finish, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, type Usage, stretchTimes } from "./atif.ts";
 
 /** The converter's version: a document records which one wrote it. */
@@ -555,6 +558,8 @@ export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDoc
   link(doc);
   const reported: FinalMetrics | undefined = cost !== undefined ? { total_cost_usd: cost, cost_source: "reported" } : undefined;
   if (session) doc.sessions = [sessionOf(session, title, trajectories, reported)];
+  // A Bakeoff run's record of each command its Bash calls ran (bakeoff.ts), when its files hold one.
+  addBakeoffCommands(doc, files);
   return doc;
 }
 

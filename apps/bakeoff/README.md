@@ -22,7 +22,9 @@ one, its log as a conversation drawn with assistant-ui.
   at once, and a file 100 queued or running. A runner wakes on `queued` over the file's event stream (statewire's events/stream).
 - **The runner** (`runner/runner.ts`, its command line `runner/bin.ts`;
   `pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts` builds it into one file): an agent on the file signed in as the appOS CLI is, which runs each run in a Docker container that sees only
-  the run's folder and the internet. A firewall set before the agent starts (`runner/firewall.sh`) refuses this
+  the run's folder and the internet. Claude Code keeps its thinking's summaries there (`--thinking-display summarized`),
+  and each of its Bash calls' commands is recorded as it runs (`runner/commands.bash`, its BASH_ENV): each simple
+  command's text, exit status and own output, which packages/atif's converter puts on the call (`bakeoff.ts`). A firewall set before the agent starts (`runner/firewall.sh`) refuses this
   machine, its LAN, its tailnet and host.docker.internal, and the agent runs as an unprivileged user with every
   capability dropped, so it can't undo it. Its only credential is the agent's own. What it built, and its trace, are
   read in a second container with no network (`runner/collect.mjs`); nothing of a run's is read on the machine itself.
