@@ -731,6 +731,23 @@ select:disabled {
   flex-direction: column;
 }
 
+/* Home's wallpaper, as a phone's: soft colour washed across the ground. On the pane, so it stays put while Home
+   scrolls over it. */
+.main:has(> .home) {
+  background:
+    radial-gradient(120% 80% at 10% 0%, color-mix(in srgb, #c7e8fb 70%, transparent), transparent 60%),
+    radial-gradient(100% 70% at 100% 20%, color-mix(in srgb, #d378d8 22%, transparent), transparent 60%),
+    radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, #f9eda1 60%, transparent), transparent 60%),
+    var(--bg);
+}
+[data-theme="dark"] .main:has(> .home) {
+  background:
+    radial-gradient(120% 80% at 10% 0%, color-mix(in srgb, #58b8f4 22%, transparent), transparent 60%),
+    radial-gradient(100% 70% at 100% 20%, color-mix(in srgb, #d378d8 16%, transparent), transparent 60%),
+    radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, #ec9b80 14%, transparent), transparent 60%),
+    var(--bg);
+}
+
 /* Search and, under it, the dock: at the bottom of the pane while Home scrolls behind them. */
 .dock-area {
   position: sticky;
