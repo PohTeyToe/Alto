@@ -21,6 +21,13 @@ export interface PerfReport {
   blockingMs?: number;
   /** INP's: how its time split, waiting for the page to take the input, its handlers, and waiting for the next paint. */
   phases?: { inputMs: number; handlersMs: number; paintMs: number };
+  /**
+   * A long frame's: how its time split, its tasks before rendering, the rendering's callbacks, and style, layout and
+   * paint; and the time of the scripts in it (of 5 ms or more, the ones the browser names).
+   */
+  split?: { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
+  /** A long frame's: how many frames (iframes) the page held; the shell's are its apps'. */
+  frames?: number;
   /** When each frame was (INP: its interaction began), oldest first. */
   times?: string[];
   /** The device and the page's state in fixed words (slow-spots.ts): "desktop chromium 8 cores 8 GB on battery after hidden". */
@@ -65,10 +72,13 @@ export function cleanPerfReport(raw: unknown): PerfReport | undefined {
   const blockingMs = num(r.blockingMs, 600_000);
   const p = r.phases as Record<string, unknown> | undefined;
   const phases = p && typeof p === "object" ? { inputMs: num(p.inputMs, 600_000), handlersMs: num(p.handlersMs, 600_000), paintMs: num(p.paintMs, 600_000) } : undefined;
+  const sp = r.split as Record<string, unknown> | undefined;
+  const split = sp && typeof sp === "object" ? { tasksMs: num(sp.tasksMs, 600_000), callbacksMs: num(sp.callbacksMs, 600_000), layoutMs: num(sp.layoutMs, 600_000), scriptsMs: num(sp.scriptsMs, 600_000) } : undefined;
+  const frames = num(r.frames, 1000);
   const times = (Array.isArray(r.times) ? r.times : []).flatMap((t) => (typeof t === "string" && !Number.isNaN(Date.parse(t)) ? [new Date(t).toISOString()] : [])).slice(-20);
   const device = typeof r.device === "string" && /^[\w .-]{1,80}$/.test(r.device) ? r.device : undefined;
   const at = typeof r.at === "string" && !Number.isNaN(Date.parse(r.at)) ? new Date(r.at).toISOString() : new Date().toISOString();
-  return { source, route, interaction, ...(target && { target }), count, durations, ...(scripts.length && { scripts }), ...(blockingMs && { blockingMs }), ...(phases && phases.inputMs !== undefined && phases.handlersMs !== undefined && phases.paintMs !== undefined && { phases: phases as PerfReport["phases"] }), ...(times.length && { times }), ...(device && { device }), at };
+  return { source, route, interaction, ...(target && { target }), count, durations, ...(scripts.length && { scripts }), ...(blockingMs && { blockingMs }), ...(phases && phases.inputMs !== undefined && phases.handlersMs !== undefined && phases.paintMs !== undefined && { phases: phases as PerfReport["phases"] }), ...(split && split.tasksMs !== undefined && split.callbacksMs !== undefined && split.layoutMs !== undefined && split.scriptsMs !== undefined && { split: split as PerfReport["split"] }), ...(frames !== undefined && { frames }), ...(times.length && { times }), ...(device && { device }), at };
 }
 
 /** A request's `{ app, version?, reports }` reports, checked: undefined unless an array of at most MAX_PERF; the rest dropped. */

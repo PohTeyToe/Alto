@@ -9,6 +9,10 @@
  * away (hidden, frozen, in the back-forward cache) or runs past 30 s isn't one: its clock ran while nothing was drawn.
  * The same goes for the interactions INP is taken from. INP also says when its interaction began (`times`) and how
  * its time split (`phases`): waiting for the page to take the input, its handlers, and waiting for the next paint.
+ * A long frame after a tap or a key also names the element pressed (`target`, as INP's), and every long frame says how
+ * its time split (`split`: its tasks before rendering, the rendering's animation-frame and observer callbacks, the
+ * browser's style, layout and paint, and of all that the scripts' time) and how many frames (iframes) the page held
+ * (`frames`).
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (error-filing.ts).
@@ -20,12 +24,22 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   const PO = globalThis.PerformanceObserver;
   const types = PO?.supportedEntryTypes ?? [];
   const started = performance.now();
-  let lastAct: { type: string; at: number } | undefined;
+  // An element's shape: its tag, or the nearest data-slot, role or test id's tag and value, never its text.
+  const shape = (el: unknown) => {
+    const n = el as Element | null;
+    if (!n || typeof n.tagName !== "string") return undefined;
+    const named = n.closest?.("[data-slot],[role],[data-testid]");
+    const by = named && (["data-slot", "role", "data-testid"].find((a) => named.getAttribute(a)) ?? "");
+    return named && by ? `${named.tagName.toLowerCase()}[${by}=${String(named.getAttribute(by)).replace(/[^\w.:-]+/g, "-").slice(0, 40)}]` : n.tagName.toLowerCase();
+  };
+  let lastAct: { type: string; at: number; target?: string } | undefined;
   for (const [ev, type] of [["pointerdown", "tap"], ["keydown", "typing"], ["scroll", "scroll"], ["wheel", "scroll"]] as const)
-    window.addEventListener(ev, (e) => void (lastAct = { type, at: e.timeStamp }), { capture: true, passive: true });
-  const actOf = (start: number) => (lastAct && start - lastAct.at < 1000 && start >= lastAct.at - 50 ? lastAct.type : start - started < 5000 ? "load" : "idle");
+    window.addEventListener(ev, (e) => void (lastAct = { type, at: e.timeStamp, ...(type !== "scroll" && { target: shape(e.target) }) }), { capture: true, passive: true });
+  const isAct = (start: number) => !!lastAct && start - lastAct.at < 1000 && start >= lastAct.at - 50;
+  const actOf = (start: number) => (isAct(start) ? lastAct!.type : start - started < 5000 ? "load" : "idle");
   type Phases = { inputMs: number; handlersMs: number; paintMs: number };
-  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; times?: string[]; device?: string; at: string };
+  type Split = { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
+  type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; times?: string[]; device?: string; at: string };
   const groups = new Map<string, Group>();
   let flushAt = 0;
   let hour = { start: Date.now(), sent: 0 };
@@ -89,7 +103,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
     ]
       .filter(Boolean)
       .join(" ");
-  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; times?: string[] } = {}, start?: number) => {
+  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; times?: string[] } = {}, start?: number) => {
     if (!(ms >= 50)) return;
     const extra = { ...more, device: start === undefined ? deviceOf() : deviceOf(start, start + ms) };
     const route = location.pathname;
@@ -120,21 +134,27 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
       // The browser refused it: the rest still run.
     }
   };
-  const shape = (el: unknown) => {
-    const n = el as Element | null;
-    if (!n || typeof n.tagName !== "string") return undefined;
-    const named = n.closest?.("[data-slot],[role],[data-testid]");
-    const by = named && (["data-slot", "role", "data-testid"].find((a) => named.getAttribute(a)) ?? "");
-    return named && by ? `${named.tagName.toLowerCase()}[${by}=${String(named.getAttribute(by)).replace(/[^\w.:-]+/g, "-").slice(0, 40)}]` : n.tagName.toLowerCase();
-  };
   if (types.includes("long-animation-frame")) {
     watch("long-animation-frame", {}, (e) => {
       if (document.visibilityState !== "visible" || wasAway(e.startTime, e.startTime + e.duration) || e.duration > MAX_FRAME_MS) return;
-      const scripts = ((e.scripts ?? []) as Record<string, any>[])
+      const ran = (e.scripts ?? []) as Record<string, any>[];
+      const scripts = ran
         .map((x) => ({ url: x.sourceURL ? urlShape(String(x.sourceURL)) : "inline", ...(x.sourceFunctionName && { fn: String(x.sourceFunctionName) }), ...(x.sourceCharPosition >= 0 && { char: x.sourceCharPosition }), ...(x.invoker && { invoker: urlShape(String(x.invoker)) }), ms: Math.round(x.duration || 0) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, 3);
-      addPerf("loaf", e.duration, actOf(e.firstUIEventTimestamp > 0 ? e.firstUIEventTimestamp : e.startTime), { ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }) }, e.startTime);
+      const from = e.firstUIEventTimestamp > 0 ? e.firstUIEventTimestamp : e.startTime;
+      const target = isAct(from) ? lastAct!.target : undefined;
+      // Where the frame's time went: its tasks until rendering began (renderStart; none: the frame never rendered), the
+      // rendering's callbacks until style and layout began (requestAnimationFrame, resize and intersection observers),
+      // and the browser's style, layout and paint to the frame's end. A task's time is more than its scripts': input's
+      // hit tests and the style and layout they force, parsing. scriptsMs is the scripts' (the browser names only those
+      // of 5 ms or more), so the tasks' time past it is the browser's own.
+      const end = e.startTime + e.duration;
+      const render = e.renderStart > 0 ? e.renderStart : end;
+      const layout = e.styleAndLayoutStart > 0 ? e.styleAndLayoutStart : end;
+      const split = { tasksMs: Math.round(render - e.startTime), callbacksMs: Math.round(Math.max(0, layout - render)), layoutMs: Math.round(end - layout), scriptsMs: Math.round(ran.reduce((n, x) => n + (x.duration || 0), 0)) };
+      const frames = document.getElementsByTagName("iframe").length;
+      addPerf("loaf", e.duration, actOf(from), { ...(target && { target }), ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames }, e.startTime);
     });
   } else
     watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", e.duration, actOf(e.startTime), {}, e.startTime));
