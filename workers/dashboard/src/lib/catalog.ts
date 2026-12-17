@@ -76,6 +76,9 @@ function url(v: unknown, base: string): string | undefined {
  * Entries without a valid DID, a name or a bundle, or with a DID listed
  * twice, are skipped; a file that isn't a catalog throws.
  */
+/** One entry as the catalog has it (lib/public-apps.ts), read as loadCatalog reads the catalog's. */
+export const catalogEntry = (raw: object): CatalogApp | undefined => parseCatalog({ apps: [raw] }, new URL(CATALOG_URL, location.href).href)[0];
+
 function parseCatalog(json: unknown, base: string): CatalogApp[] {
   const apps = (json as { apps?: unknown } | null)?.apps;
   if (!json || typeof json !== "object" || !Array.isArray(apps)) throw new Error('The catalog is not { "apps": [...] }.');

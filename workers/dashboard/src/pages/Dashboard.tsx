@@ -17,7 +17,8 @@ import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
-import { loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { catalogEntry, loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { DRAW_ENTRY } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { FILES_APP_DID } from "../lib/files-app";
 import { AGENTS_DOCS } from "../name";
@@ -63,16 +64,14 @@ const DOCK_MAX = 8;
 const DOCKED = [STORE_ID, "files", "developer", "agents", "settings", "trash"];
 /**
  * Draw, which a Home with no apps starts with: its folder here is public (workers/dashboard/store.ts), so it is for
- * everyone, not only the App Store's members. The first click adds it.
+ * everyone, not only the App Store's members. Its entry is the catalog's (lib/public-apps.ts). The first click adds it.
  */
-const draw = (): CatalogApp => {
-  const at = (file: string) => new URL(`/apps/draw/${file}`, location.origin).href;
-  return { id: "did:web:simonfarshid.com:apps:draw", name: "Draw", description: "Shared whiteboards.", publisher: "simonfarshid.com", icon: at("icon.svg"), feed: at("updates.json"), bundle: at("draw.swbn") };
-};
+const draw = () => catalogEntry(DRAW_ENTRY);
 
 /**
  * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
- * grid, or to the dock if it is one of the shell's own (DOCKED) and the dock has room.
+ * grid, or to the dock if it is one of the shell's own (DOCKED) and the dock has room. The saved layout also places the
+ * icons hidden for now (the App Store offline, Agents signed out): each comes back where it was (withHidden).
  */
 function placed(keys: string[], saved: SavedHome): HomeLayout {
   const here = new Set(keys);
@@ -83,6 +82,24 @@ function placed(keys: string[], saved: SavedHome): HomeLayout {
   const rank = new Map(saved.order.map((k, i) => [k, i]));
   // A stable sort: icons never placed keep the order they came in, after the placed ones.
   return { grid: rest.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity)), dock };
+}
+
+/**
+ * The layout a drag saves: `next`, the icons on screen, with each saved one not on screen now (hidden for now) back in
+ * its list after the saved icon before it, so only the dragged icon moves. One `keep` says is gone isn't kept.
+ */
+function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => boolean): { order: string[]; dock: string[] } {
+  const shown = new Set([...next.grid, ...next.dock]);
+  const merge = (now: string[], before: string[]) => {
+    const out = [...now];
+    before.forEach((k, i) => {
+      if (shown.has(k) || out.includes(k) || !keep(k)) return;
+      const prev = before.slice(0, i).reverse().find((p) => out.includes(p));
+      out.splice(prev === undefined ? 0 : out.indexOf(prev) + 1, 0, k);
+    });
+    return out;
+  };
+  return { order: merge(next.grid, saved.order), dock: merge(next.dock, saved.dock ?? []) };
 }
 
 /**
@@ -276,9 +293,9 @@ export function Dashboard() {
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
   // A Home with no apps of its own starts with Draw.
-  if (apps && !shown.length && !saved.noDraw) {
-    const c = draw();
-    icons.set("draw", { key: "draw", name: c.name, icon: c.icon, appKey: c.id, open: () => openFromStore(c), menu: (x, y) => setMenu({ kind: "draw", x, y }) });
+  const first = apps && !shown.length && !saved.noDraw ? draw() : undefined;
+  if (first) {
+    icons.set("draw", { key: "draw", name: first.name, icon: first.icon, appKey: first.id, open: () => openFromStore(first), menu: (x, y) => setMenu({ kind: "draw", x, y }) });
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
@@ -309,7 +326,8 @@ export function Dashboard() {
     onDrop: (next, changed) => {
       setDragged(null);
       if (!changed) return;
-      const home = { order: next.grid, dock: next.dock };
+      // The shell's own icons, and apps still here, keep their places while hidden.
+      const home = withHidden(next, saved, (k) => DOCKED.includes(k) || !apps || apps.has(k));
       setSaved((was) => ({ ...was, ...home }));
       void setHomeLayout(home).catch(fail);
     },
@@ -320,23 +338,45 @@ export function Dashboard() {
   const ground = useLongPress();
   const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-invited");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
-  // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but an app (an app's
-  // own icon opens its menu): under the focused element, or the dock's Search pill when nothing is focused. Never from
-  // the header or a dialog over Home.
+  // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
+  // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
+  // when nothing is focused. Never from the header or a dialog over Home.
   useEffect(() => {
     if (sheet) return;
+    // The key's contextmenu is sent here, to the focused element (or the page): browsers send none for it with nothing
+    // focused, and none for Shift+F10 on a Mac. One the browser sends for the same press is let go.
+    let sent: Event | undefined;
+    let keyAt = -Infinity;
+    /** Home itself, or nothing focused: not the header, Settings or any other dialog over Home, nor a text field. */
+    const onHome = (at: Element) =>
+      (at === document.body || !!at.closest(".home")) && !document.querySelector("dialog[open]") && !at.closest("[role=menu], [role=dialog], input, textarea, [contenteditable]");
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
-      const at = e.target instanceof Element ? e.target : document.body;
-      // Only on Home itself (or with nothing focused): not the header, Settings or any other dialog over it.
-      if ((at !== document.body && !at.closest(".home")) || document.querySelector("dialog[open]")) return;
-      if (at.closest(".home-grid, .dock, [role=menu], [role=dialog], input, textarea, [contenteditable]")) return;
+      if (!onHome(document.activeElement && document.activeElement !== document.documentElement ? document.activeElement : document.body)) return;
+      e.preventDefault();
+      keyAt = performance.now();
+      sent = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      (document.activeElement ?? document.body).dispatchEvent(sent);
+    };
+    const onMenu = (e: MouseEvent) => {
+      if (e !== sent) {
+        if (e.isTrusted && e.button === 0 && e.clientX === 0 && e.clientY === 0 && performance.now() - keyAt < 1000) e.preventDefault();
+        return;
+      }
+      sent = undefined;
+      if (e.defaultPrevented) return;
+      const at = e.target instanceof Element && e.target !== document.documentElement ? e.target : document.body;
+      if (!onHome(at)) return;
       e.preventDefault();
       const r = (at === document.body ? document.querySelector(".dock") ?? at : at).getBoundingClientRect();
       setMenu({ kind: "add", x: r.left, y: r.top });
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("contextmenu", onMenu);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("contextmenu", onMenu);
+    };
   }, [sheet]);
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
