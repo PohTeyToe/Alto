@@ -40,7 +40,7 @@ export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
     const url = new URL(request.url);
     const verdict = await checkEgress(url, network, lookup);
     if (!verdict.ok) return new Response(verdict.message, { status: verdict.status, headers: { "content-type": "text/plain; charset=utf-8" } });
-    return send("box", request, url, verdict.addresses[0]!);
+    return send(request, url, verdict.addresses[0]!);
   };
 }
 
@@ -61,10 +61,10 @@ export async function checkedGet(
   if (addresses.length === 0) throw new Error(`couldn't look up ${name}.`);
   if (addresses.some(isPrivateAddress)) throw new Error(`${name} resolves to a private address.`);
   const request = new Request(url, { ...(init.signal ? { signal: init.signal } : {}), ...(init.headers ? { headers: init.headers } : {}) });
-  return send("host", request, url, addresses[0]!);
+  return send(request, url, addresses[0]!);
 }
 
-async function send(caller: "box" | "host", request: Request, url: URL, address: string): Promise<Response> {
+async function send(request: Request, url: URL, address: string): Promise<Response> {
   const family = address.includes(":") ? 6 : 4;
   const pinned: LookupFunction = (_host, options, cb) => {
     if (options.all) (cb as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address, family }]);
@@ -87,7 +87,7 @@ async function send(caller: "box" | "host", request: Request, url: URL, address:
       }
       const status = res.statusCode ?? 502;
       const empty = [101, 204, 205, 304].includes(status) || request.method === "HEAD";
-      const encoding = caller === "box" ? res.headers["content-encoding"] : undefined;
+      const encoding = res.headers["content-encoding"];
       let stream: ReadableStream<Uint8Array> | null = null;
       if (empty) res.resume();
       else if (encoding === "gzip" || encoding === "br") stream = decodedBody(res, encoding, signal);
