@@ -48,6 +48,11 @@ function useCan(): { back: boolean; forward: boolean } {
 }
 
 const FURTHEST = "appos:history-furthest";
+/**
+ * Whether the furthest step kept is this tab's history still: only once this page has written it, or after a reload or
+ * Back/Forward into the page. A fresh load (a link, a sign-in's redirect back) starts over, as its history does.
+ */
+let keptIsOurs = ["reload", "back_forward"].includes((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type ?? "");
 
 function useOldCan(on: boolean): { back: boolean; forward: boolean } {
   const { key } = useLocation();
@@ -60,7 +65,8 @@ function useOldCan(on: boolean): { back: boolean; forward: boolean } {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     let furthest = idx;
     try {
-      if (type !== "PUSH") furthest = Math.max(idx, Number(sessionStorage.getItem(FURTHEST)) || 0);
+      if (type !== "PUSH" && keptIsOurs) furthest = Math.max(idx, Number(sessionStorage.getItem(FURTHEST)) || 0);
+      keptIsOurs = true;
       sessionStorage.setItem(FURTHEST, String(furthest));
     } catch {
       // Storage blocked: only this page load's steps.
