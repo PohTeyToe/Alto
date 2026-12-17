@@ -655,6 +655,9 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
  * at its first paint after DOMContentLoaded (with `paints`, a pane), else once
  * its document has loaded. Returns a cleanup function.
  */
+/** The moves to a gone build's newest going on now (launch's moveOn), by app and build. */
+const movesGoing = new Map<string, Promise<boolean>>();
+
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
@@ -685,7 +688,15 @@ export function launch(
     const from = app.bundleHash;
     let move = moves.get(from);
     if (!move) {
-      move = isHosted(app) && !app.followsUrl ? updateNow(app.id).then(async (r) => r.status === "updated" && (await getApp(app.id))?.bundleHash !== from, () => false) : Promise.resolve(false);
+      // Frames of one app that find its build gone at once (two of its files) share one move: a second ask would be
+      // within updateNow's wait, answer none, and fail its frame.
+      const key = `${app.id} ${from}`;
+      move = movesGoing.get(key);
+      if (!move) {
+        move = isHosted(app) && !app.followsUrl ? updateNow(app.id).then(async (r) => r.status === "updated" && (await getApp(app.id))?.bundleHash !== from, () => false) : Promise.resolve(false);
+        movesGoing.set(key, move);
+        void move.finally(() => movesGoing.delete(key));
+      }
       moves.set(from, move);
     }
     return move;

@@ -44,7 +44,7 @@ import {
 } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
-import { appForHostFile, appForOpen, updateToFloor, type FloorUpdate } from "../lib/updates";
+import { appForHostFile, appForOpen, askHeld, takesUpdates, updateNow, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
@@ -647,6 +647,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         </div>
       ) : error && app && (errorCode === "below-floor" || errorCode === "verify") ? (
         <TooOld app={app} actor={liveFile?.actor} detail={error} floor={errorCode === "below-floor"} onUpdated={() => setGeneration((g) => g + 1)} />
+      ) : error && app && errorCode === "gone" && takesUpdates(app) ? (
+        <Gone app={app} onUpdated={() => setGeneration((g) => g + 1)} />
       ) : error && app && noLongerOpens(errorCode) ? (
         <NoLongerOpens app={app} detail={error} />
       ) : error ? (
@@ -685,6 +687,54 @@ function AppPane({ id, active, side, behind }: PaneProps) {
  */
 function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
   const dev = app.id.startsWith("dev-");
+  return (
+    <div className="app-message" role="status" data-no-longer-opens>
+      <h2>{app.name} can no longer open</h2>
+      <p>This copy can't be verified anymore, so appOS won't run it. You can remove it from this device.</p>
+      {dev && <p>{detail}</p>}
+      <RemoveApp app={app} className="danger" />
+      <ForkButton app={app} />
+    </div>
+  );
+}
+
+/**
+ * An app whose build its host no longer keeps (code "gone": a feed keeps only its newest few), with a feed: the person
+ * updates it to the feed's newest now, with its data. A newer build that wants to reach new hosts asks for them first
+ * (askHeld), on every press. Removing it stays, second.
+ */
+function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) {
+  const [updating, setUpdating] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const update = async () => {
+    setUpdating(true);
+    setFailed(undefined);
+    let r = await updateNow(app.id, { asked: true }).catch((e: unknown) => ({ status: "failed" as const, error: errorMessage(e) }));
+    // Held for new hosts: this press asks again, even after a Not now.
+    if (r.status === "held") r = (await askHeld(app.id, { opening: true }).catch(() => undefined)) ?? r;
+    if (r.status === "updated") return onUpdated();
+    setUpdating(false);
+    setFailed(
+      r.status === "failed" ? r.error
+      : r.status === "held" ? `${app.name}'s newest version wants to reach ${r.hosts.join(", ")}. Allow it to update.`
+      : `No newer version of ${app.name} is available yet. Its data is kept. Try again later.`,
+    );
+  };
+  return (
+    <div className="app-message" role="status" data-gone>
+      <h2>This version of {app.name} is no longer available</h2>
+      <p>Update it to keep using it. Its data is kept.</p>
+      {failed && <p role="alert">{failed}</p>}
+      <button disabled={updating} aria-busy={updating} onClick={() => void update()}>
+        {updating ? `Updating ${app.name}…` : "Update"}
+      </button>
+      <RemoveApp app={app} className="ghost" />
+    </div>
+  );
+}
+
+/** Remove, asked first with its files counted (removeAppConfirm), for an app that can't open as it is. */
+function RemoveApp({ app, className }: { app: InstalledApp; className: string }) {
   const [failed, setFailed] = useState<string>();
   const [asking, setAsking] = useState<{ title: string; text: string; action: string; local: string[] }>();
   const ask = () => removeAppConfirm(app).then(setAsking, (e: unknown) => setFailed(shownError(e)));
@@ -697,17 +747,13 @@ function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
       .finally(() => setAsking(undefined));
   };
   return (
-    <div className="app-message" role="status" data-no-longer-opens>
-      <h2>{app.name} can no longer open</h2>
-      <p>This copy can't be verified anymore, so appOS won't run it. You can remove it from this device.</p>
-      {dev && <p>{detail}</p>}
+    <>
       {failed && <p role="alert">{failed}</p>}
-      <button className="danger" onClick={() => void ask()}>
+      <button className={className} onClick={() => void ask()}>
         Remove {app.name}
       </button>
-      <ForkButton app={app} />
       {asking && <ConfirmDialog title={asking.title} text={asking.text} action={asking.action} busy="Removing…" onClose={() => setAsking(undefined)} onConfirm={remove} />}
-    </div>
+    </>
   );
 }
 
