@@ -694,28 +694,43 @@ code {
   overflow-wrap: anywhere;
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-/* One command's response: its text, how it ended, then its stdout and stderr, each under a small label. */
-.command-response pre {
+/* One command's response, as a terminal shows it: a prompt and the command, what it printed (stderr in a muted red),
+   and its exit status when it isn't 0, in a small red pill. */
+.terminal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.terminal-input {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  width: 100%;
+}
+.terminal-prompt {
+  color: var(--muted);
+  line-height: 20px;
+}
+.terminal pre {
+  width: 100%;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.command-response .command-text {
+.terminal-err {
+  color: light-dark(rgb(207 34 46 / 0.8), rgb(248 81 73 / 0.8));
+}
+.terminal-none {
+  margin: 0;
   color: var(--muted);
 }
-.command-exit {
-  margin: 8px 0 0;
-}
-.command-exit[data-failed] {
+.exit-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: light-dark(rgb(207 34 46 / 0.1), rgb(248 81 73 / 0.15));
   color: light-dark(#cf222e, #f85149);
-}
-.command-response h3 {
-  margin: 12px 0 2px;
-  color: var(--muted);
-  font: inherit;
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  line-height: 16px;
 }
 
 /* Code: a narrow file-tree column, the open file's code beside it. */

@@ -151,7 +151,7 @@ function useResponse(action: Action, cwd?: string) {
     <dialog ref={dialog} className="response" aria-label={`Response: ${title}`} onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}>
       <div className="response-head">
         <span className="call-name">{action.name ?? "Tool"}</span>
-        <span className="response-title">{title}</span>
+        <span className="response-title">{picked ? "" : title}</span>
         <button type="button" className="response-close" aria-label="Close" onClick={() => dialog.current?.close()}>
           ×
         </button>
@@ -163,34 +163,30 @@ function useResponse(action: Action, cwd?: string) {
 }
 
 /**
- * One command of a shell call, as Bakeoff recorded it: its text, how it ended, and what it wrote to stdout and to
- * stderr (or both together, from a record that kept them as one).
+ * One recorded command, as a terminal shows it: a prompt and the command as typed (cmdfold's lines, highlighted), then
+ * what it printed, stdout and then stderr (muted red), and its exit status when it isn't 0, in red.
  */
 function CommandResponse({ command: c }: { command: BakeoffCommand }) {
   const cut = c.truncated ? "\n…" : "";
-  const shown = (text?: string) => (text === undefined ? undefined : `${text.replace(/\n$/, "")}${cut}`);
-  const parts: [string, string | undefined][] =
-    c.stdout !== undefined || c.stderr !== undefined
-      ? [
-          ["stdout", shown(c.stdout)],
-          ["stderr", shown(c.stderr)],
-        ]
-      : [["Output", shown(c.output)]];
+  const shown = (text?: string) => (text ? `${text.replace(/\n$/, "")}${cut}` : undefined);
+  const split = c.stdout !== undefined || c.stderr !== undefined;
+  const out = shown(split ? c.stdout : c.output);
+  const err = split ? shown(c.stderr) : undefined;
   return (
-    <div className="response-body command-response">
-      <pre className="command-text">{c.text.replace(/\n$/, "")}</pre>
-      <p className="command-exit" data-failed={(c.exit_code ?? 0) !== 0 || undefined}>
-        {c.exit_code === undefined ? "Exit status not recorded" : `Exit status ${c.exit_code}`}
-      </p>
-      {parts.map(([label, text]) =>
-        text === undefined ? null : (
-          <section key={label}>
-            <h3>{label}</h3>
-            <pre>{text || " "}</pre>
-          </section>
-        ),
-      )}
-      {parts.every(([, text]) => text === undefined) && <p className="muted">{c.truncated ? "Its output wasn't kept." : "No output."}</p>}
+    <div className="response-body terminal">
+      <div className="terminal-input">
+        <span className="terminal-prompt" aria-hidden="true">
+          $
+        </span>
+        <File
+          file={{ name: "command.sh", contents: fold(c.text.replace(/\n$/, "")), lang: "bash" }}
+          options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: COMMAND }}
+        />
+      </div>
+      {out !== undefined && <pre className="terminal-out">{out}</pre>}
+      {err !== undefined && <pre className="terminal-err">{err}</pre>}
+      {out === undefined && err === undefined && <p className="terminal-none">{c.truncated ? "Its output wasn't kept." : "No output"}</p>}
+      {!!c.exit_code && <span className="exit-pill">{`exit ${c.exit_code}`}</span>}
     </div>
   );
 }
