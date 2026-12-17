@@ -93,14 +93,15 @@ __bakeoff_end() {
 }
 
 # The call's end, in its own shell: its last line, and a copy of its output (stdout and stderr together, as Claude Code
-# keeps them, the first MB, as UTF-8).
+# keeps them): its first 256 KB, up to its first byte that isn't UTF-8 (iconv without -c stops there), so every byte
+# kept is at the offset the record says. The run's trace takes text alone.
 __bakeoff_close() {
   [[ -n $__bakeoff_on && -z $__bakeoff_done ]] || builtin return 0
   __bakeoff_done=1
   __bakeoff_end "$@"
   builtin trap - DEBUG
   if [[ -n $__bakeoff_o && $__bakeoff_o -gt 0 && -f /proc/$__bakeoff_top/fd/1 ]]; then
-    { /usr/bin/head -c 1048576 "/proc/$__bakeoff_top/fd/1" | /usr/bin/iconv -c -f UTF-8 -t UTF-8 >"$__bakeoff_dir/out/$__bakeoff_k.txt"; } 2>/dev/null
+    { /usr/bin/head -c 262144 "/proc/$__bakeoff_top/fd/1" | /usr/bin/iconv -f UTF-8 -t UTF-8 >"$__bakeoff_dir/out/$__bakeoff_k.txt"; } 2>/dev/null
   fi
   builtin return 0
 }

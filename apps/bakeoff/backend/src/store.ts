@@ -155,6 +155,13 @@ export interface TraceChunk {
 /** A piece of a trace file as the runner sends it (add_trace): `text` at character `at` of the file (0: it starts over). */
 export type TracePart = TraceChunk & { at: number };
 
+/**
+ * Where in the trace Bakeoff's own record of a run's shell commands is (runner/commands.bash: bakeoff/commands.jsonl
+ * and bakeoff/out/), beside the agent's files. It has a room of its own (LIMITS.traceRecord), so it never takes the
+ * agent's.
+ */
+export const TRACE_RECORD = "bakeoff/";
+
 /** The converter (packages/atif's converters) that reads each agent's trace. */
 export const TRACE_CONVERTER: Record<Agent, string> = { "claude-code": "claude-code", antigravity: "antigravity-cli" };
 
@@ -195,6 +202,8 @@ export const LIMITS = {
   /** All of a run's trace together, in characters, and one piece of it: under the 1 MB request cap. */
   trace: 32 * 1024 * 1024,
   traceChunk: 700 * 1024,
+  /** Bakeoff's record of the run's shell commands (TRACE_RECORD), in characters: apart from the agent's files' room. */
+  traceRecord: 4 * 1024 * 1024,
   /**
    * Runs one person may have queued at once, and runs a file may have queued or running at once: each spends the
    * runner's money. Finished runs don't count, so a file never fills up for good.
@@ -495,6 +504,12 @@ export class Store {
   /** The characters the run's trace holds (UTF-16 units, as a string's length): of one file, or all of it. */
   traceChars(id: number, path?: string): number {
     const [r] = path === undefined ? this.#sql(`SELECT coalesce(sum(size), 0) AS n FROM trace WHERE run = ?`, id) : this.#sql(`SELECT coalesce(sum(size), 0) AS n FROM trace WHERE run = ? AND path = ?`, id, path);
+    return Number(r!.n);
+  }
+
+  /** The characters of the run's trace that are Bakeoff's record of its commands (TRACE_RECORD), not the agent's. */
+  traceRecordChars(id: number): number {
+    const [r] = this.#sql(`SELECT coalesce(sum(size), 0) AS n FROM trace WHERE run = ? AND substr(path, 1, ?) = ?`, id, TRACE_RECORD.length, TRACE_RECORD);
     return Number(r!.n);
   }
 

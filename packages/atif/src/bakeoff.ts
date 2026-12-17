@@ -14,8 +14,9 @@
 // pipeline's elements but its last, a pipeline's middle when another element was a compound command, the last command
 // of a pipeline element's subshell or of a $( ), and what ran after the agent turned on xtrace or set a trap (the record
 // stops there). `output` is what the call's output grew by from the command's start to the next command's (a
-// pipeline's is its last element's; a background job's lands on whatever runs then), at most OUTPUT_MAX characters,
-// `truncated` when cut. A call is matched by its command's text, which the record keeps.
+// pipeline's is its last element's; a background job's lands on whatever runs then), at most OUTPUT_MAX bytes of it,
+// `truncated` when cut there or where the record's copy of the call's output stops (its first 256 KB, up to its first
+// byte that isn't UTF-8). A call is matched by its command's text, which the record keeps.
 import type { Action, AtifTrajectoriesDocument } from "atif-ui/atif";
 
 export const BAKEOFF_NAMESPACE = "com.assistant-ui.bakeoff";
@@ -147,27 +148,33 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined): BakeoffCommand
     }
     cmds.push(cmd);
   }
-  // Each command's output: what the call's output grew by until the next line that says how far it had grown.
+  // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
+  // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each
+  // boundary moved back to the start of the UTF-8 character it falls in, so neighbours share no character.
   if (output) {
     const decoder = new TextDecoder();
+    /** The start of the character byte `at` is in (a UTF-8 continuation byte is 10xxxxxx). */
+    const char = (at: number) => {
+      while (at > 0 && at < output.length && (output[at]! & 0xc0) === 0x80) at--;
+      return at;
+    };
     const ends = new Map<Rec, number>();
-    let next = output.length;
+    let next: number | undefined;
     for (let i = recs.length - 1; i >= 0; i--) {
       const o = recs[i]!.o;
       if (o === undefined || inner.has(recs[i]!.p)) continue;
-      ends.set(recs[i]!, next);
-      next = Math.min(next, o);
+      if (next !== undefined) ends.set(recs[i]!, next);
+      next = Math.min(next ?? o, o);
     }
     for (const c of cmds) {
       if (c.rec.o === undefined || inner.has(c.rec.p)) continue;
-      const end = Math.min(ends.get(c.rec) ?? output.length, output.length);
-      if (end <= c.rec.o) continue;
-      let text = decoder.decode(output.subarray(c.rec.o, end));
-      if (text.length > OUTPUT_MAX) {
-        text = text.slice(0, OUTPUT_MAX);
-        c.out.truncated = true;
-      }
-      c.out.output = text;
+      // A command with no later offset ran to the end of what the call wrote, which the copy may not hold all of.
+      const end = ends.get(c.rec);
+      const start = char(Math.min(c.rec.o, output.length));
+      let stop = char(Math.min(end ?? output.length, output.length, start + OUTPUT_MAX));
+      if (stop < start) stop = start;
+      if (end === undefined || (end > c.rec.o && end > stop)) c.out.truncated = true;
+      if (stop > start) c.out.output = decoder.decode(output.subarray(start, stop));
     }
   }
   return cmds.map((c) => c.out);

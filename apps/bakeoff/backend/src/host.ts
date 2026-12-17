@@ -66,7 +66,7 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { CRAFT_LIMITS, IMAGE_NAME, MODES, OFFERED, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "./craft";
-import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type Store, type TraceChunk, type TracePart } from "./store";
+import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TRACE_RECORD, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type Store, type TraceChunk, type TracePart } from "./store";
 
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };
@@ -251,8 +251,14 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       return { path: relativePath(c.path, "the agent's store", "bad-trace"), text: text(c.text, LIMITS.traceChunk, "A trace part") };
     });
   };
-  /** Room for `more` characters of trace in run `id`, past `held` of it (what stays). */
-  const traceRoom = (held: number, more: number) => held + more <= LIMITS.trace || reject(`A run keeps at most ${LIMITS.trace} characters of trace.`, "full");
+  /**
+   * Room for `more` characters of trace past `held` of it (what stays), in the agent's files' room or in Bakeoff's
+   * record's (TRACE_RECORD), each its own.
+   */
+  const traceRoom = (held: number, more: number, record = false) =>
+    held + more <= (record ? LIMITS.traceRecord : LIMITS.trace) ||
+    reject(record ? `A run keeps at most ${LIMITS.traceRecord} characters of its command record.` : `A run keeps at most ${LIMITS.trace} characters of trace.`, "full");
+  const isRecord = (path: string) => path.startsWith(TRACE_RECORD);
 
   /**
    * Parts of run `id`'s trace files: each at the character its file holds (appended), at 0 (the file starts over), or
@@ -263,21 +269,24 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     const held = new Map<string, number>();
     const added: TraceChunk[] = [];
     const replaced: string[] = [];
-    let total = file.runs.traceChars(id);
+    const recorded = file.runs.traceRecordChars(id);
+    /** What each room holds: the agent's files', and the record's. */
+    const total = { agent: file.runs.traceChars(id) - recorded, record: recorded };
     for (const [i, part] of chunks.entries()) {
       let c = part;
       const at = whole((parts as TracePart[])[i]!.at, "A trace part's at");
       const has = held.get(c.path) ?? file.runs.traceChars(id, c.path);
+      const room = isRecord(c.path) ? "record" : "agent";
       if (at === 0) {
         if (has) replaced.push(c.path);
-        total -= has;
+        total[room] -= has;
         added.splice(0, added.length, ...added.filter((a) => a.path !== c.path));
       } else if (at + c.text.length <= has) continue;
       // Partly held already (a send whose answer was lost, then read again with more): only the rest is new.
       else if (at < has) c = { ...c, text: c.text.slice(has - at) };
       else if (at !== has) reject(`${c.path} holds ${has} characters, so a part goes at ${has}, not ${at}.`, "bad-offset");
-      traceRoom(total, c.text.length);
-      total += c.text.length;
+      traceRoom(total[room], c.text.length, room === "record");
+      total[room] += c.text.length;
       held.set(c.path, (at === 0 ? 0 : has) + c.text.length);
       added.push(c);
     }
@@ -648,7 +657,10 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (piece.files !== undefined) putFiles(run.id, piece.files);
       if (piece.trace !== undefined) {
         const chunks = cleanChunks(piece.trace);
-        traceRoom(file.runs.traceChars(run.id), chunks.reduce((n, c) => n + c.text.length, 0));
+        const recorded = file.runs.traceRecordChars(run.id);
+        const size = (record: boolean) => chunks.reduce((n, c) => n + (isRecord(c.path) === record ? c.text.length : 0), 0);
+        traceRoom(file.runs.traceChars(run.id) - recorded, size(false));
+        traceRoom(recorded, size(true), true);
         file.runs.addTrace(run.id, chunks);
       }
       if (piece.app !== undefined) {
@@ -867,7 +879,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         execute: ({ id, files, removed }, { caller }) => commands.as(caller).addFiles(id, files as File[], removed as string[] | undefined),
       }),
       add_trace: tool({
-        description: `For a runner: the agent's own session files as they grow (Claude Code's, by their path under ~/.claude/projects; Antigravity's, under ~/.gemini/antigravity-cli). Each part is text at character at of its file: at is what the file holds so far, to append, or 0 to start the file over; a part the file has already is skipped. Each part up to ${LIMITS.traceChunk} characters, ${LIMITS.trace} for the whole trace; send them in batches under 1 MB.`,
+        description: `For a runner: the agent's own session files as they grow (Claude Code's, by their path under ~/.claude/projects; Antigravity's, under ~/.gemini/antigravity-cli). Each part is text at character at of its file: at is what the file holds so far, to append, or 0 to start the file over; a part the file has already is skipped. Each part up to ${LIMITS.traceChunk} characters, ${LIMITS.trace} for the agent's files together and ${LIMITS.traceRecord} for Bakeoff's record of the run's commands (paths under ${TRACE_RECORD}); send them in batches under 1 MB.`,
         parameters: {
           type: "object",
           properties: {

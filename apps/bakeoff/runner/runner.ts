@@ -529,7 +529,7 @@ export interface Built {
   trace: TraceRead[];
 }
 /** collect.mjs's argument: what a run keeps, and whether this is the last read (and of a folder that isn't a repository yet). */
-export const collectArgs = (final: boolean, start = false) => JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, final, start });
+export const collectArgs = (final: boolean, start = false) => JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, traceRecord: LIMITS.traceRecord, final, start });
 /**
  * Reads a run's repository and trace in a container with no network and no token: the working tree so far, or at the
  * end its last commit, and what is new of the trace (none without `traceDir`: a craft run's). With `start`, a folder

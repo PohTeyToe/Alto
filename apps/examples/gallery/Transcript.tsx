@@ -143,7 +143,7 @@ function useResponse(action: Action, cwd?: string) {
   const call = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
   const title = picked ? picked.text.split("\n", 1)[0]! : call;
   const output = picked
-    ? [picked.output?.trimEnd(), picked.truncated && "…", picked.exit_code === undefined ? "Exit status not recorded." : `Exit status ${picked.exit_code}.`].filter(Boolean).join("\n")
+    ? [picked.output?.trimEnd(), picked.truncated && (picked.output ? "…" : "Its output wasn't kept."), picked.exit_code === undefined ? "Exit status not recorded." : `Exit status ${picked.exit_code}.`].filter(Boolean).join("\n")
     : [outputOf(action), action.error?.message].filter(Boolean).join("\n");
   const open = (command?: BakeoffCommand) => {
     setPicked(command);

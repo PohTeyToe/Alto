@@ -13,6 +13,8 @@
 #      the folder that holds its sign-in. Claude Code also keeps its thinking's summaries (--thinking-display summarized;
 #      without it Opus's thinking is logged empty), and Bakeoff's record of each command its Bash calls run goes beside them
 #      (commands.bash, root's at /etc/bakeoff, so the agent can't change it, as Claude Code's BASH_ENV: /trace/bakeoff).
+#      Everything under /trace counts against the run's trace room (LIMITS.trace), /trace/bakeoff against its own
+#      (LIMITS.traceRecord).
 mkdir -p /etc/bakeoff
 printf '%s' "$5" >/etc/bakeoff/commands.bash
 chmod 644 /etc/bakeoff/commands.bash
