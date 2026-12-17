@@ -49,13 +49,6 @@ const defaultData = () => {
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
-  // parseArgs would reject --port -1 or a missing value without explaining the range.
-  if (
-    command === "start" &&
-    argv.some((arg, i) => arg === "--port" && (!argv[i + 1] || argv[i + 1]?.startsWith("-")))
-  ) {
-    throw new Usage(PORT_USAGE);
-  }
   const { values, positionals } = parseArgs({
     args: argv.slice(1),
     options: {
