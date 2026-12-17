@@ -32,6 +32,8 @@
      (--danger, the design system's danger-ink) on the wash. */
   --danger-solid: #d1242f;
   --danger-soft: color-mix(in srgb, var(--danger-solid) 6%, transparent);
+  /* What went well: a tool call's tick (the design system's success-ink). */
+  --success: #047857;
   --tile-edge: rgb(0 0 0 / 0.08);
   --badge: #1f8ae6;
   /* Form controls, from assistant-cloud's theme (packages/theme/tokens.css): lines and fills are the foreground over
@@ -80,6 +82,7 @@
   --danger: #ff6369;
   --danger-solid: var(--danger);
   --danger-soft: color-mix(in srgb, var(--danger-solid) 10%, transparent);
+  --success: #34d399;
   --tile-edge: rgb(255 255 255 / 0.1);
   --badge: #3b8eff;
   --input: color-mix(in srgb, var(--fg) 14%, transparent);
@@ -3435,6 +3438,454 @@ button.icon-button.panel-toggle[data-filled] {
   right: 76px;
   bottom: calc(30px + var(--safe-bottom));
   z-index: 30;
+}
+
+/* Developer's Chat (pages/DevChat.tsx): the design system's conversation, in a column down the page. Its parts and
+   their sizes are Base's: Composer, Attachment's chip, Message, ToolCall's row, ThinkingIndicator, ShimmerText and
+   Spinner. The requests a new thread offers are agentbase's pills. */
+.chat {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.chat-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 24px 0;
+  overflow-y: auto;
+}
+.chat-view > * {
+  flex: none;
+  width: 100%;
+  max-width: 736px;
+}
+/* A new thread: the greeting, what to try and the composer's card, in the middle of the page. */
+.chat[data-empty] .chat-view {
+  justify-content: center;
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+.chat-hello {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.chat-hello h2 {
+  margin: 0;
+  font-size: var(--text-title-lg);
+  line-height: 32px;
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+/* Under a conversation the composer stays at the foot of the page, over what scrolls behind it. */
+.chat-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: auto;
+  padding: 8px 0 calc(24px + var(--safe-bottom));
+  background: var(--bg);
+}
+.chat[data-empty] .chat-foot {
+  position: static;
+  margin-top: 0;
+  padding: 0;
+}
+
+/* Composer: the card on a new thread, one line under a conversation. */
+.chat-composer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  min-height: 98px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  box-shadow:
+    0 1px 2px #00000008,
+    0 4px 12px #00000008,
+    0 16px 56px #0000000a;
+}
+.chat-composer .chat-input {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 4px;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+}
+.chat-composer-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-top: auto;
+}
+.chat-composer-space {
+  flex: 1;
+}
+/* What is attached, over the text: Attachment's chips, which wrap. Without any it takes no room. */
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-attachments:empty {
+  display: none;
+}
+.chat-composer > .chat-attachments {
+  padding: 0 0 6px;
+}
+/* One line: Add, the text, the mic and Send in a row, which is the bar's buttons around the text. */
+.chat:not([data-empty]) .chat-composer {
+  flex-flow: row wrap;
+  align-items: flex-end;
+  gap: 0 8px;
+  max-width: 736px;
+  min-height: 44px;
+  padding: 7px;
+}
+.chat:not([data-empty]) .chat-composer > .chat-attachments {
+  flex: none;
+  width: 100%;
+}
+.chat:not([data-empty]) .chat-composer-bar {
+  display: contents;
+}
+.chat:not([data-empty]) .chat-composer-space {
+  display: none;
+}
+.chat:not([data-empty]) .chat-input {
+  order: 1;
+  flex: 1 0 0;
+  width: auto;
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px 0;
+}
+.chat:not([data-empty]) :is(.chat-mic, .chat-primary) {
+  order: 2;
+}
+button.icon-button:is(.chat-add, .chat-mic) {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+button.icon-button:is(.chat-send, .chat-stop) {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+button.icon-button.chat-send,
+button.icon-button.chat-send:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--bg);
+}
+button.icon-button.chat-send:hover:not(:disabled) {
+  background: var(--solid);
+}
+button.icon-button.chat-stop,
+button.icon-button.chat-stop:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.chat-stop-glyph {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* Requests to try, as agentbase's pills between the greeting and the composer: they rise in one after another,
+   lift a pixel under the pointer and give when pressed. */
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.chat-suggest {
+  height: auto;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--popover);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  animation: chat-suggest-in 500ms ease both;
+  transition: transform 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.chat-suggest:hover {
+  transform: translateY(-1px);
+}
+.chat-suggest:active {
+  transform: scale(0.96);
+}
+.chat-suggest:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@keyframes chat-suggest-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Attachment's chip: a picture small or a file's mark, the name, and in the composer its remove. */
+.chat-attachment {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 224px;
+  height: 32px;
+  padding: 0 12px 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+  color: var(--ink);
+  animation: chat-attachment-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.chat-attachment:has(.chat-attachment-remove) {
+  padding-right: 6px;
+}
+@keyframes chat-attachment-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.chat-attachment-thumb {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink-subtle);
+}
+.chat-attachment-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chat-attachment-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.chat-attachment-remove {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-subtle);
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+button.chat-attachment-remove:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+/* A 24px target around the 20px mark. */
+.chat-attachment-remove::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+}
+
+/* Message: the person's in a bubble at the right, the assistant's on the page. */
+.chat-msg {
+  display: flex;
+  margin-bottom: 16px;
+}
+.chat-msg-user {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.chat-msg-user > .chat-attachments {
+  justify-content: flex-end;
+}
+.chat-msg-body {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+  line-height: 22.5px;
+  overflow-wrap: anywhere;
+}
+.chat-msg-user .chat-msg-body {
+  max-width: min(643px, 100%);
+  padding: 10px 16px;
+  border-radius: var(--radius-xl);
+  background: var(--selected);
+  white-space: pre-wrap;
+}
+.chat-msg-assistant .chat-msg-body {
+  flex: 1;
+}
+.chat-msg-body p {
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+}
+.chat-msg-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* ToolCall's row: its state, then what the call does. */
+.chat-tool,
+.chat-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  color: var(--ink-subtle);
+  line-height: var(--leading-body);
+}
+:is(.chat-tool, .chat-thinking) + p {
+  margin-top: 10px;
+}
+.chat-tool-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.chat-tool[data-state="done"] .chat-tool-state {
+  color: var(--success);
+}
+.chat-tool-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A failed call says why, on as many lines as that takes. */
+.chat-tool[data-state="failed"] {
+  align-items: flex-start;
+  padding: 4px 0;
+  color: var(--danger);
+}
+.chat-tool[data-state="failed"] .chat-tool-state {
+  height: 20px;
+}
+.chat-tool[data-state="failed"] .chat-tool-label {
+  white-space: normal;
+}
+.chat-tool[data-state="cancelled"] .chat-tool-label {
+  text-decoration: line-through;
+}
+.chat-error {
+  color: var(--danger);
+}
+* + .chat-error {
+  margin-top: 10px;
+}
+.chat-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--muted);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: chat-spin 1s linear infinite;
+}
+@keyframes chat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* ShimmerText: a band of ink passing over quiet text. */
+.chat-shimmer {
+  display: inline-block;
+  color: var(--ink-subtle);
+  background: linear-gradient(90deg, var(--ink-subtle) 42%, var(--ink) 50%, var(--ink-subtle) 58%) 100% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: chat-shimmer 2s linear infinite;
+}
+.chat-thinking .chat-shimmer {
+  animation:
+    chat-shimmer 2s linear infinite,
+    chat-thinking-in 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes chat-shimmer {
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes chat-thinking-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-shimmer,
+  .chat-thinking .chat-shimmer,
+  .chat-suggest,
+  .chat-attachment {
+    animation: none;
+  }
+  .chat-spinner {
+    animation-duration: 1.6s;
+  }
+}
+@media (max-width: 760px) {
+  .chat-view {
+    padding: 16px 16px 0;
+  }
 }
 
 /* /dev: a column of cards under the title's line. */

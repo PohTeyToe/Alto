@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { AssistantRuntimeProvider, ThreadListItemPrimitive, ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
 import { ago } from "appos-ui/ago";
 import { AppIcon } from "../components/AppIcon";
 import { AppsEmpty } from "../components/AppsEmpty";
@@ -23,7 +24,8 @@ import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
-import { DevAsk } from "./DevAsk";
+import { DevAsk, useDevAssistant } from "./DevAsk";
+import { DevChat } from "./DevChat";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
 
 /** A menu under the button that opened it: Add's, a dev app's, an installed app's or a store app's. `side`: opened from the sidebar, not the page. */
@@ -37,6 +39,8 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  * Developer, in panels (components/Panels.tsx): the dev apps in the left one, and in the main one either all of them
  * (/dev) or the one open to work on, running (/dev/<id>, DevWorkspace.tsx), with its code in the right panel and its
  * logs in the bottom one. Add, an app's menu and its dialogs are here, so the sidebar, the list and the open app share them.
+ * /dev/chat is a conversation with the assistant as a page (DevChat.tsx), with the app it is about running in the right
+ * panel: the sidebar's Chat starts one, and its Chats lists them all.
  * /dev/store is the App Store, /dev/apps the apps the person has and /dev/files every file, laid out as /dev is. An
  * installed app opens as a dev app does (/dev/<its id>), to look at: itself running, beside the files of its build,
  * read-only. The sidebar also goes to Trash. While it is put away, a
@@ -44,12 +48,13 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  */
 export function Dev() {
   const { id: param } = useParams();
-  // /dev/store, /dev/apps and /dev/files name a page, not an app: a dev app's id starts "dev-", and any other id is an
-  // installed app's.
+  // /dev/chat, /dev/store, /dev/apps and /dev/files name a page, not an app: a dev app's id starts "dev-", and any
+  // other id is an installed app's.
+  const inChat = param === "chat";
   const inStore = param === "store";
   const inApps = param === "apps";
   const inFiles = param === "files";
-  const id = inStore || inApps || inFiles ? undefined : param;
+  const id = inChat || inStore || inApps || inFiles ? undefined : param;
   const homeId = id && !id.startsWith("dev-") ? id : undefined;
   const navigate = useNavigate();
   const [apps, setApps] = useState<DevAppSummary[] | null>(null);
@@ -77,7 +82,10 @@ export function Dev() {
   /** Saves the open app's unsaved text now (set by its editor). */
   const flush = useRef<() => Promise<void>>(async () => {});
   const appFile = useAppFilePicker();
-  const [app, setApp] = useDevApp(homeId ? undefined : id);
+  const assistant = useDevAssistant(inChat);
+  // The dev app on screen: the one the address names, or on the Chat page the one its thread is about.
+  const [app, setApp] = useDevApp(inChat ? assistant.appId : homeId ? undefined : id);
+  assistant.open.current = app ? { id: app.id, name: app.name } : undefined;
   /** The installed app that's open, whole: undefined while it loads, null when there is none. */
   const [homeApp, setHomeApp] = useState<{ id: string; app: InstalledApp | null }>();
   const home = homeApp?.id === homeId ? homeApp?.app : undefined;
@@ -229,202 +237,219 @@ export function Dev() {
   const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
   const menuPromoted = menuApp && promotedApp(menuApp, installed);
 
-  return (
-    <div className="dev">
-      <Panels
-        names={{ left: "apps", right: "code", bottom: "logs" }}
-        // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
-        sizes={{ left: ["288px", "192px", "400px"], right: ["520px", "280px", "75%"] }}
-        defaultOpen={{ right: true }}
-        keep="appos:dev-panels"
-        left={
-          <DevSide
-            apps={apps}
-            id={id}
-            addAnchor={menu?.kind === "add" && menu.side ? menu.anchor : undefined}
-            onAdd={addMenu}
-            menuOpen={menu?.kind === "app" && menu.side ? menu.id : undefined}
-            onMenu={appMenu}
-            installed={shownApps}
-            homeMenuOpen={menu?.kind === "home" && menu.side ? menu.id : undefined}
-            onHomeMenu={homeMenu}
-            store={store}
-            at={inStore ? "store" : inApps ? "apps" : inFiles ? "files" : undefined}
-            onTrash={() => setTrash(true)}
-          />
-        }
-        right={working ? <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</> : undefined}
-        bottom={working ? <DevLogs key={id} logs={logs} /> : undefined}
-        headers={{
-          left: <DevSideTitle />,
-          main: home ? (
-            <AppBar
-              app={{ ...home, icon: logos.get(home.bundleId) ?? home.icon }}
-              status={status}
-              onReload={() => setRestart((n) => n + 1)}
-              onMenu={(anchor) => homeMenu(home.id, anchor)}
-              menuOpen={menu?.kind === "home" && !menu.side && menu.id === home.id}
-            />
-          ) : app && (
-            <DevBar
-              app={app}
-              promoted={Boolean(promotedApp(app, installed))}
-              status={status}
-              onReload={() => setRestart((n) => n + 1)}
-              onMenu={(anchor) => appMenu(app.id, anchor)}
-              menuOpen={menu?.kind === "app" && !menu.side && menu.id === app.id}
-            />
-          ),
-          right: "Code",
-          bottom: id && <DevLogsHead appId={id} count={logs.length} />,
-        }}
-      >
-        {inStore ? (
-          <DevStore
-            list={(catalog, query) => storeList(catalog, homeApps, query)}
-            opening={opening}
-            status={status}
-            onMenu={(app, anchor) => toggleMenu(anchor, { kind: "store", app })}
-            menuOpen={menu?.kind === "store" ? menu.app.id : undefined}
-          />
-        ) : inApps ? (
-          <DevApps
-            apps={shownApps}
-            status={status}
-            store={store}
-            onMenu={homeMenu}
-            menuOpen={menu?.kind === "home" && !menu.side ? menu.id : undefined}
-          />
-        ) : inFiles ? (
-          <DevFiles status={status} onOpen={(f) => void openHomeFile(f).then(go, fail)} />
-        ) : id === undefined ? (
-          <DevHome
-            apps={apps}
-            installed={installed}
-            status={status}
-            onAdd={addMenu}
-            addAnchor={menu?.kind === "add" && !menu.side ? menu.anchor : undefined}
-            onMenu={appMenu}
-            menuOpen={menu?.kind === "app" && !menu.side ? menu.id : undefined}
-            // One with no build uploaded, and no copy here, has nothing to open.
-            unpublished={(query) =>
-              storeList(unpublished, homeApps, query).items.map((s) => (s.added || s.app.latest ? s : { ...s, description: `No build yet · ${s.description}`, open: undefined }))
-            }
-            opening={opening}
-            onStoreMenu={(app, anchor) => toggleMenu(anchor, { kind: "store", app })}
-            storeMenuOpen={menu?.kind === "store" ? menu.app.id : undefined}
-          />
-        ) : home ? (
-          <AppPreview key={home.id} app={home} restart={restart} />
-        ) : (homeId ? home : app) === null ? (
-          <div className="dev-missing">
-            <h2>This app isn&apos;t here</h2>
-            <p>It may have been deleted, or the link may be wrong.</p>
-            <Button className="secondary" onClick={() => navigate("/dev")}>
-              All apps
-            </Button>
-          </div>
-        ) : (
-          app && <DevPreview key={app.id} app={app} restart={restart} />
-        )}
-        <DevGoo onOpen={() => setMenu(null)} onAdd={addMenu} />
-      </Panels>
-      <DevAsk app={app ? { id: app.id, name: app.name } : undefined} />
+  const devBar = app && (
+    <DevBar
+      app={app}
+      promoted={Boolean(promotedApp(app, installed))}
+      status={status}
+      onReload={() => setRestart((n) => n + 1)}
+      onMenu={(anchor) => appMenu(app.id, anchor)}
+      menuOpen={menu?.kind === "app" && !menu.side && menu.id === app.id}
+    />
+  );
 
-      {appFile.input}
-      {menu?.kind === "add" && (
-        <Menu label="Add" anchor={menu.anchor} align={menu.side ? "start" : "end"} onClose={() => setMenu(null)}>
-          <MenuItem icon="pencil-edit-02" onClick={() => setCreating(true)}>Create…</MenuItem>
-          <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
-          <MenuItem icon="folder-01" onClick={() => setZipping(true)}>Zip file…</MenuItem>
-          <MenuSeparator />
-          <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
-        </Menu>
-      )}
-      {menu?.kind === "app" && menuApp && (
-        <Menu label={menuApp.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
-          <MenuItem icon="add-01" disabled={promoting === menuApp.id} onClick={() => void promote(menuApp.id)}>
-            {menuPromoted ? "Update home screen app" : "Add to home screen"}
-          </MenuItem>
-          {menuPromoted && (
-            <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/apps/${menuPromoted}`)}>Open installed</MenuItem>
+  return (
+    // Around every page of Developer: assistant-ui keeps the thread inside its provider, and the conversation outlasts a page.
+    <AssistantRuntimeProvider runtime={assistant.runtime}>
+      <div className="dev">
+        <Panels
+          names={{ left: "apps", right: inChat ? "preview" : "code", bottom: "logs" }}
+          // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
+          sizes={{ left: ["288px", "192px", "400px"], right: ["520px", "280px", "75%"] }}
+          defaultOpen={{ right: true }}
+          keep="appos:dev-panels"
+          left={
+            <DevSide
+              apps={apps}
+              id={id}
+              addAnchor={menu?.kind === "add" && menu.side ? menu.anchor : undefined}
+              onAdd={addMenu}
+              menuOpen={menu?.kind === "app" && menu.side ? menu.id : undefined}
+              onMenu={appMenu}
+              installed={shownApps}
+              homeMenuOpen={menu?.kind === "home" && menu.side ? menu.id : undefined}
+              onHomeMenu={homeMenu}
+              store={store}
+              at={inChat ? "chat" : inStore ? "store" : inApps ? "apps" : inFiles ? "files" : undefined}
+              onChat={assistant.startNew}
+              onTrash={() => setTrash(true)}
+            />
+          }
+          right={
+            inChat ? (
+              app ? <DevPreview key={app.id} app={app} restart={restart} /> : undefined
+            ) : working ? (
+              <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</>
+            ) : undefined
+          }
+          bottom={working ? <DevLogs key={id} logs={logs} /> : undefined}
+          headers={{
+            left: <DevSideTitle />,
+            main: home ? (
+              <AppBar
+                app={{ ...home, icon: logos.get(home.bundleId) ?? home.icon }}
+                status={status}
+                onReload={() => setRestart((n) => n + 1)}
+                onMenu={(anchor) => homeMenu(home.id, anchor)}
+                menuOpen={menu?.kind === "home" && !menu.side && menu.id === home.id}
+              />
+            ) : inChat ? undefined : devBar,
+            // On the Chat page the app is in the right panel, under its own bar.
+            right: inChat ? devBar : "Code",
+            bottom: id && <DevLogsHead appId={id} count={logs.length} />,
+          }}
+        >
+          {inChat ? (
+            <DevChat appId={app?.id} />
+          ) : inStore ? (
+            <DevStore
+              list={(catalog, query) => storeList(catalog, homeApps, query)}
+              opening={opening}
+              status={status}
+              onMenu={(app, anchor) => toggleMenu(anchor, { kind: "store", app })}
+              menuOpen={menu?.kind === "store" ? menu.app.id : undefined}
+            />
+          ) : inApps ? (
+            <DevApps
+              apps={shownApps}
+              status={status}
+              store={store}
+              onMenu={homeMenu}
+              menuOpen={menu?.kind === "home" && !menu.side ? menu.id : undefined}
+            />
+          ) : inFiles ? (
+            <DevFiles status={status} onOpen={(f) => void openHomeFile(f).then(go, fail)} />
+          ) : id === undefined ? (
+            <DevHome
+              apps={apps}
+              installed={installed}
+              status={status}
+              onAdd={addMenu}
+              addAnchor={menu?.kind === "add" && !menu.side ? menu.anchor : undefined}
+              onMenu={appMenu}
+              menuOpen={menu?.kind === "app" && !menu.side ? menu.id : undefined}
+              // One with no build uploaded, and no copy here, has nothing to open.
+              unpublished={(query) =>
+                storeList(unpublished, homeApps, query).items.map((s) => (s.added || s.app.latest ? s : { ...s, description: `No build yet · ${s.description}`, open: undefined }))
+              }
+              opening={opening}
+              onStoreMenu={(app, anchor) => toggleMenu(anchor, { kind: "store", app })}
+              storeMenuOpen={menu?.kind === "store" ? menu.app.id : undefined}
+            />
+          ) : home ? (
+            <AppPreview key={home.id} app={home} restart={restart} />
+          ) : (homeId ? home : app) === null ? (
+            <div className="dev-missing">
+              <h2>This app isn&apos;t here</h2>
+              <p>It may have been deleted, or the link may be wrong.</p>
+              <Button className="secondary" onClick={() => navigate("/dev")}>
+                All apps
+              </Button>
+            </div>
+          ) : (
+            app && <DevPreview key={app.id} app={app} restart={restart} />
           )}
-          <MenuSeparator />
-          <MenuItem icon="delete-02" danger onClick={() => setDeleting(menuApp)}>Delete</MenuItem>
-        </Menu>
-      )}
-      {menu?.kind === "home" && menuHome && (
-        <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
-          <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
-          <MenuItem icon="information-circle" onClick={() => homeInfo(menuHome)}>App info</MenuItem>
-          <MenuItem icon="download-01" onClick={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))}>Download</MenuItem>
-          {!menuHome.remote && <MenuItem icon="git-fork" onClick={() => homeFork(menuHome)}>Fork to Drafts</MenuItem>}
-        </Menu>
-      )}
-      {menu?.kind === "store" && (
-        <Menu label={menu.app.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
-          {!homeApps.some((a) => a.bundleId === menu.app.id) && (
-            <MenuItem icon="grid-view" onClick={() => onCopy(menu.app, "add", () => setStatus(`Added ${menu.app.name} to your apps`))}>Add to Apps</MenuItem>
-          )}
-          <MenuItem icon="add-01" onClick={() => storeNew(menu.app)}>New</MenuItem>
-          <MenuItem icon="information-circle" onClick={() => storeInfo(menu.app)}>App info</MenuItem>
-          <MenuItem icon="download-01" onClick={() => storeDownload(menu.app)}>Download</MenuItem>
-          <MenuItem icon="git-fork" onClick={() => storeFork(menu.app)}>Fork to Drafts</MenuItem>
-        </Menu>
-      )}
-      {infoApp && (
-        <Suspense fallback={null}>
-          <AppInfo
-            app={infoApp}
-            onClose={() => setInfo(null)}
-            files={{
-              files: info.files,
-              onOpen: (f) => {
-                setInfo(null);
-                void openHomeFile(f).then(go, fail);
-              },
-              onNew: () => {
-                setInfo(null);
-                const open = goFromHere();
-                void makeNew(infoApp.id).then(open, fail);
-              },
+          {/* The Chat page's composer has that corner. */}
+          {!inChat && <DevGoo onOpen={() => setMenu(null)} onAdd={addMenu} />}
+        </Panels>
+        {/* On the Chat page the conversation is the page. */}
+        {!inChat && <DevAsk app={app ? { id: app.id, name: app.name } : undefined} onNew={assistant.startNew} />}
+
+        {appFile.input}
+        {menu?.kind === "add" && (
+          <Menu label="Add" anchor={menu.anchor} align={menu.side ? "start" : "end"} onClose={() => setMenu(null)}>
+            <MenuItem icon="pencil-edit-02" onClick={() => setCreating(true)}>Create…</MenuItem>
+            <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
+            <MenuItem icon="folder-01" onClick={() => setZipping(true)}>Zip file…</MenuItem>
+            <MenuSeparator />
+            <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
+          </Menu>
+        )}
+        {menu?.kind === "app" && menuApp && (
+          <Menu label={menuApp.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+            <MenuItem icon="add-01" disabled={promoting === menuApp.id} onClick={() => void promote(menuApp.id)}>
+              {menuPromoted ? "Update home screen app" : "Add to home screen"}
+            </MenuItem>
+            {menuPromoted && (
+              <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/apps/${menuPromoted}`)}>Open installed</MenuItem>
+            )}
+            <MenuSeparator />
+            <MenuItem icon="delete-02" danger onClick={() => setDeleting(menuApp)}>Delete</MenuItem>
+          </Menu>
+        )}
+        {menu?.kind === "home" && menuHome && (
+          <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+            <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
+            <MenuItem icon="information-circle" onClick={() => homeInfo(menuHome)}>App info</MenuItem>
+            <MenuItem icon="download-01" onClick={() => void downloadApp(menuHome.id).catch((e: Error) => setStatus(`Could not save ${menuHome.name}: ${e.message}`))}>Download</MenuItem>
+            {!menuHome.remote && <MenuItem icon="git-fork" onClick={() => homeFork(menuHome)}>Fork to Drafts</MenuItem>}
+          </Menu>
+        )}
+        {menu?.kind === "store" && (
+          <Menu label={menu.app.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+            {!homeApps.some((a) => a.bundleId === menu.app.id) && (
+              <MenuItem icon="grid-view" onClick={() => onCopy(menu.app, "add", () => setStatus(`Added ${menu.app.name} to your apps`))}>Add to Apps</MenuItem>
+            )}
+            <MenuItem icon="add-01" onClick={() => storeNew(menu.app)}>New</MenuItem>
+            <MenuItem icon="information-circle" onClick={() => storeInfo(menu.app)}>App info</MenuItem>
+            <MenuItem icon="download-01" onClick={() => storeDownload(menu.app)}>Download</MenuItem>
+            <MenuItem icon="git-fork" onClick={() => storeFork(menu.app)}>Fork to Drafts</MenuItem>
+          </Menu>
+        )}
+        {infoApp && (
+          <Suspense fallback={null}>
+            <AppInfo
+              app={infoApp}
+              onClose={() => setInfo(null)}
+              files={{
+                files: info.files,
+                onOpen: (f) => {
+                  setInfo(null);
+                  void openHomeFile(f).then(go, fail);
+                },
+                onNew: () => {
+                  setInfo(null);
+                  const open = goFromHere();
+                  void makeNew(infoApp.id).then(open, fail);
+                },
+              }}
+            />
+          </Suspense>
+        )}
+        {creating && (
+          <Suspense>
+            <CreateAppDialog onClose={() => setCreating(false)} onSubmit={async (name, made) => navigate(`/dev/${(await createDevApp(name, "html", made)).id}`)} />
+          </Suspense>
+        )}
+        {zipping && (
+          <Suspense>
+            <AppFileDialog
+              kind="zip"
+              onClose={() => setZipping(false)}
+              onFile={(file) => void zipToDraft(file).then((draft) => navigate(`/dev/${draft.id}`), (e: Error) => setStatus(`Could not add ${file.name}: ${e.message}`))}
+            />
+          </Suspense>
+        )}
+        {trash && <Trash onClose={() => setTrash(false)} onError={fail} />}
+        {deleting && (
+          <ConfirmDialog
+            key={deleting.id}
+            title={`Delete ${deleting.name}?`}
+            text="This permanently deletes the draft and all its files."
+            action="Delete"
+            onClose={() => setDeleting(null)}
+            onConfirm={() => {
+              const gone = deleting.id;
+              setDeleting(null);
+              void removeDevApp(gone).then(
+                () => gone === id && navigate("/dev"),
+                (e: Error) => setStatus(e.message),
+              );
             }}
           />
-        </Suspense>
-      )}
-      {creating && (
-        <Suspense>
-          <CreateAppDialog onClose={() => setCreating(false)} onSubmit={async (name, made) => navigate(`/dev/${(await createDevApp(name, "html", made)).id}`)} />
-        </Suspense>
-      )}
-      {zipping && (
-        <Suspense>
-          <AppFileDialog
-            kind="zip"
-            onClose={() => setZipping(false)}
-            onFile={(file) => void zipToDraft(file).then((draft) => navigate(`/dev/${draft.id}`), (e: Error) => setStatus(`Could not add ${file.name}: ${e.message}`))}
-          />
-        </Suspense>
-      )}
-      {trash && <Trash onClose={() => setTrash(false)} onError={fail} />}
-      {deleting && (
-        <ConfirmDialog
-          key={deleting.id}
-          title={`Delete ${deleting.name}?`}
-          text="This permanently deletes the draft and all its files."
-          action="Delete"
-          onClose={() => setDeleting(null)}
-          onConfirm={() => {
-            const gone = deleting.id;
-            setDeleting(null);
-            void removeDevApp(gone).then(
-              () => gone === id && navigate("/dev"),
-              (e: Error) => setStatus(e.message),
-            );
-          }}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </AssistantRuntimeProvider>
   );
 }
 
@@ -466,11 +491,30 @@ function DevGoo({ onOpen, onAdd }: {
   return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 
+/** A conversation with the assistant in the sidebar's Chats: its first question, which opens it on the Chat page, and Delete. */
+function DevSideChat({ at }: { at: boolean }) {
+  const { closeSheet } = usePanels();
+  const title = useAuiState((s) => s.threadListItem.title) || "New chat";
+  const current = useAuiState((s) => s.threadListItem.id === s.threads.mainThreadId);
+  return (
+    <ThreadListItemPrimitive.Root className="dev-side-item">
+      <ThreadListItemPrimitive.Trigger asChild>
+        <Link to="/dev/chat" className="dev-side-row" aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
+          <span>{title}</span>
+        </Link>
+      </ThreadListItemPrimitive.Trigger>
+      <ThreadListItemPrimitive.Delete asChild>
+        <IconButton size="sm" icon="delete-02" label={`Delete chat: ${title}`} />
+      </ThreadListItemPrimitive.Delete>
+    </ThreadListItemPrimitive.Root>
+  );
+}
+
 /**
- * The left panel: Add and Developer's pages, over the apps the person has (Installed) and the dev apps (Drafts), each
- * of which folds away, over Resources and Trash.
+ * The left panel: Chat, Add and Developer's pages, over the conversations with the assistant (Chats), the apps the
+ * person has (Installed) and the dev apps (Drafts), each of which folds away, over Resources and Trash.
  */
-function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, store, at, onTrash }: {
+function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, store, at, onChat, onTrash }: {
   apps: DevAppSummary[] | null;
   /** The app that's open. */
   id: string | undefined;
@@ -488,12 +532,18 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   /** Whether the person has the App Store. */
   store: boolean;
   /** The page that's open, when it is one of these. */
-  at: "store" | "apps" | "files" | undefined;
+  at: "chat" | "store" | "apps" | "files" | undefined;
+  /** Chat was picked: its page opens on a new thread. */
+  onChat: () => void;
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
   const [drafts, setDrafts] = useKept("appos:dev-side-drafts", true);
   const [installs, setInstalls] = useKept("appos:dev-side-installed", true);
+  const [chats, setChats] = useKept("appos:dev-side-chats", true);
+  const anyChats = useAuiState((s) => s.threads.threadIds.length > 0);
+  // The thread on screen is one not asked anything yet: Chat's own, not one of Chats.
+  const fresh = useAuiState((s) => !s.threads.threadIds.includes(s.threads.mainThreadId));
   const addRow = useRef<HTMLButtonElement>(null);
   /** On a phone the panel is a sheet, which a pick puts away. */
   const pick = (go: () => void) => () => {
@@ -503,6 +553,10 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   return (
     <div className="dev-side">
       <div className="dev-side-nav">
+        <Link to="/dev/chat" className="dev-side-row" aria-current={at === "chat" && fresh ? "page" : undefined} onClick={pick(onChat)}>
+          <Icon name="message-01" />
+          Chat
+        </Link>
         <button ref={addRow} type="button" className="dev-side-row" aria-haspopup="menu" aria-expanded={addAnchor !== undefined && addAnchor === addRow.current} onClick={(e) => onAdd(e.currentTarget)}>
           <Icon name="add-01" />
           Add
@@ -527,7 +581,16 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
           Agents
         </Link>
       </div>
-      <nav className="dev-side-list" aria-label="Apps">
+      <nav className="dev-side-list" aria-label="Chats and apps">
+        {anyChats && (
+          <div className="dev-side-head">
+            <button type="button" className="dev-side-fold" aria-expanded={chats} onClick={() => setChats(!chats)}>
+              Chats
+              <Icon name="arrow-right-01" size={14} />
+            </button>
+          </div>
+        )}
+        {chats && <ThreadListPrimitive.Items>{() => <DevSideChat at={at === "chat"} />}</ThreadListPrimitive.Items>}
         {installed.length > 0 && (
           <div className="dev-side-head">
             <button type="button" className="dev-side-fold" aria-expanded={installs} onClick={() => setInstalls(!installs)}>
