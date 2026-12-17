@@ -24,7 +24,7 @@ import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
-import { SKILLS } from "../lib/dev-skills";
+import { SKILLS, type Skill } from "../lib/dev-skills";
 import { DevAsk, threadSlug, useChatAddress, useDevAssistant } from "./DevAsk";
 import { DevChat } from "./DevChat";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
@@ -298,10 +298,7 @@ export function Dev() {
                 </>
               ) : undefined
             ) : skill ? (
-              <div className="dev-skill">
-                <p>{skill.description}</p>
-                <pre>{skill.body}</pre>
-              </div>
+              <DevSkill skill={skill} />
             ) : working ? (
               <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</>
             ) : undefined
@@ -1019,6 +1016,69 @@ function DevApps({ apps, status, store, onMenu, menuOpen }: {
           shown.length === 0 && <p className="dev-home-none">No apps match.</p>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A skill's text in parts: a heading, a paragraph, a list, a picture (a block that is one SVG) or fenced code. */
+type SkillPart = { kind: "heading" | "text" | "image"; text: string } | { kind: "list"; items: string[] } | { kind: "code"; lang: string; text: string };
+
+function skillParts(body: string): SkillPart[] {
+  const parts: SkillPart[] = [];
+  const lines = body.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const last = parts[parts.length - 1];
+    if (line.startsWith("```")) {
+      const end = lines.indexOf("```", i + 1);
+      parts.push({ kind: "code", lang: line.slice(3).trim(), text: lines.slice(i + 1, end < 0 ? undefined : end).join("\n") });
+      i = end < 0 ? lines.length : end;
+    } else if (line.startsWith("## ")) parts.push({ kind: "heading", text: line.slice(3) });
+    else if (line.startsWith("- ")) last?.kind === "list" ? last.items.push(line.slice(2)) : parts.push({ kind: "list", items: [line.slice(2)] });
+    else if (line.startsWith("<svg")) parts.push({ kind: "image", text: line });
+    else if (line.trim()) parts.push({ kind: "text", text: line });
+  }
+  return parts;
+}
+
+/** Code in the editor's colours (lib/highlight.ts), once its grammar is in; plain until then, and for a kind with none. */
+function SkillCode({ lang, text }: { lang: string; text: string }) {
+  const [html, setHtml] = useState<string>();
+  useEffect(() => {
+    let stale = false;
+    void import("../lib/highlight").then((m) => m.highlighterFor(`a.${lang}`)).then((paint) => !stale && paint && setHtml(paint(text)), () => {});
+    return () => {
+      stale = true;
+    };
+  }, [lang, text]);
+  return html === undefined ? <pre tabIndex={0}>{text}</pre> : <pre tabIndex={0} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** A skill as it reads, in the shell's type: headings, paragraphs and lists, code in colour, and an SVG as the picture over its code. */
+function DevSkill({ skill }: { skill: Skill }) {
+  return (
+    <div className="dev-skill">
+      <p className="dev-skill-lede">{skill.description}</p>
+      {skillParts(skill.body).map((part, i) =>
+        part.kind === "heading" ? (
+          <h3 key={i}>{part.text}</h3>
+        ) : part.kind === "text" ? (
+          <p key={i}>{part.text}</p>
+        ) : part.kind === "list" ? (
+          <ul key={i}>
+            {part.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        ) : part.kind === "code" ? (
+          <SkillCode key={i} lang={part.lang} text={part.text} />
+        ) : (
+          <figure key={i}>
+            <img src={`data:image/svg+xml,${encodeURIComponent(part.text)}`} alt="" width={64} height={64} />
+            <SkillCode lang="svg" text={part.text} />
+          </figure>
+        ),
+      )}
     </div>
   );
 }

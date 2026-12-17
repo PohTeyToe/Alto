@@ -1,3 +1,5 @@
+import design from "./skills/design.md?raw";
+
 // The Developer assistant's skills (dev-assistant.ts): how to do one kind of work well, written down once. The
 // assistant is told each skill's name and when it applies, and reads the rest with its `skill` tool when that work
 // comes up, so what it isn't using stays out of the conversation. A new skill is a new entry here.
@@ -45,4 +47,12 @@ A calendar:
 Don't copy these: draw the app's own subject, in its own colours. Don't describe the icon in your answer beyond saying the app has one.`,
 };
 
-export const SKILLS: readonly Skill[] = [APP_ICON];
+/** How an app looks: the Base design system (skills/design.md, written as the page it is read as). */
+const DESIGN: Skill = {
+  name: "design",
+  title: "Design",
+  description: "Style a dev app with the Base design system: its colours, type, spacing, controls and motion. Use it for every app you create and every change to how one looks, unless the person asks for another style, which it also says how to follow.",
+  body: design.replace(/^# .*\n+/, ""),
+};
+
+export const SKILLS: readonly Skill[] = [DESIGN, APP_ICON];

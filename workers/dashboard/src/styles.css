@@ -7457,16 +7457,58 @@ a.agents-row:hover {
   min-height: 0;
   overflow: auto;
   padding: 16px;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--ink);
 }
-.dev-skill p {
-  margin: 0 0 16px;
+.dev-skill p,
+.dev-skill ul,
+.dev-skill figure,
+.dev-skill > pre {
+  margin: 0 0 12px;
+}
+.dev-skill h3 {
+  margin: 20px 0 8px;
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: var(--weight-extra-bold);
+}
+.dev-skill figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dev-skill figure pre {
+  align-self: stretch;
+  margin: 0;
+}
+.dev-skill .dev-skill-lede {
+  margin-bottom: 16px;
   color: var(--muted);
 }
+.dev-skill ul {
+  padding-left: 20px;
+}
+.dev-skill li + li {
+  margin-top: 6px;
+}
 .dev-skill pre {
-  margin: 0;
+  max-height: 320px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   font: var(--weight-medium) var(--text-caption) / var(--leading-ui) var(--font-mono);
+  white-space: pre;
+}
+.dev-skill figure pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.dev-skill pre:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 /* An app in a menu (the Chat page's Apps): its icon at the size of a glyph's row. */
 .menu-media .icon-tile {
