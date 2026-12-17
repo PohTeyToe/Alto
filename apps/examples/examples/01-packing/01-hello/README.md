@@ -1,6 +1,6 @@
 # React and Vite
 
-A small React + Vite app, made an appOS app by a coding agent (see Source). It added `appos()` to [vite.config.ts](app/vite.config.ts), which packs `vite build`'s output into `dist/app.wbn`; the Code tab highlights what changed. This page embeds it with `<AppOSApp src="/apps/hello.wbn" />`, and it runs in appOS's sandbox on its own origin.
+`vite build` packs this app into `dist/app.wbn`. A coding agent added `appos()` to [vite.config.ts](app/vite.config.ts). This page embeds the bundle with `<AppOSApp src="/apps/hello.wbn" />`.
 
 ## Notes
 

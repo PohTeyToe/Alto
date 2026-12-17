@@ -1,6 +1,6 @@
 # A Next.js app
 
-A small Next.js app, made an appOS app by a coding agent (see Source). It wrapped [next.config.ts](app/next.config.ts) in `withAppOS` from `@assistant-ui/appos/next`, so `next build` also packs the app into `dist/app.wbn`; the Code tab highlights what changed. This page embeds it with `<AppOSApp src="/apps/nextjs.wbn" />`, and it runs in appOS's sandbox on its own origin.
+`next build` also packs this app into `dist/app.wbn`. A coding agent wrapped [next.config.ts](app/next.config.ts) in `withAppOS` from `@assistant-ui/appos/next`. This page embeds the bundle with `<AppOSApp src="/apps/nextjs.wbn" />`.
 
 ## Notes
 

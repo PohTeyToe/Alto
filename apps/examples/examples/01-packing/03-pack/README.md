@@ -1,6 +1,6 @@
 # Without a bundler
 
-A plain page (HTML, a script, a stylesheet), made an appOS app by a coding agent (see Source). It added `appos-pack`, the command `@assistant-ui/appos` brings, as the build in [package.json](app/package.json), which packs the page's folder into `dist/app.wbn`, and a web app manifest; the Code tab highlights what changed. This page embeds it with `<AppOSApp src="/apps/pack.wbn" />`, and it runs in appOS's sandbox on its own origin.
+Just HTML, a script, and a stylesheet, packed into `dist/app.wbn`. A coding agent added a web app manifest and set `appos-pack` from `@assistant-ui/appos` as the build in [package.json](app/package.json). This page embeds the bundle with `<AppOSApp src="/apps/pack.wbn" />`.
 
 ## Notes
 
