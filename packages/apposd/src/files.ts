@@ -45,6 +45,8 @@ export interface FilesOptions {
 
 export const boxDir = (dataDir: string, id: string) => join(dataDir, "boxes", id);
 export const hostDir = (dataDir: string, id: string) => join(dataDir, "host", id);
+/** Pinboard wraps streamed responses. This marks the app's own 503 so the host can forward it without reading it. */
+export const APP_503_HEADER = "x-appos-app-503";
 /** The LiveWorker's storage in its box's folder (box-entry.ts DATABASE). */
 const BOX_DATABASE = "liveworker.sqlite";
 
@@ -297,7 +299,7 @@ export function fileObject(o: FilesOptions) {
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
       try {
         const res = await (await live()).worker.fetch(request);
-        return withoutPlatformHeaders(res);
+        return appAnswer(res);
       } catch (e) {
         return answer(e, "fetch-error", 500);
       } finally {
@@ -319,8 +321,8 @@ function attachOf(record: Deployed, row: FileRow, owner: string, origins: string
   };
 }
 
-/** The app's answer without x-appos-* headers: those are the platform's word, never an app's. */
-function withoutPlatformHeaders(res: Response): Response {
+/** Strip the app's x-appos-* headers before setting the host's own. */
+function appAnswer(res: Response): Response {
   const headers = new Headers(res.headers);
   let changed = false;
   for (const k of Array.from(headers.keys())) {
@@ -328,6 +330,10 @@ function withoutPlatformHeaders(res: Response): Response {
       headers.delete(k);
       changed = true;
     }
+  }
+  if (res.status === 503) {
+    headers.set(APP_503_HEADER, "1");
+    changed = true;
   }
   return changed ? new Response(res.body, { status: res.status, statusText: res.statusText, headers }) : res;
 }

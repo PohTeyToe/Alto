@@ -218,6 +218,7 @@ out and after a reboot. `journalctl --user -u apposd` shows its log.
 Each running file is a Node process of its own, held under `--box-memory-mb` (256), and at most `--max-boxes` (32)
 run at once. On a small VM, pick `--max-boxes` so the two multiplied fit in its memory beside apposd itself: on a
 2 GB VM, `--max-boxes 4`. A call past that many waits with `503 host-busy` until a file goes idle.
+An app's own `503` streams like any other response and keeps its `Retry-After` header.
 
 ## Run it on a Mac
 

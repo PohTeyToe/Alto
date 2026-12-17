@@ -11,7 +11,7 @@ import { bundlePath, keepBundle, keptBuild } from "./bundles.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
-import { boxDir, fileObject, hostDir, type BoxLimits } from "./files.ts";
+import { APP_503_HEADER, boxDir, fileObject, hostDir, type BoxLimits } from "./files.ts";
 import {
   APP_HEADER,
   BUNDLE_HASH,
@@ -303,7 +303,9 @@ export async function createApposd(options: ApposdOptions) {
 
   /** A box's answer for the shell; Pinboard's own refusal when every box slot is taken says so in this host's words. */
   async function fromBoxes(res: Response): Promise<Response> {
-    if (res.status === 503 && res.headers.get("retry-after") === "1") {
+    if (res.headers.has(APP_503_HEADER)) {
+      res.headers.delete(APP_503_HEADER);
+    } else if (res.status === 503 && res.headers.get("retry-after") === "1") {
       const said = (await res
         .clone()
         .json()
