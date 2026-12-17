@@ -17,8 +17,8 @@ import { provesOrigin } from "../../dashboard/src/lib/swbn/identity.ts";
 import { LOCAL_HTTP_HOSTS } from "./config.ts";
 
 /**
- * The sandboxes whose origins this proxy accepts as apps': the hosted one, and on a local proxy (the sign-in example's,
- * `pnpm sandbox`'s) the local sandbox too. The hosted proxy never takes a localhost origin for an app.
+ * The sandboxes whose origins this proxy accepts as apps': the hosted one, and on a local proxy (`pnpm sandbox`'s) the
+ * local sandbox too. The hosted proxy never takes a localhost origin for an app.
  */
 const local = LOCAL_HTTP_HOSTS.includes(location.hostname) || location.hostname.endsWith(".localhost");
 const SANDBOXES = ["https://{key}.apps.auiusercontent.com", ...(local ? ["http://{key}.localhost:10032"] : [])];
