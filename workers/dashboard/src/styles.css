@@ -3503,8 +3503,63 @@ button.icon-button.panel-toggle[data-filled] {
   padding: 0;
 }
 
+/* The composer and, on a new thread, its tray: a shelf of ghost buttons tucked under the card. */
+.chat-composer-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.chat-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 26px);
+  max-width: 614px;
+  margin-top: -20px;
+  padding: 26px 6px 6px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--subtle);
+}
+.chat .chat-tray-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-extra-bold);
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  transition: background-color 150ms ease-in-out;
+}
+.chat-tray-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-tray-button:first-child {
+  flex: 0 1 auto;
+}
+.chat .chat-tray-button:hover,
+.chat .chat-tray-button[aria-expanded="true"] {
+  background: var(--hover);
+}
+.chat-tray-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 /* Composer: the card on a new thread, one line under a conversation. */
 .chat-composer {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -3779,16 +3834,40 @@ button.chat-attachment-remove:hover {
   margin-bottom: 0;
 }
 
-/* ToolCall's row: its state, then what the call does. */
-.chat-tool,
-.chat-thinking {
+/* ToolCall: a row of its state, what the call does and to what, opening to what it was sent and what came back. */
+.chat-tool {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink-subtle);
+  line-height: var(--leading-body);
+}
+.chat-thinking,
+.chat .chat-tool-trigger {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 28px;
-  color: var(--ink-subtle);
-  line-height: var(--leading-body);
+  height: 28px;
+}
+.chat .chat-tool-trigger {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: color 150ms ease-in-out;
+}
+.chat .chat-tool-trigger:hover {
+  color: var(--muted);
+}
+.chat-tool-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 :is(.chat-tool, .chat-thinking) + p {
   margin-top: 10px;
@@ -3810,20 +3889,109 @@ button.chat-attachment-remove:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A failed call says why, on as many lines as that takes. */
-.chat-tool[data-state="failed"] {
-  align-items: flex-start;
-  padding: 4px 0;
+.chat-tool-name {
+  color: var(--muted);
+  font: var(--weight-extra-bold) var(--text-ui) / var(--leading-body) var(--font-mono);
+}
+.chat-tool[data-state="failed"] .chat-tool-trigger,
+.chat-tool[data-state="failed"] .chat-tool-name,
+.chat-tool[data-state="cancelled"] .chat-tool-name {
   color: var(--danger);
 }
-.chat-tool[data-state="failed"] .chat-tool-state {
-  height: 20px;
-}
-.chat-tool[data-state="failed"] .chat-tool-label {
-  white-space: normal;
+.chat-tool[data-state="cancelled"] .chat-tool-name {
+  color: inherit;
 }
 .chat-tool[data-state="cancelled"] .chat-tool-label {
   text-decoration: line-through;
+}
+.chat-tool-chevron {
+  flex: none;
+  display: inline-flex;
+  opacity: 0.7;
+  transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[aria-expanded="true"] > .chat-tool-chevron {
+  transform: rotate(90deg);
+}
+/* The panel's height follows what it holds: a grid row from none to all of it. */
+.chat-tool-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.chat-tool-trigger[aria-expanded="true"] + .chat-tool-panel {
+  grid-template-rows: 1fr;
+}
+.chat-tool-panel > div {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-tool-panel,
+  .chat-tool-chevron {
+    transition: none;
+  }
+}
+.chat-tool-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 4px 0 8px 7.5px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.chat-tool-error {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font: var(--weight-medium) var(--text-ui) / var(--leading-body) var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.chat-tool-error-label {
+  margin-bottom: 2px;
+  font: var(--weight-extra-bold) var(--text-caption) / var(--leading-caption) var(--font-sans);
+}
+/* CodeBlock, small: a title over what it holds. */
+.chat-code {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  color: var(--ink);
+}
+.chat-code-title {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  color: var(--muted);
+  font: var(--weight-medium) var(--text-caption) / var(--leading-caption) var(--font-mono);
+}
+.chat-code pre {
+  max-height: 192px;
+  margin: 0;
+  padding: 0 16px 16px;
+  overflow: auto;
+  font: var(--weight-medium) var(--text-caption) / var(--leading-ui) var(--font-mono);
+  white-space: pre;
+  tab-size: 2;
+}
+.chat-code pre:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+/* A plan's steps, under its row. */
+.chat-plan {
+  margin: 2px 0 8px 7.5px;
+  padding: 0 0 0 36px;
+  border-left: 1px solid var(--line);
+  color: var(--ink);
+}
+.chat-plan li {
+  padding: 2px 0;
 }
 .chat-error {
   color: var(--danger);
@@ -7274,4 +7442,34 @@ a.agents-row:hover {
   .agents-item-action {
     margin-left: auto;
   }
+}
+
+/* /dev/connectors: a skill's tile holds a glyph; its card opens it in the right panel, as its instructions read. */
+.dev-card-open .icon-tile.dev-skill-tile {
+  background: var(--fill);
+  color: var(--muted);
+}
+.dev .dev-card-open[aria-current="true"] {
+  background: var(--fill);
+}
+.dev-skill {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+.dev-skill p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.dev-skill pre {
+  margin: 0;
+  font: var(--weight-medium) var(--text-caption) / var(--leading-ui) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* An app in a menu (the Chat page's Apps): its icon at the size of a glyph's row. */
+.menu-media .icon-tile {
+  --icon: 20px;
+  border-radius: var(--radius-xs);
 }

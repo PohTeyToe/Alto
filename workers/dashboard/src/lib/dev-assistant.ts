@@ -1,11 +1,13 @@
 // The Developer page's assistant (pages/DevAsk.tsx has its conversation): a model that makes and changes dev apps with
-// the agent tools (tools.ts), the ones an outside agent gets over WebMCP.
+// the agent tools (tools.ts), the ones an outside agent gets over WebMCP, and with its skills (dev-skills.ts), which
+// it reads when their kind of work comes up.
 //
 // Its model calls go the way an app's do (capabilities/ai.ts serveAi, over a port of its own): the person is asked
 // once whether it may use their AI, with a daily spend limit, and what it spends is metered against that limit.
 import { askToRaiseLimit, askToSetUpAi, requestPermission } from "./permissions";
 import { serveAi } from "./capabilities/ai";
 import { runningApps } from "./logs";
+import { SKILLS } from "./dev-skills";
 import { TOOL_DEFS } from "./tool-defs";
 import { createTools } from "./tools";
 import { runToolLoop, type LoopMessage, type LoopTool } from "../../../../packages/appos/src/tool-loop.ts";
@@ -35,13 +37,51 @@ export const DEV_ASSISTANT = { id: ID, bundleId: ID, verifiedId: ID, name: "Deve
 /** What it may do: everything about a dev app but putting it on the home screen, which stays the person's button. */
 const TOOLS = ["list_apps", "create_dev_app", "write_file", "read_file", "list_files", "delete_file", "open_app", "get_app_logs"];
 
+/**
+ * The tools a person turns on and off (the Chat page's Tools): Create makes apps, Edit changes their files, Plan
+ * says what it is about to do first. Looking (listing, reading, opening, the logs) is always there.
+ */
+export interface AssistantTools {
+  create: boolean;
+  edit: boolean;
+  plan: boolean;
+}
+const SWITCHED: Record<string, keyof AssistantTools> = { create_dev_app: "create", write_file: "edit", delete_file: "edit" };
+
 const SYSTEM = `You are the assistant on appOS's Developer page. You help the person make and change their dev apps with your tools: do the work, don't describe how.
 
 A dev app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. Saving a file reloads the app in the preview beside the code.
 
-To make an app, call create_dev_app, then write_file each file whole. To change one, read_file what you will change, then write_file it whole. To change a dev app that isn't the one open, find it with list_apps and open_app it first, so the person sees it change. get_app_logs shows what the app logged since, errors included.
+To make an app, call create_dev_app, then write_file each file whole, its icon first (the app-icon skill). To change one, read_file what you will change, then write_file it whole. To change a dev app that isn't the one open, find it with list_apps and open_app it first, so the person sees it change. get_app_logs shows what the app logged since, errors included.
+
+You have skills: how to do one kind of work well. Before doing work a skill covers, call skill with its name and do as it says. Read one once in a conversation. Your skills:
+${SKILLS.map((s) => `- ${s.name}: ${s.description}`).join("\n")}
 
 Answer in a few plain sentences without Markdown: what you made or changed, and what to try.`;
+
+/** The assistant's own tool: what it is about to do, shown to the person as a list before it starts. */
+const PLAN_TOOL: LoopTool = {
+  name: "plan",
+  description: "Shows the person the steps you are about to take, before you take them.",
+  inputSchema: {
+    type: "object",
+    properties: { steps: { type: "array", items: { type: "string" }, description: "The steps in order, a short line each." } },
+    required: ["steps"],
+  },
+  execute: async () => "Shown. Carry the steps out now, as far as your tools allow.",
+};
+
+/** The assistant's own tool: a skill's instructions, by name. */
+const SKILL_TOOL: LoopTool = {
+  name: "skill",
+  description: "Reads one of your skills: the instructions for a kind of work. Call it before doing that work.",
+  inputSchema: { type: "object", properties: { name: { type: "string", enum: SKILLS.map((s) => s.name) } }, required: ["name"] },
+  execute: async (input: Record<string, unknown>) => {
+    const skill = SKILLS.find((s) => s.name === input.name);
+    if (!skill) throw new Error(`There is no skill named ${String(input.name)}. Your skills: ${SKILLS.map((s) => s.name).join(", ")}.`);
+    return skill.body;
+  },
+};
 
 /** One model call over a port, as an app's: the options in, the stream's parts out. Stopped, it throws the signal's reason. */
 async function* call(options: Record<string, unknown>, signal: AbortSignal): AsyncGenerator<Record<string, unknown>> {
@@ -84,24 +124,34 @@ async function* call(options: Record<string, unknown>, signal: AbortSignal): Asy
 /**
  * Answers the last of `messages` (this conversation so far, the question at its end; it gets each step). `open` is
  * the app on screen, so "this app" means it. A new app is opened as soon as it exists. `navigate` is for the thread on
- * screen: the caller ignores it for a thread left answering in the background.
+ * screen: the caller ignores it for a thread left answering in the background. `allow` is which of its tools are on.
  */
 export async function askDevAssistant(
   messages: LoopMessage[],
-  { open, navigate, signal, ...events }: { open?: { id: string; name: string }; navigate: (path: string) => void; signal: AbortSignal } & AssistantEvents,
+  { open, navigate, signal, allow, ...events }: { open?: { id: string; name: string }; navigate: (path: string) => void; signal: AbortSignal; allow: AssistantTools } & AssistantEvents,
 ): Promise<void> {
   const impls = createTools({ navigate, runningApps });
-  const tools: LoopTool[] = TOOL_DEFS.filter((t) => TOOLS.includes(t.name)).map((t) => ({
+  const tools: LoopTool[] = TOOL_DEFS.filter((t) => TOOLS.includes(t.name) && (!SWITCHED[t.name] || allow[SWITCHED[t.name]])).map((t) => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema,
     execute: async (input: Record<string, unknown>) => {
       const out = await impls[t.name](input);
-      if (t.name === "create_dev_app") navigate((out as { viewer: string }).viewer);
-      return out;
+      if (t.name !== "create_dev_app") return out;
+      navigate((out as { viewer: string }).viewer);
+      // A new app has no icon yet: said where the model reads it next.
+      return { ...(out as object), icon: "None yet. Write /favicon.svg as the app-icon skill says, unless the person gave an icon or asked for none." };
     },
   }));
-  const system = { role: "system" as const, content: `${SYSTEM}\n\n${open ? `The app open now is "${open.name}", id ${open.id}.` : "No app is open now."}` };
+  tools.push(SKILL_TOOL);
+  if (allow.plan) tools.push(PLAN_TOOL);
+  // What is switched off is said, so the assistant explains instead of trying.
+  const switches = [
+    allow.plan && "Before work of more than a step or two, call plan with the steps, then carry them out.",
+    !allow.create && "Create is off: you can't make new apps. If asked to, say the person can turn Create on under Tools.",
+    !allow.edit && "Edit is off: you can't write or delete files. If asked to, say the person can turn Edit on under Tools.",
+  ].filter(Boolean);
+  const system = { role: "system" as const, content: [SYSTEM, ...switches, open ? `The app open now is "${open.name}", id ${open.id}.` : "No app is open now."].join("\n\n") };
   messages.unshift(system);
   await runToolLoop({
     call,

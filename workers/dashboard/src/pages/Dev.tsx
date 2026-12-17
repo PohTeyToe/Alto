@@ -24,6 +24,7 @@ import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
+import { SKILLS } from "../lib/dev-skills";
 import { DevAsk, threadSlug, useChatAddress, useDevAssistant } from "./DevAsk";
 import { DevChat } from "./DevChat";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
@@ -42,7 +43,8 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  * /dev/chat is a conversation with the assistant as a page (DevChat.tsx), and /dev/chat/<thread> one already begun,
  * with the app it is about running in the right panel, where Add tab puts a Code toggle in the panel's header to see
  * its code instead: the sidebar's Chat starts one, and its Chats lists them all.
- * /dev/store is the App Store, /dev/apps the apps the person has and /dev/files every file, laid out as /dev is. An
+ * /dev/store is the App Store, /dev/apps the apps the person has, /dev/files every file and /dev/connectors what the
+ * assistant works with (its skills), laid out as /dev is. An
  * installed app opens as a dev app does (/dev/<its id>), to look at: itself running, beside the files of its build,
  * read-only. The sidebar also goes to Trash. While it is put away, a
  * gooey plus beside the assistant has its first rows and Quick open.
@@ -55,7 +57,11 @@ export function Dev() {
   const inStore = param === "store";
   const inApps = param === "apps";
   const inFiles = param === "files";
-  const id = inChat || inStore || inApps || inFiles ? undefined : param;
+  const inConnectors = param === "connectors";
+  const id = inChat || inStore || inApps || inFiles || inConnectors ? undefined : param;
+  /** The skill a press on its card opened, in the right panel of Connectors. */
+  const [skillName, setSkillName] = useState<string>();
+  const skill = inConnectors ? SKILLS.find((s) => s.name === skillName) : undefined;
   const homeId = id && !id.startsWith("dev-") ? id : undefined;
   const navigate = useNavigate();
   const [apps, setApps] = useState<DevAppSummary[] | null>(null);
@@ -259,7 +265,7 @@ export function Dev() {
     <AssistantRuntimeProvider runtime={assistant.runtime}>
       <div className="dev">
         <Panels
-          names={{ left: "apps", right: inChat ? "preview" : "code", bottom: "logs" }}
+          names={{ left: "apps", right: inChat ? "preview" : inConnectors ? "skill" : "code", bottom: "logs" }}
           // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
           sizes={{ left: ["288px", "192px", "400px"], right: ["520px", "280px", "75%"] }}
           defaultOpen={{ right: true }}
@@ -276,7 +282,7 @@ export function Dev() {
               homeMenuOpen={menu?.kind === "home" && menu.side ? menu.id : undefined}
               onHomeMenu={homeMenu}
               store={store}
-              at={inChat ? "chat" : inStore ? "store" : inApps ? "apps" : inFiles ? "files" : undefined}
+              at={inChat ? "chat" : inStore ? "store" : inApps ? "apps" : inFiles ? "files" : inConnectors ? "connectors" : undefined}
               onTrash={() => setTrash(true)}
             />
           }
@@ -291,6 +297,11 @@ export function Dev() {
                   {showCode && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}
                 </>
               ) : undefined
+            ) : skill ? (
+              <div className="dev-skill">
+                <p>{skill.description}</p>
+                <pre>{skill.body}</pre>
+              </div>
             ) : working ? (
               <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</>
             ) : undefined
@@ -317,6 +328,8 @@ export function Dev() {
                   <Tool icon="add-01" label="Add tab" aria-haspopup="menu" aria-expanded={menu?.kind === "tabs"} onClick={(e) => toggleMenu(e.currentTarget, { kind: "tabs" })} />
                 </>
               )
+            ) : skill ? (
+              skill.title
             ) : (
               "Code"
             ),
@@ -324,7 +337,7 @@ export function Dev() {
           }}
         >
           {inChat ? (
-            <DevChat appId={app?.id} />
+            <DevChat appId={app?.id} apps={apps} onApp={assistant.setApp} tools={assistant.tools} onTools={assistant.setTools} />
           ) : inStore ? (
             <DevStore
               list={(catalog, query) => storeList(catalog, homeApps, query)}
@@ -343,6 +356,8 @@ export function Dev() {
             />
           ) : inFiles ? (
             <DevFiles status={status} onOpen={(f) => void openHomeFile(f).then(go, fail)} />
+          ) : inConnectors ? (
+            <DevConnectors open={skill?.name} onOpen={setSkillName} />
           ) : id === undefined ? (
             <DevHome
               apps={apps}
@@ -569,7 +584,7 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   /** Whether the person has the App Store. */
   store: boolean;
   /** The page that's open, when it is one of these. */
-  at: "chat" | "store" | "apps" | "files" | undefined;
+  at: "chat" | "store" | "apps" | "files" | "connectors" | undefined;
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
@@ -610,6 +625,10 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
             Store
           </Link>
         )}
+        <Link to="/dev/connectors" className="dev-side-row" aria-current={at === "connectors" ? "page" : undefined} onClick={closeSheet}>
+          <Icon name="plug-01" />
+          Connectors
+        </Link>
         {/* Agent sessions (Agents.tsx), which ask a person who is signed out to sign in. */}
         <Link to="/agents" className="dev-side-row">
           <Icon name="ai-magic" />
@@ -999,6 +1018,62 @@ function DevApps({ apps, status, store, onMenu, menuOpen }: {
         ) : (
           shown.length === 0 && <p className="dev-home-none">No apps match.</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * /dev/connectors: what Developer's assistant works with beyond its tools, as cards. Its skills (lib/dev-skills.ts)
+ * are here: each is how to do one kind of work, which the assistant reads when that work comes up.
+ */
+function DevConnectors({ open, onOpen }: { open: string | undefined; onOpen: (skill: string) => void }) {
+  const { isOpen, toggle } = usePanels();
+  // A press on a skill shows it: the right panel opens once it has the skill to show.
+  const [pressed, setPressed] = useState(0);
+  useEffect(() => {
+    if (pressed && !isOpen("right")) toggle("right");
+  }, [pressed]);
+  const [query, setQuery] = useState("");
+  const [view, setView] = useView();
+  const wanted = query.trim().toLowerCase();
+  const shown = SKILLS.filter((s) => `${s.title} ${s.description}`.toLowerCase().includes(wanted));
+  return (
+    <div className="dev-home">
+      <div className="dev-home-column">
+        <DevHead title="Connectors" lede="What the assistant brings to its work." search="Search connectors" query={query} onQuery={setQuery} view={view} onView={setView} />
+        {shown.length > 0 && (
+          <section className="dev-group" aria-label="Skills">
+            <h3>
+              Skills
+              <span className="dev-count">{shown.length}</span>
+            </h3>
+            <ul className="dev-cards" data-view={view}>
+              {shown.map((s) => (
+                <li key={s.name} className="dev-card">
+                  <button
+                    type="button"
+                    className="dev-card-open"
+                    aria-current={open === s.name ? "true" : undefined}
+                    onClick={() => {
+                      onOpen(s.name);
+                      setPressed((n) => n + 1);
+                    }}
+                  >
+                    <span className="icon-tile dev-skill-tile">
+                      <Icon name="sparkles" size={18} />
+                    </span>
+                    <span className="dev-card-text">
+                      <span className="dev-card-title">{s.title}</span>
+                      <span className="dev-card-desc">{s.description}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {shown.length === 0 && <p className="dev-home-none">No connectors match.</p>}
       </div>
     </div>
   );

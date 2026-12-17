@@ -11,10 +11,14 @@ import {
   type TextMessagePartProps,
   type ToolCallMessagePartProps,
 } from "@assistant-ui/react";
+import { AppIcon } from "../components/AppIcon";
 import { IconButton } from "../components/Button";
 import { Critter } from "../components/Critter";
 import { Icon } from "../components/Icon";
+import { Menu, MenuItem } from "../components/Menu";
 import { NARROW, usePanels } from "../components/Panels";
+import type { AssistantTools } from "../lib/dev-assistant";
+import type { DevAppSummary } from "../lib/dev-store";
 import { toolWords } from "./DevAsk";
 
 const SUGGESTIONS = ["Make a to-do list", "Make a pomodoro timer", "Make a tip calculator"];
@@ -22,17 +26,29 @@ const SUGGESTIONS = ["Make a to-do list", "Make a pomodoro timer", "Make a tip c
 /**
  * /dev/chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
  * assistant-ui in the design system's parts: Composer (its card on a new thread, its one line under a conversation),
- * Attachment's chip, Message, ToolCall's row and ThinkingIndicator. A new thread offers requests to try, as pills.
- * The sidebar's Chat starts a new thread here and its Chats lists the others. The app the assistant makes or opens
- * (`appId`) runs in the right panel, which opens for it; the conversation stays here.
+ * Attachment's chip, Message, ToolCall and ThinkingIndicator. A new thread offers requests to try, as pills, and its
+ * composer has a tray: Apps picks the dev app the thread is about, Files attaches some, Tools turns the assistant's
+ * Create, Edit and Plan on and off. The sidebar's Chat starts a new thread here and its Chats lists the others. The
+ * app the thread is about (`appId`) runs in the right panel, which opens for it; the conversation stays here.
  */
-export function DevChat({ appId }: { appId: string | undefined }) {
+export function DevChat({ appId, apps, onApp, tools, onTools }: {
+  appId: string | undefined;
+  /** The dev apps, for Apps. */
+  apps: DevAppSummary[] | null;
+  onApp: (id: string | undefined) => void;
+  tools: AssistantTools;
+  onTools: (tools: AssistantTools) => void;
+}) {
   const aui = useAui();
   const empty = useAuiState((s) => s.thread.isEmpty);
   const running = useAuiState((s) => s.thread.isRunning);
   const listening = useAuiState((s) => s.composer.dictation != null);
   const thread = useAuiState((s) => s.threads.mainThreadId);
   const { isOpen, toggle } = usePanels();
+  /** The tray's menu that is open, under its button. */
+  const [menu, setMenu] = useState<{ kind: "apps" | "tools"; anchor: HTMLElement } | null>(null);
+  const toggleMenu = (kind: "apps" | "tools", anchor: HTMLElement) => setMenu((m) => (m?.anchor === anchor ? null : { kind, anchor }));
+  const picked = apps?.find((a) => a.id === appId);
 
   // An app that arrives in the thread on screen is shown. On a phone the panel is a sheet over the conversation, so
   // it waits for its toggle.
@@ -63,6 +79,7 @@ export function DevChat({ appId }: { appId: string | undefined }) {
         )}
         <ThreadPrimitive.Messages>{({ message }) => (message.role === "user" ? <Asked /> : <Answer />)}</ThreadPrimitive.Messages>
         <ThreadPrimitive.ViewportFooter className="chat-foot">
+          <div className="chat-composer-wrap">
           <ComposerPrimitive.Root className="chat-composer">
             <div className="chat-attachments">
               <ComposerPrimitive.Attachments>{() => <Attached remove />}</ComposerPrimitive.Attachments>
@@ -99,8 +116,45 @@ export function DevChat({ appId }: { appId: string | undefined }) {
               )}
             </div>
           </ComposerPrimitive.Root>
+          {/* The design system's Composer tray: ghost buttons that scope the request, on a shelf under the card. */}
+          {empty && (
+            <div className="chat-tray">
+              <button type="button" className="chat-tray-button" aria-haspopup="menu" aria-expanded={menu?.kind === "apps"} onClick={(e) => toggleMenu("apps", e.currentTarget)}>
+                <Icon name="grid-view" />
+                <span>{picked?.name ?? "Apps"}</span>
+              </button>
+              <ComposerPrimitive.AddAttachment asChild>
+                <button type="button" className="chat-tray-button">
+                  <Icon name="file-01" />
+                  <span>Files</span>
+                </button>
+              </ComposerPrimitive.AddAttachment>
+              <button type="button" className="chat-tray-button" aria-haspopup="menu" aria-expanded={menu?.kind === "tools"} onClick={(e) => toggleMenu("tools", e.currentTarget)}>
+                <Icon name="wrench-01" />
+                <span>Tools</span>
+              </button>
+            </div>
+          )}
+          </div>
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
+      {menu?.kind === "apps" && (
+        <Menu label="Apps" anchor={menu.anchor} onClose={() => setMenu(null)}>
+          {apps?.map((a) => (
+            <MenuItem key={a.id} media={<AppIcon name={a.name} icon={a.icon} appKey={a.id} />} checked={a.id === appId} onClick={() => onApp(a.id === appId ? undefined : a.id)}>
+              {a.name}
+            </MenuItem>
+          ))}
+          {!apps?.length && <MenuItem disabled>No apps yet</MenuItem>}
+        </Menu>
+      )}
+      {menu?.kind === "tools" && (
+        <Menu label="Tools" anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <MenuItem icon="add-01" description="Make new apps" checked={tools.create} keepOpen onClick={() => onTools({ ...tools, create: !tools.create })}>Create</MenuItem>
+          <MenuItem icon="pencil-edit-02" description="Change an app's files" checked={tools.edit} keepOpen onClick={() => onTools({ ...tools, edit: !tools.edit })}>Edit</MenuItem>
+          <MenuItem icon="left-to-right-list-bullet" description="Say the steps before taking them" checked={tools.plan} keepOpen onClick={() => onTools({ ...tools, plan: !tools.plan })}>Plan</MenuItem>
+        </Menu>
+      )}
     </ThreadPrimitive.Root>
   );
 }
@@ -181,16 +235,64 @@ function Answer() {
 const Plain = ({ text }: TextMessagePartProps) => <>{text}</>;
 const Said = ({ text }: TextMessagePartProps) => <p>{text}</p>;
 
-/** A tool call as the design system's ToolCall row: its state, and what it does in words. A stopped answer leaves it struck out. */
+/** What a tool was given or gave back, as ToolCall shows it: a string as it is, anything else as indented JSON. */
+function Code({ title, value }: { title: string; value: unknown }) {
+  return (
+    <div className="chat-code">
+      <div className="chat-code-title">{title}</div>
+      <pre tabIndex={0}>{typeof value === "string" ? value : JSON.stringify(value, null, 2)}</pre>
+    </div>
+  );
+}
+
+/**
+ * A tool call as the design system's ToolCall: its state, what it does and to what, opening to what it was sent and
+ * what came back. One that failed starts open, on why. A plan's steps show under its row. A stopped answer leaves the
+ * call struck out.
+ */
 function ToolRow({ toolName, args, result, isError, status }: ToolCallMessagePartProps) {
   const words = toolWords(toolName, args);
   const state = result !== undefined ? (isError ? "failed" : "done") : status.type === "running" ? "running" : "cancelled";
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? state === "failed";
+  // What it holds can be a whole file: drawn once it is first opened, and kept while it closes.
+  const [drawn, setDrawn] = useState(open);
+  if (open && !drawn) setDrawn(true);
+  const steps = toolName === "plan" && Array.isArray(args.steps) ? (args.steps as unknown[]).filter((s): s is string => typeof s === "string") : [];
   return (
     <div className="chat-tool" data-state={state}>
-      <span className="chat-tool-state">{state === "running" ? <span className="chat-spinner" role="img" aria-label="Running" /> : <Icon name={state === "done" ? "tick-02" : state === "failed" ? "alert-02" : "cancel-01"} />}</span>
-      <span className="chat-tool-label">
-        {state === "running" ? <span className="chat-shimmer">{words.doing}</span> : state === "failed" ? `Couldn't ${words.tried}: ${String(result)}` : state === "done" ? words.done : words.doing}
-      </span>
+      <button type="button" className="chat-tool-trigger" aria-expanded={open} onClick={() => setChosen(!open)}>
+        <span className="chat-tool-state">{state === "running" ? <span className="chat-spinner" role="img" aria-label="Running" /> : <Icon name={state === "done" ? "tick-02" : state === "failed" ? "alert-02" : "cancel-01"} />}</span>
+        <span className="chat-tool-label">
+          {state === "running" ? <span className="chat-shimmer">{words.doing}</span> : state === "failed" ? words.failed : state === "done" ? words.done : words.doing} <span className="chat-tool-name">{words.what}</span>
+        </span>
+        <span className="chat-tool-chevron">
+          <Icon name="arrow-right-01" size={14} />
+        </span>
+      </button>
+      <div className="chat-tool-panel" inert={!open}>
+        <div>
+          {drawn && (
+            <div className="chat-tool-detail">
+              {isError && (
+                <div className="chat-tool-error">
+                  <div className="chat-tool-error-label">Error</div>
+                  {String(result)}
+                </div>
+              )}
+              <Code title="Arguments" value={args} />
+              {result !== undefined && !isError && <Code title="Result" value={result} />}
+            </div>
+          )}
+        </div>
+      </div>
+      {steps.length > 0 && (
+        <ol className="chat-plan">
+          {steps.map((step, i) => (
+            <li key={i}>{step}</li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
