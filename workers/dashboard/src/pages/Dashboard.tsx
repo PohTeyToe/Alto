@@ -86,20 +86,24 @@ function placed(keys: string[], saved: SavedHome): HomeLayout {
 
 /**
  * The layout a drag saves: `next`, the icons on screen, with each saved one not on screen now (hidden for now) back in
- * its list after the saved icon before it, so only the dragged icon moves. One `keep` says is gone isn't kept.
+ * its list after the saved icon before it, so only the dragged icon moves. One `keep` says is gone isn't kept. The
+ * dock holds DOCK_MAX at most, as placed() shows it: a hidden dock icon past that goes to the grid's start.
  */
 function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => boolean): { order: string[]; dock: string[] } {
   const shown = new Set([...next.grid, ...next.dock]);
-  const merge = (now: string[], before: string[]) => {
+  const over: string[] = [];
+  const merge = (now: string[], before: string[], max = Infinity) => {
     const out = [...now];
     before.forEach((k, i) => {
       if (shown.has(k) || out.includes(k) || !keep(k)) return;
+      if (out.length >= max) return void over.push(k);
       const prev = before.slice(0, i).reverse().find((p) => out.includes(p));
       out.splice(prev === undefined ? 0 : out.indexOf(prev) + 1, 0, k);
     });
     return out;
   };
-  return { order: merge(next.grid, saved.order), dock: merge(next.dock, saved.dock ?? []) };
+  const dock = merge(next.dock, saved.dock ?? [], DOCK_MAX);
+  return { order: [...over, ...merge(next.grid, saved.order.filter((k) => !over.includes(k)))], dock };
 }
 
 /**
