@@ -14,6 +14,7 @@ import type { ComponentType } from "react";
 import { version as appVersion } from "../../../packages/appos/package.json";
 import { version as hostVersion } from "../../../packages/appos-host/package.json";
 import type { Base } from "../scripts/base.ts";
+import { LOCKFILE } from "../scripts/lockfile.ts";
 import { exampleFolders } from "../scripts/examples.ts";
 import { ESSENTIALS, changedLines, essentialLines } from "./essentials.ts";
 
@@ -137,6 +138,8 @@ function build(): Example[] {
       }
       if (!path.startsWith("app/")) return undefined;
       const own = path.slice("app/".length);
+      // A lockfile is generated: shown, never highlighted.
+      if (LOCKFILE.test(own)) return undefined;
       if (own in base.changed) return (text) => changedLines(base.changed[own], text);
       return base.unchanged.includes(own) ? undefined : (text) => text.replace(/\n$/, "").split("\n").map((_, i) => i + 1);
     };

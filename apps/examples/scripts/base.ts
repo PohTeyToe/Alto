@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { LOCKFILE } from "./lockfile.ts";
 
 export interface Base {
   /** A GitHub repository's; none for one of the gallery's own bases. */
@@ -79,12 +80,12 @@ const app = join(root, "examples", folder, "app");
 const appFiles = gitFiles(app);
 const changed: Record<string, string> = {};
 const unchanged: string[] = [];
-for (const file of appFiles.filter((f) => base.files.includes(f)).sort()) {
+for (const file of appFiles.filter((f) => base.files.includes(f) && !LOCKFILE.test(f)).sort()) {
   const text = await base.read(file);
   if (text.equals(readFileSync(join(app, file)))) unchanged.push(file);
   else changed[file] = text.toString("utf8");
 }
-const removed = base.files.filter((f) => !appFiles.includes(f)).sort();
+const removed = base.files.filter((f) => !appFiles.includes(f) && !LOCKFILE.test(f)).sort();
 const out: Base = { ...base.where, changed, unchanged, removed };
 writeFileSync(join(app, "../base.json"), `${JSON.stringify(out, null, 2)}\n`);
 console.log(`base.json: ${Object.keys(changed).length} changed, ${appFiles.filter((f) => !base.files.includes(f)).length} new, ${removed.length} removed.`);
