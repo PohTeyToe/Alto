@@ -250,6 +250,17 @@ const MessageIcon = () => (
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
   </Icon>
 );
+const CheckIcon = () => (
+  <Icon>
+    <path d="M20 6 9 17l-5-5" />
+  </Icon>
+);
+const CrossIcon = () => (
+  <Icon>
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </Icon>
+);
 const FileIcon = () => (
   <Icon>
     <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
@@ -274,6 +285,9 @@ const TerminalIcon = () => (
   </Icon>
 );
 
+/** How far an indent guide stops short of its first and last line's box. */
+const GUIDE_INSET = 4;
+
 interface Guide {
   left: number;
   top: number;
@@ -283,7 +297,7 @@ interface Guide {
 /**
  * A command's indent guides, as an editor draws them (VS Code's): at each indent column (every 2), a line from the
  * first to the last of a run of lines nested deeper than that column, blank lines inside it included, line box to
- * line box. The command's lines are on one grid: a piece's lines start at its column (`data-base`: a heredoc's body
+ * line box less GUIDE_INSET at each end. The command's lines are on one grid: a piece's lines start at its column (`data-base`: a heredoc's body
  * 2 in from the line that opens it), plus their own indentation. Measured from the drawn lines, again when they
  * change or wrap differently.
  */
@@ -326,7 +340,8 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
         let start = -1;
         let end = -1;
         const flush = () => {
-          if (start >= 0) out.push({ left: col0! + col * ch, top: lines[start]!.top, height: lines[end]!.bottom - lines[start]!.top });
+          // A little short of the nested lines' boxes at both ends, so it doesn't touch the lines around it.
+          if (start >= 0) out.push({ left: col0! + col * ch, top: lines[start]!.top + GUIDE_INSET, height: lines[end]!.bottom - lines[start]!.top - 2 * GUIDE_INSET });
           start = end = -1;
         };
         lines.forEach((l, i) => {
@@ -506,6 +521,7 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
   const model = document && modelOf(document);
   const firstAgent = turns.findIndex((t) => t.who === "agent");
   const totals = document && totalsLine(document);
+  const failed = document?.trajectories[0]?.trajectory.status === "failed";
   return (
     <Fading>
       <ol className="transcript">
@@ -517,13 +533,18 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
           ) : (
             <li key={i} className="turn agent-turn" aria-label="Agent">
               {i === firstAgent && model && (
-                <p className="agent-head">
-                  <span className="avatar" aria-hidden="true">
-                    ✳
-                  </span>
-                  <span className="agent-name">{model.name}</span>
-                  {model.effort && <span className="agent-effort">· {model.effort}</span>}
-                </p>
+                <Block
+                  icon={
+                    <span className="avatar" aria-hidden="true">
+                      ✳
+                    </span>
+                  }
+                >
+                  <p className="agent-head">
+                    <span className="agent-name">{model.name}</span>
+                    {model.effort && <span className="agent-effort">· {model.effort}</span>}
+                  </p>
+                </Block>
               )}
               {turn.parts.map((part, j) => (
                 <Fragment key={j}>
@@ -541,7 +562,7 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
         )}
         {totals && (
           <li className="totals" aria-label="The run">
-            {totals}
+            <Block icon={<span className="end-mark" data-state={failed ? "failed" : "done"}>{failed ? <CrossIcon /> : <CheckIcon />}</span>}>{totals}</Block>
           </li>
         )}
       </ol>
