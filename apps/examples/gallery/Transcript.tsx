@@ -229,7 +229,6 @@ function pieces(command: string): Piece[] {
   return out.filter((p) => p.lang !== "bash" || p.text !== "" || out.length === 1);
 }
 
-/** Lucide's "terminal" (ISC), the >_ before a shell command, colored by how the call ended (styles.css). */
 /** One row of the agent's turn: an icon in the gutter, centered on the block's first line, and the block beside it. */
 function Block({ icon, final, children }: { icon: ReactNode; final?: boolean; children: ReactNode }) {
   return (
@@ -267,6 +266,7 @@ const ToolIcon = () => (
 const touchesFile = (a: Action) =>
   !!(a.canonical?.file_read || a.canonical?.file_write || a.canonical?.file_delete) || /file|^(read|write|edit|multiedit)$/i.test(a.name ?? "");
 
+/** Lucide's "terminal" (ISC), the >_ before a shell command, colored by how the call ended (styles.css). */
 const TerminalIcon = () => (
   <Icon>
     <polyline points="4 17 10 11 4 5" />
