@@ -5,10 +5,10 @@
 // instead of falling back to index.html.
 //
 // Sign-in: /api/auth/* is aui-auth, as the origin client
-// https://appos.assistant-ui.workers.dev (aui.json; assistant-internal
+// https://appos.assistant-ui.workers.dev (aui.json), or https://alto-os.com on that host (assistant-internal
 // docs/first-party-auth.md, section 9): no registration, the Worker proves
-// its origin with AUI_ORIGIN_CLIENT_KEY, which the monthly worker-key workflow
-// (.github/workflows/worker-key.yml) registers and writes. Tokens live in host-only cookies page scripts
+// each origin with its own key, AUI_ORIGIN_CLIENT_KEY and AUI_ORIGIN_CLIENT_KEY_ALTO, which the monthly worker-key
+// workflow (.github/workflows/worker-key.yml) registers and writes. Tokens live in host-only cookies page scripts
 // never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
 // itself. On a laptop (`pnpm dev`, scripts/dev-backend.ts) it runs with
@@ -64,6 +64,8 @@ interface Env {
   AUI_ISSUER?: string;
   /** The origin client's key (a secret the worker-key job writes). */
   AUI_ORIGIN_CLIENT_KEY?: string;
+  /** alto-os.com's origin client's key (the same job writes it, for that origin). */
+  AUI_ORIGIN_CLIENT_KEY_ALTO?: string;
   /** More emails that see the App Store once verified, comma separated (a secret; workers/dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
@@ -82,9 +84,19 @@ const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
 /** A build uploaded to the App Store (workers/dashboard/store-uploads.ts): its signature is the credential. */
 const isStoreUploadPath = (p: string) => p.startsWith("/api/cloud/store/");
 
+/**
+ * The shell's origins in production, each its own origin client at accounts with its own key: aui.json's (the first,
+ * AUI_ORIGIN_CLIENT_KEY) and alto-os.com (AUI_ORIGIN_CLIENT_KEY_ALTO). Both run the one Worker; each origin's sign-in
+ * is its own (host-only cookies), and the cloud takes either's tokens (AUI_AUDIENCE).
+ */
+const ALTO_ORIGIN = "https://alto-os.com";
+/** The origin client that serves `request`: alto-os.com's on that host, aui.json's everywhere else. */
+const clientOriginOf = (request: Request) => (new URL(request.url).origin === ALTO_ORIGIN ? ALTO_ORIGIN : aui.origin);
+const originKey = (env: Env, origin: string) => (origin === ALTO_ORIGIN ? env.AUI_ORIGIN_CLIENT_KEY_ALTO : env.AUI_ORIGIN_CLIENT_KEY);
+
 /** Production signs in only once the origin client's key is in place; a local dev worker (AUI_ENV=dev) needs none. */
-function signInReady(env: Env) {
-  return Boolean(env.AUI_ORIGIN_CLIENT_KEY) || env.AUI_ENV === "dev";
+function signInReady(env: Env, request: Request) {
+  return Boolean(originKey(env, clientOriginOf(request))) || env.AUI_ENV === "dev";
 }
 
 /** Whether the request may change something (it has a body to pass on). */
@@ -112,36 +124,36 @@ function fromBrowser(request: Request, cookie = true): boolean {
 /** App origins. */
 const APPS_SRC = "https://*.apps.auiusercontent.com";
 
-let auth: ReturnType<typeof createAuth> | undefined;
-let issuer: string | undefined;
-/** The origin client's id: aui-auth names its cookies after it on http://localhost (tokenCookieNames). */
-let clientId = "";
-function authFor(env: Env) {
-  if (!auth) {
-    const where = resolveEnvironment(aui as AuiJson, {
+type Auth = { auth: ReturnType<typeof createAuth>; issuer: string; clientId: string };
+/** Each origin client's sign-in, made once per isolate. */
+const auths = new Map<string, Auth>();
+function signInOf(env: Env, request: Request): Auth {
+  const origin = clientOriginOf(request);
+  let a = auths.get(origin);
+  if (!a) {
+    const where = resolveEnvironment({ ...(aui as AuiJson), origin }, {
       AUI_ENV: env.AUI_ENV,
-      AUI_ORIGIN_CLIENT_KEY: env.AUI_ORIGIN_CLIENT_KEY,
+      AUI_ORIGIN_CLIENT_KEY: originKey(env, origin),
       AUI_ISSUER: env.AUI_ISSUER,
     });
-    issuer = where.issuer;
-    clientId = where.clientId;
-    auth = createAuth({ ...where, errorPath: "/", afterLogoutPath: "/explore" });
+    a = { issuer: where.issuer, clientId: where.clientId, auth: createAuth({ ...where, errorPath: "/", afterLogoutPath: "/explore" }) };
+    auths.set(origin, a);
   }
-  return auth;
+  return a;
 }
+const authFor = (env: Env, request: Request) => signInOf(env, request).auth;
 
 /** Whether an access token verifies for this sign-in (renewal.ts trusts its expiry only then). */
-const verifyFor = (env: Env) => async (token: string) => (await authFor(env).verifier.verify(token)) !== null;
+const verifyFor = (env: Env, request: Request) => async (token: string) => (await authFor(env, request).verifier.verify(token)) !== null;
 
 /** The accounts issuer, once sign-in is set up (the CSP lets Sign out's form go there). */
-function issuerOf(env: Env): string | undefined {
-  if (!signInReady(env)) return undefined;
+function issuerOf(env: Env, request: Request): string | undefined {
+  if (!signInReady(env, request)) return undefined;
   try {
-    authFor(env);
+    return signInOf(env, request).issuer;
   } catch {
     return undefined;
   }
-  return issuer;
 }
 
 /** The part of the Workers execution context this file uses. */
@@ -153,7 +165,7 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
  * settles. waitUntil keeps this request alive until its part is done, so a load it started always finishes.
  */
 function sessionOf(request: Request, env: Env, ctx: Ctx) {
-  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({
+  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({
     ...result,
     // Only a browser's sign-in names a web session: a CLI's device login token, put in the cookie, signs nobody in.
     session: result.session?.principal.sessionId ? result.session : null,
@@ -167,8 +179,7 @@ function sessionOf(request: Request, env: Env, ctx: Ctx) {
 
 /** The sign-in's token cookies for this request: only these are renewed (workers/dashboard/renewal.ts). */
 function names(request: Request, env: Env): TokenNames {
-  authFor(env);
-  return tokenCookieNames(request, clientId);
+  return tokenCookieNames(request, signInOf(env, request).clientId);
 }
 
 /** Where sign-in renewals are written down (workers/dashboard/renewal.ts): the cloud's record, else nowhere. */
@@ -184,7 +195,7 @@ function renewals(env: Env): RenewalStore {
 
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
 async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response | null> {
-  const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env), (r) => authFor(env).handle(r), (res) => res?.headers.getSetCookie() ?? []);
+  const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? []);
   ctx.waitUntil(handling.catch(() => {}));
   const { result: res, setCookies } = await handling;
   if (!res) return null;
@@ -444,7 +455,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
-  const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
+  const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env, request) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
   if (atLanding) {
     const member = Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no);
@@ -456,7 +467,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
   const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
-  const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
+  const broker = env.CLOUD && isPageLoad(request) && signInReady(env, request) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   return withCookies(no ?? (await appFile(request, env)), [...setCookies, ...broker]);
 }
 
@@ -903,7 +914,7 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
     sandboxes: sandboxesOf(env),
     members: extraMembers(env),
     session: async () => {
-      if (!signInReady(env)) return { session: null, setCookies: [] };
+      if (!signInReady(env, request)) return { session: null, setCookies: [] };
       const { session, setCookies, refused, resolvedWithoutWebSession } = await sessionOf(request, env, ctx);
       // Signed out is no refusal here: the sign-in page sends them to sign in.
       const no = env.APPOS_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
@@ -921,6 +932,11 @@ export default {
 
 async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const requestUrl = new URL(request.url);
+  // www.alto-os.com is the apex's: a GET or HEAD gets 301, anything else 308, which keeps its method and body.
+  if (requestUrl.hostname === "www.alto-os.com") {
+    const read = request.method === "GET" || request.method === "HEAD";
+    return new Response(null, { status: read ? 301 : 308, headers: { Location: `${ALTO_ORIGIN}${requestUrl.pathname}${requestUrl.search}` } });
+  }
   const { pathname } = requestUrl;
   // DBAT (dbat.ts): the broker sets its own headers (any shell frames it; every other page of it, none).
   if (isDbatPath(pathname)) {
@@ -939,7 +955,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // Bundles by hash are public (share links open apps for anyone).
     // So are live files: the link is the capability (workers/cloud/livefile.ts).
     (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
-  if (needsSignIn && !signInReady(env)) {
+  if (needsSignIn && !signInReady(env, request)) {
     // The dashboard shows no sign-in (and apps no cloud) until then.
     res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (pathname.startsWith("/api/cloud/app/")) {
@@ -975,11 +991,11 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname.startsWith("/api/")) {
     res = new Response("Not found\n", { status: 404 });
   } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {
-    res = signInReady(env) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    res = signInReady(env, request) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (pathname === "/.well-known/oauth-protected-resource") {
     // Protected resource metadata (RFC 9728): who signs people in for this origin's APIs. A CLI given a URL here
     // (a LiveWorker's CLI URL) reads the issuer from it, as it takes a personal host, which names none, for its own.
-    const iss = issuerOf(env);
+    const iss = issuerOf(env, request);
     res = iss
       ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
       : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
@@ -987,6 +1003,11 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // Host-owned sign-in (workers/cloud/oauth-signin.ts): the way to a provider's page for an app's file, and the way
     // back with its code, which the cloud routes to the file's backend. With the session, as /api/cloud, and the flow
     // cookie; its answers keep the cloud's own headers (a redirect, the flow cookie, a page's CSP, no referrer).
+    // A start with no sign-in on this host (alto-os.com's app sign-ins start here, sign-in-start.ts) signs in first:
+    // accounts sends the person straight back when they are signed in there.
+    if (pathname.endsWith("/start") && signInReady(env, request) && !hasTokenCookie(request, names(request, env))) {
+      return new Response(null, { status: 302, headers: { Location: `/api/auth/login?${new URLSearchParams({ return: `${pathname}${requestUrl.search}` })}`, "Cache-Control": "no-store" } });
+    }
     const flow = cookieOf(request.headers.get("cookie"), FLOW_COOKIE);
     res = await cloud(new Request(new URL(`/api/cloud${pathname}${requestUrl.search}`, requestUrl), request), env, ctx, flow ? { [DBCR_FLOW_HEADER]: flow } : {});
     signInPage = true;
@@ -996,7 +1017,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/oauth-client.json") {
     res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
   } else if (isStorePath(pathname)) {
-    res = signInReady(env)
+    res = signInReady(env, request)
       ? await storeFile(request, env, ctx)
       : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (parseMintPath(pathname)) {
@@ -1034,7 +1055,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env), `${requestUrl.origin}/dbat/frame`));
+    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`));
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     h.set("Cache-Control", "no-cache");
