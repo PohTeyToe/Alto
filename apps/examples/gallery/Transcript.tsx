@@ -547,8 +547,9 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
             const cur = segDiff(i);
             const next = i < end ? segDiff(i + 1) : Symbol();
             if (cur !== next) {
-              const top = lines[segStart]!.top + (segStart === start ? GUIDE_INSET : 0);
-              const bottom = lines[i]!.bottom - (i === end ? GUIDE_INSET : 0);
+              // Keep GUIDE_INSET only on regular muted guide ends; green/red diff bars span the full height of their diff lines.
+              const top = lines[segStart]!.top + (segStart === start && !cur ? GUIDE_INSET : 0);
+              const bottom = lines[i]!.bottom - (i === end && !cur ? GUIDE_INSET : 0);
               if (bottom > top) out.push({ left: col0! + col * ch, top, height: bottom - top, ...(cur && { diff: cur }) });
               segStart = i + 1;
             }
@@ -1067,7 +1068,7 @@ function marksOf(p: Piece, statements: Statement[]): string {
   return rules.join(" ");
 }
 
-const DIFF_CSS = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { overflow-x: hidden; scrollbar-width: none; } [data-line] { padding-inline: 0 !important; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; }`;
+const DIFF_CSS = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { overflow-x: hidden; scrollbar-width: none; grid-template-columns: minmax(0, 1fr) !important; } [data-gutter] { display: none !important; } [data-line] { padding-inline-start: 2ch !important; padding-inline-end: 0 !important; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; }`;
 
 function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
@@ -1099,8 +1100,9 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
     };
   }, [p.opens?.at, p.opens?.length, p.before]);
   if (p.before !== undefined) {
+    const outer = Math.max(0, (p.shift ?? 2) - 2);
     return (
-      <span ref={el} className="shell-piece shell-diff" data-diff="" data-base={p.shift ?? 2} data-from={p.from} style={{ marginInlineStart: `${p.shift ?? 2}ch` }}>
+      <span ref={el} className="shell-piece shell-diff" data-diff="" data-base={p.shift ?? 2} data-from={p.from} style={outer ? { marginInlineStart: `${outer}ch` } : undefined}>
         <MultiFileDiff
           oldFile={{ name: p.name, contents: `${p.before.replace(/\n$/, "")}\n` }}
           newFile={{ name: p.name, contents: `${p.text.replace(/\n$/, "")}\n` }}
