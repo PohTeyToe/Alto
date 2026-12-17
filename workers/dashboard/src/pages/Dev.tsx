@@ -24,12 +24,12 @@ import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { AGENTS_DOCS, EXAMPLES_APP } from "../name";
-import { DevAsk, useDevAssistant } from "./DevAsk";
+import { DevAsk, threadSlug, useChatAddress, useDevAssistant } from "./DevAsk";
 import { DevChat } from "./DevChat";
 import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, Tool, useDevApp, useLogs } from "./DevWorkspace";
 
-/** A menu under the button that opened it: Add's, a dev app's, an installed app's or a store app's. `side`: opened from the sidebar, not the page. */
-type DevMenu = { anchor: HTMLElement; side: boolean } & ({ kind: "add" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp });
+/** A menu under the button that opened it: Add's, the Chat page's Add tab's, a dev app's, an installed app's or a store app's. `side`: opened from the sidebar, not the page. */
+type DevMenu = { anchor: HTMLElement; side: boolean } & ({ kind: "add" } | { kind: "tabs" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp });
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
@@ -39,15 +39,16 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  * Developer, in panels (components/Panels.tsx): the dev apps in the left one, and in the main one either all of them
  * (/dev) or the one open to work on, running (/dev/<id>, DevWorkspace.tsx), with its code in the right panel and its
  * logs in the bottom one. Add, an app's menu and its dialogs are here, so the sidebar, the list and the open app share them.
- * /dev/chat is a conversation with the assistant as a page (DevChat.tsx), with the app it is about running in the right
- * panel: the sidebar's Chat starts one, and its Chats lists them all.
+ * /dev/chat is a conversation with the assistant as a page (DevChat.tsx), and /dev/chat/<thread> one already begun,
+ * with the app it is about running in the right panel, where Add tab puts a Code toggle in the panel's header to see
+ * its code instead: the sidebar's Chat starts one, and its Chats lists them all.
  * /dev/store is the App Store, /dev/apps the apps the person has and /dev/files every file, laid out as /dev is. An
  * installed app opens as a dev app does (/dev/<its id>), to look at: itself running, beside the files of its build,
  * read-only. The sidebar also goes to Trash. While it is put away, a
  * gooey plus beside the assistant has its first rows and Quick open.
  */
 export function Dev() {
-  const { id: param } = useParams();
+  const { id: param, thread } = useParams();
   // /dev/chat, /dev/store, /dev/apps and /dev/files name a page, not an app: a dev app's id starts "dev-", and any
   // other id is an installed app's.
   const inChat = param === "chat";
@@ -83,6 +84,11 @@ export function Dev() {
   const flush = useRef<() => Promise<void>>(async () => {});
   const appFile = useAppFilePicker();
   const assistant = useDevAssistant(inChat);
+  useChatAddress(assistant.runtime, inChat, inChat ? thread : undefined);
+  /** The Chat page's right panel has a Code toggle in its header (kept on this device), and whether it is pressed. */
+  const [chatCode, setChatCode] = useKept("appos:dev-chat-code", false);
+  const [codeShown, setCodeShown] = useState(false);
+  const showCode = chatCode && codeShown;
   // The dev app on screen: the one the address names, or on the Chat page the one its thread is about.
   const [app, setApp] = useDevApp(inChat ? assistant.appId : homeId ? undefined : id);
   assistant.open.current = app ? { id: app.id, name: app.name } : undefined;
@@ -159,7 +165,7 @@ export function Dev() {
     setStatus("Adding to the home screen…");
     try {
       // The home screen gets what's in the editor, not the last autosave.
-      if (appId === id) await flush.current();
+      if (appId === app?.id) await flush.current();
       const r = await promoteDevApp(appId);
       setStatus(r.updated ? "Updated on the home screen" : "Added to the home screen");
     } catch (e) {
@@ -228,7 +234,7 @@ export function Dev() {
     void loadFileTree().then(({ files }) => setInfo({ id: a.id, files: files.filter((f) => f.app.id === a.id) }), fail);
   const infoApp = info && homeApps.find((a) => a.id === info.id);
 
-  const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp }) =>
+  const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "tabs" } | { kind: "app"; id: string } | { kind: "home"; id: string } | { kind: "store"; app: CatalogApp }) =>
     setMenu((current) => (current?.anchor === anchor ? null : { ...what, anchor, side: anchor.closest(".dev-side") !== null }));
   const addMenu = (anchor: HTMLElement) => toggleMenu(anchor, { kind: "add" });
   const appMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "app", id: appId });
@@ -271,13 +277,20 @@ export function Dev() {
               onHomeMenu={homeMenu}
               store={store}
               at={inChat ? "chat" : inStore ? "store" : inApps ? "apps" : inFiles ? "files" : undefined}
-              onChat={assistant.startNew}
               onTrash={() => setTrash(true)}
             />
           }
           right={
             inChat ? (
-              app ? <DevPreview key={app.id} app={app} restart={restart} /> : undefined
+              app ? (
+                // The preview stays running behind the code.
+                <>
+                  <div className="chat-side-view" hidden={showCode}>
+                    <DevPreview key={app.id} app={app} restart={restart} />
+                  </div>
+                  {showCode && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}
+                </>
+              ) : undefined
             ) : working ? (
               <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</>
             ) : undefined
@@ -295,7 +308,18 @@ export function Dev() {
               />
             ) : inChat ? undefined : devBar,
             // On the Chat page the app is in the right panel, under its own bar.
-            right: inChat ? devBar : "Code",
+            right: inChat ? (
+              devBar && (
+                <>
+                  {devBar}
+                  {/* The design system's icon Toggle: pressed, the panel shows the code. */}
+                  {chatCode && <Tool icon="source-code" label="Code" aria-pressed={showCode} onClick={() => setCodeShown(!showCode)} />}
+                  <Tool icon="add-01" label="Add tab" aria-haspopup="menu" aria-expanded={menu?.kind === "tabs"} onClick={(e) => toggleMenu(e.currentTarget, { kind: "tabs" })} />
+                </>
+              )
+            ) : (
+              "Code"
+            ),
             bottom: id && <DevLogsHead appId={id} count={logs.length} />,
           }}
         >
@@ -363,6 +387,20 @@ export function Dev() {
             <MenuItem icon="folder-01" onClick={() => setZipping(true)}>Zip file…</MenuItem>
             <MenuSeparator />
             <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
+          </Menu>
+        )}
+        {menu?.kind === "tabs" && (
+          <Menu label="Add tab" anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
+            <MenuItem
+              icon="source-code"
+              checked={chatCode}
+              onClick={() => {
+                setChatCode(!chatCode);
+                setCodeShown(!chatCode);
+              }}
+            >
+              Code
+            </MenuItem>
           </Menu>
         )}
         {menu?.kind === "app" && menuApp && (
@@ -491,18 +529,17 @@ function DevGoo({ onOpen, onAdd }: {
   return <GooeyPlus className="dev-goo" label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 
-/** A conversation with the assistant in the sidebar's Chats: its first question, which opens it on the Chat page, and Delete. */
+/** A conversation with the assistant in the sidebar's Chats: its first question, which opens it on the Chat page (its address picks the thread), and Delete. */
 function DevSideChat({ at }: { at: boolean }) {
   const { closeSheet } = usePanels();
+  const id = useAuiState((s) => s.threadListItem.id);
   const title = useAuiState((s) => s.threadListItem.title) || "New chat";
   const current = useAuiState((s) => s.threadListItem.id === s.threads.mainThreadId);
   return (
     <ThreadListItemPrimitive.Root className="dev-side-item">
-      <ThreadListItemPrimitive.Trigger asChild>
-        <Link to="/dev/chat" className="dev-side-row" aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
-          <span>{title}</span>
-        </Link>
-      </ThreadListItemPrimitive.Trigger>
+      <Link to={`/dev/chat/${threadSlug(id)}`} className="dev-side-row" aria-current={at && current ? "page" : undefined} onClick={closeSheet}>
+        <span>{title}</span>
+      </Link>
       <ThreadListItemPrimitive.Delete asChild>
         <IconButton size="sm" icon="delete-02" label={`Delete chat: ${title}`} />
       </ThreadListItemPrimitive.Delete>
@@ -514,7 +551,7 @@ function DevSideChat({ at }: { at: boolean }) {
  * The left panel: Chat, Add and Developer's pages, over the conversations with the assistant (Chats), the apps the
  * person has (Installed) and the dev apps (Drafts), each of which folds away, over Resources and Trash.
  */
-function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, store, at, onChat, onTrash }: {
+function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, store, at, onTrash }: {
   apps: DevAppSummary[] | null;
   /** The app that's open. */
   id: string | undefined;
@@ -533,8 +570,6 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   store: boolean;
   /** The page that's open, when it is one of these. */
   at: "chat" | "store" | "apps" | "files" | undefined;
-  /** Chat was picked: its page opens on a new thread. */
-  onChat: () => void;
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
@@ -553,7 +588,7 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   return (
     <div className="dev-side">
       <div className="dev-side-nav">
-        <Link to="/dev/chat" className="dev-side-row" aria-current={at === "chat" && fresh ? "page" : undefined} onClick={pick(onChat)}>
+        <Link to="/dev/chat" className="dev-side-row" aria-current={at === "chat" && fresh ? "page" : undefined} onClick={closeSheet}>
           <Icon name="message-01" />
           Chat
         </Link>

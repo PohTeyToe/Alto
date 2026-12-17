@@ -3888,6 +3888,16 @@ button.chat-attachment-remove:hover {
   }
 }
 
+/* The Chat page's right panel: the app's preview, which stays running while the header's Code toggle shows its code. */
+.chat-side-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-side-view[hidden] {
+  display: none;
+}
 /* /dev: a column of cards under the title's line. */
 .dev-home {
   flex: 1;

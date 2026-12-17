@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import {
   CompositeAttachmentAdapter,
@@ -195,7 +195,7 @@ export function useDevAssistant(inChat: boolean) {
   const runtime = useLocalRuntime(adapter, { adapters });
   self.current = runtime;
 
-  /** A new thread: the conversation is empty again. The one left stays in the list, and goes on if it was answering. */
+  /** A new thread, for the corner's panel: the conversation is empty again. The one left stays in the list, and goes on if it was answering. */
   const startNew = useCallback(() => void runtime.threads.switchToNewThread(), [runtime]);
   const appId = useSyncExternalStore(
     useCallback((changed: () => void) => runtime.threads.mainItem.subscribe(changed), [runtime]),
@@ -203,6 +203,45 @@ export function useDevAssistant(inChat: boolean) {
   );
 
   return { runtime, startNew, appId, open };
+}
+
+/** A thread in an address (/dev/chat/<this>): its id, without the prefix assistant-ui gives one made on this page. */
+export const threadSlug = (id: string) => id.replace(/^__LOCALID_/, "");
+
+/**
+ * The Chat page's address and the thread on screen, kept as one: /dev/chat is a thread nothing was asked in yet, and
+ * /dev/chat/<thread> one that was. The address picks the thread; a thread's first question gives the address its id,
+ * and an address whose thread is gone (deleted, or from before a reload) goes back to /dev/chat.
+ */
+export function useChatAddress(runtime: AssistantRuntime, inChat: boolean, slug: string | undefined) {
+  const navigate = useNavigate();
+  const threads = useSyncExternalStore(
+    useCallback((changed: () => void) => runtime.threads.subscribe(changed), [runtime]),
+    () => {
+      const { mainThreadId, threadIds } = runtime.threads.getState();
+      return `${mainThreadId} ${threadIds.join(" ")}`;
+    },
+  );
+  useEffect(() => {
+    if (!inChat) return;
+    const { mainThreadId, threadIds } = runtime.threads.getState();
+    const id = threadIds.find((t) => threadSlug(t) === slug);
+    if (slug === undefined) {
+      if (threadIds.includes(mainThreadId)) void runtime.threads.switchToNewThread();
+    } else if (!id) navigate("/dev/chat", { replace: true });
+    else if (id !== mainThreadId) void runtime.threads.switchToThread(id);
+    // Only a change of address picks a thread.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inChat, slug]);
+  useEffect(() => {
+    if (!inChat) return;
+    const { mainThreadId, threadIds } = runtime.threads.getState();
+    if (slug === undefined) {
+      if (threadIds.includes(mainThreadId)) navigate(`/dev/chat/${threadSlug(mainThreadId)}`, { replace: true });
+    } else if (!threadIds.some((t) => threadSlug(t) === slug)) navigate("/dev/chat", { replace: true });
+    // Only a change of the threads moves the address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threads]);
 }
 
 /** A message as the lines the critter's panel draws: what was said, each tool call once it ran, and why an answer stopped. */
