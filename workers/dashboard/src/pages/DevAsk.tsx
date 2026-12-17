@@ -15,6 +15,7 @@ import {
 } from "@assistant-ui/react";
 import { AskAI, type AskItem } from "../components/AskAI";
 import type { WireMessage } from "../lib/dev-assistant";
+import { someIdeas } from "../lib/dev-ideas";
 import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
 import { useKept } from "../lib/use-kept";
@@ -292,16 +293,18 @@ export function DevAsk({ app, onNew }: { app?: { id: string; name: string }; onN
   const messages = useAuiState((s) => s.thread.messages);
   const busy = useAuiState((s) => s.thread.isRunning);
   const items = useMemo(() => messages.flatMap(lines), [messages]);
+  // A few apps to ask for (lib/dev-ideas.ts), by their short names: one sends what it stands for.
+  const [ideas] = useState(() => someIdeas(3));
 
   return (
     <AskAI
       title="Assistant"
       greeting={app ? `What should ${app.name} do next?` : "What do you want to make?"}
-      suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ["Make a to-do list", "Make a pomodoro timer", "Make a tip calculator"]}
+      suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ideas.map((i) => i.label)}
       placeholder={app ? "Ask for a change" : "Describe an app"}
       items={items}
       busy={busy}
-      onSubmit={(text) => aui.thread().append(text)}
+      onSubmit={(text) => aui.thread().append(ideas.find((i) => i.label === text)?.ask ?? text)}
       onStop={() => aui.thread().cancelRun()}
       onNew={onNew}
     />

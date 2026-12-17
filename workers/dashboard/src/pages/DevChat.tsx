@@ -19,12 +19,11 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { NARROW, usePanels } from "../components/Panels";
 import type { AppSummary } from "../lib/apps";
 import { chatModel, CLAUDE_MODELS, GPT_MODELS, type ChatModel } from "../lib/dev-models";
+import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
 import { toolWords } from "./DevAsk";
-
-const SUGGESTIONS = ["Make a to-do list", "Make a pomodoro timer", "Make a tip calculator"];
 
 /**
  * /dev/chat: a conversation with Developer's assistant (DevAsk.tsx's useDevAssistant) as a page, drawn with
@@ -62,6 +61,8 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
 }) {
   const aui = useAui();
   const empty = useAuiState((s) => s.thread.isEmpty);
+  // A few apps to ask for (lib/dev-ideas.ts), others on each visit: a pill sends what its short name stands for.
+  const [ideas] = useState(() => someIdeas(4));
   const running = useAuiState((s) => s.thread.isRunning);
   const listening = useAuiState((s) => s.composer.dictation != null);
   const thread = useAuiState((s) => s.threads.mainThreadId);
@@ -92,9 +93,9 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
               <h2>What do you want to make?</h2>
             </div>
             <div className="chat-suggestions">
-              {SUGGESTIONS.map((s, i) => (
-                <button key={s} type="button" className="chat-suggest" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={() => aui.thread().append(s)}>
-                  {s}
+              {ideas.map((idea, i) => (
+                <button key={idea.label} type="button" className="chat-suggest" style={{ animationDelay: `${120 + i * 70}ms` }} onClick={() => aui.thread().append(idea.ask)}>
+                  {idea.label}
                 </button>
               ))}
             </div>
