@@ -4,7 +4,7 @@
     "document_type": "trajectories",
     "extensions": {
       "com.assistant-ui.tracelake": {
-        "converter": "antigravity-cli@1",
+        "converter": "claude-code@1",
         "atif_rfc": {
           "rfc": "0004",
           "url": "https://github.com/harbor-framework/harbor/pull/4134",
@@ -16,29 +16,44 @@
   "trajectories": [
     {
       "type": "trajectory",
-      "session_id": "a7e48841-9a8a-4042-852f-3a7f4257b8aa",
-      "trajectory_id": "a7e48841-9a8a-4042-852f-3a7f4257b8aa",
+      "session_id": "0ceef6f8-44d5-463d-8ecd-951559235a7e",
+      "trajectory_id": "0ceef6f8-44d5-463d-8ecd-951559235a7e",
       "trajectory": {
         "agent": {
-          "name": "antigravity-cli",
+          "name": "claude-code",
+          "version": "2.1.337",
           "model": {
-            "name": "gemini-4-neon-medium",
-            "provider": "google"
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
           }
         },
+        "environments": [
+          {
+            "cwd": "/work",
+            "vcs": {
+              "system": "git",
+              "branch": "main"
+            }
+          }
+        ],
         "extensions": {
           "com.assistant-ui.tracelake": {
-            "raw": "brain/a7e48841-9a8a-4042-852f-3a7f4257b8aa/.system_generated/logs/transcript_full.jsonl"
+            "raw": "-work/0ceef6f8-44d5-463d-8ecd-951559235a7e.jsonl"
           }
         },
-        "start_time": "2026-12-17T02:07:42Z",
-        "end_time": "2026-12-17T02:08:52Z",
+        "start_time": "2026-12-17T02:04:23.860Z",
+        "end_time": "2026-12-17T02:04:41.887Z",
         "final_metrics": {
-          "total_steps": 13,
-          "total_input_tokens": 42378,
-          "total_output_tokens": 1871,
-          "total_cache_read_tokens": 148668,
-          "total_duration_ms": 70000
+          "total_steps": 8,
+          "total_input_tokens": 154346,
+          "total_output_tokens": 1370,
+          "total_cache_read_tokens": 141295,
+          "total_cache_write_tokens": 13037,
+          "total_reasoning_tokens": 175,
+          "total_duration_ms": 18027,
+          "total_cost_usd": 0.160011,
+          "cost_source": "reported"
         },
         "status": "completed"
       },
@@ -46,19 +61,19 @@
         {
           "step_id": 1,
           "source": "user",
-          "start_time": "2026-12-17T02:07:42Z",
-          "end_time": "2026-12-17T02:07:42Z",
+          "start_time": "2026-12-17T02:04:23.860Z",
+          "end_time": "2026-12-17T02:04:23.860Z",
           "content": [
             {
               "type": "text",
-              "text": "<USER_REQUEST>\nAdd appOS to this app: pack it into a .wbn with appos() from @assistant-ui/appos/vite\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-17T02:07:42Z.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 4 Neon (Medium). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.\n</USER_SETTINGS_CHANGE>"
+              "text": "Add appOS to this app: pack it into a .wbn with appos() from @assistant-ui/appos/vite"
             }
           ],
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
-                1,
-                1
+                4,
+                4
               ]
             }
           }
@@ -66,602 +81,11 @@
         {
           "step_id": 2,
           "source": "agent",
-          "start_time": "2026-12-17T02:07:42Z",
-          "end_time": "2026-12-17T02:07:47Z",
+          "start_time": "2026-12-17T02:04:23.892Z",
           "content": [
             {
               "type": "action",
-              "action_id": "1.0"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                2,
-                3
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 9138,
-            "output_tokens": 92,
-            "cache_read_tokens": 0
-          },
-          "actions": [
-            {
-              "action_id": "1.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "ls -la /work",
-                "WaitMsBeforeAsync": 5000,
-                "toolSummary": "List workspace files"
-              },
-              "start_time": "2026-12-17T02:07:42Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "ls -la /work"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\ntotal 16\r\ndrwxr-xr-x 1 node node 256 Dec 17 02:07 .\r\ndrwxr-xr-x 1 root root  36 Dec 17 02:07 ..\r\ndrwxr-xr-x 1 node node 448 Dec 17 02:07 .git\r\n-rw-r--r-- 1 node node 693 Dec 17 02:07 index.html\r\n-rw-r--r-- 1 node node 426 Dec 17 02:07 package.json\r\ndrwxr-xr-x 1 node node  96 Dec 17 02:07 src\r\n-rw-r--r-- 1 node node 343 Dec 17 02:07 tsconfig.json\r\n-rw-r--r-- 1 node node 136 Dec 17 02:07 vite.config.ts\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:07:47Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 3,
-          "source": "agent",
-          "start_time": "2026-12-17T02:07:47Z",
-          "end_time": "2026-12-17T02:07:53Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "3.0"
-            },
-            {
-              "type": "action",
-              "action_id": "3.1"
-            },
-            {
-              "type": "action",
-              "action_id": "3.2"
-            },
-            {
-              "type": "action",
-              "action_id": "3.3"
-            },
-            {
-              "type": "action",
-              "action_id": "3.4"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                4,
-                9
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 2559,
-            "output_tokens": 170,
-            "cache_read_tokens": 6925
-          },
-          "actions": [
-            {
-              "action_id": "3.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/package.json"
-              },
-              "start_time": "2026-12-17T02:07:47Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:07:52Z\nCompleted At: 2026-12-17T02:07:53Z\nShowing lines 1-21 of 21\n1: {\n2:   \"name\": \"react-vite\",\n3:   \"private\": true,\n4:   \"version\": \"0.0.0\",\n5:   \"type\": \"module\",\n6:   \"scripts\": {\n7:     \"dev\": \"vite\",\n8:     \"build\": \"tsc --noEmit && vite build\"\n9:   },\n10:   \"dependencies\": {\n11:     \"react\": \"^19.3.1\",\n12:     \"react-dom\": \"^19.3.1\"\n13:   },\n14:   \"devDependencies\": {\n15:     \"@types/react\": \"^19.3.3\",\n16:     \"@types/react-dom\": \"^19.3.0\",\n17:     \"@vitejs/plugin-react\": \"^6.3.1\",\n18:     \"typescript\": \"^7.0.2\",\n19:     \"vite\": \"^8.4.3\"\n20:   }\n21: }"
-                }
-              ],
-              "end_time": "2026-12-17T02:07:52Z"
-            },
-            {
-              "action_id": "3.1",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/vite.config.ts"
-              },
-              "start_time": "2026-12-17T02:07:47Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:07:52Z\nCompleted At: 2026-12-17T02:07:53Z\nShowing lines 1-6 of 6\n1: import react from \"@vitejs/plugin-react\";\n2: import { defineConfig } from \"vite\";\n3: \n4: export default defineConfig({\n5:   plugins: [react()],\n6: });"
-                }
-              ],
-              "end_time": "2026-12-17T02:07:52Z"
-            },
-            {
-              "action_id": "3.2",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/index.html"
-              },
-              "start_time": "2026-12-17T02:07:47Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:07:52Z\nCompleted At: 2026-12-17T02:07:53Z\nShowing lines 1-30 of 30\n1: <!doctype html>\n2: <html lang=\"en\">\n3:   <head>\n4:     <meta charset=\"UTF-8\" />\n5:     <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n6:     <title>Hello</title>\n7:     <style>\n8:       :root {\n9:         color-scheme: light dark;\n10:         font-family: system-ui, sans-serif;\n11:       }\n12:       body {\n13:         margin: 0;\n14:         display: grid;\n15:         place-items: center;\n16:         min-height: 100vh;\n17:         background: light-dark(#fff, #111);\n18:         color: light-dark(#111, #eee);\n19:       }\n20:       button {\n21:         font: inherit;\n22:         padding: 0.5em 1em;\n23:       }\n24:     </style>\n25:   </head>\n26:   <body>\n27:     <div id=\"root\"></div>\n28:     <script type=\"module\" src=\"/src/main.tsx\"></script>\n29:   </body>\n30: </html>"
-                }
-              ],
-              "end_time": "2026-12-17T02:07:52Z"
-            },
-            {
-              "action_id": "3.3",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/tsconfig.json"
-              },
-              "start_time": "2026-12-17T02:07:47Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:07:52Z\nCompleted At: 2026-12-17T02:07:53Z\nShowing lines 1-15 of 15\n1: {\n2:   \"compilerOptions\": {\n3:     \"target\": \"ES2023\",\n4:     \"lib\": [\"ES2023\", \"DOM\"],\n5:     \"module\": \"ESNext\",\n6:     \"moduleResolution\": \"bundler\",\n7:     \"jsx\": \"react-jsx\",\n8:     \"types\": [\"vite/client\"],\n9:     \"strict\": true,\n10:     \"skipLibCheck\": true,\n11:     \"noEmit\": true,\n12:     \"allowImportingTsExtensions\": true\n13:   },\n14:   \"include\": [\"src\", \"vite.config.ts\"]\n15: }"
-                }
-              ],
-              "end_time": "2026-12-17T02:07:52Z"
-            },
-            {
-              "action_id": "3.4",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "ls -la /work/src",
-                "WaitMsBeforeAsync": 5000,
-                "toolSummary": "List src directory"
-              },
-              "start_time": "2026-12-17T02:07:47Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "ls -la /work/src"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\ntotal 4\r\ndrwxr-xr-x 1 node node  96 Dec 17 02:07 .\r\ndrwxr-xr-x 1 node node 256 Dec 17 02:07 ..\r\n-rw-r--r-- 1 node node 442 Dec 17 02:07 main.tsx\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:07:53Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 4,
-          "source": "agent",
-          "start_time": "2026-12-17T02:07:53Z",
-          "end_time": "2026-12-17T02:08:01Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "9.0"
-            },
-            {
-              "type": "action",
-              "action_id": "9.1"
-            },
-            {
-              "type": "action",
-              "action_id": "9.2"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                10,
-                13
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 3222,
-            "output_tokens": 151,
-            "cache_read_tokens": 7435
-          },
-          "actions": [
-            {
-              "action_id": "9.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/src/main.tsx"
-              },
-              "start_time": "2026-12-17T02:07:53Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:08:00Z\nCompleted At: 2026-12-17T02:08:01Z\nShowing lines 1-20 of 20\n1: import { StrictMode, useState } from \"react\";\n2: import { createRoot } from \"react-dom/client\";\n3: \n4: function App() {\n5:   const [count, setCount] = useState(0);\n6:   return (\n7:     <main>\n8:       <h1>Hello</h1>\n9:       <button onClick={() => setCount((c) => c + 1)}>\n10:         Clicked {count} {count === 1 ? \"time\" : \"times\"}\n11:       </button>\n12:     </main>\n13:   );\n14: }\n15: \n16: createRoot(document.getElementById(\"root\")!).render(\n17:   <StrictMode>\n18:     <App />\n19:   </StrictMode>,\n20: );"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:00Z"
-            },
-            {
-              "action_id": "9.1",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "which npm pnpm yarn bun node; npm --version; node --version",
-                "WaitMsBeforeAsync": 5000,
-                "toolSummary": "Check package managers and Node"
-              },
-              "start_time": "2026-12-17T02:07:53Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "which npm pnpm yarn bun node; npm --version; node --version"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\n/usr/local/bin/npm\r\n/usr/local/bin/yarn\r\n/usr/local/bin/node\r\n11.21.3\r\nv24.24.0\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:00Z"
-            },
-            {
-              "action_id": "9.2",
-              "type": "tool",
-              "executor": "environment",
-              "name": "search_web",
-              "arguments": {
-                "query": "\"@assistant-ui/appos\" vite appos wbn"
-              },
-              "start_time": "2026-12-17T02:07:53Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "The search for \"\"@assistant-ui/appos\" vite appos wbn\" returned the following summary:\nThe `@assistant-ui/appos` package is part of the **assistant-ui** ecosystem[1], providing the **appOS SDK** for building, bundling, and embedding mini-apps/capabilities into AI chat interfaces[2]. \n\nWithin this toolchain:\n* **`appos()` for Vite**: A build tool configuration helper integrated into Vite (`./vite`) to compile and bundle appOS code[2].\n* **`wbn` (Web Bundle)**: Formats applications or resources into a standardized packaging format (Web Bundle / `.wbn`), allowing self-contained web applications, components, or AI tool UI resources to be securely distributed, loaded, and sandboxed (often paired with features like MCP Apps or embedded via `<AppOSApp src />`)[1][3].\n\nSources:\n[1] [npmjs.com](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHNOfGH3w_KqyaIVzBNhtSjC_GBgAvY3muLR5JYdBaEZtHGccXKM6L8EN5oV7AasazpSUTR-BIsFEL74rxtE5qOnfjtc83ZPkL4YTLnU8lB3EQPa57PMI5eatms)\n[2] [npm.io](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE20V063lHneDnCOHrUEBE5EdNGXZfwSzoG2HEqwEbWfBzJ0j2koHoihEu6msEVAv0j1ypirDaAFlhjnECxodQi91SM1K_tV1J0a0Px8lfu66VEzlAQJ5bn04NTWJt0AQ==)\n[3] [assistant-ui.com](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQG8jPgVnIWnZZiJTHflxiUqZWsJ6ue_9L8wxLp3kKfBXk0CTGiGMy5cLenJpMKwq9_ld2l40Q-RGTsnzs0-9wnSf6seaukztyZrsZaDyaKgs2WJZ7E1C4tCNmmEbmCfJ7izqnwQLA==)\n\nNote: Source URLs are HTTP redirects; check where they resolve if you need the direct link."
-                }
-              ],
-              "end_time": "2026-12-17T02:08:01Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 5,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:06Z",
-          "end_time": "2026-12-17T02:08:10Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "13.0"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                14,
-                15
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 3089,
-            "output_tokens": 94,
-            "cache_read_tokens": 8608
-          },
-          "actions": [
-            {
-              "action_id": "13.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "npm view @assistant-ui/appos version peerDependencies dependencies exports",
-                "WaitMsBeforeAsync": 10000,
-                "toolSummary": "Inspect @assistant-ui/appos package info"
-              },
-              "start_time": "2026-12-17T02:08:06Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "npm view @assistant-ui/appos version peerDependencies dependencies exports"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\nversion = '0.0.40'\r\npeerDependencies = { vite: '^8.0.0', statewire: '^0.38.0' }\r\ndependencies = { wbn: '0.0.10', 'esbuild-wasm': '0.28.2' }\r\nexports = {\r\n  '.': {\r\n    types: './dist/types/packages/appos/src/index.d.ts',\r\n    default: './dist/index.js'\r\n  },\r\n  './next': {\r\n    types: './dist/types/packages/appos/src/next/adapter.d.ts',\r\n    default: './dist/next.js'\r\n  },\r\n  './pack': {\r\n    types: './dist/types/packages/appos/src/pack.d.ts',\r\n    default: './dist/pack.js'\r\n  },\r\n  './vite': {\r\n    types: './dist/types/packages/appos/src/vite.d.ts',\r\n    default: './dist/vite.js'\r\n  },\r\n  './statewire': {\r\n    types: './dist/types/packages/appos/src/statewire.d.ts',\r\n    default: './dist/statewire.js'\r\n  }\r\n}\r\nnpm notice\r\nnpm notice New major version of npm available! 11.21.3 -> 12.2.3\r\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\r\nnpm notice To update run: npm install -g npm@12.2.3\r\nnpm notice\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:10Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 6,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:11Z",
-          "end_time": "2026-12-17T02:08:16Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "15.0"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                16,
-                17
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 2178,
-            "output_tokens": 168,
-            "cache_read_tokens": 10004
-          },
-          "actions": [
-            {
-              "action_id": "15.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "npm view @assistant-ui/appos peerDependenciesMeta",
-                "WaitMsBeforeAsync": 10000,
-                "toolSummary": "Check peerDependenciesMeta"
-              },
-              "start_time": "2026-12-17T02:08:11Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "npm view @assistant-ui/appos peerDependenciesMeta"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\n{ vite: { optional: true }, statewire: { optional: true } }\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:16Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 7,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:16Z",
-          "end_time": "2026-12-17T02:08:23Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "17.0"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                18,
-                19
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 2267,
-            "output_tokens": 84,
-            "cache_read_tokens": 10133
-          },
-          "actions": [
-            {
-              "action_id": "17.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "npm install -D @assistant-ui/appos",
-                "WaitMsBeforeAsync": 10000,
-                "toolSummary": "Install @assistant-ui/appos and dependencies"
-              },
-              "start_time": "2026-12-17T02:08:16Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "npm install -D @assistant-ui/appos"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\n\r\nadded 30 packages, and audited 31 packages in 3s\r\n\r\n8 packages are looking for funding\r\n  run `npm fund` for details\r\n\r\nfound 0 vulnerabilities\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:23Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 8,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:26Z",
-          "end_time": "2026-12-17T02:08:32Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "19.0"
-            },
-            {
-              "type": "action",
-              "action_id": "19.1"
-            },
-            {
-              "type": "action",
-              "action_id": "19.2"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                20,
-                23
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 2204,
-            "output_tokens": 202,
-            "cache_read_tokens": 10351
-          },
-          "actions": [
-            {
-              "action_id": "19.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "ls -la /work/node_modules/@assistant-ui/appos",
-                "WaitMsBeforeAsync": 5000,
-                "toolSummary": "List @assistant-ui/appos package files"
-              },
-              "start_time": "2026-12-17T02:08:26Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "ls -la /work/node_modules/@assistant-ui/appos"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\ntotal 56\r\ndrwxr-xr-x 1 node node   224 Dec 17 02:08 .\r\ndrwxr-xr-x 1 node node    96 Dec 17 02:08 ..\r\n-rw-r--r-- 1 node node 35841 Dec 17 02:08 CHANGELOG.md\r\n-rw-r--r-- 1 node node  1073 Dec 17 02:08 LICENSE\r\n-rw-r--r-- 1 node node 10200 Dec 17 02:08 README.md\r\ndrwxr-xr-x 1 node node   416 Dec 17 02:08 dist\r\n-rw-r--r-- 1 node node  1574 Dec 17 02:08 package.json\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:31Z"
-            },
-            {
-              "action_id": "19.1",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/node_modules/@assistant-ui/appos/dist/types/packages/appos/src/vite.d.ts"
-              },
-              "start_time": "2026-12-17T02:08:26Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:08:32Z\nCompleted At: 2026-12-17T02:08:32Z\nShowing lines 1-37 of 37\n1: import type { Plugin } from \"vite\";\n2: export interface AppOSPluginOptions {\n3:     /**\n4:      * Where to write the .wbn, relative to the Vite root (default \"app.wbn\" in `build.outDir`, so \"dist/app.wbn\").\n5:      * \"[hash]\" in the name becomes the first 12 hex digits of its SHA-256. Vite's unpacked build goes to\n6:      * node_modules/.appos/dist/, and `build.outDir` holds only the bundle: a build empties it first, as Vite does, when\n7:      * `out` is inside it and it is inside the root.\n8:      */\n9:     out?: string;\n10:     /**\n11:      * Whether to give index.html a web app manifest when it links none (default true). appOS reads only the manifest\n12:      * the page links (<link rel=\"manifest\">). The plugin links public/'s manifest.webmanifest or manifest.json; with\n13:      * neither, `vite build` writes manifest.webmanifest (named for the page's <title>, else package.json's name;\n14:      * start_url \"/\"), `vite` serves it, and index.html links it. The page's own link always wins. false adds, writes and\n15:      * serves nothing: appOS requires a linked manifest, so the app then links its own.\n16:      */\n17:     manifest?: boolean;\n18:     /**\n19:      * The app's server, as withAppOS makes one of a Next app's route handlers. `main`, relative to the Vite root, is a\n20:      * module whose default export is `{ fetch(request) }` (a WinterTC module; it may use import.meta.glob and the app's\n21:      * aliases); `routes` are the paths it answers, Next-style (\"/api/chat\", \"/api/items/[id]\", \"/docs/[...slug]\"), 1 to\n22:      * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's appos.server, and puts a\n23:      * small script in the page. Inside appOS, the app's requests to those paths then go to its server in the appOS\n24:      * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.\n25:      * Every file of a bundle is public, the server's too: secrets go in `appos secrets`, never in its code.\n26:      */\n27:     server?: {\n28:         main: string;\n29:         routes: string[];\n30:     };\n31: }\n32: /**\n33:  * Builds the app into node_modules/.appos/dist/ and packs it into `out` (in `build.outDir`) once `vite build` has\n34:  * written it, and links (and, for an app without one, writes) a\n35:  * web app manifest when index.html links none.\n36:  */\n37: export declare function appos({ out, manifest: writeManifest, server }?: AppOSPluginOptions): Plugin;"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:32Z"
-            },
-            {
-              "action_id": "19.2",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/node_modules/@assistant-ui/appos/dist/vite.js"
-              },
-              "start_time": "2026-12-17T02:08:26Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:08:32Z\nCompleted At: 2026-12-17T02:08:32Z\nShowing lines 1-312 of 312\n1: import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from \"node:fs\";\n2: import { dirname, isAbsolute, join, relative, resolve } from \"node:path\";\n3: import { fileURLToPath } from \"node:url\";\n4: import { r as manifestPath, t as pack } from \"./chunks/pack.js\";\n5: import { a as ApiUses, n as declareServer, r as defaultManifest, t as SERVER_MAIN } from \"./chunks/default-manifest.js\";\n6: // packages/appos/src/backend-build.ts\n7: /**\n8: * \"react\" read as tap's react-shim in the modules `applies` names, so a hook inside a tap resource (a statewire host)\n9: * runs as tap's. A resolver rather than an alias: the shim itself imports react. Where the app has no tap, react stays.\n10: */\n11: function reactShim(applies) {\n12: \treturn {\n13: \t\tname: \"appos-backend-react-shim\",\n14: \t\tenforce: \"pre\",\n15: \t\tasync resolveId(source, importer, options) {\n16: \t\t\tif (source !== \"react\" || !importer || !applies(importer)) return null;\n17: \t\t\treturn await this.resolve(\"@assistant-ui/tap/react-shim\", importer, {\n18: \t\t\t\t...options,\n19: \t\t\t\tskipSelf: true\n20: \t\t\t}) ?? null;\n21: \t\t}\n22: \t};\n23: }\n24: /** `entry` bundled with Vite into `outDir`/`fileName` (a path under it), one module with nothing else to load. */\n25: async function bundleBackend({ root, entry, outDir, fileName, shimIn, mode, alias, define, minify = true }) {\n26: \tconst { build } = await import(\"vite\");\n27: \tawait build({\n28: \t\tconfigFile: false,\n29: \t\troot,\n30: \t\t...mode && { mode },\n31: \t\tlogLevel: \"warn\",\n32: \t\tresolve: { ...alias && { alias } },\n33: \t\tplugins: [reactShim(shimIn)],\n34: \t\tdefine: {\n35: \t\t\t...define,\n36: \t\t\t\"process.env.NODE_ENV\": JSON.stringify(\"production\")\n37: \t\t},\n38: \t\tpublicDir: false,\n39: \t\tbuild: {\n40: \t\t\toutDir,\n41: \t\t\temptyOutDir: false,\n42: \t\t\tcopyPublicDir: false,\n43: \t\t\ttarget: \"es2022\",\n44: \t\t\tminify,\n45: \t\t\tlib: {\n46: \t\t\t\tentry,\n47: \t\t\t\tformats: [\"es\"],\n48: \t\t\t\tfileName: () => fileName\n49: \t\t\t},\n50: \t\t\trolldownOptions: {\n51: \t\t\t\texternal: [/^cloudflare:/, /^node:/],\n52: \t\t\t\toutput: { codeSplitting: false }\n53: \t\t\t}\n54: \t\t}\n55: \t});\n56: }\n57: // packages/appos/src/startup.ts\n58: /**\n59: * The entry's static import graph, before Vite loses the distinction between startup and lazy chunks.\n60: * Keep this build input out of the app's pages. The packer consumes it and writes a byte boundary.\n61: * Extra entry points come from observing an app's first useful screen (e.g. Riff awaits a dynamic import).\n62: */\n63: function startupInput(bundle, extra = []) {\n64: \tconst files = /* @__PURE__ */ new Set();\n65: \tconst visit = (name) => {\n66: \t\tconst chunk = bundle[name];\n67: \t\tif (!chunk || chunk.type !== \"chunk\" || files.has(name)) return;\n68: \t\tfiles.add(name);\n69: \t\tfor (const css of chunk.viteMetadata?.importedCss ?? []) files.add(css);\n70: \t\tfor (const dependency of chunk.imports) visit(dependency);\n71: \t};\n72: \tfor (const chunk of Object.values(bundle)) {\n73: \t\tif (chunk.type !== \"chunk\") continue;\n74: \t\tconst id = chunk.facadeModuleId?.replaceAll(\"\\\\\", \"/\");\n75: \t\tif (chunk.isEntry && id?.endsWith(\"/index.html\") || extra.some((path) => id?.endsWith(\"/\" + path))) visit(chunk.fileName);\n76: \t}\n77: \tif (!files.size) return;\n78: \tfor (const path of Object.keys(bundle)) if (/(^|\\/)geist-latin-wght-normal-[^/]+\\.woff2$/.test(path)) files.add(path);\n79: \treturn {\n80: \t\ttype: \"asset\",\n81: \t\tfileName: \".vite/appos-startup.json\",\n82: \t\tsource: JSON.stringify([...files].sort())\n83: \t};\n84: }\n85: // packages/appos/src/vite.ts\n86: /** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */\n87: var PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(\".ts\") ? \"./next/page.ts\" : \"./next-page.js\", import.meta.url));\n88: var PAGE_ID = \"virtual:appos-page\";\n89: /** Where `vite build` writes the app before it is packed, relative to the Vite root. */\n90: var STAGE = \"node_modules/.appos/dist\";\n91: /** Whether `path` is strictly inside `dir`. */\n92: var inside = (dir, path) => {\n93: \tconst r = relative(dir, path);\n94: \treturn r !== \"\" && !r.startsWith(\"..\") && !isAbsolute(r);\n95: };\n96: /**\n97: * Builds the app into node_modules/.appos/dist/ and packs it into `out` (in `build.outDir`) once `vite build` has\n98: * written it, and links (and, for an app without one, writes) a\n99: * web app manifest when index.html links none.\n100: */\n101: function appos({ out, manifest: writeManifest = true, server } = {}) {\n102: \tif (server && (!server.main || !Array.isArray(server.routes) || !server.routes.length)) throw new Error(\"appos(): server must be { main: \\\"server.ts\\\", routes: [\\\"/api/chat\\\"] }.\");\n103: \tlet config;\n104: \tlet bundleDir = \"dist\";\n105: \tlet emptyBundleDir;\n106: \tlet written = false;\n107: \tlet generated;\n108: \tlet uses;\n109: \t/**\n110: \t* What index.html (`html`) is missing: undefined when it links a manifest (the author's link wins) or with\n111: \t* manifest: false; else the link to add, to public/'s manifest.webmanifest or manifest.json, or to `source`, the\n112: \t* manifest written for an app without one.\n113: \t*/\n114: \tconst manifestFor = (html) => {\n115: \t\tif (!writeManifest || manifestPath(html, \"/index.html\")) return void 0;\n116: \t\tconst pub = config.publicDir;\n117: \t\tconst own = pub ? [\"manifest.webmanifest\", \"manifest.json\"].find((f) => existsSync(join(pub, f))) : void 0;\n118: \t\tif (own) return { href: `${config.base}${own}` };\n119: \t\tconst expanded = html.replace(/%(\\S+?)%/g, (text, name) => Object.hasOwn(config.env, name) ? String(config.env[name]) : text);\n120: \t\treturn {\n121: \t\t\thref: `${config.base}manifest.webmanifest`,\n122: \t\t\tsource: `${JSON.stringify(defaultManifest(config.root, expanded, \"App\"), null, 2)}\\n`\n123: \t\t};\n124: \t};\n125: \treturn {\n126: \t\tname: \"appos\",\n127: \t\tapplyToEnvironment: (environment) => environment.config.consumer === \"client\",\n128: \t\tconfigEnvironment(name, env, { command }) {\n129: \t\t\tif (command !== \"build\" || name !== \"client\") return;\n130: \t\t\tbundleDir = env.build?.outDir ?? \"dist\";\n131: \t\t\temptyBundleDir = env.build?.emptyOutDir;\n132: \t\t\treturn { build: {\n133: \t\t\t\toutDir: STAGE,\n134: \t\t\t\temptyOutDir: true\n135: \t\t\t} };\n136: \t\t},\n137: \t\tconfigResolved(resolved) {\n138: \t\t\tconfig = resolved;\n139: \t\t\tif (resolved.command === \"build\" && ![\n140: \t\t\t\t\"/\",\n141: \t\t\t\t\"./\",\n142: \t\t\t\t\"\"\n143: \t\t\t].includes(resolved.base)) throw new Error(`appos(): base is ${JSON.stringify(resolved.base)}, but an appOS bundle serves the app from its root. Set base to \"/\" or \"./\" (or leave it out).`);\n144: \t\t},\n145: \t\tresolveId(id) {\n146: \t\t\treturn server && id === PAGE_ID ? `\\0${PAGE_ID}` : void 0;\n147: \t\t},\n148: \t\tload(id) {\n149: \t\t\treturn server && id === `\\0${PAGE_ID}` ? `import { install } from ${JSON.stringify(PAGE_RUNTIME)};\\ninstall();\\n` : void 0;\n150: \t\t},\n151: \t\tconfigureServer(server) {\n152: \t\t\tserver.middlewares.use((req, res, next) => {\n153: \t\t\t\tif (new URL(req.url ?? \"/\", \"http://localhost\").pathname !== `${config.base}manifest.webmanifest`) return next();\n154: \t\t\t\tconst index = join(config.root, \"index.html\");\n155: \t\t\t\tconst source = existsSync(index) ? manifestFor(readFileSync(index, \"utf8\"))?.source : void 0;\n156: \t\t\t\tif (!source) return next();\n157: \t\t\t\tres.setHeader(\"Content-Type\", \"application/manifest+json\");\n158: \t\t\t\tres.end(source);\n159: \t\t\t});\n160: \t\t},\n161: \t\ttransformIndexHtml: {\n162: \t\t\torder: \"pre\",\n163: \t\t\thandler(html, ctx) {\n164: \t\t\t\tif (ctx.path !== \"/index.html\") return;\n165: \t\t\t\tconst missing = manifestFor(html);\n166: \t\t\t\tgenerated = missing?.source;\n167: \t\t\t\tconst tags = missing ? [{\n168: \t\t\t\t\ttag: \"link\",\n169: \t\t\t\t\tattrs: {\n170: \t\t\t\t\t\trel: \"manifest\",\n171: \t\t\t\t\t\thref: missing.href\n172: \t\t\t\t\t},\n173: \t\t\t\t\tinjectTo: \"head\"\n174: \t\t\t\t}] : [];\n175: \t\t\t\tif (server && !ctx.server) tags.push({\n176: \t\t\t\t\ttag: \"script\",\n177: \t\t\t\t\tattrs: { type: \"module\" },\n178: \t\t\t\t\tchildren: `import ${JSON.stringify(PAGE_ID)};`,\n179: \t\t\t\t\tinjectTo: \"head-prepend\"\n180: \t\t\t\t});\n181: \t\t\t\treturn tags;\n182: \t\t\t}\n183: \t\t},\n184: \t\tbuildStart() {\n185: \t\t\twritten = false;\n186: \t\t\tgenerated = void 0;\n187: \t\t\tuses = new ApiUses(config.root);\n188: \t\t},\n189: \t\ttransform: {\n190: \t\t\torder: \"pre\",\n191: \t\t\thandler(code, id) {\n192: \t\t\t\tuses?.scan(code, id);\n193: \t\t\t}\n194: \t\t},\n195: \t\tgenerateBundle(_options, bundle) {\n196: \t\t\tconst input = startupInput(bundle);\n197: \t\t\tif (input) this.emitFile(input);\n198: \t\t\tif (generated && !(\"manifest.webmanifest\" in bundle)) this.emitFile({\n199: \t\t\t\ttype: \"asset\",\n200: \t\t\t\tfileName: \"manifest.webmanifest\",\n201: \t\t\t\tsource: generated\n202: \t\t\t});\n203: \t\t},\n204: \t\twriteBundle() {\n205: \t\t\twritten = true;\n206: \t\t},\n207: \t\tasync closeBundle() {\n208: \t\t\tif (!written || config.command !== \"build\") return;\n209: \t\t\tconst { root } = config;\n210: \t\t\tconst outDir = resolve(root, this.environment.config.build.outDir);\n211: \t\t\tconst dir = resolve(root, bundleDir);\n212: \t\t\tconst target = resolve(root, out ?? join(bundleDir, \"app.wbn\"));\n213: \t\t\tif (inside(dir, target) && inside(root, dir) && emptyBundleDir !== false) rmSync(dir, {\n214: \t\t\t\trecursive: true,\n215: \t\t\t\tforce: true\n216: \t\t\t});\n217: \t\t\tif (server) await buildServer(config, server, outDir);\n218: \t\t\tawait buildActors(config, outDir);\n219: \t\t\tconst manifestFile = linkedManifest(outDir);\n220: \t\t\tconst said = manifestFile && uses?.declare(manifestFile, outDir);\n221: \t\t\tif (said) config.logger.warn(`appos: ${said}`);\n222: \t\t\tconst r = await pack({\n223: \t\t\t\tdir: outDir,\n224: \t\t\t\tout: target\n225: \t\t\t});\n226: \t\t\tconfig.logger.info(`appos: packed ${relative(root, outDir) || \".\"} into ${relative(root, r.out)} (${r.files} files, ${Math.round(r.size / 1024)} KB)`);\n227: \t\t}\n228: \t};\n229: }\n230: /**\n231: * Bundles the app's server into `outDir`/_appos/server.js with Vite (the app's aliases and defines, import.meta.glob),\n232: * one module with nothing to import, and declares it, with its routes, as the manifest's appos.server.\n233: */\n234: async function buildServer(config, server, outDir) {\n235: \tconst { build } = await import(\"vite\");\n236: \tconst entry = resolve(config.root, server.main);\n237: \tif (!existsSync(entry)) throw new Error(`appos(): server.main ${server.main} doesn't exist (it is relative to the Vite root, ${config.root}).`);\n238: \tconst file = join(outDir, SERVER_MAIN);\n239: \tmkdirSync(dirname(file), { recursive: true });\n240: \tawait build({\n241: \t\tconfigFile: false,\n242: \t\troot: config.root,\n243: \t\tmode: config.mode,\n244: \t\tlogLevel: \"warn\",\n245: \t\tresolve: { alias: config.resolve.alias },\n246: \t\tdefine: config.define,\n247: \t\tpublicDir: false,\n248: \t\tbuild: {\n249: \t\t\toutDir: dirname(file),\n250: \t\t\temptyOutDir: false,\n251: \t\t\tcopyPublicDir: false,\n252: \t\t\tminify: config.build.minify,\n253: \t\t\tlib: {\n254: \t\t\t\tentry,\n255: \t\t\t\tformats: [\"es\"],\n256: \t\t\t\tfileName: () => \"server.js\"\n257: \t\t\t},\n258: \t\t\trolldownOptions: { output: { codeSplitting: false } }\n259: \t\t}\n260: \t});\n261: \tconst manifestFile = linkedManifest(outDir);\n262: \tif (!manifestFile) throw new Error(\"appos(): an app with a server needs a web app manifest, to declare it in.\");\n263: \tdeclareServer(manifestFile, [...server.routes]);\n264: }\n265: /**\n266: * The app's LiveWorkers whose manifest names their source rather than a built module (appos.actors' `main` is a file\n267: * under the Vite root, not in the build): each source bundled into `outDir` as one ES module (bundleBackend, as appOS's\n268: * own apps build theirs), at backend/<the first class that names it>.js, and the built manifest's `main` names that. A\n269: * file the build already has at that path fails the build rather than being written over. In the app's own code (not a\n270: * package's) \"react\" is tap's react-shim when the app has it (statewire's hosts are tap resources).\n271: */\n272: async function buildActors(config, outDir) {\n273: \tconst manifestFile = linkedManifest(outDir);\n274: \tif (!manifestFile) return;\n275: \tconst manifest = JSON.parse(readFileSync(manifestFile, \"utf8\"));\n276: \tconst actors = manifest.appos?.actors;\n277: \tif (!actors || typeof actors !== \"object\") return;\n278: \tconst built = /* @__PURE__ */ new Map();\n279: \tfor (const [name, actor] of Object.entries(actors)) {\n280: \t\tconst main = typeof actor?.main === \"string\" ? actor.main.replace(/^\\/+/, \"\") : void 0;\n281: \t\tif (!main || existsSync(join(outDir, main))) continue;\n282: \t\tconst entry = resolve(config.root, main);\n283: \t\tif (!existsSync(entry) || statSync(entry).isDirectory()) throw new Error(`appos(): appos.actors.${name}.main is ${main}, which is neither in the build nor a file under the Vite root (${config.root}).`);\n284: \t\tlet file = built.get(entry);\n285: \t\tif (!file) {\n286: \t\t\tfile = `backend/${name}.js`;\n287: \t\t\tif (existsSync(join(outDir, file))) throw new Error(`appos(): the build already has ${file}, where appos.actors.${name}'s module would go. Rename that file.`);\n288: \t\t\tawait bundleBackend({\n289: \t\t\t\troot: config.root,\n290: \t\t\t\tentry,\n291: \t\t\t\toutDir,\n292: \t\t\t\tfileName: file,\n293: \t\t\t\tshimIn: (id) => !/[\\\\/]node_modules[\\\\/]/.test(id),\n294: \t\t\t\tmode: config.mode,\n295: \t\t\t\talias: config.resolve.alias,\n296: \t\t\t\tdefine: config.define,\n297: \t\t\t\tminify: config.build.minify\n298: \t\t\t});\n299: \t\t\tbuilt.set(entry, file);\n300: \t\t}\n301: \t\tactor.main = file;\n302: \t}\n303: \tif (built.size) writeFileSync(manifestFile, JSON.stringify(manifest));\n304: }\n305: /** The manifest the built index.html links, in `outDir`; undefined when it links none the build has. */\n306: function linkedManifest(outDir) {\n307: \tconst index = join(outDir, \"index.html\");\n308: \tconst linked = existsSync(index) ? manifestPath(readFileSync(index, \"utf8\"), \"/index.html\") : void 0;\n309: \tconst file = linked && join(outDir, linked);\n310: \treturn file && existsSync(file) ? file : void 0;\n311: }\n312: export { appos };"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:32Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 9,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:32Z",
-          "end_time": "2026-12-17T02:08:35Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "23.0"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                24,
-                25
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 6473,
-            "output_tokens": 70,
-            "cache_read_tokens": 12553
-          },
-          "actions": [
-            {
-              "action_id": "23.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/node_modules/@assistant-ui/appos/README.md"
-              },
-              "start_time": "2026-12-17T02:08:32Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:08:35Z\nCompleted At: 2026-12-17T02:08:35Z\nShowing lines 1-193 of 193\n1: # @assistant-ui/appos\n2: \n3: The app side of appOS: the SDK an app's page imports, and the build tools\n4: that make the app a bundle. A website that runs apps imports the host side,\n5: [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).\n6: \n7: ```ts\n8: import { appos } from \"@assistant-ui/appos\";\n9: \n10: const model = await appos.LanguageModel.create();\n11: console.log(await model.prompt(\"Hello\"));\n12: ```\n13: \n14: `appos.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n15: \n16: appOS shows an app once its page has first painted. An app that paints before\n17: it looks ready holds it off: `const show = appos.delayShow()` as it starts,\n18: then `show()` once it's ready (appOS waits a few seconds at most).\n19: \n20: ## Keeping data\n21: \n22: An app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\n23: ephemeral cache. Safari and the iPhone app wipe it every time they quit, and\n24: every browser keeps it apart for each site the app is embedded in. Real data\n25: goes in files or the app's backend: a LiveWorker (`appos.actors`; open the\n26: file's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for\n27: the person. Keep only what can be rebuilt from there (a view setting, a copy\n28: for speed) in the frame. A secret a person gives the app goes to its backend,\n29: sealed with `env.appos.sealKey()`.\n30: \n31: ## Shared state with Statewire\n32: \n33: `@assistant-ui/appos/statewire` serves a file's state from its LiveWorker\n34: with [Statewire](https://www.npmjs.com/package/statewire), live to the page\n35: and as an MCP server to agents. Install `statewire` (0.38) beside it; an app\n36: that doesn't use Statewire needs neither.\n37: \n38: ```ts\n39: // the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\n40: import { fileEvents, statewireFile } from \"@assistant-ui/appos/statewire\";\n41: #serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\n42: fetch(request) { return this.#serve(request); } // the page, at /sw\n43: onMcp(request) { return this.#serve(request); } // agents\n44: \n45: // the page\n46: import { cloudTransport } from \"@assistant-ui/appos/statewire\";\n47: const { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });\n48: ```\n49: \n50: Callers are the people appOS verified (`this.caller.auth`, their roles in\n51: `this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\n52: attaches only from appOS's own pages.\n53: \n54: ## Making the bundle\n55: \n56: Pack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n57: \n58: ```ts\n59: import { pack } from \"@assistant-ui/appos/pack\";\n60: \n61: const { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n62: // \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n63: ```\n64: \n65: or from a shell, with the package's `appos-pack` bin (a hand-written page, or\n66: another bundler's output; `--out` defaults to `dist/app.wbn`, and must be\n67: outside the folder it packs):\n68: \n69: ```sh\n70: appos-pack site --out dist/app.wbn\n71: # appos: packed site into dist/app.wbn (3 files, 2 KB)\n72: ```\n73: \n74: A content-hashed name gives the app a new identity, and new\n75: storage, on every change; use a stable name if the app keeps data.\n76: \n77: A Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`\n78: has `vite build` write the app into `node_modules/.appos/dist/` and packs it\n79: into `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n80: `build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\n81: app manifest, which it finds as the web does, by `index.html`'s\n82: `<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n83: `public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\n84: a `manifest.webmanifest` named for the page's `<title>`, else\n85: `package.json`'s `name` (without its scope), with `start_url` `/`, which the\n86: build writes and `vite` dev serves. With no icon in it, appOS uses the page's\n87: `<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n88: `appos({ manifest: false })` adds nothing.\n89: \n90: ```ts\n91: // assistant/vite.config.ts\n92: import react from \"@vitejs/plugin-react\";\n93: import { appos } from \"@assistant-ui/appos/vite\";\n94: import { defineConfig } from \"vite\";\n95: \n96: export default defineConfig({ plugins: [react(), appos({ out: \"../../public/apps/assistant.wbn\" })] });\n97: ```\n98: \n99: An app with a LiveWorker names its source in the manifest, and the build bundles it\n100: into the app (one ES module, `backend/<Class>.js`) and names that instead:\n101: `\"appos\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n102: \n103: An app with a server names it, as `withAppOS` finds a Next app's route handlers:\n104: `appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n105: `main`, relative to the Vite root, is a module whose default export is\n106: `{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n107: `routes` are the paths it answers, Next-style. `vite build` bundles it into\n108: `_appos/server.js`, declares it as the manifest's `appos.server`, and puts a\n109: small script first in the page. In appOS the app's requests to those paths\n110: go to its server in the appOS cloud, and only there: signed out they answer\n111: 401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\n112: and with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\n113: with no appOS shell (the page in a tab of its own, or embedded in a site with\n114: appos-host) does the same module run in the app's page. Like every\n115: file of a bundle, the server's code is public: secrets go in `appos secrets`,\n116: which its LiveWorkers get as `env` too (a Next app's `.env` files, else the\n117: app's `.env` or `--env <file>`).\n118: \n119: ## The APIs an app uses\n120: \n121: An app's manifest lists the appOS APIs it may use in `appos.apis`. The list is\n122: a ceiling, not a grant: a call to an API it doesn't list fails at once with a\n123: `CloudError` of code `\"not-declared\"`, whose message names the entry to add,\n124: and appOS asks the person nothing.\n125: \n126: ```json\n127: { \"name\": \"Riff\", \"appos\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n128: ```\n129: \n130: | Entry | What it covers | The person is asked |\n131: | --- | --- | --- |\n132: | `\"ai\"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n133: | `\"microphone\"` | `appos.voice.transcribe` | the first time it listens |\n134: | `\"notifications\"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n135: | `\"files\"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n136: | `\"install\"` | `appos.install` | appOS's install prompt, as before |\n137: | `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n138: \n139: What has a field of its own is declared there, as before: `appos.network`\n140: (what its server and LiveWorkers may fetch), `appos.actors` (LiveWorkers, and\n141: sharing their files), `appos.server`, `appos.connections`, `appos.storage`,\n142: `appos.openWeb`, `appos.mcp`, and `appos.permissions` (`clipboard-read`,\n143: `local-network`). What every app has needs no entry: the file it runs\n144: (`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n145: `openSettings`, `openExternal`, `embed` and `embedFile`.\n146: \n147: A manifest without `appos.apis` is from before it: appOS leaves every API open\n148: to it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\n149: each API the app's code calls (`appos()` reads every module the build reads,\n150: `withAppOS` the app's own source files), keep what it lists, and say what they\n151: added. A manifest without the field gets one, so every build declares its\n152: APIs. A call the build can't see (through a package `withAppOS` doesn't read,\n153: say) fails with `\"not-declared\"`: add the entry it names.\n154: \n155: A Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:\n156: wrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n157: `.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n158: `out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\n159: in `appos()`: the build then fails when no page links a manifest. `next dev` is\n160: untouched. Nothing else to install: the adapter bundles route handlers with\n161: `esbuild-wasm`, a dependency with no install script.\n162: \n163: A build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`\n164: does, or a site that embeds the app and builds it for appOS) is only for appOS:\n165: it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\n166: so the two can run at the same time. It checks its own types with\n167: `node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\n168: as it is.\n169: \n170: ```ts\n171: // next.config.ts\n172: import { withAppOS } from \"@assistant-ui/appos/next\";\n173: \n174: export default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n175: ```\n176: \n177: ## Install\n178: \n179: ```sh\n180: pnpm add @assistant-ui/appos\n181: ```\n182: \n183: Until 0.0.5, `@assistant-ui/appos` was the host side, now\n184: `@assistant-ui/appos-host`.\n185: \n186: ## Developing it\n187: \n188: In the appOS repo, apps import this package's source (`exports`); npm gets\n189: `dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n190: `pnpm client:build` writes it, and nothing in git holds it. A version bump of\n191: its package.json on main publishes it (`.github/workflows/npm-publish.yml`).\n192: `pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app\n193: there, after running the folder's `build` script (`--no-build` skips it)."
-                }
-              ],
-              "end_time": "2026-12-17T02:08:35Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 10,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:35Z",
-          "end_time": "2026-12-17T02:08:42Z",
-          "content": [
-            {
-              "type": "reasoning",
-              "reasoning": {
-                "text": "Package dependency placement requires verification since bundling plugins typically reside in development dependencies. Inspecting configuration structures to confirm standard plugin usage for the packaging utility.\n\n"
-              }
-            },
-            {
-              "type": "action",
-              "action_id": "25.0"
+              "action_id": "toolu_01ApiXdHMHHG4ns5ssW7A29z"
             }
           ],
           "extensions": {
@@ -672,184 +96,380 @@
               ]
             }
           },
-          "metrics": {
-            "input_tokens": 3804,
-            "output_tokens": 421,
-            "cache_read_tokens": 19024
-          },
+          "end_time": "2026-12-17T02:04:25.067Z",
           "actions": [
             {
-              "action_id": "25.0",
+              "action_id": "toolu_01ApiXdHMHHG4ns5ssW7A29z",
               "type": "tool",
               "executor": "environment",
-              "name": "edit_file",
+              "name": "Bash",
               "arguments": {
-                "Path": "/work/vite.config.ts",
-                "Replacement": "import { appos } from \"@assistant-ui/appos/vite\";\nimport react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react(), appos()],\n});",
-                "Target": "import react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react()],\n});"
+                "command": "ls -a && cat package.json && cat vite.config.* 2>/dev/null; ls node_modules/@assistant-ui 2>/dev/null"
               },
-              "start_time": "2026-12-17T02:08:35Z",
+              "start_time": "2026-12-17T02:04:25.018Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "ls -a && cat package.json && cat vite.config.* 2>/dev/null; ls node_modules/@assistant-ui 2>/dev/null",
+                  "cwd": "/work"
+                }
+              },
               "output": [
                 {
                   "type": "text",
-                  "text": "Made 1 replacement in /work/vite.config.ts starting at line 1 (+2/-1 lines)."
+                  "text": "Exit code 2\n.\n..\n.git\nindex.html\npackage.json\nsrc\ntsconfig.json\nvite.config.ts\n{\n  \"name\": \"react-vite\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"tsc --noEmit && vite build\"\n  },\n  \"dependencies\": {\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"@vitejs/plugin-react\": \"^6.3.1\",\n    \"typescript\": \"^7.0.2\",\n    \"vite\": \"^8.4.3\"\n  }\n}\nimport react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react()],\n});"
                 }
               ],
-              "end_time": "2026-12-17T02:08:42Z"
+              "errored": true,
+              "error": {
+                "message": "Exit code 2\n.\n..\n.git\nindex.html\npackage.json\nsrc\ntsconfig.json\nvite.config.ts\n{\n  \"name\": \"react-vite\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"tsc --noEmit && vite build\"\n  },\n  \"dependencies\": {\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"@vitejs/plugin-react\": \"^6.3.1\",\n    \"typescript\": \"^7.0.2\",\n    \"vite\": \"^8.4.3\"\n  }\n}\nimport react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react()],\n});"
+              },
+              "end_time": "2026-12-17T02:04:25.067Z"
             }
           ],
+          "metrics": {
+            "input_tokens": 17931,
+            "output_tokens": 101,
+            "cache_read_tokens": 13668,
+            "cache_write_tokens": 4261,
+            "response_id": "msg_011Ci6UeqZikycqqHh8WqK7X",
+            "reasoning_tokens": 0,
+            "duration_ms": 1126
+          },
           "stop_reason": "tools"
         },
         {
-          "step_id": 11,
+          "step_id": 3,
           "source": "agent",
-          "start_time": "2026-12-17T02:08:42Z",
-          "end_time": "2026-12-17T02:08:46Z",
+          "start_time": "2026-12-17T02:04:25.091Z",
           "content": [
             {
+              "type": "reasoning",
+              "reasoning": {
+                "text": "",
+                "signature": "CAQSnQUKEAgkGAI4AUIIdGhpbmtpbmcSDOYEReQ/jH+4OkLLaBoMYGUOwjf6YGSes/ADIjDBEKeYZVgN4VEfEZLnpMTCV7iZy9p+wY1VQz7LiZ3YMe8NUJHQGpYgeBfiUTKqeogqugTLCjHr2NK9Si9paUb2i9PSfLIy2VLD5Suk9ZEp/ANcZlUi7ubbThG3AqVhvY6dnobn2U3ke7XEhYKoAeX2TlFsa1/pymLjMKPTEYHx6kwxekngi1maBCN4N5ZtH4Oo96J+z/MSH8U+senh/GIyrytIj/WDVkUTUO4f5AZKdyI5NmvLgxwuc9OWhTWqSzCKxC1QgU0EnJbo32Ir5CdB9+iwQUsqzTLyTijK78CBFnSlwMG/M0xP1bXuI24ql4mkaLAa2LfJzJ+sawi5HscOGn1ZnKNmSn++wdNTmzusRbrmBA1ToTsdFmxqoBi6jRlTzSn9WJByyZ6wg0nlIr9aCYzeNkfyKmSqh19bEy15xhvoaE4b2u7eH1+LL/PrbXsbWwPS40N0OHAnySX3MLzIXMaEIK7rqEh4ScHYXWx9pXkU/r2Gd30VaWouf42ltU/cpBIuo2+cyVWPb5hfmbF5zKUnsLNfqx1f/1pfkog0MZyFq8jOtDcLzgtIv0vanwvAvfJR2YCbvF0zVIdTPzqsh12JCA1vDD2JDoZKWG4hrLAETqxbmU8wK8hIgnBrg8xkqElbno5KHKfz3+lY5pJpqDnOXNuys0HcXikB4qlXI6w6XKJrSdx6KOT5KHN6zMwJLJHfyXEnfAB3wpKC63wKOcViqeVPMw6JaGX7M3qMwHVKyw/P+iU0DszMpB0XVCRgH3381vGFukYQcEf6hpyIahelSns+csjCJrgwLfC1xt9kKvwTtwyWuf28GCcYAQ=="
+              }
+            },
+            {
               "type": "action",
-              "action_id": "27.0"
+              "action_id": "toolu_019ncEkEAuWRNSVwkTvftqJx"
             }
           ],
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
-                28,
-                29
+                36,
+                38
               ]
             }
           },
+          "end_time": "2026-12-17T02:04:26.732Z",
           "metrics": {
-            "input_tokens": 2514,
-            "output_tokens": 60,
-            "cache_read_tokens": 20779
+            "input_tokens": 18357,
+            "output_tokens": 119,
+            "cache_read_tokens": 17929,
+            "cache_write_tokens": 426,
+            "response_id": "msg_011Ci6UevVdw817ExYBMMSUn",
+            "reasoning_tokens": 34,
+            "duration_ms": 1157
           },
+          "stop_reason": "tools",
           "actions": [
             {
-              "action_id": "27.0",
+              "action_id": "toolu_019ncEkEAuWRNSVwkTvftqJx",
               "type": "tool",
               "executor": "environment",
-              "name": "run_command",
+              "name": "Bash",
               "arguments": {
-                "CommandLine": "npm run build",
-                "WaitMsBeforeAsync": 10000,
-                "toolSummary": "Run typecheck and Vite build"
+                "command": "ls src; cat index.html; npm view @assistant-ui/appos 2>&1 | head -40"
               },
-              "start_time": "2026-12-17T02:08:42Z",
+              "start_time": "2026-12-17T02:04:26.248Z",
               "canonical": {
                 "type": "shell_command",
                 "shell_command": {
-                  "command": "npm run build"
+                  "command": "ls src; cat index.html; npm view @assistant-ui/appos 2>&1 | head -40",
+                  "cwd": "/work"
                 }
               },
               "output": [
                 {
                   "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\n\r\n> react-vite@0.0.0 build\r\n> tsc --noEmit && vite build\r\n\r\nvite v8.4.4 building client environment for production...\r\n\r✓ 15 modules transformed.\r\n\rrendering chunks (1)...\rcomputing gzip size...\r\n\rnode_modules/.appos/dist/.vite/appos-startup.json    0.02 kB │ gzip:  0.04 kB\r\nnode_modules/.appos/dist/manifest.webmanifest        0.04 kB\r\nnode_modules/.appos/dist/index.html                  0.83 kB │ gzip:  0.46 kB\r\nnode_modules/.appos/dist/assets/index-Bgxjr7Gs.js  218.74 kB │ gzip: 68.28 kB\r\n\r\n✓ built in 51ms\r\nappos: the manifest has no appos.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\r\nappos: packed node_modules/.appos/dist into dist/app.wbn (4 files, 216 KB)\r\n"
+                  "text": "main.tsx\n<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>Hello</title>\n    <style>\n      :root {\n        color-scheme: light dark;\n        font-family: system-ui, sans-serif;\n      }\n      body {\n        margin: 0;\n        display: grid;\n        place-items: center;\n        min-height: 100vh;\n        background: light-dark(#fff, #111);\n        color: light-dark(#111, #eee);\n      }\n      button {\n        font: inherit;\n        padding: 0.5em 1em;\n      }\n    </style>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.tsx\"></script>\n  </body>\n</html>\n\n@assistant-ui/appos@0.0.40 | MIT | deps: 2 | versions: 41\nThe appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewir\nhttps://github.com/assistant-ui/appOS#readme\n\nbin: appos-pack\n\ndist\n.tarball: https://registry.npmjs.org/@assistant-ui/appos/-/appos-0.0.40.tgz\n.shasum: 513eb8866be426b6bc88e5728b9b1715c0205a6b\n.integrity: sha512-OsmUvpcPckkm/OGaZHC90tjxEvsm+1lgWmFQayTKX7JOeVwAOJe8tPCaMiawznFzymRWQFS6g6YIw3pT7l0KsQ==\n.unpackedSize: 324.6 kB\n\ndependencies:\nwbn: 0.0.10, esbuild-wasm: 0.28.2\n\nmaintainers:\n- yonom <<email>>\n- okisdev <<email>>\n- agentbase-bot <<email>>\n\ndist-tags:\nlatest: 0.0.40\n\npublished 22 hours ago by GitHub Actions <<email>>\nnpm notice\nnpm notice New major version of npm available! 11.21.3 -> 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice"
                 }
               ],
-              "end_time": "2026-12-17T02:08:46Z"
+              "end_time": "2026-12-17T02:04:26.732Z"
             }
-          ],
-          "stop_reason": "tools"
+          ]
         },
         {
-          "step_id": 12,
+          "step_id": 4,
           "source": "agent",
-          "start_time": "2026-12-17T02:08:46Z",
-          "end_time": "2026-12-17T02:08:52Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "29.0"
-            },
-            {
-              "type": "action",
-              "action_id": "29.1"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                30,
-                32
-              ]
-            }
-          },
-          "metrics": {
-            "input_tokens": 2417,
-            "output_tokens": 162,
-            "cache_read_tokens": 21244
-          },
-          "actions": [
-            {
-              "action_id": "29.0",
-              "type": "tool",
-              "executor": "environment",
-              "name": "run_command",
-              "arguments": {
-                "CommandLine": "ls -la /work/dist && git status",
-                "WaitMsBeforeAsync": 5000,
-                "toolSummary": "Check dist output and git status"
-              },
-              "start_time": "2026-12-17T02:08:46Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "ls -la /work/dist && git status"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Command exited with code 0.\n\nCommand output:\ntotal 216\r\ndrwxr-xr-x 1 node node     96 Dec 17 02:08 .\r\ndrwxr-xr-x 1 node node    352 Dec 17 02:08 ..\r\n-rw-r--r-- 1 node node 221089 Dec 17 02:08 app.wbn\r\nOn branch main\r\nChanges not staged for commit:\r\n  (use \"git add <file>...\" to update what will be committed)\r\n  (use \"git restore <file>...\" to discard changes in working directory)\r\n\tmodified:   package.json\r\n\tmodified:   vite.config.ts\r\n\r\nUntracked files:\r\n  (use \"git add <file>...\" to include in what will be committed)\r\n\tdist/\r\n\tnode_modules/\r\n\tpackage-lock.json\r\n\r\nno changes added to commit (use \"git add\" and/or \"git commit -a\")\r\n"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:52Z"
-            },
-            {
-              "action_id": "29.1",
-              "type": "tool",
-              "executor": "environment",
-              "name": "read_file",
-              "arguments": {
-                "Path": "/work/node_modules/.appos/dist/manifest.webmanifest"
-              },
-              "start_time": "2026-12-17T02:08:46Z",
-              "output": [
-                {
-                  "type": "text",
-                  "text": "Created At: 2026-12-17T02:08:52Z\nCompleted At: 2026-12-17T02:08:52Z\nShowing lines 1-1 of 1\n1: {\"name\":\"Hello\",\"start_url\":\"/\",\"appos\":{\"apis\":[]}}\n(no newline at end of file)"
-                }
-              ],
-              "end_time": "2026-12-17T02:08:52Z"
-            }
-          ],
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 13,
-          "source": "agent",
-          "start_time": "2026-12-17T02:08:52Z",
-          "end_time": "2026-12-17T02:08:52Z",
+          "start_time": "2026-12-17T02:04:26.746Z",
           "content": [
             {
               "type": "text",
-              "text": "Added `@assistant-ui/appos` and configured Vite to pack the app into a `.wbn` bundle:\n\n- Installed `@assistant-ui/appos` in [package.json](file:///work/package.json).\n- Added `appos()` from `@assistant-ui/appos/vite` to the plugins array in [vite.config.ts](file:///work/vite.config.ts).\n- Verified with `npm run build` (`tsc --noEmit && vite build`), which generated and linked `manifest.webmanifest` automatically and packed the build into [app.wbn](file:///work/dist/app.wbn) (`4 files, 216 KB`)."
+              "text": "Let me install it and read its docs/types."
+            },
+            {
+              "type": "action",
+              "action_id": "toolu_01ES6ZZPeJGdygq1djf7YHKH"
             }
           ],
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
-                33,
-                33
+                43,
+                45
               ]
             }
           },
+          "end_time": "2026-12-17T02:04:31.751Z",
           "metrics": {
-            "input_tokens": 2513,
+            "input_tokens": 19355,
+            "output_tokens": 128,
+            "cache_read_tokens": 18355,
+            "cache_write_tokens": 998,
+            "response_id": "msg_011Ci6Uf3anCCoot9ZiYvVr5",
+            "reasoning_tokens": 0,
+            "duration_ms": 1522
+          },
+          "stop_reason": "tools",
+          "actions": [
+            {
+              "action_id": "toolu_01ES6ZZPeJGdygq1djf7YHKH",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "npm install -D @assistant-ui/appos 2>&1 | tail -3 && cd node_modules/@assistant-ui/appos && ls; cat package.json | head -60; ls dist"
+              },
+              "start_time": "2026-12-17T02:04:28.268Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "npm install -D @assistant-ui/appos 2>&1 | tail -3 && cd node_modules/@assistant-ui/appos && ls; cat package.json | head -60; ls dist",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "  run `npm fund` for details\n\nfound 0 vulnerabilities\nCHANGELOG.md\nLICENSE\nREADME.md\ndist\npackage.json\n{\n  \"name\": \"@assistant-ui/appos\",\n  \"version\": \"0.0.40\",\n  \"description\": \"The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewire)\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/appOS.git\",\n    \"directory\": \"packages/appos\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"appos-pack\": \"./dist/appos-pack.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/appos/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/appos/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/appos/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/appos/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/appos/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\",\n    \"wbn\": \"0.0.10\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}appos-pack.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js"
+                }
+              ],
+              "end_time": "2026-12-17T02:04:31.751Z"
+            }
+          ]
+        },
+        {
+          "step_id": 5,
+          "source": "agent",
+          "start_time": "2026-12-17T02:04:31.766Z",
+          "content": [
+            {
+              "type": "action",
+              "action_id": "toolu_01BBH6EkNYgZSSiesBoohqQ3"
+            }
+          ],
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                55,
+                56
+              ]
+            }
+          },
+          "end_time": "2026-12-17T02:04:32.783Z",
+          "actions": [
+            {
+              "action_id": "toolu_01BBH6EkNYgZSSiesBoohqQ3",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "cat README.md; cat dist/types/packages/appos/src/vite.d.ts"
+              },
+              "start_time": "2026-12-17T02:04:32.751Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "cat README.md; cat dist/types/packages/appos/src/vite.d.ts",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "# @assistant-ui/appos\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).\n\n```ts\nimport { appos } from \"@assistant-ui/appos\";\n\nconst model = await appos.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`appos.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = appos.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`appos.actors`; open the\nfile's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.appos.sealKey()`.\n\n## Shared state with Statewire\n\n`@assistant-ui/appos/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@assistant-ui/appos/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@assistant-ui/appos/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });\n```\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@assistant-ui/appos/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with the package's `appos-pack` bin (a hand-written page, or\nanother bundler's output; `--out` defaults to `dist/app.wbn`, and must be\noutside the folder it packs):\n\n```sh\nappos-pack site --out dist/app.wbn\n# appos: packed site into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { appos } from \"@assistant-ui/appos/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), appos({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"appos\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `appos.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `appos secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `appos.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"appos\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `appos.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `appos.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `appos.network`\n(what its server and LiveWorkers may fetch), `appos.actors` (LiveWorkers, and\nsharing their files), `appos.server`, `appos.connections`, `appos.storage`,\n`appos.openWeb`, `appos.mcp`, and `appos.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `appos.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @assistant-ui/appos\n```\n\nUntil 0.0.5, `@assistant-ui/appos` was the host side, now\n`@assistant-ui/appos-host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A version bump of\nits package.json on main publishes it (`.github/workflows/npm-publish.yml`).\n`pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it).\nimport type { Plugin } from \"vite\";\nexport interface AppOSPluginOptions {\n    /**\n     * Where to write the .wbn, relative to the Vite root (default \"app.wbn\" in `build.outDir`, so \"dist/app.wbn\").\n     * \"[hash]\" in the name becomes the first 12 hex digits of its SHA-256. Vite's unpacked build goes to\n     * node_modules/.appos/dist/, and `build.outDir` holds only the bundle: a build empties it first, as Vite does, when\n     * `out` is inside it and it is inside the root.\n     */\n    out?: string;\n    /**\n     * Whether to give index.html a web app manifest when it links none (default true). appOS reads only the manifest\n     * the page links (<link rel=\"manifest\">). The plugin links public/'s manifest.webmanifest or manifest.json; with\n     * neither, `vite build` writes manifest.webmanifest (named for the page's <title>, else package.json's name;\n     * start_url \"/\"), `vite` serves it, and index.html links it. The page's own link always wins. false adds, writes and\n     * serves nothing: appOS requires a linked manifest, so the app then links its own.\n     */\n    manifest?: boolean;\n    /**\n     * The app's server, as withAppOS makes one of a Next app's route handlers. `main`, relative to the Vite root, is a\n     * module whose default export is `{ fetch(request) }` (a WinterTC module; it may use import.meta.glob and the app's\n     * aliases); `routes` are the paths it answers, Next-style (\"/api/chat\", \"/api/items/[id]\", \"/docs/[...slug]\"), 1 to\n     * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's appos.server, and puts a\n     * small script in the page. Inside appOS, the app's requests to those paths then go to its server in the appOS\n     * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.\n     * Every file of a bundle is public, the server's too: secrets go in `appos secrets`, never in its code.\n     */\n    server?: {\n        main: string;\n        routes: string[];\n    };\n}\n/**\n * Builds the app into node_modules/.appos/dist/ and packs it into `out` (in `build.outDir`) once `vite build` has\n * written it, and links (and, for an app without one, writes) a\n * web app manifest when index.html links none.\n */\nexport declare function appos({ out, manifest: writeManifest, server }?: AppOSPluginOptions): Plugin;"
+                }
+              ],
+              "end_time": "2026-12-17T02:04:32.783Z"
+            }
+          ],
+          "metrics": {
+            "input_tokens": 20358,
+            "output_tokens": 95,
+            "cache_read_tokens": 19353,
+            "cache_write_tokens": 1003,
+            "response_id": "msg_011Ci6UfR18xE9PFL5zWthJo",
+            "reasoning_tokens": 0,
+            "duration_ms": 985
+          },
+          "stop_reason": "tools"
+        },
+        {
+          "step_id": 6,
+          "source": "agent",
+          "start_time": "2026-12-17T02:04:32.807Z",
+          "content": [
+            {
+              "type": "reasoning",
+              "reasoning": {
+                "text": "",
+                "signature": "CAQS9gUKEAgkGAI4AUIIdGhpbmtpbmcSDOAk1cw3tP1jB1jePxoM0JMQiEG/wvS6w4XBIjAzwYA6S5xUr66u9KkHw65kvpgwoQnGlxyUkdei8DDet+Q5F9h2ctdYvkMnU4vjK1oqkwXtprORTHXozpRyZfZlHUjGc6Q08162hmi0/hVnthQRnU5eBgoxsPoAyGIHLa3CJ29eTgO+p/8BbWWDbfGWWnX1Kr3UTSGKHv0CtC3I2CKkDC1U6UNg6J9EPHt7qsFDtjg0hZ3u+ROuyRj+vhwYiA9FeAbPUNtO0jt6/4rTJfBEAndwbHCSFkDb9IB9J7plh+Z5+s3IvTNlANjdgjx0Six6qtkfbk5QPnqhBNAEqvDSUDWXai1JryuE+3lmBSVSQ441n5K04ZxuwW88sFBRH0bT0/5bra3CuDDdG9D/is5eg+jYaFUf9N1GJSeILclejX/raQ/4DGRfyyCtvpg57pg+n3++eeClDePWEhrNS6Qb8OSAX3iNaCG33D2VpFJoxiXWlzp5mCwwHtr43YmjXODLD3FMHDiJUFs85iCaft05XhhlJ/nkTvCuGZo5sy1HdnXbAZjETWtkgUT/QAsXNuXFPLHQgjukmMT9vXv7FQVUstRXRghvqJkci7Udt0o3l5ZQen/ENJVYON04werJO1p8Y2TW+0am1Tg8qqWuMqInw44dqS30OJP+jUaEI+XafFCvSPuyiXDERNPkFAxzIM+eqPNtqfGLXejRmuMXRbNOrtyCksiFFpODOVd0H2uG3h0YHMk4eXiSIvWgsB3YhJsVh6lAK2asdwCyWcH776gjdq9qSWg8KFneb9XHEb6sRmadYcoLO8BUgdLQ6x2lvKZJOVQL8RZh2nJvmbH6IQzd5CYnYpWC9BTvmNe8w23SFwCldbRA4n8Iw8wJtd2NHoCxRI3i+qlJCVocVsoVnatp47wXx1IkDzkmamrDDRWeE5DSmXx1xgszIgQ3rq6ETZTkxENX9F/Cy0Dhh+HcfJvxivayChgB"
+              }
+            },
+            {
+              "type": "action",
+              "action_id": "toolu_0179nNvwLD8VuAKkmMp22XAu"
+            }
+          ],
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                61,
+                66
+              ]
+            }
+          },
+          "end_time": "2026-12-17T02:04:35.103Z",
+          "metrics": {
+            "input_tokens": 25336,
+            "output_tokens": 237,
+            "cache_read_tokens": 20356,
+            "cache_write_tokens": 4978,
+            "response_id": "msg_011Ci6UfVR3WDAHKboNfDwxD",
+            "reasoning_tokens": 48,
+            "duration_ms": 2011
+          },
+          "stop_reason": "tools",
+          "actions": [
+            {
+              "action_id": "toolu_0179nNvwLD8VuAKkmMp22XAu",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "cd /work && cat src/main.tsx && cat > vite.config.ts <<'EOF'\nimport { appos } from \"@assistant-ui/appos/vite\";\nimport react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react(), appos()],\n});\nEOF\nnpm run build 2>&1 | tail -20; ls -la dist; git status --short"
+              },
+              "start_time": "2026-12-17T02:04:34.818Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "cd /work && cat src/main.tsx && cat > vite.config.ts <<'EOF'\nimport { appos } from \"@assistant-ui/appos/vite\";\nimport react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react(), appos()],\n});\nEOF\nnpm run build 2>&1 | tail -20; ls -la dist; git status --short",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "import { StrictMode, useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\n\nfunction App() {\n  const [count, setCount] = useState(0);\n  return (\n    <main>\n      <h1>Hello</h1>\n      <button onClick={() => setCount((c) => c + 1)}>\n        Clicked {count} {count === 1 ? \"time\" : \"times\"}\n      </button>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById(\"root\")!).render(\n  <StrictMode>\n    <App />\n  </StrictMode>,\n);\n\n> react-vite@0.0.0 build\n> tsc --noEmit && vite build\n\nvite v8.4.4 building client environment for production...\ntransforming...\n✓ 15 modules transformed.\nrendering chunks...\ncomputing gzip size...\nnode_modules/.appos/dist/.vite/appos-startup.json    0.02 kB │ gzip:  0.04 kB\nnode_modules/.appos/dist/manifest.webmanifest        0.04 kB\nnode_modules/.appos/dist/index.html                  0.83 kB │ gzip:  0.46 kB\nnode_modules/.appos/dist/assets/index-Bgxjr7Gs.js  218.74 kB │ gzip: 68.28 kB\n\n✓ built in 58ms\nappos: the manifest has no appos.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappos: packed node_modules/.appos/dist into dist/app.wbn (4 files, 216 KB)\ntotal 216\ndrwxr-xr-x 1 node node     96 Dec 17 02:04 .\ndrwxr-xr-x 1 node node    352 Dec 17 02:04 ..\n-rw-r--r-- 1 node node 221089 Dec 17 02:04 app.wbn\n M package.json\n M vite.config.ts\n?? dist/\n?? node_modules/\n?? package-lock.json"
+                }
+              ],
+              "end_time": "2026-12-17T02:04:35.103Z"
+            }
+          ]
+        },
+        {
+          "step_id": 7,
+          "source": "agent",
+          "start_time": "2026-12-17T02:04:35.116Z",
+          "content": [
+            {
+              "type": "reasoning",
+              "reasoning": {
+                "text": "",
+                "signature": "CAQSgQcKEAgkGAI4AUIIdGhpbmtpbmcSDBKUxrOAhiuE+2fZvxoMG6laFE5rHAh2W2uxIjA/xF4fgxiyG2i0VdIEx8HYNNkmjlGk0/MniWVf881Veq32WmYMoTuy/TnQibgff8gqngb7+Eq3XN5ozChMMDAf9+wh+wXkGVDyZi9WEG20Z/iMXSrrfnVlthS/6yZY408lLp0cFrvyr2SYIta9tVubggzkCfUrxZBEOk1mcyLgzyQ2/gP7RI13GqndtRhuIlgbv5JT5IiYSjrc0OI4VXaR5UPQBwsBaSf5bEj7flbQjx4kxbaUer73lXyEAQXTb4Wq4KPtJa8qtv+4Ynm5pafFV2F7AMONshegUbAXYZ12EQ7kEvdfI/9xMF/71BKzb2DDnr7Nrve5sA6NdvHvPMoYEPcFfksw42KgjgZJvhHHYG1CkMI9eo8nak0frFZKmZARWghR9DEuBAYLaIoqTMF5WW1COw2xrmFyEg9vvKAi9DbrKrYLD6HeoT6I2Bl2YlwoV5kC0/NrONLaYlj5h9Soqv9F/96T2M/ELAYQVd2P8ksq1kzEfzlhyjANlqUbs9k2c3/zZ+DMShGOJe+WQ+Y+Bm/NiQ0hqoJfMEcNbM+eDyp26tH1b9qJcHKx5uEfWP3urYPQWKnSgYuNdbeSv1hQsJfxHhJrrnlwhaQUnLrvX57ingq7IJjIAGYhNmLzL89UM7eLKY4YI/WLVQTr03/AgRWp+KEyrhnzPbZYBIpqKfd7lUF3TPeZ98PVF7dGsyVeG7ZGlBBmEcFI+ye/0KPVhZyHvZpNx1TxIpJA83jCIW6bCdPWD0T8wQDte2WKq7xaaSIOIR+bQzc1zTe+9QYIwMZnFcPVWIfUcj28SwJBFoutRJ1V/arTUnoDnusFARBrtSo/6XxlryJSjWHNgbF9GyKPRAqWOoYtq7iNWkxjSRI7+E+mIAKQyW6qpDi8D+VCGO/mLh/UTZXHbK+mlF4HWBQfDf9K9w83rugRk0dmCplZK7nZvlc5KcLdf34VyzkTX+Lvo/1+ka/U/ftpkOuUDFd31xkNXN+qwuqFsedRtdD/nNGFz77cjcs+iJQrW3kpAO9TNTq7Kw/0wNW4Lifv/kH9b08UunMmw4MTPIq97If2WLy483S1R0kI6gIU7NDU34kt7hhcI2/xLCuWXG9Zh/J6I8YBNrs5dquJwVjfPZEYAQ=="
+              }
+            },
+            {
+              "type": "action",
+              "action_id": "toolu_012VBcNR37DfS11Ajn9GBSFS"
+            }
+          ],
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                71,
+                73
+              ]
+            }
+          },
+          "end_time": "2026-12-17T02:04:37.412Z",
+          "metrics": {
+            "input_tokens": 26302,
             "output_tokens": 197,
-            "cache_read_tokens": 21612
+            "cache_read_tokens": 25334,
+            "cache_write_tokens": 966,
+            "response_id": "msg_011Ci6UffMLcJ3Uw4a3Tgweg",
+            "reasoning_tokens": 93,
+            "duration_ms": 2251
+          },
+          "stop_reason": "tools",
+          "actions": [
+            {
+              "action_id": "toolu_012VBcNR37DfS11Ajn9GBSFS",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "printf 'node_modules\\ndist\\n' > .gitignore && git diff package.json && cat node_modules/.appos/dist/manifest.webmanifest"
+              },
+              "start_time": "2026-12-17T02:04:37.367Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "printf 'node_modules\\ndist\\n' > .gitignore && git diff package.json && cat node_modules/.appos/dist/manifest.webmanifest",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "diff --git a/package.json b/package.json\nindex 1f260e8..e56bf86 100644\n--- a/package.json\n+++ b/package.json\n@@ -12,6 +12,7 @@\n     \"react-dom\": \"^19.3.1\"\n   },\n   \"devDependencies\": {\n+    \"@assistant-ui/appos\": \"^0.0.40\",\n     \"@types/react\": \"^19.3.3\",\n     \"@types/react-dom\": \"^19.3.0\",\n     \"@vitejs/plugin-react\": \"^6.3.1\",\n{\"name\":\"Hello\",\"start_url\":\"/\",\"appos\":{\"apis\":[]}}"
+                }
+              ],
+              "end_time": "2026-12-17T02:04:37.412Z"
+            }
+          ]
+        },
+        {
+          "step_id": 8,
+          "source": "agent",
+          "start_time": "2026-12-17T02:04:37.427Z",
+          "content": [
+            {
+              "type": "text",
+              "text": "The app now builds into an appOS bundle. `npm run build` passes the type check and writes `dist/app.wbn` (4 files, 216 KB).\n\n**What changed:**\n- **`package.json`:** added `@assistant-ui/appos` (^0.0.40) as a dev dependency.\n- **`vite.config.ts`:** added `appos()` to the plugins after `react()`.\n- **`.gitignore`:** new file listing `node_modules` and `dist`. The repo had no `.gitignore`, and installing dependencies would otherwise leave a lot of untracked files.\n\n**How the build behaves now:**\n- Vite's normal output goes to `node_modules/.appos/dist/`, and `dist/` holds only `app.wbn`.\n- The page didn't link a web app manifest, so the plugin generates `manifest.webmanifest` and links it. It's named \"Hello\" after the page's `<title>`, with `start_url` set to `/`. If you want a custom name or icons, add `public/manifest.webmanifest`.\n- The manifest declares no appOS APIs, because the app doesn't call any yet. When you start using something like `appos.LanguageModel`, the build adds the matching entry automatically.\n- The output file name is stable rather than content-hashed. That means the app keeps the same identity and storage between builds. To get a hashed name, use `appos({ out: \"dist/app.[hash].wbn\" })`.\n\nI haven't committed anything. `package-lock.json` was also created by the install."
+            }
+          ],
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                78,
+                78
+              ]
+            }
+          },
+          "end_time": "2026-12-17T02:04:41.887Z",
+          "metrics": {
+            "input_tokens": 26707,
+            "output_tokens": 493,
+            "cache_read_tokens": 26300,
+            "cache_write_tokens": 405,
+            "response_id": "msg_011Ci6UfqBvjcTAgwSLbQ3HT",
+            "reasoning_tokens": 0,
+            "duration_ms": 4460
           },
           "stop_reason": "completed"
         }
@@ -859,16 +479,20 @@
   "sessions": [
     {
       "type": "session",
-      "session_id": "a7e48841-9a8a-4042-852f-3a7f4257b8aa",
+      "session_id": "0ceef6f8-44d5-463d-8ecd-951559235a7e",
       "session": {
-        "start_time": "2026-12-17T02:07:42Z",
-        "end_time": "2026-12-17T02:08:52Z",
+        "start_time": "2026-12-17T02:04:23.860Z",
+        "end_time": "2026-12-17T02:04:41.887Z",
         "final_metrics": {
-          "total_input_tokens": 42378,
-          "total_output_tokens": 1871,
-          "total_cache_read_tokens": 148668,
-          "total_steps": 13,
-          "total_duration_ms": 70000
+          "total_input_tokens": 154346,
+          "total_output_tokens": 1370,
+          "total_cache_read_tokens": 141295,
+          "total_cache_write_tokens": 13037,
+          "total_reasoning_tokens": 175,
+          "total_steps": 8,
+          "total_duration_ms": 18027,
+          "total_cost_usd": 0.160011,
+          "cost_source": "reported"
         }
       }
     }
