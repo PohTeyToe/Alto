@@ -4375,7 +4375,7 @@ button.chat-attachment-remove:hover {
   gap: 12px;
   padding: 12px 44px 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   color: var(--fg);
   transition:
     border-color 150ms ease-in-out,
