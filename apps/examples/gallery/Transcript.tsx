@@ -123,7 +123,7 @@ const shifted = (p: Piece) =>
       ? `[data-line] { margin-inline-start: ${p.shift}ch; }`
       : "";
 
-/** A command's lines with no padding above, so its first line sits beside its ">". */
+/** A command's lines with no padding above, so its first line sits beside its icon. */
 const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; }`;
 
 /** How a call ended: failed (an error result), done (a result came back), or unknown (none in the trace). */
@@ -152,9 +152,9 @@ function useResponse(action: Action, cwd?: string) {
 }
 
 /**
- * A run of calls to one tool with no words between them. Shell commands are lines of their own, each after a ">" that
+ * A run of calls to one tool with no words between them. Shell commands are lines of their own, each after a terminal icon that
  * says how it ended (green done, red failed, grey unknown), laid out by cmdfold (which breaks lines only where the
- * shell allows them, its continuation lines indented under the ">") and highlighted as the Code tab highlights, a
+ * shell allows them, its continuation lines indented under the icon) and highlighted as the Code tab highlights, a
  * heredoc's body in the language of the file it writes (pieces). Any
  * other tool's calls are a block, each call's input as JSON. A click on a call opens what came back.
  */
@@ -222,6 +222,14 @@ function pieces(command: string): Piece[] {
   return out.filter((p) => p.lang !== "bash" || p.text !== "" || out.length === 1);
 }
 
+/** Lucide's "terminal" (ISC), the >_ before a shell command, colored by how the call ended (styles.css). */
+const TerminalIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="4 17 10 11 4 5" />
+    <line x1="12" x2="20" y1="19" y2="19" />
+  </svg>
+);
+
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const response = useResponse(action, cwd);
   const state = stateOf(action);
@@ -230,7 +238,7 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
     <>
       <button type="button" className="shell-row" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={response.open}>
         <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
-          &gt;
+          <TerminalIcon />
         </span>
         <span className="shell-command">
           {parts.map((p, i) => (

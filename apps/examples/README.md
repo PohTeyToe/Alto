@@ -125,7 +125,7 @@ their text, so an edit can't move one onto another line. The trees are [`@pierre
 and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based viewer, light or dark with the page.
 Last comes Source (`#/<slug>/source`), where the example came from, as a chat: the prompt it was made from as the
 person's message, then the agent's turns under the model and effort it ran at, its words and its tool calls (shell
-commands as lines after a ">" green or red by how they ended, folded by cmdfold; a click opens what came back), and
+commands as lines after a terminal icon green or red by how they ended, folded by cmdfold; a click opens what came back), and
 the run's totals at the end (`gallery/Transcript.tsx`, reading the run with atif-ui's ATIF reader); an example that
 keeps neither says so. React and Vite keeps both: `bases/react-vite`, and a Bakeoff run that added appOS to it.
 

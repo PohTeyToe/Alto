@@ -459,7 +459,7 @@ code {
 .call-one + .call-one {
   border-top: 1px solid var(--border);
 }
-/* Shell commands: lines after a ">" in the conversation, no box. The ">" says how the call ended. */
+/* Shell commands: lines after a terminal icon in the conversation, no box. The icon says how the call ended. */
 .shell {
   display: flex;
   flex-direction: column;
@@ -468,8 +468,8 @@ code {
 .shell-row {
   position: relative;
   display: grid;
-  grid-template-columns: 1.5ch minmax(0, 1fr);
-  gap: 0.5ch;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 6px;
   align-items: start;
   width: 100%;
   margin: 0;
@@ -487,7 +487,9 @@ code {
   min-width: 0;
 }
 .shell-mark {
-  font: 600 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
+  display: flex;
+  align-items: center;
+  height: 20px;
   color: var(--muted);
 }
 .shell-mark[data-state="done"] {
