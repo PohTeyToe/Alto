@@ -197,6 +197,9 @@ body {
 
 /* Account menu at the end of the header (HeaderMenus.tsx). */
 .header-menus {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex: none;
   margin-left: auto;
   padding-left: 8px;
@@ -664,38 +667,13 @@ select:disabled {
   pointer-events: none;
 }
 
-/* Both float over the apps, on frosted glass. */
-.home-find,
+/* The dock floats over the apps, on frosted glass. */
 .app-grid.dock {
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 78%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
   backdrop-filter: blur(20px) saturate(1.5);
   pointer-events: auto;
-}
-
-/* Search: a small pill that opens quick open (Layout.tsx). */
-button.home-find {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 12px;
-  color: var(--ink-secondary);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  font-weight: var(--weight-medium);
-  transition:
-    background-color 150ms ease-in-out,
-    color 150ms ease-in-out;
-}
-.home-find:hover {
-  background: var(--subtle);
-  color: var(--ink);
-}
-.home-find:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 
 /* The dock: Files and the shell's own pages to begin with, with icons as large as the apps' and no names. Its corner is
@@ -5151,7 +5129,6 @@ button.icon-button-sm {
   .icon-button::before,
   .icon-button::after,
   .home-search,
-  .home-find,
   .button {
     transition: none !important;
   }

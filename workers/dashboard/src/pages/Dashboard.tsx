@@ -12,11 +12,10 @@ import {
   useLongPress,
   type AppsItem,
 } from "../components/HomeSheets";
-import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
-import { downloadApp, getApp, getHomeLayout, listApps, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
+import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
@@ -37,13 +36,13 @@ import {
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, type LiveFile } from "../lib/live-files";
 import { removeAppTimed } from "../lib/remove-app";
-import { openQuickOpen, openSettings } from "../lib/sandbox";
+import { openSettings } from "../lib/sandbox";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 
 /** A menu at a point: Add's, from the ground; an app's, from its icon. */
-type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
+type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "draw"; x: number; y: number } | { kind: "app"; appId: string; x: number; y: number };
 
 type Sheet =
   | { kind: "info"; appId: string }
@@ -88,7 +87,7 @@ function placed(keys: string[], saved: SavedHome): HomeLayout {
 
 /**
  * Home, as a phone's home screen: the person's apps, an icon and a name each, and nothing over them, with a dock at
- * the bottom under Search (quick open, Layout.tsx). The dock starts with the shell's own icons: the Files app, and the
+ * the bottom (Search, quick open, is in the header). The dock starts with the shell's own icons: the Files app, and the
  * shell's pages that aren't apps: the App Store for its members (src/store), Developer (where drafts are until they
  * are added here), Agents (agent sessions, signed in), Settings and Trash. A drag moves any icon among the others, into
  * the dock or out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the
@@ -277,9 +276,9 @@ export function Dashboard() {
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
   // A Home with no apps of its own starts with Draw.
-  if (apps && !shown.length) {
+  if (apps && !shown.length && !saved.noDraw) {
     const c = draw();
-    icons.set("draw", { key: "draw", name: c.name, icon: c.icon, appKey: c.id, open: () => openFromStore(c) });
+    icons.set("draw", { key: "draw", name: c.name, icon: c.icon, appKey: c.id, open: () => openFromStore(c), menu: (x, y) => setMenu({ kind: "draw", x, y }) });
   }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
@@ -311,7 +310,7 @@ export function Dashboard() {
       setDragged(null);
       if (!changed) return;
       const home = { order: next.grid, dock: next.dock };
-      setSaved(home);
+      setSaved((was) => ({ ...was, ...home }));
       void setHomeLayout(home).catch(fail);
     },
   });
@@ -333,7 +332,7 @@ export function Dashboard() {
       if ((at !== document.body && !at.closest(".home")) || document.querySelector("dialog[open]")) return;
       if (at.closest(".home-grid, .dock, [role=menu], [role=dialog], input, textarea, [contenteditable]")) return;
       e.preventDefault();
-      const r = (at === document.body ? document.querySelector(".home-find") ?? at : at).getBoundingClientRect();
+      const r = (at === document.body ? document.querySelector(".dock") ?? at : at).getBoundingClientRect();
       setMenu({ kind: "add", x: r.left, y: r.top });
     };
     document.addEventListener("keydown", onKey);
@@ -363,13 +362,10 @@ export function Dashboard() {
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view="grid" />}>
         {apps && <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />}
+        {apps && !shown.length && saved.noDraw && <p className="home-empty">No apps yet. Drag an app file here, or make one in Developer.</p>}
       </SkeletonReveal>
 
       <div className="dock-area">
-        <button type="button" className="home-find" onClick={openQuickOpen}>
-          <Icon name="search-01" size={12} />
-          Search
-        </button>
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
       </div>
@@ -382,6 +378,11 @@ export function Dashboard() {
           <MenuSeparator />
           <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
           <MenuItem icon="link-01" onClick={() => setSheet({ kind: "url" })}>Open by URL…</MenuItem>
+        </Menu>
+      )}
+      {menu?.kind === "draw" && (
+        <Menu label="Draw" x={menu.x} y={menu.y} onClose={closeMenu}>
+          <MenuItem icon="delete-02" danger onClick={() => void removeHomeDraw().catch(fail)}>Remove</MenuItem>
         </Menu>
       )}
       {menuApp && (

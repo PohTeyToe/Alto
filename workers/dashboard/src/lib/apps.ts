@@ -594,6 +594,7 @@ function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
 const ORDER_KEY = "home-order";
 
 const DOCK_KEY = "home-dock";
+const NO_DRAW_KEY = "home-no-draw";
 
 /**
  * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: "files", "store", "developer",
@@ -603,16 +604,24 @@ const DOCK_KEY = "home-dock";
 export interface SavedHome {
   order: string[];
   dock?: string[];
+  /** The person removed the Draw that an empty Home starts with. */
+  noDraw?: boolean;
 }
 
 export async function getHomeLayout(): Promise<SavedHome> {
   const meta = (await db()).transaction(META, "readonly").objectStore(META);
-  const [order, dock] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY))]);
-  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}) };
+  const [order, dock, noDraw] = await Promise.all([req(meta.get(ORDER_KEY)), req(meta.get(DOCK_KEY)), req(meta.get(NO_DRAW_KEY))]);
+  return { order: Array.isArray(order) ? (order as string[]) : [], ...(Array.isArray(dock) ? { dock: dock as string[] } : {}), ...(noDraw ? { noDraw: true } : {}) };
+}
+
+/** Removes the Draw that an empty Home starts with, for good. */
+export async function removeHomeDraw(): Promise<void> {
+  await committed((await store("readwrite", META)).put(true, NO_DRAW_KEY));
+  notifyAppsChanged();
 }
 
 /** Saves Home's layout after a drag there. */
-export async function setHomeLayout(layout: Required<SavedHome>): Promise<void> {
+export async function setHomeLayout(layout: { order: string[]; dock: string[] }): Promise<void> {
   const tx = (await db()).transaction(META, "readwrite");
   tx.objectStore(META).put([...layout.order], ORDER_KEY);
   tx.objectStore(META).put([...layout.dock], DOCK_KEY);

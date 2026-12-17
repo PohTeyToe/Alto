@@ -7,7 +7,8 @@ import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
-import { openSettings } from "../lib/sandbox";
+import { openQuickOpen, openSettings } from "../lib/sandbox";
+import { IconButton } from "./Button";
 import { onThemeChanged, setTheme, theme, type Theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
@@ -33,6 +34,7 @@ export function HeaderMenus() {
 
   return (
     <div className="header-menus">
+      <IconButton label="Search" icon="search-01" tip="Search" shortcut="⌘K" onClick={openQuickOpen} />
       <button
         ref={button}
         className="header-avatar"
