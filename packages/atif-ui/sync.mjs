@@ -1,7 +1,7 @@
 // node packages/atif-ui/sync.mjs <registry> [--commit <sha>]
 //
-// Copies atif-ui (assistant-ui's ATIF blocks: atif-ui-trace, atif-ui-trace-header, atif-ui-waterfall, and every
-// assistant-ui registry item they depend on) into src/, the way `shadcn add` does: each file as the registry ships it in
+// Copies atif-ui (assistant-ui's ATIF transcript, atif-ui-transcript, and every assistant-ui registry item it depends
+// on) into src/, the way `shadcn add` does: each file as the registry ships it in
 // its radix style, at its path under components/assistant-ui/, with only `@/lib/utils` pointed at src/lib/utils.ts
 // (appos-ui's cn). The items' CSS goes to styles.css, where it came from to source.json, and their npm dependencies to
 // package.json: each at the range the item names, else the one package.json has, beside appos-ui (what src/lib/utils.ts
@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-const ITEMS = ["atif-ui-trace", "atif-ui-trace-header", "atif-ui-waterfall"];
+const ITEMS = ["atif-ui-transcript"];
 const ASSISTANT_UI = /^https:\/\/r\.assistant-ui\.com\/(.+)\.json$/;
 const root = import.meta.dirname;
 const src = join(root, "src");

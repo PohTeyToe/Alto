@@ -1519,18 +1519,33 @@ importers:
       appos-ui:
         specifier: workspace:*
         version: link:../appos-ui
+      cmdfold:
+        specifier: ^0.1.1
+        version: 0.1.1
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
+      radix-ui:
+        specifier: ^1.8.4
+        version: 1.8.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.0.0
         version: 19.3.1
+      react-markdown:
+        specifier: ^10.1.0
+        version: 10.1.0(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2)
+      react-shiki:
+        specifier: ^0.11.3
+        version: 0.11.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1(supports-color@10.2.2)
+      shiki:
+        specifier: ^4.6.1
+        version: 4.6.1
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.5
-      tw-shimmer:
-        specifier: ^0.4.15
-        version: 0.4.15(tailwindcss@4.3.5)
 
 packages:
 
@@ -4514,6 +4529,19 @@ packages:
       react-dom:
         optional: true
 
+  react-shiki@0.11.3:
+    resolution: {integrity: sha512-HNnw4849CGKf/+NCeT8n/+KhCTw9POKSjtlGBINk/tS4sC402IbleYWFIp5o5sMc5LhgJU88ohB7LxL4lQY1/g==}
+    peerDependencies:
+      '@types/react': '>=16.14.0'
+      '@types/react-dom': '>=16.14.0'
+      react: '>=16.14.0'
+      react-dom: '>=16.14.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      '@types/react-dom':
+        optional: true
+
   react-style-singleton@2.2.3:
     resolution: {integrity: sha512-b6jSvxvVnyptAiLjbkWLE/lOnR4lfTtDAl+eUC7RZy+QQWc6wRzIV2CE6xBuMmDxc2qIihtDCZD5NPOFl7fRBQ==}
     engines: {node: '>=10'}
@@ -4748,11 +4776,6 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
-
-  tw-shimmer@0.4.15:
-    resolution: {integrity: sha512-Z/w9egSSKlmSkKVEIq34sVA5eQm1khDzt82TbZ51++GWBkI6yR12ON0KLEAYl+VBA5e8/HfKPJcNFCxYZNrobA==}
-    peerDependencies:
-      tailwindcss: '>=4.0.0-0'
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -8010,6 +8033,21 @@ snapshots:
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
       react-dom: 19.3.1(react@19.3.1)
 
+  react-shiki@0.11.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2):
+    dependencies:
+      clsx: 2.1.1
+      dequal: 2.0.3
+      hast-util-to-jsx-runtime: 2.3.7(supports-color@10.2.2)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      shiki: 4.6.1
+      unist-util-visit: 5.2.0
+    optionalDependencies:
+      '@types/react': 19.3.3
+      '@types/react-dom': 19.3.0(@types/react@19.3.3)
+    transitivePeerDependencies:
+      - supports-color
+
   react-style-singleton@2.2.3(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       get-nonce: 1.0.1
@@ -8292,10 +8330,6 @@ snapshots:
       '@mixmark-io/domino': 2.3.0
 
   tw-animate-css@1.4.0: {}
-
-  tw-shimmer@0.4.15(tailwindcss@4.3.5):
-    dependencies:
-      tailwindcss: 4.3.5
 
   typescript@5.9.3: {}
 

@@ -2,13 +2,11 @@
   "name": "atif-ui",
   "private": true,
   "version": "0.0.1",
-  "description": "assistant-ui's atif-ui blocks (an ATIF trace, its header and its waterfall), copied in the shadcn way by sync.mjs, with the commit in source.json. Any app may draw an ATIF document (packages/atif) with them; Tracelake does, and Bakeoff reads traces with atif-ui/atif.",
+  "description": "assistant-ui's atif-ui transcript (an ATIF run as a chat) and its reader, copied in the shadcn way by sync.mjs, with the commit in source.json. Any app may draw an ATIF document (packages/atif) with it; TraceHub and Tracelake do, and Bakeoff and the examples gallery read traces with atif-ui/atif.",
   "type": "module",
   "exports": {
     "./atif": "./src/atif-ui/atif.ts",
-    "./trace": "./src/atif-ui/trace.tsx",
-    "./trace-header": "./src/atif-ui/trace-header.tsx",
-    "./waterfall": "./src/atif-ui/waterfall.tsx",
+    "./transcript": "./src/atif-ui/transcript.tsx",
     "./styles.css": "./styles.css"
   },
   "peerDependencies": {
@@ -17,7 +15,12 @@
   },
   "dependencies": {
     "appos-ui": "workspace:*",
+    "cmdfold": "^0.1.1",
     "lucide-react": "^1.89.0",
-    "tw-shimmer": "^0.4.15"
+    "radix-ui": "^1.8.4",
+    "react-markdown": "^10.1.0",
+    "react-shiki": "^0.11.3",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.6.1"
   }
 }

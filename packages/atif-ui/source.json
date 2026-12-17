@@ -1,33 +1,32 @@
 {
   "registry": "a local registry build",
-  "commit": "971d74a04c61c0e9384ddc298d271fd60565cf8d",
-  "synced": "2026-12-14",
+  "commit": "92bf34ad19ec",
+  "synced": "2026-12-17",
   "items": [
     "atif-ui-core",
-    "atif-ui-trace",
-    "atif-ui-trace-header",
-    "atif-ui-waterfall",
+    "atif-ui-transcript",
     "elements-duration",
     "elements-range",
-    "elements-surfaces",
-    "elements-tokens",
-    "elements-trace-waterfall"
+    "elements-shiki-highlighter",
+    "elements-tokens"
   ],
   "dependencies": [
+    "cmdfold@^0.1.1",
     "lucide-react",
-    "tw-shimmer@^0.4.15"
+    "radix-ui",
+    "react-markdown",
+    "react-shiki",
+    "remark-gfm",
+    "shiki"
   ],
   "files": [
     "atif-ui/atif.ts",
-    "atif-ui/trace-header.tsx",
-    "atif-ui/trace.tsx",
-    "atif-ui/waterfall.tsx",
-    "elements/surfaces.tsx",
-    "elements/trace-waterfall.tsx",
+    "atif-ui/response-popover.tsx",
+    "atif-ui/transcript.tsx",
+    "elements/shiki-highlighter.tsx",
     "utils/duration.ts",
     "utils/range.shared.ts",
     "utils/range.ts",
-    "utils/tokens.ts",
-    "utils/useIsomorphicLayoutEffect.ts"
+    "utils/tokens.ts"
   ]
 }

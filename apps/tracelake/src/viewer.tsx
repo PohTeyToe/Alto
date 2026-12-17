@@ -1,18 +1,13 @@
-// One session, read as ATIF and drawn with atif-ui, as Bakeoff draws a run's trace: its raw files fetched as the file
-// keeps them (zstd frames), decompressed, converted by packages/atif, and the document handed to atif-ui's header,
-// waterfall (a row for each thing the agent did, sub-agents nested under the call that started them) and trace
-// (every turn: what was said as Markdown, each tool call with its shell command laid out by cmdfold). The session's own
-// log and its small parts draw first; its sub-agents' logs, which can be most of a long session's bytes, load after
-// and the page draws again with them. Leaving the page stops it all: the downloads are aborted and nothing more is
-// converted. Nothing here reads the raw files. Its machine's importer or the owner can delete it, after a confirm.
+// One session, read as ATIF and drawn with atif-ui: its raw files fetched as the file keeps them (zstd frames),
+// decompressed, converted by packages/atif, and the document handed to atif-ui's transcript (the run as a chat: what
+// was said, each tool call with its response a click away, sub-agents under the call that started them, and the
+// run's totals). The session's own log and its small parts draw first; its sub-agents' logs, which can be most of a
+// long session's bytes, load after and the page draws again with them. Leaving the page stops it all: the downloads
+// are aborted and nothing more is converted. Nothing here reads the raw files. Its machine's importer or the owner can delete it, after a confirm.
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
-import { AtifTrace } from "atif-ui/trace";
-import { AtifTraceHeader } from "atif-ui/trace-header";
-import { AtifWaterfall } from "atif-ui/waterfall";
+import { AtifTranscript } from "atif-ui/transcript";
 import { CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, confirm } from "appos-ui";
-import { Markdown } from "appos-ui/markdown";
-import { fold } from "cmdfold";
 import { useEffect, useState } from "react";
 import { rawText, sessionFiles } from "../backend/src/read";
 import type { Part, Session } from "../backend/src/store";
@@ -34,8 +29,6 @@ async function raw(worker: LiveWorker, part: Part, signal: AbortSignal): Promise
 }
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
-
-const markdown = (text: string) => <Markdown text={text} />;
 
 /** The files of a session, eight fetched at a time, into `texts`. */
 async function fetchAll(worker: LiveWorker, parts: Part[], texts: Map<string, string>, signal: AbortSignal) {
@@ -120,10 +113,8 @@ export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker
         !problem && <p className="py-10 text-center text-muted-foreground">Reading the session…</p>
       ) : (
         <article aria-label="Trace" className="flex min-w-0 flex-col gap-6 pb-5">
-          <AtifTraceHeader document={shown.document} />
           {shown.pending > 0 && !problem && <p className="text-meta text-muted-foreground">{`Reading ${shown.pending === 1 ? "a sub-agent's log" : `${shown.pending} sub-agents' logs`}…`}</p>}
-          <AtifWaterfall document={shown.document} />
-          <AtifTrace document={shown.document} formatCommand={fold} renderText={markdown} />
+          <AtifTranscript document={shown.document} />
         </article>
       )}
     </div>

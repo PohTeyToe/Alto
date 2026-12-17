@@ -5,9 +5,7 @@
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { fromTracehub } from "atif";
-import { AtifTrace } from "atif-ui/trace";
-import { AtifTraceHeader } from "atif-ui/trace-header";
-import { AtifWaterfall } from "atif-ui/waterfall";
+import { AtifTranscript } from "atif-ui/transcript";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +19,6 @@ import {
   CommandLine,
   PANEL,
 } from "appos-ui";
-import { Markdown } from "appos-ui/markdown";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";
@@ -219,9 +216,7 @@ async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId:
   return traceDocument({ owner, repo }, traceId, sessions, new Date(latest));
 }
 
-const markdown = (text: string) => <Markdown text={text} />;
-
-/** One session of a trace: who uploaded it (an appOS person) and when, then its ATIF document. */
+/** One session of a trace: who uploaded it (an appOS person) and when, then its ATIF document as a chat. */
 function SessionView({ session, people }: { session: TraceSession; people: Person[] }) {
   const document = useMemo(() => fromTracehub(session), [session]);
   const person = people.find((p) => p.id === session.uploader.id);
@@ -233,9 +228,7 @@ function SessionView({ session, people }: { session: TraceSession; people: Perso
           {person?.name ?? session.uploader.name} · uploaded {when(session.uploadedAt)}
         </span>
       </p>
-      <AtifTraceHeader document={document} />
-      <AtifWaterfall document={document} />
-      <AtifTrace document={document} renderText={markdown} />
+      <AtifTranscript document={document} />
     </section>
   );
 }
