@@ -92,6 +92,8 @@ examples/
         src/main.tsx   renders the host into the page
         api/           optional: the backend, <route>.ts served at /api/<route>
         tsconfig.json, .gitignore, src/index.css
+bases/               the apps an example's agent starts from (react-vite/: React, Vite and TypeScript at their
+                     smallest), plain folders outside the workspace, as anyone would copy them
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
   docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format, then
                      each <nn>-<folder>/ as a folder of its own (01-spec/, 02-essays/)
