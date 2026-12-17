@@ -399,11 +399,12 @@ code {
   border-radius: 16px;
   background: var(--hover);
 }
+/* The header's name starts where the timeline's icons do; its avatar hangs to the left of them, as a chat's does. */
 .agent-head {
   display: flex;
   gap: 8px;
-  align-items: baseline;
-  margin: 0;
+  align-items: center;
+  margin: 0 0 0 -26px;
 }
 .agent-name {
   font-weight: 500;
@@ -413,7 +414,6 @@ code {
   color: var(--muted);
   font-size: 12.5px;
 }
-/* The header's avatar heads the timeline's gutter: its left edge with the icons', a little wider than they are. */
 .avatar {
   display: inline-grid;
   flex: none;

@@ -533,18 +533,13 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
           ) : (
             <li key={i} className="turn agent-turn" aria-label="Agent">
               {i === firstAgent && model && (
-                <Block
-                  icon={
-                    <span className="avatar" aria-hidden="true">
-                      ✳
-                    </span>
-                  }
-                >
-                  <p className="agent-head">
-                    <span className="agent-name">{model.name}</span>
-                    {model.effort && <span className="agent-effort">· {model.effort}</span>}
-                  </p>
-                </Block>
+                <p className="agent-head">
+                  <span className="avatar" aria-hidden="true">
+                    ✳
+                  </span>
+                  <span className="agent-name">{model.name}</span>
+                  {model.effort && <span className="agent-effort">· {model.effort}</span>}
+                </p>
               )}
               {turn.parts.map((part, j) => (
                 <Fragment key={j}>
