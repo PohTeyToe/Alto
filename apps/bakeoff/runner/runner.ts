@@ -849,7 +849,9 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       if (ran.length) {
         const secs = (ms: number) => `${Math.round(ms / 100) / 10}s`;
         const note = `Setup: ${ran.map((r) => `${r.command} ${r.exit === 0 ? "✓" : `✗ (exit ${r.exit})`} ${secs(r.ms)}`).join(", ")}`;
-        await file.call("log", { id: run.id, entries: [{ kind: "note", text: cut(redact(note), LIMITS.entry) }], ticket: randomUUID() });
+        // After the note on where it started from, which waits in pending.
+        pending.push({ kind: "note", text: cut(redact(note), LIMITS.entry) });
+        await flush();
         // On the run too (RunBase.ran), where the file takes it (a Bakeoff from before setup doesn't).
         await file.call("log", { id: run.id, entries: [], setup: ran.map((r) => ({ ...r, command: cut(redact(r.command), LIMITS.setupCommand) })), ticket: randomUUID() }).catch(() => {});
         const failed = ran.find((r) => r.exit !== 0);
