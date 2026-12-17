@@ -5,12 +5,15 @@
  * 200 ms, CLS 0.1 in thousandths) once, as the page hides. Gathered by what they share and handed on every 15 s at
  * most, 20 groups at a time and 120 an hour. Times, element shapes (tag and data-slot or role, never text) and script
  * URLs without queries only, and the device and page state as fixed words (`device`: cores, memory, browser engine and
- * form, power, and whether the frame came as the page was hidden or shown).
+ * form, power, and whether the frame came as the page was hidden or shown). A frame that overlaps a time the page was
+ * away (hidden, frozen, in the back-forward cache) or runs past 30 s isn't one: its clock ran while nothing was drawn.
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (error-filing.ts).
  */
 export function watchSlowSpots(emit: (report: Record<string, unknown>) => void): void {
+  // A frame past this is a clock that ran on while the machine slept or the page was away unseen, not a frame drawn.
+  const MAX_FRAME_MS = 30_000;
   const urlShape = (u: string) => (/^(data|blob):/i.test(u) ? `${u.split(":", 1)[0]}:` : u.split(/[?#]/, 1)[0]);
   const PO = globalThis.PerformanceObserver;
   const types = PO?.supportedEntryTypes ?? [];
@@ -55,17 +58,35 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   // of a background tab. Only frames (loaf, longtask) are checked against it, by their own start: a vital's time isn't a frame's.
   let shownAt = -Infinity;
   let hidden = document.visibilityState === "hidden";
+  // The spans the page was away (hidden, frozen or in the back-forward cache), the last few: a frame that overlaps one
+  // ran its clock while nothing was drawn (a hidden tab's throttling, a laptop asleep), so it isn't a slow frame.
+  const away: [number, number][] = [];
+  let awayFrom: number | undefined = hidden ? 0 : undefined;
+  const leave = () => void (awayFrom ??= performance.now());
+  const back = () => {
+    if (awayFrom === undefined) return;
+    away.push([awayFrom, performance.now()]);
+    if (away.length > 20) away.shift();
+    awayFrom = undefined;
+  };
+  const wasAway = (start: number, end: number) => (awayFrom !== undefined && end >= awayFrom) || away.some(([from, to]) => start <= to && end >= from);
   addEventListener(
     "visibilitychange",
     () => {
-      if (document.visibilityState === "hidden") hidden = true;
-      else if (hidden) {
-        hidden = false;
-        shownAt = performance.now();
+      if (document.visibilityState === "hidden") {
+        hidden = true;
+        leave();
+      } else {
+        back();
+        if (hidden) {
+          hidden = false;
+          shownAt = performance.now();
+        }
       }
     },
     { capture: true },
   );
+  for (const [ev, on] of [["freeze", leave], ["pagehide", leave], ["resume", back], ["pageshow", back]] as const) addEventListener(ev, on, { capture: true });
   const deviceOf = (start?: number, end?: number) =>
     [
       form,
@@ -118,14 +139,15 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   };
   if (types.includes("long-animation-frame")) {
     watch("long-animation-frame", {}, (e) => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || wasAway(e.startTime, e.startTime + e.duration) || e.duration > MAX_FRAME_MS) return;
       const scripts = ((e.scripts ?? []) as Record<string, any>[])
         .map((x) => ({ url: x.sourceURL ? urlShape(String(x.sourceURL)) : "inline", ...(x.sourceFunctionName && { fn: String(x.sourceFunctionName) }), ...(x.sourceCharPosition >= 0 && { char: x.sourceCharPosition }), ...(x.invoker && { invoker: urlShape(String(x.invoker)) }), ms: Math.round(x.duration || 0) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, 3);
       addPerf("loaf", e.duration, actOf(e.firstUIEventTimestamp > 0 ? e.firstUIEventTimestamp : e.startTime), { ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }) }, e.startTime);
     });
-  } else watch("longtask", {}, (e) => document.visibilityState === "visible" && addPerf("longtask", e.duration, actOf(e.startTime), {}, e.startTime));
+  } else
+    watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", e.duration, actOf(e.startTime), {}, e.startTime));
   let lcp: { ms: number; target?: string } | undefined;
   let lcpDone = false;
   // A page loaded or left in the background paints its LCP whenever it's shown, minutes later: only count paints from
