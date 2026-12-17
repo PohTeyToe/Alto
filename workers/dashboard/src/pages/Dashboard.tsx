@@ -39,7 +39,7 @@ import {
   trashFiles,
   type HostName,
 } from "../lib/files";
-import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppsConfirm, type LiveFile } from "../lib/live-files";
+import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeAppTimed } from "../lib/remove-app";
 import { openSettings } from "../lib/sandbox";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
@@ -52,7 +52,7 @@ type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "draw"; x: numbe
 type Sheet =
   | { kind: "info"; appId: string }
   | { kind: "trash" }
-  | { kind: "confirm"; title: string; text: string; action: string; busy?: string; run: () => Promise<void> };
+  | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
 const sheetKeys = new WeakMap<object, number>();
 let sheetCount = 0;
@@ -132,6 +132,8 @@ export function Dashboard() {
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  /** Apps being removed: gone from Home at the tap, back with the error if their removal fails. */
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const [relist, setRelist] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<HomeMenu | null>(null);
@@ -255,34 +257,40 @@ export function Dashboard() {
     if (app) open(await newFile(app));
   }
 
-  async function confirmRemoveApp(app: AppSummary) {
-    const { local, ...ask } = await removeAppConfirm(app);
-    // Removing erases the app's origin in a hidden sandbox frame first, which can take many seconds: the dialog stays
-    // up meanwhile, saying so, and closes once the app is gone.
-    setSheet({ kind: "confirm", ...ask, busy: "Removing…", run: () => removeAppTimed(app.id, local, "an app from Home") });
+  /** Remove for one app or the picked ones: one question for them all, counted now. */
+  async function confirmRemoveApps(list: AppSummary[]) {
+    const { local, ...ask } = await removeAppsConfirm(list);
+    setSheet({ kind: "confirm", ...ask, run: async () => void removeApps(list, local) });
   }
 
-  /** Remove for the picked apps: one question for them all. */
-  async function confirmRemoveApps(list: AppSummary[]) {
-    if (list.length === 1) return confirmRemoveApp(list[0]!);
-    // Single Remove's question for them all, counted now: an app whose files changed since isn't removed.
-    const { local, ...ask } = await removeAppsConfirm(list);
-    setSheet({
-      kind: "confirm",
-      ...ask,
-      busy: "Removing…",
-      // A few at once: each waits mostly on its own sandbox page (removeAppTimed), so ten take about as long as three.
-      // Every app still goes by its own counted files; the first failure is shown once all have tried.
-      run: async () => {
-        let next = 0;
-        const failed: unknown[] = [];
-        const worker = async () => {
-          for (let i = next++; i < list.length; i = next++) await removeAppTimed(list[i]!.id, local[i], "an app from Home").catch((e: unknown) => failed.push(e));
-        };
-        await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, list.length) }, worker));
-        if (failed.length) throw failed[0];
-      },
-    });
+  /**
+   * Removes the apps the person confirmed. They leave Home at once; erasing each one's origin in a hidden sandbox page,
+   * then its records, goes on after (removeAppTimed), and one whose removal fails comes back with the error. A few at
+   * once: each waits mostly on its own sandbox page, so ten take about as long as three. Every app still goes by its own
+   * counted files (`local`); the first failure is shown once all have tried.
+   */
+  async function removeApps(list: AppSummary[], local: string[][]) {
+    const ids = list.map((a) => a.id);
+    setRemoving((was) => new Set([...was, ...ids]));
+    setPicked((was) => was.filter((id) => !ids.includes(id)));
+    const settle = (id: string, gone: boolean) => {
+      // Gone: off the list now, in the same render the hold ends in, so its tile never shows again before the reread.
+      if (gone) setApps((was) => (was?.has(id) ? new Map([...was].filter(([k]) => k !== id)) : was));
+      setRemoving((was) => new Set([...was].filter((k) => k !== id)));
+    };
+    let next = 0;
+    const failed: unknown[] = [];
+    const worker = async () => {
+      for (let i = next++; i < list.length; i = next++) {
+        const id = list[i]!.id;
+        await removeAppTimed(id, local[i], "an app from Home").then(
+          () => settle(id, true),
+          (e: unknown) => (settle(id, false), failed.push(e)),
+        );
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, list.length) }, worker));
+    if (failed.length) fail(failed[0]);
   }
 
   /** Open for the picked apps: a tab each, and the last one shown. */
@@ -339,7 +347,7 @@ export function Dashboard() {
   const storeFiles = storeFilesApp(catalog ?? []);
 
   // Every icon on Home by its key: an app's id, or one of the shell's own (DOCKED).
-  const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
+  const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp && !removing.has(a.id));
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
   // A Home with no apps of its own starts with Draw.
   const first = apps && !shown.length && !saved.noDraw ? draw() : undefined;
@@ -526,7 +534,7 @@ export function Dashboard() {
             </MenuItem>
           )}
           <MenuSeparator />
-          <MenuItem icon="delete-02" danger onClick={() => void confirmRemoveApp(menuApp).catch(fail)}>Remove</MenuItem>
+          <MenuItem icon="delete-02" danger onClick={() => void confirmRemoveApps([menuApp]).catch(fail)}>Remove</MenuItem>
         </Menu>
       )}
       {infoApp && (
@@ -562,7 +570,6 @@ export function Dashboard() {
             const mine = sheet;
             setSheet((s) => (s === mine ? null : s));
           }}
-          busy={sheet.busy}
           // Up until it's done; a run that asks something next (Fork's files) has put its own sheet up by then.
           onConfirm={() => {
             const mine = sheet;

@@ -25,14 +25,18 @@ export type EraseStep = "others" | "origin";
 /**
  * Erases this origin whole, the sandbox's own records and the boot page's cache too, its companion origin
  * (companion.ts) and what its origin from before AUI-941 kept, which would otherwise move in later (move.ts). The service
- * worker goes with it: the next app opened here registers it again. The old origin and the companion are asked at once,
- * each given up on in seconds (move.ts, companion.ts), so the whole erase ends well inside the parent's wait.
+ * worker goes with it: the next app opened here registers it again. All three at once: none writes to another (the old
+ * origin, dropping, hands nothing over), and the other two are each given up on in seconds (move.ts, companion.ts), so
+ * the whole erase ends well inside the parent's wait. The steps say what is still awaited: the other origins, then
+ * this one.
  */
 export async function eraseCopy(onStep?: (step: EraseStep) => void): Promise<void> {
   onStep?.("others");
-  const [dropped] = await Promise.all([fromOldOrigin(true).catch(() => false), eraseCompanion(location.origin)]);
+  const here = eraseOrigin();
+  // Awaited with the others, so its failure isn't left unhandled while they finish.
+  const [dropped] = await Promise.all([fromOldOrigin(true).catch(() => false), eraseCompanion(location.origin), here.catch(() => {})]);
   onStep?.("origin");
-  await eraseOrigin();
+  await here;
   // The old origin couldn't be reached: this one never takes its data, which stays there unreachable.
   if (!dropped) await openStore().then((db) => writeMoved(db).finally(() => db.close()));
 }
