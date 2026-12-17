@@ -22,15 +22,15 @@ export function documentMeta(converter: string): DocumentMeta {
   return { schema_version: "ATIF-v2.0", document_type: "trajectories", extensions: { [NAMESPACE]: { converter, atif_rfc: { ...RFC } } } };
 }
 
-/** A trajectory that would read as running, with no step for this long, reads as "interrupted" (finish). */
+/** A trajectory that would read as running, with no step for this long, reads as "interrupted" (interrupted). */
 const INTERRUPTED_MS = 6 * 3600_000;
 
 /**
  * Phase 3 of the draft's consolidation for one trajectory whose steps are final: step ids 1..N, start and end time,
- * the rollup of the steps' metrics, and a status from the last step when none was set. `live`: a document that must
- * not depend on when it was made (a live one) leaves "running" as is; else an old one reads "interrupted" (interrupted).
+ * the rollup of the steps' metrics, and a status from the last step when none was set. It doesn't depend on when it
+ * runs: a converter whose readers want an old "running" one to read "interrupted" applies interrupted after.
  */
-export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics, { live = false }: { live?: boolean } = {}): TrajectoryWithSteps {
+export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): TrajectoryWithSteps {
   t.steps.forEach((s, i) => (s.step_id = i + 1));
   const times = t.steps.flatMap((s) => [s.start_time, s.end_time, ...(s.actions ?? []).flatMap((a) => [a.start_time, a.end_time])]).filter((x): x is string => !!x);
   const sorted = times.map((x) => [Date.parse(x), x] as const).filter(([n]) => Number.isFinite(n)).sort((a, b) => a[0] - b[0]);
@@ -57,7 +57,6 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics, { live =
     // An agent step that ended in an error failed, whatever stop reason it was written with.
     const reason = last?.source === "agent" ? (last.error ? "errored" : last.stop_reason) : undefined;
     tr.status = reason === "completed" || reason === "cancelled" || reason === "context_limit" ? reason : reason && ["max_tokens", "errored", "timed_out", "refused"].includes(reason) ? "failed" : "running";
-    if (!live) interrupted(t);
   }
   return t;
 }

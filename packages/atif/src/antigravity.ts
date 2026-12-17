@@ -24,7 +24,7 @@
 // src/harbor/agents/installed/antigravity_cli.py at 88861296) reads agy 1.1.x transcripts, whose records differ; only
 // its mapping of run_command to a shell action carries over.
 import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, documentMeta, finish, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, stretchTimes } from "./atif.ts";
+import { NAMESPACE, documentMeta, finish, interrupted, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, stretchTimes } from "./atif.ts";
 
 /** agy names a model with its effort level: "gemini-4-neon-medium" is gemini-4-neon at medium effort. */
 function modelOf(id: string): { name: string; provider: string; reasoning_effort?: string } {
@@ -161,13 +161,13 @@ export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDoc
     const topModel = steps.find((s) => s.model?.name && key(s.model as { name: string }) === topKey)?.model;
     for (const s of steps) if (s.model?.name && key(s.model as { name: string }) === topKey) delete s.model;
     trajectories.push(
-      finish({
+      interrupted(finish({
         type: "trajectory",
         session_id: role.session,
         trajectory_id: role.session,
         trajectory: { agent: { name: "antigravity-cli", ...(topModel && { model: topModel }) }, extensions: { [NAMESPACE]: { raw: path } } },
         steps,
-      }),
+      })),
     );
   }
   const doc: AtifTrajectoriesDocument = { meta: documentMeta(CONVERTER), trajectories };

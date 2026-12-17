@@ -5,7 +5,7 @@
 // message, a turn's file changes are file_write actions on its last reply, and each sub-agent is a trajectory of its
 // own, started by a subagent action on that reply. There are no tool calls, token counts or costs to show.
 import type { Action, AtifTrajectoriesDocument, ContentPart, Step, TrajectoryWithSteps } from "atif-ui/atif";
-import { documentMeta, finish, link, NAMESPACE, sessionOf } from "./atif.ts";
+import { documentMeta, finish, interrupted, link, NAMESPACE, sessionOf } from "./atif.ts";
 
 /** TraceHub's shapes, as much of them as this reads (its protocol/trace.ts). */
 export interface TracehubMessage {
@@ -91,7 +91,7 @@ export function fromTracehub(session: TracehubSession): AtifTrajectoriesDocument
       t.steps.push(...steps);
       for (const run of runs) run();
     });
-    finish(t);
+    interrupted(finish(t));
   };
 
   walk(session.id, session.turns, "", session.agent);

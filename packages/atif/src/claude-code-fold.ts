@@ -748,7 +748,7 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
         steps: [...steps],
       };
       const reported: FinalMetrics | undefined = cost !== undefined && !sub ? { total_cost_usd: cost, cost_source: "reported" } : undefined;
-      return finish(t, reported, { live: true });
+      return finish(t, reported);
     },
     get title() {
       return custom ?? ai;
