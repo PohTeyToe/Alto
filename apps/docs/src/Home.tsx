@@ -38,20 +38,35 @@ interface Ask {
   action: string;
 }
 
-/** Delete's question for one document or several, in what it does to them. */
+/**
+ * Delete's question for one document or several, in what it does to them: one sentence for each kind present (trash,
+ * delete, remove), with its count when they're mixed, and "This can't be undone" when any is deleted for good.
+ */
 function question(files: AppFile[], kinds: Kind[]): Ask {
   const one = files.length === 1 ? files[0]! : undefined;
-  const [It, it, they] = one ? ["It", "it", "it's"] : ["They", "them", "they're"];
-  const what = one ? one.name : `${files.length} documents`;
-  if (kinds.every((k) => k === "remove")) return { title: `Remove ${what}?`, text: `${It} leave${one ? "s" : ""} your documents and stay${one ? "s" : ""} with ${one ? "its" : "their"} owner.`, action: "Remove" };
-  if (kinds.every((k) => k === "trash")) {
-    return { title: `Move ${what} to Trash?`, text: `${It}'${one ? "s" : "re"} deleted for good after 30 days. Until then ${they} in Trash in the appOS cloud, and nobody can open ${it}.`, action: "Move to Trash" };
+  if (one) {
+    const [kind] = kinds;
+    if (kind === "remove") return { title: `Remove ${one.name}?`, text: "It leaves your documents and stays with its owner.", action: "Remove" };
+    if (kind === "trash") return { title: `Move ${one.name} to Trash?`, text: "It's deleted for good after 30 days. Until then it's in Trash in the appOS cloud, and nobody can open it.", action: "Move to Trash" };
+    const text = one.host === "This device" ? "Its data on this device is deleted." : `It's deleted from ${one.host} for everyone who has access.`;
+    return { title: `Delete ${one.name}?`, text: `${text} This can't be undone.`, action: "Delete" };
   }
-  const text = one
-    ? one.host === "This device"
-      ? "Its data on this device is deleted. This can't be undone."
-      : `It's deleted from ${one.host} for everyone who has access. This can't be undone.`
-    : "Those in the appOS cloud go to Trash, and are deleted for good after 30 days. The rest are deleted for good now. This can't be undone.";
+  const count = (k: Kind) => kinds.filter((x) => x === k).length;
+  // "They" when every one does the same; else how many do each.
+  const who = (n: number) => (n === files.length ? "They" : String(n));
+  const verb = (n: number, single: string, plural: string) => (n === 1 ? single : plural);
+  const [trash, gone, left] = [count("trash"), count("delete"), count("remove")];
+  const text = [
+    trash && `${who(trash)} ${verb(trash, "goes", "go")} to Trash in the appOS cloud, where nobody can open ${verb(trash, "it", "them")}, and ${verb(trash, "is", "are")} deleted for good after 30 days.`,
+    gone && `${who(gone)} ${verb(gone, "is", "are")} deleted for good now, for everyone who has access.`,
+    left && `${who(left)} ${verb(left, "leaves", "leave")} your documents and ${verb(left, "stays", "stay")} with ${verb(left, "its", "their")} owner.`,
+    gone && "This can't be undone.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const what = `${files.length} documents`;
+  if (trash === files.length) return { title: `Move ${what} to Trash?`, text, action: "Move to Trash" };
+  if (left === files.length) return { title: `Remove ${what}?`, text, action: "Remove" };
   return { title: `Delete ${what}?`, text, action: "Delete" };
 }
 
