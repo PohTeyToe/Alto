@@ -1486,7 +1486,7 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 
 /* Every dialog opens the same way: it fades in as it settles from a touch smaller, over a backdrop that fades in. */
 .dialog[open] {
-  animation: dialog-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dialog-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .dialog[open]::backdrop {
   animation: dialog-backdrop-in 220ms ease-out both;
