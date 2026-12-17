@@ -14,7 +14,6 @@ import type { ComponentType } from "react";
 import { version as appVersion } from "../../../packages/appos/package.json";
 import { version as hostVersion } from "../../../packages/appos-host/package.json";
 import type { Base } from "../scripts/base.ts";
-import { LOCKFILE } from "../scripts/lockfile.ts";
 import { exampleFolders } from "../scripts/examples.ts";
 import { ESSENTIALS, changedLines, essentialLines } from "./essentials.ts";
 
@@ -72,8 +71,8 @@ const readmes = import.meta.glob<string>(["../examples/*/README.md", "../example
   eager: true,
 });
 // What the Code tab lists of each codebase: its files but what its .gitignore lists (what install and the builds write;
-// the repo's .gitignore adds *.log) and the pnpm lockfile. import.meta.glob takes only literals, so images repeat the
-// folders of the list.
+// the repo's .gitignore adds *.log) and package managers' lockfiles. import.meta.glob takes only literals, so images
+// repeat the folders of the list.
 const sources = import.meta.glob<string>(
   [
     "../examples/*/*/{app,host}/**/*",
@@ -85,7 +84,7 @@ const sources = import.meta.glob<string>(
     "!**/next-env.d.ts",
     "!**/*.tsbuildinfo",
     "!**/*.log",
-    "!**/pnpm-lock.{yaml,json}",
+    "!**/{pnpm-lock.{yaml,json},package-lock.json,yarn.lock,bun.lock{,b}}",
     "!**/*.{png,jpg,webp}",
   ],
   { query: "?raw", import: "default" },
@@ -150,8 +149,6 @@ function build(): Example[] {
       }
       if (!path.startsWith("app/")) return undefined;
       const own = path.slice("app/".length);
-      // A lockfile is generated: shown, never highlighted.
-      if (LOCKFILE.test(own)) return undefined;
       if (own in base.changed) return (text) => changedLines(base.changed[own], text);
       return base.unchanged.includes(own) ? undefined : (text) => text.replace(/\n$/, "").split("\n").map((_, i) => i + 1);
     };
