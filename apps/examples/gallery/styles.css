@@ -471,8 +471,9 @@ code {
   grid-template-columns: 14px minmax(0, 1fr);
   gap: 6px;
   align-items: start;
-  width: 100%;
-  margin: 0;
+  /* The hover tint reaches 6px past the column, so the icon sits in the gutter with every block's (.block). */
+  width: calc(100% + 12px);
+  margin: 0 -6px;
   padding: 3px 6px;
   border: 0;
   border-radius: 6px;
@@ -480,6 +481,27 @@ code {
   color: inherit;
   text-align: left;
   cursor: pointer;
+}
+/* The agent's turn as a timeline: each block an icon in a narrow gutter, centered on its first line, and its content
+   in one text column. Icons are muted; a shell command's says how it ended. */
+.block {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 6px;
+  align-items: start;
+}
+.block-icon {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  color: var(--muted);
+}
+.block-body {
+  min-width: 0;
+}
+/* The agent's words along the way read quieter than its last, which is what it has to say. */
+.block:not([data-final]) .doc {
+  color: var(--muted);
 }
 .shell-piece {
   display: block;

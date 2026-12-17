@@ -112,23 +112,19 @@ const outputOf = (action: Action) =>
 /** Diffs' viewer on the page's own background, so a command reads as part of the conversation, not a box. */
 const CLEAR = ":host { --diffs-light-bg: transparent; --diffs-dark-bg: transparent; }";
 /**
- * A piece moved right by whole columns. A heredoc's body has one faint dotted line down its left, drawn once for the
- * whole body (on its code block, so the dots run on), at the column its command starts in, and its text a step right
- * of that: Diffs pads each line by a column, and every shift is in the code's own columns.
+ * A piece moved right by whole columns, in the code's own columns: a heredoc's body a
+ * step (2) in from the line that opens it, its closing word under that line. Indent guides are drawn over the
+ * whole command (useGuides).
  */
-const shifted = (p: Piece) =>
-  p.body
-    ? `code { margin-inline-start: ${(p.shift ?? 2) - 1}ch; } [data-line] { padding-inline-start: 2ch; }`
-    : p.shift
-      ? `[data-line] { margin-inline-start: ${p.shift}ch; }`
-      : "";
+const shifted = (p: Piece) => (p.shift ? `[data-line] { margin-inline-start: ${p.shift}ch; }` : "");
 
 /**
- * A command's lines with no padding above, so its first line sits beside its icon, and no scroll bar: Diffs scrolls
- * its code sideways (overflow-x: scroll), and where scroll bars take room (Safari, scroll bars shown) that adds a
- * track under every piece. Its lines wrap, so nothing needs it.
+ * A command's lines with no padding above or before them, so its first line sits beside its icon and its text starts
+ * where the agent's words do, and no scroll bar: Diffs scrolls its code sideways (overflow-x: scroll), and where
+ * scroll bars take room (Safari, scroll bars shown) that adds a track under every piece. Its lines wrap, so nothing
+ * needs it.
  */
-const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { overflow-x: hidden; scrollbar-width: none; }`;
+const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } [data-line] { padding-inline-start: 0; } code { overflow-x: hidden; scrollbar-width: none; }`;
 
 /** How a call ended: failed (an error result), done (a result came back), or unknown (none in the trace). */
 const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
@@ -173,14 +169,16 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
     );
   }
   return (
-    <div className="call" data-failed={calls.some(atifActionFailed) || undefined}>
-      <div className="call-head">
-        <span className="call-name">{calls[0].name ?? "Tool"}</span>
+    <Block icon={calls.every(touchesFile) ? <FileIcon /> : <ToolIcon />}>
+      <div className="call" data-failed={calls.some(atifActionFailed) || undefined}>
+        <div className="call-head">
+          <span className="call-name">{calls[0].name ?? "Tool"}</span>
+        </div>
+        {calls.map((action) => (
+          <Call key={action.action_id} action={action} cwd={cwd} />
+        ))}
       </div>
-      {calls.map((action) => (
-        <Call key={action.action_id} action={action} cwd={cwd} />
-      ))}
-    </div>
+    </Block>
   );
 }
 
@@ -222,7 +220,8 @@ function pieces(command: string): Piece[] {
     const at = /^ */.exec(lines[i])![0].length;
     const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
     const text = lines.slice(i + 1, end).join("\n");
-    out.push({ ...(target ? { name: target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }), text, shift: at + 2, body: true });
+    // An empty body (`<<'EOF'` then `EOF`) is no piece: nothing to draw.
+    if (end > i + 1) out.push({ ...(target ? { name: target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }), text, shift: at + 2, body: true });
     out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at, closes: true });
     i = end;
   }
@@ -231,11 +230,48 @@ function pieces(command: string): Piece[] {
 }
 
 /** Lucide's "terminal" (ISC), the >_ before a shell command, colored by how the call ended (styles.css). */
-const TerminalIcon = () => (
+/** One row of the agent's turn: an icon in the gutter, centered on the block's first line, and the block beside it. */
+function Block({ icon, final, children }: { icon: ReactNode; final?: boolean; children: ReactNode }) {
+  return (
+    <div className="block" data-final={final || undefined}>
+      <span className="block-icon">{icon}</span>
+      <div className="block-body">{children}</div>
+    </div>
+  );
+}
+
+/** Lucide's icons (ISC), inline: what each block of the agent's turn is. */
+const Icon = ({ children }: { children: ReactNode }) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+const MessageIcon = () => (
+  <Icon>
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </Icon>
+);
+const FileIcon = () => (
+  <Icon>
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+  </Icon>
+);
+const ToolIcon = () => (
+  <Icon>
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </Icon>
+);
+
+/** A call that reads or writes a file: its canonical form says so, or its tool's name does (read_file, Edit, Write). */
+const touchesFile = (a: Action) =>
+  !!(a.canonical?.file_read || a.canonical?.file_write || a.canonical?.file_delete) || /file|^(read|write|edit|multiedit)$/i.test(a.name ?? "");
+
+const TerminalIcon = () => (
+  <Icon>
     <polyline points="4 17 10 11 4 5" />
     <line x1="12" x2="20" y1="19" y2="19" />
-  </svg>
+  </Icon>
 );
 
 interface Guide {
@@ -263,6 +299,7 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
       let ch = 0;
       for (const piece of box.querySelectorAll<HTMLElement>(".shell-piece")) {
         const root = piece.querySelector("diffs-container")?.shadowRoot;
+        // Not drawn yet: the observers below measure again once it is.
         if (!root?.querySelector("[data-line]")) return false;
         const base = Number(piece.dataset.base ?? 0);
         for (const line of root.querySelectorAll<HTMLElement>("[data-line]")) {
@@ -311,16 +348,29 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
     // whenever one redraws or the box changes width (lines wrap differently).
     const resize = new ResizeObserver(() => void measure());
     const mutations = new MutationObserver(() => void measure());
-    let frame = 0;
-    const wait = () => {
-      if (!measure()) {
-        frame = requestAnimationFrame(wait);
-        return;
+    const watched = new Set<Element>();
+    // Each piece's shadow root is there once its element upgrades; watch each as it comes, then measure on what
+    // Diffs draws in it and on the box's size, never on a timer.
+    const watch = () => {
+      let all = true;
+      for (const host of box.querySelectorAll("diffs-container")) {
+        if (watched.has(host)) continue;
+        if (!host.shadowRoot) {
+          all = false;
+          continue;
+        }
+        mutations.observe(host.shadowRoot, { childList: true, subtree: true });
+        watched.add(host);
       }
-      resize.observe(box);
-      for (const host of box.querySelectorAll("diffs-container")) if (host.shadowRoot) mutations.observe(host.shadowRoot, { childList: true, subtree: true });
+      return all;
     };
-    wait();
+    resize.observe(box);
+    let frame = 0;
+    const upgrade = () => {
+      if (!watch()) frame = requestAnimationFrame(upgrade);
+      measure();
+    };
+    upgrade();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
@@ -476,7 +526,15 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
                 </p>
               )}
               {turn.parts.map((part, j) => (
-                <Fragment key={j}>{"text" in part ? <Text text={part.text} /> : <Calls calls={part.calls} cwd={cwd} />}</Fragment>
+                <Fragment key={j}>
+                  {"text" in part ? (
+                    <Block icon={<MessageIcon />} final={i === turns.length - 1 && j === turn.parts.length - 1}>
+                      <Text text={part.text} />
+                    </Block>
+                  ) : (
+                    <Calls calls={part.calls} cwd={cwd} />
+                  )}
+                </Fragment>
               ))}
             </li>
           ),
