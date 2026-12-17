@@ -271,8 +271,8 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
 - `--always-on`: tells appOS this is a server that stays up.
 - `--local-network`: tells appOS it's on your own network (a tailnet or your LAN), so apps opened on its files may
   reach it from the browser. Leave it off for a public address.
-- `--listen` (127.0.0.1) and `--port` (8787): where it listens. Keep it on 127.0.0.1 behind a proxy on the same
-  machine.
+- `--listen` (127.0.0.1) and `--port` (8787): where it listens. For `--port`, enter a number from 1 to 65535 using
+  only decimal digits. Keep it on 127.0.0.1 behind a proxy on the same machine.
 - `--box-memory-mb` (256) and `--call-ms` (10000): each box's limits.
 - `--max-boxes` (32): how many files run at once.
 - `--data` is where apposd keeps everything. The default is `~/Library/Application Support/apposd` on macOS, and

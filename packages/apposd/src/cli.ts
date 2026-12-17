@@ -12,6 +12,8 @@ import { checkBoxes } from "./files.ts";
 import { createApposd, DEFAULT_LIMITS } from "./server.ts";
 import { openStore } from "./store.ts";
 
+const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
+
 const USAGE = `apposd: an appOS host on this machine; each live file runs walled off in a box of its own.
 
   apposd init [--name <your name>] [--data <dir>]
@@ -19,7 +21,8 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
       For scripts, pass --name and read the password from stdin with --password-stdin.
   apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
                [--always-on] [--local-network] [--box-memory-mb 256] [--call-ms 10000] [--max-boxes 32]
-      Serves the host. --origin is the address appOS reaches it at, https on port 443 with no port in it
+      Serves the host. ${PORT_USAGE}
+      --origin is the address appOS reaches it at, https on port 443 with no port in it
       (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
       on port 80, which appOS on this machine can use.
   apposd passwd [--data <dir>]
@@ -46,13 +49,20 @@ const defaultData = () => {
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
+  // parseArgs would reject --port -1 or a missing value without explaining the range.
+  if (
+    command === "start" &&
+    argv.some((arg, i) => arg === "--port" && (!argv[i + 1] || argv[i + 1]?.startsWith("-")))
+  ) {
+    throw new Usage(PORT_USAGE);
+  }
   const { values, positionals } = parseArgs({
     args: argv.slice(1),
     options: {
       data: { type: "string" },
       name: { type: "string" },
       "password-stdin": { type: "boolean" },
-      port: { type: "string" },
+      port: { type: "string", default: "8787" },
       listen: { type: "string" },
       origin: { type: "string" },
       "always-on": { type: "boolean" },
@@ -69,6 +79,9 @@ async function main(argv: string[]): Promise<number> {
     console.log(USAGE);
     return command ? 0 : 2;
   }
+  const port = Number(values.port);
+  if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
+    throw new Usage(PORT_USAGE);
   const dataDir = values.data ?? defaultData();
   const db = join(dataDir, "apposd.sqlite");
   const noOwner = new Usage(`This host has no owner yet. Run: apposd init${values.data ? ` --data ${dataDir}` : ""}`);
@@ -141,7 +154,6 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === "start") {
-    const port = int(values.port, "--port", 8787);
     const origin = values.origin ?? (port === 80 ? "http://localhost" : `http://localhost:${port}`);
     const callMs = int(values["call-ms"], "--call-ms", DEFAULT_LIMITS.callMs);
     const host = await createApposd({
