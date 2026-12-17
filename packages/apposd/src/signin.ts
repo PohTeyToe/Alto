@@ -2,6 +2,7 @@
 // A shell is a public client whose client_id is the URL of its metadata document; the owner approves it here with
 // their password, and the shell trades the code (PKCE S256) for an opaque host token bound to its DPoP key.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { validateHeaderValue } from "node:http";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import { b64url, dpopKey, sha256, type ReplayStore } from "./dpop.ts";
 import { HOST_API } from "./kit.ts";
@@ -401,7 +402,13 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 /** Where /login goes back to: a path on this host, never another site (`//x`, `/\\x`). */
 function returnPath(raw: string | null): string {
   if (!raw || raw.length > 4096 || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return "/";
-  return new URL(raw, "http://h").host === "h" ? raw : "/";
+  try {
+    // The URL parser strips newlines, but Location carries the original path after the session changes.
+    validateHeaderValue("location", raw);
+    return new URL(raw, "http://h").host === "h" ? raw : "/";
+  } catch {
+    return "/";
+  }
 }
 
 function seeOther(location: string, cookies: string[]): Response {
