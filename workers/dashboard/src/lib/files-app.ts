@@ -74,8 +74,9 @@ function owned(f: HomeFile, what: string): string {
 /**
  * appos.files.rename / move / delete / share / fork / trash / restore / purge, and folders (mkdir, folder, rmdir), for the
  * Files app only. A file is named by the key appos.files.all() gave it. Throws a CloudError the app shows.
+ * `own`: any other app, on one of its own files (src/lib/sandbox.ts gives its key): rename, move, delete and share alone.
  */
-export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps): Promise<Record<string, unknown>> {
+export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {
   const op = str(msg.op);
   if (op === "trash" || op === "restore" || op === "purge" || op === "empty") {
     const { trash } = await loadFileTree();
@@ -129,7 +130,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
   // The name the Files app showed is checked against the cloud's names now, not a listing from moments ago.
   if (typeof msg.from === "string") dropCloudTreeCache();
   const all = await loadAllFiles();
-  const f = all.find((x) => x.key === msg.key && x.app.bundleId !== self);
+  const f = all.find((x) => x.key === msg.key && (x.app.bundleId === self) === own);
   if (!f) throw gone();
   // The Files app says what it showed: the name it asked about, and when the file was opened (a file on this device).
   // When that's no longer this file (renamed elsewhere, or a new file that took a deleted one's id), nothing happens.

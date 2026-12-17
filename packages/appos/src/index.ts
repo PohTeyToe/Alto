@@ -239,6 +239,11 @@ export interface AppFile {
    * or, for a file without one yet (on another host, or on this device), a stand-in only appos.files.open() takes.
    */
   address: string;
+  /**
+   * For a file on a host: its LiveWorker's id, for appos.liveWorkers.open(), so the app's own start page
+   * (`"appos": { "startPage": true }`) can show what is in it. Missing for a file on this device.
+   */
+  actor?: string;
 }
 
 /** A folder on a host (appos.files.all()). `parent` is "" at the top. */
@@ -1895,19 +1900,23 @@ export const appos = {
       return ask<void>("appos:files-close-open-web", { key }, 60_000);
     },
     /**
-     * The Files app only: renames a file. Names are unique in a folder by name alone; a taken one rejects with
+     * rename, move, delete and share below are the Files app's, on any file by the `key` all() gave it; and any app's
+     * on one of its own files, by its `address` from list() or recent() (its own start page's menu). An app's own
+     * move names the folder by its path ("Work/Plans", "" the top).
+     *
+     * Renames a file. Names are unique in a folder by name alone; a taken one rejects with
      * CloudError "name-taken". Resolves to the name it has now. `from`: the name the caller showed the person; when the
      * file is called something else now, nothing changes and it rejects with CloudError "changed".
      */
     async rename(key: string, name: string, { from }: { from?: string } = {}): Promise<string> {
       return (await ask<{ title: string }>("appos:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
     },
-    /** The Files app only: moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
+    /** Moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
     async move(key: string, folder: string, { from }: { from?: string } = {}): Promise<void> {
       await ask("appos:files-do", { op: "move", key, folder, ...(from !== undefined ? { from } : {}) }, 60_000);
     },
     /**
-     * The Files app only: deletes a file. Its owner's goes to Trash where its host has one ("trash") and for good
+     * Deletes a file. Its owner's goes to Trash where its host has one ("trash") and for good
      * elsewhere ("delete"); anyone else's leaves their view on this device ("remove") and stays for its owner.
      * `expect`: what the caller showed the person. When the shell would now do something else (the file's app was
      * installed meanwhile, say), it does nothing and rejects with CloudError "changed", whose `details.kind` is what
@@ -1917,7 +1926,7 @@ export const appos = {
     async delete(key: string, { expect, at, from }: { expect?: "trash" | "delete" | "remove"; at?: number; from?: string } = {}): Promise<"trash" | "delete" | "remove"> {
       return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(expect ? { expect } : {}), ...(at !== undefined ? { at } : {}), ...(from !== undefined ? { from } : {}) }, 60_000)).kind;
     },
-    /** The Files app only: opens the shell's Share sheet on a file (its people, roles and links). */
+    /** Opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {
       await ask("appos:files-do", { op: "share", key }, 60_000);
     },

@@ -9,6 +9,7 @@
     "apis": ["files"],
     "did": "did:web:appos.assistant-ui.workers.dev:apps:docs",
     "extension": "docs",
+    "startPage": true,
     "update": "https://appos.assistant-ui.workers.dev/apps/docs/updates.json",
     "actors": { "Docs": { "main": "backend.js" } },
     "mcp": true

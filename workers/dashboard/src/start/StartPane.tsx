@@ -11,13 +11,54 @@ import { DEVICE, hostLabel, liveFileForLiveWorker, newFromDialog, openHomeFile }
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import { canMakeOnHosts, classesOf, lastPlace, newHosts, pickFiles } from "../lib/picker";
-import { markOpenStart } from "../lib/sandbox";
+import { launch, markOpenStart } from "../lib/sandbox";
+import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { appManifest } from "../lib/hosted";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
 import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
+
+/**
+ * An app's own start page (appos.startPage): the app itself, run without a file. It lists its files and asks the
+ * shell to open or make one, which opens in a tab of its own; this one stays, the app's home.
+ */
+function OwnStart({ app }: { app: InstalledApp }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const build = app.bundleHash ?? app.hash;
+  useEffect(() => {
+    const iframe = frame.current;
+    if (!iframe) return;
+    setLoaded(false);
+    setProblem(null);
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void grantsOf(app.bundleId).then((grants) => {
+      if (cancelled) return;
+      iframe.allow = frameAllowFor(app.permissions, grants, app.apis);
+      stop = launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) });
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+    // The build it runs: an update starts it over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.id, build]);
+  return (
+    <div className="app-stage">
+      {problem && (
+        <div className="app-loading error" role="alert">
+          {problem}
+        </div>
+      )}
+      <iframe ref={frame} referrerPolicy="no-referrer" className={`app-frame${loaded && !problem ? " loaded" : ""}`} title={app.name} />
+    </div>
+  );
+}
 
 /** The files get a filter past this many. */
 const FILTER_FROM = 10;
@@ -36,7 +77,7 @@ async function newPlace(app: InstalledApp): Promise<string> {
  * Open… (the shell's dialogs), and every file of the app on every host and here as a grid of cards: New first, then
  * its home file, the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
  * tab into the file, in its place. `onPick`: the page is shown outside a tab (Developer's preview), which gets the
- * file picked instead.
+ * file picked instead. An app that draws its own start page (appos.startPage) runs here instead, without a file.
  */
 export function StartPane({ id, active, side, onPick }: { id: string; active: boolean; side?: boolean; onPick?: (file: string) => void }) {
   const appId = startAppId(id);
@@ -190,6 +231,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
             Close tab
           </Link>
         </div>
+      ) : app?.startPage ? (
+        <OwnStart app={app} />
       ) : (
         app && (
           <div className="start" aria-label={app.name} role="region">

@@ -17,6 +17,7 @@ There is no install step. An app is code; its data is in files. Home shows your 
   - **Files** is a grid of cards: **New file** first, then every file of the app on every host and this device, each with its host and folder, "Shared" when someone else is in it, and when you opened it here. The ones opened on this device come first, newest first, then the rest by name. A filter appears past 10 files.
   - A home file comes first, marked Home. It has focus (else the first file does), so Enter opens it. With no files yet there is only New file, which says where a new one is stored.
   - Picking or making a file turns the tab into that file, in the same place (on the canvas, the same window).
+  - An app whose manifest says `"appos": { "startPage": true }` draws the page itself: it runs there without a file, lists its files (`appos.files.list()`), and opens or makes one in a tab of its own. Its page may rename, move, delete and share its own files (`appos.files`), as the Files app does any file.
   - **Any other app** opens on its home file, if it has one. Otherwise it opens the file or workspace you used last (opening or switching to its tab counts), or a new one.
   - A file opened from the Files app, App info, a link or a reload opens directly, with no start page.
 - **App info** (an app's menu) lists the app's files: name, where each is stored (this device, the appOS cloud or a host, shared with you or by link), its size when the host reports it (the appOS cloud does), and when you last opened it. Open one, or New.

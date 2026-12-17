@@ -76,6 +76,8 @@ export interface InstalledApp {
   multiple?: true;
   /** The signed manifest's appos.extension: shown after its files' names, never part of them. */
   extension?: string;
+  /** The signed manifest's appos.startPage: it draws its own start page, so without a file it runs (src/start). */
+  startPage?: true;
   /** The signed manifest's appos.placement: "server" when its files work best on an always-on host (the New dialog warns on a device). */
   placement?: "server";
   /** The signed manifest's appos.channels: more feeds by name, like beta. */
@@ -642,7 +644,7 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
 export function manifestFields(m: ManifestInfo): Pick<
   InstalledApp,
-  "version" | "build" | "updateUrl" | "channels" | "heritage" | "home" | "multiple" | "extension" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "embeddableFiles" | "movesIn" | "connections" | "roles"
+  "version" | "build" | "updateUrl" | "channels" | "heritage" | "home" | "multiple" | "extension" | "startPage" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "embeddableFiles" | "movesIn" | "connections" | "roles"
 > {
   return {
     version: m.version,
@@ -653,6 +655,7 @@ export function manifestFields(m: ManifestInfo): Pick<
     home: m.home,
     multiple: m.multiple,
     extension: m.extension,
+    startPage: m.startPage,
     placement: m.placement,
     permissions: m.permissions,
     apis: m.apis,

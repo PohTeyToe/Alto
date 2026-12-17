@@ -728,7 +728,7 @@ export function AppCode({ app }: { app: InstalledApp }) {
  * and the one picked or made there is what it runs on. `onFile` hears which, and `file` undefined is the start page again.
  */
 export function AppPreview({ app, restart, file, onFile }: { app: InstalledApp; restart: number; file: LiveFile | undefined; onFile: (file: LiveFile | undefined) => void }) {
-  if (app.extension && !file) {
+  if (app.extension && !file && !app.startPage) {
     return (
       <div className="app-stage">
         <StartPane id={startId(app.id)} active onPick={(id) => void getLiveFile(id).then(onFile)} />

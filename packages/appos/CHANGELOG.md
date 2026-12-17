@@ -1,5 +1,16 @@
 # @assistant-ui/appos
 
+## Unreleased
+
+- `"appos": { "startPage": true }`: a file-based app (one with `appos.extension`) draws its own start page. Opened
+  without a file it runs (`appos.liveFile()` is undefined), where appOS would draw its page of the app's files. The app
+  lists them with `appos.files.list()`, opens one in its tab with `appos.files.open(address)` and makes one with
+  `appos.newLiveFile()`.
+- `AppFile.actor`: a listed file's LiveWorker id, when it is on a host, so that page can show what is in each file
+  (`appos.liveWorkers.open(actor)`).
+- `appos.files.rename`, `move`, `delete` and `share` work for any app on its own files, named by their `address`
+  (`appos.files.list()`), where they were the Files app's alone. A move names the folder by its path.
+
 ## 0.0.40
 
 - `@assistant-ui/appos/statewire`: Statewire for appOS apps, from the package rather than appOS's repository (it was

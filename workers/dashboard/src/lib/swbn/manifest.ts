@@ -29,6 +29,7 @@
 // to the app.
 // "appos.roles" names the OS roles the app can fill, such as "ai-gateway" (src/lib/roles.ts): the person may pick
 // it for one in Settings. It grants nothing by itself.
+// "appos.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
 // "appos.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
 // such a file to a host (src/lib/moves-in.ts). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
@@ -89,6 +90,11 @@ export interface ManifestInfo extends BootManifestInfo {
   permissions?: FramePermission[];
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
+  /**
+   * appos.startPage: true, a file-based app draws its own start page: opened without a file it runs, and lists its
+   * files itself (appos.files.list(), open(address), appos.newLiveFile()), where the shell would draw its own page.
+   */
+  startPage?: true;
   /** appos.embeddableFiles: true, other apps may show its files inside theirs, read-only (appos.embedFile). */
   embeddableFiles?: true;
   /**
@@ -501,6 +507,7 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
     if (embeddable) out.embeddable = embeddable;
     if (appos.embeddableFiles === true) out.embeddableFiles = true;
     if (appos.movesIn === true) out.movesIn = true;
+    if (appos.startPage === true) out.startPage = true;
     const connections = parseConnections(appos.connections);
     if (connections) out.connections = connections;
     const roles = parseRoles(appos.roles);

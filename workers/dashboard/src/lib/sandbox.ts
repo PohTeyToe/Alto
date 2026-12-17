@@ -19,7 +19,7 @@ import { liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, moveToHost, newFromDialog, openHomeFile } from "./files";
-import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
+import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
@@ -300,14 +300,24 @@ async function cloudRequest(
       return {};
     }
     case "appos:files-do": {
-      // The Files app only: rename, move, delete, share, fork and Trash, and its hosts' folders (src/lib/files-app.ts).
-      if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
+      // The Files app: rename, move, delete, share, fork and Trash, and its hosts' folders (src/lib/files-app.ts). Any
+      // other app: rename, move, delete and share on one of its own files, named by its address (appos.files.list()),
+      // as its own start page's menu does; a move names the folder by its path.
+      const files = mayListFiles(did);
+      if (!files) {
+        if (!["rename", "move", "delete", "share"].includes(String(msg.op))) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
+        const file = ownAt(await loadOwnFiles(current), msg.key);
+        if (!file) throw new CloudError("no-file", "None of this app's files you can reach is at that address.");
+        const folder = msg.op === "move" ? await ownFolderId(typeof msg.folder === "string" ? msg.folder : "") : undefined;
+        if (msg.op === "move" && folder === undefined) throw new CloudError("no-folder", "You have no folder at that path.");
+        msg = { ...msg, key: file.key, ...(folder !== undefined ? { folder } : {}) };
+      }
       return filesChange(did, msg, {
         erase: eraseAppData,
         share: (appId, liveWorker, title) => window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, title } })),
         open: (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
         askFork: (fork, fileName) => askOwner({ appName: fork.name, icon: fork.icon, appKey: fork.key, publisher: authorLine(fork), fileName, fork: true }),
-      });
+      }, !files);
     }
     case "appos:files-all":
     case "appos:files-open-in": {

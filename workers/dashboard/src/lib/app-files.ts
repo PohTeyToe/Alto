@@ -52,6 +52,8 @@ async function ownFiles(did: string, files: readonly HomeFile[], folders: readon
         ...(f.liveFile && f.at !== undefined ? { openedAt: f.at } : {}),
         shared: !!(f.liveFile?.live || f.shared || (f.role && f.role !== "owner")),
         address: fileUrl(f, origin) ?? (await standIn(did, f.key)),
+        // On a host: the LiveWorker the app reads it through, for its own start page.
+        ...(f.liveWorker ? { actor: f.liveWorker } : {}),
       },
     })),
   );
@@ -114,6 +116,17 @@ function appHomeFiles(
   named: ReadonlyMap<string, HostName>,
 ): HomeFile[] {
   return homeFiles([app], liveFiles.filter((g) => g.app === app.id && !g.actors), new Map([[app.id, liveWorkers]]), hidden, [], named);
+}
+
+/**
+ * The cloud folder at `path` ("Work/Plans", "" the top), for an app that moves one of its own files: its id, or
+ * undefined when the person has no such folder. Case doesn't count.
+ */
+export async function ownFolderId(path: string): Promise<string | undefined> {
+  const want = cleanFolder(path);
+  if (!want) return "";
+  const { hostFolders } = await ownCloudTree();
+  return hostFolders.find((f) => f.host === CLOUD && folderPath(hostFolders, f.id).toLowerCase() === want)?.id;
 }
 
 /** The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and folders. */
