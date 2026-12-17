@@ -12,6 +12,18 @@
 // Room: every LiveWorker has 1 GB and 10,000 blobs. Its owner can give it more, up to what its host offers (`most`),
 // through appOS's own prompt; the grant is kept here, beside the index.
 // Taking it back deletes nothing: puts past the room fail `full` until the app deletes enough.
+//
+// Blobs owns the order of every write and the recovery from one cut off midway; a host's objects only store bytes,
+// and nothing about a write depends on how or when a host's object store commits. The rules:
+//   - A part the index names is never overwritten. A replace writes its first part beside the one in use (<key>/0
+//     or <key>/0b, whichever the blob isn't on: blob_first says which), commits the row that names it, and only
+//     then deletes the old parts.
+//   - Every object no row names is listed in blob_trash, from before it is written until it is gone: a write that
+//     throws or is cut off at any step leaves trash, never a row that names bytes it doesn't have. Each write's key
+//     and every start delete the trash; a name a row names again (written by an older build) is kept.
+//   - Blobs written before blob_first have every part at <key>/<n>, as do those whose part 0 never moved, and read
+//     as they are. A build from before it (a Durable Object runs one for minutes after a deploy and after a revert)
+//     replaces at <key>/0 with a new `at`, so blob_first counts only for the `at` it was written with.
 
 /** Runs one statement and returns its rows (empty for a write). */
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
@@ -71,22 +83,28 @@ export class BlobError extends Error {
   }
 }
 
+/** Where a replace puts a first part when the blob's is at <key>/0. */
+const BESIDE = "0b";
+
 export class Blobs {
   readonly #exec: BlobExec;
   readonly #objects: BlobObjects;
   readonly #now: () => number;
   readonly #most: number;
+  readonly #atomic: (fn: () => void) => void;
 
   /**
    * `most`: the most room, in bytes, this host gives one LiveWorker when its owner allows it (the cloud: 20 GB; a host
    * that keeps files on its own disk: what its disk allows). Absent, the host gives none past the 1 GB every
-   * LiveWorker has.
+   * LiveWorker has. `atomic`: runs its statements as one transaction (Durable Objects: transactionSync); without it,
+   * they run one by one.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number }) {
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void }) {
     this.#exec = runtime.exec;
     this.#objects = runtime.objects;
     this.#now = runtime.now ?? Date.now;
     this.#most = Math.max(BLOB_LIMITS.totalBytes, runtime.most ?? 0);
+    this.#atomic = runtime.atomic ?? ((fn) => fn());
     runtime.exec(`CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, size INTEGER NOT NULL, type TEXT NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL)`);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blob_room (id INTEGER PRIMARY KEY CHECK (id = 1), bytes INTEGER NOT NULL)`);
     // list() pages in this order.
@@ -98,6 +116,11 @@ export class Blobs {
     if (!runtime.exec(`SELECT 1 FROM blob_totals WHERE id = 1`).length) {
       runtime.exec(`INSERT INTO blob_totals (id, bytes, count) SELECT 1, coalesce(sum(size), 0), count(*) FROM blobs`);
     }
+    // A blob's part 0 when it isn't <key>/0: only while the blob's `at` is still `at` (the header says why).
+    runtime.exec(`CREATE TABLE IF NOT EXISTS blob_first (key TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)`);
+    // Objects no row names, to delete.
+    runtime.exec(`CREATE TABLE IF NOT EXISTS blob_trash (name TEXT PRIMARY KEY, key TEXT NOT NULL)`);
+    runtime.exec(`CREATE INDEX IF NOT EXISTS blob_trash_key ON blob_trash (key)`);
   }
 
   /** Every blob's bytes and how many there are. */
@@ -134,10 +157,19 @@ export class Blobs {
     return this.room();
   }
 
-  /** Each key's writes, one at a time: a replace, an append or a delete that overlapped another left parts no row counts. */
+  /**
+   * Each key's writes, one at a time (a replace, an append or a delete that overlapped another left parts no row
+   * counts), each followed by deleting that key's trash.
+   */
   #queues = new Map<string, Promise<unknown>>();
   #serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const run = (this.#queues.get(key) ?? Promise.resolve()).then(fn);
+    const run = (this.#queues.get(key) ?? Promise.resolve()).then(async () => {
+      try {
+        return await fn();
+      } finally {
+        await this.#sweep(key);
+      }
+    });
     const tail = run.catch(() => {});
     this.#queues.set(key, tail);
     void tail.then(() => {
@@ -146,20 +178,81 @@ export class Blobs {
     return run;
   }
 
-  /** The store's migrate, once it has run without throwing. */
-  #migrated?: Promise<void>;
+  /** Settles once every write under way has: a host waits on it before it closes the index. */
+  async idle(): Promise<void> {
+    while (this.#queues.size) await Promise.all(this.#queues.values());
+  }
+
+  /** The store's migrate, then the trash, once they have run without throwing. */
+  #readied?: Promise<void>;
   #ready(): Promise<void> {
-    if (!this.#objects.migrate) return Promise.resolve();
-    this.#migrated ??= this.#objects.migrate(this.#exec(`SELECT key, parts, size FROM blobs`) as { key: string; parts: number; size: number }[]).catch((e) => {
-      this.#migrated = undefined;
+    this.#readied ??= (async () => {
+      await this.#objects.migrate?.(this.#exec(`SELECT key, parts, size FROM blobs`) as { key: string; parts: number; size: number }[]);
+      // A blob_first an older build's replace or delete left behind names trash.
+      this.#atomic(() => {
+        for (const f of this.#exec(`SELECT f.key, f.name FROM blob_first f LEFT JOIN blobs b ON b.key = f.key WHERE b.key IS NULL OR b.at != f.at`)) {
+          this.#trash(f.key as string, [f.name as string]);
+          this.#exec(`DELETE FROM blob_first WHERE key = ?`, f.key as string);
+        }
+      });
+      await this.#sweep();
+    })().catch((e) => {
+      this.#readied = undefined;
       throw e;
     });
-    return this.#migrated;
+    return this.#readied;
   }
 
   #row(key: string): BlobInfo | null {
     const r = this.#exec(`SELECT key, size, type, parts, at FROM blobs WHERE key = ?`, key)[0];
     return r ? { key: r.key as string, size: r.size as number, type: r.type as string, parts: r.parts as number, at: r.at as number } : null;
+  }
+
+  /** The object that holds part `n` of a blob (by its `key` and `at`): the fork copy reads it from the other side. */
+  partName(info: Pick<BlobInfo, "key" | "at">, n: number): string {
+    if (n > 0) return `${info.key}/${n}`;
+    return (this.#exec(`SELECT name FROM blob_first WHERE key = ? AND at = ?`, info.key, info.at)[0]?.name as string | undefined) ?? `${info.key}/0`;
+  }
+  #names(info: BlobInfo): string[] {
+    return Array.from({ length: info.parts }, (_, i) => this.partName(info, i));
+  }
+  /** Whether a row names the object now. */
+  #named(key: string, name: string): boolean {
+    const info = this.#row(key);
+    if (!info) return false;
+    const n = name.slice(key.length + 1);
+    return /^[1-9]\d*$/.test(n) ? Number(n) < info.parts : name === this.partName(info, 0);
+  }
+
+  #trash(key: string, names: string[]) {
+    for (const name of names) this.#exec(`INSERT OR IGNORE INTO blob_trash (name, key) VALUES (?, ?)`, name, key);
+  }
+  /** Deletes the trash (one key's, or all). What fails stays for the next write of its key, or the next start. */
+  async #sweep(key?: string): Promise<void> {
+    try {
+      const rows = (key === undefined ? this.#exec(`SELECT name, key FROM blob_trash`) : this.#exec(`SELECT name, key FROM blob_trash WHERE key = ?`, key)) as { name: string; key: string }[];
+      if (!rows.length) return;
+      const names: string[] = [];
+      for (const r of rows) {
+        if (this.#named(r.key, r.name)) this.#exec(`DELETE FROM blob_trash WHERE name = ?`, r.name);
+        else names.push(r.name);
+      }
+      await this.#drop(names);
+    } catch {
+      // Kept: trash takes room on the host, never in the LiveWorker's.
+    }
+  }
+  /** Deletes these objects of the trash, and then their names. What fails stays for the next sweep. */
+  async #drop(names: string[]): Promise<void> {
+    if (!names.length) return;
+    try {
+      await this.#objects.delete(names);
+      this.#atomic(() => {
+        for (const name of names) this.#exec(`DELETE FROM blob_trash WHERE name = ?`, name);
+      });
+    } catch {
+      // Kept: trash takes room on the host, never in the LiveWorker's.
+    }
   }
 
   /**
@@ -196,14 +289,26 @@ export class Blobs {
     try {
       const type = typeof options.type === "string" && TYPE.test(options.type) && options.type.length <= 100 ? options.type : (base?.type ?? "application/octet-stream");
       const part = base ? base.parts : 0;
-      // The bytes first, the index after: a part the index doesn't count is never read.
-      await this.#objects.put(`${key}/${part}`, bytes);
-      if (existing && !append && existing.parts > 1) await this.#objects.delete(Array.from({ length: existing.parts - 1 }, (_, i) => `${key}/${i + 1}`));
+      // A replace's first part goes beside the one in use: never over a part the row names.
+      const name = base ? `${key}/${part}` : existing && this.partName(existing, 0) === `${key}/0` ? `${key}/${BESIDE}` : `${key}/0`;
+      // Trash until its row commits: cut off before that, it is deleted.
+      this.#trash(key, [name]);
+      await this.#objects.put(name, bytes);
       const at = base?.at ?? this.#now();
-      // The row as it is now (clear() may have run while the bytes went), so the totals move by what changes.
-      const was = this.#row(key);
-      this.#addToTotals(size - (was?.size ?? 0), was ? 0 : 1);
-      this.#exec(`INSERT INTO blobs (key, size, type, parts, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET size = excluded.size, type = excluded.type, parts = excluded.parts, at = excluded.at`, key, size, type, part + 1, at);
+      this.#atomic(() => {
+        // The row as it is now (clear() may have run while the bytes went), so the totals move by what changes.
+        const was = this.#row(key);
+        if (!base) {
+          // What the row named before is trash once this one commits.
+          const old = [...(was ? this.#names(was) : []), ...this.#exec(`SELECT name FROM blob_first WHERE key = ?`, key).map((r) => r.name as string)];
+          this.#trash(key, old.filter((n) => n !== name));
+          this.#exec(`DELETE FROM blob_first WHERE key = ?`, key);
+          if (name !== `${key}/0`) this.#exec(`INSERT INTO blob_first (key, name, at) VALUES (?, ?, ?)`, key, name, at);
+        }
+        this.#addToTotals(size - (was?.size ?? 0), was ? 0 : 1);
+        this.#exec(`INSERT INTO blobs (key, size, type, parts, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET size = excluded.size, type = excluded.type, parts = excluded.parts, at = excluded.at`, key, size, type, part + 1, at);
+        this.#exec(`DELETE FROM blob_trash WHERE name = ?`, name);
+      });
       return { key, size, type, parts: part + 1, at };
     } finally {
       this.#held.bytes -= hold.bytes;
@@ -218,10 +323,12 @@ export class Blobs {
   /** One part's bytes (0 is the first); null past the last, or for no such blob. */
   async part(key: unknown, n: unknown): Promise<Uint8Array | null> {
     if (typeof key !== "string" || typeof n !== "number" || !Number.isInteger(n) || n < 0) return null;
+    if (!this.#row(key)) return null;
+    await this.#ready();
+    // The row as it is once the store is ready.
     const info = this.#row(key);
     if (!info || n >= info.parts) return null;
-    await this.#ready();
-    return this.#objects.get(`${key}/${n}`);
+    return this.#objects.get(this.partName(info, n));
   }
 
   async delete(key: unknown): Promise<boolean> {
@@ -233,9 +340,13 @@ export class Blobs {
     await this.#ready();
     const info = this.#row(key);
     if (!info) return false;
-    this.#exec(`DELETE FROM blobs WHERE key = ?`, key);
-    this.#addToTotals(-info.size, -1);
-    await this.#objects.delete(Array.from({ length: info.parts }, (_, i) => `${key}/${i}`));
+    // The row goes, its parts become trash (deleted after, by #serial).
+    this.#atomic(() => {
+      this.#trash(key, this.#names(info));
+      this.#exec(`DELETE FROM blob_first WHERE key = ?`, key);
+      this.#exec(`DELETE FROM blobs WHERE key = ?`, key);
+      this.#addToTotals(-info.size, -1);
+    });
     return true;
   }
 
@@ -277,11 +388,21 @@ export class Blobs {
   /** Deletes every blob and its room (the LiveWorker was deleted for good). */
   async clear(): Promise<void> {
     await this.#ready();
-    const all = this.#exec(`SELECT key, parts FROM blobs`) as { key: string; parts: number }[];
-    this.#exec(`DELETE FROM blobs`);
-    this.#exec(`UPDATE blob_totals SET bytes = 0, count = 0`);
-    this.#exec(`DELETE FROM blob_room`);
-    for (const b of all) await this.#objects.delete(Array.from({ length: b.parts }, (_, i) => `${b.key}/${i}`));
+    // Only what it trashes: a put under way keeps its part until its row commits.
+    const names: string[] = [];
+    this.#atomic(() => {
+      for (const r of this.#exec(`SELECT key, size, type, parts, at FROM blobs`)) {
+        const info = r as unknown as BlobInfo;
+        const own = this.#names(info);
+        this.#trash(info.key, own);
+        names.push(...own);
+      }
+      this.#exec(`DELETE FROM blob_first`);
+      this.#exec(`DELETE FROM blobs`);
+      this.#exec(`UPDATE blob_totals SET bytes = 0, count = 0`);
+      this.#exec(`DELETE FROM blob_room`);
+    });
+    await this.#drop(names);
   }
 }
 

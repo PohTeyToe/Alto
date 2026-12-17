@@ -609,9 +609,10 @@ export interface BlobRoom {
 export declare class Blobs {
   /**
    * `exec`: the host's own SQLite for the actor (its index and its room); `objects`: where the bytes go; `most`: the
-   * most room in bytes this host gives one actor when its owner allows it (absent: none past the 1 GB each has).
+   * most room in bytes this host gives one actor when its owner allows it (absent: none past the 1 GB each has);
+   * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync).
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number });
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void });
   /** The room the actor has now: its owner's grant within `most`, or 1 GB. `_info` answers it as `storage`. */
   room(): BlobRoom;
   /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
@@ -623,6 +624,10 @@ export declare class Blobs {
   /** A page of at most `limit` (1,000), oldest first; `after` is the last blob of the page before. */
   list(options?: { after?: unknown; limit?: unknown }): BlobInfo[];
   clear(): Promise<void>;
+  /** Settles once every write under way has: wait on it before closing the index. */
+  idle(): Promise<void>;
+  /** The object that holds part `n` of a blob. */
+  partName(info: Pick<BlobInfo, "key" | "at">, n: number): string;
 }
 export declare function memoryBlobObjects(): BlobObjects & { names(): string[] };
 /** Blob objects as plain files under `dir` (one folder per actor). Node only. */

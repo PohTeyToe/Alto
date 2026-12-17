@@ -1178,9 +1178,13 @@ export class AppRunner extends DurableObject<Env> {
     await this.platformPurge();
   }
 
-  /** A page of this file's blobs for a fork of it, oldest first (Blobs.list). */
-  async platformForkBlobIndex(after: { at: number; key: string } | undefined, limit: number): Promise<BlobInfo[]> {
-    return (await this.#blobs()).list({ after, limit });
+  /**
+   * A page of this file's blobs for a fork of it, oldest first (Blobs.list), each with the object that holds its
+   * first part (`first`; a build from before it sends none, and every first part was then at <key>/0).
+   */
+  async platformForkBlobIndex(after: { at: number; key: string } | undefined, limit: number): Promise<(BlobInfo & { first?: string })[]> {
+    const blobs = await this.#blobs();
+    return blobs.list({ after, limit }).map((info) => ({ ...info, first: blobs.partName(info, 0) }));
   }
 
   /**
@@ -1196,7 +1200,7 @@ export class AppRunner extends DurableObject<Env> {
     let { after, part = 0 } = meta.forking!.blobs ?? {};
     const keep = () => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part } : {}) } } });
     for (;;) {
-      const page: BlobInfo[] = await source.platformForkBlobIndex(after, 50);
+      const page: (BlobInfo & { first?: string })[] = await source.platformForkBlobIndex(after, 50);
       if (!page.length) return { done: true };
       for (const info of page) {
         let gone = false;
@@ -1205,7 +1209,7 @@ export class AppRunner extends DurableObject<Env> {
             keep();
             return { done: false };
           }
-          const bytes = await theirs.get(`${info.key}/${part}`);
+          const bytes = await theirs.get(part === 0 && info.first ? info.first : `${info.key}/${part}`);
           if (!bytes) {
             gone = true;
             break;
@@ -2148,6 +2152,7 @@ export class AppRunner extends DurableObject<Env> {
       exec: (query, ...params) => this.ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       objects: r2Objects(bucket, prefix),
       most: LIMITS.blobRoomBytes,
+      atomic: (fn) => this.ctx.storage.transactionSync(fn),
     });
     return this.#blobStore;
   }

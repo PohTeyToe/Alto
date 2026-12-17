@@ -108,107 +108,32 @@ export class FileError extends Error {
 }
 
 /**
- * Only part zero can replace a part the index still names. Stage its replacement beside it. The index and quota
- * commit with instructions to promote the staged part and discard the old tail. Until then every old part stays.
+ * A file's blobs: Blobs over its host SQLite and a folder of plain files. apposd's builds of Dec 17 staged a replace's
+ * first part as <key>/staged until it was copied to <key>/0, keeping what was left to do in blob_cleanup; that becomes
+ * Blobs' own record once (a staged part not yet copied is the blob's first part, the rest is trash).
  */
-function fileBlobs(db: DatabaseSync, dir: string, changed: () => void, log: (line: string) => void) {
-  const files = fileBlobObjects(dir);
-  db.exec("CREATE TABLE IF NOT EXISTS blob_cleanup (key TEXT NOT NULL, name TEXT NOT NULL, promote INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, name))");
-  const pending = db.prepare("SELECT 1 FROM blob_cleanup WHERE key = ? AND promote = 1");
-  const discard = db.prepare("INSERT OR REPLACE INTO blob_cleanup (key, name) VALUES (?, ?)");
-  const keyOf = (name: string) => name.slice(0, name.indexOf("/"));
-
-  // The staged part stays authoritative until the ordinary numbered file is in place, even across a restart.
-  async function promote(key: string) {
-    if (!pending.get(key)) return;
-    const staged = `${key}/staged`;
-    const bytes = await files.get(staged);
-    if (!bytes) throw new Error(`Missing staged first part for ${key}. Restore it from backup.`);
-    await files.put(`${key}/0`, bytes);
-    discard.run(key, staged);
-  }
-  async function cleanup(key: string) {
+function fileBlobs(db: DatabaseSync, dir: string): Blobs {
+  const atomic = (fn: () => void) => {
+    db.exec("BEGIN");
     try {
-      await promote(key);
-      const names = db
-        .prepare("SELECT name FROM blob_cleanup WHERE key = ? AND promote = 0")
-        .all(key)
-        .map((row) => row.name as string);
-      if (!names.length) return;
-      await files.delete(names);
-      db.prepare("DELETE FROM blob_cleanup WHERE key = ? AND promote = 0").run(key);
+      fn();
+      db.exec("COMMIT");
     } catch (e) {
-      log(`Could not finish attachment cleanup for ${key}. Will retry on the next write or reopen. ${messageOf(e)}`);
+      db.exec("ROLLBACK");
+      throw e;
     }
-  }
-  let recovery = Promise.resolve();
-  for (const row of db.prepare("SELECT DISTINCT key FROM blob_cleanup").all()) recovery = recovery.then(() => cleanup(row.key as string));
-  // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
-  const blobs: Blobs = new Blobs({
-    exec: (q, ...a) => db.prepare(q).all(...a),
-    objects: {
-      async migrate(rows) {
-        await recovery;
-        const staged = db.prepare("SELECT key FROM blob_cleanup WHERE promote = 1").all();
-        const keys = new Set(staged.map((row) => row.key));
-        await files.migrate!(keys.size ? rows.filter(({ key }) => !keys.has(key)) : rows);
-      },
-      get(name) {
-        const key = keyOf(name);
-        return files.get(name.endsWith("/0") && pending.get(key) ? `${key}/staged` : name);
-      },
-      async put(name, bytes) {
-        const key = keyOf(name);
-        const replace = name.endsWith("/0") && blobs.head(key);
-        if (replace) await promote(key);
-        const next = replace ? `${key}/staged` : name;
-        // If the host stops before the index commits, the new part is the one to remove.
-        discard.run(key, next);
-        await files.put(next, bytes);
-        // Blobs writes the index and totals after put returns. Keep both in this transaction until write commits.
-        db.exec("BEGIN");
-        if (replace) db.prepare("UPDATE blob_cleanup SET promote = 1 WHERE key = ? AND name = ?").run(key, next);
-        else db.prepare("DELETE FROM blob_cleanup WHERE key = ? AND name = ?").run(key, next);
-      },
-      async delete(names) {
-        for (const name of names) {
-          const key = keyOf(name);
-          discard.run(key, name);
-          if (name.endsWith("/0") && pending.get(key)) discard.run(key, `${key}/staged`);
-        }
-      },
-    },
-  });
-
-  // All keys of this file share one SQLite connection. Only one write can own its transaction at a time.
-  let turn: Promise<unknown> = recovery;
-  function write<T>(key: unknown, operation: () => Promise<T>) {
-    const run = turn.then(async () => {
-      try {
-        const result = await operation();
-        db.exec("COMMIT");
-        if (result) changed();
-        return result;
-      } catch (e) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        throw e;
-      } finally {
-        if (typeof key === "string" && !db.isTransaction) await cleanup(key);
-      }
-    });
-    turn = run.catch(() => {});
-    return run;
-  }
-  return {
-    blobs,
-    put: (...args: Parameters<Blobs["put"]>) => write(args[0], () => blobs.put(...args)),
-    delete: (key: unknown) =>
-      write(key, () => {
-        db.exec("BEGIN");
-        return blobs.delete(key);
-      }),
-    idle: () => turn,
   };
+  // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
+  const blobs = new Blobs({ exec: (q, ...a) => db.prepare(q).all(...a), objects: fileBlobObjects(dir), atomic });
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'blob_cleanup'").get()) {
+    atomic(() => {
+      db.exec(`INSERT OR REPLACE INTO blob_first (key, name, at) SELECT c.key, c.name, b.at FROM blob_cleanup c JOIN blobs b ON b.key = c.key WHERE c.promote = 1`);
+      db.exec(`INSERT OR IGNORE INTO blob_trash (name, key) SELECT c.key || '/0', c.key FROM blob_cleanup c JOIN blob_first f ON f.key = c.key AND f.name = c.name`);
+      db.exec(`INSERT OR IGNORE INTO blob_trash (name, key) SELECT name, key FROM blob_cleanup WHERE promote = 0 OR key NOT IN (SELECT key FROM blobs)`);
+      db.exec("DROP TABLE blob_cleanup");
+    });
+  }
+  return blobs;
 }
 
 interface Live {
@@ -256,16 +181,16 @@ export function fileObject(o: FilesOptions) {
         o.onLog?.(id, `Could not record the modification time: ${messageOf(e)}`);
       }
     };
-    const attachments = fileBlobs(
-      db,
-      join(own, "blobs"),
-      () => {
+    const blobs = fileBlobs(db, join(own, "blobs"));
+    // A put or a delete that went through changes the file.
+    async function blobWrite<T>(operation: Promise<T>) {
+      const result = await operation;
+      if (result) {
         pendingAt = o.now();
         tryPersistChange();
-      },
-      (line) => o.onLog?.(id, line),
-    );
-    const { blobs } = attachments;
+      }
+      return result;
+    }
     const sealPath = join(own, "seal-key");
     if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" });
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
@@ -284,10 +209,10 @@ export function fileObject(o: FilesOptions) {
       profiles: () => people,
       members: () => people.map(({ id, role }) => ({ id, role })),
       sealKey: () => readFileSync(sealPath, "utf8"),
-      blobPut: attachments.put,
+      blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) => blobWrite(blobs.put(key, bytes, options)),
       blobHead: (key: unknown) => blobs.head(key),
       blobPart: (key: unknown, n: unknown) => blobs.part(key, n),
-      blobDelete: attachments.delete,
+      blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
     });
     const caller = { user: owner.id, roles: ["owner"] };
@@ -383,7 +308,7 @@ export function fileObject(o: FilesOptions) {
       drained?.();
       return inTurn(async () => {
         await current?.box.stop();
-        await attachments.idle();
+        await blobs.idle();
         sawCommits();
         current = undefined;
         closeDb();

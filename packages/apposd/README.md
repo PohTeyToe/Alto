@@ -101,16 +101,12 @@ app's frame ──/api/cloud/app/v1 (its app token)──▶ ┘
 
 ### Attachment storage and backups
 
-apposd stages a replacement's first part until SQLite commits the index and quota together. If the write
-fails, the old attachment stays readable and you can retry. Once committed, the write succeeds even if
-installing the new first part as `0` or removing obsolete parts fails. apposd logs the error and retries
-cleanup on the next write to that key or when the file reopens. Until then it reads the committed bytes,
-using the staged part if needed. Obsolete parts take up disk space but don't count against quota.
+A replacement's first part is written beside the one in use, and the old parts are deleted only once SQLite has
+committed the index that names the new one. If the write fails, the old attachment stays readable and you can retry.
+Parts no index row names (left by a failed write or delete) are listed in `blob_trash` and deleted on the next write
+to that key or when the file reopens; they take disk space but don't count against quota.
 
-**Back up and restore each file's `host.sqlite` and `blobs/` together with apposd stopped.** Existing attachments
-and replacements use the same numbered parts after cleanup. Before downgrading, resolve any cleanup errors
-and reopen the affected files with the current apposd. Older builds can't read a pending replacement from
-`staged` or retry cleanup. Check that `SELECT * FROM blob_cleanup` in each affected `host.sqlite` returns no rows.
+**Back up and restore each file's `host.sqlite` and `blobs/` together with apposd stopped.**
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart apposd. The next attachment read migrates the recovered bytes.
