@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // apposd init | start | passwd | devices | revoke: an appOS host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { mkdirSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -30,7 +30,7 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
       Signs one of them out: <device> is its id from apposd devices.
 
   --data defaults to ~/Library/Application Support/apposd on macOS, and $XDG_DATA_HOME/apposd
-  (~/.local/share/apposd) on Linux.`;
+  (~/.local/share/apposd) on Linux. Use a private folder you own (mode 0700).`;
 
 class Usage extends Error {}
 
@@ -71,14 +71,21 @@ async function main(argv: string[]): Promise<number> {
   }
   const dataDir = values.data ?? defaultData();
   const db = join(dataDir, "apposd.sqlite");
-  const noOwner = `This host has no owner yet. Run: apposd init${values.data ? ` --data ${dataDir}` : ""}`;
+  const noOwner = new Usage(`This host has no owner yet. Run: apposd init${values.data ? ` --data ${dataDir}` : ""}`);
   // Only init makes a host: the commands for its owner leave a machine without one as they found it.
-  if (["start", "passwd", "devices", "revoke"].includes(command) && !statSync(db, { throwIfNoEntry: false })) throw new Usage(noOwner);
+  if (["start", "passwd", "devices", "revoke"].includes(command)) {
+    try {
+      lstatSync(db);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") throw noOwner;
+      throw new Error(`Cannot check ${JSON.stringify(db)}. Use a private --data folder you own (mode 0700).`, { cause: e });
+    }
+  }
 
   if (command === "devices" || command === "revoke") {
-    const store = openStore(db);
+    const store = openStore(db, noOwner);
     try {
-      if (!store.owner()) throw new Usage(noOwner);
+      if (!store.owner()) throw noOwner;
       const devices = store.tokens();
       if (command === "devices") {
         if (devices.length === 0) console.log("No appOS shell is signed in to this host.");
@@ -103,12 +110,12 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === "init" || command === "passwd") {
-    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-    const store = openStore(db);
+    if (command === "init" && !statSync(dataDir, { throwIfNoEntry: false })) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    const store = openStore(db, command === "init" ? undefined : noOwner);
     try {
       const existing = store.owner();
       if (command === "init" && existing) throw new Usage(`This host already has an owner (${existing.name}). To change the password: apposd passwd`);
-      if (command === "passwd" && !existing) throw new Usage(noOwner);
+      if (command === "passwd" && !existing) throw noOwner;
       const fromStdin = values["password-stdin"] === true;
       const suppliedName = values.name?.trim();
       if (command === "init" && fromStdin && !suppliedName)

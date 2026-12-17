@@ -273,8 +273,12 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   machine.
 - `--box-memory-mb` (256) and `--call-ms` (10000): each box's limits.
 - `--max-boxes` (32): how many files run at once.
-- `--data`: where everything lives, mode 0700. The default is `~/Library/Application Support/apposd` on macOS, and
-  `$XDG_DATA_HOME/apposd` (`~/.local/share/apposd`) on Linux.
+- `--data` is where apposd keeps everything. The default is `~/Library/Application Support/apposd` on macOS, and
+  `$XDG_DATA_HOME/apposd` (`~/.local/share/apposd`) on Linux. `init` creates the folder with mode `0700`.
+  If it already exists, the account running apposd must own it and its permissions must be `0700`. apposd refuses
+  to open the host otherwise and leaves permissions alone. For a folder dedicated to apposd that you own, run
+  `chmod 700 "/path/to/apposd"` and retry. For a shared folder, give `--data` a private subfolder of its own.
+  Keep `apposd.sqlite` in that folder as a regular file without symbolic or hard links.
 
 `start` prints the address to add in appOS (Settings → Accounts → Add account → Custom). Add it by exactly that
 address: appOS refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself

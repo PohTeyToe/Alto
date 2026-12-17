@@ -3,7 +3,7 @@
 // which runs in a Pinboard instance with a walled box of its own (files.ts).
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
-import { mkdirSync, openAsBlob } from "node:fs";
+import { openAsBlob } from "node:fs";
 import { join } from "node:path";
 import { createWorker } from "@assistant-ui/pinboard";
 import { Hono } from "hono";
@@ -93,12 +93,12 @@ export async function createApposd(options: ApposdOptions) {
   const log = options.log ?? ((line: string) => console.error(`[apposd] ${line}`));
   const maxBoxes = options.maxBoxes ?? 32;
   const { dataDir } = options;
-  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  const store = openStore(join(dataDir, "apposd.sqlite"));
+  const noOwner = new Error(`apposd has no owner in ${dataDir}. Run: apposd init --data ${dataDir}`);
+  const store = openStore(join(dataDir, "apposd.sqlite"), noOwner);
   const owner = store.owner();
   if (!owner) {
     store.close();
-    throw new Error(`apposd has no owner in ${dataDir}. Run: apposd init --data ${dataDir}`);
+    throw noOwner;
   }
   const activeFiles = new Map<string, () => Promise<void>>();
   async function finishDeletion(id: string) {

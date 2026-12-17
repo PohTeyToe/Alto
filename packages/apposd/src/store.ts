@@ -1,5 +1,7 @@
 // apposd's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
+import { lstatSync, statSync } from "node:fs";
+import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DBAT_TABLES, type DbatSql, type Deployed } from "./kit.ts";
 
@@ -54,7 +56,22 @@ export type Store = ReturnType<typeof openStore>;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
-export function openStore(path: string) {
+/** Only init may create a database. Other callers pass their error for a missing host. */
+export function openStore(path: string, ifMissing?: Error) {
+  // The folder protects both SQLite's files and the boxes. mkdir's mode only applies to new folders.
+  const dataDir = dirname(path);
+  const dir = statSync(dataDir, { throwIfNoEntry: false });
+  if (!dir && ifMissing) throw ifMissing;
+  if (!dir?.isDirectory() || dir.uid !== process.geteuid?.() || (dir.mode & 0o777) !== 0o700) {
+    throw new Error(
+      `Use a private --data folder you own (mode 0700). If ${JSON.stringify(dataDir)} is your dedicated apposd folder, run chmod 700 on it and retry.`,
+    );
+  }
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (!file && ifMissing) throw ifMissing;
+  if (file && (!file.isFile() || file.nlink !== 1)) {
+    throw new Error(`Keep ${JSON.stringify(path)} as a regular file inside the private --data folder, without symbolic or hard links.`);
+  }
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode = WAL;
