@@ -547,9 +547,9 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
             const cur = segDiff(i);
             const next = i < end ? segDiff(i + 1) : Symbol();
             if (cur !== next) {
-              // Keep GUIDE_INSET only on regular muted guide ends; green/red diff bars span the full height of their diff lines.
-              const top = lines[segStart]!.top + (segStart === start && !cur ? GUIDE_INSET : 0);
-              const bottom = lines[i]!.bottom - (i === end && !cur ? GUIDE_INSET : 0);
+              const inset = cur ? 3 : GUIDE_INSET;
+              const top = lines[segStart]!.top + (segStart === start ? inset : 0);
+              const bottom = lines[i]!.bottom - (i === end ? inset : 0);
               if (bottom > top) out.push({ left: col0! + col * ch, top, height: bottom - top, ...(cur && { diff: cur }) });
               segStart = i + 1;
             }
