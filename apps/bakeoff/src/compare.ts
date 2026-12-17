@@ -20,8 +20,11 @@ export type Base = number | "empty";
 /** The run whose files a run started from: a convert run's, or a build run's base run; none for any other. */
 export const seedOf = (run: Run): number | undefined => run.from ?? (run.base && "run" in run.base ? run.base.run : undefined);
 
-/** A base as a key for comparing two runs' bases, without the commit a run fetched. */
-const baseKey = (run: Run) => (run.base ? JSON.stringify({ ...run.base, commit: undefined }) : "");
+/**
+ * A base as a key for comparing two runs' bases: a repository by its address, folder and the commit it started at (the
+ * one fetched, or the ref asked for before then), so Run again, which asks for the commit its run fetched, matches it.
+ */
+const baseKey = (run: Run) => (!run.base ? "" : "run" in run.base ? `run ${run.base.run}` : JSON.stringify([run.base.url, run.base.path ?? "", run.base.commit ?? run.base.ref ?? ""]));
 
 /** The base a run is compared with when none is picked, as the top of this file says. */
 export function defaultBase(run: Run, runs: readonly Run[]): Base {
