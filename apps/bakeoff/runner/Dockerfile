@@ -45,6 +45,9 @@ RUN set -eu; \
 # The packer appOS's CLI uses (workers/dashboard/src/lib/pack.ts in its kit, which a convert run mounts at /appos; kit.ts links the
 # kit's node_modules here).
 RUN npm install -g wbn@0.0.10 && npm cache clean --force
+# pnpm, for a base whose setup or an agent that uses it: on the PATH of everyone in the container (installed with npm,
+# not corepack, whose shim would fetch pnpm again for the run user, at run time).
+RUN npm install -g pnpm@12.29.0 && npm cache clean --force
 # The agent's commits, unless it names itself; the runner's own commit names "Bakeoff runner" (collect.mjs).
 RUN git config --system user.name "Bakeoff agent" \
   && git config --system user.email "agent@bakeoff.invalid" \
