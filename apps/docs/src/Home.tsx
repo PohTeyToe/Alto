@@ -2,8 +2,8 @@
 // has, as a grid of tiles: the document as a small page, its title and first blocks read live from its file, over its
 // name. A press opens it in its own tab; Create makes a new one. Search narrows the grid by name. Under the pointer a
 // tile has a box to select it and a menu: Share, Rename, Move to folder, Download and Delete, which appOS does to the
-// file (appos.files). Selected tiles are moved or deleted together, from the bar that shows then.
-import { appos, type AppFile, type LiveWorker } from "@assistant-ui/appos";
+// file (appos.files). Selected tiles are moved or deleted together, from the bar that shows then. Delete asks first.
+import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -23,6 +23,59 @@ const PREVIEWS = 24;
 const SHOWN = 8;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * What Delete does to a document, as appOS decides it: the appOS cloud keeps a Trash, anywhere else it's for good, and
+ * one shared with the person only leaves their documents. Docs guesses from the host and says it as `expect`; when
+ * appOS would do otherwise, it does nothing and says what (CloudError "changed"), and Docs asks again in those words.
+ */
+type Kind = "trash" | "delete" | "remove";
+const guess = (f: AppFile): Kind => (f.host === "appOS cloud" ? "trash" : "delete");
+
+interface Ask {
+  title: string;
+  text: string;
+  action: string;
+}
+
+/** Delete's question for one document or several, in what it does to them. */
+function question(files: AppFile[], kinds: Kind[]): Ask {
+  const one = files.length === 1 ? files[0]! : undefined;
+  const [It, it, they] = one ? ["It", "it", "it's"] : ["They", "them", "they're"];
+  const what = one ? one.name : `${files.length} documents`;
+  if (kinds.every((k) => k === "remove")) return { title: `Remove ${what}?`, text: `${It} leave${one ? "s" : ""} your documents and stay${one ? "s" : ""} with ${one ? "its" : "their"} owner.`, action: "Remove" };
+  if (kinds.every((k) => k === "trash")) {
+    return { title: `Move ${what} to Trash?`, text: `${It}'${one ? "s" : "re"} deleted for good after 30 days. Until then ${they} in Trash in the appOS cloud, and nobody can open ${it}.`, action: "Move to Trash" };
+  }
+  const text = one
+    ? one.host === "This device"
+      ? "Its data on this device is deleted. This can't be undone."
+      : `It's deleted from ${one.host} for everyone who has access. This can't be undone.`
+    : "Those in the appOS cloud go to Trash, and are deleted for good after 30 days. The rest are deleted for good now. This can't be undone.";
+  return { title: `Delete ${what}?`, text, action: "Delete" };
+}
+
+/** The question, in a modal dialog with Cancel focused: `answer` hears true once they press the action. */
+function Confirm({ title, text, action, answer }: Ask & { answer: (yes: boolean) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog ref={dialog} className="docs-confirm" aria-label={title} onClose={(e) => answer(e.currentTarget.returnValue === "yes")}>
+      <form method="dialog">
+        <h2>{title}</h2>
+        <p>{text}</p>
+        <div className="docs-confirm-actions">
+          <Button type="submit" value="no" autoFocus>
+            Cancel
+          </Button>
+          <Button type="submit" value="yes" variant="primary">
+            {action}
+          </Button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
 
 /** A block, small: a heading, a to-do with its box, a list item with its mark, a rule, or a line of text. */
 function Line({ block }: { block: Block }) {
@@ -105,8 +158,9 @@ function Preview({ worker, name, onDoc }: { worker: LiveWorker; name: string; on
 
 /**
  * A document's tile. `folders`: the folders its Move to folder offers. `changed`: the files are listed again.
+ * `onDelete`: Delete, which asks first.
  */
-function Tile({ file, live, selected, onSelect, folders, changed, fail }: {
+function Tile({ file, live, selected, onSelect, folders, changed, fail, onDelete }: {
   file: AppFile;
   live: boolean;
   selected: boolean;
@@ -114,6 +168,7 @@ function Tile({ file, live, selected, onSelect, folders, changed, fail }: {
   folders: string[];
   changed: () => void;
   fail: (e: unknown) => void;
+  onDelete: () => void;
 }) {
   const [worker, setWorker] = useState<LiveWorker>();
   const doc = useRef<State>(undefined);
@@ -172,7 +227,7 @@ function Tile({ file, live, selected, onSelect, folders, changed, fail }: {
           Download
         </DropdownItem>
         <MenuSeparator />
-        <DropdownItem icon="delete-02" danger onSelect={() => act(appos.files.delete(file.address, { from: file.name }))}>
+        <DropdownItem icon="delete-02" danger onSelect={onDelete}>
           Delete
         </DropdownItem>
       </DropdownMenu>
@@ -206,6 +261,8 @@ export function Home() {
   /** The selected documents, by address. */
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [relist, setRelist] = useState(0);
+  /** Delete's question while it is asked. */
+  const [asking, setAsking] = useState<Ask & { answer: (yes: boolean) => void }>();
   useEffect(() => {
     let stale = false;
     const load = () =>
@@ -247,6 +304,25 @@ export function Home() {
       .reduce((done, f) => done.then(() => job(f)), Promise.resolve<unknown>(undefined))
       .catch(fail)
       .then(() => setRelist((n) => n + 1));
+  /**
+   * Deletes documents once the person says yes to what it does (`kinds`, each one's), one after another, then lists
+   * them again. When appOS would now do something else to one, it and the rest wait for the question in those words.
+   */
+  const remove = async (list: AppFile[], kinds = list.map(guess)): Promise<void> => {
+    const yes = await new Promise<boolean>((answer) => setAsking({ ...question(list, kinds), answer }));
+    setAsking(undefined);
+    if (!yes) return;
+    for (const [i, f] of list.entries()) {
+      try {
+        await appos.files.delete(f.address, { expect: kinds[i], from: f.name });
+      } catch (e) {
+        setRelist((n) => n + 1);
+        if (e instanceof CloudError && e.code === "changed" && typeof e.details.kind === "string") return remove(list.slice(i), [e.details.kind as Kind, ...kinds.slice(i + 1)]);
+        return fail(e);
+      }
+    }
+    changed();
+  };
   const wanted = query.trim().toLowerCase();
   const shown = files?.filter((f) => f.name.toLowerCase().includes(wanted));
 
@@ -285,6 +361,7 @@ export function Home() {
               folders={folders}
               changed={changed}
               fail={fail}
+              onDelete={() => void remove([f])}
             />
           ))}
         </ul>
@@ -299,7 +376,7 @@ export function Home() {
               </DropdownItem>
             ))}
           </DropdownMenu>
-          <Button variant="ghost" size="sm" icon="delete-02" onClick={() => each((f) => appos.files.delete(f.address, { from: f.name }))}>
+          <Button variant="ghost" size="sm" icon="delete-02" onClick={() => void remove(chosen)}>
             Delete
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>
@@ -307,6 +384,7 @@ export function Home() {
           </Button>
         </div>
       )}
+      {asking && <Confirm key={asking.title} {...asking} />}
     </main>
   );
 }

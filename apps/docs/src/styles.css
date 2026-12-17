@@ -80,3 +80,10 @@ body { margin: 0; background: var(--os-surface); }
 @media (hover: none) {
   .docs-tile-pick, .docs-tile-more { opacity: 1; }
 }
+
+/* Delete's question (Home.tsx): a modal dialog, Cancel first and focused. */
+.docs-confirm { width: min(400px, calc(100vw - 32px)); padding: var(--os-space-24); border: none; border-radius: var(--os-radius-xl); background: var(--os-surface); color: var(--os-ink); box-shadow: var(--os-shadow-menu); }
+.docs-confirm::backdrop { background: var(--os-scrim); }
+.docs-confirm h2 { margin: 0 0 var(--os-space-8); font-size: 16px; line-height: 22px; font-weight: 500; overflow-wrap: anywhere; }
+.docs-confirm p { margin: 0 0 var(--os-space-24); font-size: 14px; line-height: 20px; color: var(--os-ink-muted); }
+.docs-confirm-actions { display: flex; justify-content: flex-end; gap: var(--os-space-8); }
