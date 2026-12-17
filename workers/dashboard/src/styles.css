@@ -945,36 +945,25 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   padding: 0;
 }
 
-/* A dock icon's name: drawn as the Tooltip (.tooltip), the ink pill, above it. */
+/* A dock icon's name: the Tooltip, above it. Its look and motion are .tooltip's (that rule names it too); here only
+   where it sits, and its open delay on hover, Tooltip.tsx's. */
 .dock .app-label {
   position: absolute;
   left: 50%;
   bottom: calc(100% + var(--dock-pad) + 6px);
   max-width: none;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 13px;
-  border-radius: var(--radius-full);
-  background: var(--fg);
-  color: var(--bg);
-  font-size: var(--text-ui);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-ui);
-  white-space: nowrap;
+  --transform-origin: bottom center;
   transform: translateX(-50%) scale(0.96);
-  transform-origin: bottom center;
   opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 150ms ease-out,
-    transform 150ms ease-out;
 }
 
 .dock .app-icon:hover .app-label,
 .dock .app-icon:focus-visible .app-label {
   opacity: 1;
   transform: translateX(-50%);
+}
+.dock .app-icon:hover .app-label {
+  transition-delay: 400ms;
 }
 
 @media (hover: none) {
@@ -5406,14 +5395,16 @@ button.icon-button-sm {
 }
 
 /* Tooltip.tsx: the design system's tooltip. An ink pill; with a shortcut, its keys in a chip at the end. It fades in
-   with a slight growth from its control, and moves between neighbouring controls at once. */
-.tooltip {
+   with a slight growth from its control, and moves between neighbouring controls at once. The dock's app names
+   (.dock .app-label) are drawn by it too, in CSS alone. */
+.tooltip,
+.dock .app-label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex: none;
   height: 28px;
-  padding: 0 5px 0 13px;
+  padding: 0 13px;
   border: 0;
   border-radius: var(--radius-full);
   outline: none;
@@ -5429,8 +5420,8 @@ button.icon-button-sm {
     opacity 150ms ease-out,
     transform 150ms ease-out;
 }
-.tooltip > span:only-child {
-  padding-right: 8px;
+.tooltip:has(> .tooltip-kbd) {
+  padding-right: 5px;
 }
 .tooltip:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
@@ -5455,9 +5446,11 @@ button.icon-button-sm {
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
 }
+/* No motion; a delay still holds (a 0s transition still waits it out). */
 @media (prefers-reduced-motion: reduce) {
-  .tooltip {
-    transition: none;
+  .tooltip,
+  .dock .app-label {
+    transition-duration: 0s;
   }
 }
 

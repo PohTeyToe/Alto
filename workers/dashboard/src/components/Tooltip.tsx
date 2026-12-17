@@ -1,6 +1,7 @@
 // The design system's Tooltip, on UI SDK's: the name of an icon-only control, on hover and on keyboard focus. An ink
 // pill in the top layer, 6px from its control, above it unless `side` says otherwise; it flips and shifts to stay on screen.
-// Its look and motion are the design system's, in styles.css (.tooltip).
+// Its look and motion are the design system's, in styles.css (.tooltip). A label drawn in CSS alone (the dock's app
+// names) joins .tooltip's selectors rather than copy them.
 import type { ReactElement, ReactNode } from "react";
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
 
