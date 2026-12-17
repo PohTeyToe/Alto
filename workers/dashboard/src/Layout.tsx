@@ -161,11 +161,16 @@ export function Layout() {
   return (
     <div className="shell">
       <header className="header">
-        <HomeTab />
-        {/* The shell from the dev server, told from the real one at a glance; the browser's tab says so too (main.tsx). */}
-        {import.meta.env.DEV && <span className="dev-tag">dev</span>}
-        <AppTabs />
-        <HeaderMenus />
+        {/* A thin bar as a desktop's menu bar: appOS (Home), then Search and the account. Under it, the open apps' tabs alone. */}
+        <div className="menu-bar">
+          <HomeTab />
+          {/* The shell from the dev server, told from the real one at a glance; the browser's tab says so too (main.tsx). */}
+          {import.meta.env.DEV && <span className="dev-tag">dev</span>}
+          <HeaderMenus />
+        </div>
+        <div className="tab-bar">
+          <AppTabs />
+        </div>
       </header>
       <main className={`main${inApp ? " in-app" : ""}`}>
         {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}

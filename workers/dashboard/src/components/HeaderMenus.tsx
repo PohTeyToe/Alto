@@ -34,7 +34,7 @@ export function HeaderMenus() {
 
   return (
     <div className="header-menus">
-      <IconButton label="Search" icon="search-01" tip="Search" shortcut="⌘K" onClick={openQuickOpen} />
+      <IconButton label="Search" size="sm" icon="search-01" tip="Search" shortcut="mod+k" onClick={openQuickOpen} />
       <button
         ref={button}
         className="header-avatar"

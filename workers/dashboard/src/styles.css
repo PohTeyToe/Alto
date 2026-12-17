@@ -157,33 +157,126 @@ body {
   background: var(--bg);
 }
 
-/* Solid and sticky at the top edge, up under the status bar: iOS 26 then
-   tints the status bar with it. A transparent header gets Safari's soft
-   scroll-edge blur instead, which washed out the tabs. */
+/* The header lies over the top of the page as frosted glass, as the dock does at the bottom: Home and Developer
+   scroll under it (.main's padding keeps their start clear of it), and an app's pane starts below it (.app-host).
+   --header-h is its height: the menu bar, the tab bar while an app is open, and the status bar's inset. */
+.shell {
+  --bar-h: 28px;
+  --tabs-h: 0px;
+  /* And its bottom line. */
+  --header-h: calc(var(--bar-h) + var(--tabs-h) + var(--safe-top) + 1px);
+}
+.shell:has(.app-tab) {
+  --tabs-h: 43px;
+}
 .header {
-  position: sticky;
+  position: absolute;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 10;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  overflow: hidden;
+}
+
+/* The header is two rows on one sheet of glass (Layout.tsx). The menu bar, thin as a desktop's: appOS (Home) at its
+   start, Search and the account at its end. Under it the tab bar: the open apps' tabs and nothing else, gone while no
+   app is open. A tab's icon sits under appOS's. */
+.menu-bar,
+.tab-bar {
   flex: none;
-  background: var(--bg);
-  height: calc(48px + var(--safe-top));
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: var(--safe-top) max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
-  border-bottom: 1px solid var(--border);
-  overflow: hidden;
+}
+.menu-bar {
+  --bar-hover: color-mix(in srgb, var(--fg) 9%, transparent);
+  height: var(--bar-h);
+  padding: 0 max(12px, var(--safe-right)) 0 max(8px, var(--safe-left));
+}
+/* The design system's TabStrip (os-tabstrip): 43px with the header's line, 8px at its ends. */
+.tab-bar {
+  height: var(--tabs-h);
+  padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  /* A line under the menu bar. */
+  border-top: 1px solid var(--border);
+}
+.tab-bar:has(> .app-tabs[hidden]) {
+  display: none;
+}
+/* appOS in the menu bar: its mark alone, as a menu bar's first item, with no box around it, on Home or off. */
+.menu-bar .home-tab,
+.menu-bar .home-tab.active {
+  --icon: 16px;
+  width: 22px;
+  height: 22px;
+  justify-content: center;
+  /* Its mark over a tab's icon: the tab bar's 8px and a tab's 10px. */
+  margin: 0 0 0 7px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  transition: background-color 150ms ease-in-out;
+}
+.menu-bar .home-tab:hover,
+.menu-bar .home-tab.active:hover,
+.menu-bar button.icon-button:hover {
+  background: var(--bar-hover);
+}
+.menu-bar .header-menus {
+  gap: 2px;
+}
+.menu-bar button.icon-button {
+  width: 22px;
+  height: 22px;
+  color: var(--fg);
+}
+.menu-bar .header-avatar {
+  width: 24px;
+  height: 24px;
+}
+.menu-bar .header-avatar .avatar {
+  width: 20px;
+  height: 20px;
+}
+.menu-bar .avatar-blank {
+  color: var(--fg);
+}
+/* A finger needs more to hit: the bar and what is in it grow. */
+@media (pointer: coarse) {
+  .shell {
+    --bar-h: 36px;
+  }
+  .menu-bar .home-tab,
+  .menu-bar button.icon-button,
+  .menu-bar .header-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  /* The mark stays over a tab's icon. */
+  .menu-bar .home-tab {
+    margin-left: 3px;
+  }
+  .menu-bar .header-avatar .avatar {
+    width: 22px;
+    height: 22px;
+  }
 }
 
-/* appOS's own tab (src/components/HomeTab.tsx): the link to Home, shaped like an app tab.
-   It can't be closed, but keeps the space an app tab's close button takes
-   (.app-tab-link's 4px, the button's 20px and its 4px) so the names and icons
-   along the header are evenly spaced whether or not a tab is highlighted. */
+/* appOS's mark (src/components/HomeTab.tsx): the link to Home, in the menu bar (above). */
 .home-tab {
-  margin-left: -8px;
-  gap: 8px;
-  padding: 0 28px 0 8px;
+  flex: none;
+  display: flex;
+  align-items: center;
   text-decoration: none;
   outline: none;
   -webkit-touch-callout: none;
@@ -291,7 +384,7 @@ body {
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -323,14 +416,15 @@ body {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Lifted with a shadow that fits the strip's 9px above and below, so the
-   strip's overflow clip never cuts it. */
+/* Lifted, with a ring for an edge and a shadow that fits the strip's 7px above and below, so the strip's overflow
+   clip never cuts it. */
 .app-tabs.reordering > .app-tab.is-dragging,
 .app-tab.is-settling {
   z-index: 2;
   background: var(--bg);
-  border-color: var(--border);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 6px rgb(0 0 0 / 0.14);
 }
 
 .app-tabs.reordering > .app-tab.is-dragging {
@@ -344,44 +438,41 @@ body {
 }
 
 .app-tab.is-lifted {
-  background: var(--subtle);
-  border-color: var(--border);
+  background: var(--selected);
 }
 
-.app-tab,
-.home-tab {
+/* A tab is the design system's (os-doctab) in look: 28px tall, quiet until it is the one shown, which is filled, its
+   close button always there. Not in width: it is as wide as its icon and name, up to 180px, where the design system's
+   stretches to 238px, which read as too big along a whole window. Tabs keep their width, and a full strip scrolls. */
+.app-tab {
   --icon: 16px;
   flex: none;
-  height: 30px;
-  display: flex;
+  max-width: 180px;
+  height: 28px;
+  display: inline-flex;
   align-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
+  border-radius: var(--radius-md);
+  color: var(--ink-subtle);
 }
 
-.app-tab:hover,
-.home-tab:hover {
-  color: var(--fg);
-  background: var(--subtle);
-}
-
-.app-tab.active,
-.home-tab.active {
-  color: var(--fg);
-  background: var(--subtle);
-  border-color: var(--border);
+.app-tab.active {
+  background: var(--selected);
+  color: var(--ink);
 }
 
 .app-tab-link {
-  height: 100%;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 28px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 8px;
+  gap: 6px;
+  padding: 0 4px 0 10px;
   color: inherit;
+  font-size: var(--text-ui);
+  line-height: 18px;
   text-decoration: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   outline: none;
 }
 
@@ -395,14 +486,13 @@ body {
 }
 
 .app-tab-name {
-  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* "dev", as the design system's Badge at a bar's size: on the tab of a build made on this machine, and after appOS's
-   own tab when the shell itself is the dev server's. */
+/* "dev", as the design system's Badge at a bar's size: on the tab of a build made on this machine, and beside appOS's
+   mark in the menu bar when the shell itself is the dev server's. */
 .dev-tag {
   flex: none;
   height: 16px;
@@ -416,9 +506,12 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
-/* In the room appOS's tab keeps for a close button it doesn't have. */
-.header > .dev-tag {
-  margin: 0 8px 0 -22px;
+.menu-bar .dev-tag {
+  margin-left: 6px;
+}
+/* A tab at its narrowest keeps as much of its name as one without the tag. */
+.app-tab:has(.dev-tag) {
+  min-width: 124px;
 }
 
 .app-tab.has-error .app-tab-name {
@@ -426,46 +519,46 @@ body {
 }
 
 .app-tab-close {
+  position: relative;
+  flex: none;
   width: 20px;
   height: 20px;
   margin-right: 4px;
   padding: 0;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
-  border-radius: var(--radius-xs);
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
   font-size: 15px;
   line-height: 1;
   font-weight: var(--weight-medium);
-  opacity: 0;
+  transition:
+    background-color 150ms cubic-bezier(0.215, 0.61, 0.355, 1),
+    color 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
-.app-tab:hover .app-tab-close,
-.app-tab.active .app-tab-close,
-.app-tab-close:focus-visible {
-  opacity: 1;
+/* A little more to hit than it shows. */
+.app-tab-close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
 }
 
 .app-tab-close:hover {
-  color: var(--fg);
-  background: var(--border);
-}
-
-@media (hover: none) {
-  .app-tab-close {
-    opacity: 1;
-  }
+  background: var(--hover);
+  color: var(--ink);
 }
 
 @media (max-width: 560px) {
-  .header {
-    padding-left: max(12px, var(--safe-left));
-    padding-right: max(12px, var(--safe-right));
-  }
-  .app-tab-name {
-    max-width: 96px;
+  .menu-bar {
+    padding-right: max(8px, var(--safe-right));
   }
 }
 
@@ -481,6 +574,8 @@ body {
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  /* The header lies over its top: a page starts below it and scrolls under it. */
+  padding-top: var(--header-h);
   padding-bottom: var(--safe-bottom);
 }
 
@@ -2076,7 +2171,8 @@ p.info-row {
    their scroll positions survive too. */
 .app-host {
   position: absolute;
-  inset: 0;
+  /* Below the header: an app isn't under the glass. */
+  inset: var(--header-h) 0 0;
   /* The app runs to the bottom edge, behind the home indicator, so its own
      background fills that strip (no band in the dashboard's colour). */
   visibility: hidden;
@@ -6407,7 +6503,7 @@ input.picker-folder-name:focus-visible {
 
 /* --- "ElevenLabs refused the key … Dictating on this device for now." (src/components/VoiceNotice.tsx) */
 .voice-notice {
-  top: calc(56px + var(--safe-top));
+  top: calc(var(--header-h) + 8px);
 }
 
 .voice-notice span {
