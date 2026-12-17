@@ -105,7 +105,7 @@ function start() {
                 <Route path="home" element={<ToHome />} />
                 {/* An open file, then the page its app is on (src/lib/app-url.ts). */}
                 <Route path="apps/:id/*" element={<AppRoute />} />
-                {/* The App Store's page until Dec 14, 2026: the store is Home's Store tab now. This can go Jan 14, 2027. */}
+                {/* The App Store's page until Dec 14, 2026: the store is a sheet over Home now. This can go Jan 14, 2027. */}
                 <Route path="apps/store" element={<Navigate to="/?tab=store" replace />} />
                 <Route path="a/:did/:id" element={<ShareOpen />} />
                 <Route path="a/:did" element={<ShareOpen />} />

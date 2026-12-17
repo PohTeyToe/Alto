@@ -218,8 +218,8 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
 
 type Provenance = "created" | "imported";
 
-/** Pushes, dev apps and forks are made here; files and URLs come from elsewhere (Home's Made here filter too). */
-export function madeHere(source: AppSource | undefined): boolean {
+/** Pushes, dev apps and forks are made here; files and URLs come from elsewhere. */
+function madeHere(source: AppSource | undefined): boolean {
   return source?.kind === "push" || source?.kind === "dev" || source?.kind === "fork";
 }
 

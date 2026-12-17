@@ -63,7 +63,7 @@ Shadow: only what floats. `--menu-shadow` and `--dialog-shadow` are a hairline r
 appOS layer draws them.
 
 Type: the system font. Sizes by name, in `type.css`: 12/16 caption, 13/18 ui, 14/20 body, 16/22 heading, 24 a page's
-title, 28 Home's.
+title.
 
 ## Where the shell keeps its own
 

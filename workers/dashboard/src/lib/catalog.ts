@@ -10,7 +10,7 @@
 // worker's STORE_EXTRA_MEMBERS lists (organization membership doesn't count),
 // sees the store: the hosted dashboard's worker answers the catalog with 401
 // signed out and 403 to anyone else (workers/dashboard/store.ts), and Home shows the
-// Store tab only while the catalog loads (useStoreAccess).
+// App Store only while the catalog loads (useStoreAccess).
 
 import { useEffect, useState } from "react";
 import type { AppSummary } from "./apps";
@@ -179,7 +179,7 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
 }
 
 /**
- * Home's open of a store app that isn't here yet (its Store tab, its dock's Files): added (storeApp), then opened as
+ * Home's open of a store app that isn't here yet (its App Store, its dock's Files): added (storeApp), then opened as
  * Home opens any app (openApp). Answers the tab to go to. Its sandbox starts on the click, ahead of the install
  * (store-boot.ts), and the shell's own offline downloads wait for it (prioritizeApp).
  */
@@ -222,7 +222,7 @@ function storeAccess(key: string): Promise<boolean> {
   return access.open;
 }
 
-/** Home's Store tab: shown once the catalog loads, so signed out or outside the organization it stays hidden. */
+/** Home's App Store: shown once the catalog loads, so signed out or outside the organization it stays hidden. */
 export function useStoreAccess(): boolean {
   const account = useAccount();
   const key = account.status === "signed-in" ? `in:${account.user.id}` : account.status;

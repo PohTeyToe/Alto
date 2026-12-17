@@ -454,7 +454,7 @@ body {
   /* Home and Dev scroll here, never the document. */
   overflow-x: hidden;
   overflow-y: auto;
-  /* Room for a scrollbar always, so a page that starts or stops overflowing (Home's Store tab) doesn't shift sideways. */
+  /* Room for a scrollbar always, so a page that starts or stops overflowing doesn't shift sideways. */
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -639,20 +639,18 @@ select:disabled {
   font-weight: var(--weight-bold);
 }
 
-/* Home screen */
+/* Home screen (src/pages/Dashboard.tsx): a phone's. The apps' icons in a column 832px wide at most, and the dock. */
 
 .home {
+  /* The whole pane, so a right-click anywhere on the ground opens Add's menu. */
   width: 100%;
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 40px 24px 16px;
+  padding: 40px max(24px, (100% - 832px) / 2) 16px;
   /* A column as tall as the pane at least, so the dock rests at its bottom. */
   display: flex;
   flex-direction: column;
 }
 
-/* Home's dock (src/pages/Dashboard.tsx): Files and Trash, at the bottom of the pane while
-   Home scrolls behind it. Each icon's name shows above it on hover or focus. */
+/* Search and, under it, the dock: at the bottom of the pane while Home scrolls behind them. */
 .dock-area {
   position: sticky;
   bottom: 16px;
@@ -660,53 +658,71 @@ select:disabled {
   margin-top: auto;
   padding-top: 32px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   pointer-events: none;
 }
 
+/* Both float over the apps, on frosted glass. */
+.home-find,
 .app-grid.dock {
-  --icon: 48px;
-  display: flex;
-  gap: 2px;
-  padding: 5px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
   background: color-mix(in srgb, var(--bg) 78%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
   backdrop-filter: blur(20px) saturate(1.5);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
   pointer-events: auto;
+}
+
+/* Search: a small pill that opens quick open (Layout.tsx). */
+button.home-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  color: var(--ink-secondary);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-weight: var(--weight-medium);
+  transition:
+    background-color 150ms ease-in-out,
+    color 150ms ease-in-out;
+}
+.home-find:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+.home-find:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The dock: Files, the App Store, Developer and Trash, with icons as large as the apps' and no names. Its corner is
+   an icon's and its padding, so the two stay concentric. Each icon's name shows above it on hover or focus. */
+.app-grid.dock {
+  --dock-pad: 12px;
+  display: flex;
+  gap: 16px;
+  padding: var(--dock-pad);
+  border-radius: calc(var(--icon) * 0.22 + var(--dock-pad));
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
 }
 
 .dock li {
   position: relative;
 }
 
-/* Trash, last, past a rule. */
-.dock li:last-child:not(:first-child) {
-  margin-left: 5px;
-  padding-left: 7px;
-  border-left: 1px solid var(--border);
-}
-
 .dock button.app-icon {
   width: auto;
   gap: 0;
-}
-
-.dock .app-icon:hover .icon-tile,
-.dock .app-icon:focus-visible .icon-tile {
-  transform: translateY(-4px) scale(1.1);
-}
-
-.dock .app-icon:active .icon-tile {
-  transform: scale(0.96);
+  padding: 0;
 }
 
 .dock .app-label {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 14px);
+  bottom: calc(100% + var(--dock-pad) + 8px);
   max-width: none;
   padding: 3px 8px;
   border: 1px solid var(--border);
@@ -727,15 +743,6 @@ select:disabled {
 @media (hover: none) {
   .dock .app-icon:hover .app-label {
     opacity: 0;
-  }
-  .dock .app-icon:hover .icon-tile {
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dock .app-icon .icon-tile {
-    transform: none;
   }
 }
 
@@ -885,6 +892,9 @@ select:disabled {
 @media (max-width: 520px) {
   .home {
     padding: 28px 16px 16px;
+  }
+  .app-grid.dock {
+    gap: clamp(8px, 5vw, 20px);
   }
   .app-grid {
     --icon: 60px;
@@ -4889,65 +4899,11 @@ button.app-icon {
   font-weight: var(--weight-bold);
   visibility: hidden;
 }
-.tabs [role="tab"]:focus-visible,
-.home-developer:focus-visible {
+.tabs [role="tab"]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/* Home's tabs, Developer link and view switch. */
-.home-tabs {
-  margin-top: 12px;
-}
-.home-tab-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.home-developer {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--radius-full);
-  color: var(--ink-subtle);
-  font-size: var(--text-ui);
-  line-height: var(--leading-ui);
-  text-decoration: none;
-}
-.home-developer:is(:hover, :focus-visible) {
-  background: var(--selected);
-}
-.home-tab-divider {
-  width: 1px;
-  height: 16px;
-  background: var(--border);
-}
-
-/* Home's top row: the title, search, Filter and Add. */
-.home-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.home-head {
-  margin: 0;
-  font-size: var(--text-display);
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.02em;
-  color: var(--fg);
-}
-.home-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  justify-content: flex-end;
-  min-width: 0;
-}
 /* Search: a pill with a magnifier. Focus is a slightly darker border, with no ring. */
 .home-search {
   flex: 0 1 240px;
@@ -5039,7 +4995,7 @@ button.icon-button-sm {
   width: 24px;
   height: 24px;
 }
-/* A blue dot on its corner: something it sets is on (Home's filters). It lands with a small bounce and leaves quicker. */
+/* A blue dot on its corner: something it sets is on (Developer's filters). It lands with a small bounce and leaves quicker. */
 .icon-button[data-badge]::before {
   content: "";
   position: absolute;
@@ -5157,34 +5113,11 @@ button.icon-button-sm {
   .icon-button::before,
   .icon-button::after,
   .home-search,
+  .home-find,
   .button {
     transition: none !important;
   }
   .icon-swap-out {
-    display: none;
-  }
-}
-/* On phones the toolbar stays on one line below the title. */
-@media (max-width: 560px) {
-  .home-tools {
-    flex-basis: 100%;
-  }
-  .home-search {
-    flex: 1;
-  }
-}
-@media (max-width: 375px) {
-  .home-tabs [role="tab"] {
-    padding: 0 12px;
-  }
-  .home-tools {
-    gap: 4px;
-  }
-  .home-search {
-    padding-left: 8px;
-    gap: 4px;
-  }
-  .home-search-clear:not([data-shown]) {
     display: none;
   }
 }
@@ -5284,20 +5217,6 @@ button.file-row-open {
   visibility: hidden;
   transition: none;
 }
-/* Home's list and grid arrive the same way, when the apps load and on a switch between them: one short fade. */
-.view-in {
-  animation: view-in 200ms ease-in-out;
-}
-@keyframes view-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .view-in {
-    animation: none;
-  }
-}
 .skeleton {
   display: block;
   flex: none;
@@ -5324,40 +5243,9 @@ button.file-row-open {
   }
 }
 
-.app-section h3 {
-  margin: 20px 0 0;
-}
-.app-section + .app-section h3 {
-  margin-top: 32px;
-}
-.app-section h3 button {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--text-heading);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-heading);
-}
-.app-section h3 svg {
-  color: var(--muted);
-}
-.app-section h3 button[aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
-.app-section h3 + .view-in .app-list {
-  margin-top: 16px;
-}
-
-/* Home's apps as the icon grid. Its columns are as wide as an icon and spread edge to edge, so the first icon starts
-   under the title and the last ends under Add, as the list's rows do. A name is centred under its icon and may be
-   wider than it. */
+/* Home's apps. The grid's columns are as wide as an icon and spread edge to edge. A name is centred under its icon
+   and may be wider than it. */
 .home-grid {
-  margin-top: 24px;
   grid-template-columns: repeat(auto-fill, var(--icon));
   justify-content: space-between;
   gap: 28px 32px;
@@ -5385,9 +5273,11 @@ button.file-row-open {
 .home-grid .update-badge {
   top: -4px;
 }
+/* On a phone, four to a row, as far from the screen's edges as from each other. */
 @media (max-width: 520px) {
   .home-grid {
     grid-template-columns: repeat(4, var(--icon));
+    justify-content: space-around;
     gap: 24px 0;
   }
   .home-grid .app-label {
@@ -5395,9 +5285,8 @@ button.file-row-open {
   }
 }
 
-/* Home's apps as list rows (HomeSheets.tsx AppList), after the design system's ListRow: two columns, a 36px
-   outlined tile, the name and one muted line, then More. */
-/* 8px above: with a row's own 16px over its icon, the first icon is 24px under the top row, as the grid's is. */
+/* The App Store's apps as list rows (HomeSheets.tsx AppList), after the design system's ListRow: a 36px outlined
+   tile, the name and one muted line, then whether it is added. */
 .app-list {
   list-style: none;
   margin: 8px 0 0;
@@ -5477,27 +5366,8 @@ button.app-row-open {
 .app-row-desc.update {
   color: var(--fg);
 }
-button.app-row-more {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  color: var(--muted);
-}
-button.app-row-more:hover,
-button.app-row-more[aria-expanded="true"] {
-  background: var(--fill);
-  color: var(--fg);
-}
-
 /* A store app's mark (HomeSheets.tsx AddedMark): a check once it is in your apps, a plus until then. At the end of
-   its list row, where More is for an app; on its icon's corner in the grid. */
+   its list row; on its icon's corner in a grid. */
 .added-mark {
   flex: none;
   display: inline-flex;
