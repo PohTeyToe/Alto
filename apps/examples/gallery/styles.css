@@ -353,8 +353,22 @@ code {
 /* Source: a chat. The prompt is the person's bubble, on the right; the agent's turns follow, its words and its tool
    calls, each call a row that opens to what it ran and what came back. */
 .transcript-pane {
-  overflow: auto;
   background: var(--surface);
+}
+/* The tab scrolls inside its pane, and fades out (a mask, so in either theme) at an edge it can scroll past. */
+.transcript-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  --fade-above: 0px;
+  --fade-below: 0px;
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-above), black calc(100% - var(--fade-below)), transparent);
+}
+.transcript-scroll[data-above="true"] {
+  --fade-above: 40px;
+}
+.transcript-scroll[data-below="true"] {
+  --fade-below: 40px;
 }
 .transcript {
   list-style: none;

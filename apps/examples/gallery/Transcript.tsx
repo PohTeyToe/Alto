@@ -15,7 +15,7 @@ import {
 } from "atif-ui/atif";
 import { File } from "@pierre/diffs/react";
 import { fold } from "cmdfold";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
 
@@ -80,11 +80,8 @@ const EFFORTS: Record<string, string> = { low: "Low", medium: "Medium", high: "H
 function modelOf(document: AtifTrajectoriesDocument): { name: string; effort?: string } | undefined {
   const model = document.trajectories[0]?.trajectory.agent?.model;
   if (!model?.name) return undefined;
-  // Antigravity names the effort in its model's id: "gemini-4-neon-medium".
-  const suffix = /^(.+)-(low|medium|high|xhigh|max)$/.exec(model.name);
-  const effort = model.reasoning_effort ?? suffix?.[2];
-  const name = model.reasoning_effort === undefined && suffix ? suffix[1] : model.name;
-  return { name: modelName(name), ...(effort && { effort: EFFORTS[effort] ?? effort }) };
+  const effort = model.reasoning_effort;
+  return { name: modelName(model.name), ...(effort && { effort: EFFORTS[effort] ?? effort }) };
 }
 
 const tokens = (n: number) => (n < 1000 ? `${n}` : n < 1e6 ? `${Math.round(n / 100) / 10}k` : `${Math.round(n / 1e5) / 10}M`);
@@ -114,11 +111,17 @@ const outputOf = (action: Action) =>
 
 /** Diffs' viewer on the page's own background, so a command reads as part of the conversation, not a box. */
 const CLEAR = ":host { --diffs-light-bg: transparent; --diffs-dark-bg: transparent; }";
-/** A piece moved right by whole columns; a heredoc's body with a dotted line down its left, so it reads as a file. */
+/**
+ * A piece moved right by whole columns. A heredoc's body has one faint dotted line down its left, drawn once for the
+ * whole body (on its code block, so the dots run on), at the column its command starts in, and its text a step right
+ * of that: Diffs pads each line by a column, and every shift is in the code's own columns.
+ */
 const shifted = (p: Piece) =>
-  p.shift || p.body
-    ? `[data-line] { margin-inline-start: ${p.shift ?? 0}ch; ${p.body ? "border-inline-start: 1px dotted var(--muted);" : ""} }`
-    : "";
+  p.body
+    ? `code { margin-inline-start: ${(p.shift ?? 2) - 1}ch; border-inline-start: 1px dotted color-mix(in srgb, var(--muted) 45%, transparent); } [data-line] { padding-inline-start: 2ch; }`
+    : p.shift
+      ? `[data-line] { margin-inline-start: ${p.shift}ch; }`
+      : "";
 
 /** A command's lines with no padding above, so its first line sits beside its ">". */
 const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; }`;
@@ -288,34 +291,63 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
   const firstAgent = turns.findIndex((t) => t.who === "agent");
   const totals = document && totalsLine(document);
   return (
-    <ol className="transcript">
-      {turns.map((turn, i) =>
-        turn.who === "user" ? (
-          <li key={i} className="turn user-turn" aria-label="Prompt">
-            <Text text={turn.text} />
+    <Fading>
+      <ol className="transcript">
+        {turns.map((turn, i) =>
+          turn.who === "user" ? (
+            <li key={i} className="turn user-turn" aria-label="Prompt">
+              <Text text={turn.text} />
+            </li>
+          ) : (
+            <li key={i} className="turn agent-turn" aria-label="Agent">
+              {i === firstAgent && model && (
+                <p className="agent-head">
+                  <span className="avatar" aria-hidden="true">
+                    ✳
+                  </span>
+                  <span className="agent-name">{model.name}</span>
+                  {model.effort && <span className="agent-effort">· {model.effort}</span>}
+                </p>
+              )}
+              {turn.parts.map((part, j) => (
+                <Fragment key={j}>{"text" in part ? <Text text={part.text} /> : <Calls calls={part.calls} cwd={cwd} />}</Fragment>
+              ))}
+            </li>
+          ),
+        )}
+        {totals && (
+          <li className="totals" aria-label="The run">
+            {totals}
           </li>
-        ) : (
-          <li key={i} className="turn agent-turn" aria-label="Agent">
-            {i === firstAgent && model && (
-              <p className="agent-head">
-                <span className="avatar" aria-hidden="true">
-                  ✳
-                </span>
-                <span className="agent-name">{model.name}</span>
-                {model.effort && <span className="agent-effort">· {model.effort}</span>}
-              </p>
-            )}
-            {turn.parts.map((part, j) => (
-              <Fragment key={j}>{"text" in part ? <Text text={part.text} /> : <Calls calls={part.calls} cwd={cwd} />}</Fragment>
-            ))}
-          </li>
-        ),
-      )}
-      {totals && (
-        <li className="totals" aria-label="The run">
-          {totals}
-        </li>
-      )}
-    </ol>
+        )}
+      </ol>
+    </Fading>
+  );
+}
+
+/** The tab's scroller: its content fades out at an edge it has more to scroll past (styles.css, a mask). */
+function Fading({ children }: { children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const update = () => {
+      node.dataset.above = String(node.scrollTop > 0);
+      node.dataset.below = String(node.scrollTop + node.clientHeight < node.scrollHeight - 1);
+    };
+    update();
+    node.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    for (const child of node.children) observer.observe(child);
+    return () => {
+      node.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={el} className="transcript-scroll">
+      {children}
+    </div>
   );
 }

@@ -7,7 +7,7 @@
 // The gallery is public, so email addresses in it (npm's maintainers, a git author) are written as <email>.
 //
 //   node scripts/trajectory.ts <run.json> <example folder, relative to examples/: 01-packing/01-hello>
-import { converters } from "atif";
+import { converters, traceFiles } from "atif";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -28,12 +28,7 @@ if (!converter || !Array.isArray(run.trace)) {
   console.error(`${file}: not a Bakeoff run with its trace, by an agent packages/atif reads (${agent ?? "none"})`);
   process.exit(1);
 }
-// A file's parts, in order: a log grows, another file comes whole each time it changes (the last one is it).
-const files = new Map<string, string>();
-for (const part of run.trace as { path: string; text: string; from?: number }[]) {
-  files.set(part.path, part.path.endsWith(".jsonl") || part.from ? (files.get(part.path) ?? "") + part.text : part.text);
-}
-const document = converter.convert(files);
+const document = converter.convert(traceFiles(run.trace));
 const out = resolve(import.meta.dirname, "../examples", folder, "trajectory.atif.json");
 const EMAIL = /[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b/gi;
 writeFileSync(out, `${JSON.stringify(document, null, 2).replace(EMAIL, "<email>")}\n`);
