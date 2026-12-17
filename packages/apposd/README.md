@@ -79,8 +79,10 @@ Anything else is refused at `start`, before apposd serves.
   the box's, which the box can't reach. A box learns the origins once, so when a shell signs in or out, or the app's
   page calls from an origin it hadn't, each file's box starts again on its next call, and the pages on its open
   streams reconnect.
-- **Moves a file to a newer build** when the shell runs one, and runs the class's `onUpgrade(from, to)` once, as the
-  cloud does. An older shell is served by the newer build.
+- **Moves a file to a newer build** when the shell runs one. Calls already in the box get until their usual deadline
+  to finish. A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.
+  New calls wait for the switch and the class's `onUpgrade(from, to)`, which runs once. Even an older shell then
+  gets the newer build.
 - **Hands each app a token of its own** (the spec's "App tokens", with the kit's broker and record). An app's frame
   asks apposd's broker page, framed by the shell, for a 10-minute token. It then calls its file at
   `/api/cloud/app/v1/actor/…` itself, so its data never passes through the shell. A token names one app and the origin

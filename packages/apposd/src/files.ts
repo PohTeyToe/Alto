@@ -193,8 +193,10 @@ export function fileObject(o: FilesOptions) {
 
     const originsOf = (did: string) => [...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])];
 
-    let current: Promise<Live> | undefined;
+    let current: Live | undefined;
     let stopped = false;
+    let calls = 0;
+    let drained: (() => void) | undefined;
     // One start or switch at a time: two requests that both find a new build mustn't both start a box for it.
     let turn: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(f: () => Promise<T>): Promise<T> => {
@@ -240,32 +242,51 @@ export function fileObject(o: FilesOptions) {
       return live;
     };
 
-    /**
-     * The box for the file's build now: the running one, or a new one on a build that changed, a box that ended, or
-     * origins that changed since it started (a shell signed in or out, the app's page called from an origin it hadn't).
-     */
-    const live = () =>
-      inTurn(async () => {
-        // A call waiting while the file was deleted says so, rather than to call again.
-        const row = o.store.file(id);
-        if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
-        if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
-        const was = current && (await current.catch(() => undefined));
-        if (was && !was.dead && was.build === row.build && was.origins === originsOf(row.did).join(" ")) return was;
-        if (was && !was.dead) await was.box.stop();
-        current = start(row);
-        return current;
-      });
+    const file = () => {
+      const row = o.store.file(id);
+      if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
+      if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
+      return row;
+    };
 
-    const stop = () =>
-      inTurn(async () => {
-        stopped = true;
-        const was = current && (await current.catch(() => undefined));
-        await was?.box.stop();
+    // Admit calls in turn but run them together. A build switch holds the turn until the old calls answer
+    // (for fetch, at the headers), so no more can enter the old box while it drains.
+    const withWorker = async <T>(run: (worker: BoxedLiveWorker) => Promise<T>): Promise<T> => {
+      const worker = await inTurn(async () => {
+        let row = file();
+        if (current && !current.dead && current.build !== row.build && calls > 0) {
+          await new Promise<void>((resolve) => (drained = resolve));
+          drained = undefined;
+          // Another build, a deletion or shutdown may have arrived while we waited.
+          row = file();
+        }
+        if (current && (current.dead || current.build !== row.build || current.origins !== originsOf(row.did).join(" "))) {
+          await current.box.stop();
+          current = undefined;
+          row = file();
+        }
+        current ??= await start(row);
+        calls++;
+        return current.worker;
+      });
+      try {
+        return await run(worker);
+      } finally {
+        if (--calls === 0) drained?.();
+      }
+    };
+
+    const stop = () => {
+      // Deletion and shutdown can interrupt a build switch waiting for calls.
+      stopped = true;
+      drained?.();
+      return inTurn(async () => {
+        await current?.box.stop();
         sawCommits();
         current = undefined;
         closeDb();
       });
+    };
     o.activeFiles.set(id, async () => {
       await stop();
       ctx.abort();
@@ -279,7 +300,7 @@ export function fileObject(o: FilesOptions) {
     app.post("/control/rpc", async (c) => {
       const { method, args } = (await c.req.json()) as { method: string; args: unknown[] };
       try {
-        const result = await (await live()).worker.rpc(method, args, caller);
+        const result = await withWorker((worker) => worker.rpc(method, args, caller));
         return c.json({ result: result === undefined ? null : result });
       } catch (e) {
         return answer(e, "rpc-error", 400);
@@ -298,7 +319,7 @@ export function fileObject(o: FilesOptions) {
       const body = method === "GET" || method === "HEAD" ? null : await c.req.arrayBuffer();
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
       try {
-        const res = await (await live()).worker.fetch(request);
+        const res = await withWorker((worker) => worker.fetch(request));
         return appAnswer(res);
       } catch (e) {
         return answer(e, "fetch-error", 500);
