@@ -3,7 +3,6 @@
 // its one command are the file's Statewire host's (backend/src/host.ts), over cloudTransport. The editor hands back the
 // whole list of blocks after every change; the page sends the file what differs (diff), and Statewire lays the edits
 // the file hasn't answered yet over the document it has (optimistic), so typing never waits. Nothing is kept here.
-// Opened without a file, the page is Docs' home: every document as a tile (Home.tsx).
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
@@ -15,7 +14,6 @@ import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/DocEditor";
 import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";
 import { DocTopBar } from "./base/DocTopBar";
-import { Home } from "./Home";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -110,17 +108,15 @@ function Doc({ worker }: { worker: LiveWorker }) {
   );
 }
 
-/** The file appOS opened the app on. Without one the page is Docs' home (Home.tsx): `home`. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string; home?: true }> {
+/** The file appOS opened the app on, or one the person picks. */
+async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    const file = await appos.liveFile();
-    if (!file) return { home: true };
-    id = file.actor;
+    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Docs" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Docs from appOS. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Sign in to appOS to open this document: it is kept in your cloud." };
+  if (!id) return { problem: "Open a document from appOS's Home, or make one with New file." };
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {
@@ -128,8 +124,6 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string; home?: 
   }
 }
 
-void start().then(({ worker, problem, home }) =>
-  createRoot(document.getElementById("root")!).render(
-    <div className="os-root docs">{worker ? <Doc worker={worker} /> : home ? <Home /> : <p className="docs-problem">{problem}</p>}</div>,
-  ),
+void start().then(({ worker, problem }) =>
+  createRoot(document.getElementById("root")!).render(<div className="os-root docs">{worker ? <Doc worker={worker} /> : <p className="docs-problem">{problem}</p>}</div>),
 );

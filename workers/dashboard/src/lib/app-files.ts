@@ -129,6 +129,15 @@ export async function ownFolderId(path: string): Promise<string | undefined> {
   return hostFolders.find((f) => f.host === CLOUD && folderPath(hostFolders, f.id).toLowerCase() === want)?.id;
 }
 
+/** The person's cloud folders, for a start page's Move to folder: each one's id and its path from the top, by path. */
+export async function ownFolders(): Promise<{ id: string; path: string }[]> {
+  const { hostFolders } = await ownCloudTree();
+  return hostFolders
+    .filter((f) => f.host === CLOUD)
+    .map((f) => ({ id: f.id, path: folderPath(hostFolders, f.id) }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
 /** The app's files the person can reach now: its LiveWorkers on every host, its files on this device, their names and folders. */
 export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
   const [liveWorkers, liveFiles, hidden, tree] = await Promise.all([

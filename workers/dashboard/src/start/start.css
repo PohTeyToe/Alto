@@ -100,12 +100,18 @@
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 24px 16px;
 }
-/* A card: a tile with the file as a page on it, over the file's name and where it is. */
+/* A card: a tile with the file as a page on it, over the file's name and where it is. Under the pointer, and while
+   it is selected or its menu is open, it has a box to select it and More in the tile's top corners. */
+.start-item {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
 button.start-card {
   width: 100%;
   height: auto;
-  display: grid;
-  gap: 2px;
+  display: block;
   padding: 0;
   border: none;
   border-radius: var(--radius-xl);
@@ -133,9 +139,91 @@ button.start-card:disabled {
   background: var(--fill);
   transition: background-color 150ms ease-out;
 }
-button.start-card:hover:not(:disabled) .start-sheet,
-button.start-card:focus .start-sheet {
+.start-item:is(:hover, :focus-within, [data-menu]) .start-sheet {
   background: var(--hover);
+}
+.start-item[data-selected] .start-sheet {
+  background: var(--accent-soft);
+}
+.start-pick,
+button.start-more {
+  position: absolute;
+  top: 8px;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.start-item:is(:hover, :focus-within, [data-selected], [data-menu]) :is(.start-pick, .start-more),
+.start-grid[data-picking] .start-pick {
+  opacity: 1;
+}
+.start-pick {
+  left: 8px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  color: transparent;
+  cursor: pointer;
+}
+.start-pick input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.start-item[data-selected] .start-pick {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+button.start-more {
+  right: 8px;
+  background: var(--bg);
+}
+/* Rename: the name, typed in place, on a sunken pill. */
+.start-rename {
+  min-width: 0;
+  height: 20px;
+  padding: 0 8px;
+  border: none;
+  outline: none;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-ui);
+  text-align: center;
+}
+/* The selection's bar: how many, and what happens to them together. It floats over the foot of the page. */
+.start-bar {
+  position: sticky;
+  bottom: 16px;
+  width: fit-content;
+  margin: 24px auto 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  font-size: var(--text-ui);
+}
+.start-bar-count {
+  margin-right: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* No pointer to hover with (a phone): Select and More are always there. */
+@media (hover: none) {
+  .start-pick,
+  button.start-more {
+    opacity: 1;
+  }
 }
 /* The page: the file's name as its title, and its app's icon small under it. */
 .start-page {
@@ -180,6 +268,7 @@ button.start-card:hover:not(:disabled) .start-page {
 }
 .start-card-name,
 .start-card-meta {
+  display: block;
   padding: 0 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -187,6 +276,7 @@ button.start-card:hover:not(:disabled) .start-page {
 }
 .start-card-name {
   font-size: var(--text-ui);
+  line-height: 20px;
 }
 .start-card-meta {
   font-size: var(--text-caption);
