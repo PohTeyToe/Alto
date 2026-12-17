@@ -1,7 +1,7 @@
 {
   "packages": [
-    "@assistant-ui/appos@0.0.33",
-    "@assistant-ui/appos-host@0.0.49"
+    "@assistant-ui/appos@0.0.40",
+    "@assistant-ui/appos-host@0.0.50"
   ],
   "covered": {
     "@assistant-ui/appos": [
@@ -16,11 +16,13 @@
     "@assistant-ui/appos/vite": [
       "appos"
     ],
+    "@assistant-ui/appos/statewire": [],
     "@assistant-ui/appos-host": [
       "AiError",
       "AiErrorCode",
       "AiService",
       "AiStreamPart",
+      "Capability",
       "ColorSchemePreference",
       "EmbedError",
       "EmbeddedApp",
