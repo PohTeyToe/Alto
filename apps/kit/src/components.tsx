@@ -31,6 +31,7 @@ const COMPONENTS: Pieces = [
   ["empty", "Empty page", "One line on what goes here, and the button that adds it.", "bar"],
 ];
 const MOTION: Pieces = [
+  ["learn-more", "Learn more", "A link onward, after a line that says what is there. On hover its chevron becomes an arrow."],
   ["like-button", "Like button", "A heart that fills with a pop and a burst. Only for a press, not when somebody else likes it."],
   ["number-pop", "Number pop", "Only the digits that changed come in: from below as it grows, from above as it shrinks."],
   ["icon-swap", "Icon swap", "Two icons trade places in one slot, as copy and copied do."],

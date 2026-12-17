@@ -127,7 +127,7 @@ There are no big headings in an app's controls. Rank by place and ink, not by si
   and fades up out in 150, where it was, so the next one doesn't jump. What opens in place, such as a section, a trace
   step or a closed `Notice`, folds in 220ms (`Fold`). What the page shows when it opens is simply there.
 - The kit's small motions say one thing each, and only they may spring: `LikeButton`, `NumberPop` (a count that changed),
-  `IconSwap` and `TextSwap` (copy and copied, save and saved), `ShimmerText` (an assistant at work), `StreamingText` (its words as they arrive), `SkeletonReveal` with
+  `IconSwap` and `TextSwap` (copy and copied, save and saved), `LearnMore` (a link onward, its chevron an arrow on hover), `ShimmerText` (an assistant at work), `StreamingText` (its words as they arrive), `SkeletonReveal` with
   `Skeleton` (content loading), `TextReveal` (a page's first words, once), `GooeyPlus` (two to four things to add), `ErrorShake` (a field that
   can't take what was typed), `CardStack` (a pile of two to five cards), `AvatarGroup` (who is here). Use one
   where it tells something, and never two side by side.

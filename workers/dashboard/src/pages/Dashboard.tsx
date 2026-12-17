@@ -18,6 +18,7 @@ import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
 import { useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
+import { LearnMore } from "../components/LearnMore";
 import { openApp } from "../lib/files";
 import { openTab } from "../lib/tabs";
 import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
@@ -467,8 +468,15 @@ export function Dashboard() {
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view="grid" />}>
         {apps && <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />}
-        {apps && !shown.length && saved.noDraw && <p className="home-empty">No apps yet. Drag an app file here, or make one in Developer.</p>}
       </SkeletonReveal>
+      {apps && !shown.length && saved.noDraw && (
+        <div className="home-empty">
+          <b>No apps yet</b>
+          <p>
+            Drop an app file here, or make one in <LearnMore to="/dev">Developer</LearnMore>
+          </p>
+        </div>
+      )}
 
       {marquee.rect && <div className="marquee" style={marquee.rect} />}
       {/* Once the drag lets go, so it isn't in its way. */}

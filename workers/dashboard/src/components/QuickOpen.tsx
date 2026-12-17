@@ -61,6 +61,13 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<string>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
+  // "Loading your files…" shows only once the wait is long enough to see; before, its line is kept blank, so a quick
+  // load opens straight to the list.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 400);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     let stale = false;
     // Apps are on this device and come first; files wait on their hosts, and join the list when they're in.
@@ -146,7 +153,9 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
         Couldn't list your files: {tree.message}
       </p>
     ) : !loaded ? (
-      <p className="quick-open-note">Loading your files…</p>
+      <p className="quick-open-note" style={slow ? undefined : { visibility: "hidden" }}>
+        Loading your files…
+      </p>
     ) : null;
 
   return (

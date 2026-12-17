@@ -972,10 +972,96 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   }
 }
 
+/* Home with no apps: in the middle of the ground above the dock, a title, a line and the way to Developer. */
 .home-empty {
-  margin: 32px 0 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0 96px;
   text-align: center;
+  text-wrap: balance;
+  animation: home-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+.home-empty b {
+  font-size: var(--text-heading);
+  line-height: var(--leading-heading);
+  font-weight: var(--weight-bold);
+  color: var(--fg);
+}
+.home-empty p {
+  max-width: 320px;
+  margin: 0;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
   color: var(--muted);
+}
+/* In its line: the words' own size, on their baseline. */
+.home-empty .learn {
+  vertical-align: bottom;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* LearnMore (components/LearnMore.tsx), the kit's: on hover its chevron grows a stem into an arrow and steps right,
+   and a line draws under its words. */
+.learn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  text-decoration: none;
+  outline: none;
+}
+.learn-text {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.learn:is(:hover, :focus-visible) .learn-text {
+  background-size: 100% 1px;
+}
+.learn-arrow {
+  flex: none;
+  overflow: visible;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.learn-stem {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 80ms ease-in-out;
+}
+.learn-head {
+  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.learn:is(:hover, :focus-visible) .learn-stem {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+.learn:is(:hover, :focus-visible) .learn-head {
+  transform: translateX(3.5px);
+}
+@keyframes home-empty-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-empty {
+    animation: none;
+  }
 }
 
 /* Home's Invited (components/Invited.tsx): shares waiting on the person's answer, above their apps and files. */
@@ -1396,6 +1482,31 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
 
 .dialog::backdrop {
   background: var(--scrim);
+}
+
+/* Every dialog opens the same way: it fades in as it settles from a touch smaller, over a backdrop that fades in. */
+.dialog[open] {
+  animation: dialog-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dialog[open]::backdrop {
+  animation: dialog-backdrop-in 220ms ease-out both;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+@keyframes dialog-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open],
+  .dialog[open]::backdrop {
+    animation-duration: 1ms;
+  }
 }
 
 @media (max-width: 480px) {

@@ -1,7 +1,7 @@
 // The kit's small motions: each says that something changed, came or is on its way. Copied from the Base design system
 // (its Motion page), timings and all; drawn with motion.css. With less motion asked for, what they say just shows.
 import { FavouriteIcon } from "@hugeicons/core-free-icons";
-import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Avatar, cx, Tip } from "./index";
 import { Icon, type AnyIcon } from "./icons";
 
@@ -109,6 +109,31 @@ export function LikeButton({ liked, count, label = "Like", onChange }: { liked: 
         )}
       </span>
       {count !== undefined && <NumberPop value={count} />}
+    </button>
+  );
+}
+
+/**
+ * An onward link: on hover its chevron grows a stem into an arrow and steps right, and a line draws under its words.
+ * A link with `href`, else a button.
+ */
+export function LearnMore({ href, className, children = "Learn more", ...props }: { href?: string; className?: string; children?: ReactNode } & Omit<ComponentProps<"a"> & ComponentProps<"button">, "children">) {
+  const content = (
+    <>
+      <span className="learn-text">{children}</span>
+      <svg className="learn-arrow" width={16} height={14} viewBox="0 0 16 14" fill="none" aria-hidden>
+        <path className="learn-stem" d="M13 7H3.5" pathLength={1} />
+        <path className="learn-head" d="M5.5 3 9.5 7l-4 4" />
+      </svg>
+    </>
+  );
+  return href ? (
+    <a {...(props as ComponentProps<"a">)} href={href} className={cx("learn", className)}>
+      {content}
+    </a>
+  ) : (
+    <button type="button" {...(props as ComponentProps<"button">)} className={cx("learn", className)}>
+      {content}
     </button>
   );
 }
