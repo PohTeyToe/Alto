@@ -1,0 +1,1 @@
+- Before creating or styling an app, read `workers/dashboard/src/lib/skills/design.md`: the Base design system's rules. Every app follows it.
