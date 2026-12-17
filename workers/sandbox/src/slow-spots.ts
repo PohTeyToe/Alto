@@ -62,8 +62,9 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   const away: [number, number][] = [];
   let awayFrom: number | undefined = document.visibilityState === "hidden" ? 0 : undefined;
   const leave = () => void (awayFrom ??= performance.now());
+  // Back only once it can be seen: a pageshow or resume while still hidden (a tab opened in the background) stays away.
   const back = () => {
-    if (awayFrom === undefined) return;
+    if (awayFrom === undefined || document.visibilityState !== "visible") return;
     shownAt = performance.now();
     away.push([awayFrom, shownAt]);
     if (away.length > 20) away.shift();
