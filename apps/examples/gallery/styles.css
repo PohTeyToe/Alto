@@ -416,24 +416,128 @@ code {
 .call[data-failed] .call-name {
   color: var(--danger);
 }
-.call-out {
+.call-one + .call-one {
   border-top: 1px solid var(--border);
 }
-.call-out summary {
-  padding: 4px 10px;
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 12.5px;
+/* Shell commands: lines after a ">" in the conversation, no box. The ">" says how the call ended. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.call-body {
+.shell-row {
+  display: grid;
+  grid-template-columns: 1.5ch minmax(0, 1fr);
+  gap: 0.5ch;
+  align-items: start;
+  width: 100%;
   margin: 0;
-  padding: 8px 10px;
-  border-top: 1px solid var(--border);
-  max-height: 320px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shell-mark {
+  font: 600 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+}
+.shell-mark[data-state="done"] {
+  color: light-dark(#16a34a, #4ade80);
+}
+.shell-mark[data-state="failed"] {
+  color: var(--danger);
+}
+.shell-row:hover,
+.call-open:hover {
+  background: var(--hover);
+}
+.shell-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* Another tool's call: clickable, a tint on hover, a ring on keyboard focus. */
+.call-open {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.call-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.call-open > .call-line {
+  display: block;
+  padding: 6px 10px 0;
+  font-size: 12.5px;
+  white-space: normal;
+}
+.call-one[data-failed] .call-line {
+  color: var(--danger);
+}
+/* A call's response: a dialog over the page, its output scrolling inside. */
+.response {
+  width: min(900px, calc(100vw - 32px));
+  max-height: 80vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  flex-direction: column;
+}
+.response[open] {
+  display: flex;
+}
+.response::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.response-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+}
+.response-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.response-close {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.response-close:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.response-body {
+  margin: 0;
+  padding: 12px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--muted);
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
