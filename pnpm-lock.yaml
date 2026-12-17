@@ -338,6 +338,9 @@ importers:
       atif-ui:
         specifier: workspace:*
         version: link:../../packages/atif-ui
+      cmdfold:
+        specifier: 0.1.1
+        version: 0.1.1
       diff:
         specifier: 9.0.0
         version: 9.0.0
@@ -3731,6 +3734,10 @@ packages:
     resolution: {integrity: sha512-+/XoNDQyGq3vBJ2vgu24YiTqB1iCUIyXl1hZK7VfcPBO/WzrlxAGfjX7FEogYm+EnLjvKROzFHq3pwH1rmQlAw==}
     hasBin: true
 
+  cmdfold@0.1.1:
+    resolution: {integrity: sha512-VtxtQvum0FeVAaG46qGmig1FmyX+o8Io0KjrkEBlTKW3CeT8LI7G1Lgr2NZpn3TnWImiZdof1kQtMUjqtLNzKg==}
+    hasBin: true
+
   cn@0.5.2:
     resolution: {integrity: sha512-wm10E6iuJ37rALOw3D+3cfaXXZSLNMh2uxpQn3dNICqfJM59yXqgbA9/9Iiz155j5kYNLdK6WreNdW3NQtx3OQ==}
     engines: {node: '>=22'}
@@ -7112,6 +7119,8 @@ snapshots:
   clsx@2.1.1: {}
 
   cmdfold@0.1.0: {}
+
+  cmdfold@0.1.1: {}
 
   cn@0.5.2: {}
 

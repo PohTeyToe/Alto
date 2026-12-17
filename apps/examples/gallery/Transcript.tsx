@@ -1,7 +1,8 @@
 // The Source tab: where the example came from, as a chat. What the agent was asked (prompt.md) is the person's
 // message, with the model and effort the agent ran at under it; then the agent's run
 // (trajectory.atif.json, scripts/trajectory.ts) as its turns: what it said, and each tool call as a row naming the
-// tool and what it ran, which opens to the call's input and what came back; no timings. The run is ATIF, read with
+// tool, with its input always shown (a shell command folded by cmdfold and highlighted as the Code tab highlights) and
+// what came back behind a toggle; no timings. The run is ATIF, read with
 // atif-ui's reader (packages/atif-ui's atif.ts: its types and how it names a call); its first message is the prompt, so
 // it shows once. Loaded on the first visit to the tab.
 import {
@@ -12,6 +13,8 @@ import {
   type AtifTrajectoriesDocument,
   type Step,
 } from "atif-ui/atif";
+import { File } from "@pierre/diffs/react";
+import { fold } from "cmdfold";
 import { Fragment, useEffect, useState } from "react";
 import { markdownHtml } from "./markdown.ts";
 
@@ -76,18 +79,29 @@ const outputOf = (action: Action) =>
     .trim();
 
 function Call({ action, cwd }: { action: Action; cwd?: string }) {
-  const { name, description, subject } = atifActionLabel(action, cwd);
-  const input = action.canonical?.shell_command?.command ?? JSON.stringify(action.arguments ?? {}, null, 2);
+  const { name, description } = atifActionLabel(action, cwd);
+  const command = action.canonical?.shell_command?.command;
   const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
   return (
-    <details className="call" data-failed={atifActionFailed(action) || undefined}>
-      <summary>
+    <div className="call" data-failed={atifActionFailed(action) || undefined}>
+      <div className="call-head">
         <span className="call-name">{name}</span>
-        <span className="call-line">{description ?? subject?.split("\n", 1)[0]}</span>
-      </summary>
-      <pre className="call-body">{input}</pre>
-      {output && <pre className="call-body call-out">{output}</pre>}
-    </details>
+        {description && <span className="call-line">{description}</span>}
+      </div>
+      {/* What it ran, always shown: a shell command laid out by cmdfold (which breaks lines only where the shell
+          allows them) and highlighted as the Code tab highlights; another tool's input as JSON. */}
+      <File
+        className="call-input"
+        file={{ name: command !== undefined ? "command.sh" : "input.json", contents: command !== undefined ? fold(command) : JSON.stringify(action.arguments ?? {}, null, 2), lang: command !== undefined ? "bash" : "json" }}
+        options={{ disableFileHeader: true, disableLineNumbers: true, overflow: "wrap" }}
+      />
+      {output && (
+        <details className="call-out">
+          <summary>Response</summary>
+          <pre className="call-body">{output}</pre>
+        </details>
+      )}
+    </div>
   );
 }
 

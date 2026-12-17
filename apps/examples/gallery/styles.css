@@ -390,15 +390,16 @@ code {
 .call {
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  overflow: hidden;
   min-width: 0;
 }
-.call summary {
+.call-head {
   display: flex;
   gap: 8px;
   align-items: baseline;
   padding: 5px 10px;
-  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
   font-size: 13px;
 }
 .call-name {
@@ -411,10 +412,18 @@ code {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .call[data-failed] .call-name {
   color: var(--danger);
+}
+.call-out {
+  border-top: 1px solid var(--border);
+}
+.call-out summary {
+  padding: 4px 10px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 .call-body {
   margin: 0;
@@ -424,11 +433,10 @@ code {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: var(--muted);
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.call-out {
-  color: var(--muted);
-}
+
 /* Code: a narrow file-tree column, the open file's code beside it. */
 .source-pane {
   flex-direction: row;
