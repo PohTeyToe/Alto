@@ -1,12 +1,13 @@
 // A Code tab: one codebase of the example, its host's or its app's, as a file tree in a narrow column with the open
 // file's code beside it, as Bakeoff shows a run's files. Both are Pierre's and as they come: the tree is @pierre/trees,
-// the code @pierre/diffs's File (its own light or dark theme, by the page's prefers-color-scheme), an image as itself.
+// the code @pierre/diffs's File (GitHub's light or dark theme, code-theme.ts, by the page's prefers-color-scheme), an image as itself.
 // The example's highlighted lines (what its agent changed, or its essential lines: essentials.ts) are highlighted, and
 // the tree marks the files that have them. Loaded on the first visit to a Code
 // tab, so the App tab doesn't pay for them.
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { THEMES } from "./code-theme.ts";
 import type { Codebase, SourceFile } from "./examples.ts";
 
 // Languages Diffs can't tell from the file name.
@@ -87,7 +88,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
           ) : (
             <File
               file={{ name: file.path, contents: shown.contents, lang: LANGS[ext] }}
-              options={{ disableFileHeader: true, overflow: wrap ? "wrap" : "scroll", unsafeCSS: css }}
+              options={{ theme: THEMES, disableFileHeader: true, overflow: wrap ? "wrap" : "scroll", unsafeCSS: css }}
             />
           )}
         </div>

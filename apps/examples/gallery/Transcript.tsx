@@ -1,12 +1,14 @@
 // The Source tab: where the example came from, as a chat. What the agent was asked (prompt.md) is the person's
-// message, with the model and effort the agent ran at under it; then the agent's run (trajectory.atif.json,
-// scripts/trajectory.ts) as its turns: what it said, and its tool calls (Calls), a click on one opening what came back
-// in a dialog. No timings. The run is ATIF, read with atif-ui's reader (packages/atif-ui's atif.ts: its types and how
+// message; then the agent's run (trajectory.atif.json, scripts/trajectory.ts) as its turns, headed once by the model
+// and effort it ran at: what it said, and its tool calls (Calls), a click on one opening what came back in a dialog.
+// No timings per step; the run's totals close it. The run is ATIF, read with atif-ui's reader (packages/atif-ui's atif.ts: its types and how
 // it names a call); its first message is the prompt, so it shows once. Loaded on the first visit to the tab.
 import {
   atifActionFailed,
   atifActionLabel,
   atifCwd,
+  atifTotals,
+  formatCostUsd,
   type Action,
   type AtifTrajectoriesDocument,
   type Step,
@@ -14,6 +16,7 @@ import {
 import { File } from "@pierre/diffs/react";
 import { fold } from "cmdfold";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
 
 const Text = ({ text }: { text: string }) => <div className="doc" dangerouslySetInnerHTML={{ __html: markdownHtml(text) }} />;
@@ -77,6 +80,25 @@ function modelLine(document: AtifTrajectoriesDocument): string | undefined {
   return [modelName(model.name), effort && (EFFORTS[effort] ?? effort)].filter(Boolean).join(" · ");
 }
 
+const tokens = (n: number) => (n < 1000 ? `${n}` : n < 1e6 ? `${Math.round(n / 100) / 10}k` : `${Math.round(n / 1e5) / 10}M`);
+const took = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+};
+
+/** The whole run, once, at its end: "Worked for 18s · 7 steps · 140.5k in · 1.5k out · $0.16". */
+function totalsLine(document: AtifTrajectoriesDocument): string | undefined {
+  const t = atifTotals(document);
+  const line = [
+    t.total_duration_ms !== undefined && `Worked for ${took(t.total_duration_ms)}`,
+    t.total_steps !== undefined && `${t.total_steps} steps`,
+    t.total_input_tokens !== undefined && `${tokens(t.total_input_tokens)} in`,
+    t.total_output_tokens !== undefined && `${tokens(t.total_output_tokens)} out`,
+    t.total_cost_usd !== undefined && formatCostUsd(t.total_cost_usd),
+  ].filter(Boolean);
+  return line.length ? line.join(" · ") : undefined;
+}
+
 const outputOf = (action: Action) =>
   (action.output ?? [])
     .map((p) => p.text ?? (p.data ? JSON.stringify(p.data, null, 2) : ""))
@@ -116,7 +138,8 @@ function useResponse(action: Action, cwd?: string) {
 /**
  * A run of calls to one tool with no words between them. Shell commands are lines of their own, each after a ">" that
  * says how it ended (green done, red failed, grey unknown), laid out by cmdfold (which breaks lines only where the
- * shell allows them, its continuation lines indented under the ">") and highlighted as the Code tab highlights. Any
+ * shell allows them, its continuation lines indented under the ">") and highlighted as the Code tab highlights, a
+ * heredoc's body in the language of the file it writes (pieces). Any
  * other tool's calls are a block, each call's input as JSON. A click on a call opens what came back.
  */
 function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
@@ -141,6 +164,50 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
   );
 }
 
+/** A heredoc body's grammar, by the extension of the file it writes (only those shiki-langs.ts loads). */
+const LANGS: Record<string, string> = {
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  tsx: "tsx",
+  jsx: "tsx",
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  json: "json",
+  html: "html",
+  css: "css",
+  md: "markdown",
+};
+const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1/;
+const TARGET = /(?:>>?|\btee\s+(?:-a\s+)?)\s*(['"]?)([^\s'";&|<>]+)\1/;
+
+/**
+ * A folded command as pieces to highlight: bash, except a heredoc's body, which is in the language of the file it
+ * writes (`cat > vite.config.ts <<'EOF'`: TypeScript), or plain text when it writes none or one of another kind.
+ * cmdfold leaves heredoc bodies as they were, so their lines are the agent's.
+ */
+function pieces(command: string): { name: string; text: string; lang: string }[] {
+  const out: { name: string; text: string; lang: string }[] = [];
+  const lines = command.split("\n");
+  let bash: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    bash.push(lines[i]);
+    const open = HEREDOC.exec(lines[i]);
+    if (!open) continue;
+    const end = lines.findIndex((l, j) => j > i && l.replace(/^\t+/, "") === open[2]);
+    if (end < 0) continue;
+    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
+    bash = [];
+    const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
+    const ext = target?.split("/").pop()?.split(".").slice(1).pop()?.toLowerCase();
+    out.push({ name: target ?? "heredoc.txt", text: lines.slice(i + 1, end).join("\n"), lang: (ext && LANGS[ext]) ?? "text" });
+    i = end - 1;
+  }
+  if (bash.length) out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
+  return out.filter((p) => p.lang !== "bash" || p.text !== "" || out.length === 1);
+}
+
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const response = useResponse(action, cwd);
   const state = stateOf(action);
@@ -150,10 +217,15 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
         <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
           &gt;
         </span>
-        <File
-          file={{ name: "command.sh", contents: fold(action.canonical!.shell_command!.command), lang: "bash" }}
-          options={{ disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: COMMAND }}
-        />
+        <span className="shell-command">
+          {pieces(fold(action.canonical!.shell_command!.command)).map((p, i) => (
+            <File
+              key={i}
+              file={{ name: p.name, contents: p.text, lang: p.lang as "bash" }}
+              options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: COMMAND }}
+            />
+          ))}
+        </span>
       </button>
       {response.element}
     </>
@@ -169,7 +241,7 @@ function Call({ action, cwd }: { action: Action; cwd?: string }) {
         {description && <span className="call-line">{description}</span>}
         <File
           file={{ name: "input.json", contents: JSON.stringify(action.arguments ?? {}, null, 2), lang: "json" }}
-          options={{ disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: CLEAR }}
+          options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: CLEAR }}
         />
       </button>
       {response.element}
@@ -194,21 +266,36 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
   const document = useLoaded(trajectory);
   if ((prompt && asked === undefined) || (trajectory && !document)) return <p className="muted pad">Loading…</p>;
   const { turns, cwd } = turnsOf(document, asked);
+  const model = document && modelLine(document);
+  const firstAgent = turns.findIndex((t) => t.who === "agent");
+  const totals = document && totalsLine(document);
   return (
     <ol className="transcript">
       {turns.map((turn, i) =>
         turn.who === "user" ? (
           <li key={i} className="turn user-turn" aria-label="Prompt">
             <Text text={turn.text} />
-            {i === 0 && document && modelLine(document) && <p className="run-line">{modelLine(document)}</p>}
           </li>
         ) : (
           <li key={i} className="turn agent-turn" aria-label="Agent">
+            {i === firstAgent && model && (
+              <p className="agent-head">
+                <span className="avatar" aria-hidden="true">
+                  ✳
+                </span>
+                {model}
+              </p>
+            )}
             {turn.parts.map((part, j) => (
               <Fragment key={j}>{"text" in part ? <Text text={part.text} /> : <Calls calls={part.calls} cwd={cwd} />}</Fragment>
             ))}
           </li>
         ),
+      )}
+      {totals && (
+        <li className="totals" aria-label="The run">
+          {totals}
+        </li>
       )}
     </ol>
   );

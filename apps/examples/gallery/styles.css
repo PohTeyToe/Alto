@@ -354,10 +354,13 @@ code {
    calls, each call a row that opens to what it ran and what came back. */
 .transcript-pane {
   overflow: auto;
+  background: var(--surface);
 }
 .transcript {
   list-style: none;
-  margin: 0;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -377,15 +380,33 @@ code {
 }
 .user-turn {
   align-self: flex-end;
-  max-width: min(80%, 640px);
+  max-width: 85%;
   padding: 10px 14px;
   border-radius: 16px;
   background: var(--hover);
 }
-.run-line {
-  margin: 4px 0 0;
+.agent-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: light-dark(#c2410c, #f0a070);
+  font-size: 13px;
+}
+.totals {
   color: var(--muted);
   font-size: 12px;
+  text-align: center;
 }
 .call {
   border: 1px solid var(--border);
@@ -440,15 +461,20 @@ code {
   text-align: left;
   cursor: pointer;
 }
+.shell-command {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .shell-mark {
   font: 600 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--muted);
 }
 .shell-mark[data-state="done"] {
-  color: light-dark(#16a34a, #4ade80);
+  color: light-dark(#1a7f37, #3fb950);
 }
 .shell-mark[data-state="failed"] {
-  color: var(--danger);
+  color: light-dark(#cf222e, #f85149);
 }
 .shell-row:hover,
 .call-open:hover {
