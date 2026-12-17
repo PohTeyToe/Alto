@@ -86,6 +86,9 @@ app's frame ──/api/cloud/app/v1 (its app token)──▶ ┘
                                          └─ host/Doc-…/    (its blobs, its sealing key: never the box's)
 ```
 
+When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
+Restore the missing parts to their original folder and restart apposd. The next attachment read migrates the recovered bytes.
+
 ## What it doesn't do (yet)
 
 - **No live sockets.** A WebSocket upgrade is refused (501), and a request's body arrives whole; only answers stream.
