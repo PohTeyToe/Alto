@@ -15,3 +15,5 @@ export { antigravity, claudeCode, fromTracehub };
 export const converters: Record<string, Converter> = { [claudeCodeFiles.agent]: claudeCode, [antigravityFiles.agent]: antigravity };
 /** Each agent's files alone (AgentFiles), by agent name: for a program that never converts a session. */
 export const agentFiles: Record<string, AgentFiles> = { [claudeCodeFiles.agent]: claudeCodeFiles, [antigravityFiles.agent]: antigravityFiles };
+export { sessionDocument as claudeCodeSessionDocument, subagentOf as claudeCodeSubagentOf } from "./claude-code.ts";
+export { claudeCodeFold, foldText, type ClaudeCodeFold, type ClaudeCodeFoldOptions } from "./claude-code-fold.ts";

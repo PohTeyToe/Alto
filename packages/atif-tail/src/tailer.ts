@@ -1,0 +1,208 @@
+// The tailer: sends a session's files to a trace host (host.ts) as they grow, read-only, from where the host is. It
+// opens each file for reading only (no lock: the agent keeps writing it), reads with a position (pread) from the
+// offset the host acked, and never reads a file from the start again unless the host asks (409).
+//
+//   a log (.jsonl)            its new bytes up to the last complete line, at most CHUNK_MAX at a time (a line longer
+//                             than that goes whole); Offset and Prefix-Digest (sha256 of the PREFIX bytes before it)
+//   a tool output, a meta     whole, once its size held still between two looks (it is written once), with Complete
+//
+// At most one chunk per file is in flight, and PARALLEL over all: bytes written meanwhile go in the next one, so a
+// slow host gets fewer, bigger chunks. A file whose send failed waits before it tries again (BACKOFF, doubling). fs.watch tells it a file changed; a look every LOOK_MS catches what the watch misses and new files.
+import { closeSync, fstatSync, openSync, readSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs";
+import { join, relative } from "node:path";
+import { PREFIX, prefixDigest } from "./ingest.ts";
+
+const CHUNK_MAX = 1 << 20;
+const LOOK_MS = 1500;
+/** Requests in flight at once, over all files. */
+const PARALLEL = 4;
+/** A file whose send failed waits this long before the next try, doubling up to BACKOFF_MAX. */
+const BACKOFF = 1000;
+const BACKOFF_MAX = 60_000;
+
+export interface TailerOptions {
+  /** The host's URL, and its bearer token for POST /files. */
+  url: string;
+  token: string;
+  /** ~/.claude/projects: the files' paths are relative to it. */
+  root: string;
+  /** The session's log (absolute). */
+  log: string;
+  /** Also send its sub-agents' logs. */
+  subagents: boolean;
+  onError?: (error: unknown) => void;
+}
+
+interface Sending {
+  /** What the host holds (undefined: not asked yet). */
+  acked?: number;
+  busy: boolean;
+  again: boolean;
+  /** After a failure: no try before then, and how many failed in a row. */
+  retryAt?: number;
+  failures?: number;
+  /** A whole file: its size at the last look, and whether it went. */
+  seen?: number;
+  sent?: number;
+}
+
+export function tail(options: TailerOptions): { close(): void } {
+  const { root, log } = options;
+  const dir = log.replace(/\.jsonl$/, "");
+  const files = new Map<string, Sending>();
+  const watchers: FSWatcher[] = [];
+  let closed = false;
+  let inFlight = 0;
+  const queue: (() => void)[] = [];
+  /** Runs `job` when fewer than PARALLEL run. */
+  const limited = async <T,>(job: () => Promise<T>): Promise<T> => {
+    if (inFlight >= PARALLEL) await new Promise<void>((go) => queue.push(go));
+    inFlight++;
+    try {
+      return await job();
+    } finally {
+      inFlight--;
+      queue.shift()?.();
+    }
+  };
+
+  const post = async (path: string, offset: number, body: Uint8Array, headers: Record<string, string>) => {
+    const res = await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`, { method: "POST", body, headers: { authorization: `Bearer ${options.token}`, offset: String(offset), ...headers } }));
+    const answer = (await res.json()) as { acked?: number; expected?: number };
+    if (res.status === 200) return answer.acked!;
+    if (res.status === 409) return answer.expected!;
+    throw new Error(`host answered ${res.status} for a chunk`);
+  };
+
+  const readAt = (fd: number, at: number, length: number) => {
+    const buf = Buffer.allocUnsafe(length);
+    let got = 0;
+    while (got < length) {
+      const n = readSync(fd, buf, got, length - got, at + got);
+      if (n === 0) break;
+      got += n;
+    }
+    return buf.subarray(0, got);
+  };
+
+  /** Sends a log's bytes past what the host holds, until it holds all complete lines. */
+  const sendLog = async (abs: string, path: string, s: Sending) => {
+    s.acked ??= ((await (await limited(() => fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`))).json()) as { acked: number }).acked;
+    for (;;) {
+      const fd = openSync(abs, "r");
+      let chunk: Buffer;
+      let prefix: Buffer;
+      let restart = false;
+      try {
+        const size = fstatSync(fd).size;
+        // Shorter than what the host holds: a new file under the old name, sent from its start.
+        if (size < s.acked!) {
+          s.acked = 0;
+          restart = true;
+        }
+        if (size === s.acked) return;
+        let length = Math.min(CHUNK_MAX, size - s.acked!);
+        chunk = readAt(fd, s.acked!, length);
+        let end = chunk.lastIndexOf(0x0a) + 1;
+        // A line longer than CHUNK_MAX goes whole, once it's complete.
+        while (end === 0 && s.acked! + length < size) {
+          length = Math.min(length * 2, size - s.acked!);
+          chunk = readAt(fd, s.acked!, length);
+          end = chunk.lastIndexOf(0x0a) + 1;
+        }
+        if (end === 0) return;
+        chunk = chunk.subarray(0, end);
+        prefix = readAt(fd, Math.max(0, s.acked! - PREFIX), Math.min(PREFIX, s.acked!));
+      } finally {
+        closeSync(fd);
+      }
+      s.acked = await post(path, s.acked!, chunk, { "prefix-digest": prefixDigest(prefix), ...(restart && { restart: "1" }) });
+    }
+  };
+
+  /** Sends a file that is written once, whole, when its size held still since the last look. */
+  const sendWhole = async (abs: string, path: string, s: Sending) => {
+    const size = statSync(abs).size;
+    if (s.sent === size || s.seen !== size) {
+      s.seen = size;
+      return;
+    }
+    const fd = openSync(abs, "r");
+    let bytes: Buffer;
+    try {
+      bytes = readAt(fd, 0, size);
+    } finally {
+      closeSync(fd);
+    }
+    for (let at = 0; at < bytes.length || at === 0; ) {
+      const part = bytes.subarray(at, at + CHUNK_MAX);
+      const last = at + part.length >= bytes.length;
+      at = await post(path, at, part, last ? { complete: "1" } : {});
+      if (last) break;
+    }
+    s.sent = size;
+  };
+
+  const send = (abs: string) => {
+    if (closed) return;
+    const path = relative(root, abs).split("\\").join("/");
+    let s = files.get(path);
+    if (!s) files.set(path, (s = { busy: false, again: false }));
+    if (s.busy) {
+      s.again = true;
+      return;
+    }
+    if (s.retryAt && Date.now() < s.retryAt) return;
+    s.busy = true;
+    const whole = !abs.endsWith(".jsonl");
+    (whole ? sendWhole(abs, path, s) : sendLog(abs, path, s))
+      .then(() => {
+        s.failures = 0;
+        s.retryAt = undefined;
+      })
+      .catch((error) => {
+        s.acked = undefined;
+        s.failures = (s.failures ?? 0) + 1;
+        s.retryAt = Date.now() + Math.min(BACKOFF_MAX, BACKOFF * 2 ** (s.failures - 1));
+        options.onError?.(error);
+      })
+      .finally(() => {
+        s.busy = false;
+        if (s.again) {
+          s.again = false;
+          send(abs);
+        }
+      });
+  };
+
+  /** Every file of the session the tailer sends. */
+  const look = () => {
+    send(log);
+    const list = (sub: string, keep: (name: string) => boolean) => {
+      try {
+        for (const e of readdirSync(join(dir, sub), { withFileTypes: true, recursive: true })) if (e.isFile() && keep(e.name)) send(join(e.parentPath, e.name));
+      } catch {
+        // Not there (yet).
+      }
+    };
+    list("tool-results", (n) => n.endsWith(".txt"));
+    if (options.subagents) list("subagents", (n) => /^agent-.+\.(jsonl|meta\.json)$/.test(n));
+  };
+
+  look();
+  const timer = setInterval(look, LOOK_MS);
+  for (const target of [log, dir]) {
+    try {
+      watchers.push(watch(target, { recursive: target === dir }, (_, name) => (target === log ? send(log) : name && /\.(jsonl|txt|json)$/.test(name) ? look() : undefined)));
+    } catch {
+      // The session's folder comes with its first tool output or sub-agent; the look finds it.
+    }
+  }
+  return {
+    close() {
+      closed = true;
+      clearInterval(timer);
+      for (const w of watchers) w.close();
+    },
+  };
+}

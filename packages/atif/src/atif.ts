@@ -27,9 +27,10 @@ const INTERRUPTED_MS = 6 * 3600_000;
 
 /**
  * Phase 3 of the draft's consolidation for one trajectory whose steps are final: step ids 1..N, start and end time,
- * the rollup of the steps' metrics, and a status from the last step when none was set.
+ * the rollup of the steps' metrics, and a status from the last step when none was set. `live`: a document that must
+ * not depend on when it was made (a live one) leaves "running" as is; else an old one reads "interrupted" (interrupted).
  */
-export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): TrajectoryWithSteps {
+export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics, { live = false }: { live?: boolean } = {}): TrajectoryWithSteps {
   t.steps.forEach((s, i) => (s.step_id = i + 1));
   const times = t.steps.flatMap((s) => [s.start_time, s.end_time, ...(s.actions ?? []).flatMap((a) => [a.start_time, a.end_time])]).filter((x): x is string => !!x);
   const sorted = times.map((x) => [Date.parse(x), x] as const).filter(([n]) => Number.isFinite(n)).sort((a, b) => a[0] - b[0]);
@@ -56,9 +57,16 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
     // An agent step that ended in an error failed, whatever stop reason it was written with.
     const reason = last?.source === "agent" ? (last.error ? "errored" : last.stop_reason) : undefined;
     tr.status = reason === "completed" || reason === "cancelled" || reason === "context_limit" ? reason : reason && ["max_tokens", "errored", "timed_out", "refused"].includes(reason) ? "failed" : "running";
-    // Still running with nothing new for INTERRUPTED_MS: the agent was stopped (killed, cut off), not working.
-    if (tr.status === "running" && sorted.length && Date.now() - sorted[sorted.length - 1]![0] > INTERRUPTED_MS) tr.status = "interrupted";
+    if (!live) interrupted(t);
   }
+  return t;
+}
+
+/** A trajectory still running with nothing new for INTERRUPTED_MS reads "interrupted": the agent was stopped (killed, cut off), not working. */
+export function interrupted(t: TrajectoryWithSteps): TrajectoryWithSteps {
+  const tr = t.trajectory;
+  const end = tr.end_time ? Date.parse(tr.end_time) : NaN;
+  if (tr.status === "running" && Number.isFinite(end) && Date.now() - end > INTERRUPTED_MS) tr.status = "interrupted";
   return t;
 }
 

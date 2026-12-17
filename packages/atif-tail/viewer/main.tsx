@@ -1,0 +1,142 @@
+// The viewer: the host's session, live, in atif-ui's AtifTranscript. It shows the session's own trajectory from the
+// last few sealed chunks on (CHUNKS_SHOWN, more with "Show earlier"), plus the live tail, so a session of tens of
+// thousands of steps draws only what is on the page. A step the host didn't change is the same object from one update
+// to the next (Statewire keeps untouched values), and so is its copy here (marked, a WeakMap).
+import "./styles.css";
+import type { AtifTrajectoriesDocument, Step } from "atif-ui/atif";
+import { AtifTranscript } from "atif-ui/transcript";
+import { Button, cn } from "appos-ui";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { StatewireWebsocket, useStatewire } from "statewire";
+import type { ChunkRef, Commands, State } from "../src/host.ts";
+
+const CHUNKS_SHOWN = 2;
+/** A trajectory "running" with nothing new for this long was stopped (atif's convert says "interrupted"). */
+const INTERRUPTED_MS = 6 * 3600_000;
+
+const transport = StatewireWebsocket<State, Commands>({ url: location.origin });
+
+/** A step as shown: an output the host cut ends with where the whole is. */
+const marked = new WeakMap<Step, Step>();
+function mark(step: Step): Step {
+  let out = marked.get(step);
+  if (out) return out;
+  out = step;
+  if (step.actions?.some((a) => a.output?.some((p) => p.truncated_fields?.["text"]?.blob))) {
+    out = {
+      ...step,
+      actions: step.actions.map((a) => ({
+        ...a,
+        ...(a.output && {
+          output: a.output.map((p) => {
+            const cut = p.truncated_fields?.["text"];
+            if (!cut?.blob?.uri) return p;
+            const more = (cut.original_bytes ?? 0) - new TextEncoder().encode(p.text ?? "").length;
+            return { ...p, text: `${p.text ?? ""}\n\n[… ${Math.max(0, Math.round(more / 1024))} KB more: ${new URL(cut.blob.uri, location.href).href}]` };
+          }),
+        }),
+      })),
+    };
+  }
+  marked.set(step, out);
+  return out;
+}
+
+const tokens = (n: number | undefined) => (n === undefined ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
+
+function App() {
+  const client = useStatewire<State, Commands>({ transport });
+  const state = client.state as State | undefined;
+  const documents = client.documents;
+  const connected = client.connection.status === "connected";
+  const [shown, setShown] = useState(CHUNKS_SHOWN);
+
+  const root = useMemo(() => Object.entries(state?.trajectories ?? {}).find(([, t]) => t.header && !t.header.trajectory.parent_trajectory_id), [state?.trajectories]);
+  const [tid, trajectory] = root ?? [];
+  const refs: ChunkRef[] = trajectory?.chunks ?? [];
+  const wanted = refs.slice(Math.max(0, refs.length - shown));
+  const hidden = refs.length - wanted.length;
+
+  // The chunk documents this connection includes: what is shown, asked for again after a reconnect.
+  const included = useRef(new Set<string>());
+  useEffect(() => {
+    if (!connected) included.current = new Set();
+  }, [connected]);
+  const wantedKeys = wanted.map((r) => r.key.join("\0")).join("\n");
+  useEffect(() => {
+    if (!connected || !wantedKeys) return;
+    const want = new Set(wantedKeys.split("\n"));
+    const add = [...want].filter((k) => !included.current.has(k));
+    const drop = [...included.current].filter((k) => !want.has(k));
+    for (const k of add) included.current.add(k);
+    for (const k of drop) included.current.delete(k);
+    const keys = (list: string[]) => list.map((k) => k.split("\0") as [string, string]);
+    if (add.length) void client.commands.include(keys(add)).catch(() => add.forEach((k) => included.current.delete(k)));
+    if (drop.length) void client.commands.exclude(keys(drop));
+  }, [connected, wantedKeys, client.commands]);
+
+  const [version, setVersion] = useState(0);
+  useEffect(() => documents?.subscribe(() => setVersion((v) => v + 1)), [documents]);
+  const chunks = wanted.map((r) => (documents?.get("default", r.key) as { steps: Step[] } | undefined)?.steps);
+  const loaded = chunks.every(Boolean);
+
+  const document = useMemo<AtifTrajectoriesDocument | undefined>(() => {
+    if (!state?.meta || !trajectory?.header) return undefined;
+    const steps = [...chunks.flatMap((c) => c ?? []), ...trajectory.tail].map(mark);
+    return { meta: state.meta, sessions: state.sessions, trajectories: [{ ...trajectory.header, steps }] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.meta, state?.sessions, trajectory?.header, trajectory?.tail, version, wantedKeys]);
+
+  // Follow the end while the page is at it; keep the place when earlier steps come in above.
+  const frame = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const before = useRef<{ height: number; top: number } | undefined>(undefined);
+  const scroller = () => frame.current?.querySelector<HTMLDivElement>('[data-slot="atif-transcript"]') ?? null;
+  useEffect(() => {
+    const el = scroller();
+    if (!el) return;
+    const onScroll = () => (atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 80);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [document !== undefined]);
+  useLayoutEffect(() => {
+    const el = scroller();
+    if (!el) return;
+    if (before.current) {
+      el.scrollTop = before.current.top + (el.scrollHeight - before.current.height);
+      before.current = undefined;
+    } else if (atEnd.current) el.scrollTop = el.scrollHeight;
+  }, [document]);
+  const showEarlier = () => {
+    const el = scroller();
+    if (el) before.current = { height: el.scrollHeight, top: el.scrollTop };
+    setShown((n) => n + CHUNKS_SHOWN);
+  };
+
+  const header = trajectory?.header?.trajectory;
+  const fm = header?.final_metrics;
+  const last = header?.end_time ? Date.parse(header.end_time) : NaN;
+  const status = header?.status === "running" && Date.now() - last > INTERRUPTED_MS ? "interrupted" : header?.status;
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="border-border flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm">
+        <span className="font-medium">{header?.title ?? tid ?? "atif-tail"}</span>
+        <span className={cn("text-muted-foreground", status === "running" && "text-emerald-600 dark:text-emerald-400")}>{status ?? "…"}</span>
+        <span className="text-muted-foreground">{`${fm?.total_steps ?? 0} steps · ${tokens(fm?.total_input_tokens)} in · ${tokens(fm?.total_output_tokens)} out${fm?.total_cost_usd !== undefined ? ` · $${fm.total_cost_usd.toFixed(2)}` : ""}`}</span>
+        <span className="text-muted-foreground ms-auto">{connected ? `live · ${((state?.ingest.bytes ?? 0) / 1e6).toFixed(1)} MB read` : client.connection.status}</span>
+      </header>
+      {hidden > 0 && (
+        <div className="flex justify-center py-2">
+          <Button variant="outline" size="sm" onClick={showEarlier}>{`Show earlier (${hidden * 64} more steps)`}</Button>
+        </div>
+      )}
+      <div ref={frame} className="flex min-h-0 flex-1 flex-col">
+        {document && loaded ? <AtifTranscript document={document} className="flex-1" /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
+      </div>
+    </div>
+  );
+}
+
+createRoot(window.document.getElementById("root")!).render(<App />);
