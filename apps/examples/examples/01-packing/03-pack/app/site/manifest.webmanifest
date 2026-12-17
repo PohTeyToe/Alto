@@ -1,6 +1,6 @@
 {
-  "name": "Without a bundler",
-  "version": "0.0.1",
+  "name": "Hello",
+  "short_name": "Hello",
   "start_url": "/",
   "display": "standalone"
 }

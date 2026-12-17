@@ -1,1 +1,6 @@
-document.getElementById("origin").textContent = `It runs on its own origin, ${location.host}.`;
+const button = document.getElementById("count");
+let count = 0;
+button.addEventListener("click", () => {
+  count += 1;
+  button.textContent = `Clicked ${count} ${count === 1 ? "time" : "times"}`;
+});

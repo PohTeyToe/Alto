@@ -95,13 +95,14 @@ examples/
         src/main.tsx   renders the host into the page
         api/           optional: the backend, <route>.ts served at /api/<route>
         tsconfig.json, .gitignore, src/index.css
-bases/               the apps an example's agent starts from (react-vite/: React, Vite and TypeScript at their
-                     smallest; next/: a Next.js App Router app at its smallest), plain folders outside the
-                     workspace, as anyone would copy them. appOS's repository is private, so a Bakeoff run starts
-                     from one as a run that wrote it byte for byte (React and Vite's: Run 55; A Next.js app's: Run 56)
-                     Each one's bakeoff.json names its setup, the commands Bakeoff runs in it before the agent
-                     starts ({ "setup": ["pnpm install --frozen-lockfile"] }: from its committed pnpm-lock.yaml,
-                     its package.json naming pnpm); a run from one gives the same as its base's setup
+bases/               the apps an example's agent starts from: react-vite/ (React, Vite and TypeScript at their
+                     smallest), next/ (a Next.js App Router app at its smallest) and static/ (a page with no build),
+                     plain folders outside the workspace, as anyone would copy them. appOS's repository is private,
+                     so a Bakeoff run starts from one as a run that wrote it byte for byte (React and Vite's: Run 55;
+                     A Next.js app's: Run 56; Without a bundler's: Run 59). A base's bakeoff.json names its setup,
+                     the commands Bakeoff runs in it before the agent starts ({ "setup": ["pnpm install
+                     --frozen-lockfile"] }: from its committed pnpm-lock.yaml, its package.json naming pnpm); static/
+                     has none, as it has nothing to install
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
   docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format, then
                      each <nn>-<folder>/ as a folder of its own (01-spec/, 02-essays/)

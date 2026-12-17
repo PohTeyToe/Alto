@@ -1,7 +1,10 @@
 # Without a bundler
 
-`appos-pack`, the command `@assistant-ui/appos` brings, packs any folder into a bundle: here a hand-written page, with no framework and no build step. It runs `pack({ dir, out })` from `@assistant-ui/appos/pack`, the function the Vite plugin and the Next.js adapter call on what their builds write.
+A plain page (HTML, a script, a stylesheet), made an appOS app by a coding agent (see Source). It added `appos-pack`, the command `@assistant-ui/appos` brings, as the build in [package.json](app/package.json), which packs the page's folder into `dist/app.wbn`, and a web app manifest; the Code tab highlights what changed. This page embeds it with `<AppOSApp src="/apps/pack.wbn" />`, and it runs in appOS's sandbox on its own origin.
 
-- The folder needs an `index.html` at its root; it is also served at `/`. Everything else in it, the [manifest](app/site/manifest.webmanifest) included, goes in as it is.
-- The build is one line in [package.json](app/package.json): `appos-pack site --out dist/app.wbn`. `npm run build` writes `dist/app.wbn` and says what it packed.
-- `--out` can name the file by its contents: `[hash]` in it becomes the first 12 hex digits of the bundle's SHA-256. `appos-pack --help` says the rest.
+## Notes
+
+The app started as `bases/static`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 60. It started from Run 59, a run that wrote `bases/static` byte for byte (appOS's repository is private, so Bakeoff can't fetch it); the base has nothing to install, so no setup ran. The agent moved the page into `site/`, the folder it packs; the Code tab compares each moved file with the base's. What differs here from what the run left, so the app builds inside appOS's repo:
+
+- `package.json` takes `@assistant-ui/appos` from the workspace (`"workspace:*"`) instead of `^0.0.40`; the Code tab shows it at main's published version.
+- The app's `package-lock.json` is the run's, for a copy installed on its own; inside appOS's repo the workspace's lockfile holds its dependencies.

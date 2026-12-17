@@ -58,10 +58,6 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   "03-look-and-feel/02-frame": {
     "host/src/host.tsx": [["function AppFrame(", "style={{ flex: 1, ...style }}"]],
   },
-  "01-packing/03-pack": {
-    "app/package.json": ['"build": "appos-pack site --out dist/app.wbn"', '"@assistant-ui/appos"'],
-    "app/site/index.html": ['<link rel="manifest"'],
-  },
 };
 
 /** The 1-based numbers of the lines of `text` that aren't in `base`: those an agent added or changed. */

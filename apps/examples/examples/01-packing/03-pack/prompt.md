@@ -1,0 +1,1 @@
+Pack this site into a .wbn with appOS, without a bundler: appos-pack from @assistant-ui/appos, as the package's build script

@@ -26,6 +26,9 @@ export interface Base {
   unchanged: string[];
   /** The base's files the app no longer has. */
   removed: string[];
+  /** The base's files the app has under another path (an agent's `git mv index.html site/`): new path to old. A moved
+   * file is in `changed` (its lines that differ highlighted) or `unchanged` by its new path. */
+  moved?: Record<string, string>;
 }
 
 const root = resolve(import.meta.dirname, "..");
@@ -85,7 +88,22 @@ for (const file of appFiles.filter((f) => base.files.includes(f) && !LOCKFILE.te
   if (text.equals(readFileSync(join(app, file)))) unchanged.push(file);
   else changed[file] = text.toString("utf8");
 }
-const removed = base.files.filter((f) => !appFiles.includes(f) && !LOCKFILE.test(f)).sort();
-const out: Base = { ...base.where, changed, unchanged, removed };
+let removed = base.files.filter((f) => !appFiles.includes(f) && !LOCKFILE.test(f)).sort();
+// A base file gone from its path whose name a new file of the app has (one such file only) moved there: compared with
+// it rather than counted new.
+const moved: Record<string, string> = {};
+for (const file of appFiles.filter((f) => !base.files.includes(f) && !LOCKFILE.test(f)).sort()) {
+  const name = file.split("/").pop();
+  const from = removed.filter((r) => r.split("/").pop() === name);
+  if (from.length !== 1) continue;
+  moved[file] = from[0]!;
+  removed = removed.filter((r) => r !== from[0]);
+  const text = await base.read(from[0]!);
+  if (text.equals(readFileSync(join(app, file)))) unchanged.push(file);
+  else changed[file] = text.toString("utf8");
+}
+unchanged.sort();
+const out: Base = { ...base.where, changed, unchanged, removed, ...(Object.keys(moved).length && { moved }) };
 writeFileSync(join(app, "../base.json"), `${JSON.stringify(out, null, 2)}\n`);
-console.log(`base.json: ${Object.keys(changed).length} changed, ${appFiles.filter((f) => !base.files.includes(f)).length} new, ${removed.length} removed.`);
+const added = appFiles.filter((f) => !base.files.includes(f) && !moved[f] && !LOCKFILE.test(f)).length;
+console.log(`base.json: ${Object.keys(changed).length} changed, ${Object.keys(moved).length} moved, ${added} new, ${removed.length} removed.`);
