@@ -55,7 +55,6 @@ code {
 .layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
   min-height: 100vh;
   min-height: 100dvh;
 }
@@ -65,11 +64,10 @@ code {
   height: 100dvh;
 }
 .top {
-  grid-column: 1 / -1;
-  display: flex;
+  display: none;
   align-items: center;
   gap: 12px;
-  padding: 12px 20px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--border);
 }
 .brand {
@@ -85,16 +83,28 @@ code {
   background: var(--surface);
   min-height: 0;
 }
-/* The examples' tree sticks under the header and scrolls itself. */
-.side .tree {
+/* The sidebar (brand header + tree) sticks to the viewport and scrolls its tree inside. */
+.side-inner {
   position: sticky;
   top: 0;
-  height: calc(100vh - 49px);
-  height: calc(100dvh - 49px);
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
-.layout:has(.view) .side .tree {
+.layout:has(.view) .side-inner {
   position: static;
   height: 100%;
+}
+.side-head {
+  flex: none;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.side .tree {
+  flex: 1;
+  min-height: 0;
+  height: auto;
 }
 
 .content {
@@ -844,9 +854,13 @@ code {
   .layout,
   .layout:has(.view) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     height: auto;
     min-height: 100vh;
     min-height: 100dvh;
+  }
+  .top {
+    display: flex;
   }
   .side {
     display: none;
