@@ -180,7 +180,7 @@ export function Dev() {
   // which may be an older drawing. An app the store doesn't have keeps its own.
   const logos = new Map([...(Array.isArray(catalog) ? catalog : []), ...unpublished].flatMap((c) => (c.icon ? [[c.id, c.icon] as const] : [])));
   const shownApps = homeApps.map((a) => ({ ...a, icon: logos.get(a.bundleId) ?? a.icon }));
-  /** The sidebar's Apps on the dev server: every app in the repository's apps/ folder, each with the copy of it running here from its source. */
+  /** The sidebar's Apps on the dev server: the repository's apps the relay lists (scripts/relay.ts REPO_SHOWN), each with the copy of it running here from its source. */
   const repoApps = repo?.map((app) => ({ app, copy: homeApps.find((a) => a.source?.kind === "push" && a.source.value === repoSlot(app.dir))?.id }));
 
   // What one app said doesn't follow the person to the next.

@@ -848,10 +848,18 @@ export async function updateGone(id: string): Promise<CheckResult> {
     const staged = await applyPending(id);
     if (staged.status === "updated") return staged;
   }
-  // A held build the person already allowed is as good as staged: it goes in, with no question. One that fails (offline)
-  // says why, and the next press tries it again.
+  // A held build the person already allowed is as good as staged: it goes in, with no question. When it can't be had
+  // (its host lost it, or offline), the feed is checked and its newest installable build goes in instead; only when
+  // that finds nothing does the press say why the allowed one failed, and the next press tries it again.
   const held = heldFor(await getApp(id));
-  if (held?.allowed) return installHeld(id, held).catch((error: unknown): CheckResult => ({ status: "failed", error: message(error) }));
+  if (held?.allowed) {
+    const allowed = await installHeld(id, held).catch((error: unknown): CheckResult => ({ status: "failed", error: message(error) }));
+    if (allowed.status === "updated") return allowed;
+    const checked = await updateNow(id, { asked: true }).catch((): CheckResult => ({ status: "none" }));
+    if (checked.status === "updated") return checked;
+    const other = await withoutNewHosts(id).catch((): CheckResult => ({ status: "none" }));
+    return other.status === "updated" ? other : allowed;
+  }
   const result = held ? ((await askHeld(id, { opening: true })) ?? { status: "none" }) : await updateNow(id, { asked: true });
   if (result.status !== "held") return result;
   const fallback = await withoutNewHosts(id).catch((): CheckResult => ({ status: "none" }));

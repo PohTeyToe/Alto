@@ -1,5 +1,5 @@
-// The repository's apps, for Developer on the dev server: listed from apps/ and run from their source by the dev
-// relay (scripts/relay.ts), which builds one again on every change to its folder. A production build has no
+// The repository's apps Developer lists on the dev server (a few of apps/: scripts/relay.ts REPO_SHOWN), run from
+// their source by the dev relay, which builds one again on every change to its folder. A production build has no
 // repository: there the list is empty.
 import { installOrUpdate, listApps } from "./apps";
 
