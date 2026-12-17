@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, createElement, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { AssistantRuntimeProvider, ThreadListItemPrimitive, ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
 import { ago } from "appos-ui/ago";
@@ -1020,8 +1020,12 @@ function DevApps({ apps, status, store, onMenu, menuOpen }: {
   );
 }
 
-/** A skill's text in parts: a heading, a paragraph, a list, a picture (a block that is one SVG) or fenced code. */
-type SkillPart = { kind: "heading" | "text" | "image"; text: string } | { kind: "list"; items: string[] } | { kind: "code"; lang: string; text: string };
+/** A skill's text in parts: a heading, a paragraph, a list, a table, a picture (a line that is one SVG) or fenced code. */
+type SkillPart =
+  | { kind: "heading" | "text" | "image"; text: string }
+  | { kind: "list"; ordered: boolean; items: string[] }
+  | { kind: "table"; rows: string[][] }
+  | { kind: "code"; lang: string; text: string };
 
 function skillParts(body: string): SkillPart[] {
   const parts: SkillPart[] = [];
@@ -1029,16 +1033,33 @@ function skillParts(body: string): SkillPart[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const last = parts[parts.length - 1];
+    const item = /^(?:(-)|\d+\.) (?:\[ \] )?(.*)$/.exec(line);
     if (line.startsWith("```")) {
       const end = lines.indexOf("```", i + 1);
       parts.push({ kind: "code", lang: line.slice(3).trim(), text: lines.slice(i + 1, end < 0 ? undefined : end).join("\n") });
       i = end < 0 ? lines.length : end;
     } else if (line.startsWith("## ")) parts.push({ kind: "heading", text: line.slice(3) });
-    else if (line.startsWith("- ")) last?.kind === "list" ? last.items.push(line.slice(2)) : parts.push({ kind: "list", items: [line.slice(2)] });
-    else if (line.startsWith("<svg")) parts.push({ kind: "image", text: line });
+    else if (item) {
+      const ordered = !item[1];
+      if (last?.kind === "list" && last.ordered === ordered) last.items.push(item[2]);
+      else parts.push({ kind: "list", ordered, items: [item[2]] });
+    } else if (line.startsWith("|")) {
+      // The rule under a table's head (|---|---|) is not a row.
+      if (/^[|\s:-]+$/.test(line)) continue;
+      const cells = line.slice(1, line.endsWith("|") ? -1 : undefined).split("|").map((c) => c.trim());
+      if (last?.kind === "table") last.rows.push(cells);
+      else parts.push({ kind: "table", rows: [cells] });
+    } else if (line.startsWith("<svg")) parts.push({ kind: "image", text: line });
     else if (line.trim()) parts.push({ kind: "text", text: line });
   }
   return parts;
+}
+
+/** A line's words, with what it marks: **strong** and `code`. */
+function words(text: string): ReactNode {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((t, i) =>
+    t.startsWith("**") ? <strong key={i}>{t.slice(2, -2)}</strong> : t.startsWith("`") && t.length > 1 ? <code key={i}>{t.slice(1, -1)}</code> : t,
+  );
 }
 
 /** Code in the editor's colours (lib/highlight.ts), once its grammar is in; plain until then, and for a kind with none. */
@@ -1054,7 +1075,7 @@ function SkillCode({ lang, text }: { lang: string; text: string }) {
   return html === undefined ? <pre tabIndex={0}>{text}</pre> : <pre tabIndex={0} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-/** A skill as it reads, in the shell's type: headings, paragraphs and lists, code in colour, and an SVG as the picture over its code. */
+/** A skill as it reads, in the shell's type: headings, paragraphs, lists and tables, code in colour, and an SVG as the picture over its code. */
 function DevSkill({ skill }: { skill: Skill }) {
   return (
     <div className="dev-skill">
@@ -1063,13 +1084,30 @@ function DevSkill({ skill }: { skill: Skill }) {
         part.kind === "heading" ? (
           <h3 key={i}>{part.text}</h3>
         ) : part.kind === "text" ? (
-          <p key={i}>{part.text}</p>
+          <p key={i}>{words(part.text)}</p>
         ) : part.kind === "list" ? (
-          <ul key={i}>
-            {part.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+          createElement(part.ordered ? "ol" : "ul", { key: i }, part.items.map((item) => <li key={item}>{words(item)}</li>))
+        ) : part.kind === "table" ? (
+          <div key={i} className="dev-skill-table">
+            <table>
+              <thead>
+                <tr>
+                  {part.rows[0].map((cell) => (
+                    <th key={cell}>{words(cell)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {part.rows.slice(1).map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((cell, n) => (
+                      <td key={n}>{words(cell)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : part.kind === "code" ? (
           <SkillCode key={i} lang={part.lang} text={part.text} />
         ) : (
