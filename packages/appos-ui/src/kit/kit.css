@@ -999,6 +999,9 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   color: inherit;
   translate: -50% 0;
   pointer-events: none;
+  /* From the middle, it would only have the half of the window to its right. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
 }
 .toast {
   display: flex;

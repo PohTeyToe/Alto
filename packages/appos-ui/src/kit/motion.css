@@ -399,7 +399,9 @@
 }
 
 /* `--under` is the ground the faces stand on: it rings each of them. */
+/* `--initials` is smaller than an avatar's own: the faces overlap, and two letters would touch the next. */
 .avatar-group {
+  --initials: 0.36;
   display: inline-flex;
   align-items: center;
   padding: 8px 0;
@@ -418,6 +420,10 @@
 .avatar-group > span > .avatar {
   background: var(--solid);
   color: var(--on-solid);
+}
+/* The next face covers this one's end: its letters center in what shows. */
+.avatar-group > span:not(:last-child) > .avatar {
+  padding-inline-end: 14%;
 }
 .avatar-group > :nth-child(even) > .avatar,
 .avatar-group > .avatar-group-more {

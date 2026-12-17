@@ -19,7 +19,8 @@ For `apps/`, this page wins over `workers/dashboard/src/lib/skills/design.md`.
 ## The page
 
 - **Ground.** The page is `--ground`. What the app is about stands on it: a canvas that fills the window, or one column up
-  to 560 to 720px wide, 72px from the top so it clears the bar.
+  to 560 to 720px wide, 72px from the top so it clears the bar. A column that scrolls fades out under the bar
+  (`mask-image: linear-gradient(transparent 16px, #000 60px)` on what scrolls), so no words show between the pills.
 - **Bar.** `.bar` with two `.bar-side`s: 7px from the top, 8px from the sides, pills 6px apart. One with words is `.pill.is-words`, the
   words in a `span`. Left: what this is (its
   name, with its menu) and what you add. Right: view, the main action, Share. No full-width header and no line under it.

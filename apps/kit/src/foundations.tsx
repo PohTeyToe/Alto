@@ -60,14 +60,14 @@ export function Foundations() {
         <p className="about">Geist, in two weights: 400 and 500, and Geist Mono for code. Rank by place and ink, not by size.</p>
         <ul className="card">
           {TYPE.map(([size, line, weight, use]) => (
-            <li key={use} className="row">
+            <li key={use} className="row is-type">
               <span style={{ flex: 1, font: `${weight} ${size}px/${line}px var(--font)` }}>{use}</span>
               <span className="row-end">
                 {size} / {line}, {weight}
               </span>
             </li>
           ))}
-          <li className="row">
+          <li className="row is-type">
             <span style={{ flex: 1, font: "400 13px/18px var(--mono)" }}>Code: const trip = "Lisbon"</span>
             <span className="row-end">13 / 18, Geist Mono</span>
           </li>
@@ -116,7 +116,9 @@ export function Foundations() {
         <ul className="card">
           {GAPS.map(([px, use]) => (
             <li key={px} className="row">
-              <span className="gap" style={{ width: px }} />
+              <span className="gap">
+                <span style={{ width: px }} />
+              </span>
               <span style={{ flex: 1 }}>{use}</span>
               <span className="row-end">{px}px</span>
             </li>

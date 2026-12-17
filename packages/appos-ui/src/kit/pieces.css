@@ -391,6 +391,10 @@
 .notice-words > div {
   opacity: 0.85;
 }
+/* With an action the words need room: where there is too little, the action goes under them. */
+.notice:has(> .tb) > .notice-words {
+  flex-basis: 220px;
+}
 .notice > :is(.tb, .ib) {
   margin-inline-start: auto;
   color: inherit;
