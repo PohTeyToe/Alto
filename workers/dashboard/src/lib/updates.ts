@@ -839,7 +839,7 @@ export async function updateNow(id: string, { asked = false }: { asked?: boolean
 
 /**
  * Update, pressed on an app whose build its host no longer keeps (AppView's Gone). A staged build goes in first, with
- * no question: it needs no new hosts. Else a build held for new hosts is asked about, once, even after an earlier Not
+ * no question: it needs no new hosts; so does a held build the person already allowed. Else a build held for new hosts is asked about, once, even after an earlier Not
  * now; with none held, the feed is checked now and a newly held build asked about the same way. After a Not now, the
  * newest build in the feed that needs no new hosts goes in, when there is one newer than this; else the answer is held.
  */
@@ -848,7 +848,11 @@ export async function updateGone(id: string): Promise<CheckResult> {
     const staged = await applyPending(id);
     if (staged.status === "updated") return staged;
   }
-  const result = heldFor(await getApp(id)) ? ((await askHeld(id, { opening: true })) ?? { status: "none" }) : await updateNow(id, { asked: true });
+  // A held build the person already allowed is as good as staged: it goes in, with no question. One that fails (offline)
+  // says why, and the next press tries it again.
+  const held = heldFor(await getApp(id));
+  if (held?.allowed) return installHeld(id, held).catch((error: unknown): CheckResult => ({ status: "failed", error: message(error) }));
+  const result = held ? ((await askHeld(id, { opening: true })) ?? { status: "none" }) : await updateNow(id, { asked: true });
   if (result.status !== "held") return result;
   const fallback = await withoutNewHosts(id).catch((): CheckResult => ({ status: "none" }));
   return fallback.status === "updated" ? fallback : result;
