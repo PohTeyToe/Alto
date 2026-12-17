@@ -61,7 +61,15 @@ const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
 /** The shell's own icons, which start in the dock, in this order: the Files app and the shell's pages that aren't apps. */
-const DOCKED = ["files", STORE_ID, "developer", "agents", "settings", "trash"];
+const DOCKED = [STORE_ID, "files", "developer", "agents", "settings", "trash"];
+/**
+ * Draw, which a Home with no apps starts with: its folder here is public (workers/dashboard/store.ts), so it is for
+ * everyone, not only the App Store's members. The first click adds it.
+ */
+const draw = (): CatalogApp => {
+  const at = (file: string) => new URL(`/apps/draw/${file}`, location.origin).href;
+  return { id: "did:web:simonfarshid.com:apps:draw", name: "Draw", description: "Shared whiteboards.", publisher: "simonfarshid.com", icon: at("icon.svg"), feed: at("updates.json"), bundle: at("draw.swbn") };
+};
 
 /**
  * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
@@ -268,6 +276,11 @@ export function Dashboard() {
   // Every icon on Home by its key: an app's id, or one of the shell's own (DOCKED).
   const shown = [...(apps?.values() ?? [])].filter((a) => a !== filesApp);
   const icons = new Map<string, AppsItem>(shown.map((a) => [a.id, appItem(a)]));
+  // A Home with no apps of its own starts with Draw.
+  if (apps && !shown.length) {
+    const c = draw();
+    icons.set("draw", { key: "draw", name: c.name, icon: c.icon, appKey: c.id, open: () => openFromStore(c) });
+  }
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
   else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
@@ -350,7 +363,6 @@ export function Dashboard() {
       <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       <SkeletonReveal loading={!apps && !error} skeleton={<AppsSkeleton view="grid" />}>
         {apps && <AppGrid items={iconsAt(layout.grid)} className="home-grid" drag={drag} listRef={drag.grid} />}
-        {apps && !shown.length && <p className="home-empty">No apps yet. Drag an app file here, or make one in Developer.</p>}
       </SkeletonReveal>
 
       <div className="dock-area">
