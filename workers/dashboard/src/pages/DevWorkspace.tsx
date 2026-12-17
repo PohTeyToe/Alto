@@ -13,6 +13,9 @@ import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs"
 import { newPlacement } from "../lib/origins";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
+import { getLiveFile, type LiveFile } from "../lib/live-files";
+import { startId } from "../lib/tab-ids";
+import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../lib/swbn/digest";
 import { useKept } from "../lib/use-kept";
 
@@ -83,10 +86,14 @@ export function DevBar({ app, promoted, status, onReload, onMenu, menuOpen }: {
   );
 }
 
-/** The main header for an installed app: what it is, Reload for its preview, and More. Its name is its publisher's. */
-export function AppBar({ app, status, onReload, onMenu, menuOpen }: {
+/**
+ * The main header for an installed app: what it is, Reload for its preview, and More. Its name is its publisher's.
+ * `onFiles`: the preview runs on a file, and All files goes back to the app's start page.
+ */
+export function AppBar({ app, status, onFiles, onReload, onMenu, menuOpen }: {
   app: Pick<InstalledApp, "name" | "icon" | "key">;
   status: string | null;
+  onFiles?: () => void;
   onReload: () => void;
   onMenu: (anchor: HTMLElement) => void;
   menuOpen: boolean;
@@ -99,6 +106,7 @@ export function AppBar({ app, status, onReload, onMenu, menuOpen }: {
       <span className="dev-status" role="status">
         {status}
       </span>
+      {onFiles && <Tool icon="grid-view" label="All files" onClick={onFiles} />}
       <Tool icon="refresh" label="Reload" onClick={onReload} />
       <Tool icon="more-horizontal" label="More" aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => onMenu(e.currentTarget)} />
     </>
@@ -714,8 +722,23 @@ export function AppCode({ app }: { app: InstalledApp }) {
   return <DevCode key={build} app={{ id: app.id, name: app.name, ...code }} flush={NO_FLUSH} onApp={() => {}} readOnly />;
 }
 
-/** Runs an installed app as Home does: itself, on its own origin with its own data, at the page it starts on. */
-export function AppPreview({ app, restart }: { app: InstalledApp; restart: number }) {
+/**
+ * Runs an installed app as Home does: itself, on its own origin with its own data, at the page it starts on. A
+ * file-based app (appos.extension) shows its start page first, as it does from Home (src/start): its files as a grid,
+ * and the one picked or made there is what it runs on. `onFile` hears which, and `file` undefined is the start page again.
+ */
+export function AppPreview({ app, restart, file, onFile }: { app: InstalledApp; restart: number; file: LiveFile | undefined; onFile: (file: LiveFile | undefined) => void }) {
+  if (app.extension && !file) {
+    return (
+      <div className="app-stage">
+        <StartPane id={startId(app.id)} active onPick={(id) => void getLiveFile(id).then(onFile)} />
+      </div>
+    );
+  }
+  return <AppFrame key={file?.id} app={app} restart={restart} file={file} />;
+}
+
+function AppFrame({ app, restart, file }: { app: InstalledApp; restart: number; file: LiveFile | undefined }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -731,7 +754,7 @@ export function AppPreview({ app, restart }: { app: InstalledApp; restart: numbe
     void grantsOf(app.bundleId).then((grants) => {
       if (cancelled) return;
       iframe.allow = frameAllowFor(app.permissions, grants, app.apis);
-      stop = launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) });
+      stop = launch(iframe, app, { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) }, { liveFile: file });
     });
     return () => {
       cancelled = true;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Link, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { ago } from "appos-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, startLists, type Own } from "../lib/app-files";
@@ -18,7 +19,7 @@ import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
 
-/** All files gets a filter past this many. */
+/** The files get a filter past this many. */
 const FILTER_FROM = 10;
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -32,10 +33,12 @@ async function newPlace(app: InstalledApp): Promise<string> {
 /**
  * A file-based app's start page (apps/examples/gallery/docs/01-spec/01-app-files.md, "Apps and files"): what the app opens on from Home or Apps
  * when none of its files is open. The shell draws it, so apps need nothing: the app, New file and
- * Open… (the shell's dialogs), the files opened on this device, and every file of the app on every host and here,
- * its home file first. Picking or making one turns this tab into the file, in its place.
+ * Open… (the shell's dialogs), and every file of the app on every host and here as a grid of cards: New first, then
+ * its home file, the ones opened on this device (newest first) and the rest by name. Picking or making one turns this
+ * tab into the file, in its place. `onPick`: the page is shown outside a tab (Developer's preview), which gets the
+ * file picked instead.
  */
-export function StartPane({ id, active, side }: { id: string; active: boolean; side?: boolean }) {
+export function StartPane({ id, active, side, onPick }: { id: string; active: boolean; side?: boolean; onPick?: (file: string) => void }) {
   const appId = startAppId(id);
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [own, setOwn] = useState<Own[] | undefined>(undefined);
@@ -56,7 +59,7 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
   }, [appId]);
 
   useEffect(() => {
-    if (!app) return;
+    if (!app || onPick) return;
     setTabInfo(id, {
       name: app.name,
       icon: app.icon,
@@ -95,7 +98,12 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
   }, [app?.id, app?.bundleUrl, build, user, relist]);
 
   const description = useMemo(() => (app ? appManifest(app).description : undefined), [app]);
-  const { recent, all } = useMemo(() => startLists(own ?? []), [own]);
+  // The home file, then the ones opened here, newest first, then the rest by name.
+  const all = useMemo(() => {
+    const { recent, all: named } = startLists(own ?? []);
+    const opened = (o: Own) => o.entry.openedAt ?? 0;
+    return [...new Set([...named.filter((o) => o.file.home), ...recent, ...[...named].sort((a, b) => opened(b) - opened(a))])];
+  }, [own]);
   const q = filter.trim().toLowerCase();
   const shown = all.length > FILTER_FROM && q ? all.filter((o) => [o.entry.name, o.entry.folder].some((s) => s.toLowerCase().includes(q))) : all;
 
@@ -105,11 +113,15 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
     if (!active || !own || focused.current || busy) return;
     if (pane.current?.contains(document.activeElement) || document.querySelector("dialog[open]")) return;
     focused.current = true;
-    (pane.current?.querySelector<HTMLElement>(".start-row[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-row"))?.focus({ preventScroll: true });
+    (pane.current?.querySelector<HTMLElement>(".start-card[data-home]") ?? pane.current?.querySelector<HTMLElement>(".start-card[data-file]"))?.focus({ preventScroll: true });
   }, [active, own, busy]);
 
   /** This tab becomes the file, where it is: its tab, the side window, the URL. */
   const become = (file: string) => {
+    if (onPick) {
+      setBusy(false);
+      return onPick(file);
+    }
     markOpenStart();
     renameScreen(id, file);
     replaceTab(id, file);
@@ -136,31 +148,41 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
       return picked.workspace ?? liveFileForLiveWorker(a, picked.ids[0]);
     });
 
-  // Up and Down move through the files.
+  // The arrows move through the cards.
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const rows = [...(pane.current?.querySelectorAll<HTMLElement>(".start-row") ?? [])];
-    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    const cards = [...(pane.current?.querySelectorAll<HTMLElement>(".start-card") ?? [])];
+    const at = cards.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
     e.preventDefault();
-    rows[Math.min(Math.max(at + (e.key === "ArrowDown" ? 1 : -1), 0), rows.length - 1)]?.focus();
+    cards[Math.min(Math.max(at + step, 0), cards.length - 1)]?.focus();
   };
 
-  const row = (o: Own, meta: (string | false | undefined)[], when?: number) => (
+  /**
+   * A file as a card: a tile with a page on it, the file's name as the page's title, over its name, where it is and
+   * when it was opened here. The page has the name alone: the shell never reads a file's data.
+   */
+  const card = (a: InstalledApp, o: Own) => (
     <li key={o.entry.address}>
-      <button type="button" className="start-row" data-home={o.file.home ? "" : undefined} disabled={busy} onClick={() => run(() => openHomeFile(o.file))}>
-        <span className="start-row-text">
-          <span className="start-row-name">{o.entry.name}</span>
-          <span className="start-row-meta">{meta.filter(Boolean).join(" · ")}</span>
+      <button type="button" className="start-card" data-file="" data-home={o.file.home ? "" : undefined} disabled={busy} onClick={() => run(() => openHomeFile(o.file))}>
+        <span className="start-sheet">
+          <span className="start-page">
+            <span className="start-page-title">{o.entry.name}</span>
+            <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
+          </span>
+          {o.file.home && <span className="start-home">Home</span>}
         </span>
-        {o.file.home && <span className="start-home">Home</span>}
-        {when !== undefined && <span className="start-row-when">{ago(when)}</span>}
+        <span className="start-card-name">{o.entry.name}</span>
+        <span className="start-card-meta">
+          {[o.entry.host, o.entry.folder, o.entry.shared && "Shared", o.entry.openedAt !== undefined && ago(o.entry.openedAt)].filter(Boolean).join(" · ")}
+        </span>
       </button>
     </li>
   );
 
   return (
-    <div ref={pane} className={`app-pane start-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
+    <div ref={pane} className={`${onPick ? "start-inline" : "app-pane"} start-pane${active ? " active" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
       {app === null ? (
         <div className="app-message">
           <p>This app is no longer here.</p>
@@ -204,32 +226,28 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
               <p className="start-empty" role="status">
                 Loading files…
               </p>
-            ) : own.length === 0 ? (
-              <p className="start-empty">No files yet. A new one is stored {where === DEVICE ? "on this device" : `in ${hostLabel(where ?? DEVICE)}`}.</p>
             ) : (
-              <>
-                {recent.length > 0 && (
-                  <section className="start-section" aria-labelledby={`${id}-recent`}>
-                    <h2 id={`${id}-recent`}>Recent</h2>
-                    <ul className="start-rows" aria-label="Recent">
-                      {recent.map((o) => row(o, [o.entry.host, o.entry.shared && "Shared"], o.entry.openedAt))}
-                    </ul>
-                  </section>
-                )}
-                <section className="start-section" aria-labelledby={`${id}-all`}>
-                  <div className="start-section-head">
-                    <h2 id={`${id}-all`}>All files</h2>
-                    {all.length > FILTER_FROM && <input type="search" className="start-filter" placeholder="Filter…" aria-label="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />}
-                  </div>
-                  {shown.length ? (
-                    <ul className="start-rows" aria-label="All files">
-                      {shown.map((o) => row(o, [o.entry.host, o.entry.folder, o.entry.shared && "Shared"]))}
-                    </ul>
-                  ) : (
-                    <p className="start-empty">Nothing matches.</p>
-                  )}
-                </section>
-              </>
+              <section className="start-section" aria-labelledby={`${id}-all`}>
+                <div className="start-section-head">
+                  <h2 id={`${id}-all`}>Files</h2>
+                  {all.length > FILTER_FROM && <input type="search" className="start-filter" placeholder="Filter…" aria-label="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+                </div>
+                <ul className="start-grid" aria-label="Files">
+                  <li>
+                    <button type="button" className="start-card" disabled={busy} onClick={() => newOne(app)}>
+                      <span className="start-sheet">
+                        <span className="start-page start-new">
+                          <Icon name="add-01" size={20} />
+                        </span>
+                      </span>
+                      <span className="start-card-name">New file</span>
+                      <span className="start-card-meta">{where === DEVICE ? "On this device" : `In ${hostLabel(where ?? DEVICE)}`}</span>
+                    </button>
+                  </li>
+                  {shown.map((o) => card(app, o))}
+                </ul>
+                {all.length > 0 && shown.length === 0 && <p className="start-empty">Nothing matches.</p>}
+              </section>
             )}
           </div>
         )

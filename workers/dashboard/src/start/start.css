@@ -1,6 +1,8 @@
 /* A file-based app's start page (StartPane.tsx). */
 .start {
   container-type: inline-size;
+  /* Wider than the store's column: its files are a grid. */
+  max-width: 880px;
 }
 .start-head {
   --icon: 48px;
@@ -89,70 +91,125 @@
   font-size: var(--text-ui);
 }
 
-.start-rows {
+/* The files, as cards side by side: as many as fit, two across on a phone. */
+.start-grid {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 24px 16px;
 }
-button.start-row {
+/* A card: a tile with the file as a page on it, over the file's name and where it is. */
+button.start-card {
   width: 100%;
   height: auto;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 8px;
+  display: grid;
+  gap: 2px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xl);
   background: none;
   color: var(--fg);
   font: inherit;
-  font-weight: var(--weight-medium);
-  text-align: left;
+  text-align: center;
   outline: none;
+  cursor: pointer;
 }
-/* The focused row is the one Enter opens: the home file when the page shows. */
-button.start-row:hover:not(:disabled),
-button.start-row:focus {
-  background: var(--subtle);
-}
-button.start-row:focus-visible {
-  box-shadow: 0 0 0 2px var(--muted);
-}
-button.start-row:disabled {
+button.start-card:disabled {
   opacity: 0.6;
+  cursor: default;
 }
-.start-row-text {
+/* The tile: a soft ground the page stands on, which runs off its bottom edge. Its tone deepens under the pointer and
+   for the focused card, the one Enter opens. */
+.start-sheet {
+  position: relative;
+  aspect-ratio: 7 / 5;
+  margin-bottom: 8px;
+  padding: 11% 19% 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--fill);
+  transition: background-color 150ms ease-out;
+}
+button.start-card:hover:not(:disabled) .start-sheet,
+button.start-card:focus .start-sheet {
+  background: var(--hover);
+}
+/* The page: the file's name as its title, and its app's icon small under it. */
+.start-page {
+  --icon: 16px;
   flex: 1;
   min-width: 0;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--bg);
+  text-align: left;
+  transition: translate 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.start-row-name,
-.start-row-meta {
+button.start-card:hover:not(:disabled) .start-page {
+  translate: 0 -2px;
+}
+.start-page-title {
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
+}
+.start-page .icon-tile {
+  flex: none;
+  border-radius: 24%;
+}
+/* New: an empty page with a plus. */
+.start-new {
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 12px;
+  color: var(--muted);
+}
+.start-card-name,
+.start-card-meta {
+  padding: 0 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.start-row-name {
+.start-card-name {
   font-size: var(--text-ui);
-  font-weight: var(--weight-bold);
 }
-.start-row-meta {
+.start-card-meta {
   font-size: var(--text-caption);
   color: var(--muted);
 }
 .start-home {
-  flex: none;
+  position: absolute;
+  top: 8px;
+  left: 8px;
   padding: 1px 6px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-full);
+  background: var(--bg);
   font-size: 11px;
   color: var(--muted);
 }
-.start-row-when {
-  flex: none;
-  min-width: 40px;
-  text-align: right;
-  font-size: var(--text-caption);
-  color: var(--muted);
+@media (prefers-reduced-motion: reduce) {
+  .start-page {
+    transition: none;
+  }
+}
+/* The page outside a tab (Developer's preview): it fills the stage. */
+.start-inline {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
 }

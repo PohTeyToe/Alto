@@ -13,13 +13,17 @@
 //   GET  /__appos/relay/events  SSE stream the open dashboard listens on
 //   POST /__appos/relay/reply   the dashboard's answers to pushes and tool calls
 //   GET  /__appos/relay/bundles/<id>  uploaded bundles, fetched by the dashboard
+//   GET  /__appos/relay/repo-apps         the apps of the repository's apps/ folder that Developer's sidebar lists
+//   POST /__appos/relay/repo-apps/<dir>   runs one from its source (`appos dev apps/<dir>`, which builds it again on
+//                                         every change) and answers its build, once the first is in
 //
 // Apps live in the browser's IndexedDB, so the relay holds nothing itself: it
 // hands uploads and tool calls to the newest open dashboard tab and waits for
 // its answer. The token is random, kept in .appos-token (gitignored) and
 // printed when the dev server starts.
+import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
@@ -34,6 +38,27 @@ import { bundleCli } from "./cli-bundle.ts";
 const MAX_UPLOAD = 128 * 1024 * 1024;
 const PUSH_TIMEOUT_MS = 20_000;
 const CALL_TIMEOUT_MS = 60_000;
+/** How long an app's first build from source may take: Code's is minutes. */
+const REPO_BUILD_TIMEOUT_MS = 600_000;
+const REPO = join(import.meta.dirname, "..");
+const REPO_APPS = join(REPO, "apps");
+
+/** The apps Developer's sidebar lists, for now: these folders of apps/. */
+const REPO_SHOWN = new Set(["braindump", "clock", "docs", "draw", "files", "frame", "slides"]);
+
+/** Those apps: each folder with a manifest, by name, with its icon as a data URL. */
+function repoApps() {
+  return readdirSync(REPO_APPS)
+    .filter((dir) => REPO_SHOWN.has(dir))
+    .flatMap((dir) => {
+      const manifest = join(REPO_APPS, dir, "manifest.json");
+      if (!existsSync(manifest)) return [];
+      const { name, description } = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string; description?: string };
+      const icon = join(REPO_APPS, dir, "public/icon.svg");
+      return [{ dir, name: name ?? dir, description, icon: existsSync(icon) ? `data:image/svg+xml;base64,${readFileSync(icon).toString("base64")}` : undefined }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 const KEEP_BUNDLES = 20;
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -118,6 +143,10 @@ function createRelay(
    * browser has none of what the newest tab of the first installed.
    */
   const devSlots = new Map<string, StoredPush>();
+  /** The repository apps running from source (`appos dev`), by folder: the process, and what it last said. */
+  const repoRuns = new Map<string, { child: ChildProcess; said: string; exited: boolean }>();
+  /** Who waits for a dev slot's first build. */
+  const slotWaiters = new Map<string, Set<() => void>>();
   /** The pushes sent to each browser, by its id, less any it didn't install: a dev slot's build is replayed only to one without it. */
   const reached = new Map<string, Set<string>>();
   const expected = Buffer.from(token);
@@ -178,7 +207,10 @@ function createRelay(
     const push: StoredPush = { id: randomUUID(), slot: slot.slice(0, 200), bundle };
     keep(push);
     const dev = url.searchParams.get("dev") === "1";
-    if (dev) devSlots.set(push.slot, push);
+    if (dev) {
+      devSlots.set(push.slot, push);
+      for (const wake of slotWaiters.get(push.slot) ?? []) wake();
+    }
     if (!newest()) {
       queued.push(push);
       json(res, 202, {
@@ -198,6 +230,64 @@ function createRelay(
       json(res, 504, { status: "timeout", message: "appOS did not answer in time." });
     } else json(res, 422, { status: "error", message: reply.error });
   }
+
+  /**
+   * Runs apps/<dir> from its source: `appos dev` on it, once, which builds it, pushes it to its dev slot (<dir>-dev)
+   * and does so again on every change to the folder. Answers the slot's build once the first one is in, for the
+   * dashboard that asked to add itself (the push went to the newest one).
+   */
+  async function handleRepoApp(res: ServerResponse, dir: string, origin: string) {
+    if (!REPO_SHOWN.has(dir) || !existsSync(join(REPO_APPS, dir, "manifest.json"))) return json(res, 404, { message: `No app at apps/${dir}.` });
+    const slot = `${dir}-dev`;
+    let run = repoRuns.get(dir);
+    if (!run || run.exited) {
+      const child = spawn(process.execPath, ["scripts/appos.mjs", "dev", `apps/${dir}`, "--no-open", "--url", origin, "--token", token], {
+        cwd: REPO,
+        stdio: ["ignore", "pipe", "pipe"],
+        // The app's own build, as `pnpm appos dev` in a shell makes it: not this dev server's NODE_ENV, under which
+        // its React is the development one and the page fails on the shell's shared React.
+        env: { ...process.env, NODE_ENV: "production" },
+      });
+      const started = { child, said: "", exited: false };
+      run = started;
+      repoRuns.set(dir, started);
+      const hear = (chunk: Buffer) => {
+        started.said = (started.said + chunk.toString("utf8")).slice(-2000);
+        for (const wake of slotWaiters.get(slot) ?? []) wake();
+      };
+      child.stdout?.on("data", hear);
+      child.stderr?.on("data", hear);
+      child.once("exit", () => {
+        started.exited = true;
+        for (const wake of slotWaiters.get(slot) ?? []) wake();
+      });
+    }
+    const running = run;
+    // A build that failed says "Not pushed: <why>" and keeps watching: the answer is that line.
+    const failed = () => /Not pushed: (.*)/.exec(running.said)?.[1];
+    await new Promise<void>((resolve) => {
+      const waiters = slotWaiters.get(slot) ?? slotWaiters.set(slot, new Set()).get(slot)!;
+      const done = () => {
+        if (!devSlots.has(slot) && !running.exited && !failed()) return;
+        clearTimeout(timer);
+        waiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        waiters.delete(done);
+        resolve();
+      }, REPO_BUILD_TIMEOUT_MS);
+      waiters.add(done);
+      done();
+    });
+    const push = devSlots.get(slot);
+    if (push) return json(res, 200, { slot, push: push.id });
+    json(res, 422, { message: failed() ?? running.said.trim().split("\n").at(-1) ?? "The build didn't finish." });
+  }
+  /** Stops the apps running from source, with the dev server. */
+  const stop = () => {
+    for (const { child } of repoRuns.values()) child.kill();
+  };
 
   async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "POST") {
@@ -355,6 +445,10 @@ function createRelay(
         return;
       }
 
+      if (p === "/__appos/relay/repo-apps" && req.method === "GET") return json(res, 200, { apps: repoApps() });
+      const repoApp = /^\/__appos\/relay\/repo-apps\/([a-z0-9-]+)$/.exec(p)?.[1];
+      if (repoApp && req.method === "POST") return await handleRepoApp(res, repoApp, `http://localhost:${req.socket.localPort}`);
+
       if (p === "/__appos/push" && req.method === "POST") return await handlePush(req, res, url);
       if (p === "/__appos/mcp") return await handleMcp(req, res);
       return json(res, 404, { error: "Not found" });
@@ -365,7 +459,7 @@ function createRelay(
     }
   }
 
-  return { handle };
+  return { handle, stop };
 }
 
 /** Vite plugin: mounts the relay on the dev server and prints the token. */
@@ -378,6 +472,8 @@ export function apposRelay(): Plugin {
       const token = loadToken(join(import.meta.dirname, "../.appos-token"));
       const relay = createRelay(token, { cli: bundleCli });
       server.middlewares.use((req, res, next) => void relay.handle(req, res, next));
+      server.httpServer?.once("close", relay.stop);
+      process.once("exit", relay.stop);
       server.httpServer?.once("listening", () => {
         server.config.logger.info(
           `\n  appOS relay token: ${token}  (saved in .appos-token)\n` +

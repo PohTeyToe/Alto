@@ -14,9 +14,8 @@ There is no install step. An app is code; its data is in files. Home shows your 
 - **Open an app** (from Home, Apps, the canvas launcher, the App Store or an install link):
   - A **file-based app** (one with `appos.extension`) goes to its tab when one of its files is open. Otherwise it opens its **start page** in a new tab. The shell draws the page, so apps need no code for it.
   - The start page shows the app's icon, name and description (the manifest's `description`). At the right end of that header (below it where the page is narrow) are **Open…** and **New file**, the shell's dialogs ([Open and New](#open-and-new)).
-  - **Recent** lists the app's files opened on this device, newest first, up to 8, each with its host and when you opened it.
-  - **All files** lists every file of the app on every host and this device, by name, each with its host and folder, and "Shared" when someone else is in it. A filter appears past 10 files.
-  - A home file comes first in each list, marked Home. It has focus (else the first file does), so Enter opens it. With no files yet there is only New file, and a line saying where a new one is stored.
+  - **Files** is a grid of cards: **New file** first, then every file of the app on every host and this device, each with its host and folder, "Shared" when someone else is in it, and when you opened it here. The ones opened on this device come first, newest first, then the rest by name. A filter appears past 10 files.
+  - A home file comes first, marked Home. It has focus (else the first file does), so Enter opens it. With no files yet there is only New file, which says where a new one is stored.
   - Picking or making a file turns the tab into that file, in the same place (on the canvas, the same window).
   - **Any other app** opens on its home file, if it has one. Otherwise it opens the file or workspace you used last (opening or switching to its tab counts), or a new one.
   - A file opened from the Files app, App info, a link or a reload opens directly, with no start page.

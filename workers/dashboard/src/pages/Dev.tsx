@@ -16,7 +16,9 @@ import { loadCatalog, loadUnpublished, storeApp, storeBuild, useStoreAccess, typ
 import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { loadFileTree, newFile, openHomeFile, type HomeFile } from "../lib/files";
+import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
+import { listRepoApps, repoSlot, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { openQuickOpen } from "../lib/sandbox";
 import { useOpenApp, type StoreItem } from "../lib/use-open-app";
 import type { DevApp } from "../lib/dev-store";
@@ -76,6 +78,11 @@ export function Dev() {
   const store = useStoreAccess();
   /** The repository's apps the store doesn't list yet: for members, as the store is. */
   const [unpublished, setUnpublished] = useState<CatalogApp[]>([]);
+  /** The repository's apps, on the dev server: undefined anywhere else, and until they load. */
+  const [repo, setRepo] = useState<RepoApp[]>();
+  useEffect(() => {
+    if (import.meta.env.DEV) void listRepoApps().then(setRepo, fail);
+  }, []);
   /** The store's apps, for their logos and Chat's Store: undefined while they load, an Error when they couldn't. */
   const [catalog, setCatalog] = useState<CatalogApp[] | Error>();
   /** Counts Chat's Store's Try again: each loads the catalog again. */
@@ -105,6 +112,9 @@ export function Dev() {
   /** The installed app that's open, whole: undefined while it loads, null when there is none. */
   const [homeApp, setHomeApp] = useState<{ id: string; app: InstalledApp | null }>();
   const home = homeApp?.id === homeId ? homeApp?.app : undefined;
+  /** The file the open installed app's preview runs on, picked on its start page: none, and a file-based app shows that page. */
+  const [pickedFile, setHomeFile] = useState<{ app: string; file: LiveFile }>();
+  const homeFile = pickedFile && pickedFile.app === homeId ? pickedFile.file : undefined;
   const logs = useLogs(id);
   /** Counts Reloads: each starts the preview over. */
   const [restart, setRestart] = useState(0);
@@ -170,6 +180,8 @@ export function Dev() {
   // which may be an older drawing. An app the store doesn't have keeps its own.
   const logos = new Map([...(Array.isArray(catalog) ? catalog : []), ...unpublished].flatMap((c) => (c.icon ? [[c.id, c.icon] as const] : [])));
   const shownApps = homeApps.map((a) => ({ ...a, icon: logos.get(a.bundleId) ?? a.icon }));
+  /** The sidebar's Apps on the dev server: every app in the repository's apps/ folder, each with the copy of it running here from its source. */
+  const repoApps = repo?.map((app) => ({ app, copy: homeApps.find((a) => a.source?.kind === "push" && a.source.value === repoSlot(app.dir))?.id }));
 
   // What one app said doesn't follow the person to the next.
   useEffect(() => setStatus(null), [param]);
@@ -217,6 +229,21 @@ export function Dev() {
       const { files } = await loadFileTree();
       setInfo({ id: app.id, files: files.filter((f) => f.app.id === app.id) });
     });
+  /**
+   * A press on a repository app in the sidebar: the dev server runs it from its source (and builds it again on every
+   * change to its folder), and it opens in Developer, running beside its build's files.
+   */
+  const repoOpen = (app: RepoApp) => {
+    const at = window.location.href;
+    setStatus(`Building ${app.name} from the repository…`);
+    void runRepoApp(app.dir).then(
+      (appId) => {
+        setStatus((s) => (s === `Building ${app.name} from the repository…` ? null : s));
+        if (window.location.href === at) navigate(`/dev/${appId}`);
+      },
+      (e: unknown) => setStatus(`Could not run ${app.name}: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  };
   const storeDownload = (c: CatalogApp) => onCopy(c, "save", (app) => downloadApp(app.id));
   /**
    * Fork, in Developer: the app's newest build becomes a draft (forkToDraft), opened to edit unless the person went
@@ -289,7 +316,8 @@ export function Dev() {
               installed={shownApps}
               homeMenuOpen={menu?.kind === "home" && menu.side ? menu.id : undefined}
               onHomeMenu={homeMenu}
-              store={store}
+              repo={repoApps}
+              onRepoOpen={repoOpen}
               at={inChat ? "chat" : inConnectors ? "connectors" : undefined}
               onTrash={() => setTrash(true)}
             />
@@ -316,6 +344,7 @@ export function Dev() {
               <AppBar
                 app={{ ...home, icon: logos.get(home.bundleId) ?? home.icon }}
                 status={status}
+                onFiles={homeFile ? () => setHomeFile(undefined) : undefined}
                 onReload={() => setRestart((n) => n + 1)}
                 onMenu={(anchor) => homeMenu(home.id, anchor)}
                 menuOpen={menu?.kind === "home" && !menu.side && menu.id === home.id}
@@ -374,7 +403,7 @@ export function Dev() {
               storeMenuOpen={menu?.kind === "store" ? menu.app.id : undefined}
             />
           ) : home ? (
-            <AppPreview key={home.id} app={home} restart={restart} />
+            <AppPreview key={home.id} app={home} restart={restart} file={homeFile} onFile={(file) => setHomeFile(file && { app: home.id, file })} />
           ) : (homeId ? home : app) === null ? (
             <div className="dev-missing">
               <h2>This app isn&apos;t here</h2>
@@ -594,10 +623,12 @@ function DevSideChat({ at }: { at: boolean }) {
 }
 
 /**
- * The left panel: Chat, Add and Developer's pages, over the conversations with the assistant (Chats), the apps the
- * person has (Installed) and the dev apps (Drafts), each of which folds away, over Resources and Trash.
+ * The left panel: Chat, Add and Developer's pages, over the conversations with the assistant (Chats), the apps (Apps)
+ * and the dev apps (Drafts), each of which folds away, over Resources and Trash. Apps on the dev server are the
+ * repository's (apps/), each run from its source by a press, so an edit to its folder shows here; anywhere else they
+ * are the apps the person has.
  */
-function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, store, at, onTrash }: {
+function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, homeMenuOpen, onHomeMenu, repo, onRepoOpen, at, onTrash }: {
   apps: DevAppSummary[] | null;
   /** The app that's open. */
   id: string | undefined;
@@ -612,8 +643,9 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   /** The installed app whose menu is open from its row. */
   homeMenuOpen: string | undefined;
   onHomeMenu: (id: string, anchor: HTMLElement) => void;
-  /** Whether the person has the App Store. */
-  store: boolean;
+  /** The repository's apps, on the dev server, each with its copy here once it has run. */
+  repo: { app: RepoApp; copy: string | undefined }[] | undefined;
+  onRepoOpen: (app: RepoApp) => void;
   /** The page that's open, when it is one of these. */
   at: "chat" | "connectors" | undefined;
   onTrash: () => void;
@@ -662,15 +694,33 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
           </div>
         )}
         {chats && <ThreadListPrimitive.Items>{() => <DevSideChat at={at === "chat"} />}</ThreadListPrimitive.Items>}
-        {installed.length > 0 && (
+        {(repo ?? installed).length > 0 && (
           <div className="dev-side-head">
             <button type="button" className="dev-side-fold" aria-expanded={installs} onClick={() => setInstalls(!installs)}>
-              Installed
+              Apps
               <Icon name="arrow-right-01" size={14} />
             </button>
           </div>
         )}
-        {installs && installed.map((a) => (
+        {installs && repo?.map(({ app: c, copy }) => (
+          <div key={c.dir} className="dev-side-item">
+            <button type="button" className="dev-side-row" aria-current={copy !== undefined && copy === id ? "page" : undefined} onClick={pick(() => onRepoOpen(c))}>
+              <AppIcon name={c.name} icon={c.icon} appKey={c.dir} />
+              <span>{c.name}</span>
+            </button>
+            {copy && (
+              <IconButton
+                size="sm"
+                icon="more-horizontal"
+                label={`More for ${c.name}`}
+                aria-haspopup="menu"
+                aria-expanded={homeMenuOpen === copy}
+                onClick={(e) => onHomeMenu(copy, e.currentTarget)}
+              />
+            )}
+          </div>
+        ))}
+        {installs && !repo && installed.map((a) => (
           <div key={a.id} className="dev-side-item">
             <Link to={`/dev/${a.id}`} className="dev-side-row" aria-current={a.id === id ? "page" : undefined} onClick={closeSheet}>
               <AppIcon name={a.name} icon={a.icon} appKey={a.key} />
