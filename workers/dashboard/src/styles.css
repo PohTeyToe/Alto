@@ -216,6 +216,11 @@ body {
 .float-bar button.icon-button:hover {
   color: var(--ink);
 }
+/* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. */
+.float-bar button.icon-button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
 
 .home-tab,
 .app-tab {

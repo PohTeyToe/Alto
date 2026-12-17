@@ -11,6 +11,7 @@ import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
+import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
@@ -162,7 +163,8 @@ export function Layout() {
   return (
     <div className="shell">
       <header className="header">
-        {/* Bars that float over the page: Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
+        {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
+        <HistoryButtons />
         <div className="float-bar">
           <HomeTab />
         </div>
