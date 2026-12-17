@@ -1,9 +1,93 @@
 // Removing an installed app as the person asked, from Home's Remove or an app that can no longer open: one path for
 // both. Each remove's time goes to the shell's perf reports, whole ("remove app") and step by step ("remove app: load"),
 // in fixed words and times only; a slow one (5 s or more) is filed as remove-slow, a failed one as remove-failed.
+//
+// Home's Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
+// apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts
+// (useRemovals). They are kept for the tab (sessionStorage) too: a reload mid-erase still hides the app, and goes on
+// erasing it (resumeRemovals).
+import { useSyncExternalStore } from "react";
 import { fileRemoveFailed, fileShellError, fileShellTiming } from "./error-filing";
 import { removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
+
+/** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
+const REMOVE_AT_ONCE = 4;
+const KEPT = "appos:removing";
+
+/** Apps being removed, each with the files on this device its confirm counted. */
+let pending = new Map<string, string[] | undefined>(readKept());
+/** Removed in this page: still hidden, so a Home that hasn't reread its apps yet doesn't show them again (ids are never reused). */
+const gone = new Set<string>();
+/** The first failure since Home last showed one. */
+let failure: unknown;
+let snapshot = { removing: new Set(pending.keys()) as ReadonlySet<string>, failure };
+const listeners = new Set<() => void>();
+
+function readKept(): [string, string[] | undefined][] {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "[]") as unknown;
+    return Array.isArray(kept) ? (kept as [string, string[] | undefined][]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function changed() {
+  try {
+    if (pending.size) sessionStorage.setItem(KEPT, JSON.stringify([...pending]));
+    else sessionStorage.removeItem(KEPT);
+  } catch {
+    // Storage blocked: a reload mid-erase shows the app again, as it is.
+  }
+  snapshot = { removing: new Set([...pending.keys(), ...gone]), failure };
+  for (const l of listeners) l();
+}
+
+/** The apps being removed or removed (hidden from Home), and the failure to show; Home clears it with takeRemoveFailure. */
+export function useRemovals(): { removing: ReadonlySet<string>; failure: unknown } {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => snapshot,
+  );
+}
+
+export function takeRemoveFailure(): void {
+  failure = undefined;
+  changed();
+}
+
+/**
+ * Removes the apps the person confirmed from Home: hidden at once (useRemovals), then each erased and its records
+ * deleted (removeAppTimed), a few at once. Each still goes by its own counted files (`local`); one whose removal fails
+ * comes back, with the first failure kept until Home shows it. Resolves once all have tried.
+ */
+export async function removeApps(apps: { id: string; local: string[] | undefined }[]): Promise<void> {
+  const fresh = apps.filter((a) => !pending.has(a.id));
+  for (const a of fresh) pending.set(a.id, a.local);
+  changed();
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < fresh.length; i = next++) {
+      const { id, local } = fresh[i]!;
+      await removeAppTimed(id, local, "an app from Home").then(
+        () => gone.add(id),
+        (e: unknown) => (failure ??= e),
+      );
+      pending.delete(id);
+      changed();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, fresh.length) }, worker));
+}
+
+/** At start: removals a reload cut short go on, by the files their confirm counted. */
+export function resumeRemovals(): void {
+  const cut = [...pending].map(([id, local]) => ({ id, local }));
+  if (!cut.length) return;
+  pending = new Map();
+  void removeApps(cut);
+}
 
 /**
  * removeAppWithFiles with the sandbox's erase, timed. `local`: the files on this device its confirm counted

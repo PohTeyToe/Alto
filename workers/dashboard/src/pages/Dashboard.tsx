@@ -41,7 +41,7 @@ import {
   type HostName,
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
-import { removeAppTimed } from "../lib/remove-app";
+import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { openSettings } from "../lib/sandbox";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress } from "../lib/opening";
@@ -61,8 +61,6 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
-/** How many picked apps a Remove erases at once. */
-const REMOVE_AT_ONCE = 4;
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
 /** The shell's own icons, which start in the dock, in this order: the Files app and the shell's pages that aren't apps. */
@@ -133,8 +131,8 @@ export function Dashboard() {
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  /** Apps being removed: gone from Home at the tap, back with the error if their removal fails. */
-  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
+  /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
+  const { removing, failure: removeFailure } = useRemovals();
   const [relist, setRelist] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<HomeMenu | null>(null);
@@ -249,6 +247,12 @@ export function Dashboard() {
   );
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  // A removal that failed, here or while Home was away: its app is back, and this says why.
+  useEffect(() => {
+    if (removeFailure === undefined) return;
+    fail(removeFailure);
+    takeRemoveFailure();
+  }, [removeFailure]);
   const { go, goFromHere, launch, openFromStore } = useOpenApp(fail);
 
   async function makeNew(appId: string) {
@@ -261,37 +265,14 @@ export function Dashboard() {
   /** Remove for one app or the picked ones: one question for them all, counted now. */
   async function confirmRemoveApps(list: AppSummary[]) {
     const { local, ...ask } = await removeAppsConfirm(list);
-    setSheet({ kind: "confirm", ...ask, run: async () => void removeApps(list, local) });
-  }
-
-  /**
-   * Removes the apps the person confirmed. They leave Home at once; erasing each one's origin in a hidden sandbox page,
-   * then its records, goes on after (removeAppTimed), and one whose removal fails comes back with the error. A few at
-   * once: each waits mostly on its own sandbox page, so ten take about as long as three. Every app still goes by its own
-   * counted files (`local`); the first failure is shown once all have tried.
-   */
-  async function removeApps(list: AppSummary[], local: string[][]) {
-    const ids = list.map((a) => a.id);
-    setRemoving((was) => new Set([...was, ...ids]));
-    setPicked((was) => was.filter((id) => !ids.includes(id)));
-    const settle = (id: string, gone: boolean) => {
-      // Gone: off the list now, in the same render the hold ends in, so its tile never shows again before the reread.
-      if (gone) setApps((was) => (was?.has(id) ? new Map([...was].filter(([k]) => k !== id)) : was));
-      setRemoving((was) => new Set([...was].filter((k) => k !== id)));
-    };
-    let next = 0;
-    const failed: unknown[] = [];
-    const worker = async () => {
-      for (let i = next++; i < list.length; i = next++) {
-        const id = list[i]!.id;
-        await removeAppTimed(id, local[i], "an app from Home").then(
-          () => settle(id, true),
-          (e: unknown) => (settle(id, false), failed.push(e)),
-        );
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, list.length) }, worker));
-    if (failed.length) fail(failed[0]);
+    setSheet({
+      kind: "confirm",
+      ...ask,
+      run: async () => {
+        setPicked((was) => was.filter((id) => !list.some((a) => a.id === id)));
+        void removeApps(list.map((a, i) => ({ id: a.id, local: local[i] })));
+      },
+    });
   }
 
   /** Open for the picked apps: a tab each, and the last one shown. */

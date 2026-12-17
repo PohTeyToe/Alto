@@ -11,6 +11,7 @@ import { pinViewport } from "./lib/viewport";
 import { watchInputMode } from "./lib/input-mode";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { warmSandbox } from "./lib/sandbox";
+import { resumeRemovals } from "./lib/remove-app";
 import { db } from "./lib/db";
 import { listApps } from "./lib/apps";
 import { listLiveFiles } from "./lib/live-files";
@@ -75,6 +76,7 @@ function start() {
   watchInputMode();
   startPwa();
   warmSandbox();
+  resumeRemovals();
   void db().catch(() => {});
   if (location.pathname === "/") {
     void listApps().catch(() => {});
