@@ -43,10 +43,17 @@ const load = (): string[] => {
 const time = (now: Date, timeZone?: string) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone }).format(now);
 const date = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-/** How far a zone is from here, in words: "3 hours ahead", "Same time". */
+/** A zone's offset from UTC at an instant, in minutes: its wall time to the minute read as if it were UTC, less the instant
+ * (which is up to a minute past that wall minute, so the difference rounds up). */
+function offset(now: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(now);
+  const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Math.ceil((Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute")) - now.getTime()) / 60_000);
+}
+
+/** How far a zone is from here at this instant, in words: "3 hours ahead", "5.5 hours behind", "Same time". */
 function apart(now: Date, timeZone: string): string {
-  const wall = (tz?: string) => new Date(now.toLocaleString("en-US", { timeZone: tz })).getTime();
-  const hours = Math.round((wall(timeZone) - wall()) / 360_000) / 10;
+  const hours = (offset(now, timeZone) + now.getTimezoneOffset()) / 60;
   if (!hours) return "Same time";
   const n = Math.abs(hours);
   return `${n} ${n === 1 ? "hour" : "hours"} ${hours > 0 ? "ahead" : "behind"}`;

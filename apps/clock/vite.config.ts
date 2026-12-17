@@ -2,4 +2,4 @@
 // static bundle with no backend, signed into its feed by scripts/app-publish.mjs.
 import { staticApp } from "../static-app.vite.ts";
 
-export default staticApp(import.meta.dirname, 10065);
+export default staticApp(import.meta.dirname, 10076);

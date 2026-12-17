@@ -1,7 +1,8 @@
 #!/bin/sh
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
-# or whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify). No
+# whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify), or where two
+# apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start). No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -44,6 +45,11 @@ while read -r _ local_sha remote_ref _; do
   # The working tree's (land pushes what it checked out): the examples against the packages' public-exports.json.
   node apps/examples/scripts/coverage.ts >/dev/null &
   coverage=$!
+  # Dev ports: each app's 10xxx numbers, once per app, named by more than one.
+  for port in $(for f in apps/*/vite.config.ts; do grep -oE '\b10[0-9]{3}\b' "$f" | sort -u; done | sort | uniq -d); do
+    echo "pre-push: dev port $port is in more than one app: $(grep -lE "\b$port\b" apps/*/vite.config.ts | tr '\n' ' ')" >&2
+    status=1
+  done
   wait "$exports" || status=1
   wait "$board" || status=1
   wait "$coverage" || status=1
