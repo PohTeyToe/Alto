@@ -272,7 +272,7 @@ export function Dashboard() {
       const at = e.target instanceof Element ? e.target : document.body;
       // Only on Home itself (or with nothing focused): not the header, Settings or any other dialog over it.
       if ((at !== document.body && !at.closest(".home")) || document.querySelector("dialog[open]")) return;
-      if (at.closest(".home-grid, .dock, [role=menu], [role=dialog], dialog, input, textarea, [contenteditable]")) return;
+      if (at.closest(".home-grid, .dock, [role=menu], [role=dialog], input, textarea, [contenteditable]")) return;
       e.preventDefault();
       const r = (at === document.body ? document.querySelector(".home-find") ?? at : at).getBoundingClientRect();
       setMenu({ kind: "add", x: r.left, y: r.top });
