@@ -1067,7 +1067,7 @@ function marksOf(p: Piece, statements: Statement[]): string {
   return rules.join(" ");
 }
 
-const DIFF_CSS = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { overflow-x: hidden; scrollbar-width: none; grid-template-columns: minmax(0, 1fr) !important; } [data-gutter] { display: none !important; } [data-line] { padding-inline-start: 2ch !important; padding-inline-end: 0 !important; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; }`;
+const DIFF_CSS = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { display: block !important; overflow-x: hidden; scrollbar-width: none; } [data-gutter] { display: none !important; } [data-line] { padding-inline-start: 2ch !important; padding-inline-end: 0 !important; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; }`;
 
 function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
