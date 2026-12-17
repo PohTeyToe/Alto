@@ -709,9 +709,11 @@ function Gone({ app, onUpdated }: { app: InstalledApp; onUpdated: () => void }) 
   const update = async () => {
     setUpdating(true);
     setFailed(undefined);
-    let r = await updateNow(app.id, { asked: true }).catch((e: unknown) => ({ status: "failed" as const, error: errorMessage(e) }));
-    // Held for new hosts: this press asks again, even after a Not now.
-    if (r.status === "held") r = (await askHeld(app.id, { opening: true }).catch(() => undefined)) ?? r;
+    // A build already held for new hosts is asked about once per press, even after an earlier Not now; a Not now here
+    // ends the press. Otherwise the feed is checked now, which asks about a newly held build itself.
+    const r =
+      (await askHeld(app.id, { opening: true }).catch(() => undefined)) ??
+      (await updateNow(app.id, { asked: true }).catch((e: unknown) => ({ status: "failed" as const, error: errorMessage(e) })));
     if (r.status === "updated") return onUpdated();
     setUpdating(false);
     setFailed(
