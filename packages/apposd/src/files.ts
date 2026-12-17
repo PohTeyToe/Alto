@@ -103,6 +103,110 @@ export class FileError extends Error {
   }
 }
 
+/**
+ * Only part zero can replace a part the index still names. Stage its replacement beside it. The index and quota
+ * commit with instructions to promote the staged part and discard the old tail. Until then every old part stays.
+ */
+function fileBlobs(db: DatabaseSync, dir: string, changed: () => void, log: (line: string) => void) {
+  const files = fileBlobObjects(dir);
+  db.exec("CREATE TABLE IF NOT EXISTS blob_cleanup (key TEXT NOT NULL, name TEXT NOT NULL, promote INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, name))");
+  const pending = db.prepare("SELECT 1 FROM blob_cleanup WHERE key = ? AND promote = 1");
+  const discard = db.prepare("INSERT OR REPLACE INTO blob_cleanup (key, name) VALUES (?, ?)");
+  const keyOf = (name: string) => name.slice(0, name.indexOf("/"));
+
+  // The staged part stays authoritative until the ordinary numbered file is in place, even across a restart.
+  async function promote(key: string) {
+    if (!pending.get(key)) return;
+    const staged = `${key}/staged`;
+    const bytes = await files.get(staged);
+    if (!bytes) throw new Error(`Missing staged first part for ${key}. Restore it from backup.`);
+    await files.put(`${key}/0`, bytes);
+    discard.run(key, staged);
+  }
+  async function cleanup(key: string) {
+    try {
+      await promote(key);
+      const names = db
+        .prepare("SELECT name FROM blob_cleanup WHERE key = ? AND promote = 0")
+        .all(key)
+        .map((row) => row.name as string);
+      if (!names.length) return;
+      await files.delete(names);
+      db.prepare("DELETE FROM blob_cleanup WHERE key = ? AND promote = 0").run(key);
+    } catch (e) {
+      log(`Could not finish attachment cleanup for ${key}. Will retry on the next write or reopen. ${messageOf(e)}`);
+    }
+  }
+  let recovery = Promise.resolve();
+  for (const row of db.prepare("SELECT DISTINCT key FROM blob_cleanup").all()) recovery = recovery.then(() => cleanup(row.key as string));
+  // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
+  const blobs: Blobs = new Blobs({
+    exec: (q, ...a) => db.prepare(q).all(...a),
+    objects: {
+      async migrate(rows) {
+        await recovery;
+        const staged = db.prepare("SELECT key FROM blob_cleanup WHERE promote = 1").all();
+        const keys = new Set(staged.map((row) => row.key));
+        await files.migrate!(keys.size ? rows.filter(({ key }) => !keys.has(key)) : rows);
+      },
+      get(name) {
+        const key = keyOf(name);
+        return files.get(name.endsWith("/0") && pending.get(key) ? `${key}/staged` : name);
+      },
+      async put(name, bytes) {
+        const key = keyOf(name);
+        const replace = name.endsWith("/0") && blobs.head(key);
+        if (replace) await promote(key);
+        const next = replace ? `${key}/staged` : name;
+        // If the host stops before the index commits, the new part is the one to remove.
+        discard.run(key, next);
+        await files.put(next, bytes);
+        // Blobs writes the index and totals after put returns. Keep both in this transaction until write commits.
+        db.exec("BEGIN");
+        if (replace) db.prepare("UPDATE blob_cleanup SET promote = 1 WHERE key = ? AND name = ?").run(key, next);
+        else db.prepare("DELETE FROM blob_cleanup WHERE key = ? AND name = ?").run(key, next);
+      },
+      async delete(names) {
+        for (const name of names) {
+          const key = keyOf(name);
+          discard.run(key, name);
+          if (name.endsWith("/0") && pending.get(key)) discard.run(key, `${key}/staged`);
+        }
+      },
+    },
+  });
+
+  // All keys of this file share one SQLite connection. Only one write can own its transaction at a time.
+  let turn: Promise<unknown> = recovery;
+  function write<T>(key: unknown, operation: () => Promise<T>) {
+    const run = turn.then(async () => {
+      try {
+        const result = await operation();
+        db.exec("COMMIT");
+        if (result) changed();
+        return result;
+      } catch (e) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw e;
+      } finally {
+        if (typeof key === "string" && !db.isTransaction) await cleanup(key);
+      }
+    });
+    turn = run.catch(() => {});
+    return run;
+  }
+  return {
+    blobs,
+    put: (...args: Parameters<Blobs["put"]>) => write(args[0], () => blobs.put(...args)),
+    delete: (key: unknown) =>
+      write(key, () => {
+        db.exec("BEGIN");
+        return blobs.delete(key);
+      }),
+    idle: () => turn,
+  };
+}
+
 interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
@@ -148,23 +252,16 @@ export function fileObject(o: FilesOptions) {
         o.onLog?.(id, `Could not record the modification time: ${messageOf(e)}`);
       }
     };
-    // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
-    const blobs = new Blobs({ exec: (q, ...a) => db.prepare(q).all(...a), objects: fileBlobObjects(join(own, "blobs")) });
-    const changes = db.prepare("SELECT total_changes() AS n");
-    let blobWrites = changes.get()!.n;
-    async function blobWrite<T>(operation: Promise<T>) {
-      try {
-        return await operation;
-      } finally {
-        // The index can commit a deletion even if removing its parts later fails.
-        const writes = changes.get()!.n;
-        if (writes !== blobWrites) {
-          blobWrites = writes;
-          pendingAt = o.now();
-          tryPersistChange();
-        }
-      }
-    }
+    const attachments = fileBlobs(
+      db,
+      join(own, "blobs"),
+      () => {
+        pendingAt = o.now();
+        tryPersistChange();
+      },
+      (line) => o.onLog?.(id, line),
+    );
+    const { blobs } = attachments;
     const sealPath = join(own, "seal-key");
     if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx" });
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
@@ -183,10 +280,10 @@ export function fileObject(o: FilesOptions) {
       profiles: () => people,
       members: () => people.map(({ id, role }) => ({ id, role })),
       sealKey: () => readFileSync(sealPath, "utf8"),
-      blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) => blobWrite(blobs.put(key, bytes, options)),
+      blobPut: attachments.put,
       blobHead: (key: unknown) => blobs.head(key),
       blobPart: (key: unknown, n: unknown) => blobs.part(key, n),
-      blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
+      blobDelete: attachments.delete,
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
     });
     const caller = { user: owner.id, roles: ["owner"] };
@@ -282,6 +379,7 @@ export function fileObject(o: FilesOptions) {
       drained?.();
       return inTurn(async () => {
         await current?.box.stop();
+        await attachments.idle();
         sawCommits();
         current = undefined;
         closeDb();
