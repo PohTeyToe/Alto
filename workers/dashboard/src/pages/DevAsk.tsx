@@ -118,8 +118,7 @@ const threadApp = (runtime: AssistantRuntime) => {
  * A thread keeps the dev app it is about (`appId`, for the current one). On the Chat page (`inChat`) that app runs
  * beside the conversation, so one the assistant makes or opens there doesn't take the page; anywhere else the page
  * goes to it. `open` is the dev app on screen, so "this app" means it: the caller keeps it. `setApp` says which app
- * the thread on screen is about, before anything is asked. `tools` is which of the assistant's tools are on (Create,
- * Edit, Plan), kept on this device.
+ * the thread on screen is about, before anything is asked.
  */
 export function useDevAssistant(inChat: boolean) {
   const navigate = useNavigate();
