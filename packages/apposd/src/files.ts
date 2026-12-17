@@ -148,6 +148,7 @@ export function fileObject(o: FilesOptions) {
         o.onLog?.(id, `Could not record the modification time: ${messageOf(e)}`);
       }
     };
+    // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
     const blobs = new Blobs({ exec: (q, ...a) => db.prepare(q).all(...a), objects: fileBlobObjects(join(own, "blobs")) });
     const changes = db.prepare("SELECT total_changes() AS n");
     let blobWrites = changes.get()!.n;
@@ -286,7 +287,6 @@ export function fileObject(o: FilesOptions) {
         sawCommits();
       }
     });
-    app.get("/control/info", (c) => c.json({ storage: blobs.room() }));
     app.all("/app/*", async (c) => {
       const url = new URL(c.req.url);
       const path = url.pathname.slice("/app".length) || "/";

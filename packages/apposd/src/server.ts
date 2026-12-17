@@ -14,6 +14,7 @@ import { systemLookup, type Lookup } from "./egress.ts";
 import { APP_503_HEADER, boxDir, fileObject, hostDir, type BoxLimits } from "./files.ts";
 import {
   APP_HEADER,
+  BLOB_LIMITS,
   BUNDLE_HASH,
   DISCOVERY_PATH,
   DeployError,
@@ -229,9 +230,6 @@ export async function createApposd(options: ApposdOptions) {
         case "_info": {
           if (method !== "GET") return fail(405, "method", "GET.");
           const running = store.build(file.build)?.record;
-          const res = await toFile(id, "control/info");
-          if (!res.ok) return fromBoxes(res);
-          const room = (await res.json()) as { storage: unknown };
           return json({
             id: file.id,
             className: file.className,
@@ -240,7 +238,11 @@ export async function createApposd(options: ApposdOptions) {
             me: store.owner()!.id,
             roles: ["owner"],
             openWeb: null,
-            storage: room.storage,
+            storage: {
+              bytes: BLOB_LIMITS.totalBytes,
+              blobs: BLOB_LIMITS.count,
+              most: BLOB_LIMITS.totalBytes,
+            },
             ...(running ? { running: { version: running.version, ...(running.build !== undefined ? { build: running.build } : {}), hash: file.build } } : {}),
           });
         }

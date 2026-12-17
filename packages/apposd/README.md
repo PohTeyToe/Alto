@@ -51,9 +51,10 @@ Anything else is refused at `start`, before apposd serves.
   it again and the missing files are restored. A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
   a shell that runs the file's build sends it again, since older code never runs on data a newer build upgraded.
-- **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) is the file's lifecycle:
-  it starts on the first request, stops after 5 idle minutes, and starts again on the next one. The box
-  (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel walls in:
+- **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) starts on the first RPC
+  or request to the app's `fetch()` and stops after 5 idle minutes. Reading file info (`GET /_info`) uses no box slot
+  and works even when all slots are taken. The box (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel
+  walls in:
   - Its own folder holds its SQLite and is the only one it can touch.
   - On a `ctx.storage.sql.exec()` cursor, `rowsWritten` is the change in SQLite's `total_changes()` for the final
     statement, including writes with `RETURNING` and changes made by triggers. Workerd also counts index writes
