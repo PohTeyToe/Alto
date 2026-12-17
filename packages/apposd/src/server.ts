@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createWorker } from "@assistant-ui/pinboard";
 import { Hono } from "hono";
 import { bundlePath, keepBundle, keptBuild } from "./bundles.ts";
+import { apposdCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
@@ -72,6 +73,8 @@ const APP_API = "/api/cloud/app/v1";
 
 export type Apposd = Awaited<ReturnType<typeof createApposd>>;
 
+export class NoOwnerError extends Error {}
+
 /** Why this Node can't run boxes, or undefined: the kit's storage in a box uses node:sqlite as Node 24 has it. */
 export function nodeTooOld(version = process.versions.node): string | undefined {
   if (Number(version.split(".")[0]) >= 24) return undefined;
@@ -94,7 +97,9 @@ export async function createApposd(options: ApposdOptions) {
   const log = options.log ?? ((line: string) => console.error(`[apposd] ${line}`));
   const maxBoxes = options.maxBoxes ?? 32;
   const { dataDir } = options;
-  const noOwner = new Error(`apposd has no owner in ${dataDir}. Run: apposd init --data ${dataDir}`);
+  const noOwner = new NoOwnerError(
+    `apposd has no owner in ${dataDir}. Run: ${apposdCommand("init", dataDir)}`,
+  );
   const store = openStore(join(dataDir, "apposd.sqlite"), noOwner);
   const owner = store.owner();
   if (!owner) {

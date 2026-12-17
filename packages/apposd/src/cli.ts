@@ -7,9 +7,10 @@ import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
+import { apposdCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import { createApposd, DEFAULT_LIMITS } from "./server.ts";
+import { createApposd, DEFAULT_LIMITS, NoOwnerError } from "./server.ts";
 import { openStore } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -77,7 +78,9 @@ async function main(argv: string[]): Promise<number> {
     throw new Usage(PORT_USAGE);
   const dataDir = values.data ?? defaultData();
   const db = join(dataDir, "apposd.sqlite");
-  const noOwner = new Usage(`This host has no owner yet. Run: apposd init${values.data ? ` --data ${dataDir}` : ""}`);
+  const noOwner = new Usage(
+    `This host has no owner yet. Run: ${apposdCommand("init", values.data)}`,
+  );
   // Only init makes a host: the commands for its owner leave a machine without one as they found it.
   if (["start", "passwd", "devices", "revoke"].includes(command)) {
     try {
@@ -133,7 +136,9 @@ async function main(argv: string[]): Promise<number> {
           suppliedName || (await ask("Your name, as appOS shows this host's account: ")).trim();
         if (!name) throw new Usage("Give a name: apposd init --name <your name>");
         store.setOwner({ id: `u_${randomBytes(12).toString("base64url")}`, name: name.slice(0, 100), password: hash });
-        console.log(`apposd: ${name} owns this host. Start it with: apposd start${values.data ? ` --data ${dataDir}` : ""}`);
+        console.log(
+          `apposd: ${name} owns this host. Start it with: ${apposdCommand("start", values.data)}`,
+        );
       } else {
         store.setOwner({ ...existing!, password: hash });
         store.revokeAllTokens();
@@ -156,6 +161,10 @@ async function main(argv: string[]): Promise<number> {
       localNetwork: values["local-network"] === true,
       limits: { memoryMb: int(values["box-memory-mb"], "--box-memory-mb", DEFAULT_LIMITS.memoryMb), callMs },
       maxBoxes: int(values["max-boxes"], "--max-boxes", 32),
+    }).catch((error: unknown) => {
+      if (error instanceof NoOwnerError && values.data === undefined)
+        throw new Error(noOwner.message, { cause: error });
+      throw error;
     });
     try {
       await checkBoxes();

@@ -284,6 +284,8 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   to open the host otherwise and leaves permissions alone. For a folder dedicated to apposd that you own, run
   `chmod 700 "/path/to/apposd"` and retry. For a shared folder, give `--data` a private subfolder of its own.
   Keep `apposd.sqlite` in that folder as a regular file without symbolic or hard links.
+  If you pass `--data`, the suggested `init` and `start` commands quote the path for a POSIX shell, as in
+  `apposd start --data 'host data'`.
 
 `start` prints the address to add in appOS (Settings → Accounts → Add account → Custom). Add it by exactly that
 address: appOS refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself
