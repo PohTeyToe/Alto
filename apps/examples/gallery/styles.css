@@ -472,15 +472,6 @@ code {
   flex-direction: column;
   min-width: 0;
 }
-/* A command of more than one line: a thin line from under its ">" to its last line, so it reads as one. */
-.shell-row[data-multi]::before {
-  content: "";
-  position: absolute;
-  left: 10px;
-  top: 25px;
-  bottom: 6px;
-  border-left: 1px dotted var(--muted);
-}
 .shell-mark {
   font: 600 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--muted);

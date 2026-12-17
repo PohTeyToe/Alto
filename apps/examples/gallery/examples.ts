@@ -116,10 +116,11 @@ function rank(path: string): number {
   return 3;
 }
 
-/** A README's title (its first line, a "# " heading) and the rest. */
+/** A README's title (its first line, a "# " heading) and the rest up to its first "## " section (Notes, for its readers). */
 function readme(text: string): { title: string; body: string } {
   const [first, ...rest] = text.split("\n");
-  return { title: first.replace(/^#\s*/, ""), body: rest.join("\n").trim() };
+  const end = rest.findIndex((l) => l.startsWith("## "));
+  return { title: first.replace(/^#\s*/, ""), body: (end < 0 ? rest : rest.slice(0, end)).join("\n").trim() };
 }
 
 function build(): Example[] {

@@ -61,7 +61,8 @@ examples/
   01-packing/        a feature area: the sidebar's folders
     README.md        its title (the first "# " line) and one line on what it covers
     01-hello/        an example: an app alone
-      README.md        title (the first "# " line) and what the example shows, rendered above it
+      README.md        title (the first "# " line) and what the example shows, rendered above it; a "## "
+                       section after that (Notes) is for its readers here, not shown
       prompt.md        optional: what the agent that made it was asked (its Source tab)
       trajectory.atif.json  optional: that agent's run, as ATIF (its Source tab), which
                        `node scripts/trajectory.ts <session log> <area>/<example>` writes from a Claude Code log

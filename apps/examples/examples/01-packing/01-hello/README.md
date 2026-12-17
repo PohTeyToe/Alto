@@ -1,14 +1,11 @@
 # React and Vite
 
-An existing React app made an appOS app. The app started as `bases/react-vite`, the gallery's smallest React + Vite + TypeScript app, and a coding agent was asked to add appOS to it (its Source tab). It installed `@assistant-ui/appos`, added `appos()` to the plugins and a `.gitignore`, and changed nothing else: the Code tab highlights those lines. This gallery is its host, with `<AppOSApp src="/apps/hello.wbn" />`.
+A small React + Vite app, made an appOS app by a coding agent (see Source). It added `appos()` to [vite.config.ts](app/vite.config.ts), which packs `vite build`'s output into `dist/app.wbn`; the Code tab highlights what changed. This page embeds it with `<AppOSApp src="/apps/hello.wbn" />`, and it runs in appOS's sandbox on its own origin.
 
-- `appos()` from `@assistant-ui/appos/vite`, in the app's [vite.config.ts](app/vite.config.ts), packs what `vite build` writes into `dist/app.wbn`. A site serves that file and embeds it by its URL; the next examples each have a host page of their own that does.
-- appOS reads an app's name from its web app manifest. This page links none, so `appos()` writes one, named for the page's `<title>` ("Hello"), and links it; an app that links its own keeps it.
-- The bundle is unsigned, so its URL on the site that serves it is its identity.
-- The app runs on its own origin in appOS's sandbox, so the page around it and the app can't read each other's DOM or storage.
+## Notes
 
-The run was Bakeoff's Run 31 (Claude Code, Opus 5.5), started from Run 30, which wrote `bases/react-vite` as it is here. What differs here from what it left, so the app builds inside appOS's repo:
+The app started as `bases/react-vite`. The agent was Antigravity (Gemini 4 Neon) in Bakeoff's Run 32, which started from Run 30, a run that wrote `bases/react-vite` byte for byte (appOS's repository is private, so Bakeoff can't fetch it). What differs here from what the run left, so the app builds inside appOS's repo:
 
 - `package.json` takes `@assistant-ui/appos` from the workspace (`"workspace:*"`) instead of `^0.0.40`; the Code tab shows it at main's published version.
-- The agent's `package-lock.json` is left out: appOS's workspace lockfile holds the app's dependencies.
-- The trajectory writes email addresses (npm's maintainers, in the output of `npm view`) as `<email>`.
+- The run's `package-lock.json` is left out: appOS's workspace lockfile holds the app's dependencies.
+- The trajectory writes email addresses as `<email>` (none in this run's).
