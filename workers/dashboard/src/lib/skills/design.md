@@ -12,11 +12,70 @@ The feel: near-white grey ground, white raised surfaces, black ink, pill control
 ## In a dev app
 A dev app is plain HTML, CSS and ES modules with no build step and nothing loaded from another site. This section wins over the rest of this page there.
 - Build every dev app with Base by default. If the person asks for another style (playful, brutalist, retro, a brand's colours, "like a terminal"), their word wins: change the tokens first (colours, font, radius), then whatever else the style needs, and keep the states every control has, the spacing scale and both themes. If they ask for one change ("make it green", "square corners"), change that token and leave the rest as Base.
-- The look is the appOS layer, and its tokens are already in the app: the `:root` block at the top of the starter's style.css, each colour with its dark value in the `prefers-color-scheme: dark` block under it. read_file /style.css before you rewrite it, and keep those names and values; a restyle changes values, not names. A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), the starter's tokens win.
-- Values the starter doesn't have yet, light then dark: accent #1f8ae6 / #3b8eff; hover #0000000d / #ffffff14; line #eeeeee / #262626; success ink #047857 / #34d399; danger ink #701315 / #ff6369 on danger soft #fdeded / #ff63691a.
+- The look is the appOS layer, and these are its tokens. Every dev app's /style.css starts with them; the html and React templates write them. read_file /style.css first. If it has them, keep their names and values: a restyle changes values, not names. If there is no /style.css, or it doesn't have them (an empty or imported app), put this block at its top and link it from each page's `<head>` with `<link rel="stylesheet" href="/style.css" />`, a React app's too (its CSS is a file the page links, not an import). A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), these win.
+
+```css
+/* appOS's look: its colours, corners and type. Change any of it. */
+:root {
+  color-scheme: light dark;
+
+  /* Colours. The second set, below, is for dark. */
+  --bg: #ffffff;
+  --fg: #171717;
+  --muted: #686868;
+  --ink-subtle: #737373;
+  --border: #e6e6e6;
+  --line: #eeeeee;
+  --fill: #f3f3f3;
+  --hover: #0000000d;
+  --solid: #303030;
+  --accent: #1f8ae6;
+  --success: #047857;
+  --danger: #701315;
+  --danger-soft: #fdeded;
+
+  /* Corners. */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Type: two families, three weights, four sizes. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --weight-medium: 400;
+  --weight-bold: 450;
+  --weight-extra-bold: 500;
+  --text-caption: 12px;
+  --text-ui: 13px;
+  --text-body: 14px;
+  --text-title: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --fg: #ededed;
+    --muted: #8f8f8f;
+    --ink-subtle: #a3a3a3;
+    --border: #262626;
+    --line: #262626;
+    --fill: #1a1a1a;
+    --hover: #ffffff14;
+    --solid: #ededed;
+    --accent: #3b8eff;
+    --success: #34d399;
+    --danger: #ff6369;
+    --danger-soft: #ff63691a;
+  }
+}
+```
+
 - The theme follows the system only. No theme toggle, no `data-theme`, nothing stored.
 - Icons are inline SVG drawn in the Hugeicons style (24px viewBox, stroke 1.5, round caps and joins, `currentColor`), not its packages. Charts are inline SVG too, coloured with the tokens: Diagrammatic can't be loaded.
-- An app is product UI: use the compact density. The font is the system's, as in the starter.
+- An app is product UI: use the compact density. The font is the system's, as in the tokens.
 - "Building components (code)" describes Base's own React code and does not apply here.
 - The app has to work at 375px wide.
 
