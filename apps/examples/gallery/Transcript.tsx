@@ -1,6 +1,6 @@
 // The Source tab: where the example came from, as a chat. What the agent was asked (prompt.md) is the person's
 // message; then the agent's run (trajectory.atif.json, scripts/trajectory.ts) as its turns, headed once by the model
-// and effort it ran at: what it said, and its tool calls (Calls), a click on one opening what came back in a dialog.
+// and effort it ran at: what it said, and its tool calls (Calls), a click on one opening what came back in a popover.
 // No timings per step; the run's totals close it. The run is ATIF, read with atif-ui's reader (packages/atif-ui's atif.ts: its types and how
 // it names a call); its first message is the prompt, so it shows once. Loaded on the first visit to the tab.
 import {
@@ -16,7 +16,20 @@ import {
 import { File } from "@pierre/diffs/react";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
 import { fold } from "cmdfold";
-import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  Fragment,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
 
@@ -82,11 +95,11 @@ const modelName = (id: string) => {
 const EFFORTS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 
 /** The model the agent ran on, as people say it, and the effort when the trace records it. */
-function modelOf(document: AtifTrajectoriesDocument): { name: string; effort?: string } | undefined {
+function modelOf(document: AtifTrajectoriesDocument): { claude: boolean; name: string; effort?: string } | undefined {
   const model = document.trajectories[0]?.trajectory.agent?.model;
   if (!model?.name) return undefined;
   const effort = model.reasoning_effort;
-  return { name: modelName(model.name), ...(effort && { effort: EFFORTS[effort] ?? effort }) };
+  return { claude: model.name.startsWith("claude-"), name: modelName(model.name), ...(effort && { effort: EFFORTS[effort] ?? effort }) };
 }
 
 const tokens = (n: number) => (n < 1000 ? `${n}` : n < 1e6 ? `${Math.round(n / 100) / 10}k` : `${Math.round(n / 1e5) / 10}M`);
@@ -134,32 +147,116 @@ const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } [data
 /** How a call ended: failed (an error result), done (a result came back), or unknown (none in the trace). */
 const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
 
-/** The response of a call, in a dialog: Esc or a click outside closes it, and focus goes back to the call. */
+/**
+ * What came back from a call, in a popover anchored to what was clicked (a statement of a shell call, or the call):
+ * the transcript's one popover (Popover), so opening another moves it.
+ */
 function useResponse(action: Action, cwd?: string) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // One command of a shell call (Command), when a click picked one: its own output and exit status.
-  const [picked, setPicked] = useState<BakeoffCommand>();
+  const show = useContext(PopoverContext);
   const { description, subject } = atifActionLabel(action, cwd);
   const call = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
-  const title = picked ? picked.text.split("\n", 1)[0]! : call;
   const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
-  const open = (command?: BakeoffCommand) => {
-    setPicked(command);
-    dialog.current?.showModal();
+  /** Opens it under `anchor` (a rect in the viewport), focus going back to `from` when it closes. */
+  const open = (from: HTMLElement, anchor: DOMRect, command?: BakeoffCommand) =>
+    show({
+      from,
+      anchor,
+      label: `Response: ${command ? command.text.split("\n", 1)[0] : call}`,
+      content: command ? <CommandResponse command={command} /> : <pre className="response-body">{output || "No output."}</pre>,
+    });
+  return { title: call, open };
+}
+
+interface Shown {
+  from: HTMLElement;
+  anchor: DOMRect;
+  label: string;
+  content: ReactNode;
+}
+
+const PopoverContext = createContext<(shown: Shown) => void>(() => {});
+
+/** How far the popover keeps from the column's and the scroller's edges, and from what it points at. */
+const EDGE = 8;
+const GAP = 8;
+
+/**
+ * The transcript's column, holding its one popover: a card under what was clicked (above it when there is no room
+ * below in the scroller), inside the column and the viewport, its height at most half the viewport's and scrolling
+ * inside, with an arrow at what it points to. Esc or a click outside closes it, and focus goes back to the call;
+ * nothing behind it dims.
+ */
+function PopoverColumn({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState<Shown>();
+  const column = useRef<HTMLOListElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number; arrow: number; above: boolean }>();
+  const close = (focus: boolean) => {
+    if (focus) shown?.from.focus();
+    setShown(undefined);
+    setPlace(undefined);
   };
-  const element = (
-    <dialog ref={dialog} className="response" aria-label={`Response: ${title}`} onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}>
-      <div className="response-head">
-        <span className="call-name">{action.name ?? "Tool"}</span>
-        <span className="response-title">{picked ? "" : title}</span>
-        <button type="button" className="response-close" aria-label="Close" onClick={() => dialog.current?.close()}>
-          ×
-        </button>
-      </div>
-      {picked ? <CommandResponse command={picked} /> : <pre className="response-body">{output || "No output."}</pre>}
-    </dialog>
+  useLayoutEffect(() => {
+    const col = column.current;
+    const el = card.current;
+    if (!shown || !col || !el) return;
+    const c = col.getBoundingClientRect();
+    const scroller = col.closest(".transcript-scroll")?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
+    const style = getComputedStyle(col);
+    const inner = { left: parseFloat(style.paddingLeft), right: c.width - parseFloat(style.paddingRight) };
+    // As wide as the column's text, up to 560px; then its height, which that width decides.
+    el.style.width = `${Math.min(560, inner.right - inner.left)}px`;
+    const width = el.offsetWidth;
+    const height = el.offsetHeight;
+    const a = shown.anchor;
+    const anchorX = a.left + Math.min(a.width, 24) / 2 - c.left;
+    const left = Math.max(inner.left, Math.min(anchorX - 24, inner.right - width));
+    const below = scroller.bottom - a.bottom - GAP - EDGE;
+    const aboveRoom = a.top - scroller.top - GAP - EDGE;
+    const above = height > below && aboveRoom > below;
+    const top = above ? a.top - c.top - GAP - height : a.bottom - c.top + GAP;
+    setPlace({ left, top, arrow: Math.max(12, Math.min(anchorX - left, width - 12)), above });
+  }, [shown]);
+  useEffect(() => {
+    if (!shown) return;
+    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && close(true);
+    // A click outside closes it; a click on another call moves it (that call opens its own).
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (card.current?.contains(t) || shown.from.contains(t)) return;
+      close(false);
+    };
+    addEventListener("keydown", key);
+    addEventListener("pointerdown", down, true);
+    return () => {
+      removeEventListener("keydown", key);
+      removeEventListener("pointerdown", down, true);
+    };
+  }, [shown]);
+  return (
+    <PopoverContext.Provider value={(next) => {
+      setPlace(undefined);
+      setShown(next);
+    }}>
+      <ol className="transcript" ref={column}>
+        {children}
+        {shown && (
+          <li className="popover-slot">
+            <div
+              ref={card}
+              className="response-popover"
+              role="dialog"
+              aria-label={shown.label}
+              data-above={place?.above || undefined}
+              style={place ? { left: place.left, top: place.top, ["--arrow" as string]: `${place.arrow}px` } : { visibility: "hidden" }}
+            >
+              {shown.content}
+            </div>
+          </li>
+        )}
+      </ol>
+    </PopoverContext.Provider>
   );
-  return { title: call, open, element };
 }
 
 /**
@@ -316,15 +413,55 @@ const ThoughtIcon = () => (
   </Icon>
 );
 
-/** A summary of the agent's thinking, faint: its first two lines, the rest on a click. */
+/**
+ * A summary of the agent's thinking, faint: its first two lines, the rest on a click. Only a summary the two lines cut
+ * short is a button (what overflows them, measured again when the column's width changes); one that fits is text.
+ */
 function Thought({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = el.current;
+    if (!node || open) return;
+    const measure = () => setCut(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [open, text]);
+  const expandable = cut || open;
+  const toggle = () => setOpen(!open);
   return (
-    <button type="button" className="thought" data-open={open || undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div
+      ref={el}
+      className="thought"
+      data-open={open || undefined}
+      data-expandable={expandable || undefined}
+      {...(expandable && {
+        role: "button",
+        tabIndex: 0,
+        "aria-expanded": open,
+        onClick: toggle,
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        },
+      })}
+    >
       {text}
-    </button>
+    </div>
   );
 }
+
+/** Claude's mark (assistant-ui's docs, components/icons/claude.tsx), in its own color. */
+const ClaudeMark = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="#D97757" aria-hidden="true">
+    <path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z" />
+  </svg>
+);
 
 const CheckIcon = () => (
   <Icon>
@@ -668,10 +805,15 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
   };
   // With Bakeoff's record, a click opens the statement under it (one that ran); without, or from the keyboard, the
   // whole call.
-  const open = (e: MouseEvent) => {
-    if (!statements || e.detail === 0) return response.open();
-    const s = statements[under(e) ?? -1];
-    if (s && s.ran !== "skipped") response.open(s.ran);
+  const open = (e: MouseEvent<HTMLButtonElement>) => {
+    const row = e.currentTarget;
+    if (!statements || e.detail === 0) return response.open(row, row.getBoundingClientRect());
+    const i = under(e) ?? -1;
+    const s = statements[i];
+    const origin = box.current?.getBoundingClientRect();
+    const first = boxes[i]?.[0];
+    if (!s || s.ran === "skipped" || !origin || !first) return;
+    response.open(row, new DOMRect(origin.left + first.left, origin.top + first.top, first.width, first.height), s.ran);
   };
   const hovered = hover === undefined ? undefined : statements?.[hover];
   return (
@@ -704,7 +846,6 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
           ))}
         </span>
       </button>
-      {response.element}
     </>
   );
 }
@@ -819,14 +960,13 @@ function Call({ action, cwd }: { action: Action; cwd?: string }) {
   const { description } = atifActionLabel(action, cwd);
   return (
     <div className="call-one" data-failed={atifActionFailed(action) || undefined}>
-      <button type="button" className="call-open" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={() => response.open()}>
+      <button type="button" className="call-open" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={(e) => response.open(e.currentTarget, e.currentTarget.getBoundingClientRect())}>
         {description && <span className="call-line">{description}</span>}
         <File
           file={{ name: "input.json", contents: JSON.stringify(action.arguments ?? {}, null, 2), lang: "json" }}
           options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: CLEAR }}
         />
       </button>
-      {response.element}
     </div>
   );
 }
@@ -855,7 +995,7 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
   const failed = document?.trajectories[0]?.trajectory.status === "failed";
   return (
     <Fading>
-      <ol className="transcript">
+      <PopoverColumn>
         {turns.map((turn, i) =>
           turn.who === "user" ? (
             <li key={i} className="turn user-turn" aria-label="Prompt">
@@ -866,7 +1006,7 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
               {i === firstAgent && model && (
                 <p className="agent-head">
                   <span className="avatar" aria-hidden="true">
-                    ✳
+                    {model.claude ? <ClaudeMark /> : "✳"}
                   </span>
                   <span className="agent-name">{model.name}</span>
                   {model.effort && <span className="agent-effort">· {model.effort}</span>}
@@ -895,7 +1035,7 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
             <Block icon={<span className="end-mark" data-state={failed ? "failed" : "done"}>{failed ? <CrossIcon /> : <CheckIcon />}</span>}>{totals}</Block>
           </li>
         )}
-      </ol>
+      </PopoverColumn>
     </Fading>
   );
 }
