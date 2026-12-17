@@ -21,7 +21,7 @@ one, its log as a conversation drawn with assistant-ui.
   and the owner's `copy`. Only the person whose claim took a run reports on it. Each person has at most 10 runs queued
   at once, and a file 100 queued or running. A runner wakes on `queued` over the file's event stream (statewire's events/stream).
 - **The runner** (`runner/runner.ts`, its command line `runner/bin.ts`;
-  `pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts` builds it into one file): an agent on the file signed in as the appOS CLI is, which runs each run in a Docker container that sees only
+  `pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts` builds it into one file): an agent on the file signed in as the Alto CLI is, which runs each run in a Docker container that sees only
   the run's folder and the internet. Claude Code keeps its thinking's summaries there (`--thinking-display summarized`),
   and each of its Bash calls' commands is recorded as it runs (`runner/commands.bash`, its BASH_ENV): each simple
   command's text, exit status and own output, which packages/atif's converter puts on the call (`bakeoff.ts`). A firewall set before the agent starts (`runner/firewall.sh`) refuses this
@@ -39,15 +39,15 @@ one, its log as a conversation drawn with assistant-ui.
   speaks https alone, fetches the one commit with no tags or submodules, runs no hook, and writes the files from a tar
   of the commit's tree, never a checkout, with a `.git` in it left out. A run's base goes in the first `log` call
   (`commit`). Only a runner that says it runs `base` runs claims one.
-- **Play** (a convert run): Play on a finished run queues a run that makes its files an appOS app. Its agent also gets
-  appOS's kit read-only at `/appos` (`runner/kit.ts`: the docs, the SDK and two example apps), and the app it leaves
+- **Play** (a convert run): Play on a finished run queues a run that makes its files an Alto app. Its agent also gets
+  Alto's kit read-only at `/appos` (`runner/kit.ts`: the docs, the SDK and two example apps), and the app it leaves
   in `dist/` is packed and signed in a container of its own (`runner/sign.mjs`), for the run's page to open.
 - **Craft runs** (`backend/src/craft.ts`, `runner/craft.ts`): pick Craft and Bakeoff hands the prompt to
   [Craft Anything](https://github.com/storytold/craft-anything), which studies a web address (or nothing) and has
   Claude Code rebuild it. Clean room (what a visitor sees) is the default; Deep reads the target's own code. It runs on
   this computer's runner, which drives `craft-anything-cli mcp` in the run's container (the image has it and
   Chromium), shows its four steps, turns its questions and approvals into cards you answer on the page, keeps its check
-  pictures, and on Ready signs the site it built as an appOS app you can open.
+  pictures, and on Ready signs the site it built as an Alto app you can open.
 - **The key proxy** (`runner/keyproxy.ts`): a craft run's builder studies a site anyone can name, which can steer it, so
   it holds no credential. Its Claude Code reaches Claude through a proxy in the runner, with a token good for that run
   alone, and the run's firewall opens only the proxy's port on host.docker.internal. Craft runs need `ANTHROPIC_API_KEY`
@@ -69,7 +69,7 @@ one, its log as a conversation drawn with assistant-ui.
   they can read the runner operator's credential; and a build run can leave a `CLAUDE.md` or `.claude/` that the
   convert run made from it picks up (`runner/seed.mjs` copies every file).
 
-**appOS Cloud's runner** takes the craft runs queued for appOS Cloud (`runner/cloud.ts`), one at a time; run more of
+**Alto Cloud's runner** takes the craft runs queued for Alto Cloud (`runner/cloud.ts`), one at a time; run more of
 its containers to take more at once. It runs only Clean room crafts of a web address and fails anything else at once.
 Claude Code there is paid from an API key, never anyone's Claude subscription, and the runner won't start with
 `CLAUDE_CODE_OAUTH_TOKEN` set. The key never reaches a run: the runner's key proxy holds it, as on a Mac, and counts
@@ -93,7 +93,7 @@ for n in 1 2; do
 done
 ```
 
-On its first start each signs in as the appOS CLI does: `docker logs bakeoff-cloud-1` shows the link and code to
+On its first start each signs in as the Alto CLI does: `docker logs bakeoff-cloud-1` shows the link and code to
 approve, and the sign-in stays in its own `bakeoff-cloud-1` volume. `BAKEOFF_RUNNER_NAME` must stay the same across
 restarts (a claim fails the runs its name left running under the same sign-in) and differ between containers. So must `BAKEOFF_RUN_UID`
 (2000 to 59999), the uid the container's run user takes, which no other container or user on the host may have: the
@@ -112,7 +112,7 @@ disk); the runner claims nothing while less than `BAKEOFF_MIN_FREE_MB` (2,048), 
 there, and stops a run that takes it below that.
 
 What's left: the containers share the host's kernel, so a run can still press on what the kernel holds for the whole
-host (its memory, its tables, its locks) past the limits above. Before appOS Cloud runs crafts for anyone, run each
+host (its memory, its tables, its locks) past the limits above. Before Alto Cloud runs crafts for anyone, run each
 runner in a microVM (Firecracker or Kata Containers, say), with a kernel of its own.
 
 In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/appos/keys/appos-bakeoff.pem`) uploads it.

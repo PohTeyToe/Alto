@@ -19,7 +19,7 @@ revision it merged; the LiveWorker refuses a stale one, and the page merges the 
 agent's change to another part of the deck stays; where both change the same part at once, the person's typing wins.
 Agents' changes keep the deck from before their latest run (`read`'s `before_agents`), and the page offers to restore
 it while they are the newest.
-Present fills the app's frame, not the screen: appOS doesn't delegate `fullscreen` to app frames. No speaker notes or
+Present fills the app's frame, not the screen: Alto doesn't delegate `fullscreen` to app frames. No speaker notes or
 themes yet.
 
 Not in the App Store yet. Release: `pnpm app publish slides` (key `~/.config/appos/keys/appos-slides.pem`), then add it

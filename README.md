@@ -1,6 +1,6 @@
-# appOS
+# Alto
 
-appOS is an OS on top of web app bundles. It runs signed apps on sandboxed origins, with optional cloud or self-hosted backends.
+Alto is an OS on top of web app bundles. It runs signed apps on sandboxed origins, with optional cloud or self-hosted backends.
 
 ```sh
 pnpm install

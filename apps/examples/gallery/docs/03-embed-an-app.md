@@ -1,6 +1,6 @@
 # Embed an app in your website
 
-Any https website can run an appOS app, and so can a page on `localhost` while you build. There is no list to join. Your page becomes the app's shell: the app runs in appOS's sandbox, on an origin of its own, and your page decides what it may use.
+Any https website can run an Alto app, and so can a page on `localhost` while you build. There is no list to join. Your page becomes the app's shell: the app runs in Alto's sandbox, on an origin of its own, and your page decides what it may use.
 
 This guide makes a small app, packs it into one file, and shows it on a page. You need Node.js 22.12 or later.
 
@@ -96,7 +96,7 @@ Open the address Vite prints. Click the button a few times, then reload the page
 
 - `<AppOSApp>` added a frame on `https://<hash of the bundle's URL and your page's origin>.apps.auiusercontent.com`. Each app gets an origin of its own for your page, so your page and the app can't read each other's DOM, storage or cookies. They talk only through messages.
 - The sandbox ran the bundle only after checking that its URL is on your page's own origin. Another site can't run its code as your app.
-- The count lives in the app's storage on that origin. The browser keeps it separate for each site that embeds the app, and it is only a cache: Safari clears an embedded app's localStorage and IndexedDB every time it quits. Keep what must last in appOS files ([LiveWorkers](01-spec/08-live-workers.md)).
+- The count lives in the app's storage on that origin. The browser keeps it separate for each site that embeds the app, and it is only a cache: Safari clears an embedded app's localStorage and IndexedDB every time it quits. Keep what must last in Alto files ([LiveWorkers](01-spec/08-live-workers.md)).
 
 An unsigned bundle's identity is its URL. Move or rename the file and it becomes a new app, with empty storage. For an app that other sites embed, or one whose data should survive a move, sign it into a `.swbn` with your own key. A signed app's identity is its DID, and it runs from any URL.
 

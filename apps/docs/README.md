@@ -4,7 +4,7 @@
 everyone on the file and for their agents. A block is a paragraph, a heading, a to-do, a list item, a quote, a callout,
 code, a table or a divider.
 
-- **The page** (`src/main.tsx`): the Base design system's document editor, in its appOS look: the top bar (rename,
+- **The page** (`src/main.tsx`): the Base design system's document editor, in its Alto look: the top bar (rename,
   the saved state, the outline, Share), the page of blocks ("/" for the block menu, a handle on each block, a toolbar on
   selected text) and the outline of its headings beside it where there is room.
 - **Base** (`src/base/`): Docs' copy of the parts of Base (github.com/aiellie/base) it draws with, their icons and

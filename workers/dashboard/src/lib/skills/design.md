@@ -1,6 +1,6 @@
 ---
 name: "base-design"
-description: "Use when designing or building UI, mockups, pages or components in the Base design system (Assistant UI's Base / appOS look): tokens, type, radii, density, motion and rules."
+description: "Use when designing or building UI, mockups, pages or components in the Base design system (Assistant UI's Base / Alto look): tokens, type, radii, density, motion and rules."
 ---
 
 # Base design system
@@ -12,7 +12,7 @@ The feel: near-white grey ground, white raised surfaces, black ink, pill control
 ## In a dev app
 A dev app is plain HTML, CSS and ES modules with no build step and nothing loaded from another site. This section wins over the rest of this page there.
 - Build every dev app with Base by default. If the person asks for another style (playful, brutalist, retro, a brand's colours, "like a terminal"), their word wins: change the tokens first (colours, font, radius), then whatever else the style needs, and keep the states every control has, the spacing scale and both themes. If they ask for one change ("make it green", "square corners"), change that token and leave the rest as Base.
-- The look is the appOS layer, and these are its tokens. Every dev app's /style.css starts with them; the html and React templates write them. read_file /style.css first. If it has them, keep their names and values: a restyle changes values, not names. If there is no /style.css, or it doesn't have them (an empty or imported app), put this block at its top and link it from each page's `<head>` with `<link rel="stylesheet" href="/style.css" />`, a React app's too (its CSS is a file the page links, not an import). A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), these win.
+- The look is the Alto layer, and these are its tokens. Every dev app's /style.css starts with them; the html and React templates write them. read_file /style.css first. If it has them, keep their names and values: a restyle changes values, not names. If there is no /style.css, or it doesn't have them (an empty or imported app), put this block at its top and link it from each page's `<head>` with `<link rel="stylesheet" href="/style.css" />`, a React app's too (its CSS is a file the page links, not an import). A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), these win.
 
 ```css
 /* appOS's look: its colours, corners and type. Change any of it. */
@@ -173,7 +173,7 @@ Shared: `--overlay` rgba(32,32,32,.91) with `--overlay-border` rgba(255,255,255,
 
 Field colours (media frames and critters only): butter #f9eda1, coral #ec9b80, sky #58b8f4, orchid #d378d8, mist #c7e8fb.
 
-Semantic (appOS layer): accent #1f8ae6, accent-soft #edf2fd (hover #e1e9fb), accent-ink #143680, accent-pale #a7d7fb; success #10b981 / ink #047857; danger-soft #fdeded (hover #fbdfdf) / danger-ink #701315; highlight #931cef.
+Semantic (Alto layer): accent #1f8ae6, accent-soft #edf2fd (hover #e1e9fb), accent-ink #143680, accent-pale #a7d7fb; success #10b981 / ink #047857; danger-soft #fdeded (hover #fbdfdf) / danger-ink #701315; highlight #931cef.
 
 ## Typography tokens
 Font stack: `"Geist", "OpenAI Sans", "Albert Sans", system-ui, sans-serif`. Chat bubbles use the system font (`--type-bubble` 400 16/20).
@@ -207,7 +207,7 @@ Easing: default `cubic-bezier(.22, 1, .36, 1)` (smooth-out); `cubic-bezier(.215,
 Distances: 4, 6, 8, 12, 30px.
 Patterns: popups scale/fade in from trigger origin, exit faster; text and icon swaps cross-fade with a 2px blur; skeleton to content uses the same; toasts rise in with 3px blur. All off under `prefers-reduced-motion`.
 
-## appOS layer (inside product UI)
+## Alto layer (inside product UI)
 App chrome components use the `--os-*` tokens: system font stack (SF Pro / Segoe UI Variable), 13px UI text (`--os-type-ui` 400 13/18), 14px body, mono 12/18 for code; controls 32px (`--os-control`), 28px small; bars 36px, headers 40px; radii 5/7/10/16/20/32px; lines #eeeeee / #e6e6e6, focused line #c7c7c7; ink #171717 / #444 / #686868 / #8f8f8f; placeholder #c7c7c7; ground #fcfcfc, sunken #f7f7f7. Disabled is 50% opacity. Shadows are hairline-ringed and layered (e.g. menu: 0 0 0 1px #00000008, 0 2px 4px #00000008, 0 8px 24px #00000014). Hard rules still apply (no 600, no focus ring).
 
 ## Component patterns to match

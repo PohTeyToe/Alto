@@ -4,7 +4,7 @@ Every app runs on its own sandbox origin, served by a service worker from the bu
 
 ## Production
 
-Apps run at `https://<app-key>.apps.auiusercontent.com`. `auiusercontent.com` is on the Public Suffix List, so each app is its own site: no shared cookies or storage between apps, or with appOS.
+Apps run at `https://<app-key>.apps.auiusercontent.com`. `auiusercontent.com` is on the Public Suffix List, so each app is its own site: no shared cookies or storage between apps, or with Alto.
 
 An app's companion origin, `https://<app-key>-companion.apps.auiusercontent.com`, is a site of its own too. The sandbox's service worker serves the app's verified bundle there for code the app runs but doesn't trust, such as the Code app's VS Code extensions, on storage apart from the app's. The same wildcard host and certificate cover it. It opens only the pages the app's manifest lists in `appos.companion`, in frames of the app, and serves only the bundle the app vouches for; erasing the app erases it too.
 
@@ -14,18 +14,18 @@ Build the dashboard with the sandbox origin template:
 VITE_APPOS_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com" pnpm build
 ```
 
-Any page may frame an app, and every page gets the same protocol: appOS, any https site or http on `localhost` or `127.0.0.1` (with [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host), "Who may embed"), and any app's page, at any depth.
+Any page may frame an app, and every page gets the same protocol: Alto, any https site or http on `localhost` or `127.0.0.1` (with [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host), "Who may embed"), and any app's page, at any depth.
 
 - **No trusted shells.** Each page opens, loads, updates, erases and takes over only its own copy of an app, on an origin made for that page (a hash of the app's id and the page's origin, and the page's salt if it brings one; [Signing](02-signing.md#origins)), with its own storage.
-- **Apps hosting apps.** A hosting app's permission and AI asks for the app it hosts go up to appOS as its own.
-- **An app's own frames.** An app may frame its own pages with a plain `<iframe>` on its own origin: the inner page runs as the same app on the same storage, with no entry in appOS and no connection to it. Only the app's top page talks to appOS, so `appos.*` calls belong there, and the app passes what an inner frame needs down itself.
+- **Apps hosting apps.** A hosting app's permission and AI asks for the app it hosts go up to Alto as its own.
+- **An app's own frames.** An app may frame its own pages with a plain `<iframe>` on its own origin: the inner page runs as the same app on the same storage, with no entry in Alto and no connection to it. Only the app's top page talks to Alto, so `appos.*` calls belong there, and the app passes what an inner frame needs down itself.
 - **Who may frame.** The worker's CSP `frame-ancestors` is `https:` and local http. A new dashboard origin needs nothing in the sandbox.
 
 ## Light and dark
 
 - A shell (the dashboard, or a site with `@assistant-ui/appos-host`) gives each app frame one hint: `light` or `dark`. No colors or fonts.
 - It sets CSS `color-scheme` on the iframe element, `light` or `dark`. The browser makes that the app's own `prefers-color-scheme` (WebKit, and Chrome from 159), from the first paint and live as it changes.
-- Apps use plain `prefers-color-scheme`: `@media (prefers-color-scheme: dark)`, `light-dark()`, Tailwind's `dark:` on the media query, and `matchMedia` with its `change` event to read it. There is no appOS message, class or API for it, and the same CSS follows the system outside a shell.
+- Apps use plain `prefers-color-scheme`: `@media (prefers-color-scheme: dark)`, `light-dark()`, Tailwind's `dark:` on the media query, and `matchMedia` with its `change` event to read it. There is no Alto message, class or API for it, and the same CSS follows the system outside a shell.
 - The dashboard's own theme is the system's. Embeds pass `colorScheme` (`light`, `dark`, or `system`, the default).
 
 ## Routes, badges, errors and the header
@@ -33,9 +33,9 @@ Any page may frame an app, and every page gets the same protocol: appOS, any htt
 Optional on both sides: an app or a shell that leaves them out works as before.
 
 - A shell can move an app to a route after boot: `{ type: "appos:navigate", path }`. The sandbox's script does it for every app: `history.pushState`, then `popstate`, so the app's router follows. Only paths on the app's own origin. Nothing happens when the app is already there.
-- `appos.setBadge(count)` asks the shell to show a count on the app's tile or tab; `0` clears it. A shell may ignore it. appOS doesn't show it yet.
-- `await appos.markSpace()`: the CSS px of the shell's own chrome over the start of the app's header, to pad it by. 0 in appOS.
-- `appos.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. appOS files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@assistant-ui/appos-host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
+- `appos.setBadge(count)` asks the shell to show a count on the app's tile or tab; `0` clears it. A shell may ignore it. Alto doesn't show it yet.
+- `await appos.markSpace()`: the CSS px of the shell's own chrome over the start of the app's header, to pad it by. 0 in Alto.
+- `appos.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@assistant-ui/appos-host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
 
 ## Development
 

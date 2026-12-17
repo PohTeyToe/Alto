@@ -1,19 +1,19 @@
 # Build with agents
 
-Agents can write appOS apps three ways: with tools on the appOS page (WebMCP), with the same tools over MCP, or by pushing a finished folder. A hosted appOS, such as the public demo, has only WebMCP. The MCP server and `appos push` need the dev server: run `pnpm dev` in the appOS repo.
+Agents can write Alto apps three ways: with tools on the Alto page (WebMCP), with the same tools over MCP, or by pushing a finished folder. A hosted Alto, such as the public demo, has only WebMCP. The MCP server and `appos push` need the dev server: run `pnpm dev` in the Alto repo.
 
 ## ChatGPT desktop (WebMCP)
 
-1. Open your appOS in the ChatGPT desktop app's built-in browser.
+1. Open your Alto in the ChatGPT desktop app's built-in browser.
 2. Turn on Settings → Browser → Permissions → **Enable site tools**.
-3. In a Work or Codex chat with that tab, ask for an app: "Make a pomodoro timer app in appOS". ChatGPT calls `create_dev_app` and `write_file`, and the Dev viewer reloads on every write.
+3. In a Work or Codex chat with that tab, ask for an app: "Make a pomodoro timer app in Alto". ChatGPT calls `create_dev_app` and `write_file`, and the Dev viewer reloads on every write.
 4. Ask it to promote the app when it's done. It then shows on the home screen.
 
 Chrome also exposes these tools with `chrome://flags/#enable-webmcp-testing`.
 
 ## MCP server (Codex, Claude Code, ChatGPT desktop)
 
-The dev server offers the same tools at `$APPOS_URL/__appos/mcp` (streamable HTTP, bearer token). `APPOS_URL` is your dev dashboard, such as `http://localhost:10031`. Calls run in the newest open appOS tab, so keep one open. The token is in `.appos-token` in the repo and is printed when the dev server starts.
+The dev server offers the same tools at `$APPOS_URL/__appos/mcp` (streamable HTTP, bearer token). `APPOS_URL` is your dev dashboard, such as `http://localhost:10031`. Calls run in the newest open Alto tab, so keep one open. The token is in `.appos-token` in the repo and is printed when the dev server starts.
 
 Codex, in `~/.codex/config.toml`:
 
@@ -38,7 +38,7 @@ A file of an app that declares `"mcp": true` is an MCP server of its own, at the
 claude mcp add --transport http friction "<file address>/mcp"   # https://appos.assistant-ui.workers.dev/<handle>/<file>/mcp
 ```
 
-- The agent signs in through appOS the first time, and you allow it for that one file. It reaches no other file.
+- The agent signs in through Alto the first time, and you allow it for that one file. It reaches no other file.
 - Every call runs in that file as you, with your role there when you allowed the agent, or your role now if that's lower. The file's Share sheet lists the agent; revoke it there.
 - `GET <file address>/agent`, with a token for the file, tells a CLI where the server is: `{ "surface": "mcp", "mcp": "<file address>/mcp" }`, without `mcp` when the file has no address.
 
@@ -57,7 +57,7 @@ Folders with a `build` script are built first, then `dist/` is packed and signed
 pnpm appos dev ./my-app
 ```
 
-`appos dev` builds and pushes the folder the way `push` does, to a dev slot of its own (`<folder>-dev`, or `--name`, signed with a separate dev key, so it has its own origin and data), and opens it in a tab of the open dashboard (or opens the dashboard in your browser). Then it watches the folder, ignoring `dist/`, `node_modules/` and dot-folders, and rebuilds and pushes after each burst of changes. Every dashboard tab with the app open reloads it. A failed build prints its error and appOS keeps the last good version. There is no hot module reloading: each change is a full rebuild and reload. `--no-open` skips opening it.
+`appos dev` builds and pushes the folder the way `push` does, to a dev slot of its own (`<folder>-dev`, or `--name`, signed with a separate dev key, so it has its own origin and data), and opens it in a tab of the open dashboard (or opens the dashboard in your browser). Then it watches the folder, ignoring `dist/`, `node_modules/` and dot-folders, and rebuilds and pushes after each burst of changes. Every dashboard tab with the app open reloads it. A failed build prints its error and Alto keeps the last good version. There is no hot module reloading: each change is a full rebuild and reload. `--no-open` skips opening it.
 
 ## Instructions for Codex or Claude Code
 
@@ -100,12 +100,12 @@ on the home screen. The appOS page must be open in a browser for tools to run.
 ## Tools
 
 - `list_apps` Lists installed apps (on the home screen) and dev apps (source files you can edit).
-- `create_dev_app` Creates a dev app: an app whose source files live in appOS and reload live as you write them. Plain HTML, CSS and ES modules run with no build step; bare imports (e.g. react) need an import map, e.g. to https://esm.sh. The html template starts with index.html, main.js and style.css; react adds React's own files (/react/) and an import map to them; empty has no files.
+- `create_dev_app` Creates a dev app: an app whose source files live in Alto and reload live as you write them. Plain HTML, CSS and ES modules run with no build step; bare imports (e.g. react) need an import map, e.g. to https://esm.sh. The html template starts with index.html, main.js and style.css; react adds React's own files (/react/) and an import map to them; empty has no files.
 - `write_file` Creates or replaces a text file in a dev app. A running copy of the app reloads.
 - `read_file` Reads a text file from a dev app.
 - `list_files` Lists a dev app's files with their sizes.
 - `delete_file` Deletes a file from a dev app.
-- `open_app` Shows an app in appOS. Dev apps open in the Dev viewer with their files and logs; installed apps open full screen. Logs are collected only while an app is open.
+- `open_app` Shows an app in Alto. Dev apps open in the Dev viewer with their files and logs; installed apps open full screen. Logs are collected only while an app is open.
 - `get_app_logs` Console output, uncaught errors and failed loads from an app running in this tab, oldest first. Pass `since` (the last seq you saw) to get only new entries.
 - `promote_dev_app` Bundles a dev app into a Web Bundle (.wbn) and installs it on the home screen. Promoting again updates the same installed app.
-- `install_app_from_url` Downloads a Web Bundle (.wbn) and installs it, once the person says yes in appOS. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.
+- `install_app_from_url` Downloads a Web Bundle (.wbn) and installs it, once the person says yes in Alto. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.

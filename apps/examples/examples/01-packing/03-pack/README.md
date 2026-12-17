@@ -4,7 +4,7 @@ Just HTML, a script, and a stylesheet, packed into `dist/app.wbn`. A coding agen
 
 ## Notes
 
-The app started as `bases/static`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 60. It started from Run 59, a run that wrote `bases/static` byte for byte (appOS's repository is private, so Bakeoff can't fetch it); the base has nothing to install, so no setup ran. The agent moved the page into `site/`, the folder it packs; the Code tab compares each moved file with the base's. What differs here from what the run left, so the app builds inside appOS's repo:
+The app started as `bases/static`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 60. It started from Run 59, a run that wrote `bases/static` byte for byte (Alto's repository is private, so Bakeoff can't fetch it); the base has nothing to install, so no setup ran. The agent moved the page into `site/`, the folder it packs; the Code tab compares each moved file with the base's. What differs here from what the run left, so the app builds inside Alto's repo:
 
 - `package.json` takes `@assistant-ui/appos` from the workspace (`"workspace:*"`) instead of `^0.0.40`; the Code tab shows it at main's published version.
-- The app's `package-lock.json` is the run's, for a copy installed on its own; inside appOS's repo the workspace's lockfile holds its dependencies.
+- The app's `package-lock.json` is the run's, for a copy installed on its own; inside Alto's repo the workspace's lockfile holds its dependencies.

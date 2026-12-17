@@ -1,20 +1,20 @@
-# appOS examples
+# Alto examples
 
-Small appOS apps, each showing one idea of the API, in a gallery that runs every one embedded beside its full source.
-Its Docs pages say what appOS is, why apps are files, how to embed one in a site and how a bundle is laid out, and
+Small Alto apps, each showing one idea of the API, in a gallery that runs every one embedded beside its full source.
+Its Docs pages say what Alto is, why apps are files, how to embed one in a site and how a bundle is laid out, and
 hold the spec for app authors and the essays.
 The examples use two packages. An app imports [`@assistant-ui/appos`](https://www.npmjs.com/package/@assistant-ui/appos):
 its SDK and the build tools (`appos()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
 [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host): `<AppOSApp>`, `embedApp` and
 `./server`.
-The gallery lives in appOS's repo (`apps/examples`), and every example, the gallery and its tests take both packages
+The gallery lives in Alto's repo (`apps/examples`), and every example, the gallery and its tests take both packages
 from the workspace (`"workspace:*"`), so they always run main's, and go live with it.
 
 ## Why
 
-The examples drive appOS's API design. Each one is written the way we'd want people to write appOS apps. Reading
+The examples drive Alto's API design. Each one is written the way we'd want people to write Alto apps. Reading
 them is how we find what's awkward: a cast an app shouldn't need, a type that can't be named, two ways to do one
-thing. The next step is vetting each example's source and turning what it shows into API changes in appOS. A
+thing. The next step is vetting each example's source and turning what it shows into API changes in Alto. A
 problem an example exposes goes to that review; the example shows the API as it is, not a workaround.
 
 Coverage keeps the examples honest about breadth: `pnpm coverage` lists which of the packages' public exports no
@@ -28,18 +28,18 @@ cd apps/examples
 pnpm dev          # packs every example's app, then serves the gallery on http://127.0.0.1:10195
 ```
 
-The apps run in appOS's hosted sandbox (`https://{key}.apps.auiusercontent.com`), exactly as on a real site, so the
+The apps run in Alto's hosted sandbox (`https://{key}.apps.auiusercontent.com`), exactly as on a real site, so the
 gallery needs the network.
 `vite` doesn't rebuild apps: after changing one, run `pnpm apps` (or `pnpm apps <slug>`) and reload.
 
-The gallery is also an appOS app: `pnpm build:app` packs it, every example's bundle inside, into
-`dist-app/gallery.wbn`. Open that in appOS and each example runs as an app inside the gallery app, on an origin of its
+The gallery is also an Alto app: `pnpm build:app` packs it, every example's bundle inside, into
+`dist-app/gallery.wbn`. Open that in Alto and each example runs as an app inside the gallery app, on an origin of its
 own for that place, with storage of its own. Two things differ there. The examples' `/api/<route>` files are the app's
-server (`gallery/app-server.ts`, `appos({ server })`), which appOS runs in its cloud or, without one, in the gallery's
+server (`gallery/app-server.ts`, `appos({ server })`), which Alto runs in its cloud or, without one, in the gallery's
 page; Error reports works as on the site. And inside an app, an
-embedded app's AI calls and permission asks go up to appOS, which asks you and counts the spend: the host page's own
+embedded app's AI calls and permission asks go up to Alto, which asks you and counts the spend: the host page's own
 `services`, `permissions`, `onPermissionRequest` and `spendLimit` answer none of them, so the AI, Permissions and spend
-examples show appOS's AI and prompts rather than their own host's.
+examples show Alto's AI and prompts rather than their own host's.
 
 The AI-through-your-backend example answers with a real model when the server has `ANTHROPIC_API_KEY`; without it,
 it shows the "unavailable" error a keyless site gives.
@@ -48,7 +48,7 @@ it shows the "unavailable" error a keyless site gives.
 
 An example is one of two kinds, told by which folders it has:
 
-- **An app alone** (`app/` only): the appOS app is the whole lesson. The gallery is its host, with
+- **An app alone** (`app/` only): the Alto app is the whole lesson. The gallery is its host, with
   `<AppOSApp src="/apps/<slug>.wbn" />`. The Packing examples are this kind.
 - **A host and an app** (`host/` and `app/`): the lesson is in the page that embeds the app (services, permissions,
   its own frame…), so the example has that page too. Every other example is this kind.
@@ -114,7 +114,7 @@ tests/               every example in a real embed (Playwright)
 Why folders rather than a field: the folders are the codebases, so what an example holds is what it is, and there is
 nothing to keep in step.
 
-In appOS's pnpm workspace, the gallery (this folder) and each example's app and host are packages of their own. The
+In Alto's pnpm workspace, the gallery (this folder) and each example's app and host are packages of their own. The
 examples are grouped by feature area, `examples/<nn>-<area>/<nn>-<slug>/`, and the sidebar is that tree: one folder
 per area, each example a file in it. The numbers order areas and examples; the rest of an example's folder name is its
 slug, unique across areas, in its URL (`#/hello`) and its bundle's (`/apps/hello.wbn`). `pnpm apps` runs each app's
@@ -133,7 +133,7 @@ Last comes Source (`#/<slug>/source`), where the example came from, as a chat: t
 person's message, then the agent's turns under the model and effort it ran at, its words and its tool calls (shell
 commands as lines after a terminal icon green or red by how they ended, folded by cmdfold; a click opens what came back), and
 the run's totals at the end (`gallery/Transcript.tsx`, reading the run with atif-ui's ATIF reader); an example that
-keeps neither says so. React and Vite keeps both: `bases/react-vite`, and a Bakeoff run that added appOS to it.
+keeps neither says so. React and Vite keeps both: `bases/react-vite`, and a Bakeoff run that added Alto to it.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
 example's app has a copy of that app (Asking for permission, The built-in dialog, Spend limit and Failing an AI call
@@ -152,7 +152,7 @@ pnpm build        # typechecks, builds the app, then the page into dist/
 ```
 
 An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any site to serve and embed with
-`<AppOSApp src>`. `pnpm dev`, where the app has one, serves it as a plain site, outside appOS.
+`<AppOSApp src>`. `pnpm dev`, where the app has one, serves it as a plain site, outside Alto.
 
 
 ## Add an example
@@ -176,9 +176,9 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 ## Checks
 
 - `pnpm coverage`: the exports of `@assistant-ui/appos` and `@assistant-ui/appos-host` (each package's
-  `public-exports.json`, which appOS's pre-push check keeps equal to what it exports) against what `examples/` imports.
+  `public-exports.json`, which Alto's pre-push check keeps equal to what it exports) against what `examples/` imports.
   It fails when the examples use a different set than `coverage.json` lists: an export dropped, or a baseline left
-  stale. appOS's pre-push hook (`scripts/pre-push.sh`) runs it on every push to main, so a change
+  stale. Alto's pre-push hook (`scripts/pre-push.sh`) runs it on every push to main, so a change
   to either package that breaks an example's use of it doesn't land. `pnpm typecheck` (the gallery, then each app and
   host by its own tsconfig.json) is there to run by hand.
 - `node scripts/shots.ts <dir> <base URL>`: screenshots of every example's App and Code tabs, desktop (Chromium) and
@@ -186,7 +186,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 ## Deploy
 
-The gallery ships as an appOS app: "appOS examples" in the App Store (Mint store `assistant-ui`, app `examples`), at
+The gallery ships as an Alto app: "Alto examples" in the App Store (Mint store `assistant-ui`, app `examples`), at
 https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples (a page at
 `#/<slug>`, such as `#/agents`). Deploy it by hand whenever what the page runs changes, such as
 `@assistant-ui/appos-host`. From the repo's root:

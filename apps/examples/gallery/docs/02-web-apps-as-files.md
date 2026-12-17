@@ -4,7 +4,7 @@ When you use a web app today, you don't run it. Someone else's computer does. Yo
 
 Desktop apps used to work differently. An app was a file. You downloaded it, it ran on your computer, and your documents were files next to it. If the company went away, the app kept working, and your documents were still yours.
 
-appOS brings that model to web apps.
+Alto brings that model to web apps.
 
 ## How web apps became services
 
@@ -16,15 +16,15 @@ So web apps became services. The developer runs the app, holds the data, and dec
 
 ## An app is a file
 
-In appOS, a web app is one file: a signed web bundle (`.swbn`). It holds the app's pages and, if the app has one, its backend.
+In Alto, a web app is one file: a signed web bundle (`.swbn`). It holds the app's pages and, if the app has one, its backend.
 
 You can put the file on any website, send it to a friend, or keep a copy. Wherever it comes from, it is checked the same way: by its signature, not by where it was downloaded. The developer's key decides what the app is. The app itself needs no server: only your files need a host, and you pick it.
 
 ## Your data is files too
 
-An app that needs a backend doesn't get a server of its own. Each file gets one. When you make a board or a repository, appOS starts a small backend for that file alone, with its own database, on a host you choose.
+An app that needs a backend doesn't get a server of its own. Each file gets one. When you make a board or a repository, Alto starts a small backend for that file alone, with its own database, on a host you choose.
 
-That host can be appOS Cloud or a computer you own, and some apps keep files on your device. It's like a Word document: you can keep it on your laptop or put it on a shared drive, and Word works the same either way. The host runs the app's code for your file. It doesn't own the app, and it doesn't own the file.
+That host can be Alto Cloud or a computer you own, and some apps keep files on your device. It's like a Word document: you can keep it on your laptop or put it on a shared drive, and Word works the same either way. The host runs the app's code for your file. It doesn't own the app, and it doesn't own the file.
 
 A backend for one file is small. It serves a handful of people, not millions. That makes it cheap to run, and simple enough that anyone can host it.
 
@@ -32,7 +32,7 @@ A backend for one file is small. It serves a handful of people, not millions. Th
 
 Running someone else's code used to mean trusting them. Executable files spread more malware than anything else in history.
 
-appOS keeps the web's answer. Every app runs in the browser's sandbox, on an origin of its own, so it can't read another app's data or the shell's. Its backend runs in a sandbox on the host. An app gets your AI provider, your microphone or your files only when you say so, and never sees a key.
+Alto keeps the web's answer. Every app runs in the browser's sandbox, on an origin of its own, so it can't read another app's data or the shell's. Its backend runs in a sandbox on the host. An app gets your AI provider, your microphone or your files only when you say so, and never sees a key.
 
 ## What changes
 
@@ -43,10 +43,10 @@ appOS keeps the web's answer. Every app runs in the browser's sandbox, on an ori
 
 ## What it isn't
 
-appOS is not local-first. A file lives in one place, like a document on a shared drive, and everyone who opens it talks to that one copy. There are no replicas to keep in sync.
+Alto is not local-first. A file lives in one place, like a document on a shared drive, and everyone who opens it talks to that one copy. There are no replicas to keep in sync.
 
-It is not a new platform you have to trust either. It builds on the web: web bundles, origins, service workers, OAuth. Anyone can build an appOS shell or host by following the same standards.
+It is not a new platform you have to trust either. It builds on the web: web bundles, origins, service workers, OAuth. Anyone can build an Alto shell or host by following the same standards.
 
 ---
 
-Installing an app should be as easy as downloading a file, as safe as opening a website, open to anyone, and work on every device. The web almost got there. appOS adds the rest: apps that are files you can keep.
+Installing an app should be as easy as downloading a file, as safe as opening a website, open to anyone, and work on every device. The web almost got there. Alto adds the rest: apps that are files you can keep.

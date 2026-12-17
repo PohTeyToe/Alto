@@ -1,7 +1,7 @@
 # CodeStorage
 
 `apps/codestorage` (did:web:appos.assistant-ui.workers.dev:apps:codestorage,
-DID document `workers/dashboard/public/apps/codestorage/did.json`) is git in appOS: each file
+DID document `workers/dashboard/public/apps/codestorage/did.json`) is git in Alto: each file
 is one repository, and the file's LiveWorker (`appos.actors.Repo`,
 `apps/codestorage/backend/`) is its git server. The repository is a bare git
 repo whose files (refs, objects, packs) live in the LiveWorker's own SQLite
@@ -9,7 +9,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
 (`src/git.ts`).
 
 - **Git from anywhere:** once the file's owner opens it to the web
-  (`appos.openWeb`, appOS's own prompt),
+  (`appos.openWeb`, Alto's own prompt),
   stock git reaches `fetch()` at the file's address plus `.git`:
   `git clone https://appos.assistant-ui.workers.dev/simon/new-repository.git`
   (folders and spaces percent-encoded: `…/simon/My%20Work/Engine%20room.git`;
@@ -27,9 +27,9 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   100 MB: past 16 MB it's hashed as it inflates, never held whole, and clones
   get it as it's stored; the app doesn't show it.
 - **Members, signed in:** a repository nobody opened to the web clones for
-  its members through appOS's own sign-in. Once per machine,
+  its members through Alto's own sign-in. Once per machine,
   `node scripts/appos.mjs git-setup` (or `appos git-setup`) points git at
-  `appos git-credential`; the first clone of each file opens appOS to allow
+  `appos git-credential`; the first clone of each file opens Alto to allow
   git there, and the helper keeps and refreshes that file's token.
   The token is the file's: the person's role, capped
   on every request, listed and revoked in the Share sheet.
@@ -73,10 +73,10 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   Insights: commits over time, contributors, languages (`src/insights.tsx`).
   Clone (the URL with Copy, Make clonable, tokens), Repositories. The read
   queries behind these (each row's last commit, a path's history, activity,
-  languages) are in `src/git.ts` and run on the server. A request through appOS carries
+  languages) are in `src/git.ts` and run on the server. A request through Alto carries
   1 MB at most, so bigger uploads go up in parts. A file from v1 keeps its repository
   on this device (IndexedDB, `src/store.ts`, only a cache: Safari wipes it at
-  every quit). When it is opened signed in, appOS moves the file to the person's host
+  every quit). When it is opened signed in, Alto moves the file to the person's host
   under the same id. If they own it and the file there is empty, the app
   uploads its history (a bundle, in parts) and name, reads them back
   (`src/move.ts`), and only then deletes the copy on this device. It tries

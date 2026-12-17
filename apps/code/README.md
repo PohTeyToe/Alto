@@ -79,7 +79,7 @@ enables for it alone (`enabledExtensionProposedApi`; their typings are in
 `src/vscode-dts/`). Extensions come from Open VSX (the
 Visual Studio Marketplace's terms allow only Microsoft's products). Webviews
 run on `https://<uuid>.vscode-cdn.net/stable/<commit>/…` for now; serving
-them from appOS needs a wildcard origin and its own service worker.
+them from Alto needs a wildcard origin and its own service worker.
 
 The terminal is Linux: [unkernel](https://github.com/pithings/unkernel),
 Linux compiled to WebAssembly, booting Alpine with git and Node.js, with no
@@ -103,7 +103,7 @@ GPL-2.0 written offer (`linux/vite.ts` puts them there, from
 `contact` from `linux.json` (contact@assistant-ui.com). `node apps/code/linux/source.ts apps/code/linux.json` downloads
 that source, checked, into `apps/code/linux-source/<unkernel version>/`
 (gitignored): the copy the offer is answered from. A copy of it
-for the published image is kept as one tar in appOS's R2 bucket (`appos-blobs`,
+for the published image is kept as one tar in Alto's R2 bucket (`appos-blobs`,
 `linux-source/code/<unkernel version>.tar`, put there with
 `wrangler r2 object put`): keep one for every image that is published.
 Bumping unkernel fails the build until its pins are updated. It
@@ -145,7 +145,7 @@ did on the app's origin, but its storage is its own: extensions can't read
 the app origin's storage (the secrets, the sandbox's records) or change what
 the app's origin serves, and they reach the workspace only through the store
 port. The extension host page is the one page the manifest lets the
-companion origin open (`appos.companion`). Off appOS's per-app origins (`pnpm app dev code`) the extension
+companion origin open (`appos.companion`). Off Alto's per-app origins (`pnpm app dev code`) the extension
 host stays on the page's origin. The runner's Extension Development Host is a
 frame of the app's page on the app's origin, which the sandbox lets run
 (`workers/sandbox/src/frame-policy.ts`); its extensions run on the companion origin
@@ -172,7 +172,7 @@ Embedded by a site (appos-host), the app opens a workspace the page sends
    for a second one (reload the frame to send another). A start that fails
    before `code:ready` (storage refused, say) posts `code:seed-failed` alone.
 
-Only `window.parent` is heard, and anything else is ignored. In appOS each
+Only `window.parent` is heard, and anything else is ignored. In Alto each
 of the app's files is a workspace of its own, "Workspace" in a folder named by
 the file's id (`appos.liveFile()`), deleted with the file
 (`appos.onLiveFileRemoved()`); a tab of its own opens "Workspace". Either
@@ -180,8 +180,8 @@ opens `?folder=` instead, which File > Open Recent sets (the web workbench has
 no Open Folder without a remote); embedded, `?folder=` wins over the seed
 until the page sends a seed this device doesn't hold yet.
 
-Extensions get appOS's AI as a language model:
-`vscode.lm.selectChatModels({ vendor: "appos" })` returns one model, "appOS"
+Extensions get Alto's AI as a language model:
+`vscode.lm.selectChatModels({ vendor: "appos" })` returns one model, "Alto"
 (id `appos`), in any window of the app, and its `sendRequest` streams the
 reply, text and tool calls both ways. A string in `sendRequest`'s
 `modelOptions.model` goes to the shell as the model the extension asks for
@@ -190,12 +190,12 @@ reply, text and tool calls both ways. A string in `sendRequest`'s
 provider serves). The built-in extension only names the
 vendor; the workbench serves the model from the page
 (`languageModelProvider`, `embedder-language-model.patch`, `src/language-model.ts`), which makes
-each call with @assistant-ui/appos's `aiCall`, so nothing of appOS's AI reaches the
+each call with @assistant-ui/appos's `aiCall`, so nothing of Alto's AI reaches the
 extension host. Calls spend the person's AI, so the workbench asks before
 each extension's first request ("The extension 'X' wants to use the language
-models provided by appOS") and remembers an Allow; after a refusal it asks again on the next request. Every extension shares
+models provided by Alto") and remembers an Allow; after a refusal it asks again on the next request. Every extension shares
 the extension host's realm, so the workbench knows which extension asks only
-by the id the extension host claims, as in desktop VS Code. In appOS the
+by the id the extension host claims, as in desktop VS Code. In Alto the
 shell's provider answers; embedded, the site's `services.ai`. Its errors
 arrive as `vscode.LanguageModelError`s: `not-configured` as NotFound,
 `denied` as NoPermissions, `rate-limited` and `over-limit` as Blocked. A
@@ -220,7 +220,7 @@ extension, the runner (`extensions/runner/`), contributes the
   cross-origin isolation, which an embed doesn't have). The commands keep their
   flags, except that esbuild builds for the browser and `@ai-sdk/anthropic`
   and `@ai-sdk/openai` become a model over `vscode.lm` with the `appos` vendor
-  (`extensions/runner/ai-sdk-shim.ts`), so the extension runs on appOS's AI with no
+  (`extensions/runner/ai-sdk-shim.ts`), so the extension runs on Alto's AI with no
   key. The outputs' folder gets a `.build-hash`: a hash of the sources (the
   workspace less node_modules and the outputs), the dependencies' manifests
   and the runner itself, then the files the build wrote. A build whose hash
@@ -238,7 +238,7 @@ extension, the runner (`extensions/runner/`), contributes the
   store (`vscode-userdata:`) is the workbench's own. Restart reloads the dev
   host; Stop (Shift+F5) or its × closes it; its Editor button and the status
   bar's "Extension Development Host" switch between the two. It follows
-  appOS's light or dark as the editor does, changes included. Its extension
+  Alto's light or dark as the editor does, changes included. Its extension
   host's console shows in the Debug Console. `envFile` is ignored, with a
   notice.
 

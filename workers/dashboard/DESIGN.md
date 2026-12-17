@@ -1,6 +1,6 @@
 # The shell's design
 
-The appOS shell (this dashboard) is drawn in the Base design system: https://base-omega-six.vercel.app/. Base's rules are
+The Alto shell (this dashboard) is drawn in the Base design system: https://base-omega-six.vercel.app/. Base's rules are
 written out in `src/lib/skills/design.md`, the same page Developer's assistant reads to style the apps it makes. This
 page says how the shell applies them: which token holds which Base value, and where the shell keeps its own.
 
@@ -65,7 +65,7 @@ Corners: `--radius-xs` 5px, `--radius-sm` 7px, `--radius-md` 10px, `--radius-lg`
 popover), `--radius-xl` 20px (a dialog, the composer), `--radius-full` for every control.
 
 Shadow: only what floats. `--menu-shadow` and `--dialog-shadow` are a hairline ring under two soft layers, as the
-appOS layer draws them.
+Alto layer draws them.
 
 Type: the system font. Sizes by name, in `type.css`: 12/16 caption, 13/18 ui, 14/20 body, 16/22 heading, 24 a page's
 title.

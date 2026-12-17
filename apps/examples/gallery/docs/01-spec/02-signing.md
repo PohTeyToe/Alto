@@ -1,17 +1,17 @@
 # Signing and identity
 
-Every appOS app is signed, and every app is its own DID. The DID decides the origin the app runs on, so it decides whose data the app can see. Only keys the DID lists can put code on that origin.
+Every Alto app is signed, and every app is its own DID. The DID decides the origin the app runs on, so it decides whose data the app can see. Only keys the DID lists can put code on that origin.
 
 ## Signed bundles
 
 An app file is a Web Bundle (`.wbn`, version b2) with two more sections, which other Web Bundle readers skip:
 
 - `integrity`: `[ { "index" => SHA-256, "primary" => SHA-256 }, responses ]`, where `responses` is one 32-byte SHA-256 per index entry, in index order, each over the bytes the index points at (the response, `[headers, body]`). The SHA-256 of this section is the build hash: the build's name, the same whether it is signed or not.
-- `signature`: `[ [ key, sig ], … ]`. `key` is a multikey (`z6Mk…`, Ed25519); `sig` signs the line `appos-bundle-integrity` and a newline, then the build hash. A key type appOS doesn't know is skipped and doesn't count as a signer.
+- `signature`: `[ [ key, sig ], … ]`. `key` is a multikey (`z6Mk…`, Ed25519); `sig` signs the line `appos-bundle-integrity` and a newline, then the build hash. A key type Alto doesn't know is skipped and doesn't count as a signer.
 
 The app's DID is its manifest's `appos.did`. Each file checks on its own, so a bundle on any static host that answers Range requests opens file by file.
 
-A build with a file of 4 MiB or more is still a Signed Web Bundle (`.swbn`), until appOS bundles hash big files in pieces: an integrity block in front of a `.wbn`, as in the [integrity signature explainer](https://github.com/WICG/webpackage/blob/main/explainers/integrity-signature.md), in the form Chrome and wbn-sign write.
+A build with a file of 4 MiB or more is still a Signed Web Bundle (`.swbn`), until Alto bundles hash big files in pieces: an integrity block in front of a `.wbn`, as in the [integrity signature explainer](https://github.com/WICG/webpackage/blob/main/explainers/integrity-signature.md), in the form Chrome and wbn-sign write.
 
 - Magic `F0 9F 96 8B F0 9F 93 A6`, version `32 62 00 00` (`2b\0\0`). Other versions are refused.
 - Attributes: `{"webBundleId": "<the app's DID>"}`.
@@ -23,8 +23,8 @@ A signature only counts if its key is one the DID lists. A key that merely sits 
 ## DIDs
 
 - **`did:key:z6Mk…`**: an Ed25519 key. Only that key can sign the app, ever: the key is the identity. Needs no network. Apps you make here, push from a folder or install unsigned are `did:key` apps. Choose it when you want the key fixed for good.
-- **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of appOS's learns which app runs. Without the header the app doesn't install. `appos publish` refuses a document served without it, and so do `appos push` and `appos dev` when they sign; all three only warn when nothing is served there yet.
-- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for appOS named `appos` ([below](#a-plc-key)).
+- **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of Alto's learns which app runs. Without the header the app doesn't install. `appos publish` refuses a document served without it, and so do `appos push` and `appos dev` when they sign; all three only warn when nothing is served there yet.
+- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for Alto named `appos` ([below](#a-plc-key)).
 
 Only canonical DIDs are accepted, checked before anything is hashed: a lowercase public host, no port, no `localhost`, `.local` or other special-use names, no IP addresses, `%XX` escapes in uppercase and only where needed, no query or fragment.
 
@@ -54,18 +54,18 @@ When your PDS holds the rotation key, as it does for most Bluesky accounts, ask 
 }
 ```
 
-Without it, nothing may sign the app: appOS refuses it and says the document has no Ed25519 key at `#appos`. To change the key, set `appos` to the new one and sign the next release with it ([Changing keys](#changing-keys)).
+Without it, nothing may sign the app: Alto refuses it and says the document has no Ed25519 key at `#appos`. To change the key, set `appos` to the new one and sign the next release with it ([Changing keys](#changing-keys)).
 
 ## Origins
 
-An app runs on an origin made for the page right around its frame: appOS, a site that embeds it, or another app. The label is a hash of the app's id (its DID, or an unsigned bundle's or URL app's URL) and that page's origin, as the browser names it:
+An app runs on an origin made for the page right around its frame: Alto, a site that embeds it, or another app. The label is a hash of the app's id (its DID, or an unsigned bundle's or URL app's URL) and that page's origin, as the browser names it:
 
 ```
 label  = base32(SHA-256(UTF-8 JSON [id, parent origin]))   lowercase, no padding, all 52 characters
 origin = https://<label>.apps.auiusercontent.com
 ```
 
-A page that brings a secret salt (32 random bytes; appOS keeps one per install, and any site may) runs a signed app, one named by its DID, on a label from the app's key in that salt. An unsigned bundle or URL app keeps the label above.
+A page that brings a secret salt (32 random bytes; Alto keeps one per install, and any site may) runs a signed app, one named by its DID, on a label from the app's key in that salt. An unsigned bundle or URL app keeps the label above.
 
 ```
 key    = base64url(HMAC-SHA-256(UTF-8 salt, UTF-8 "appos:copy-key\n" + id))
@@ -73,7 +73,7 @@ chain  = base64url(SHA-256(UTF-8 JSON ["appos:chain", parent origin, key]))
 label  = base32(SHA-256(UTF-8 JSON ["appos:chained", chain, id]))   all 52 characters
 ```
 
-The sandbox checks the label against the page's origin either way, so every page has its own copy of every app, with its own data, and can open, update or erase only that one. The salt only keeps the label from naming the app, or the page, to anyone without it. It never reaches an app's origin: the boot page gets the app's key, in its fragment (`#appos=`, `workers/dashboard/src/lib/fragment.ts`), and removes it before anything else runs on the origin. The sandbox's keep origin holds a copy of the salt (appOS always, a site when it calls `keepSalt()`), so a page that loses its own storage can still find its apps' data. App info shows the origin in appOS; `appos origin <did> --parent <origin>` prints an unsalted one. Labels that don't belong to an app always contain a hyphen, so they can never match one.
+The sandbox checks the label against the page's origin either way, so every page has its own copy of every app, with its own data, and can open, update or erase only that one. The salt only keeps the label from naming the app, or the page, to anyone without it. It never reaches an app's origin: the boot page gets the app's key, in its fragment (`#appos=`, `workers/dashboard/src/lib/fragment.ts`), and removes it before anything else runs on the origin. The sandbox's keep origin holds a copy of the salt (Alto always, a site when it calls `keepSalt()`), so a page that loses its own storage can still find its apps' data. App info shows the origin in Alto; `appos origin <did> --parent <origin>` prints an unsalted one. Labels that don't belong to an app always contain a hyphen, so they can never match one.
 
 ## The manifest
 
@@ -91,7 +91,7 @@ The sandbox checks the label against the page's origin either way, so every page
 
 ## What the sandbox checks
 
-The app's own origin checks every bundle before it runs it: one appOS hands over, or one it reads by range from where it is published. appOS can't skip any of this.
+The app's own origin checks every bundle before it runs it: one Alto hands over, or one it reads by range from where it is published. Alto can't skip any of this.
 
 1. The file is signed: a signature section, or a version 2b integrity block. Unsigned bundles are refused.
 2. Every signature matches the contents, and each file its hash before it is used.
@@ -112,7 +112,7 @@ No key is pinned unless you pin one. A bundle runs when a key its DID lists now 
 
 Remove a key from the document and the builds it signed stop opening (see above), so publish a build signed with the new key before you drop the old one.
 
-A person can [pin](03-updates.md#pin-to-a-key) their copy of a `did:web` or `did:plc` app to the key that signed it: appOS then installs only that key's builds. The document still decides: a pinned copy stops, as any does, when its key is removed.
+A person can [pin](03-updates.md#pin-to-a-key) their copy of a `did:web` or `did:plc` app to the key that signed it: Alto then installs only that key's builds. The document still decides: a pinned copy stops, as any does, when its key is removed.
 
 ## Publish an app
 
@@ -139,13 +139,13 @@ The did.json lists the public key:
 }
 ```
 
-Keys are written with mode 600. `appos sign` takes a folder (built first if it has a build script) or a `.wbn`, and signs it with appOS's own signer, which also signs the bundle's file list so it loads from any static host that answers Range requests. To ship new versions to installed copies, see [Updates](03-updates.md).
+Keys are written with mode 600. `appos sign` takes a folder (built first if it has a build script) or a `.wbn`, and signs it with Alto's own signer, which also signs the bundle's file list so it loads from any static host that answers Range requests. To ship new versions to installed copies, see [Updates](03-updates.md).
 
 ## Apps of your own
 
-When you install an unsigned `.wbn` or make a dev app, appOS makes a new Ed25519 key for that one app in the browser. Keys are never shared between apps, and they can't be exported. The app becomes that key's `did:key`, and every update is signed with the same key, so the origin and its data stay. A dev app's preview and its home screen copy use two keys, so they keep separate data.
+When you install an unsigned `.wbn` or make a dev app, Alto makes a new Ed25519 key for that one app in the browser. Keys are never shared between apps, and they can't be exported. The app becomes that key's `did:key`, and every update is signed with the same key, so the origin and its data stay. A dev app's preview and its home screen copy use two keys, so they keep separate data.
 
-The key lives only in this browser's storage. Clearing site data for appOS loses it, and with it the app's origin: the app can be installed again, but as a new app with empty data. There is no key backup yet.
+The key lives only in this browser's storage. Clearing site data for Alto loses it, and with it the app's origin: the app can be installed again, but as a new app with empty data. There is no key backup yet.
 
 `appos push` does the same from the command line. It keeps one key per folder in `~/.config/appos/keys/`.
 
@@ -153,7 +153,7 @@ The key lives only in this browser's storage. Clearing site data for appOS loses
 
 Anyone can fork an app they have, at any time: "Fork…" in the app's menu on the home screen. A fork is the build that runs on this device, signed again with a new key made here ([Apps of your own](#apps-of-your-own)). So it is a new `did:key` app on a new origin, and the person who forked it is its publisher: only their key signs its updates. The original stays installed and keeps updating.
 
-appOS also offers Fork, after one confirm, when an app won't open: its DID no longer lists the key that signed it, its build is below its publisher's floor with no newer one out, or its publisher can't be reached to check it. That includes a build its publisher blocked. The block still protects what it is for, because a fork gets nothing of the publisher's.
+Alto also offers Fork, after one confirm, when an app won't open: its DID no longer lists the key that signed it, its build is below its publisher's floor with no newer one out, or its publisher can't be reached to check it. That includes a build its publisher blocked. The block still protects what it is for, because a fork gets nothing of the publisher's.
 
 **What a fork is made of.** The bundle's files, unchanged, and its manifest with three fields removed and one added:
 
@@ -161,7 +161,7 @@ appOS also offers Fork, after one confirm, when an app won't open: its DID no lo
 - `appos.heritage` is added (below).
 - `appos.build` is the next one after the original's, as for any bundle signed on a device.
 
-Only a bundle packed by appOS's packer (`appos sign`, `appos push`, `@assistant-ui/appos/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
+Only a bundle packed by Alto's packer (`appos sign`, `appos push`, `@assistant-ui/appos/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
 
 **What a fork doesn't get.** Everything an app has is kept under its DID, so a new DID starts with none of it:
 
@@ -183,7 +183,7 @@ Where a fork came from, in its signed manifest, so it travels with the bundle:
 }
 ```
 
-- An array, oldest first. A fork of a fork appends one entry. appOS reads the last 32.
+- An array, oldest first. A fork of a fork appends one entry. Alto reads the last 32.
 - `did` (required) is the DID of the app forked from. `name`, `version` and `build` are that app's when it was forked, and `forked` is the day, `YYYY-MM-DD`. All four are optional. An entry without a `did` string is skipped.
 - **It is credit, nothing else.** Whoever signs a bundle writes its heritage, and anyone can write any. Nothing is granted on it, no check of an app's identity reads it, and it never gets a check mark. App info shows the last entry as "Forked from Mail by example.com".
 
@@ -191,7 +191,7 @@ Where a fork came from, in its signed manifest, so it travels with the bundle:
 
 A file belongs to its app, so a fork starts with none. The original's files stay with the original, and open in it as before.
 
-- **Files on a host.** After a fork, appOS offers the files of the original that the person owns: "Also fork your 3 files?". Each one the person agrees to is copied on its host into a new file of the fork ([`_fork`](08-live-workers.md#forking-a-file)). The copy has the file's data: its database and its blobs. It never has the vault (the file's sign-ins, and the key that opens what the app sealed), and it isn't shared with anyone. Later, the Files app has "Fork into Mail…" on each of the original's files you own, and appOS asks before each: "Fork Plan into your fork of Mail?" Only a fork you made on this device is offered, by appOS's own record of making it.
+- **Files on a host.** After a fork, Alto offers the files of the original that the person owns: "Also fork your 3 files?". Each one the person agrees to is copied on its host into a new file of the fork ([`_fork`](08-live-workers.md#forking-a-file)). The copy has the file's data: its database and its blobs. It never has the vault (the file's sign-ins, and the key that opens what the app sealed), and it isn't shared with anyone. Later, the Files app has "Fork into Mail…" on each of the original's files you own, and Alto asks before each: "Fork Plan into your fork of Mail?" Only a fork you made on this device is offered, by Alto's own record of making it.
 - **Data on the device.** What the original kept in its origin's storage isn't copied.
 
 ## Who an app is by
@@ -199,9 +199,9 @@ A file belongs to its app, so a fork starts with none. The original's files stay
 - `did:web`: "by simonfarshid.com ✓" once its origin verified it.
 - `did:plc`: "by did:plc:… ✓".
 - `did:key`, made here (a dev app, `appos push`, or a [fork](#forks)): "Made on this device". A fork also says "Forked from Mail by example.com", with no check mark.
-- `did:key`, installed from an unsigned `.wbn`: "Unsigned". It has no publisher signature; appOS signed it on this device so it can run in its own sandbox.
+- `did:key`, installed from an unsigned `.wbn`: "Unsigned". It has no publisher signature; Alto signed it on this device so it can run in its own sandbox.
 - `did:key`, a bundle signed by someone else's key: "Unverified publisher".
 
 ## Save an app file
 
-"Download", in an app's menu on the home screen or in App info, saves the exact bundle its origin verified, as `<name>-<version>.wbn` (`.swbn` for one signed so). Installed somewhere else, it keeps its DID, and runs on that appOS's origin for it. A `did:key` app shows there as "Unverified publisher", because only this device holds its key: updates can only come from here.
+"Download", in an app's menu on the home screen or in App info, saves the exact bundle its origin verified, as `<name>-<version>.wbn` (`.swbn` for one signed so). Installed somewhere else, it keeps its DID, and runs on that Alto's origin for it. A `did:key` app shows there as "Unverified publisher", because only this device holds its key: updates can only come from here.

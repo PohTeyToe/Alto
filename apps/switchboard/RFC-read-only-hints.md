@@ -37,7 +37,7 @@ client that listed a tool before the owner changed it is refused when it calls.
 
 ## What stays the same
 
-- **Viewers still call nothing.** appOS gives a file's custom connection only to its owner and editors
+- **Viewers still call nothing.** Alto gives a file's custom connection only to its owner and editors
   (`platformConnections` in `workers/cloud/app-runner.ts`), so a viewer can't spend the key of whoever added it. A
   read-only tool still runs with that key.
 - **Owners and editors call what's on.** Only the owner changes switches and limits, as only the owner adds and
@@ -55,11 +55,11 @@ Both are in #1271. Dropping the table and the column brings back today's behavio
 
 ## Alternatives considered
 
-- **Open read-only tools to viewers.** This is the obvious use of the hint, but appOS refuses a viewer's call through a
+- **Open read-only tools to viewers.** This is the obvious use of the hint, but Alto refuses a viewer's call through a
   file's custom connection, on purpose (above). Allowing it would mean changing that platform rule. This RFC doesn't
   propose that.
 - **Trust the hint to widen access anywhere.** Rejected. A hint is a claim of the server's, so it only narrows.
-- **Enforce hints in appOS for every app's MCP server.** appOS never sees an app's tools; Switchboard is where tools
+- **Enforce hints in Alto for every app's MCP server.** Alto never sees an app's tools; Switchboard is where tools
   from many servers meet, so it is the one place that knows each tool's hints.
 
 ## Not in this RFC
