@@ -101,12 +101,16 @@ code {
   padding: 20px 24px 32px;
   min-width: 0;
 }
-.content:has(.view) {
+.example-content {
+  padding: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 20px;
+}
+.example-head {
+  flex: none;
+  padding: 20px 24px 12px;
 }
 .content h1 {
   font-size: 22px;
@@ -324,27 +328,24 @@ code {
   font-size: 12.5px;
 }
 
-/* App | Code | Source: tabs at the top of one panel with what they show, a hairline under them. */
+/* App | Code | Source: full-bleed tabs under the example header, a hairline separating the stage below. */
 .view {
-  margin-top: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 420px;
   min-width: 0;
+  overflow: hidden;
 }
 .tabs {
   flex: none;
   display: flex;
-  gap: 4px;
-  padding: 0 8px;
+  gap: 18px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--border);
 }
 .tabs a {
-  padding: 8px 10px;
+  padding: 8px 0;
   margin-bottom: -1px;
   color: var(--muted);
   text-decoration: none;
@@ -862,18 +863,24 @@ code {
     background: var(--bg);
     color: inherit;
   }
-  .content,
-  .content:has(.view) {
+  .content {
+    padding: 16px 16px 24px;
+  }
+  .example-content {
     display: block;
     overflow: visible;
-    padding: 16px 16px 24px;
+    padding: 0;
+  }
+  .example-head {
+    padding: 16px 16px 10px;
   }
   /* Five tabs, each on one line, fit a phone's width. */
   .tabs {
-    gap: 0;
+    gap: 14px;
+    padding: 0 16px;
   }
   .tabs a {
-    padding: 6px;
+    padding: 8px 0;
     white-space: nowrap;
   }
   .view {

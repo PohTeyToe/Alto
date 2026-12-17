@@ -89,13 +89,15 @@ export function App() {
           <doc.Page section={route.file} />
         </main>
       ) : (
-        <main className="content" key={example.slug}>
-          <h1>{example.title}</h1>
-          <Prose example={example} />
-          {example.base && <StartsFrom base={example.base} />}
-          {/* The tabs and what they show are one panel. Each tab stays mounted once it has been open, hidden under the
-              others, so switching back is instant and the app keeps its state; Code and Source are drawn ahead, hidden
-              (useMounted), so the first switch shows them at once. */}
+        <main className="content example-content" key={example.slug}>
+          <div className="example-head">
+            <h1>{example.title}</h1>
+            <Prose example={example} />
+            {example.base && <StartsFrom base={example.base} />}
+          </div>
+          {/* The tabs and what they show fill the rest of the pane. Each tab stays mounted once it has been open,
+              hidden under the others, so switching back is instant and the app keeps its state; Code and Source are
+              drawn ahead, hidden (useMounted), so the first switch shows them at once. */}
           <div className="view">
             <div className="tabs" role="tablist" aria-label="View">
               <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
