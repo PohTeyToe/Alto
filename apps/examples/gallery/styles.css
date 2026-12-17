@@ -481,6 +481,9 @@ code {
   text-align: left;
   cursor: pointer;
 }
+.shell-piece {
+  display: block;
+}
 .shell-command {
   display: flex;
   flex-direction: column;

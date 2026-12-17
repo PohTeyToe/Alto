@@ -123,8 +123,12 @@ const shifted = (p: Piece) =>
       ? `[data-line] { margin-inline-start: ${p.shift}ch; }`
       : "";
 
-/** A command's lines with no padding above, so its first line sits beside its icon. */
-const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; }`;
+/**
+ * A command's lines with no padding above, so its first line sits beside its icon, and no scroll bar: Diffs scrolls
+ * its code sideways (overflow-x: scroll), and where scroll bars take room (Safari, scroll bars shown) that adds a
+ * track under every piece. Its lines wrap, so nothing needs it.
+ */
+const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { overflow-x: hidden; scrollbar-width: none; }`;
 
 /** How a call ended: failed (an error result), done (a result came back), or unknown (none in the trace). */
 const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
@@ -190,6 +194,9 @@ interface Piece {
   lang?: "bash" | "text";
   shift?: number;
   body?: true;
+  /** The heredoc this piece's last line opens (`<<'EOF'`), or closes (its last line is the delimiter). */
+  opens?: string;
+  closes?: true;
 }
 
 /**
@@ -209,13 +216,13 @@ function pieces(command: string): Piece[] {
     if (!open) continue;
     const end = lines.findIndex((l, j) => j > i && l.replace(/^\t+/, "") === open[2]);
     if (end < 0) continue;
-    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
+    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", opens: open[0] });
     bash = [];
     const at = /^ */.exec(lines[i])![0].length;
     const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
     const text = lines.slice(i + 1, end).join("\n");
     out.push({ ...(target ? { name: target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }), text, shift: at + 2, body: true });
-    out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at });
+    out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at, closes: true });
     i = end;
   }
   if (bash.length) out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
@@ -242,22 +249,72 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
         </span>
         <span className="shell-command">
           {parts.map((p, i) => (
-            <File
-              key={i}
-              file={{ name: p.name, contents: p.text, lang: p.lang }}
-              options={{
-                theme: THEMES,
-                disableFileHeader: true,
-                disableLineNumbers: true,
-                overflow: "wrap",
-                unsafeCSS: `${COMMAND} ${shifted(p)}`,
-              }}
-            />
+            <CommandPiece key={i} piece={p} />
           ))}
         </span>
       </button>
       {response.element}
     </>
+  );
+}
+
+/** A heredoc's delimiter, `<<'EOF'` and its closing `EOF`: one muted pair, whatever the bash grammar made of them. */
+const DELIMITER = "[data-delimiter] { color: var(--muted) !important; }";
+
+/**
+ * One piece of a command, highlighted. A heredoc's closing line is all delimiter; on the line that opens one, the
+ * tokens that make up `<<'EOF'` are marked after Diffs draws them (again whenever it draws them again).
+ */
+function CommandPiece({ piece: p }: { piece: Piece }) {
+  const el = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const host = el.current?.querySelector("diffs-container");
+    const root = host?.shadowRoot;
+    if (!p.opens || !host) return;
+    const mark = (root: ShadowRoot) => {
+      const line = [...root.querySelectorAll("[data-line]")].pop();
+      if (!line) return;
+      let left = p.opens!.length;
+      for (const span of [...line.querySelectorAll("span")].reverse()) {
+        if (left <= 0 || span.children.length) continue;
+        const text = span.textContent ?? "";
+        if (text.trim() === "") continue;
+        span.setAttribute("data-delimiter", "");
+        left -= text.length;
+      }
+    };
+    let observer: MutationObserver | undefined;
+    const start = () => {
+      if (!host.shadowRoot) return false;
+      mark(host.shadowRoot);
+      observer = new MutationObserver(() => mark(host.shadowRoot!));
+      observer.observe(host.shadowRoot, { childList: true, subtree: true });
+      return true;
+    };
+    let frame = 0;
+    const wait = () => {
+      if (!start()) frame = requestAnimationFrame(wait);
+    };
+    if (root) start();
+    else wait();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [p.opens]);
+  return (
+    <span ref={el} className="shell-piece">
+      <File
+        file={{ name: p.name, contents: p.text, lang: p.lang }}
+        options={{
+          theme: THEMES,
+          disableFileHeader: true,
+          disableLineNumbers: true,
+          overflow: "wrap",
+          unsafeCSS: `${COMMAND} ${shifted(p)} ${DELIMITER}${p.closes ? " [data-line] span { color: var(--muted) !important; }" : ""}`,
+        }}
+      />
+    </span>
   );
 }
 
