@@ -65,9 +65,10 @@ examples/
       prompt.md        optional: what the agent that made it was asked (its Source tab)
       trajectory.atif.json  optional: that agent's run, as ATIF (its Source tab), which
                        `node scripts/trajectory.ts <session log> <area>/<example>` writes from a Claude Code log
-      base.json        optional: the repository folder and commit the agent started from, and the base's text of
-                       each file it changed, which `node scripts/base.ts <area>/<example> <GitHub URL> <commit>
-                       [<folder>] [<ref>]` writes; the Code tab then highlights exactly what the agent changed
+      base.json        optional: what the agent started from (one of bases/, or a GitHub folder at a commit), and
+                       the base's text of each file it changed, which `node scripts/base.ts <area>/<example>
+                       bases/<name>` (or `<GitHub URL> <commit> [<folder>] [<ref>]`) writes; the Code tab then
+                       highlights exactly what the agent changed
       app/             the appOS app, a package of its own
         package.json   its dependencies (appOS's packages from the workspace, "workspace:*"; its Code tab
                        shows them at main's published versions), and its scripts: dev, build, typecheck
@@ -93,7 +94,8 @@ examples/
         api/           optional: the backend, <route>.ts served at /api/<route>
         tsconfig.json, .gitignore, src/index.css
 bases/               the apps an example's agent starts from (react-vite/: React, Vite and TypeScript at their
-                     smallest), plain folders outside the workspace, as anyone would copy them
+                     smallest), plain folders outside the workspace, as anyone would copy them. appOS's repository
+                     is private, so a Bakeoff run starts from one as a run that wrote it byte for byte (React and Vite's: Run 30)
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
   docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format, then
                      each <nn>-<folder>/ as a folder of its own (01-spec/, 02-essays/)
@@ -121,10 +123,10 @@ lines it changed and the files it added; for the others, the lines it teaches, w
 their text, so an edit can't move one onto another line. The trees are [`@pierre/trees`](https://trees.software)
 and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based viewer, light or dark with the page.
 Last comes Source (`#/<slug>/source`), where the example came from, as a chat: the prompt it was made from as the
-person's message, with the model and effort the agent ran at, then the agent's turns, its words and each tool call
-as a row that opens to what it ran and what came back (`gallery/Transcript.tsx`, reading the run with atif-ui's ATIF
-reader); an example that keeps neither says so. React and Vite keeps both: Vite's React template, and a Bakeoff run
-that added appOS to it.
+person's message, then the agent's turns under the model and effort it ran at, its words and its tool calls (shell
+commands as lines after a ">" green or red by how they ended, folded by cmdfold; a click opens what came back), and
+the run's totals at the end (`gallery/Transcript.tsx`, reading the run with atif-ui's ATIF reader); an example that
+keeps neither says so. React and Vite keeps both: `bases/react-vite`, and a Bakeoff run that added appOS to it.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
 example's app has a copy of that app (Asking for permission, The built-in dialog, Spend limit and Failing an AI call

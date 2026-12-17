@@ -361,7 +361,7 @@ code {
   width: 100%;
   max-width: 600px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 56px 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -390,8 +390,14 @@ code {
   gap: 8px;
   align-items: center;
   margin: 0;
+}
+.agent-name {
+  font-weight: 500;
+}
+.agent-effort {
+  margin-left: -4px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .avatar {
   display: inline-grid;
@@ -406,7 +412,6 @@ code {
 .totals {
   color: var(--muted);
   font-size: 12px;
-  text-align: center;
 }
 .call {
   border: 1px solid var(--border);
@@ -447,6 +452,7 @@ code {
   gap: 2px;
 }
 .shell-row {
+  position: relative;
   display: grid;
   grid-template-columns: 1.5ch minmax(0, 1fr);
   gap: 0.5ch;
@@ -465,6 +471,15 @@ code {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+/* A command of more than one line: a thin line from under its ">" to its last line, so it reads as one. */
+.shell-row[data-multi]::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 25px;
+  bottom: 6px;
+  border-left: 1px dotted var(--muted);
 }
 .shell-mark {
   font: 600 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace;

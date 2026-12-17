@@ -64,20 +64,20 @@ function turnsOf(document: AtifTrajectoriesDocument | undefined, prompt: string 
   return { turns, cwd: atifCwd(root) };
 }
 
-/** A Claude model's id as people say it ("claude-opus-5-5": "Claude Opus 5.5"), any other model's as it is. */
+/** A Claude model's id as people say it ("claude-opus-5-5": "Opus 5.5"), any other model's as it is. */
 const modelName = (id: string) => {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d))?(?:-\d{8})?$/.exec(id);
-  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ""}` : id;
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ""}` : id;
 };
 
 const EFFORTS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 
-/** The model the agent ran on, and the effort when the trace records it: "Claude Opus 5.5 · Medium". */
-function modelLine(document: AtifTrajectoriesDocument): string | undefined {
+/** The model the agent ran on, as people say it, and the effort when the trace records it. */
+function modelOf(document: AtifTrajectoriesDocument): { name: string; effort?: string } | undefined {
   const model = document.trajectories[0]?.trajectory.agent?.model;
   if (!model?.name) return undefined;
   const effort = model.reasoning_effort;
-  return [modelName(model.name), effort && (EFFORTS[effort] ?? effort)].filter(Boolean).join(" · ");
+  return { name: modelName(model.name), ...(effort && { effort: EFFORTS[effort] ?? effort }) };
 }
 
 const tokens = (n: number) => (n < 1000 ? `${n}` : n < 1e6 ? `${Math.round(n / 100) / 10}k` : `${Math.round(n / 1e5) / 10}M`);
@@ -164,31 +164,16 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
   );
 }
 
-/** A heredoc body's grammar, by the extension of the file it writes (only those shiki-langs.ts loads). */
-const LANGS: Record<string, string> = {
-  ts: "typescript",
-  mts: "typescript",
-  cts: "typescript",
-  tsx: "tsx",
-  jsx: "tsx",
-  js: "javascript",
-  mjs: "javascript",
-  cjs: "javascript",
-  json: "json",
-  html: "html",
-  css: "css",
-  md: "markdown",
-};
 const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1/;
 const TARGET = /(?:>>?|\btee\s+(?:-a\s+)?)\s*(['"]?)([^\s'";&|<>]+)\1/;
 
 /**
- * A folded command as pieces to highlight: bash, except a heredoc's body, which is in the language of the file it
- * writes (`cat > vite.config.ts <<'EOF'`: TypeScript), or plain text when it writes none or one of another kind.
+ * A folded command as pieces to highlight: bash, except a heredoc's body, which is named for the file it writes
+ * (`cat > vite.config.ts <<'EOF'`), so Diffs picks its language from the name as the Code tab's does, or plain text.
  * cmdfold leaves heredoc bodies as they were, so their lines are the agent's.
  */
-function pieces(command: string): { name: string; text: string; lang: string }[] {
-  const out: { name: string; text: string; lang: string }[] = [];
+function pieces(command: string): { name: string; text: string; lang?: "bash" | "text"; indent?: number }[] {
+  const out: { name: string; text: string; lang?: "bash" | "text"; indent?: number }[] = [];
   const lines = command.split("\n");
   let bash: string[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -200,8 +185,10 @@ function pieces(command: string): { name: string; text: string; lang: string }[]
     out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
     bash = [];
     const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
-    const ext = target?.split("/").pop()?.split(".").slice(1).pop()?.toLowerCase();
-    out.push({ name: target ?? "heredoc.txt", text: lines.slice(i + 1, end).join("\n"), lang: (ext && LANGS[ext]) ?? "text" });
+    const text = lines.slice(i + 1, end).join("\n");
+    // The body reads as its command's content: one step in from the line that opens it.
+    const indent = /^ */.exec(lines[i])![0].length + 2;
+    out.push(target ? { name: target.split("/").pop()!, text, indent } : { name: "heredoc.txt", text, lang: "text", indent });
     i = end - 1;
   }
   if (bash.length) out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash" });
@@ -211,18 +198,26 @@ function pieces(command: string): { name: string; text: string; lang: string }[]
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const response = useResponse(action, cwd);
   const state = stateOf(action);
+  const parts = pieces(fold(action.canonical!.shell_command!.command));
+  const multi = parts.length > 1 || parts[0].text.includes("\n");
   return (
     <>
-      <button type="button" className="shell-row" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={response.open}>
+      <button type="button" className="shell-row" data-multi={multi || undefined} aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={response.open}>
         <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
           &gt;
         </span>
         <span className="shell-command">
-          {pieces(fold(action.canonical!.shell_command!.command)).map((p, i) => (
+          {parts.map((p, i) => (
             <File
               key={i}
-              file={{ name: p.name, contents: p.text, lang: p.lang as "bash" }}
-              options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: COMMAND }}
+              file={{ name: p.name, contents: p.text, lang: p.lang }}
+              options={{
+                theme: THEMES,
+                disableFileHeader: true,
+                disableLineNumbers: true,
+                overflow: "wrap",
+                unsafeCSS: p.indent ? `${COMMAND} [data-line] { padding-inline-start: ${p.indent}ch; }` : COMMAND,
+              }}
             />
           ))}
         </span>
@@ -266,7 +261,7 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
   const document = useLoaded(trajectory);
   if ((prompt && asked === undefined) || (trajectory && !document)) return <p className="muted pad">Loading…</p>;
   const { turns, cwd } = turnsOf(document, asked);
-  const model = document && modelLine(document);
+  const model = document && modelOf(document);
   const firstAgent = turns.findIndex((t) => t.who === "agent");
   const totals = document && totalsLine(document);
   return (
@@ -283,7 +278,8 @@ export default function Transcript({ prompt, trajectory }: { prompt?: () => Prom
                 <span className="avatar" aria-hidden="true">
                   ✳
                 </span>
-                {model}
+                <span className="agent-name">{model.name}</span>
+                {model.effort && <span className="agent-effort">· {model.effort}</span>}
               </p>
             )}
             {turn.parts.map((part, j) => (

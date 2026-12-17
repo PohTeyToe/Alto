@@ -6,7 +6,9 @@ function App() {
   return (
     <main>
       <h1>Hello</h1>
-      <button onClick={() => setCount((c) => c + 1)}>Clicked {count} times</button>
+      <button onClick={() => setCount((c) => c + 1)}>
+        Clicked {count} {count === 1 ? "time" : "times"}
+      </button>
     </main>
   );
 }

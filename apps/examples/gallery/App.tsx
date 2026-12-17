@@ -137,8 +137,15 @@ export function App() {
 
 type Tab = "app" | "code" | "source";
 
-/** The repository folder an agent made the example from, at the commit it started from, linked. */
+/** What an agent made the example from: one of the gallery's own bases, or a repository folder at a commit, linked. */
 function StartsFrom({ base }: { base: Base }) {
+  if (!base.url || !base.commit) {
+    return (
+      <p className="muted starts-from">
+        Starts from <code>{base.path}</code>, a minimal app of the gallery's own; the Code tab highlights what the agent changed.
+      </p>
+    );
+  }
   const repo = base.url.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "");
   return (
     <p className="muted starts-from">
