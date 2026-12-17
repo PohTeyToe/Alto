@@ -418,9 +418,6 @@ importers:
 
   apps/examples/examples/01-packing/02-nextjs/app:
     dependencies:
-      '@assistant-ui/appos':
-        specifier: workspace:*
-        version: link:../../../../../../packages/appos
       next:
         specifier: ^16.4.6
         version: 16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -431,6 +428,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@assistant-ui/appos':
+        specifier: workspace:*
+        version: link:../../../../../../packages/appos
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

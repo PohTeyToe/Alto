@@ -1,1 +1,1 @@
-{ "setup": ["npm install --no-package-lock"] }
+{ "setup": ["pnpm install --frozen-lockfile"] }

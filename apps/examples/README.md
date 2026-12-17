@@ -98,10 +98,10 @@ examples/
 bases/               the apps an example's agent starts from (react-vite/: React, Vite and TypeScript at their
                      smallest; next/: a Next.js App Router app at its smallest), plain folders outside the
                      workspace, as anyone would copy them. appOS's repository is private, so a Bakeoff run starts
-                     from one as a run that wrote it byte for byte (React and Vite's: Run 38; A Next.js app's: Run 40)
+                     from one as a run that wrote it byte for byte (React and Vite's: Run 55; A Next.js app's: Run 56)
                      Each one's bakeoff.json names its setup, the commands Bakeoff runs in it before the agent
-                     starts ({ "setup": ["npm install --no-package-lock"] }: no lockfile the agent didn't make); a
-                     run from one gives the same as its base's setup
+                     starts ({ "setup": ["pnpm install --frozen-lockfile"] }: from its committed pnpm-lock.yaml,
+                     its package.json naming pnpm); a run from one gives the same as its base's setup
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
   docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format, then
                      each <nn>-<folder>/ as a folder of its own (01-spec/, 02-essays/)

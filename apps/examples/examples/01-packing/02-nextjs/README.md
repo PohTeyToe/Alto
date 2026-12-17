@@ -4,8 +4,8 @@ A small Next.js app, made an appOS app by a coding agent (see Source). It wrappe
 
 ## Notes
 
-The app started as `bases/next`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 51. It started from Run 40, a run that wrote `bases/next` byte for byte (appOS's repository is private, so Bakeoff can't fetch it), with the base's dependencies installed before the agent began (`npm install`, its `bakeoff.json`). What differs here from what the run left, so the app builds inside appOS's repo:
+The app started as `bases/next`. The agent was Claude Code (Opus 5.5) in Bakeoff's Run 58. It started from Run 56, a run that wrote `bases/next` byte for byte (appOS's repository is private, so Bakeoff can't fetch it), with its dependencies installed from its lockfile before the agent began (`pnpm install --frozen-lockfile`, the base's `bakeoff.json`). What differs here from what the run left, so the app builds inside appOS's repo:
 
 - `package.json` takes `@assistant-ui/appos` from the workspace (`"workspace:*"`) instead of `^0.0.40`; the Code tab shows it at main's published version.
-- The run's `package-lock.json` is left out: appOS's workspace lockfile holds the app's dependencies.
+- The app's `pnpm-lock.yaml` is the run's, for a copy installed on its own; inside appOS's repo the workspace's lockfile holds its dependencies.
 - The trajectory writes email addresses (npm's maintainers, in the output of `npm view`) as `<email>`.
