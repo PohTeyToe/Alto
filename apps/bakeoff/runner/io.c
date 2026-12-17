@@ -24,6 +24,15 @@
 //   {"k","sp","n","p","null":<id>}   the command's open of /dev/null that <id> keeps
 //   {"k","p","null":<id>,"fd":<fd>}  bash made it the command's fd (1 stdout, 2 stderr)
 //
+// And where else a command writes through a redirection (`> files.txt`, `>> .gitignore`, `2> errs.txt`): for each open
+// bash makes to write any other path (outside the run's record), the path as written and where it is, whether it
+// appends, and the file's size before and after the open; then, as each later command starts and as the call ends,
+// how big each such file of the call has grown (stat, never its content):
+//
+//   {"k","sp","n","p","redirect":<id>,"path":<as written>,"abs":<path>,"append":0|1,"before":<size>|-1,"after":<size>}
+//   {"k","p","redirect":<id>,"fd":<fd>}                 bash made it the command's fd
+//   {"k","p","redirect":<id>,"size":<size>}             its size now (when it changed, as this process last saw it)
+//
 // What a program can tell: its stdout or stderr is a pipe, not the character device /dev/null is (a check few make:
 // GNU tar skips reading what it would write to /dev/null, and reads it instead).
 #define _GNU_SOURCE
@@ -47,6 +56,7 @@
 
 static char cmd[160];  // "k":"…","sp":…,"n":…  of the command the shell is at; empty: none
 static char call[80];  // "k":"…" of the call
+static void grown(void);
 #define CAP (64 * 1024)
 /** The fds of this process that are a /dev/null keeper's pipe, by fd: its id ("<pid>-<n>"), or empty. */
 static char sinks[1024][24];
@@ -83,6 +93,9 @@ int stat(const char *restrict path, struct stat *restrict buf) {
   static int (*real)(const char *restrict, struct stat *restrict);
   if (!real) real = dlsym(RTLD_NEXT, "stat");
   if (path && told(path)) {
+    int saved = errno;
+    grown();
+    errno = saved;
     errno = ENOTDIR;
     return -1;
   }
@@ -226,6 +239,84 @@ static int keeper(int flags) {
   return w;
 }
 
+/** `text` as a JSON string's inside, in out (cut to fit). */
+static void json(char *out, size_t size, const char *text) {
+  size_t at = 0;
+  for (const unsigned char *c = (const unsigned char *)text; *c && at + 7 < size; c++) {
+    if (*c == '"' || *c == '\\') out[at++] = '\\', out[at++] = (char)*c;
+    else if (*c < 0x20) at += (size_t)snprintf(out + at, size - at, "\\u%04x", *c);
+    else out[at++] = (char)*c;
+  }
+  out[at] = 0;
+}
+
+#define LIST "/trace/bakeoff/redirects.tsv"
+
+/** bash opened `path` to write, for the command it is at: say so, and list it to measure later (grown). */
+static void redirected(int fd, const char *path, int flags, long long before) {
+  static int count;
+  struct stat st;
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) return;
+  char id[24], abs[1024], cwd[768], p[1100], a[2100], line[4096];
+  snprintf(id, sizeof id, "r%d-%d", (int)getpid(), ++count);
+  if (path[0] == '/') snprintf(abs, sizeof abs, "%s", path);
+  else snprintf(abs, sizeof abs, "%s/%s", getcwd(cwd, sizeof cwd) ? cwd : ".", path);
+  json(p, sizeof p, path);
+  json(a, sizeof a, abs);
+  emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"redirect\":\"%s\",\"path\":\"%s\",\"abs\":\"%s\",\"append\":%d,\"before\":%lld,\"after\":%lld}\n", cmd, (int)getpid(), id, p, a, flags & O_APPEND ? 1 : 0, before, (long long)st.st_size));
+  if (fd < 1024) snprintf(sinks[fd], sizeof sinks[fd], "%s", id);
+  // The list the shells measure from: the call, the id, the file (its inode, so a new file at the path isn't taken
+  // for it) and where it is.
+  int list = real_open(LIST, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644);
+  if (list < 0) return;
+  char k[64] = "";
+  const char *q = strchr(call, ':');
+  if (q && q[1] == '"') snprintf(k, sizeof k, "%.*s", (int)(strcspn(q + 2, "\"")), q + 2);
+  int len = snprintf(line, sizeof line, "%s\t%s\t%llu\t%s\n", k, id, (unsigned long long)st.st_ino, abs);
+  if (len > 0 && len < (int)sizeof line && !strchr(abs, '\n')) (void)!write(list, line, (size_t)len);
+  real_close(list);
+}
+
+/** As a command starts, and as the call ends: how big the call's redirected files are now, each when it changed. */
+static void grown(void) {
+  static struct { char id[24]; long long size; } seen[256];
+  if (!call[0] || !real_open) return;
+  char k[64] = "";
+  const char *q = strchr(call, ':');
+  if (q && q[1] == '"') snprintf(k, sizeof k, "%.*s", (int)(strcspn(q + 2, "\"")), q + 2);
+  int list = real_open(LIST, O_RDONLY | O_CLOEXEC);
+  if (list < 0) return;
+  static char text[65536];
+  ssize_t n = read(list, text, sizeof text - 1);
+  real_close(list);
+  if (n <= 0) return;
+  text[n] = 0;
+  size_t klen = strlen(k);
+  for (char *line = text, *next; line && *line; line = next) {
+    next = strchr(line, '\n');
+    if (next) *next++ = 0;
+    if (strncmp(line, k, klen) != 0 || line[klen] != '\t') continue;
+    char *id = line + klen + 1, *ino = strchr(id, '\t'), *abs = ino ? strchr(ino + 1, '\t') : NULL;
+    if (!abs) continue;
+    *ino++ = 0, *abs++ = 0;
+    static int (*real_stat)(const char *, struct stat *);
+    if (!real_stat) real_stat = dlsym(RTLD_NEXT, "stat");
+    struct stat st;
+    if (real_stat(abs, &st) != 0 || (unsigned long long)st.st_ino != strtoull(ino, NULL, 10)) continue;
+    int slot = -1;
+    for (int i = 0; i < 256; i++) {
+      if (strcmp(seen[i].id, id) == 0) { slot = i; break; }
+      if (slot < 0 && !seen[i].id[0]) slot = i;
+    }
+    if (slot < 0) continue;
+    if (strcmp(seen[slot].id, id) == 0 && seen[slot].size == (long long)st.st_size) continue;
+    snprintf(seen[slot].id, sizeof seen[slot].id, "%s", id);
+    seen[slot].size = (long long)st.st_size;
+    char out[256];
+    emit(out, snprintf(out, sizeof out, "{%s,\"p\":%d,\"redirect\":\"%s\",\"size\":%lld}\n", call, (int)getpid(), id, (long long)st.st_size));
+  }
+}
+
 int open(const char *path, int flags, ...) {
   if (!real_open) real_open = dlsym(RTLD_NEXT, "open");
   if (!real_close) real_close = dlsym(RTLD_NEXT, "close");
@@ -243,6 +334,17 @@ int open(const char *path, int flags, ...) {
     errno = saved;
     if (fd >= 0) return fd;
   }
+  if (path && cmd[0] && (flags & O_ACCMODE) == O_WRONLY && strncmp(path, "/trace/", 7) != 0) {
+    struct stat st;
+    long long before = stat(path, &st) == 0 ? (long long)st.st_size : -1;
+    int fd = real_open(path, flags, mode);
+    if (fd >= 0) {
+      int saved = errno;
+      redirected(fd, path, flags, before);
+      errno = saved;
+    }
+    return fd;
+  }
   return real_open(path, flags, mode);
 }
 
@@ -252,7 +354,9 @@ static void moved(int from, int to) {
   memcpy(sinks[to], sinks[from], sizeof sinks[to]);
   if (sinks[to][0] && (to == 1 || to == 2) && call[0]) {
     char line[160];
-    emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"null\":\"%s\",\"fd\":%d}\n", call, (int)getpid(), sinks[to], to));
+    // A redirect's id starts with r; a /dev/null keeper's is its pid's.
+    const char *key = sinks[to][0] == 'r' ? "redirect" : "null";
+    emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"%s\":\"%s\",\"fd\":%d}\n", call, (int)getpid(), key, sinks[to], to));
   }
 }
 

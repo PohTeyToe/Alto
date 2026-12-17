@@ -39,6 +39,12 @@ export interface BakeoffCommand {
   output?: string;
   /** What it sent to /dev/null (`2>/dev/null`), by the fd it went to (both at once under stdout), as io.c kept it. */
   discarded?: { stdout?: string; stderr?: string; truncated?: true };
+  /**
+   * Where else it wrote through a redirection (`> files.txt`, `>> .gitignore`, `2> errs.txt`): the file (relative to the
+   * session's folder when it is in it), whether it was written over or appended to, which fd it was, and how many bytes
+   * the command added to it, by the file's size, when the record saw it after (never its content).
+   */
+  redirects?: { path: string; mode: "write" | "append"; fd: "stdout" | "stderr"; bytes?: number }[];
   truncated?: true;
   start_time: string;
   end_time?: string;
@@ -47,7 +53,7 @@ export interface BakeoffCommand {
 type Rec = { k: string; p: number; t: number; n?: number; o?: number; o1?: number; o2?: number; r?: "f" | "m" | "l"; f?: number; same?: 1; s?: number; ps?: number[]; c?: string; call?: string; end?: 1 };
 
 /** io.jsonl's lines (runner/io.c): a process the shell started for a command, and how a process ended. */
-type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number };
+type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number; redirect?: string; path?: string; abs?: string; append?: 0 | 1; after?: number; size?: number };
 
 /** A command's text as bash quoted it in `eval '<command>' < /dev/null` (Claude Code's), unquoted. */
 function unquote(call: string): string | undefined {
@@ -88,7 +94,7 @@ interface Cmd {
 }
 
 /** One call's commands, from its lines in the order they were written. */
-function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files: ReadonlyMap<string, string>): BakeoffCommand[] {
+function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files: ReadonlyMap<string, string>, cwd?: string): BakeoffCommand[] {
   const cmds: Cmd[] = [];
   /** Per process: the commands whose status the next status it reports settles (a pipeline's, together). */
   const procs = new Map<number, { group: Cmd[]; spoiled: boolean; child?: number }>();
@@ -201,6 +207,28 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files
     const to = fds.has(1) ? "stdout" : "stderr";
     if (text) d[to] = (d[to] ?? "") + text;
   }
+  // Each redirect to a file (io.c): its command, its fd, and the bytes it added, from the file's last size the record saw
+  // after its open and before the file's next open (a later command's writes to it are that one's).
+  io.forEach((e, i) => {
+    if (e.redirect === undefined || e.abs === undefined || e.after === undefined) return;
+    const cmd = byId.get(`${e.sp}/${e.n}`);
+    if (!cmd) return;
+    const id = e.redirect;
+    const until = io.findIndex((o, j) => j > i && o.abs === e.abs && o.after !== undefined);
+    let fd: number | undefined;
+    let size: number | undefined;
+    for (let j = i + 1; j < (until < 0 ? io.length : until); j++) {
+      const o = io[j]!;
+      if (o.redirect !== id) continue;
+      if (o.fd !== undefined && fd === undefined) fd = o.fd;
+      if (o.size !== undefined) size = o.size;
+    }
+    // The fd can come after the file's next open (both opened by one command: `> a 2>> a`).
+    fd ??= io.find((o, j) => j > i && o.redirect === id && o.fd !== undefined)?.fd;
+    if (fd !== 1 && fd !== 2) return;
+    const path = cwd && e.abs.startsWith(`${cwd.replace(/\/$/, "")}/`) ? e.abs.slice(cwd.replace(/\/$/, "").length + 1) : e.abs;
+    (cmd.out.redirects ??= []).push({ path, mode: e.append ? "append" : "write", fd: fd === 1 ? "stdout" : "stderr", ...(size !== undefined && { bytes: Math.max(0, size - e.after) }) });
+  });
   // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
   // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each
   // boundary moved back to the start of the UTF-8 character it falls in, so neighbours share no character.
@@ -287,6 +315,7 @@ export function addBakeoffCommands(doc: AtifTrajectoriesDocument, files: Readonl
   const bash: Action[] = doc.trajectories.flatMap((t) => t.steps.flatMap((s) => s.actions ?? [])).filter((a) => a.canonical?.shell_command && a.name === "Bash");
   for (const action of bash) {
     const command = action.canonical!.shell_command!.command;
+    const cwd = action.canonical!.shell_command!.cwd;
     const after = action.start_time ? Date.parse(action.start_time) / 1000 - 5 : -Infinity;
     // The first call since the action started whose command is this one (of a long one, the record keeps the start;
     // Claude Code may run it after a `cd` back to where the session started, which is then its first command).
@@ -298,7 +327,7 @@ export function addBakeoffCommands(doc: AtifTrajectoriesDocument, files: Readonl
     if (i < 0) continue;
     const [{ k, recs }] = unmatched.splice(i, 1);
     const out = files.get(`bakeoff/out/${k}.txt`);
-    const commands = commandsOf(recs, out === undefined ? undefined : new TextEncoder().encode(out), io.get(k) ?? [], files);
+    const commands = commandsOf(recs, out === undefined ? undefined : new TextEncoder().encode(out), io.get(k) ?? [], files, cwd);
     if (commands.length) ((action.extensions ??= {})[BAKEOFF_NAMESPACE] ??= {}).commands = commands;
   }
 }

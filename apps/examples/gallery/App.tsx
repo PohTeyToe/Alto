@@ -28,6 +28,10 @@ function useRoute(): { slug: string; file?: string } {
 // has one, Code; a host and an app have Host Code and App Code; a file in the URL opens the tab of its codebase), then
 // Source: the prompt the example was made from and the agent's run that made it, as a conversation (Transcript.tsx),
 // or an empty state for an example that keeps neither.
+/** A file of the agent's repository (the example's app folder) as a link to it in the Code tab, when the example keeps it. */
+const fileHref = (example: (typeof examples)[number], path: string) =>
+  example.codebases.some((c) => c.files.some((f) => f.path === `app/${path}`)) ? `#/${example.slug}/app/${path}` : undefined;
+
 export function App() {
   const route = useRoute();
   const doc = DOCS.find((d) => d.slug === route.slug);
@@ -142,7 +146,7 @@ export function App() {
                 (example.prompt || example.trajectory ? (
                   <section className="pane transcript-pane">
                     <Suspense fallback={<div className="transcript-scroll" />}>
-                      <Transcript prompt={example.prompt} trajectory={example.trajectory} />
+                      <Transcript prompt={example.prompt} trajectory={example.trajectory} fileHref={(path) => fileHref(example, path)} />
                     </Suspense>
                   </section>
                 ) : (
