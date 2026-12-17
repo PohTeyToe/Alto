@@ -46,7 +46,7 @@ export function HeaderMenus() {
         {first ? (
           <Avatar label={first.label} image={first.image} />
         ) : (
-          <span className="avatar avatar-blank" aria-hidden>
+          <span className="avatar" aria-hidden>
             <Icon name="user" />
           </span>
         )}

@@ -212,87 +212,49 @@ body {
 .tab-bar:has(> .app-tabs[hidden]) {
   display: none;
 }
-/* appOS in the menu bar: its mark alone, as a menu bar's first item, with no box around it, on Home or off. */
-.menu-bar .home-tab,
-.menu-bar .home-tab.active {
+/* appOS's mark (src/components/HomeTab.tsx), the link to Home: its mark alone, as the menu bar's first item, with no box
+   around it, on Home or off. */
+.home-tab {
   --icon: 16px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 22px;
   height: 22px;
-  justify-content: center;
   /* Its mark over a tab's icon: the tab bar's 8px and a tab's 10px. */
   margin: 0 0 0 7px;
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
   background: none;
-  transition: background-color 150ms ease-in-out;
-}
-.menu-bar .home-tab:hover,
-.menu-bar .home-tab.active:hover,
-.menu-bar button.icon-button:hover {
-  background: var(--bar-hover);
-}
-.menu-bar .header-menus {
-  gap: 2px;
-}
-.menu-bar button.icon-button {
-  width: 22px;
-  height: 22px;
-  color: var(--fg);
-}
-.menu-bar .header-avatar {
-  width: 24px;
-  height: 24px;
-}
-.menu-bar .header-avatar .avatar {
-  width: 20px;
-  height: 20px;
-}
-.menu-bar .avatar-blank {
-  color: var(--fg);
-}
-/* A finger needs more to hit: the bar and what is in it grow. */
-@media (pointer: coarse) {
-  .shell {
-    --bar-h: 36px;
-  }
-  .menu-bar .home-tab,
-  .menu-bar button.icon-button,
-  .menu-bar .header-avatar {
-    width: 30px;
-    height: 30px;
-  }
-  /* The mark stays over a tab's icon. */
-  .menu-bar .home-tab {
-    margin-left: 3px;
-  }
-  .menu-bar .header-avatar .avatar {
-    width: 22px;
-    height: 22px;
-  }
-}
-
-/* appOS's mark (src/components/HomeTab.tsx): the link to Home, in the menu bar (above). */
-.home-tab {
-  flex: none;
-  display: flex;
-  align-items: center;
   text-decoration: none;
   outline: none;
+  transition: background-color 150ms ease-in-out;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+.home-tab:hover,
+.menu-bar button.icon-button:hover {
+  background: var(--bar-hover);
 }
 
 .home-tab:focus-visible {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
-/* Account menu at the end of the header (HeaderMenus.tsx). */
+.menu-bar button.icon-button {
+  width: 22px;
+  height: 22px;
+  color: var(--fg);
+}
+
+/* Account menu at the end of the menu bar (HeaderMenus.tsx). */
 .header-menus {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: none;
   margin-left: auto;
   padding-left: 8px;
@@ -301,8 +263,8 @@ body {
 .header-avatar {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -310,9 +272,30 @@ body {
 }
 
 .header-avatar .avatar {
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
   font-size: var(--text-caption);
+}
+
+/* A finger needs more to hit: the bar and what is in it grow. */
+@media (pointer: coarse) {
+  .shell {
+    --bar-h: 36px;
+  }
+  .home-tab,
+  .menu-bar button.icon-button,
+  .header-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  /* The mark stays over a tab's icon. */
+  .home-tab {
+    margin-left: 3px;
+  }
+  .header-avatar .avatar {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 .header-avatar:hover .avatar,
@@ -323,10 +306,6 @@ body {
 .header-avatar:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--muted);
-}
-
-.avatar-blank {
-  color: var(--muted);
 }
 
 .menu.header-menu {
