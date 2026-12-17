@@ -156,7 +156,7 @@ const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : actio
  * at most half the viewport's and scrolling inside, with an arrow at what it points to. Radix moves focus into it and
  * closes it on Esc or a click outside; focus goes back to the call. Nothing behind it dims.
  */
-function Response({ action, command, cwd, onClose }: { action: Action; command?: BakeoffCommand; cwd?: string; onClose?: () => void }) {
+function Response({ action, command, pipedTo, cwd, onClose }: { action: Action; command?: BakeoffCommand; pipedTo?: string; cwd?: string; onClose?: () => void }) {
   const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
   return (
     <Popover.Portal>
@@ -180,7 +180,7 @@ function Response({ action, command, cwd, onClose }: { action: Action; command?:
         }}
       >
         <div className="response-scroll" tabIndex={-1}>
-          {command ? <CommandResponse command={command} /> : <pre className="response-body">{output || "No output."}</pre>}
+          {command ? <CommandResponse command={command} pipedTo={pipedTo} /> : <pre className="response-body">{output || "No output."}</pre>}
         </div>
         <Popover.Arrow className="response-arrow" width={12} height={6} />
       </Popover.Content>
@@ -212,7 +212,7 @@ const sizeOf = (n: number) => (n === 1 ? "1 byte" : n < 1024 ? `${n} bytes` : n 
  * the Code tab when the example has the file), what it sent to /dev/null (under a "discarded" divider, stdout muted),
  * and its exit status when it isn't 0, in red.
  */
-function CommandResponse({ command: c }: { command: BakeoffCommand }) {
+function CommandResponse({ command: c, pipedTo }: { command: BakeoffCommand; pipedTo?: string }) {
   const cut = c.truncated ? "\n…" : "";
   const shown = (text?: string) => (text ? `${text.replace(/\n$/, "")}${cut}` : undefined);
   const split = c.stdout !== undefined || c.stderr !== undefined;
@@ -240,7 +240,9 @@ function CommandResponse({ command: c }: { command: BakeoffCommand }) {
           {r.fd === "stderr" && !!r.bytes && ` (${sizeOf(r.bytes)})`}
         </p>
       ))}
-      {out === undefined && err === undefined && !gone && !c.redirects?.length && <p className="terminal-none">{c.truncated ? "Its output wasn't kept." : "No output"}</p>}
+      {out === undefined && err === undefined && !gone && !c.redirects?.length && (
+        <p className="terminal-none">{pipedTo ? <>Piped to <code>{pipedTo}</code></> : c.truncated ? "Its output wasn't kept." : "No output"}</p>
+      )}
       {gone && (
         <div className="terminal-discarded">
           <p className="terminal-divider">discarded</p>
@@ -676,6 +678,8 @@ interface Statement {
   endLine: number;
   end: number;
   role: Role;
+  /** The next command in the pipeline when this statement's stdout is piped into it (`pnpm build | tail -30`). */
+  pipedTo?: string;
   /** The last time it ran (a loop's body runs more than once), or "skipped": it never did. */
   ran: BakeoffCommand | "skipped";
 }
@@ -723,8 +727,15 @@ function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[
     const close = closes.get(i);
     const last = close !== undefined && close >= 0 ? close : i;
     const hit = ran.get(i) ?? "skipped";
-    out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, role: statementRole(l.slice(start, end), hit), ran: hit });
+    const pipes = /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd());
+    out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, role: statementRole(l.slice(start, end), hit), ran: hit, ...(pipes && { pipedTo: "" }) });
   });
+  for (let i = 0; i < out.length; i++) {
+    if (out[i]!.pipedTo === "") {
+      const next = out[i + 1];
+      out[i]!.pipedTo = next ? lines[next.line]!.slice(next.start, next.endLine === next.line ? next.end : undefined).trim() : undefined;
+    }
+  }
   return out;
 }
 
@@ -911,7 +922,8 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
     }),
     [opened, boxes],
   );
-  const picked = opened !== undefined && opened >= 0 ? statements?.[opened]?.ran : undefined;
+  const pickedStmt = opened !== undefined && opened >= 0 ? statements?.[opened] : undefined;
+  const picked = pickedStmt?.ran;
   const hovered = hover === undefined ? undefined : statements?.[hover];
   return (
     <Popover.Root open={opened !== undefined} onOpenChange={(open) => !open && setOpened(undefined)}>
@@ -975,7 +987,13 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
         </span>
       </button>
       {opened !== undefined && (
-        <Response action={action} cwd={cwd} command={picked && picked !== "skipped" ? picked : undefined} onClose={() => row.current?.focus()} />
+        <Response
+          action={action}
+          cwd={cwd}
+          command={picked && picked !== "skipped" ? picked : undefined}
+          pipedTo={picked && picked !== "skipped" ? pickedStmt?.pipedTo : undefined}
+          onClose={() => row.current?.focus()}
+        />
       )}
     </Popover.Root>
   );

@@ -217,6 +217,7 @@ const STATE_COLOR: Record<CallState, string> = {
 interface Response {
   action: Action;
   command?: BakeoffCommand;
+  pipedTo?: string | undefined;
   cwd?: string | undefined;
 }
 
@@ -1520,6 +1521,7 @@ interface Statement {
   endLine: number;
   end: number;
   role: Role;
+  pipedTo?: string | undefined;
   /** The last time it ran (a loop's body runs more than once), or "skipped": it never did. */
   ran: BakeoffCommand | "skipped";
 }
@@ -1592,15 +1594,27 @@ function statementsOf(
     const close = closes.get(i);
     const last = close !== undefined && close >= 0 ? close : i;
     const hit = ran.get(i) ?? "skipped";
+    const pipes = /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd());
     out.push({
       line: i,
       start,
       endLine: last,
       end: last === i ? end : lines[last]!.length,
       role: statementRole(line.slice(start, end), hit),
+      ...(pipes && { pipedTo: "" }),
       ran: hit,
     });
   });
+  for (let i = 0; i < out.length; i++) {
+    if (out[i]!.pipedTo === "") {
+      const next = out[i + 1];
+      out[i]!.pipedTo = next
+        ? lines[next.line]!
+            .slice(next.start, next.endLine === next.line ? next.end : undefined)
+            .trim()
+        : undefined;
+    }
+  }
   return out;
 }
 
@@ -1856,8 +1870,9 @@ function ShellCommand({
       }),
     [opened, boxes],
   );
-  const picked =
-    opened !== undefined && opened >= 0 ? statements?.[opened]?.ran : undefined;
+  const pickedStmt =
+    opened !== undefined && opened >= 0 ? statements?.[opened] : undefined;
+  const picked = pickedStmt?.ran;
   const hovered = hover === undefined ? undefined : statements?.[hover];
 
   return (
@@ -1958,7 +1973,11 @@ function ShellCommand({
         response={{
           action,
           cwd,
-          ...(picked && picked !== "skipped" && { command: picked }),
+          ...(picked &&
+            picked !== "skipped" && {
+              command: picked,
+              pipedTo: pickedStmt?.pipedTo,
+            }),
         }}
         open={opened !== undefined}
         onClose={() => setOpened(undefined)}
@@ -2224,6 +2243,7 @@ function TerminalResponse({
   truncated,
   discarded,
   redirects,
+  pipedTo,
 }: {
   command: string;
   stdout: string | undefined;
@@ -2232,6 +2252,7 @@ function TerminalResponse({
   truncated: boolean;
   discarded?: BakeoffCommand["discarded"] | undefined;
   redirects?: BakeoffCommand["redirects"] | undefined;
+  pipedTo?: string | undefined;
 }) {
   const cut = truncated ? "\n…" : "";
   const shown = (text: string | undefined) =>
@@ -2283,7 +2304,15 @@ function TerminalResponse({
       ))}
       {!out && !err && !gone && !redirects?.length ? (
         <p className="text-muted-foreground text-xs">
-          {truncated ? "Its output wasn't kept." : "No output"}
+          {pipedTo ? (
+            <>
+              Piped to <span className="font-mono">{pipedTo}</span>
+            </>
+          ) : truncated ? (
+            "Its output wasn't kept."
+          ) : (
+            "No output"
+          )}
         </p>
       ) : null}
       {gone ? (
@@ -2331,6 +2360,7 @@ function ResponseBody({ response }: { response: Response }) {
         truncated={command.truncated === true}
         discarded={command.discarded}
         redirects={command.redirects}
+        pipedTo={response.pipedTo}
       />
     ) : (
       <TerminalResponse
