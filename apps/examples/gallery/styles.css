@@ -424,6 +424,14 @@ code {
   overflow: auto;
   min-height: 0;
 }
+.code .image {
+  display: block;
+  max-width: 100%;
+}
+.starts-from {
+  margin: 0;
+  max-width: 760px;
+}
 /* Phone: the example list and the file tree each as a select, code wrapped instead of scrolled sideways. */
 @media (max-width: 760px) {
   .layout {

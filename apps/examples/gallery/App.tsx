@@ -1,5 +1,6 @@
 import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
 import { DOCS, DOCS_AREA } from "./Docs.tsx";
 import { markdownHtml } from "./markdown.ts";
@@ -8,7 +9,7 @@ import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 const Source = lazy(() => import("./Source.tsx"));
 const Trajectory = lazy(() => import("./Trajectory.tsx"));
 
-// The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/main.tsx",
+// The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",
 // "#/ai/host/src/host.tsx"), or #/<slug>/trajectory and #/<slug>/prompt for those tabs. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-appos, #/signing/keys (gallery/Docs.tsx).
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
@@ -83,6 +84,7 @@ export function App() {
         <main className="content" key={example.slug}>
           <h1>{example.title}</h1>
           <Prose example={example} />
+          {example.base && <StartsFrom base={example.base} />}
           <div className="tabs" role="tablist" aria-label="View">
             <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
               App
@@ -150,6 +152,21 @@ function Empty({ tab, children }: { tab: "trajectory" | "prompt"; children: Reac
     <section className="pane empty-pane" id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
       <p className="muted">{children}</p>
     </section>
+  );
+}
+
+/** The repository folder an agent made the example from, at the commit it started from, linked. */
+function StartsFrom({ base }: { base: Base }) {
+  const repo = base.url.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "");
+  return (
+    <p className="muted starts-from">
+      Starts from{" "}
+      <a href={`${base.url.replace(/\.git$/, "")}/tree/${base.commit}${base.path && `/${base.path}`}`}>
+        {repo}
+        {base.path && `/${base.path}`}
+      </a>{" "}
+      at <code>{base.commit.slice(0, 7)}</code>; the Code tab highlights what the agent changed.
+    </p>
   );
 }
 
