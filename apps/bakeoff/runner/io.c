@@ -269,9 +269,12 @@ static int redirect_count;
  * so a viewer can diff what the redirection changed. Sets `id` and returns 1 on success, 0 otherwise.
  */
 static int snapshot_before(const char *path, char *id, size_t id_size) {
-  int src = real_open(path, O_RDONLY | O_CLOEXEC);
-  if (src < 0) return 0;
+  // Only a regular file is opened to read: opening a FIFO to read waits for a writer (bash itself, stuck here), and
+  // opening a device can act on it. O_NONBLOCK covers what the path became in between.
   struct stat st;
+  if (fstatat(AT_FDCWD, path, &st, 0) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > CAP) return 0;
+  int src = real_open(path, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+  if (src < 0) return 0;
   if (fstat(src, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > CAP) {
     real_close(src);
     return 0;
