@@ -263,13 +263,16 @@ export function Dashboard() {
   const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-invited");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but an app (an app's
-  // own icon opens its menu): under the focused element, or the dock's Search pill when nothing is focused.
+  // own icon opens its menu): under the focused element, or the dock's Search pill when nothing is focused. Never from
+  // the header or a dialog over Home.
   useEffect(() => {
     if (sheet) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
       const at = e.target instanceof Element ? e.target : document.body;
-      if (at.closest(".home-grid, .dock, [role=menu], [role=dialog], input, textarea, [contenteditable]")) return;
+      // Only on Home itself (or with nothing focused): not the header, Settings or any other dialog over it.
+      if ((at !== document.body && !at.closest(".home")) || document.querySelector("dialog[open]")) return;
+      if (at.closest(".home-grid, .dock, [role=menu], [role=dialog], dialog, input, textarea, [contenteditable]")) return;
       e.preventDefault();
       const r = (at === document.body ? document.querySelector(".home-find") ?? at : at).getBoundingClientRect();
       setMenu({ kind: "add", x: r.left, y: r.top });

@@ -27,6 +27,8 @@ Base's hard rules win over everything here.
 12. Copy is sentence case, with no exclamation marks and no emoji. A button's label starts with a verb.
 13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/Icon.tsx`).
 14. A menu a right-click or a long press opens has a keyboard path too: the menu key or Shift+F10 where focus is.
+15. Dialogs and sheets are native `<dialog>` elements (`components/Dialog.tsx`) with no role attribute: a selector for
+    "inside a dialog" matches `dialog`, not `[role=dialog]`.
 
 ## Density
 
