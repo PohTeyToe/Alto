@@ -55,8 +55,17 @@ export const KINDS_OF_RUN: readonly Kind[] = ["build", "base", "convert", "craft
  * What a build run starts from instead of an empty repository: a git repository at an https URL, at `ref` (its default
  * branch if none), only its folder `path` if given, with `commit` the commit the runner fetched, once it has; or the
  * files of run `run`, which ended. Either way the repository's first commit holds them, and the agent starts there.
+ * `setup`: shell commands the runner runs in the files before the agent starts (`npm install`), in the run's sandbox;
+ * without it, those the base's own bakeoff.json names ({ "setup": [...] }), if it has one. What they change goes into
+ * that first commit, so none of it is the agent's. `ran`: how each one it ran ended, its exit status and its time.
  */
-export type RunBase = { url: string; ref?: string; path?: string; commit?: string } | { run: number };
+export type RunBase = ({ url: string; ref?: string; path?: string; commit?: string } | { run: number }) & { setup?: string[]; ran?: SetupRan[] };
+/** One setup command the runner ran (RunBase.ran): it stops at the first that fails. */
+export interface SetupRan {
+  command: string;
+  exit: number;
+  ms: number;
+}
 
 /** The app a convert or craft run made: its name, its DID (a did:key of its own) and its bundle's size. Its bundle is the blob appKey(run). */
 interface App {
@@ -199,6 +208,9 @@ export const LIMITS = {
   app: 32 * 1024 * 1024,
   /** A part of it, base64, under the 1 MB request cap. */
   appPart: 700 * 1024,
+  /** A base's setup commands, and each one's characters. */
+  setup: 10,
+  setupCommand: 2_000,
   /** All of a run's trace together, in characters, and one piece of it: under the 1 MB request cap. */
   trace: 32 * 1024 * 1024,
   traceChunk: 700 * 1024,

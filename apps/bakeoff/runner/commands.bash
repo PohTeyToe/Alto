@@ -29,7 +29,18 @@ case "${BASH_EXECUTION_STRING-}" in
 *" && pwd -P >| /tmp/claude-"*"-cwd") ;;
 *) return 0 ;;
 esac
+# First, the shell again with io.c's library loaded (sandbox.sh builds it), the same pid, string and $0: how each
+# process it starts ends is recorded too. The library takes LD_PRELOAD out of what bash sees.
+if [[ -r /usr/local/lib/bakeoff-io.so && $(< /proc/$BASHPID/maps) != *bakeoff-io.so* ]]; then
+  LD_PRELOAD=/usr/local/lib/bakeoff-io.so builtin exec /bin/bash -c "$BASH_EXECUTION_STRING" "$0"
+fi
 builtin unset BASH_ENV
+# stderr, when it is the same file as stdout (Claude Code's output file, one open of it for both), gets an open of its
+# own, appending to the same file as before, so its offset says how far stderr's writes went, apart from stdout's. What
+# lands in the file, and in what order, stays the same. (Here: a redirection made in the trap would end with it.)
+if [[ -f /proc/$BASHPID/fd/1 && /proc/$BASHPID/fd/1 -ef /proc/$BASHPID/fd/2 ]]; then
+  exec 2>>"/proc/$BASHPID/fd/2"
+fi
 
 __bakeoff_dir=/trace/bakeoff
 __bakeoff_on=        # recording: from the agent's command on
@@ -54,11 +65,12 @@ __bakeoff_json() {
   builtin return 0
 }
 
-# How far the call's output file has grown (the larger of the call's shell's stdout and stderr offsets, both appending
-# to it), in __bakeoff_o; empty when neither is that file now (the shell redirected both).
+# How far the call's output file has grown, in __bakeoff_o (empty when the shell's stdout and stderr are both elsewhere
+# now), and by its stdout's writes and its stderr's (__bakeoff_o1, __bakeoff_o2: the offset after each one's last write,
+# since each appends; commands.bash gives stderr an open of its own as the call starts).
 __bakeoff_offset() {
   local fd k v pos ino
-  __bakeoff_o=
+  __bakeoff_o= __bakeoff_o1= __bakeoff_o2=
   for fd in 1 2; do
     pos= ino=
     # Not under 2>/dev/null: that would be the fd 2 it reads.
@@ -67,8 +79,15 @@ __bakeoff_offset() {
       case $k in pos:) pos=$v ;; ino:) ino=$v ;; esac
     done </proc/$__bakeoff_top/fdinfo/$fd
     [[ -n $ino && $ino == "$__bakeoff_ino" && $pos =~ ^[0-9]+$ ]] || continue
+    builtin printf -v "__bakeoff_o$fd" %s "$pos"
     [[ -z $__bakeoff_o || $pos -gt $__bakeoff_o ]] && __bakeoff_o=$pos
   done
+  builtin return 0
+}
+
+# The offsets, as JSON fields.
+__bakeoff_offsets() {
+  __bakeoff_f=${__bakeoff_o:+,\"o\":$__bakeoff_o}${__bakeoff_o1:+,\"o1\":$__bakeoff_o1}${__bakeoff_o2:+,\"o2\":$__bakeoff_o2}
   builtin return 0
 }
 
@@ -88,7 +107,8 @@ __bakeoff_status() {
 __bakeoff_end() {
   __bakeoff_status "$@"
   __bakeoff_offset
-  __bakeoff_write "{\"k\":\"$__bakeoff_k\",\"p\":$BASHPID,\"end\":1,\"t\":$EPOCHREALTIME${__bakeoff_o:+,\"o\":$__bakeoff_o},$__bakeoff_s}"
+  __bakeoff_offsets
+  __bakeoff_write "{\"k\":\"$__bakeoff_k\",\"p\":$BASHPID,\"end\":1,\"t\":$EPOCHREALTIME$__bakeoff_f,$__bakeoff_s}"
   builtin return 0
 }
 
@@ -99,6 +119,7 @@ __bakeoff_close() {
   [[ -n $__bakeoff_on && -z $__bakeoff_done ]] || builtin return 0
   __bakeoff_done=1
   __bakeoff_end "$@"
+  [[ -e /dev/null/bakeoff/end ]]
   builtin trap - DEBUG
   if [[ -n $__bakeoff_o && $__bakeoff_o -gt 0 && -f /proc/$__bakeoff_top/fd/1 ]]; then
     { /usr/bin/head -c 262144 "/proc/$__bakeoff_top/fd/1" | /usr/bin/iconv -f UTF-8 -t UTF-8 >"$__bakeoff_dir/out/$__bakeoff_k.txt"; } 2>/dev/null
@@ -198,8 +219,11 @@ __bakeoff_debug() {
   r=$__bakeoff_r
   __bakeoff_status "$s" "$@"
   __bakeoff_offset
+  __bakeoff_offsets
   __bakeoff_json "$c"
-  __bakeoff_write "{\"k\":\"$__bakeoff_k\",\"p\":$BASHPID,\"n\":$__bakeoff_n,\"t\":$EPOCHREALTIME${__bakeoff_o:+,\"o\":$__bakeoff_o}${r:+,\"r\":\"$r\"}$extra,$__bakeoff_s,\"c\":\"$__bakeoff_j\"}"
+  __bakeoff_write "{\"k\":\"$__bakeoff_k\",\"p\":$BASHPID,\"n\":$__bakeoff_n,\"t\":$EPOCHREALTIME$__bakeoff_f${r:+,\"r\":\"$r\"}$extra,$__bakeoff_s,\"c\":\"$__bakeoff_j\"}"
+  # The command, to io.c's library (a stat it answers itself), before bash starts any process for it.
+  [[ -e /dev/null/bakeoff/$__bakeoff_k/$BASHPID/$__bakeoff_n ]]
   builtin return 0
 }
 

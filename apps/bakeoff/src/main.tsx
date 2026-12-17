@@ -13,7 +13,7 @@ import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, confirm, ConfirmButton, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
-import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, CircleStop, Clock, Cloud, Cpu, FileCode, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck, Trash2 } from "lucide-react";
+import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, CircleStop, Clock, Cloud, Cpu, FileCode, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck, SquareTerminal, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -244,6 +244,8 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   const sameBase: RunBase | undefined = from?.base && ("run" in from.base ? from.base : { url: from.base.url, ...((from.base.commit ?? from.base.ref) && { ref: from.base.commit ?? from.base.ref }), ...(from.base.path && { path: from.base.path }) });
   const fromBase = sameBase ? baseText(sameBase) : "";
   const [baseWords, setBaseWords] = useState(left?.base ?? fromBase);
+  // The base's setup: one shell command line, run before the agent starts; empty, the base's own (its bakeoff.json).
+  const [setupWords, setSetupWords] = useState(from?.base?.setup?.join(" && ") ?? "");
   const [mode, setMode] = useState<Mode>(from?.craft?.mode ?? "clean");
   const on: RunsOn = "local";
   const [problem, setProblem] = useState<string>();
@@ -277,7 +279,11 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
     const address = target.trim() && !/^[a-z][\w+.-]*:\/\//i.test(target.trim()) ? `https://${target.trim()}` : target.trim();
     // The new run opens only if the page is still where it was sent from: one moved on since keeps what's open there.
     const at = location.pathname + location.search;
-    const base = (): RunBase | undefined => (sameBase && baseWords === fromBase ? sameBase : baseOfText(baseWords));
+    const setup = setupWords.trim() ? { setup: [setupWords.trim()] } : {};
+    const base = (): RunBase | undefined => {
+      const b = sameBase && baseWords === fromBase ? sameBase : baseOfText(baseWords);
+      return b && { ...b, ...setup };
+    };
     Promise.resolve()
       .then(() => (job === "craft" ? client.commands.craft(prompt, address || undefined, mode, on) : client.commands.start(prompt, agent, model, effort, base())))
       .then(
@@ -320,6 +326,12 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
           <label className="mx-2 mt-1 flex items-center gap-2 rounded-control bg-foreground/[0.04] px-2.5">
             <FolderGit2 aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
             <input aria-label="Start from" inputMode="url" placeholder="Start from a git repository, a GitHub folder or a run (optional)" value={baseWords} className="h-8 min-w-0 flex-1 bg-transparent text-meta outline-none placeholder:text-muted-foreground" onChange={(e) => setBaseWords(e.target.value)} />
+          </label>
+        )}
+        {job === "build" && baseWords.trim() && (
+          <label className="mx-2 mt-1 flex items-center gap-2 rounded-control bg-foreground/[0.04] px-2.5">
+            <SquareTerminal aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            <input aria-label="Setup commands" placeholder="Setup commands before the agent starts (default: the base's bakeoff.json)" value={setupWords} className="h-8 min-w-0 flex-1 bg-transparent font-mono text-meta outline-none placeholder:font-sans placeholder:text-muted-foreground" onChange={(e) => setSetupWords(e.target.value)} />
           </label>
         )}
         {job === "craft" && (
@@ -521,10 +533,11 @@ function Manage({ client, run, runs, onProblem }: { client: Client; run: Run; ru
   );
 }
 
-/** What a build run started from: its repository (at the commit it fetched) or its run, as a link. */
+/** What a build run started from: its repository (at the commit it fetched) or its run, as a link; and its setup. */
 function BaseLine({ base }: { base: RunBase }) {
   const link = "underline decoration-foreground/20 underline-offset-2 hover:text-foreground hover:decoration-foreground/60";
   return (
+    <>
     <p className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
       <FolderGit2 aria-hidden className="size-3.5 shrink-0" />
       {"run" in base ? (
@@ -543,6 +556,18 @@ function BaseLine({ base }: { base: RunBase }) {
         </span>
       )}
     </p>
+    {!!base.ran?.length && (
+      <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+        <SquareTerminal aria-hidden className="size-3.5 shrink-0" />
+        <span>Setup:</span>
+        {base.ran.map((r, i) => (
+          <span key={i} className={cn("min-w-0 truncate", r.exit !== 0 && "text-destructive")}>
+            <code className="font-mono">{r.command}</code> {r.exit === 0 ? "✓" : `✗ exit ${r.exit}`} {took(0, r.ms)}
+          </span>
+        ))}
+      </p>
+    )}
+    </>
   );
 }
 

@@ -21,6 +21,7 @@ import type { Action, AtifTrajectoriesDocument } from "atif-ui/atif";
 
 export const BAKEOFF_NAMESPACE = "com.assistant-ui.bakeoff";
 const LOG = "bakeoff/commands.jsonl";
+const IO = "bakeoff/io.jsonl";
 const OUTPUT_MAX = 64 * 1024;
 /** How much of a call's command the record keeps (commands.bash). */
 const CALL_MAX = 65536;
@@ -28,13 +29,20 @@ const CALL_MAX = 65536;
 export interface BakeoffCommand {
   text: string;
   exit_code?: number;
+  /** What it wrote to stdout and to stderr, where the record can tell them apart. */
+  stdout?: string;
+  stderr?: string;
+  /** Both together, in the order written (all a record from before stdout and stderr were apart has). */
   output?: string;
   truncated?: true;
   start_time: string;
   end_time?: string;
 }
 
-type Rec = { k: string; p: number; t: number; n?: number; o?: number; r?: "f" | "m" | "l"; f?: number; same?: 1; s?: number; ps?: number[]; c?: string; call?: string; end?: 1 };
+type Rec = { k: string; p: number; t: number; n?: number; o?: number; o1?: number; o2?: number; r?: "f" | "m" | "l"; f?: number; same?: 1; s?: number; ps?: number[]; c?: string; call?: string; end?: 1 };
+
+/** io.jsonl's lines (runner/io.c): a process the shell started for a command, and how a process ended. */
+type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number };
 
 /** A command's text as bash quoted it in `eval '<command>' < /dev/null` (Claude Code's), unquoted. */
 function unquote(call: string): string | undefined {
@@ -75,7 +83,7 @@ interface Cmd {
 }
 
 /** One call's commands, from its lines in the order they were written. */
-function commandsOf(recs: Rec[], output: Uint8Array | undefined): BakeoffCommand[] {
+function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[]): BakeoffCommand[] {
   const cmds: Cmd[] = [];
   /** Per process: the commands whose status the next status it reports settles (a pipeline's, together). */
   const procs = new Map<number, { group: Cmd[]; spoiled: boolean; child?: number }>();
@@ -148,6 +156,27 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined): BakeoffCommand
     }
     cmds.push(cmd);
   }
+  // How the processes the shell started for each command ended (io.c), which wins over what its next line says: a
+  // command run in a process of its own (not a builtin of the shell) has exactly its own status there, a pipeline's
+  // elements each theirs. A process that recorded commands itself is a subshell: it ended with its last command's
+  // status.
+  const exits = new Map<number, number>();
+  for (const e of io) if (e.wait !== undefined && e.x !== undefined) exits.set(e.wait, e.x);
+  const shells = new Map<number, Cmd>();
+  for (const c of cmds) shells.set(c.rec.p, c);
+  const byId = new Map(cmds.map((c) => [`${c.rec.p}/${c.rec.n}`, c]));
+  for (const e of io) {
+    if (e.fork === undefined || e.sp !== e.p) continue;
+    const x = exits.get(e.fork);
+    if (x === undefined) continue;
+    const sub = shells.get(e.fork);
+    if (sub) {
+      if (sub.out.exit_code === undefined) sub.out.exit_code = x;
+      continue;
+    }
+    const c = byId.get(`${e.sp}/${e.n}`);
+    if (c) c.out.exit_code = x;
+  }
   // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
   // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each
   // boundary moved back to the start of the UTF-8 character it falls in, so neighbours share no character.
@@ -159,12 +188,16 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined): BakeoffCommand
       return at;
     };
     const ends = new Map<Rec, number>();
+    const nexts = new Map<Rec, Rec>();
     let next: number | undefined;
+    let after: Rec | undefined;
     for (let i = recs.length - 1; i >= 0; i--) {
       const o = recs[i]!.o;
       if (o === undefined || inner.has(recs[i]!.p)) continue;
       if (next !== undefined) ends.set(recs[i]!, next);
+      if (after) nexts.set(recs[i]!, after);
       next = Math.min(next ?? o, o);
+      after = recs[i]!;
     }
     for (const c of cmds) {
       if (c.rec.o === undefined || inner.has(c.rec.p)) continue;
@@ -175,6 +208,25 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined): BakeoffCommand
       if (stop < start) stop = start;
       if (end === undefined || (end > c.rec.o && end > stop)) c.out.truncated = true;
       if (stop > start) c.out.output = decoder.decode(output.subarray(start, stop));
+      // stdout's and stderr's own offsets (each where its last write ended), here and at the next line: what grew is
+      // whose. When both did, the one whose last write ended first wrote up to there, and the other the rest (writes
+      // that took turns are split at that one place).
+      const next = nexts.get(c.rec);
+      const { o1, o2 } = c.rec;
+      if (stop > start && next && o1 !== undefined && o2 !== undefined && next.o1 !== undefined && next.o2 !== undefined) {
+        const out1 = next.o1 > o1;
+        const out2 = next.o2 > o2;
+        const text = (from: number, to: number) => (to > from ? decoder.decode(output.subarray(from, to)) : undefined);
+        if (out1 !== out2) c.out[out1 ? "stdout" : "stderr"] = text(start, stop);
+        else if (out1) {
+          const cut = char(Math.max(start, Math.min(stop, next.o1, next.o2)));
+          const [first, second] = next.o1 <= next.o2 ? (["stdout", "stderr"] as const) : (["stderr", "stdout"] as const);
+          const a = text(start, cut);
+          const b = text(cut, stop);
+          if (a !== undefined) c.out[first] = a;
+          if (b !== undefined) c.out[second] = b;
+        }
+      }
     }
   }
   return cmds.map((c) => c.out);
@@ -197,6 +249,16 @@ export function addBakeoffCommands(doc: AtifTrajectoriesDocument, files: Readonl
       // A line cut short (the run was stopped as it wrote it).
     }
   }
+  const io = new Map<string, Io[]>();
+  for (const line of (files.get(IO) ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const e = JSON.parse(line) as Io;
+      if (typeof e.k === "string") (io.get(e.k) ?? io.set(e.k, []).get(e.k)!).push(e);
+    } catch {
+      // As above.
+    }
+  }
   const unmatched = [...calls.entries()].map(([k, recs]) => ({ k, recs, head: recs.find((r) => r.call !== undefined) })).filter((c) => c.head);
   const bash: Action[] = doc.trajectories.flatMap((t) => t.steps.flatMap((s) => s.actions ?? [])).filter((a) => a.canonical?.shell_command && a.name === "Bash");
   for (const action of bash) {
@@ -212,7 +274,7 @@ export function addBakeoffCommands(doc: AtifTrajectoriesDocument, files: Readonl
     if (i < 0) continue;
     const [{ k, recs }] = unmatched.splice(i, 1);
     const out = files.get(`bakeoff/out/${k}.txt`);
-    const commands = commandsOf(recs, out === undefined ? undefined : new TextEncoder().encode(out));
+    const commands = commandsOf(recs, out === undefined ? undefined : new TextEncoder().encode(out), io.get(k) ?? []);
     if (commands.length) ((action.extensions ??= {})[BAKEOFF_NAMESPACE] ??= {}).commands = commands;
   }
 }

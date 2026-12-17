@@ -67,14 +67,16 @@ import { createInterface } from "node:readline";
 import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { connect } from "../../../packages/appos-cli/src/mcp-app.ts";
-import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type TracePart } from "../backend/src/store.ts";
+import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type SetupRan, type TracePart } from "../backend/src/store.ts";
 import dockerfile from "./Dockerfile?raw";
 import firewall from "./firewall.sh?raw";
 import sandbox from "./sandbox.sh?raw";
 import commands from "./commands.bash?raw";
+import io from "./io.c?raw";
 import collect from "./collect.mjs?raw";
 import seed from "./seed.mjs?raw";
 import baseScript from "./base.sh?raw";
+import setupScript from "./setup.mjs?raw";
 import sign from "./sign.mjs?raw";
 import { HOME, ensureKit } from "./kit.ts";
 import pkg from "./package.json" with { type: "json" };
@@ -840,6 +842,20 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       await file.call("log", { id: run.id, entries: [{ kind: "note", text: cut(redact(note), LIMITS.entry) }], commit, ticket: randomUUID() });
       snapshot();
     }
+    if (run.from === undefined && run.base) {
+      // The base's setup (`npm install`), before the agent starts: it fails the run when a command does.
+      const { ran, tail } = await setUp(dir, run.base.setup);
+      if (ran.length) {
+        const secs = (ms: number) => `${Math.round(ms / 100) / 10}s`;
+        const note = `Setup: ${ran.map((r) => `${r.command} ${r.exit === 0 ? "✓" : `✗ (exit ${r.exit})`} ${secs(r.ms)}`).join(", ")}`;
+        await file.call("log", { id: run.id, entries: [{ kind: "note", text: cut(redact(note), LIMITS.entry) }], ticket: randomUUID() });
+        // On the run too (RunBase.ran), where the file takes it (a Bakeoff from before setup doesn't).
+        await file.call("log", { id: run.id, entries: [], setup: ran.map((r) => ({ ...r, command: cut(redact(r.command), LIMITS.setupCommand) })), ticket: randomUUID() }).catch(() => {});
+        const failed = ran.find((r) => r.exit !== 0);
+        if (failed) throw new SetupFailed(cut(redact(`Setup failed: \`${failed.command}\` exited ${failed.exit}.${tail ? `\n${tail}` : ""}`), LIMITS.error));
+        snapshot();
+      }
+    }
     if (unread) throw new Error(unread);
     if (antigravity) {
       mkdirSync(secrets, { recursive: true, mode: 0o700 });
@@ -856,7 +872,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         ...(antigravity
           ? ["-v", `${join(secrets, "token")}:/run/agy/token:ro`]
           : CLAUDE_ENV),
-        IMAGE, "bash", "-c", withFirewall(sandbox), "sandbox", run.prompt, run.model ?? "", run.effort ?? "", run.agent, commands,
+        IMAGE, "bash", "-c", withFirewall(sandbox), "sandbox", run.prompt, run.model ?? "", run.effort ?? "", run.agent, commands, io,
       ],
       { env: { PATH: process.env.PATH, HOME: process.env.HOME, ...(!antigravity && { CLAUDE_CODE_OAUTH_TOKEN: token }) }, stdio: ["ignore", "pipe", "pipe"] },
     );
@@ -930,7 +946,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     say(`Run ${run.id}: ${failed ?? "done"} (${Object.keys(built.tree).length} files, ${commits.length} commits).`);
   } catch (error) {
     ended = true;
-    const why = `The runner failed: ${error instanceof Error ? error.message : String(error)}`;
+    const why = error instanceof SetupFailed ? error.message : `The runner failed: ${error instanceof Error ? error.message : String(error)}`;
     say(`Run ${run.id}: ${why}`);
     await flush();
     await file.call("finish", { id: run.id, status: "failed", commits: [], error: cut(redact(why), LIMITS.error) }).catch(() => {});
@@ -961,6 +977,33 @@ export const script = (args: string[], input: string, mounts: string[], timeoutM
  * firewall, as `node` with no token, killed past SCRIPT_MS: the folder is then a repository whose first commit holds
  * the base's files. Answers the commit it fetched. While it runs, the disk watch can stop it, as it does a run.
  */
+/** A base's setup command that failed: the run fails with this, as it is. */
+class SetupFailed extends Error {}
+
+/**
+ * The base's setup commands (setup.mjs; undefined: those the base's bakeoff.json names) in the run's folder, in a
+ * container of its own as the base's fetch is: behind the run's firewall, as `node` with every capability dropped, under
+ * root's 5-minute timer it can't reach. Answers how each one it ran ended, and the failed one's output's end.
+ */
+export async function setUp(dir: string, commands: string[] | undefined): Promise<{ ran: SetupRan[]; tail?: string }> {
+  const name = `bakeoff-script-${randomUUID().slice(0, 8)}-${process.pid}`;
+  let halted: string | undefined;
+  live.set(dir, (why) => {
+    halted = why;
+    spawn("docker", ["kill", name], { stdio: "ignore" });
+  });
+  const run = `exec timeout -s KILL ${SCRIPT_MS / 1000} setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- env HOME=/home/node node --input-type=module -e "$1" "$2"`;
+  try {
+    const out = await helper("docker", ["run", "--rm", "--name", name, ...SANDBOX, "-v", `${dir}:/work`, "-w", "/work", IMAGE, "bash", "-c", withFirewall(run), "setup", setupScript, JSON.stringify(commands ?? null)], "", { timeoutMs: SCRIPT_MS + SCRIPT_GRACE_MS });
+    return JSON.parse(out.trim().split("\n").pop() ?? "") as { ran: SetupRan[]; tail?: string };
+  } catch (error) {
+    spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
+    throw new SetupFailed(halted ?? `Setup failed: ${error instanceof Error ? error.message : String(error)}`);
+  } finally {
+    live.delete(dir);
+  }
+}
+
 export async function fetchBase(dir: string, url: string, ref = "", path = ""): Promise<{ commit: string }> {
   if (!url.startsWith("https://")) throw new Error("A base is fetched over https alone.");
   const name = `bakeoff-script-${randomUUID().slice(0, 8)}-${process.pid}`;

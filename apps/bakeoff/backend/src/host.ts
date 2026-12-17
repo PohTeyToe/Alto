@@ -66,7 +66,7 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { CRAFT_LIMITS, IMAGE_NAME, MODES, OFFERED, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "./craft";
-import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TRACE_RECORD, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type Store, type TraceChunk, type TracePart } from "./store";
+import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TRACE_RECORD, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Store, type TraceChunk, type TracePart } from "./store";
 
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };
@@ -82,7 +82,7 @@ export type Commands = {
   progress(id: number, report: Report): { answers: (Answer & { id: string })[]; stop?: true };
   addImage(id: number, name: string, part: number, data: string): { size: number };
   addApp(id: number, part: number, data: string, app?: { name: string; did: string }): { size: number };
-  log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string, commit?: string): { entries: number; stop?: true };
+  log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string, commit?: string, setup?: SetupRan[]): { entries: number; stop?: true };
   addFiles(id: number, files: File[], removed?: string[]): { files: number };
   addTrace(id: number, parts: TracePart[]): { chars: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
@@ -136,8 +136,15 @@ const relativePath = (p: unknown, where: string, code: string) => {
 const BASE = {
   type: "object",
   description: "What the run starts from instead of an empty repository: { url, ref?, path? }, a public git repository's https address, a branch, tag or commit in it (its default branch if none) and one folder of it (all of it if none); or { run }, an ended run of this file, its files.",
-  properties: { url: { type: "string" }, ref: { type: "string" }, path: { type: "string" }, run: { type: "integer" } },
+  properties: {
+    url: { type: "string" },
+    ref: { type: "string" },
+    path: { type: "string" },
+    run: { type: "integer" },
+    setup: { type: "array", items: { type: "string" }, description: "Shell commands the runner runs in the base's files before the agent starts (npm install), in the run's sandbox; none: those of the base's own bakeoff.json ({ \"setup\": [...] }), if any. [] runs none." },
+  },
 } as const;
+const SETUP_RAN = { type: "array", items: { type: "object", properties: { command: { type: "string" }, exit: { type: "integer" }, ms: { type: "integer" } } } } as const;
 
 const RUN = {
   type: "object",
@@ -159,7 +166,7 @@ const RUN = {
     app: { type: "object", properties: { name: { type: "string" }, did: { type: "string" }, size: { type: "integer" } } },
     craft: { type: "object", properties: { target: { type: "string" }, mode: { type: "string", enum: Object.keys(MODES) } } },
     on: { type: "string", enum: Object.keys(PLACES) },
-    base: { ...BASE, properties: { ...BASE.properties, commit: { type: "string" } } },
+    base: { ...BASE, properties: { ...BASE.properties, commit: { type: "string" }, ran: SETUP_RAN } },
   },
   required: ["id", "prompt", "agent", "status", "created", "files", "lines"],
 } as const;
@@ -412,13 +419,16 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   const cleanBase = (base: unknown, copied = false): RunBase => {
     if (!base || typeof base !== "object") return reject("A base is { url, ref?, path? } or { run }.", "bad-base");
     const b = base as Record<string, unknown>;
+    const setup = b.setup == null ? undefined : cleanSetup(b.setup);
+    const ran = copied && b.ran != null ? cleanRan(b.ran) : undefined;
+    const extra = { ...(setup && { setup }), ...(ran && { ran }) };
     if (b.run != null) {
       if (b.url != null) reject("A base is a repository's url or a run, not both.", "bad-base");
-      if (copied) return { run: whole(b.run, "A base's run") };
+      if (copied) return { run: whole(b.run, "A base's run"), ...extra };
       const from = runOf(b.run);
       if (from.status !== "done" && from.status !== "failed") reject(`Run ${from.id} is ${from.status}; a run starts from an ended run's files.`, "bad-base");
       if (from.copying) reject(`Run ${from.id} is still being copied in.`, "bad-base");
-      return { run: from.id };
+      return { run: from.id, ...extra };
     }
     const url = text(b.url, 2000, "A base's url").trim();
     const parsed = URL.canParse(url) ? new URL(url) : undefined;
@@ -428,7 +438,20 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     const path = b.path == null ? "" : text(b.path, LIMITS.path, "A base's path").trim().replace(/^\/+|\/+$/g, "");
     if (path) relativePath(path, "the base repository", "bad-base");
     if (copied && b.commit != null && !(typeof b.commit === "string" && COMMIT.test(b.commit))) reject("A base's commit is a git commit id.", "bad-base");
-    return { url, ...(ref && { ref }), ...(path && { path }), ...(copied && b.commit != null && { commit: b.commit as string }) };
+    return { url, ...(ref && { ref }), ...(path && { path }), ...(copied && b.commit != null && { commit: b.commit as string }), ...extra };
+  };
+  /** A base's setup commands: at most LIMITS.setup, each a line of text. */
+  const cleanSetup = (setup: unknown): string[] => {
+    if (!Array.isArray(setup) || setup.length > LIMITS.setup) return reject(`A base's setup is a list of at most ${LIMITS.setup} commands.`, "bad-base");
+    return setup.map((c) => text(c, LIMITS.setupCommand, "A setup command").trim()).filter(Boolean);
+  };
+  /** How the setup commands the runner ran ended (SetupRan). */
+  const cleanRan = (ran: unknown): SetupRan[] => {
+    if (!Array.isArray(ran) || ran.length > LIMITS.setup) return reject(`setup is at most ${LIMITS.setup} commands' ends.`, "bad-setup");
+    return ran.map((r) => {
+      const o = (r ?? {}) as Record<string, unknown>;
+      return { command: text(o.command, LIMITS.setupCommand, "A setup command"), exit: whole(o.exit, "A setup command's exit status"), ms: whole(o.ms, "A setup command's time") };
+    });
   };
 
   /** A craft job, checked (craft.ts, refusal). */
@@ -584,7 +607,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (run) show(run);
       return { run: run ?? null };
     },
-    log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string, commit?: string) {
+    log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string, commit?: string, setup?: SetupRan[]) {
       let run = claimed(this, id);
       // Sent again after a lost answer: it added its entries already, so it answers as it did, before they are counted.
       const stop = run.stopping && { stop: true as const };
@@ -595,6 +618,10 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         if (!(typeof commit === "string" && COMMIT.test(commit))) reject("commit is a git commit id.", "bad-commit");
         const base = run.base && "url" in run.base ? run.base : reject(`Run ${run.id} starts from no repository.`, "no-base");
         if (base.commit !== commit) show((run = file.runs.setBase(run.id, { ...base, commit })));
+      }
+      if (setup !== undefined) {
+        const base = run.base ?? reject(`Run ${run.id} starts from no base.`, "no-base");
+        show((run = file.runs.setBase(run.id, { ...base, ran: cleanRan(setup) })));
       }
       const added = file.runs.log(run.id, clean, ticket);
       const detail = mounted.get(run.id);
@@ -853,10 +880,11 @@ const BakeoffHost = resource((file: BakeoffFile) => {
             model: { type: "string" },
             ticket: { type: "string", description: "New for each call, the same when it is sent again after a lost answer: the entries aren't added twice." },
             commit: { type: "string", description: "The commit of the run's base repository the runner fetched." },
+            setup: { ...SETUP_RAN, description: "How each of the base's setup commands the runner ran ended: its exit status and its time in ms." },
           },
           required: ["id", "entries"],
         },
-        execute: ({ id, entries, model, ticket, commit }, { caller }) => commands.as(caller).log(id, entries as Omit<Entry, "at">[], model, ticket as string | undefined, commit as string | undefined),
+        execute: ({ id, entries, model, ticket, commit, setup }, { caller }) => commands.as(caller).log(id, entries as Omit<Entry, "at">[], model, ticket as string | undefined, commit as string | undefined, setup as SetupRan[] | undefined),
       }),
       add_files: tool({
         description: `For a runner: adds or replaces files of a running run's repository, and removes the paths in removed: while the agent works, its working tree so far; at its end, the repository at its last commit. A file has its text, or skipped (binary, or past ${LIMITS.fileText} characters). Send them in batches under 1 MB.`,

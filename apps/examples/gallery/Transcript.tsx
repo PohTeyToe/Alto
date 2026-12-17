@@ -16,7 +16,7 @@ import {
 import { File } from "@pierre/diffs/react";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
 import { fold } from "cmdfold";
-import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
 
@@ -129,7 +129,7 @@ const shifted = (p: Piece) => (p.shift ? `[data-line] { margin-inline-start: ${p
  * scroll bars take room (Safari, scroll bars shown) that adds a track under every piece. Its lines wrap, so nothing
  * needs it.
  */
-const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } [data-line] { padding-inline-start: 0; } code { overflow-x: hidden; scrollbar-width: none; }`;
+const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } [data-line] { padding-inline-start: 0; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; } code { overflow-x: hidden; scrollbar-width: none; }`;
 
 /** How a call ended: failed (an error result), done (a result came back), or unknown (none in the trace). */
 const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
@@ -142,9 +142,7 @@ function useResponse(action: Action, cwd?: string) {
   const { description, subject } = atifActionLabel(action, cwd);
   const call = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
   const title = picked ? picked.text.split("\n", 1)[0]! : call;
-  const output = picked
-    ? [picked.output?.trimEnd(), picked.truncated && (picked.output ? "…" : "Its output wasn't kept."), picked.exit_code === undefined ? "Exit status not recorded." : `Exit status ${picked.exit_code}.`].filter(Boolean).join("\n")
-    : [outputOf(action), action.error?.message].filter(Boolean).join("\n");
+  const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
   const open = (command?: BakeoffCommand) => {
     setPicked(command);
     dialog.current?.showModal();
@@ -158,19 +156,52 @@ function useResponse(action: Action, cwd?: string) {
           ×
         </button>
       </div>
-      <pre className="response-body">{output || "No output."}</pre>
+      {picked ? <CommandResponse command={picked} /> : <pre className="response-body">{output || "No output."}</pre>}
     </dialog>
   );
   return { title: call, open, element };
 }
 
 /**
+ * One command of a shell call, as Bakeoff recorded it: its text, how it ended, and what it wrote to stdout and to
+ * stderr (or both together, from a record that kept them as one).
+ */
+function CommandResponse({ command: c }: { command: BakeoffCommand }) {
+  const cut = c.truncated ? "\n…" : "";
+  const shown = (text?: string) => (text === undefined ? undefined : `${text.replace(/\n$/, "")}${cut}`);
+  const parts: [string, string | undefined][] =
+    c.stdout !== undefined || c.stderr !== undefined
+      ? [
+          ["stdout", shown(c.stdout)],
+          ["stderr", shown(c.stderr)],
+        ]
+      : [["Output", shown(c.output)]];
+  return (
+    <div className="response-body command-response">
+      <pre className="command-text">{c.text.replace(/\n$/, "")}</pre>
+      <p className="command-exit" data-failed={(c.exit_code ?? 0) !== 0 || undefined}>
+        {c.exit_code === undefined ? "Exit status not recorded" : `Exit status ${c.exit_code}`}
+      </p>
+      {parts.map(([label, text]) =>
+        text === undefined ? null : (
+          <section key={label}>
+            <h3>{label}</h3>
+            <pre>{text || " "}</pre>
+          </section>
+        ),
+      )}
+      {parts.every(([, text]) => text === undefined) && <p className="muted">{c.truncated ? "Its output wasn't kept." : "No output."}</p>}
+    </div>
+  );
+}
+
+/**
  * A run of calls to one tool with no words between them. Shell commands are lines of their own, each after a terminal icon that
  * says how it ended (green done, red failed, grey unknown), laid out by cmdfold (which breaks lines only where the
  * shell allows them, its continuation lines indented under the icon) and highlighted as the Code tab highlights, a
- * heredoc's body in the language of the file it writes (pieces). When Bakeoff recorded the call's commands, each line
- * that ran has a dot of its own, green or red by its own exit status, a line that didn't is faded, and a click on one
- * opens that command's own output (lineCommands). Any
+ * heredoc's body in the language of the file it writes (pieces). When Bakeoff recorded the call's commands, each
+ * command is a statement of its own (statementsOf): one that failed has a faint red background, one that didn't run
+ * is faded and struck through, a hover marks one, and a click opens its own output and exit status. Any
  * other tool's calls are a block, each call's input as JSON. A click on a call opens what came back.
  */
 function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
@@ -365,7 +396,8 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
               probe.font = `${style.fontSize} ${style.fontFamily}`;
               ch = probe.measureText("0").width;
             }
-            col0 = r.left + parseFloat(style.paddingInlineStart) - origin.left - base * ch;
+            // Where the line's text starts: its padding less its (hanging) text indent (hang).
+            col0 = r.left + parseFloat(style.paddingInlineStart) + parseFloat(style.textIndent) - origin.left - base * ch;
           }
           const blank = text.trim() === "";
           lines.push({ ...(!blank && { indent: base + (/^ */.exec(text)![0].length) }), top: r.top - origin.top, bottom: r.bottom - origin.top });
@@ -450,65 +482,215 @@ function bare(text: string): string {
   return t.replace(/(^|\s)1>&/g, "$1>&").replace(/\s+/g, "");
 }
 
+/** A command of the folded command: where its text is (lines and columns), and what Bakeoff recorded of its run. */
+interface Statement {
+  line: number;
+  start: number;
+  endLine: number;
+  end: number;
+  /** The last time it ran (a loop's body runs more than once), or "skipped": it never did. */
+  ran: BakeoffCommand | "skipped";
+}
+
 /**
- * Each line of the folded command with the command it ran, when Bakeoff recorded the call's commands (packages/atif's
- * bakeoff.ts): the last time it ran (a loop's body runs more than once), or "skipped" for a line that never did. A
- * line that is no command (a heredoc's body, `done`) is undefined. Commands are matched to lines in order, a line
- * after the one before or, when a loop goes round again, from the top.
+ * The commands of the folded command, when Bakeoff recorded the call's (packages/atif's bakeoff.ts): one a line, as
+ * cmdfold lays them out, its text without its indentation, an `if`/`do` around it or the `&&` or `;` after it; a
+ * heredoc's command reaches to its closing word. Recorded commands are matched to lines in order, a line after the one
+ * before or, when a loop goes round again, from the top; a command line no record matches never ran.
  */
-function lineCommands(lines: string[], parts: Piece[], recorded: BakeoffCommand[]): (BakeoffCommand | "skipped" | undefined)[] {
+function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[]): Statement[] {
   const keys = lines.map((l) => bare(l));
-  const commandLine = lines.map(() => true);
-  for (const p of parts) if (p.body || p.closes) for (let i = p.from; i < p.from + p.text.split("\n").length; i++) commandLine[i] = false;
-  const out: (BakeoffCommand | "skipped" | undefined)[] = lines.map((l, i) => (commandLine[i] && /^(?!(?:done|fi|esac|\}|\)|else|then|do)\W*$)/.test(l.trim()) ? "skipped" : undefined));
+  const commandLine = lines.map((l) => /^(?!(?:done|fi|esac|\}|\)|else|then|do)\W*$)/.test(l.trim()));
+  /** A heredoc's opening line: the line of its closing word. */
+  const closes = new Map<number, number>();
+  for (const [i, p] of parts.entries()) {
+    if (p.body || p.closes) for (let j = p.from; j < p.from + p.text.split("\n").length; j++) commandLine[j] = false;
+    if (p.opens) closes.set(p.from + p.text.split("\n").length - 1, parts.slice(i + 1).find((q) => q.closes)?.from ?? -1);
+  }
+  const ran = new Map<number, BakeoffCommand>();
+  const paren = new Set<number>();
   let at = 0;
   for (const c of recorded) {
     const key = bare(c.text);
-    const match = (i: number) => commandLine[i] && (keys[i] === key || keys[i]!.replace(/\)+$/, "") === key);
+    const match = (i: number) => commandLine[i] && (keys[i] === key || (keys[i]!.replace(/\)+$/, "") === key && paren.add(i) !== undefined));
     let i = keys.findIndex((_, j) => j >= at && match(j));
     if (i < 0) i = keys.findIndex((_, j) => match(j));
     if (i < 0) continue;
-    out[i] = c;
+    ran.set(i, c);
     at = i + 1;
   }
+  const out: Statement[] = [];
+  lines.forEach((l, i) => {
+    if (!commandLine[i] || !l.trim()) return;
+    let start = l.length - l.trimStart().length;
+    let end = l.trimEnd().length;
+    for (let was = -1; was !== start + end * 1e4; ) {
+      was = start + end * 1e4;
+      const head = /^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/.exec(l.slice(start, end));
+      if (head) start += head[0].length;
+      const tail = /\s*(?:(?:&&|\|\||\|&|\||;|&)|;\s*(?:then|do))$/.exec(l.slice(start, end));
+      if (tail) end -= tail[0].length;
+      if (paren.has(i) && l[end - 1] === ")" && ran.has(i)) end--;
+    }
+    const close = closes.get(i);
+    const last = close !== undefined && close >= 0 ? close : i;
+    out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, ran: ran.get(i) ?? "skipped" });
+  });
   return out;
 }
 
-const commandState = (c: BakeoffCommand | "skipped" | undefined) => (c === "skipped" ? "skipped" : c?.exit_code === undefined ? "unknown" : c.exit_code === 0 ? "done" : "failed");
+const statementState = (s: Statement) => (s.ran === "skipped" ? "skipped" : s.ran.exit_code === undefined ? "unknown" : s.ran.exit_code === 0 ? "done" : "failed");
 
-/** A line's mark: a dot before a command that ran, green or red by how it ended (grey when the record can't tell). */
-const DOT = `content: ""; position: absolute; left: 0.2ch; top: calc(0.5lh - 3px); width: 6px; height: 6px; border-radius: 50%;`;
-const MARKS: Record<string, string> = {
-  done: `${DOT} background: light-dark(#1a7f37, #3fb950);`,
-  failed: `${DOT} background: light-dark(#cf222e, #f85149);`,
-  unknown: `${DOT} box-shadow: inset 0 0 0 1px light-dark(#8c959f, #6e7681);`,
-};
+/** A statement's boxes, in the command's box: one a line it takes, from its first character to its last. */
+type Boxes = { left: number; top: number; width: number; height: number }[];
+
+/**
+ * Each statement's boxes, measured from the drawn text (Diffs draws each piece in a shadow root of its own): again
+ * when a piece redraws or the command's width changes, as useGuides measures.
+ */
+function useStatementBoxes(ref: RefObject<HTMLSpanElement | null>, parts: Piece[], statements: Statement[] | undefined): Boxes[] {
+  const [boxes, setBoxes] = useState<Boxes[]>([]);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || !statements?.length) return;
+    const lineOf = (g: number) => {
+      const i = parts.findIndex((p) => g >= p.from && g < p.from + p.text.split("\n").length);
+      const root = box.querySelectorAll(".shell-piece")[i]?.querySelector("diffs-container")?.shadowRoot;
+      return root?.querySelector<HTMLElement>(`[data-line="${g - parts[i]!.from + 1}"]`) ?? undefined;
+    };
+    /** The text node and offset at column `col` of a drawn line. */
+    const at = (line: HTMLElement, col: number): [Node, number] => {
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      let last: Node = line;
+      let left = col;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        // Columns count the text's own characters, not the wrap hints (breakHints).
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] === "\u200B" || text[i] === "\u2060") continue;
+          if (left === 0) return [node, i];
+          left--;
+        }
+        last = node;
+      }
+      return [last, last.textContent?.length ?? 0];
+    };
+    const measure = () => {
+      const origin = box.getBoundingClientRect();
+      const out: Boxes[] = [];
+      for (const s of statements) {
+        const rects: Boxes = [];
+        for (let g = s.line; g <= s.endLine; g++) {
+          const line = lineOf(g);
+          if (!line) return;
+          const text = plain(line.textContent ?? "");
+          const from = g === s.line ? s.start : text.length - text.trimStart().length;
+          const to = g === s.endLine ? Math.min(s.end, text.length) : text.length;
+          if (to <= from) continue;
+          const range = document.createRange();
+          range.setStart(...at(line, from));
+          range.setEnd(...at(line, to));
+          // One box a row the text takes (a long line wraps): its fragments' union.
+          const rows = new Map<number, DOMRect[]>();
+          for (const r of range.getClientRects()) if (r.width) (rows.get(Math.round(r.top)) ?? rows.set(Math.round(r.top), []).get(Math.round(r.top))!).push(r);
+          for (const row of rows.values()) {
+            const left = Math.min(...row.map((r) => r.left));
+            const right = Math.max(...row.map((r) => r.right));
+            const top = Math.min(...row.map((r) => r.top));
+            const bottom = Math.max(...row.map((r) => r.bottom));
+            rects.push({ left: left - origin.left - 2, top: top - origin.top, width: right - left + 4, height: bottom - top });
+          }
+        }
+        out.push(rects);
+      }
+      setBoxes((before) => (JSON.stringify(before) === JSON.stringify(out) ? before : out));
+    };
+    const resize = new ResizeObserver(measure);
+    const mutations = new MutationObserver(measure);
+    const watched = new Set<Element>();
+    let frame = 0;
+    const watch = () => {
+      let all = true;
+      for (const host of box.querySelectorAll("diffs-container")) {
+        if (watched.has(host)) continue;
+        if (!host.shadowRoot) {
+          all = false;
+          continue;
+        }
+        mutations.observe(host.shadowRoot, { childList: true, subtree: true });
+        watched.add(host);
+      }
+      if (!all) frame = requestAnimationFrame(watch);
+      measure();
+    };
+    resize.observe(box);
+    watch();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutations.disconnect();
+    };
+  }, [ref, parts, statements]);
+  return boxes;
+}
+
+const SKIPPED = "Didn't run: an earlier command failed";
 
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const response = useResponse(action, cwd);
   const state = stateOf(action);
-  const folded = fold(action.canonical!.shell_command!.command);
-  const parts = pieces(folded);
-  const command = useRef<HTMLSpanElement>(null);
-  const guides = useGuides(command, parts);
+  const command = action.canonical!.shell_command!.command;
   const recorded = (action.extensions?.[BAKEOFF_NAMESPACE] as { commands?: BakeoffCommand[] } | undefined)?.commands;
-  const lines = recorded && lineCommands(folded.split("\n"), parts, recorded);
-  // A click on a line that ran opens what that command printed and how it ended; anywhere else, the whole call's.
-  const open = (e: MouseEvent) => {
-    const line = e.nativeEvent.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.hasAttribute("data-line"));
-    const piece = e.nativeEvent.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("shell-piece"));
-    const picked = line && piece && lines?.[Number(piece.dataset.from) + Number(line.dataset.line) - 1];
-    response.open(typeof picked === "object" ? picked : undefined);
+  const { parts, statements } = useMemo(() => {
+    const folded = fold(command);
+    const parts = pieces(folded);
+    return { parts, statements: recorded && statementsOf(folded.split("\n"), parts, recorded) };
+  }, [command, recorded]);
+  const box = useRef<HTMLSpanElement>(null);
+  const guides = useGuides(box, parts);
+  const boxes = useStatementBoxes(box, parts, statements);
+  const [hover, setHover] = useState<number>();
+  /** The statement under the pointer. */
+  const under = (e: MouseEvent) => {
+    const origin = box.current?.getBoundingClientRect();
+    if (!origin) return undefined;
+    const x = e.clientX - origin.left;
+    const y = e.clientY - origin.top;
+    const i = boxes.findIndex((rects) => rects.some((r) => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height));
+    return i < 0 ? undefined : i;
   };
+  // With Bakeoff's record, a click opens the statement under it (one that ran); without, or from the keyboard, the
+  // whole call.
+  const open = (e: MouseEvent) => {
+    if (!statements || e.detail === 0) return response.open();
+    const s = statements[under(e) ?? -1];
+    if (s && s.ran !== "skipped") response.open(s.ran);
+  };
+  const hovered = hover === undefined ? undefined : statements?.[hover];
   return (
     <>
-      <button type="button" className="shell-row" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={open}>
+      <button
+        type="button"
+        className="shell-row"
+        data-statements={statements ? "" : undefined}
+        aria-haspopup="dialog"
+        aria-label={`${response.title}: show the response`}
+        title={hovered?.ran === "skipped" ? SKIPPED : hovered?.ran.exit_code === undefined && hovered ? "Exit status not recorded" : undefined}
+        onClick={open}
+        onMouseMove={(e) => statements && setHover(under(e))}
+        onMouseLeave={() => setHover(undefined)}
+      >
         <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
           <TerminalIcon />
         </span>
-        <span className="shell-command" ref={command}>
+        <span className="shell-command" ref={box} data-hover={hover !== undefined || undefined}>
+          {boxes.map((rects, i) =>
+            rects.map((r, j) => (
+              <span key={`${i}-${j}`} className="statement" data-state={statementState(statements![i]!)} data-hover={hover === i || undefined} style={r} aria-hidden="true" />
+            )),
+          )}
           {parts.map((p, i) => (
-            <CommandPiece key={i} piece={p} marks={lines && marksOf(p, lines)} />
+            <CommandPiece key={i} piece={p} marks={statements && marksOf(p, statements)} />
           ))}
           {guides.map((g, i) => (
             <span key={i} className="indent-guide" style={{ left: g.left, top: g.top, height: g.height }} aria-hidden="true" />
@@ -520,6 +702,37 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
   );
 }
 
+/**
+ * Where a long line may wrap: never after a hyphen inside a word (`@assistant-ui`: a word joiner after it), and after a
+ * path's `/` as well as at spaces (a zero-width space after it); `overflow-wrap: anywhere` (COMMAND) breaks a token
+ * only when nothing else fits. Both marks are invisible and left out wherever the text's columns are counted (plain).
+ */
+const HINT = /[\u200B\u2060]/g;
+const plain = (text: string) => text.replace(HINT, "");
+function breakHints(root: ShadowRoot) {
+  for (const line of root.querySelectorAll("[data-line]")) {
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? "";
+      const hinted = text.replace(/([\w@.])-(?=[\w@])/g, "$1-\u2060").replace(/\/(?=[^\s\u200B/])/g, "/\u200B");
+      if (hinted !== text) node.textContent = hinted;
+    }
+  }
+}
+
+/**
+ * A soft-wrapped line's rest hangs 4 columns in from where its text starts (past its own indentation), so it never
+ * reads as a line of its own; the line's first row stays where it was.
+ */
+const hang = (p: Piece) =>
+  p.text
+    .split("\n")
+    .map((l, i) => {
+      const at = /^ */.exec(l)![0].length + 4;
+      return `[data-line="${i + 1}"] { padding-inline-start: ${at}ch !important; text-indent: -${at}ch; }`;
+    })
+    .join(" ");
+
 /** Marks the tokens that make up `<<'EOF'` on the piece's last line, by where it is on the line, for DELIMITER. */
 function markDelimiter(root: ShadowRoot, opens: { at: number; length: number }) {
   const line = [...root.querySelectorAll("[data-line]")].pop();
@@ -527,9 +740,9 @@ function markDelimiter(root: ShadowRoot, opens: { at: number; length: number }) 
   let offset = 0;
   const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const end = offset + (node.textContent ?? "").length;
+    const end = offset + plain(node.textContent ?? "").length;
     const span = node.parentElement;
-    if (span && span !== line && end > opens.at && offset < opens.at + opens.length && (node.textContent ?? "").trim()) span.setAttribute("data-delimiter", "");
+    if (span && span !== line && end > opens.at && offset < opens.at + opens.length && plain(node.textContent ?? "").trim() && !span.hasAttribute("data-delimiter")) span.setAttribute("data-delimiter", "");
     offset = end;
   }
 }
@@ -541,28 +754,24 @@ const DELIMITER = "[data-delimiter] { color: var(--muted) !important; }";
  * One piece of a command, highlighted. A heredoc's closing line is all delimiter; on the line that opens one, the
  * tokens that make up `<<'EOF'` are marked after Diffs draws them (again whenever it draws them again).
  */
-/**
- * The piece's lines' marks, as CSS on its own lines (Diffs numbers a piece's lines from 1): every line moved right to
- * make room for them, a dot before a command that ran, and a line that didn't faded.
- */
-function marksOf(p: Piece, lines: (BakeoffCommand | "skipped" | undefined)[]): string {
-  let css = "[data-line] { position: relative; padding-inline-start: 1.5ch !important; }";
-  p.text.split("\n").forEach((_, i) => {
-    const c = lines[p.from + i];
-    if (c === undefined) return;
-    const state = commandState(c);
-    css += state === "skipped" ? ` [data-line="${i + 1}"] { opacity: 0.45; }` : ` [data-line="${i + 1}"]::before { ${MARKS[state]} }`;
-  });
-  return css;
+/** The piece's lines that never ran (statementsOf), as CSS on its own lines (Diffs numbers a piece's from 1): faded and struck through. */
+function marksOf(p: Piece, statements: Statement[]): string {
+  return statements
+    .filter((s) => s.ran === "skipped" && s.line >= p.from && s.line < p.from + p.text.split("\n").length)
+    .map((s) => `[data-line="${s.line - p.from + 1}"] { opacity: 0.45; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }`)
+    .join(" ");
 }
 
 function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const host = el.current?.querySelector("diffs-container");
-    if (!p.opens || !(host instanceof HTMLElement)) return;
+    if (!(host instanceof HTMLElement)) return;
     const opens = p.opens;
-    const prepare = (root: ShadowRoot) => markDelimiter(root, opens);
+    const prepare = (root: ShadowRoot) => {
+      if (opens) markDelimiter(root, opens);
+      breakHints(root);
+    };
     let observer: MutationObserver | undefined;
     const start = () => {
       const root = host.shadowRoot;
@@ -591,7 +800,7 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
           disableFileHeader: true,
           disableLineNumbers: true,
           overflow: "wrap",
-          unsafeCSS: `${COMMAND} ${shifted(p)} ${DELIMITER}${p.closes ? " [data-line] span { color: var(--muted) !important; }" : ""} ${marks ?? ""}`,
+          unsafeCSS: `${COMMAND} ${shifted(p)} ${hang(p)} ${DELIMITER}${p.closes ? " [data-line] span { color: var(--muted) !important; }" : ""} ${marks ?? ""}`,
         }}
       />
     </span>

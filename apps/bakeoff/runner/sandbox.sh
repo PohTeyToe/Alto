@@ -1,7 +1,8 @@
 #!/bin/bash
 # A run, inside its container (runner.ts starts it as root with NET_ADMIN, its prompt as $1, its model as $2 and its
 # effort as $3, each empty for the agent's default, and its agent as $4: claude-code, with its token in the
-# environment, or antigravity, with its sign-in mounted read-only at /run/agy/token; commands.bash as $5; and the run's
+# environment, or antigravity, with its sign-in mounted read-only at /run/agy/token; commands.bash as $5 and io.c as $6;
+# and the run's
 # trace folder at /trace):
 #   1. A firewall (firewall.sh, which runner.ts runs first in the same shell).
 #   2. Then, as `node` with every capability dropped for good: an empty repository with one empty commit (unless the
@@ -18,6 +19,10 @@
 mkdir -p /etc/bakeoff
 printf '%s' "$5" >/etc/bakeoff/commands.bash
 chmod 644 /etc/bakeoff/commands.bash
+# io.c ($6), the library commands.bash loads into the call's shell to tell how each process it starts ends: built here,
+# root's. Without it (a build that fails), commands.bash records what it can without.
+printf '%s' "$6" >/etc/bakeoff/io.c
+gcc -shared -fPIC -O2 -o /usr/local/lib/bakeoff-io.so /etc/bakeoff/io.c -ldl 2>/dev/null || true
 exec setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- \
   env HOME=/home/node bash -c '
     set -euo pipefail
