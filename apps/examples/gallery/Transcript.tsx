@@ -154,14 +154,12 @@ const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : actio
  * closes it on Esc or a click outside; focus goes back to the call. Nothing behind it dims.
  */
 function Response({ action, command, cwd, onClose }: { action: Action; command?: BakeoffCommand; cwd?: string; onClose?: () => void }) {
-  const { description, subject } = atifActionLabel(action, cwd);
-  const call = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
   const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
   return (
     <Popover.Portal>
       <Popover.Content
         className="response-popover"
-        aria-label={`Response: ${command ? command.text.split("\n", 1)[0] : call}`}
+        aria-label={`Response: ${command ? command.text.split("\n", 1)[0] : callTitle(action, cwd)}`}
         side="bottom"
         align="start"
         sideOffset={6}
@@ -765,10 +763,14 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
     if (i === -2 || (i >= 0 && statements![i]!.ran === "skipped")) return setOpened(undefined);
     setOpened(opened === i ? undefined : i);
   };
-  // Where it points: the open statement's first box, or the row.
+  // Where it points: the open statement's first box, or the row. Its context element is the row, so the popover
+  // follows it as the transcript scrolls (floating-ui watches the row's scrolling ancestors).
   const anchor = useMemo(
     () => ({
       current: {
+        get contextElement() {
+          return row.current ?? undefined;
+        },
         getBoundingClientRect: () => {
           const r = row.current?.getBoundingClientRect() ?? new DOMRect();
           const origin = box.current?.getBoundingClientRect();
@@ -816,14 +818,11 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
           ))}
         </span>
       </button>
-      {opened !== undefined && <ResponseFor action={action} cwd={cwd} command={picked && picked !== "skipped" ? picked : undefined} back={row} />}
+      {opened !== undefined && (
+        <Response action={action} cwd={cwd} command={picked && picked !== "skipped" ? picked : undefined} onClose={() => row.current?.focus()} />
+      )}
     </Popover.Root>
   );
-}
-
-/** A shell call's popover, focus going back to its row when it closes. */
-function ResponseFor({ action, cwd, command, back }: { action: Action; cwd?: string; command?: BakeoffCommand; back: RefObject<HTMLButtonElement | null> }) {
-  return <Response action={action} cwd={cwd} command={command} onClose={() => back.current?.focus()} />;
 }
 
 /**
