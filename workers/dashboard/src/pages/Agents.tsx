@@ -1,4 +1,4 @@
-// Agents (/agents, /agents/<id>; the avatar menu's Agents): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
+// Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
 // agent's tools and events. Nothing runs an agent here.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";

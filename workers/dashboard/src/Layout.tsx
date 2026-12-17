@@ -8,10 +8,11 @@ import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
-import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { HeaderMenus } from "./components/HeaderMenus";
+import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { currentPick, onPicks } from "./lib/picker";
@@ -161,11 +162,14 @@ export function Layout() {
   return (
     <div className="shell">
       <header className="header">
-        {/* One row: Home, then the open apps' tabs. Search and the account float over the page (HeaderMenus). */}
-        <HomeTab />
+        {/* Bars that float over the page: Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
+        <div className="float-bar">
+          <HomeTab />
+        </div>
         <AppTabs />
+        <NewAppMenu />
+        <HeaderMenus />
       </header>
-      <HeaderMenus />
       <main className={`main${inApp ? " in-app" : ""}`}>
         {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
         <ErrorBoundary
@@ -250,7 +254,7 @@ function AppTabs() {
   });
   return (
     <ul
-      className="app-tabs"
+      className="float-bar app-tabs"
       ref={reorder.gridRef}
       role="tablist"
       aria-label="Open apps"
@@ -270,10 +274,11 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
   const name = info?.name ?? "…";
   const ref = useRef<HTMLLIElement>(null);
 
-  // The selected tab scrolls into view, again once its name has loaded.
+  // The selected tab scrolls into view, again as any tab's name loads: each one moves the tabs after it.
+  const names = getTabs().map((tab) => getTabInfo(tab)?.name).join("\n");
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active, name]);
+  }, [active, names]);
   const close = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();

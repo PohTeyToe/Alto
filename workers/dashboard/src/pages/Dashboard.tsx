@@ -1,10 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { useAppFilePicker } from "../components/DropToInstall";
-import { openRemoteApp } from "../lib/remote-apps";
+import { GooeyPlus } from "../components/GooeyPlus";
+import { useNewApp } from "../components/NewApp";
 import { Invited } from "../components/Invited";
 import { useNavigate, useSearchParams } from "react-router";
 import {
-  AddAppSheet,
   AppGrid,
   AppsSkeleton,
   ConfirmDialog,
@@ -15,9 +14,9 @@ import {
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
+import { SelectBar } from "../components/SelectBar";
 import { useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
-import { Tooltip } from "../components/Tooltip";
 import { openApp } from "../lib/files";
 import { openTab } from "../lib/tabs";
 import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
@@ -26,7 +25,6 @@ import { catalogEntry, loadCatalog, useStoreAccess, type CatalogApp } from "../l
 import { DRAW_ENTRY } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
 import { FILES_APP_DID } from "../lib/files-app";
-import { AGENTS_DOCS } from "../name";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
@@ -52,7 +50,6 @@ type HomeMenu = { kind: "add"; x: number; y: number } | { kind: "draw"; x: numbe
 
 type Sheet =
   | { kind: "info"; appId: string }
-  | { kind: "url" | "create" }
   | { kind: "trash" }
   | { kind: "confirm"; title: string; text: string; action: string; busy?: string; run: () => Promise<void> };
 
@@ -61,7 +58,6 @@ let sheetCount = 0;
 const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
-const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
 
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
@@ -137,7 +133,7 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<HomeMenu | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const appFile = useAppFilePicker();
+  const add = useNewApp();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
   /** What a drag over the ground touched: icons' keys. */
@@ -344,12 +340,12 @@ export function Dashboard() {
   else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   icons.set("developer", { key: "developer", name: "Developer", icon: "/icons/developer.svg", appKey: "developer", open: () => navigate("/dev") });
-  // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in, as in the avatar's menu.
+  // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in.
   if (account === "signed-in") icons.set("agents", { key: "agents", name: "Agents", icon: "/icons/agents.svg", appKey: "agents", open: () => navigate("/agents") });
   icons.set("settings", { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => openSettings() });
   icons.set("trash", { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) });
   const layout = dragged ?? placed([...icons.keys()], saved);
-  // The apps picked by a drag over the ground (useMarquee), which a bar over the dock acts on. Apps only: the shell's
+  // The apps picked by a drag over the ground (useMarquee), which the bar beside them acts on (SelectBar). Apps only: the shell's
   // own icons, Files among them, can't be removed.
   const selected = picked.filter((id) => apps?.has(id) && icons.has(id));
   const iconsAt = (keys: string[]) => keys.flatMap((k) => (icons.has(k) ? [{ ...icons.get(k)!, selected: selected.includes(k) }] : []));
@@ -456,41 +452,34 @@ export function Dashboard() {
       </SkeletonReveal>
 
       {marquee.rect && <div className="marquee" style={marquee.rect} />}
+      {/* Once the drag lets go, so it isn't in its way. */}
+      {selected.length > 0 && !marquee.rect && (
+        <SelectBar ids={selected}>
+          <IconButton label="Open" tip="Open" icon="arrow-up-right-01" onClick={() => void openApps(selected).catch(fail)} />
+          <IconButton
+            label="Remove"
+            tip="Remove"
+            icon="delete-02"
+            className="danger"
+            onClick={() => void confirmRemoveApps(selected.flatMap((id) => apps?.get(id) ?? [])).catch(fail)}
+          />
+          <IconButton label="Clear selection" tip="Clear" icon="cancel-01" onClick={() => setPicked([])} />
+        </SelectBar>
+      )}
       <div className="dock-area">
-        {/* The picked apps' actions, over the dock while any is picked. */}
-        {selected.length > 0 && (
-          <div className="select-bar" role="toolbar" aria-label="Selected apps">
-            <span className="select-count" role="status">
-              {selected.length} selected
-            </span>
-            <Tooltip trigger={<IconButton label="Open" icon="arrow-up-right-01" onClick={() => void openApps(selected).catch(fail)} />}>Open</Tooltip>
-            <Tooltip
-              trigger={
-                <IconButton
-                  label="Remove"
-                  icon="delete-02"
-                  className="danger"
-                  onClick={() => void confirmRemoveApps(selected.flatMap((id) => apps?.get(id) ?? [])).catch(fail)}
-                />
-              }
-            >
-              Remove
-            </Tooltip>
-            <Tooltip trigger={<IconButton label="Clear selection" icon="cancel-01" onClick={() => setPicked([])} />}>Clear</Tooltip>
-          </div>
-        )}
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
       </div>
-      {appFile.input}
+      <GooeyPlus className="home-goo" label="New app" actions={add.actions} />
+      {add.dialogs}
 
       {menu?.kind === "add" && (
         <Menu label="Add" x={menu.x} y={menu.y} onClose={closeMenu}>
-          <MenuItem icon="add-01" onClick={() => setSheet({ kind: "create" })}>Create…</MenuItem>
-          <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
+          <MenuItem icon="add-01" onClick={add.create}>Create…</MenuItem>
+          <MenuItem icon="git-branch" onClick={add.withAgents}>Build with agents</MenuItem>
           <MenuSeparator />
-          <MenuItem icon="file-01" onClick={appFile.pick}>App file…</MenuItem>
-          <MenuItem icon="link-01" onClick={() => setSheet({ kind: "url" })}>Open by URL…</MenuItem>
+          <MenuItem icon="file-01" onClick={add.fromFile}>App file…</MenuItem>
+          <MenuItem icon="link-01" onClick={add.fromUrl}>Open by URL…</MenuItem>
         </Menu>
       )}
       {menu?.kind === "draw" && (
@@ -538,19 +527,6 @@ export function Dashboard() {
           />
         </Suspense>
       )}
-      {sheet?.kind === "create" && (
-        <Suspense>
-          {/* A new app is a draft: it opens in Developer, and is on Home once it is added from there. */}
-          <CreateAppDialog
-            onClose={() => setSheet(null)}
-            onSubmit={async (name, made) => {
-              const { createDevApp } = await import("../lib/dev-apps");
-              navigate(`/dev/${(await createDevApp(name, "html", made)).id}`);
-            }}
-          />
-        </Suspense>
-      )}
-      {sheet?.kind === "url" && <AddAppSheet onClose={() => setSheet(null)} onSubmit={async (url) => go((await openRemoteApp(url)).id)} />}
       {sheet?.kind === "trash" && (
         <Trash files={trashed} onClose={() => setSheet(null)} onChanged={() => setRelist((n) => n + 1)} onError={fail} />
       )}

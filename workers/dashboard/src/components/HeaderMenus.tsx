@@ -4,6 +4,7 @@ import { notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
+import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
@@ -13,18 +14,18 @@ import { Tooltip } from "./Tooltip";
 import { onThemeChanged, setTheme, theme, type Theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from "./Menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { Icon, type IconName } from "./Icon";
 
 /**
- * The person's avatar (the first signed-in account's face, or a blank one) and
- * appOS's menu: Manage accounts (the accounts the shell is signed in to, in Settings), the
+ * Search, then the person's avatar (the first signed-in account's face, or a blank one) and
+ * appOS's menu: Accounts (those the shell is signed in to, the default one checked, and Manage accounts, in Settings), the
  * notifications apps sent, Install appOS (Chromium's install dialog, or the
- * iOS hint), Agents (agent sessions, signed in), Settings, Sign in or Sign out of the appOS Cloud (where it has a sign-in), and, beside the version, the theme.
+ * iOS hint), Settings, Sign in or Sign out of the appOS Cloud (where it has a sign-in), and, beside the version, the theme.
  */
 export function HeaderMenus() {
-  const { accounts, cloud } = useAccounts();
+  const { accounts, cloud, saved } = useAccounts();
   const navigate = useNavigate();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -34,42 +35,66 @@ export function HeaderMenus() {
   const shown = useSyncExternalStore(onThemeChanged, theme);
 
   return (
-    <div className="float-bar" role="toolbar" aria-label={PRODUCT_NAME}>
-      {/* Named beside it, toward the page: under it is the account. */}
-      <Tooltip side="left" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
-        Search
-      </Tooltip>
-      <button
-        ref={button}
-        className="header-avatar"
-        aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {first ? (
-          <Avatar label={first.label} image={first.image} />
-        ) : (
-          <span className="avatar" aria-hidden>
-            <Icon name="user" />
-          </span>
-        )}
-      </button>
+    <>
+      <div className="float-bar">
+        <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
+          Search
+        </Tooltip>
+      </div>
+      <div className="float-bar">
+        <button
+          ref={button}
+          className="header-avatar"
+          aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {first ? (
+            <Avatar label={first.label} image={first.image} />
+          ) : (
+            <span className="avatar" aria-hidden>
+              <Icon name="user" />
+            </span>
+          )}
+        </button>
+      </div>
       {open && (
         <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={300} className="header-menu" onClose={() => setOpen(false)}>
-          <MenuItem
-            media={accounts.length > 0 ? (
-              <span className="avatar-stack" aria-hidden>
-                {accounts.slice(0, 3).map((a) => (
-                  <Avatar key={a.host} label={a.label} image={a.image} small />
-                ))}
-              </span>
-            ) : null}
-            description={accounts.length === 0 ? "Not signed in" : accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
-            onClick={() => openSettings("accounts")}
-          >
-            Manage accounts
-          </MenuItem>
+          {accounts.length === 0 ? (
+            <MenuItem description="Not signed in" onClick={() => openSettings("accounts")}>
+              Manage accounts
+            </MenuItem>
+          ) : (
+            <MenuSub
+              label="Accounts"
+              media={
+                <span className="avatar-stack" aria-hidden>
+                  {accounts.slice(0, 3).map((a) => (
+                    <Avatar key={a.host} label={a.label} image={a.image} small />
+                  ))}
+                </span>
+              }
+              description={accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
+            >
+              {/* All are signed in at once: the checked one is the default, where new files go. */}
+              {accounts.map((a) => (
+                <MenuItem
+                  key={a.host}
+                  media={<Avatar label={a.label} image={a.image} small />}
+                  description={a.hostLabel}
+                  checked={saved?.default === a.host}
+                  onClick={() => void setDefaultHost(a.host)}
+                >
+                  {a.label}
+                </MenuItem>
+              ))}
+              <MenuSeparator />
+              <MenuItem onClick={() => openSettings("accounts")}>
+                Manage accounts
+              </MenuItem>
+            </MenuSub>
+          )}
           <MenuSeparator />
           {cloud.status === "signed-in" && (
             <Notifications
@@ -85,19 +110,7 @@ export function HeaderMenus() {
               Install {PRODUCT_NAME}
             </MenuItem>
           )}
-          {/* Agent sessions (src/pages/Agents.tsx): the person connects their own agent and opens files for it. */}
-          {cloud.status === "signed-in" && (
-            <MenuItem
-              onClick={() => {
-                setOpen(false);
-                navigate("/agents");
-              }}
-            >
-              Agents
-            </MenuItem>
-          )}
           <MenuItem onClick={() => openSettings()}>Settings</MenuItem>
-          <MenuItem onClick={() => location.assign("/explore")}>About {PRODUCT_NAME}</MenuItem>
           {cloud.status === "signed-out" && <MenuItem onClick={() => void signIn()}>Sign in</MenuItem>}
           {cloud.status === "signed-in" && <MenuItem onClick={() => void signOut()}>Sign out</MenuItem>}
           <MenuSeparator />
@@ -123,7 +136,7 @@ export function HeaderMenus() {
           </div>
         </Menu>
       )}
-    </div>
+    </>
   );
 }
 

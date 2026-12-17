@@ -152,11 +152,12 @@ export function MenuItem({
 }
 
 /**
- * A row that opens a menu of its own beside the menu it is in (on the other side where there's no room): on a press,
+ * A row that opens a menu of its own beside the menu it is in (on the other side where there's no room, or under
+ * the row where neither has any): on a press,
  * a hover, Enter or the right arrow. The left arrow or Escape goes back to the row; a pick in it closes both, unless
  * the item keeps the menu open.
  */
-export function MenuSub({ label, icon, children }: { label: string; icon?: IconName; children: ReactNode }) {
+export function MenuSub({ label, icon, media, description, children }: { label: string; children: ReactNode } & Pick<MenuItemProps, "icon" | "media" | "description">) {
   const dismiss = useContext(DismissMenu);
   const row = useRef<HTMLButtonElement>(null);
   const sub = useRef<HTMLDivElement>(null);
@@ -171,9 +172,11 @@ export function MenuSub({ label, icon, children }: { label: string; icon?: IconN
     const r = from.getBoundingClientRect();
     const parent = from.closest(".menu")!.getBoundingClientRect();
     const right = parent.right + 4;
-    el.style.left = `${Math.max(8, right + m.width <= innerWidth - 8 ? right : parent.left - 4 - m.width)}px`;
-    // Its first row level with the row it opened from.
-    el.style.top = `${Math.max(8, Math.min(r.top - 6, innerHeight - m.height - 8))}px`;
+    const left = parent.left - 4 - m.width;
+    const beside = right + m.width <= innerWidth - 8 ? right : left >= 8 ? left : undefined;
+    el.style.left = `${beside ?? Math.max(8, parent.right - m.width)}px`;
+    // Beside it, its first row is level with the row it opened from.
+    el.style.top = `${Math.max(8, Math.min(beside === undefined ? r.bottom + 4 : r.top - 6, innerHeight - m.height - 8))}px`;
     el.dataset.placed = "";
     const enabled = rows();
     (enabled.find((item) => item.getAttribute("aria-checked") === "true") ?? enabled[0] ?? el).focus();
@@ -202,9 +205,10 @@ export function MenuSub({ label, icon, children }: { label: string; icon?: IconN
           setOpen(true);
         }}
       >
-        {icon && <Icon name={icon} />}
+        {media != null ? <span className="menu-media">{media}</span> : icon && <Icon name={icon} />}
         <span className="menu-text">
           <span className="menu-title">{label}</span>
+          {description != null && <span className="menu-description">{description}</span>}
         </span>
         <Icon name="arrow-right-01" size={14} />
       </button>
