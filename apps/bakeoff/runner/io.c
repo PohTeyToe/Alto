@@ -26,10 +26,10 @@
 //
 // And where else a command writes through a redirection (`> files.txt`, `>> .gitignore`, `2> errs.txt`): for each open
 // bash makes to write any other path (outside the run's record), the path as written and where it is, whether it
-// appends, and the file's size before and after the open; then, as each later command starts and as the call ends,
+// appends, and the file's size after the open; then, as each later command starts and as the call ends,
 // how big each such file of the call has grown (stat, never its content):
 //
-//   {"k","sp","n","p","redirect":<id>,"path":<as written>,"abs":<path>,"append":0|1,"before":<size>|-1,"after":<size>}
+//   {"k","sp","n","p","redirect":<id>,"abs":<path>,"append":0|1,"after":<size>}
 //   {"k","p","redirect":<id>,"fd":<fd>}                 bash made it the command's fd
 //   {"k","p","redirect":<id>,"size":<size>}             its size now (when it changed, as this process last saw it)
 //
@@ -93,9 +93,8 @@ int stat(const char *restrict path, struct stat *restrict buf) {
   static int (*real)(const char *restrict, struct stat *restrict);
   if (!real) real = dlsym(RTLD_NEXT, "stat");
   if (path && told(path)) {
-    int saved = errno;
     grown();
-    errno = saved;
+    // Answered as stat answers for a path under /dev/null, errno and all: the shell sees what it would without this.
     errno = ENOTDIR;
     return -1;
   }
@@ -250,62 +249,80 @@ static void json(char *out, size_t size, const char *text) {
   out[at] = 0;
 }
 
-#define LIST "/trace/bakeoff/redirects.tsv"
+/**
+ * The call's redirected files, which its shells measure (grown): /tmp/bakeoff-redirects-<call>.tsv, a line each: its
+ * id, its inode (so a new file at the path isn't taken for it) and where it is. Out of the run's record: the measures
+ * are what the record keeps.
+ */
+static int list_of(char *path, size_t size) {
+  const char *q = strchr(call, ':');
+  if (!q || q[1] != '"') return 0;
+  snprintf(path, size, "/tmp/bakeoff-redirects-%.*s.tsv", (int)strcspn(q + 2, "\"/"), q + 2);
+  return 1;
+}
 
 /** bash opened `path` to write, for the command it is at: say so, and list it to measure later (grown). */
-static void redirected(int fd, const char *path, int flags, long long before) {
+static void redirected(int fd, const char *path, int flags) {
   static int count;
   struct stat st;
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) return;
-  char id[24], abs[1024], cwd[768], p[1100], a[2100], line[4096];
+  char id[24], abs[1024], cwd[768], a[2100], line[4096], list[160];
   snprintf(id, sizeof id, "r%d-%d", (int)getpid(), ++count);
   if (path[0] == '/') snprintf(abs, sizeof abs, "%s", path);
   else snprintf(abs, sizeof abs, "%s/%s", getcwd(cwd, sizeof cwd) ? cwd : ".", path);
-  json(p, sizeof p, path);
   json(a, sizeof a, abs);
-  emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"redirect\":\"%s\",\"path\":\"%s\",\"abs\":\"%s\",\"append\":%d,\"before\":%lld,\"after\":%lld}\n", cmd, (int)getpid(), id, p, a, flags & O_APPEND ? 1 : 0, before, (long long)st.st_size));
+  emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"redirect\":\"%s\",\"abs\":\"%s\",\"append\":%d,\"after\":%lld}\n", cmd, (int)getpid(), id, a, flags & O_APPEND ? 1 : 0, (long long)st.st_size));
   if (fd < 1024) snprintf(sinks[fd], sizeof sinks[fd], "%s", id);
-  // The list the shells measure from: the call, the id, the file (its inode, so a new file at the path isn't taken
-  // for it) and where it is.
-  int list = real_open(LIST, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644);
-  if (list < 0) return;
-  char k[64] = "";
-  const char *q = strchr(call, ':');
-  if (q && q[1] == '"') snprintf(k, sizeof k, "%.*s", (int)(strcspn(q + 2, "\"")), q + 2);
-  int len = snprintf(line, sizeof line, "%s\t%s\t%llu\t%s\n", k, id, (unsigned long long)st.st_ino, abs);
-  if (len > 0 && len < (int)sizeof line && !strchr(abs, '\n')) (void)!write(list, line, (size_t)len);
-  real_close(list);
+  if (!list_of(list, sizeof list) || strchr(abs, '\n')) return;
+  int f = real_open(list, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
+  if (f < 0) return;
+  int len = snprintf(line, sizeof line, "%s\t%llu\t%s\n", id, (unsigned long long)st.st_ino, abs);
+  if (len > 0 && len < (int)sizeof line) (void)!write(f, line, (size_t)len);
+  real_close(f);
 }
 
 /** As a command starts, and as the call ends: how big the call's redirected files are now, each when it changed. */
 static void grown(void) {
   static struct { char id[24]; long long size; } seen[256];
-  if (!call[0] || !real_open) return;
-  char k[64] = "";
-  const char *q = strchr(call, ':');
-  if (q && q[1] == '"') snprintf(k, sizeof k, "%.*s", (int)(strcspn(q + 2, "\"")), q + 2);
-  int list = real_open(LIST, O_RDONLY | O_CLOEXEC);
-  if (list < 0) return;
-  static char text[65536];
-  ssize_t n = read(list, text, sizeof text - 1);
-  real_close(list);
-  if (n <= 0) return;
-  text[n] = 0;
-  size_t klen = strlen(k);
-  for (char *line = text, *next; line && *line; line = next) {
+  char list[160];
+  if (!call[0] || !real_open || !list_of(list, sizeof list)) return;
+  int f = real_open(list, O_RDONLY | O_CLOEXEC);
+  if (f < 0) return;
+  // All of it: a call's list is a line a redirect it made.
+  size_t size = 0, cap = 16384;
+  char *text = malloc(cap);
+  for (ssize_t n; text && (n = read(f, text + size, cap - size - 1)) != 0;) {
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      break;
+    }
+    size += (size_t)n;
+    if (size + 1 == cap) {
+      char *more = realloc(text, cap *= 2);
+      if (!more) break;
+      text = more;
+    }
+  }
+  real_close(f);
+  if (!text) return;
+  text[size] = 0;
+  static int (*real_stat)(const char *, struct stat *);
+  if (!real_stat) real_stat = dlsym(RTLD_NEXT, "stat");
+  for (char *line = text, *next; *line; line = next) {
     next = strchr(line, '\n');
-    if (next) *next++ = 0;
-    if (strncmp(line, k, klen) != 0 || line[klen] != '\t') continue;
-    char *id = line + klen + 1, *ino = strchr(id, '\t'), *abs = ino ? strchr(ino + 1, '\t') : NULL;
+    if (!next) break;  // a line still being written
+    *next++ = 0;
+    char *id = line, *ino = strchr(id, '\t'), *abs = ino ? strchr(ino + 1, '\t') : NULL;
     if (!abs) continue;
     *ino++ = 0, *abs++ = 0;
-    static int (*real_stat)(const char *, struct stat *);
-    if (!real_stat) real_stat = dlsym(RTLD_NEXT, "stat");
     struct stat st;
     if (real_stat(abs, &st) != 0 || (unsigned long long)st.st_ino != strtoull(ino, NULL, 10)) continue;
     int slot = -1;
     for (int i = 0; i < 256; i++) {
-      if (strcmp(seen[i].id, id) == 0) { slot = i; break; }
+      if (strcmp(seen[i].id, id) == 0) {
+        slot = i;
+        break;
+      }
       if (slot < 0 && !seen[i].id[0]) slot = i;
     }
     if (slot < 0) continue;
@@ -315,6 +332,7 @@ static void grown(void) {
     char out[256];
     emit(out, snprintf(out, sizeof out, "{%s,\"p\":%d,\"redirect\":\"%s\",\"size\":%lld}\n", call, (int)getpid(), id, (long long)st.st_size));
   }
+  free(text);
 }
 
 int open(const char *path, int flags, ...) {
@@ -335,12 +353,10 @@ int open(const char *path, int flags, ...) {
     if (fd >= 0) return fd;
   }
   if (path && cmd[0] && (flags & O_ACCMODE) == O_WRONLY && strncmp(path, "/trace/", 7) != 0) {
-    struct stat st;
-    long long before = stat(path, &st) == 0 ? (long long)st.st_size : -1;
     int fd = real_open(path, flags, mode);
     if (fd >= 0) {
       int saved = errno;
-      redirected(fd, path, flags, before);
+      redirected(fd, path, flags);
       errno = saved;
     }
     return fd;

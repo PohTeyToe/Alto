@@ -53,7 +53,7 @@ export interface BakeoffCommand {
 type Rec = { k: string; p: number; t: number; n?: number; o?: number; o1?: number; o2?: number; r?: "f" | "m" | "l"; f?: number; same?: 1; s?: number; ps?: number[]; c?: string; call?: string; end?: 1 };
 
 /** io.jsonl's lines (runner/io.c): a process the shell started for a command, and how a process ended. */
-type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number; redirect?: string; path?: string; abs?: string; append?: 0 | 1; after?: number; size?: number };
+type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number; redirect?: string; abs?: string; append?: 0 | 1; after?: number; size?: number };
 
 /** A command's text as bash quoted it in `eval '<command>' < /dev/null` (Claude Code's), unquoted. */
 function unquote(call: string): string | undefined {
