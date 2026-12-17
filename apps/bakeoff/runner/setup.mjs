@@ -1,17 +1,18 @@
 // A run's base's setup (store.ts RunBase.setup: `npm install`), in the run's folder at /work, after its base's files
 // and before the agent starts. runner.ts runs it in a container of the run's own, behind the run's firewall, as `node`
-// with no capabilities, under root's 5-minute timer (setupScript), as base.sh runs. argv[1] is JSON: the commands, or
-// null for those the base's own bakeoff.json names ({ "setup": [...] }), if it has one.
+// with no capabilities, under root's 5-minute timer (setupScript), as base.sh runs. argv[1] is JSON: { commands, ignored }:
+// the commands, or null for those the base's own bakeoff.json names ({ "setup": [...] }), if it has one; and what the
+// runner never keeps (ignored.ts).
 //
 // Each command runs in bash in /work, one after another, stopping at the first that fails. What they change in the
 // repository's tracked files goes into its first commit (the base's), so the run's files show none of it as the
-// agent's; what git ignores stays out of it (node_modules, and IGNORED besides, as collect.mjs leaves them out). It
+// agent's; what git ignores stays out of it: the base's own .gitignore files, and IGNORED besides, as collect.mjs leaves
+// them out. It
 // prints one JSON line: { ran: [{ command, exit, ms }], tail? }, tail the end of the failed command's output.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const IGNORED = ["node_modules/", ".pnpm-store/", ".cache/", ".npm/", "dist/", "build/", ".next/", ".turbo/", "*.log"];
-let commands = JSON.parse(process.argv[1]);
+let { commands, ignored: IGNORED } = JSON.parse(process.argv[1]);
 if (commands === null) {
   try {
     const declared = existsSync("bakeoff.json") ? JSON.parse(readFileSync("bakeoff.json", "utf8")).setup : undefined;

@@ -31,7 +31,7 @@
 // (runner.ts's script). The runner's commit is never signed, so a signing setting can't stop the final collect.
 //
 // What a .gitignore would leave out is never read, staged or committed: the run's own .gitignore files, and under them
-// IGNORED, the dependencies, build output and caches an agent makes without always ignoring them. IGNORED is git's
+// IGNORED, the dependencies, build output and caches an agent makes without always ignoring them. IGNORED (ignored.ts, in argv[1]) is git's
 // excludes file, the lowest of its ignore rules, so a run's .gitignore can take a path back (`!dist`). A path the agent
 // committed itself that these rules ignore is left out too. Nothing says so: it isn't part of what the agent built.
 import { execFileSync } from "node:child_process";
@@ -40,13 +40,12 @@ import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, r
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const IGNORED = ["node_modules/", ".pnpm-store/", "dist/", "build/", ".next/", ".turbo/", ".cache/", ".venv/", "__pycache__/", "target/", "*.log", ".DS_Store"];
 const scratch = mkdtempSync(join(tmpdir(), "bakeoff-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const excludes = join(scratch, "ignore");
-writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 
-const { final, start, ...limits } = JSON.parse(process.argv[1]);
+const { final, start, ignored: IGNORED, ...limits } = JSON.parse(process.argv[1]);
+writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 const known = new Map(Object.entries(input.tree ?? {}));
 // git's stderr is collect's own: a process a filter leaves running holds the runner's pipe, which the runner cuts once

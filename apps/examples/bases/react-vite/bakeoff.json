@@ -1,1 +1,1 @@
-{ "setup": ["npm install"] }
+{ "setup": ["npm install --no-package-lock"] }

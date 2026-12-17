@@ -78,6 +78,7 @@ import seed from "./seed.mjs?raw";
 import baseScript from "./base.sh?raw";
 import setupScript from "./setup.mjs?raw";
 import sign from "./sign.mjs?raw";
+import { IGNORED } from "./ignored.ts";
 import { HOME, ensureKit } from "./kit.ts";
 import pkg from "./package.json" with { type: "json" };
 
@@ -531,7 +532,7 @@ export interface Built {
   trace: TraceRead[];
 }
 /** collect.mjs's argument: what a run keeps, and whether this is the last read (and of a folder that isn't a repository yet). */
-export const collectArgs = (final: boolean, start = false) => JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, traceRecord: LIMITS.traceRecord, final, start });
+export const collectArgs = (final: boolean, start = false) => JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, fileBytes: BATCH_BYTES - 64 * 1024, runText: LIMITS.runText, traceText: LIMITS.trace, traceRecord: LIMITS.traceRecord, ignored: IGNORED, final, start });
 /**
  * Reads a run's repository and trace in a container with no network and no token: the working tree so far, or at the
  * end its last commit, and what is new of the trace (none without `traceDir`: a craft run's). With `start`, a folder
@@ -994,7 +995,7 @@ export async function setUp(dir: string, commands: string[] | undefined): Promis
   });
   const run = `exec timeout -s KILL ${SCRIPT_MS / 1000} setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- env HOME=/home/node node --input-type=module -e "$1" "$2"`;
   try {
-    const out = await helper("docker", ["run", "--rm", "--name", name, ...SANDBOX, "-v", `${dir}:/work`, "-w", "/work", IMAGE, "bash", "-c", withFirewall(run), "setup", setupScript, JSON.stringify(commands ?? null)], "", { timeoutMs: SCRIPT_MS + SCRIPT_GRACE_MS });
+    const out = await helper("docker", ["run", "--rm", "--name", name, ...SANDBOX, "-v", `${dir}:/work`, "-w", "/work", IMAGE, "bash", "-c", withFirewall(run), "setup", setupScript, JSON.stringify({ commands: commands ?? null, ignored: IGNORED })], "", { timeoutMs: SCRIPT_MS + SCRIPT_GRACE_MS });
     return JSON.parse(out.trim().split("\n").pop() ?? "") as { ran: SetupRan[]; tail?: string };
   } catch (error) {
     spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
