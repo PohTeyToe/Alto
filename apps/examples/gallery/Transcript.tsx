@@ -355,9 +355,9 @@ function pieces(command: string): Piece[] {
 }
 
 /** One row of the agent's turn: an icon in the gutter, centered on the block's first line, and the block beside it. */
-function Block({ icon, final, children }: { icon: ReactNode; final?: boolean; children: ReactNode }) {
+function Block({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <div className="block" data-final={final || undefined}>
+    <div className="block">
       <span className="block-icon">{icon}</span>
       <div className="block-body">{children}</div>
     </div>
@@ -469,9 +469,6 @@ const TerminalIcon = () => (
   </Icon>
 );
 
-/** Indent guides span the full line box so they align flush with diff and statement background highlights. */
-const GUIDE_INSET = 0;
-
 interface Guide {
   left: number;
   top: number;
@@ -482,7 +479,7 @@ interface Guide {
 /**
  * A command's indent guides, as an editor draws them (VS Code's): at each indent column (every 2), a line from the
  * first to the last of a run of lines nested deeper than that column, blank lines inside it included, line box to
- * line box less GUIDE_INSET at each end. The command's lines are on one grid: a piece's lines start at its column (`data-base`: a heredoc's body
+ * line box, flush with the diff and statement highlights. The command's lines are on one grid: a piece's lines start at its column (`data-base`: a heredoc's body
  * 2 in from the line that opens it), plus their own indentation. Measured from the drawn lines, again when they
  * change or wrap differently.
  */
@@ -539,16 +536,15 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
         let end = -1;
         const flush = () => {
           if (start < 0) return;
-          // Split the guide along a diff's outer column by add/del/context so the 1px line itself turns green/red,
-          // keeping GUIDE_INSET only at the very top and bottom of the whole run.
+          // Split the guide along a diff's outer column by add/del/context so the 1px line itself turns green/red.
           let segStart = start;
           const segDiff = (i: number) => (lines[i]!.diffCol === col ? lines[i]!.diff : undefined);
           for (let i = start; i <= end; i++) {
             const cur = segDiff(i);
             const next = i < end ? segDiff(i + 1) : Symbol();
             if (cur !== next) {
-              const top = lines[segStart]!.top + (segStart === start ? GUIDE_INSET : 0);
-              const bottom = lines[i]!.bottom - (i === end ? GUIDE_INSET : 0);
+              const top = lines[segStart]!.top;
+              const bottom = lines[i]!.bottom;
               if (bottom > top) out.push({ left: col0! + col * ch, top, height: bottom - top, ...(cur && { diff: cur }) });
               segStart = i + 1;
             }
@@ -1230,7 +1226,7 @@ export default function Transcript({ prompt, trajectory, fileHref }: { prompt?: 
               {turn.parts.map((part, j) => (
                 <Fragment key={j}>
                   {"text" in part ? (
-                    <Block icon={<MessageIcon />} final={i === turns.length - 1 && j === turn.parts.length - 1}>
+                    <Block icon={<MessageIcon />}>
                       <Text text={part.text} />
                     </Block>
                   ) : "thought" in part ? (
