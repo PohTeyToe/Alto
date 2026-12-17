@@ -110,7 +110,7 @@ export class FileError extends Error {
  * first part as <key>/staged until it was copied to <key>/0, keeping what was left to do in blob_cleanup; that becomes
  * Blobs' own record once (a staged part not yet copied is the blob's first part, the rest is trash).
  */
-function fileBlobs(db: DatabaseSync, dir: string): Blobs {
+function fileBlobs(db: DatabaseSync, dir: string, log: (line: string) => void): Blobs {
   const atomic = (fn: () => void) => {
     db.exec("BEGIN");
     try {
@@ -122,7 +122,12 @@ function fileBlobs(db: DatabaseSync, dir: string): Blobs {
     }
   };
   // Without `most`, Blobs caps even a stored grant at the base room. That lets _info report it without starting this instance.
-  const blobs = new Blobs({ exec: (q, ...a) => db.prepare(q).all(...a), objects: fileBlobObjects(dir), atomic });
+  const blobs = new Blobs({
+    exec: (q, ...a) => db.prepare(q).all(...a),
+    objects: fileBlobObjects(dir),
+    atomic,
+    log: (_, { objects, error }) => log(`Could not delete ${objects} attachment part(s) no longer used (${error}). Will retry on the next write to that attachment or when the file reopens.`),
+  });
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'blob_cleanup'").get()) {
     atomic(() => {
       db.exec(`INSERT OR REPLACE INTO blob_first (key, name, at) SELECT c.key, c.name, b.at FROM blob_cleanup c JOIN blobs b ON b.key = c.key WHERE c.promote = 1`);
@@ -179,7 +184,7 @@ export function fileObject(o: FilesOptions) {
         o.onLog?.(id, `Could not record the modification time: ${messageOf(e)}`);
       }
     };
-    const blobs = fileBlobs(db, join(own, "blobs"));
+    const blobs = fileBlobs(db, join(own, "blobs"), (line) => o.onLog?.(id, line));
     // A put or a delete that went through changes the file.
     async function blobWrite<T>(operation: Promise<T>) {
       const result = await operation;

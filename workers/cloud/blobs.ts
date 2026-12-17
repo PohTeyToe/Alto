@@ -75,6 +75,19 @@ export interface BlobInfo {
   at: number;
 }
 
+/**
+ * What Blobs tells its host: `blob-trash-kept`, objects it couldn't delete (kept for the next sweep). Fixed codes and
+ * counts only: an error's text can hold a key, which an app may have named after what someone wrote.
+ */
+export type BlobLog = (event: "blob-trash-kept", fields: { objects: number; error: string }) => void;
+
+/** An error's kind for a log: its code (ENOENT, EACCES) when it has one, else its name. */
+function errorKind(e: unknown): string {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Z][A-Z0-9_]{0,31}$/.test(code)) return code;
+  return e instanceof Error && /^\w{1,40}$/.test(e.name) ? e.name : "unknown";
+}
+
 export class BlobError extends Error {
   readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part" | "host-limit";
   constructor(code: BlobError["code"], message: string) {
@@ -92,19 +105,21 @@ export class Blobs {
   readonly #now: () => number;
   readonly #most: number;
   readonly #atomic: (fn: () => void) => void;
+  readonly #log: BlobLog;
 
   /**
    * `most`: the most room, in bytes, this host gives one LiveWorker when its owner allows it (the cloud: 20 GB; a host
    * that keeps files on its own disk: what its disk allows). Absent, the host gives none past the 1 GB every
    * LiveWorker has. `atomic`: runs its statements as one transaction (Durable Objects: transactionSync); without it,
-   * they run one by one.
+   * they run one by one. `log`: where Blobs reports trash it couldn't delete (the host's own log, once per sweep).
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void }) {
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void; log?: BlobLog }) {
     this.#exec = runtime.exec;
     this.#objects = runtime.objects;
     this.#now = runtime.now ?? Date.now;
     this.#most = Math.max(BLOB_LIMITS.totalBytes, runtime.most ?? 0);
     this.#atomic = runtime.atomic ?? ((fn) => fn());
+    this.#log = runtime.log ?? (() => {});
     runtime.exec(`CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, size INTEGER NOT NULL, type TEXT NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL)`);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blob_room (id INTEGER PRIMARY KEY CHECK (id = 1), bytes INTEGER NOT NULL)`);
     // list() pages in this order.
@@ -229,8 +244,9 @@ export class Blobs {
   }
   /** Deletes the trash (one key's, or all). What fails stays for the next write of its key, or the next start. */
   async #sweep(key?: string): Promise<void> {
+    let rows: { name: string; key: string }[] = [];
     try {
-      const rows = (key === undefined ? this.#exec(`SELECT name, key FROM blob_trash`) : this.#exec(`SELECT name, key FROM blob_trash WHERE key = ?`, key)) as { name: string; key: string }[];
+      rows = (key === undefined ? this.#exec(`SELECT name, key FROM blob_trash`) : this.#exec(`SELECT name, key FROM blob_trash WHERE key = ?`, key)) as typeof rows;
       if (!rows.length) return;
       const names: string[] = [];
       for (const r of rows) {
@@ -238,8 +254,9 @@ export class Blobs {
         else names.push(r.name);
       }
       await this.#drop(names);
-    } catch {
+    } catch (e) {
       // Kept: trash takes room on the host, never in the LiveWorker's.
+      this.#log("blob-trash-kept", { objects: rows.length, error: errorKind(e) });
     }
   }
   /** Deletes these objects of the trash, and then their names. What fails stays for the next sweep. */
@@ -250,8 +267,9 @@ export class Blobs {
       this.#atomic(() => {
         for (const name of names) this.#exec(`DELETE FROM blob_trash WHERE name = ?`, name);
       });
-    } catch {
+    } catch (e) {
       // Kept: trash takes room on the host, never in the LiveWorker's.
+      this.#log("blob-trash-kept", { objects: names.length, error: errorKind(e) });
     }
   }
 

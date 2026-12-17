@@ -2153,6 +2153,7 @@ export class AppRunner extends DurableObject<Env> {
       objects: r2Objects(bucket, prefix),
       most: LIMITS.blobRoomBytes,
       atomic: (fn) => this.ctx.storage.transactionSync(fn),
+      log: (event, fields) => console.error(JSON.stringify({ src: "appos-cloud", event, ...fields })),
     });
     return this.#blobStore;
   }

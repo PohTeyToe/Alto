@@ -587,6 +587,8 @@ export interface BlobObjects {
   /** Optional: moves bytes kept in an older layout, given every blob the index holds; run before the store's first use. */
   migrate?(blobs: { key: string; parts: number; size: number }[]): Promise<void>;
 }
+/** Trash Blobs couldn't delete (kept for the next sweep): fixed codes and counts, once per sweep. */
+export type BlobLog = (event: "blob-trash-kept", fields: { objects: number; error: string }) => void;
 export interface BlobInfo {
   key: string;
   size: number;
@@ -610,9 +612,10 @@ export declare class Blobs {
   /**
    * `exec`: the host's own SQLite for the actor (its index and its room); `objects`: where the bytes go; `most`: the
    * most room in bytes this host gives one actor when its owner allows it (absent: none past the 1 GB each has);
-   * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync).
+   * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync);
+   * `log`: where it reports trash it couldn't delete.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void });
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void; log?: BlobLog });
   /** The room the actor has now: its owner's grant within `most`, or 1 GB. `_info` answers it as `storage`. */
   room(): BlobRoom;
   /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
