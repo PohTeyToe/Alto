@@ -40,7 +40,7 @@ import {
   trashFiles,
   type HostName,
 } from "../lib/files";
-import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, type LiveFile } from "../lib/live-files";
+import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppConfirm, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeAppTimed } from "../lib/remove-app";
 import { openSettings } from "../lib/sandbox";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
@@ -266,18 +266,14 @@ export function Dashboard() {
   /** Remove for the picked apps: one question for them all. */
   async function confirmRemoveApps(list: AppSummary[]) {
     if (list.length === 1) return confirmRemoveApp(list[0]!);
-    // Each app's files on this device, counted now, as single Remove counts them: the question names them, and an app
-    // whose files changed since isn't removed (removeAppWithFiles' check).
-    const asked = await Promise.all(list.map(async (app) => ({ app, local: (await removeAppConfirm(app)).local })));
-    const here = asked.reduce((n, a) => n + a.local.length, 0);
+    // Single Remove's question for them all, counted now: an app whose files changed since isn't removed.
+    const { local, ...ask } = await removeAppsConfirm(list);
     setSheet({
       kind: "confirm",
-      title: `Remove ${list.length} apps?`,
-      text: `${here === 0 ? "Their data on this device is deleted." : `Their ${here === 1 ? "file" : `${here} files`} on this device and their data are deleted.`} Files on your hosts stay there.`,
-      action: "Remove",
+      ...ask,
       busy: "Removing…",
       run: async () => {
-        for (const { app, local } of asked) await removeAppTimed(app.id, local, "an app from Home");
+        for (const [i, app] of list.entries()) await removeAppTimed(app.id, local[i], "an app from Home");
       },
     });
   }

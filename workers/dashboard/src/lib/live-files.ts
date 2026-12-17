@@ -206,16 +206,27 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
  * always goes, with any files here; files on hosts stay, and so does the cloud copy of a file shared by link.
  */
 export async function removeAppConfirm(app: { id: string; name: string }): Promise<{ title: string; text: string; action: string; local: string[] }> {
-  const files = await liveFilesOf(app.id);
-  const local = localIds(files);
-  const here = local.length;
+  const { local, ...ask } = await removeAppsConfirm([app]);
+  return { ...ask, local: local[0]! };
+}
+
+/**
+ * Remove's question for one app or several (Home's picked apps), in the same words: what goes on this device, counted
+ * now, and `local`, each app's files there, which the removal checks against (removeAppWithFiles).
+ */
+export async function removeAppsConfirm(apps: { id: string; name: string }[]): Promise<{ title: string; text: string; action: string; local: string[][] }> {
+  const each = await Promise.all(apps.map((a) => liveFilesOf(a.id)));
+  const local = each.map(localIds);
+  const here = local.reduce((n, l) => n + l.length, 0);
+  const [Its, its] = apps.length === 1 ? ["Its", "its"] : ["Their", "their"];
   const text = [
-    here === 0 ? "Its data on this device is deleted." : here === 1 ? "Its file on this device and its data are deleted." : `Its ${here} files on this device and its data are deleted.`,
-    files.length > here ? "Its files on your hosts stay there." : "",
+    here === 0 ? `${Its} data on this device is deleted.` : here === 1 ? `${Its} file on this device and ${its} data are deleted.` : `${Its} ${here} files on this device and ${its} data are deleted.`,
+    each.some((files, i) => files.length > local[i]!.length) ? `${Its} files on your hosts stay there.` : "",
     // A file shared by link (`live`) is a row here, but its data stays in the appOS cloud for whoever has the link.
-    files.some((f) => f.kind === "local" && f.live) ? "Files shared by link stay open to anyone with the link." : "",
+    each.some((files) => files.some((f) => f.kind === "local" && f.live)) ? "Files shared by link stay open to anyone with the link." : "",
   ];
-  return { title: `Remove ${app.name}?`, text: text.filter(Boolean).join(" "), action: "Remove", local };
+  const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
+  return { title, text: text.filter(Boolean).join(" "), action: "Remove", local };
 }
 
 const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").map((f) => f.id).sort();
