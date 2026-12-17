@@ -16,13 +16,17 @@
 // stops there). `output` is what the call's output grew by from the command's start to the next command's (a
 // pipeline's is its last element's; a background job's lands on whatever runs then), at most OUTPUT_MAX bytes of it,
 // `truncated` when cut there or where the record's copy of the call's output stops (its first 256 KB, up to its first
-// byte that isn't UTF-8). A call is matched by its command's text, which the record keeps.
+// byte that isn't UTF-8). `stdout` and `stderr` are that output told apart (io.c gives stderr an offset of its own).
+// `discarded` is what the command sent to /dev/null, which io.c keeps (bakeoff/null/). A call is matched by its
+// command's text, which the record keeps.
 import type { Action, AtifTrajectoriesDocument } from "atif-ui/atif";
 
 export const BAKEOFF_NAMESPACE = "com.assistant-ui.bakeoff";
 const LOG = "bakeoff/commands.jsonl";
 const IO = "bakeoff/io.jsonl";
 const OUTPUT_MAX = 64 * 1024;
+/** What io.c keeps of each open of /dev/null (it keeps a byte past it, so a cut one shows). */
+const NULL_MAX = 64 * 1024;
 /** How much of a call's command the record keeps (commands.bash). */
 const CALL_MAX = 65536;
 
@@ -34,6 +38,8 @@ export interface BakeoffCommand {
   stderr?: string;
   /** Both together, in the order written (all a record from before stdout and stderr were apart has). */
   output?: string;
+  /** What it sent to /dev/null (`2>/dev/null`), by the fd it went to (both at once under stdout), as io.c kept it. */
+  discarded?: { stdout?: string; stderr?: string; truncated?: true };
   truncated?: true;
   start_time: string;
   end_time?: string;
@@ -42,7 +48,7 @@ export interface BakeoffCommand {
 type Rec = { k: string; p: number; t: number; n?: number; o?: number; o1?: number; o2?: number; r?: "f" | "m" | "l"; f?: number; same?: 1; s?: number; ps?: number[]; c?: string; call?: string; end?: 1 };
 
 /** io.jsonl's lines (runner/io.c): a process the shell started for a command, and how a process ended. */
-type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number };
+type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number };
 
 /** A command's text as bash quoted it in `eval '<command>' < /dev/null` (Claude Code's), unquoted. */
 function unquote(call: string): string | undefined {
@@ -83,7 +89,7 @@ interface Cmd {
 }
 
 /** One call's commands, from its lines in the order they were written. */
-function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[]): BakeoffCommand[] {
+function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files: ReadonlyMap<string, string>): BakeoffCommand[] {
   const cmds: Cmd[] = [];
   /** Per process: the commands whose status the next status it reports settles (a pipeline's, together). */
   const procs = new Map<number, { group: Cmd[]; spoiled: boolean; child?: number }>();
@@ -176,6 +182,25 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[]): Bake
     }
     const c = byId.get(`${e.sp}/${e.n}`);
     if (c) c.out.exit_code = x;
+  }
+  // What each command sent to /dev/null: each of io.c's keepers, by the command whose open it was and the fds bash made
+  // it (stdout, stderr or both).
+  const keepers = new Map<string, { cmd?: Cmd; fds: Set<number> }>();
+  const keeper = (id: string) => keepers.get(id) ?? keepers.set(id, { fds: new Set() }).get(id)!;
+  for (const e of io) {
+    if (e.null === undefined) continue;
+    if (e.fd !== undefined) keeper(e.null).fds.add(e.fd);
+    else keeper(e.null).cmd = byId.get(`${e.sp}/${e.n}`);
+  }
+  for (const [id, { cmd, fds }] of keepers) {
+    const text = files.get(`bakeoff/null/${id}.txt`);
+    if (!cmd || !text || !fds.size) continue;
+    const d = (cmd.out.discarded ??= {});
+    const bytes = new TextEncoder().encode(text);
+    const kept = bytes.length > NULL_MAX ? new TextDecoder().decode(bytes.subarray(0, NULL_MAX)).replace(/\uFFFD$/, "") : text;
+    if (bytes.length > NULL_MAX) d.truncated = true;
+    const to = fds.has(1) ? "stdout" : "stderr";
+    d[to] = (d[to] ?? "") + kept;
   }
   // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
   // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each
@@ -274,7 +299,7 @@ export function addBakeoffCommands(doc: AtifTrajectoriesDocument, files: Readonl
     if (i < 0) continue;
     const [{ k, recs }] = unmatched.splice(i, 1);
     const out = files.get(`bakeoff/out/${k}.txt`);
-    const commands = commandsOf(recs, out === undefined ? undefined : new TextEncoder().encode(out), io.get(k) ?? []);
+    const commands = commandsOf(recs, out === undefined ? undefined : new TextEncoder().encode(out), io.get(k) ?? [], files);
     if (commands.length) ((action.extensions ??= {})[BAKEOFF_NAMESPACE] ??= {}).commands = commands;
   }
 }

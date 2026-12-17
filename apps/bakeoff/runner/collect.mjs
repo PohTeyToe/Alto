@@ -232,8 +232,9 @@ for (const path of existsSync(TRACE) ? walk(TRACE, "").sort() : []) {
   const grows = bytes.length - (from === 0 ? had : 0);
   const record = isRecord(path);
   // The record's room: what doesn't fit is left out (it waits, and may fit no more). The command log keeps a quarter
-  // of it from the output copies, so a run's later commands are still listed once their output no longer fits.
-  if (record && recordBytes + grows > (path.startsWith(`${RECORD}out/`) ? limits.traceRecord * 0.75 : limits.traceRecord)) continue;
+  // of it from the output copies (and what went to /dev/null), so a run's later commands are still listed once their
+  // output no longer fits.
+  if (record && recordBytes + grows > (/^bakeoff\/(out|null)\//.test(path) ? limits.traceRecord * 0.75 : limits.traceRecord)) continue;
   // The agent's room: a file that would pass it waits, and the rest of the agent's files with it.
   if (!record && traceBytes + grows > limits.traceText) break;
   let text;

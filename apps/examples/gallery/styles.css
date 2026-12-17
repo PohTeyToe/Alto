@@ -720,6 +720,26 @@ code {
 .terminal-err {
   color: light-dark(rgb(207 34 46 / 0.8), rgb(248 81 73 / 0.8));
 }
+.terminal-discarded {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  opacity: 0.5;
+}
+.terminal-divider {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.terminal-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--border);
+}
 .terminal-none {
   margin: 0;
   color: var(--muted);

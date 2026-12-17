@@ -92,7 +92,8 @@ __bakeoff_offsets() {
 }
 
 __bakeoff_write() {
-  builtin printf '%s\n' "$1" 2>/dev/null >>"$__bakeoff_dir/commands.jsonl"
+  # stderr closed, not /dev/null: io.c would keep what went there as the command's.
+  builtin printf '%s\n' "$1" 2>&- >>"$__bakeoff_dir/commands.jsonl"
   builtin return 0
 }
 

@@ -12,8 +12,23 @@
 // (bash's stat, which this wraps and answers as stat would: no). That gives each command its own status where bash's
 // PIPESTATUS can't, the elements of a call's last pipeline (`git log | head`). The library takes LD_PRELOAD out of the
 // shell's environment as it starts, so nothing the shell runs loads it or sees it.
+//
+// It also keeps what a command sends to /dev/null. bash opens a redirection's file itself (`2>/dev/null`, `>/dev/null`),
+// for a builtin in the shell and for a program in the process it starts before the program runs. When it opens
+// exactly /dev/null to write, this gives it a pipe instead, whose other end a process of its own reads to its end:
+// it keeps the first CAP bytes in /trace/bakeoff/null/<id>.txt and drops the rest, so a write never waits or fails, as
+// /dev/null's never do. Where that can't be set up, the open is /dev/null's. A read of /dev/null, or any other path,
+// is never touched. It writes
+//
+//   {"k","sp","n","p","null":<id>}   the command's open of /dev/null that <id> keeps
+//   {"k","p","null":<id>,"fd":<fd>}  bash made it the command's fd (1 stdout, 2 stderr)
+//
+// What a program can tell: its stdout or stderr is a pipe, not the character device /dev/null is (a check few make:
+// GNU tar skips reading what it would write to /dev/null, and reads it instead).
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <signal.h>
+#include <stdarg.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -31,6 +46,9 @@
 
 static char cmd[160];  // "k":"…","sp":…,"n":…  of the command the shell is at; empty: none
 static char call[80];  // "k":"…" of the call
+#define CAP (64 * 1024)
+/** The fds of this process that are a /dev/null keeper's pipe, by fd: its id ("<pid>-<n>"), or empty. */
+static char sinks[1024][24];
 
 static void emit(const char *line, int len) {
   static pid_t opened;
@@ -94,6 +112,136 @@ pid_t waitpid(pid_t pid, int *status, int options) {
     emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"wait\":%d,\"x\":%d}\n", call, (int)getpid(), (int)r, WIFEXITED(*s) ? WEXITSTATUS(*s) : 128 + WTERMSIG(*s)));
   }
   errno = saved;
+  return r;
+}
+
+static int (*real_open)(const char *, int, ...);
+static int (*real_dup2)(int, int);
+static int (*real_close)(int);
+static int (*real_fcntl)(int, int, ...);
+
+/** The process that reads a keeper pipe's end `in` to its end: the first CAP bytes to `out`, the rest dropped. */
+static void keep(int in, int out) {
+  char buf[65536];
+  size_t kept = 0;
+  for (;;) {
+    ssize_t n = read(in, buf, sizeof buf);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) break;
+    if (kept < CAP + 1) {
+      size_t take = (size_t)n < CAP + 1 - kept ? (size_t)n : CAP + 1 - kept;
+      if (write(out, buf, take) > 0) kept += take;
+    }
+  }
+}
+
+/** A pipe for an open of /dev/null to write: its write end, flags as asked; -1 where it can't be (open /dev/null then). */
+static int keeper(int flags) {
+  static int count;
+  if (!cmd[0]) return -1;
+  char id[24], path[96];
+  snprintf(id, sizeof id, "%d-%d", (int)getpid(), ++count);
+  snprintf(path, sizeof path, "/trace/bakeoff/null/%s.txt", id);
+  int out = real_open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+  if (out < 0) return -1;
+  int fds[2];
+  if (pipe2(fds, O_CLOEXEC) < 0) {
+    real_close(out);
+    return -1;
+  }
+  static pid_t (*real_fork)(void);
+  if (!real_fork) real_fork = dlsym(RTLD_NEXT, "fork");
+  // Two forks: the reader is no child of the shell's (bash never sees it end), and the first one ends at once.
+  pid_t first = real_fork();
+  if (first < 0) {
+    real_close(fds[0]), real_close(fds[1]), real_close(out);
+    return -1;
+  }
+  if (first == 0) {
+    if (real_fork() == 0) {
+      // Only the pipe's read end and the file stay open: another pipe held here would never see its end.
+      signal(SIGPIPE, SIG_IGN);
+      signal(SIGINT, SIG_IGN);
+      dup2(fds[0], 0);
+      dup2(out, 1);
+      close_range(2, ~0U, 0);
+      keep(0, 1);
+    }
+    _exit(0);
+  }
+  static pid_t (*real_waitpid)(pid_t, int *, int);
+  if (!real_waitpid) real_waitpid = dlsym(RTLD_NEXT, "waitpid");
+  while (real_waitpid(first, NULL, 0) < 0 && errno == EINTR) {
+  }
+  real_close(fds[0]);
+  real_close(out);
+  int w = fds[1];
+  if (!(flags & O_CLOEXEC)) real_fcntl(w, F_SETFD, 0);
+  if (w < 1024) snprintf(sinks[w], sizeof sinks[w], "%s", id);
+  char line[256];
+  emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"null\":\"%s\"}\n", cmd, (int)getpid(), id));
+  return w;
+}
+
+int open(const char *path, int flags, ...) {
+  if (!real_open) real_open = dlsym(RTLD_NEXT, "open");
+  if (!real_close) real_close = dlsym(RTLD_NEXT, "close");
+  if (!real_fcntl) real_fcntl = dlsym(RTLD_NEXT, "fcntl");
+  mode_t mode = 0;
+  if (flags & (O_CREAT | O_TMPFILE)) {
+    va_list ap;
+    va_start(ap, flags);
+    mode = va_arg(ap, mode_t);
+    va_end(ap);
+  }
+  if (path && strcmp(path, "/dev/null") == 0 && (flags & O_ACCMODE) == O_WRONLY) {
+    int saved = errno;
+    int fd = keeper(flags);
+    errno = saved;
+    if (fd >= 0) return fd;
+  }
+  return real_open(path, flags, mode);
+}
+
+/** bash made a keeper's pipe one of the command's fds: say which, when it is stdout or stderr. */
+static void moved(int from, int to) {
+  if (from < 0 || from >= 1024 || to < 0 || to >= 1024) return;
+  memcpy(sinks[to], sinks[from], sizeof sinks[to]);
+  if (sinks[to][0] && (to == 1 || to == 2) && call[0]) {
+    char line[160];
+    emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"null\":\"%s\",\"fd\":%d}\n", call, (int)getpid(), sinks[to], to));
+  }
+}
+
+int dup2(int from, int to) {
+  if (!real_dup2) real_dup2 = dlsym(RTLD_NEXT, "dup2");
+  int r = real_dup2(from, to);
+  if (r >= 0 && from != to) {
+    int saved = errno;
+    moved(from, to);
+    errno = saved;
+  }
+  return r;
+}
+
+int close(int fd) {
+  if (!real_close) real_close = dlsym(RTLD_NEXT, "close");
+  if (fd >= 0 && fd < 1024) sinks[fd][0] = 0;
+  return real_close(fd);
+}
+
+int fcntl(int fd, int command, ...) {
+  if (!real_fcntl) real_fcntl = dlsym(RTLD_NEXT, "fcntl");
+  va_list ap;
+  va_start(ap, command);
+  long arg = va_arg(ap, long);
+  va_end(ap);
+  int r = real_fcntl(fd, command, arg);
+  if (r >= 0 && (command == F_DUPFD || command == F_DUPFD_CLOEXEC)) {
+    int saved = errno;
+    if (fd >= 0 && fd < 1024 && r < 1024) memcpy(sinks[r], sinks[fd], sizeof sinks[r]);
+    errno = saved;
+  }
   return r;
 }
 

@@ -164,7 +164,8 @@ function useResponse(action: Action, cwd?: string) {
 
 /**
  * One recorded command, as a terminal shows it: a prompt and the command as typed (cmdfold's lines, highlighted), then
- * what it printed, stdout and then stderr (muted red), and its exit status when it isn't 0, in red.
+ * what it printed, stdout and then stderr (muted red), what it sent to /dev/null (dimmed, under a "discarded" divider),
+ * and its exit status when it isn't 0, in red.
  */
 function CommandResponse({ command: c }: { command: BakeoffCommand }) {
   const cut = c.truncated ? "\n…" : "";
@@ -172,6 +173,8 @@ function CommandResponse({ command: c }: { command: BakeoffCommand }) {
   const split = c.stdout !== undefined || c.stderr !== undefined;
   const out = shown(split ? c.stdout : c.output);
   const err = split ? shown(c.stderr) : undefined;
+  // What it sent to /dev/null, which Bakeoff kept: shown dimmed, under a quiet divider.
+  const gone = !!(c.discarded?.stdout || c.discarded?.stderr);
   return (
     <div className="response-body terminal">
       <div className="terminal-input">
@@ -185,7 +188,14 @@ function CommandResponse({ command: c }: { command: BakeoffCommand }) {
       </div>
       {out !== undefined && <pre className="terminal-out">{out}</pre>}
       {err !== undefined && <pre className="terminal-err">{err}</pre>}
-      {out === undefined && err === undefined && <p className="terminal-none">{c.truncated ? "Its output wasn't kept." : "No output"}</p>}
+      {out === undefined && err === undefined && !gone && <p className="terminal-none">{c.truncated ? "Its output wasn't kept." : "No output"}</p>}
+      {gone && (
+        <div className="terminal-discarded">
+          <p className="terminal-divider">discarded</p>
+          {c.discarded?.stdout && <pre className="terminal-out">{`${c.discarded.stdout.replace(/\n$/, "")}${c.discarded.truncated ? "\n…" : ""}`}</pre>}
+          {c.discarded?.stderr && <pre className="terminal-err">{`${c.discarded.stderr.replace(/\n$/, "")}${c.discarded.truncated ? "\n…" : ""}`}</pre>}
+        </div>
+      )}
       {!!c.exit_code && <span className="exit-pill">{`exit ${c.exit_code}`}</span>}
     </div>
   );
