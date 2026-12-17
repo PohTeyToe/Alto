@@ -58,7 +58,8 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
     // No battery to read.
   }
   // When the page was last back after being away (not its first load): a frame near it ran the catch-up work
-  // of a background tab. Only frames (loaf, longtask) are checked against it, by their own start: a vital's time isn't a frame's.
+  // of a background tab. Frames (loaf, longtask) and INP's interaction are checked against it, by their own start; LCP
+  // and CLS aren't: their time isn't a frame's.
   let shownAt = -Infinity;
   // The spans the page was away (hidden, frozen or in the back-forward cache), the last few: a frame that overlaps one
   // ran its clock while nothing was drawn (a hidden tab's throttling, a laptop asleep), so it isn't a slow frame.
