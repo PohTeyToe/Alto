@@ -6475,7 +6475,7 @@ input.picker-folder-name:focus-visible {
   bottom: calc(16px + var(--safe-bottom));
 }
 
-/* --- "ElevenLabs refused the key … Dictating on this device for now." (src/components/VoiceNotice.tsx) */
+/* --- "ElevenLabs refused the key … Dictating with this browser for now." (src/components/VoiceNotice.tsx) */
 .voice-notice {
   top: calc(var(--header-h) + 8px);
 }

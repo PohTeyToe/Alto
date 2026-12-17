@@ -268,7 +268,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
         <span className={`status ${connection.status}`}>{state ? connection.status : "connecting"}</span>
         {writer && clearing ? (
           <>
-            <span>Clear for everyone?</span>
+            <span>Clear for everyone? This can't be undone.</span>
             <button autoFocus onClick={() => setClearing(false)}>
               Cancel
             </button>
