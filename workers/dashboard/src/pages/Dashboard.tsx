@@ -18,6 +18,7 @@ import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
 import { useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
+import { AppIcon } from "../components/AppIcon";
 import { LearnMore } from "../components/LearnMore";
 import { openApp } from "../lib/files";
 import { openTab } from "../lib/tabs";
@@ -339,6 +340,7 @@ export function Dashboard() {
   // The Files app: the one here, or for the App Store's members the store's, which the first click adds.
   if (filesApp) icons.set("files", { ...appItem(filesApp), key: "files" });
   else if (store && storeFiles) icons.set("files", { key: "files", name: storeFiles.name, icon: storeFiles.icon, appKey: storeFiles.id, open: () => openFromStore(storeFiles) });
+  const filesIcon = icons.get("files");
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   icons.set("developer", { key: "developer", name: "Developer", icon: "/icons/developer.svg", appKey: "developer", open: () => navigate("/dev") });
   // Agent sessions (src/pages/Agents.tsx) are the cloud's: only signed in.
@@ -481,6 +483,10 @@ export function Dashboard() {
           <IconButton label="Home" tip="Home" icon="home-01" aria-current="page" />
           <IconButton label="Chat" tip="Chat" onClick={() => navigate("/dev/chat")}>
             <AgentDots />
+          </IconButton>
+          {/* The Files app, as the dock's Files icon opens it. */}
+          <IconButton label="Files" tip="Files" className="home-tab-app" aria-disabled={!filesIcon || undefined} onClick={() => filesIcon?.open()}>
+            <AppIcon name="Files" icon={filesIcon?.icon} appKey={filesIcon?.appKey ?? "files"} />
           </IconButton>
           {/* Pages to come: shown, but nothing to press yet. */}
           <IconButton label="Apps, coming soon" tip="Apps: coming soon" icon="grid-view" aria-disabled="true" />
