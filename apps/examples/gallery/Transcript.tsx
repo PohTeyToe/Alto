@@ -315,7 +315,7 @@ function CommandResponse({ command: c }: { command: BakeoffCommand }) {
         <p key={i} className="terminal-none">
           {r.fd === "stderr" ? "Sent stderr" : r.mode === "append" ? "Appended" : "Wrote"}
           {r.fd === "stdout" && r.bytes !== undefined && ` ${sizeOf(r.bytes)}`} to <FileName path={r.path} />
-          {r.fd === "stderr" && r.bytes !== undefined && ` (${sizeOf(r.bytes)})`}
+          {r.fd === "stderr" && !!r.bytes && ` (${sizeOf(r.bytes)})`}
         </p>
       ))}
       {out === undefined && err === undefined && !gone && !c.redirects?.length && <p className="terminal-none">{c.truncated ? "Its output wasn't kept." : "No output"}</p>}
