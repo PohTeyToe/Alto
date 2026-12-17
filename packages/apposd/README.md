@@ -299,6 +299,9 @@ Deleting a file takes it out of the file list immediately. apposd reports succes
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
 apposd. Startup retries unfinished deletions.
 
+apposd keeps the newest 200 page error reports per app. It saves each batch and removes older reports in one
+transaction. If either write fails, retrying the batch after fixing the storage error records each report once.
+
 ## Security model
 
 | Who | Can | Can't |
