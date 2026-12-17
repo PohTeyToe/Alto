@@ -42,9 +42,11 @@ import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
 
 const USAGE = `usage:
-  tracelake login <link>        the Tracelake file to import into (its address: Tracelake's page shows the command)
-  tracelake import [--since <14d|2026-11-20>] [--agent claude-code|antigravity-cli] [--machine <name>]
-                                this machine's sessions' new bytes, newest first`;
+  tracelake login <address>   sign in to a Tracelake file (Tracelake's page shows the command)
+  tracelake import [options]  send this machine's new session data, newest first
+    --since <14d|12h|date>    only sessions active since then
+    --agent <name>            claude-code or antigravity-cli (default: both)
+    --machine <name>          import under this machine name (default: the hostname)`;
 
 /** The most raw bytes in one frame, and the most a frame may take compressed (appOS takes 1 MB a request). */
 const FRAME_RAW = 8 * 1024 * 1024;
@@ -509,6 +511,9 @@ async function loginToFile(address: string, say: (line: string) => void) {
   say(`Signed in to this file only: tracelake imports into ${address}. Run: tracelake import`);
 }
 
+/** `n` and its noun, singular for one (src/words.ts count, which the CLI can't import: it takes the backend's types along). */
+const count = (n: number, noun: string) => `${n} ${n === 1 ? noun : `${noun}s`}`;
+
 const machineName = () => hostname().split(".")[0]!.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 64) || "machine";
 
 async function run(flags: Record<string, string>) {
@@ -542,8 +547,8 @@ async function run(flags: Record<string, string>) {
   keepWholes(place, wholes);
   const { stored, blobs } = await remote.held(machine);
   say(
-    `${report.sessions} sessions, ${report.files} files on ${machine}: ${report.changed} had new bytes, ${mb(report.raw)} raw sent as ${mb(report.sent)} in ${report.frames} frames, ${Math.round((Date.now() - started) / 1000)} s.` +
-      `${report.skipped ? ` ${report.skipped} files of active Antigravity conversations wait for the next run.` : ""} The Tracelake file holds ${mb(stored)} in ${blobs} files.`,
+    `${count(report.sessions, "session")}, ${count(report.files, "file")} on ${machine}: ${report.changed} had new bytes, ${mb(report.raw)} raw sent as ${mb(report.sent)} in ${count(report.frames, "frame")}, ${Math.round((Date.now() - started) / 1000)} s.` +
+      `${report.skipped ? ` ${count(report.skipped, "file")} of active Antigravity conversations wait for the next run.` : ""} The Tracelake file holds ${mb(stored)} in ${count(blobs, "file")}.`,
   );
   if (report.full) {
     const left = report.left ? ` About ${mb(report.left)} raw (roughly ${mb(report.left / 5)} stored) is still to send.` : "";

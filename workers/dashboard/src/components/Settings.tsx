@@ -524,7 +524,7 @@ function AiKeyField({ local }: { local: string | undefined }) {
           : saved
             ? "Encrypted in your appOS account. Used on every device and in the cloud."
             : deviceOnly
-              ? "Only on this device, so it isn't used while you're signed in. Save it to your account to use it."
+              ? "Only on this device, and not in use while you're signed in. Save it to your account to use it."
               : "Saved encrypted to your appOS account, for every device and the cloud."
       }
     />
@@ -630,7 +630,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
           <span>{CAPABILITIES[cap].label}</span>
           <span className="settings-saved">
             <span className="settings-hint">{GRANT_LABEL[grants[cap]!]}</span>
-            {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives, and an app not on this device has no prompt here: Turn off and Reset, then the app asks. */}
+            {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives, and an app not on this device has no prompt here: Turn off and Ask again, then the app asks. */}
             {!((away || isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
               <button
                 type="button"
@@ -644,8 +644,8 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
                 {grants[cap] === "granted" ? "Turn off" : "Allow"}
               </button>
             )}
-            <button type="button" className="ghost" title="Ask next time" onClick={() => change(cap, undefined)}>
-              Reset
+            <button type="button" className="ghost" onClick={() => change(cap, undefined)}>
+              Ask again
             </button>
           </span>
         </li>

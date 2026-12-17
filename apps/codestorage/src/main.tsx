@@ -1482,7 +1482,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
             <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(undefined), (editing = false), void render())}>
               Cancel
             </Button>
-            <Button size="sm" title="Keep this edit with your changes (⌘S)" onClick={() => void done(area?.value ?? text)}>
+            <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text)}>
               Done
             </Button>
           </>
@@ -1629,7 +1629,7 @@ function NewFile({ dir }: { dir: string }) {
             <Button variant="ghost" size="sm" onClick={() => void go(() => (creating = undefined))}>
               Cancel
             </Button>
-            <Button size="sm" title="Keep it with your changes (⌘S)" onClick={() => void create(area.current?.value ?? "")}>
+            <Button size="sm" title="Keep it with your changes (Ctrl/Cmd+S)" onClick={() => void create(area.current?.value ?? "")}>
               Done
             </Button>
           </>

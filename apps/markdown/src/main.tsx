@@ -488,7 +488,7 @@ function Markdown() {
           {v.message}
         </span>
         {canEdit ? (
-          <Button variant={editing ? "default" : "outline"} size="sm" className="min-w-16" aria-pressed={editing} title="Edit (⌘E)" onClick={() => setEditing(!editing)}>
+          <Button variant={editing ? "default" : "outline"} size="sm" className="min-w-16" aria-pressed={editing} title={editing ? "Done (⌘E or Ctrl+E)" : "Edit (⌘E or Ctrl+E)"} onClick={() => setEditing(!editing)}>
             {editing ? "Done" : "Edit"}
           </Button>
         ) : (
