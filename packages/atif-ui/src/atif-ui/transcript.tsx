@@ -356,12 +356,11 @@ function Turns({
     ) : (
       <li key={i} aria-label="Agent" className="flex min-w-0 flex-col gap-1.5">
         {i === firstAgent ? header : null}
-        {turn.parts.map((part, j) => {
-          const isFinal = i === turns.length - 1 && j === turn.parts.length - 1;
-          return part.kind === "text" ? (
+        {turn.parts.map((part, j) =>
+          part.kind === "text" ? (
             <Block
               key={j}
-              quiet={!isFinal}
+              quiet
               icon={<MessageSquareIcon className={ICON} strokeWidth={1.5} />}
             >
               <Markdown text={part.text} />
@@ -376,8 +375,8 @@ function Turns({
             </Block>
           ) : (
             <Calls key={j} calls={part.calls} entry={entry} cwd={cwd} />
-          );
-        })}
+          ),
+        )}
       </li>
     ),
   );
@@ -426,7 +425,7 @@ function Block({
       className={cn(
         "grid grid-cols-[14px_minmax(0,1fr)] items-start gap-3",
         quiet &&
-          "opacity-[0.48] transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100 has-[[data-open]]:opacity-100",
+          "opacity-[0.48] transition-opacity duration-150 focus-within:opacity-100 hover:opacity-100 has-[[data-open]]:opacity-100",
       )}
     >
       <span
@@ -621,9 +620,9 @@ const markdownComponents: Components = {
 const BOXED_CODE =
   "[&_pre]:rounded-md! [&_pre]:border-t! [&_pre]:px-3! [&_pre]:py-2.5! [&_pre]:text-[12.5px]!";
 
-function Markdown({ text, muted = false }: { text: string; muted?: boolean }) {
+function Markdown({ text }: { text: string }) {
   return (
-    <div className={cn(MARKDOWN, muted && "text-muted-foreground")}>
+    <div className={MARKDOWN}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={markdownComponents}
@@ -1089,7 +1088,7 @@ function ToolCall({
       className={cn(
         "flex min-w-0 flex-col",
         isRead &&
-          "opacity-[0.48] transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100",
+          "opacity-[0.48] transition-opacity duration-150 focus-within:opacity-100 hover:opacity-100",
       )}
     >
       <button
@@ -1236,6 +1235,8 @@ interface Piece {
   body?: true;
   target?: string;
   openLine?: number;
+  quoted?: boolean;
+  stripTabs?: boolean;
   before?: string;
   /** Where `<<'EOF'` sits on the piece's last line. */
   opens?: { at: number; length: number };
@@ -1325,6 +1326,8 @@ function piecesOf(command: string): Piece[] {
         body: true,
         ...(target && { target }),
         openLine: i,
+        quoted: Boolean(open[1]),
+        stripTabs: open[0].startsWith("<<-"),
         from: i + 1,
       });
     }
@@ -1412,39 +1415,208 @@ function bare(text: string): string {
 type Role = "edit" | "read" | "neutral";
 
 const EDIT_VERBS = new Set([
-  "tee", "rm", "mv", "cp", "mkdir", "rmdir", "touch", "chmod", "chown", "ln", "install", "patch", "truncate", "dd",
+  "tee",
+  "rm",
+  "mv",
+  "cp",
+  "mkdir",
+  "rmdir",
+  "touch",
+  "chmod",
+  "chown",
+  "ln",
+  "install",
+  "patch",
+  "truncate",
+  "dd",
 ]);
 const READ_VERBS = new Set([
-  "ls", "ll", "la", "dir", "cat", "head", "tail", "less", "more", "bat", "nl", "od", "xxd", "hexdump", "strings",
-  "wc", "file", "stat", "readlink", "realpath", "dirname", "basename", "pwd", "cd", "pushd", "popd", "echo", "printf",
-  "true", "false", "test", "[", "[[", "which", "whereis", "type", "hash", "env", "printenv", "uname", "whoami", "id",
-  "hostname", "date", "find", "fd", "locate", "rg", "grep", "egrep", "fgrep", "ag", "ack", "tree", "du", "df", "diff",
-  "cmp", "comm", "sort", "uniq", "cut", "tr", "paste", "column", "awk", "jq", "yq",
+  "ls",
+  "ll",
+  "la",
+  "dir",
+  "cat",
+  "head",
+  "tail",
+  "less",
+  "more",
+  "bat",
+  "nl",
+  "od",
+  "xxd",
+  "hexdump",
+  "strings",
+  "wc",
+  "file",
+  "stat",
+  "readlink",
+  "realpath",
+  "dirname",
+  "basename",
+  "pwd",
+  "cd",
+  "pushd",
+  "popd",
+  "echo",
+  "printf",
+  "true",
+  "false",
+  "test",
+  "[",
+  "[[",
+  "which",
+  "whereis",
+  "type",
+  "hash",
+  "env",
+  "printenv",
+  "uname",
+  "whoami",
+  "id",
+  "hostname",
+  "date",
+  "find",
+  "fd",
+  "locate",
+  "rg",
+  "grep",
+  "egrep",
+  "fgrep",
+  "ag",
+  "ack",
+  "tree",
+  "du",
+  "df",
+  "diff",
+  "cmp",
+  "comm",
+  "sort",
+  "uniq",
+  "cut",
+  "tr",
+  "paste",
+  "column",
+  "awk",
+  "jq",
+  "yq",
 ]);
 const PKG_EDIT = new Set([
-  "add", "install", "i", "remove", "rm", "uninstall", "up", "update", "upgrade", "init", "create", "link", "unlink", "patch",
+  "add",
+  "install",
+  "i",
+  "remove",
+  "rm",
+  "uninstall",
+  "up",
+  "update",
+  "upgrade",
+  "init",
+  "create",
+  "link",
+  "unlink",
+  "patch",
 ]);
 const PKG_READ = new Set([
-  "view", "info", "show", "list", "ls", "why", "outdated", "search", "whoami", "root", "bin", "prefix",
+  "view",
+  "info",
+  "show",
+  "list",
+  "ls",
+  "why",
+  "outdated",
+  "search",
+  "whoami",
+  "root",
+  "bin",
+  "prefix",
 ]);
 const GIT_EDIT = new Set([
-  "add", "commit", "checkout", "switch", "restore", "reset", "revert", "apply", "rm", "mv", "init", "clone", "merge",
-  "rebase", "cherry-pick", "stash", "tag", "push", "pull", "fetch", "clean",
+  "add",
+  "commit",
+  "checkout",
+  "switch",
+  "restore",
+  "reset",
+  "revert",
+  "apply",
+  "rm",
+  "mv",
+  "init",
+  "clone",
+  "merge",
+  "rebase",
+  "cherry-pick",
+  "stash",
+  "tag",
+  "push",
+  "pull",
+  "fetch",
+  "clean",
 ]);
 const GIT_READ = new Set([
-  "status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "ls-tree", "describe", "remote", "blame",
-  "shortlog", "reflog", "cat-file", "check-ignore", "for-each-ref",
+  "status",
+  "diff",
+  "log",
+  "show",
+  "branch",
+  "rev-parse",
+  "ls-files",
+  "ls-tree",
+  "describe",
+  "remote",
+  "blame",
+  "shortlog",
+  "reflog",
+  "cat-file",
+  "check-ignore",
+  "for-each-ref",
+]);
+
+const FIND_EDIT_FLAGS = new Set([
+  "-delete",
+  "-exec",
+  "-execdir",
+  "-ok",
+  "-okdir",
+  "-fprint",
+  "-fprint0",
+  "-fprintf",
+  "-fls",
+]);
+const GIT_BRANCH_EDIT_FLAGS = new Set([
+  "-d",
+  "-D",
+  "-m",
+  "-M",
+  "-c",
+  "-C",
+  "--delete",
+  "--move",
+  "--copy",
+  "--set-upstream-to",
+  "-u",
+  "--unset-upstream",
+  "--edit-description",
 ]);
 
 function statementRole(text: string, ran?: BakeoffCommand | "skipped"): Role {
-  if (ran && ran !== "skipped" && ran.redirects?.some((r) => r.fd === "stdout")) {
+  if (
+    ran &&
+    ran !== "skipped" &&
+    ran.redirects?.some((r) => r.fd === "stdout")
+  ) {
     return "edit";
   }
   const first = text.split("\n", 1)[0]!.trim();
-  const stripped = first.replace(/(?:[0-9]*&?>>?\|?\s*\/dev\/null|[0-9]*>&[0-9-]+)/g, "");
-  if (/(?:^|[\s'"])(?:1?>>?\|?)(?!&)/.test(stripped)) return "edit";
+  // Strip quoted strings, heredocs/herestrings (`<<`, `<<<`), /dev/null sinks, and fd duplications (`2>&1`, `>&2`)
+  // before checking for output redirections (`>`, `>>`, `>|`, `&>`, `2>`), with or without a leading space.
+  const stripped = first
+    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "")
+    .replace(/<<<?|<<-/g, "")
+    .replace(/(?:[0-9]*&?>>?\|?\s*\/dev\/null|[0-9]*>&[0-9-]+)/g, "");
+  if (/(?:[0-9&]?>>?\|?)(?!&)/.test(stripped)) return "edit";
   let rest = first;
-  for (let was = ""; was !== rest; ) {
+  for (let was = ""; was !== rest;) {
     was = rest;
     rest = rest
       .replace(/^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/, "")
@@ -1456,17 +1628,70 @@ function statementRole(text: string, ran?: BakeoffCommand | "skipped"): Role {
   const cmd = tokens[0]?.split("/").pop();
   if (!cmd) return "neutral";
   if (EDIT_VERBS.has(cmd)) return "edit";
-  if (cmd === "sed" || cmd === "perl") {
-    return tokens.some((t) => /^-[a-zA-Z]*i/.test(t) || t === "--in-place") ? "edit" : "read";
+  if (cmd === "sed" || cmd === "perl" || cmd === "yq") {
+    return tokens.some(
+      (t) => /^-[a-zA-Z]*i/.test(t) || t === "--in-place" || t === "--inplace",
+    )
+      ? "edit"
+      : "read";
+  }
+  if (cmd === "find") {
+    return tokens.some((t) => FIND_EDIT_FLAGS.has(t)) ? "edit" : "read";
+  }
+  if (cmd === "sort") {
+    return tokens.some(
+      (t) => t === "-o" || t.startsWith("-o") || t.startsWith("--output"),
+    )
+      ? "edit"
+      : "read";
   }
   const sub = tokens.slice(1).find((t) => !t.startsWith("-"));
   if (cmd === "git") {
-    return sub && GIT_EDIT.has(sub) ? "edit" : sub && GIT_READ.has(sub) ? "read" : "neutral";
+    if (sub === "branch") {
+      const restArgs = tokens.slice(tokens.indexOf(sub) + 1);
+      if (
+        restArgs.some(
+          (t) =>
+            GIT_BRANCH_EDIT_FLAGS.has(t) || t.startsWith("--set-upstream-to="),
+        )
+      ) {
+        return "edit";
+      }
+      const listOnly = restArgs.some(
+        (t) =>
+          t === "-l" ||
+          t === "--list" ||
+          t === "-a" ||
+          t === "--all" ||
+          t === "-r" ||
+          t === "--remotes" ||
+          t === "--show-current",
+      );
+      const hasPositional = restArgs.some((t) => !t.startsWith("-"));
+      return !listOnly && hasPositional ? "edit" : "read";
+    }
+    return sub && GIT_EDIT.has(sub)
+      ? "edit"
+      : sub && GIT_READ.has(sub)
+        ? "read"
+        : "neutral";
   }
   if (cmd === "pnpm" || cmd === "npm" || cmd === "yarn" || cmd === "bun") {
-    return sub && PKG_EDIT.has(sub) ? "edit" : sub && PKG_READ.has(sub) ? "read" : "neutral";
+    return sub && PKG_EDIT.has(sub)
+      ? "edit"
+      : sub && PKG_READ.has(sub)
+        ? "read"
+        : "neutral";
   }
-  if (cmd === "pip" || cmd === "pip3" || cmd === "uv" || cmd === "cargo" || cmd === "brew" || cmd === "apt" || cmd === "apt-get") {
+  if (
+    cmd === "pip" ||
+    cmd === "pip3" ||
+    cmd === "uv" ||
+    cmd === "cargo" ||
+    cmd === "brew" ||
+    cmd === "apt" ||
+    cmd === "apt-get"
+  ) {
     return sub && PKG_EDIT.has(sub) ? "edit" : "neutral";
   }
   if (READ_VERBS.has(cmd)) return "read";
@@ -1480,17 +1705,25 @@ interface DiffLine {
 
 /** Line-level LCS diff of two files for inline heredoc overwrites. */
 function diffLinesOf(before: string, after: string): DiffLine[] {
-  const a = before.replace(/\n$/, "").split("\n");
-  const b = after.replace(/\n$/, "").split("\n");
+  const a = before === "" ? [] : before.replace(/\n$/, "").split("\n");
+  const b = after === "" ? [] : after.replace(/\n$/, "").split("\n");
   const m = a.length;
   const n = b.length;
   if (m * n > 250_000) {
-    return [...a.map((text): DiffLine => ({ kind: "del", text })), ...b.map((text): DiffLine => ({ kind: "add", text }))];
+    return [
+      ...a.map((text): DiffLine => ({ kind: "del", text })),
+      ...b.map((text): DiffLine => ({ kind: "add", text })),
+    ];
   }
-  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    new Array<number>(n + 1).fill(0),
+  );
   for (let i = m - 1; i >= 0; i--) {
     for (let j = n - 1; j >= 0; j--) {
-      dp[i]![j] = a[i] === b[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
+      dp[i]![j] =
+        a[i] === b[j]
+          ? dp[i + 1]![j + 1]! + 1
+          : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
     }
   }
   const out: DiffLine[] = [];
@@ -1594,7 +1827,9 @@ function statementsOf(
     const close = closes.get(i);
     const last = close !== undefined && close >= 0 ? close : i;
     const hit = ran.get(i) ?? "skipped";
-    const pipes = /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd());
+    const pipes =
+      /(?:^|[^|])\|&?$/.test(lines[i]!.trimEnd()) ||
+      (last !== i && /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd()));
     out.push({
       line: i,
       start,
@@ -1609,19 +1844,26 @@ function statementsOf(
     if (out[i]!.pipedTo === "") {
       const next = out[i + 1];
       out[i]!.pipedTo = next
-        ? lines[next.line]!
-            .slice(next.start, next.endLine === next.line ? next.end : undefined)
-            .trim()
+        ? lines[next.line]!.slice(
+            next.start,
+            next.endLine === next.line ? next.end : undefined,
+          ).trim()
         : undefined;
     }
   }
   return out;
 }
 
-function attachBefore(pieces: Piece[], statements: Statement[] | undefined): Piece[] {
+function attachBefore(
+  pieces: Piece[],
+  statements: Statement[] | undefined,
+): Piece[] {
   if (!statements?.length) return pieces;
   return pieces.map((piece) => {
     if (!piece.body || piece.openLine === undefined) return piece;
+    // Unquoted heredocs with shell expansion (`$VAR`, `$(...)`, backticks, escapes) can write different bytes than
+    // the literal source body; skip inline diffing unless the body is literal.
+    if (!piece.quoted && /[$`\\]/.test(piece.text)) return piece;
     const stmt = statements.find((s) => s.line === piece.openLine);
     if (!stmt || stmt.ran === "skipped") return piece;
     const writes = (stmt.ran.redirects ?? []).filter(
@@ -1633,7 +1875,9 @@ function attachBefore(pieces: Piece[], statements: Statement[] | undefined): Pie
       (target
         ? writes.find((r) => r.path === target || r.path.endsWith(`/${target}`))
         : undefined) ?? (writes.length === 1 ? writes[0] : undefined);
-    return match ? { ...piece, before: match.before } : piece;
+    return match?.before !== undefined
+      ? { ...piece, before: match.before }
+      : piece;
   });
 }
 
@@ -1695,7 +1939,9 @@ function useStatementBoxes(
       for (const statement of statements) {
         const rects: Box[] = [];
         for (let g = statement.line; g <= statement.endLine; g++) {
-          const diffEl = box.querySelector<HTMLElement>(`[data-diff-from="${g}"]`);
+          const diffEl = box.querySelector<HTMLElement>(
+            `[data-diff-from="${g}"]`,
+          );
           if (diffEl) {
             const r = diffEl.getBoundingClientRect();
             if (r.width && r.height) {
@@ -1782,34 +2028,39 @@ function ShellCommand({
   const state = stateOf(action);
   const command = shellCommandOf(action)!;
   const recorded = recordedCommands(action);
-  const { lines, pieces, guides, statements, rowRole, readLines } = useMemo(() => {
-    const lines = fold(command).split("\n");
-    const rawPieces = piecesOf(lines.join("\n"));
-    const statements = recorded ? statementsOf(lines, rawPieces, recorded) : undefined;
-    const pieces = attachBefore(rawPieces, statements);
-    const roles: Role[] = statements?.length
-      ? statements.map((s) => s.role)
-      : lines
-          .filter((l) => l.trim() && !NOT_A_COMMAND.test(l.trim()))
-          .map((l) => statementRole(l));
-    const rowRole: Role = roles.includes("edit")
-      ? "edit"
-      : roles.length > 0 && roles.every((r) => r === "read")
-        ? "read"
-        : "neutral";
-    const readLines = new Map<number, number>();
-    statements?.forEach((s, idx) => {
-      if (s.ran !== "skipped" && s.role === "read") readLines.set(s.line, idx);
-    });
-    return {
-      lines,
-      pieces,
-      guides: guidesOf(pieces, lines.length),
-      statements,
-      rowRole,
-      readLines,
-    };
-  }, [command, recorded]);
+  const { lines, pieces, guides, statements, rowRole, readLines } =
+    useMemo(() => {
+      const lines = fold(command).split("\n");
+      const rawPieces = piecesOf(lines.join("\n"));
+      const statements = recorded
+        ? statementsOf(lines, rawPieces, recorded)
+        : undefined;
+      const pieces = attachBefore(rawPieces, statements);
+      const roles: Role[] = statements?.length
+        ? statements.map((s) => s.role)
+        : lines
+            .filter((l) => l.trim() && !NOT_A_COMMAND.test(l.trim()))
+            .map((l) => statementRole(l));
+      const rowRole: Role = roles.includes("edit")
+        ? "edit"
+        : roles.length > 0 && roles.every((r) => r === "read")
+          ? "read"
+          : "neutral";
+      const readLines = new Map<number, number>();
+      statements?.forEach((s, idx) => {
+        if (s.ran !== "skipped" && s.role === "read") {
+          for (let g = s.line; g <= s.endLine; g++) readLines.set(g, idx);
+        }
+      });
+      return {
+        lines,
+        pieces,
+        guides: guidesOf(pieces, lines.length),
+        statements,
+        rowRole,
+        readLines,
+      };
+    }, [command, recorded]);
   const skipped = useMemo(
     () =>
       new Set(
@@ -1821,6 +2072,7 @@ function ShellCommand({
   const boxes = useStatementBoxes(box, statements);
   const [hover, setHover] = useState<number>();
   const [markHover, setMarkHover] = useState(false);
+  const [focused, setFocused] = useState(false);
   const description = str(action.arguments?.["description"]);
 
   const under = (event: MouseEvent) => {
@@ -1893,6 +2145,8 @@ function ShellCommand({
               : undefined
         }
         onClick={onClick}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onMouseMove={(event) => statements && setHover(under(event))}
         onMouseLeave={() => {
           setHover(undefined);
@@ -1921,7 +2175,12 @@ function ShellCommand({
             rowRole === "read" && state === "done"
               ? "text-muted-foreground"
               : STATE_COLOR[state],
-            rowRole === "read" && !markHover && hover === undefined && "opacity-[0.48]",
+            statements &&
+              rowRole === "read" &&
+              !markHover &&
+              !focused &&
+              hover === undefined &&
+              "opacity-[0.48]",
           )}
         >
           <TerminalIcon className={ICON} strokeWidth={1.5} />
@@ -1930,7 +2189,7 @@ function ShellCommand({
           ref={box}
           className="relative flex min-w-0 flex-col"
           style={
-            (markHover
+            (markHover || focused
               ? { "--st-all": 1 }
               : hover !== undefined
                 ? { [`--st-${hover}`]: 1 }
@@ -2027,10 +2286,16 @@ function CommandPiece({
   skipped: ReadonlySet<number>;
   readLines: ReadonlyMap<number, number>;
 }) {
-  const diff = useMemo(
-    () => (piece.before !== undefined ? diffLinesOf(piece.before, piece.text) : undefined),
-    [piece.before, piece.text],
-  );
+  const diff = useMemo(() => {
+    if (piece.before === undefined) return undefined;
+    const after = piece.stripTabs
+      ? piece.text
+          .split("\n")
+          .map((l) => l.replace(/^\t+/, ""))
+          .join("\n")
+      : piece.text;
+    return diffLinesOf(piece.before, after);
+  }, [piece.before, piece.text, piece.stripTabs]);
   const diffCode = useMemo(
     () => (diff ? diff.map((d) => d.text).join("\n") : piece.text),
     [diff, piece.text],
@@ -2057,14 +2322,21 @@ function CommandPiece({
           delete node.properties["class"];
           if (diff) {
             const kind = diff[number - 1]?.kind ?? "context";
-            const bg =
-              kind === "add"
-                ? "background:light-dark(rgb(26 127 55 / 0.14),rgb(63 185 80 / 0.16))"
-                : kind === "del"
-                  ? "background:light-dark(rgb(207 34 46 / 0.14),rgb(248 81 73 / 0.16))"
-                  : "";
+            const indent = piece.shift - outerCol;
+            if (kind === "add") {
+              this.addClassToHast(
+                node,
+                "bg-emerald-600/[0.14] dark:bg-emerald-400/[0.16]",
+              );
+            } else if (kind === "del") {
+              this.addClassToHast(
+                node,
+                "bg-red-600/[0.14] dark:bg-red-400/[0.16]",
+              );
+            }
+            node.properties["data-diff-line"] = kind;
             node.properties["style"] =
-              `display:block;position:relative;min-height:1lh;padding-inline-start:${piece.shift + hang}ch;text-indent:-${hang}ch${bg ? `;${bg}` : ""}`;
+              `display:block;position:relative;min-height:1lh;padding-inline-start:${indent + hang}ch;text-indent:-${hang}ch`;
             const guideColor =
               kind === "add"
                 ? "bg-emerald-600 dark:bg-emerald-400"
@@ -2074,7 +2346,7 @@ function CommandPiece({
             node.children.push(
               element(
                 `pointer-events-none absolute w-px ${guideColor}`,
-                `left:${outerCol}ch;top:${number === 1 ? 4 : 0}px;bottom:${number === lines.length ? 4 : 0}px`,
+                `left:0;top:0;bottom:0`,
               ),
             );
             return;
@@ -2093,7 +2365,7 @@ function CommandPiece({
             ...(guides[index] ?? []).map((guide) =>
               element(
                 "pointer-events-none absolute w-px bg-muted-foreground/20",
-                `left:${guide.column}ch;top:${guide.first ? 4 : 0}px;bottom:${guide.last ? 4 : 0}px`,
+                `left:${guide.column}ch;top:0;bottom:0`,
               ),
             ),
           );
@@ -2115,6 +2387,7 @@ function CommandPiece({
           }
           const indent = /^ */.exec(lines[line - 1] ?? "")![0].length;
           if (
+            !diff &&
             skipped.has(piece.from + line - 1) &&
             column + text.length > indent
           ) {
@@ -2157,11 +2430,13 @@ function CommandPiece({
     />
   );
   if (diff) {
+    const outer = Math.max(0, piece.shift - 2);
     return (
       <span
         data-diff-from={piece.from}
         data-diff-lines={piece.text.split("\n").length}
         className="block"
+        style={outer ? { marginInlineStart: `${outer}ch` } : undefined}
       >
         {highlighted}
       </span>
