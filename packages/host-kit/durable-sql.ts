@@ -5,8 +5,7 @@
 // 100 bound parameters ("too many SQL variables"; a query of 200 passed on plain node:sqlite and was a 500 on clone in
 // workerd, AUI-449), it runs every statement in a query where node:sqlite runs the first alone, it hands back BLOBs as
 // ArrayBuffer where node:sqlite hands back Uint8Array, and its cursor is read once, by next(), iteration, raw(),
-// toArray() or one(), and says how many rows a statement read and wrote. durableStorage is a whole ctx.storage: that
-// sql, a kv and transactionSync.
+// toArray() or one(). durableStorage is a whole ctx.storage: that sql, a kv and transactionSync.
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { Deserializer, Serializer } from "node:v8";
 
@@ -61,6 +60,7 @@ function cursor(columnNames: string[], rows: unknown[][], rowsWritten: number): 
     },
     raw: () => raw,
     columnNames,
+    // Node's SQLite has no counter for rows visited. The numeric fallback counts result rows.
     rowsRead: rows.length,
     rowsWritten,
   };
@@ -69,6 +69,9 @@ function cursor(columnNames: string[], rows: unknown[][], rowsWritten: number): 
 
 /** `db` as a Durable Object's `ctx.storage.sql`. `cache`: each query prepared once (the bench's statements are many). */
 export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): DurableSql {
+  const changes = db.prepare("SELECT total_changes() AS n");
+  changes.setReadBigInts(true);
+  const totalChanges = () => changes.get()!.n as bigint;
   const prepared = new Map<string, StatementSync>();
   const prepare = (query: string) => {
     if (!opts.cache) return db.prepare(query);
@@ -89,10 +92,10 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
       }
       st.setReturnArrays(true);
       const columnNames = st.columns().map((c) => c.name);
-      let rows: unknown[][] = [];
-      let rowsWritten = 0;
-      if (columnNames.length) rows = st.all(...(bindings as never[])) as unknown as unknown[][];
-      else rowsWritten = Number(st.run(...(bindings as never[])).changes);
+      // Only the final statement belongs to the cursor. Its change in total_changes() includes writes with RETURNING.
+      const before = totalChanges();
+      const rows = st.all(...(bindings as never[])) as unknown as unknown[][];
+      const rowsWritten = Number(totalChanges() - before);
       for (const row of rows) for (let i = 0; i < row.length; i++) if (row[i] instanceof Uint8Array) row[i] = (row[i] as Uint8Array).slice().buffer;
       return cursor(columnNames, rows, rowsWritten);
     },

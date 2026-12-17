@@ -55,6 +55,10 @@ Anything else is refused at `start`, before apposd serves.
   it starts on the first request, stops after 5 idle minutes, and starts again on the next one. The box
   (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel walls in:
   - Its own folder holds its SQLite and is the only one it can touch.
+  - On a `ctx.storage.sql.exec()` cursor, `rowsWritten` is the change in SQLite's `total_changes()` for the final
+    statement, including writes with `RETURNING` and changes made by triggers. Workerd also counts index writes
+    and schema writes, so its totals can differ. Node's SQLite does not expose rows visited. On apposd, `rowsRead`
+    counts the final statement's result rows. A `SUM` over three rows reports one, and a scan that returns no matches reports zero.
   - `ctx.storage.kv.list({ prefix: "note:" })` synchronously iterates matching `[key, value]` pairs in UTF-8 key
     order. Use `start` (inclusive) or `startAfter` (exclusive) for the lower bound and `end` (exclusive) for the
     upper bound. `reverse: true` visits the highest keys first, and `limit` caps the number of pairs returned.
