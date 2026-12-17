@@ -5,10 +5,11 @@
 //   - a convert run (Play) starts from the files of the run it converts (seed.mjs), so that run is its base, and the
 //     diff is exactly what its agent changed;
 //   - a build run from another run's files (its base, RunBase) starts from them as a convert run does, so that run is
-//     its base too. One from a git repository has no run to compare with: against the empty repository, the
-//     repository's files count as added too;
+//     its base too. One from a git repository has no run of its base to compare with: unless it repeats a run (below),
+//     it is compared with the empty repository, and the repository's files count as added too;
 //   - a build run starts from an empty repository, so against that every file is added. Run on a prompt that ran before
-//     (Run again), its base is the last run of the same prompt that finished: what this attempt did differently;
+//     (Run again), its base is the last run of the same prompt, and the same base (a repository at the same commit
+//     and folder), that finished: what this attempt did differently;
 //   - a craft run starts from an empty repository too, and Run again's base is the last craft run of the same request
 //     and target, never a build run of the same words.
 import { lineCounts } from "appos-ui/diff-counts";
