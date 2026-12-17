@@ -57,6 +57,12 @@ code {
   grid-template-columns: 260px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+/* Example pages fill the viewport so the stage takes every pixel under the intro instead of leaving a void below. */
+.layout:has(.view) {
+  height: 100vh;
+  height: 100dvh;
 }
 .top {
   grid-column: 1 / -1;
@@ -84,11 +90,23 @@ code {
   position: sticky;
   top: 0;
   height: calc(100vh - 49px);
+  height: calc(100dvh - 49px);
+}
+.layout:has(.view) .side .tree {
+  position: static;
+  height: 100%;
 }
 
 .content {
   padding: 20px 24px 32px;
   min-width: 0;
+}
+.content:has(.view) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 20px;
 }
 .content h1 {
   font-size: 22px;
@@ -314,7 +332,8 @@ code {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: min(82vh, 800px);
+  flex: 1;
+  min-height: 420px;
   min-width: 0;
 }
 .tabs {
@@ -821,8 +840,12 @@ code {
 }
 /* Phone: the example list and the file tree each as a select, code wrapped instead of scrolled sideways. */
 @media (max-width: 760px) {
-  .layout {
+  .layout,
+  .layout:has(.view) {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
   }
   .side {
     display: none;
@@ -839,7 +862,10 @@ code {
     background: var(--bg);
     color: inherit;
   }
-  .content {
+  .content,
+  .content:has(.view) {
+    display: block;
+    overflow: visible;
     padding: 16px 16px 24px;
   }
   /* Five tabs, each on one line, fit a phone's width. */
@@ -851,7 +877,10 @@ code {
     white-space: nowrap;
   }
   .view {
+    flex: none;
     height: min(82vh, 640px);
+    height: min(82dvh, 640px);
+    min-height: 0;
   }
   .source-pane {
     height: auto;
