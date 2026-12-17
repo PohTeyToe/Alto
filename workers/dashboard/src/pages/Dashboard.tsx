@@ -60,6 +60,8 @@ const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCou
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
+/** How many picked apps a Remove erases at once. */
+const REMOVE_AT_ONCE = 4;
 /** The most the dock holds: its own icons and two more. On a phone its icons shrink to fit (styles.css .dock). */
 const DOCK_MAX = 8;
 /** The shell's own icons, which start in the dock, in this order: the Files app and the shell's pages that aren't apps. */
@@ -269,8 +271,16 @@ export function Dashboard() {
       kind: "confirm",
       ...ask,
       busy: "Removing…",
+      // A few at once: each waits mostly on its own sandbox page (removeAppTimed), so ten take about as long as three.
+      // Every app still goes by its own counted files; the first failure is shown once all have tried.
       run: async () => {
-        for (const [i, app] of list.entries()) await removeAppTimed(app.id, local[i], "an app from Home");
+        let next = 0;
+        const failed: unknown[] = [];
+        const worker = async () => {
+          for (let i = next++; i < list.length; i = next++) await removeAppTimed(list[i]!.id, local[i], "an app from Home").catch((e: unknown) => failed.push(e));
+        };
+        await Promise.all(Array.from({ length: Math.min(REMOVE_AT_ONCE, list.length) }, worker));
+        if (failed.length) throw failed[0];
       },
     });
   }
