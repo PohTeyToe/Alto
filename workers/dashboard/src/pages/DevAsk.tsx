@@ -131,7 +131,7 @@ export function useDevAssistant(inChat: boolean) {
   // appOS would answer it with Claude anyway.
   const [gateway, setGateway] = useState(false);
   useEffect(() => {
-    const load = () => void loadRoles().then((r) => setGateway(!!r.holders["ai-gateway"]), () => setGateway(false));
+    const load = () => void loadRoles().then((r) => setGateway(!!r?.holders["ai-gateway"]), () => setGateway(false));
     load();
     return onRolesChanged(load);
   }, []);
@@ -230,7 +230,7 @@ export function useDevAssistant(inChat: boolean) {
 
   const setApp = useCallback((app: string | undefined) => void runtime.threads.mainItem.updateCustom(app ? { app } : undefined).catch(() => {}), [runtime]);
 
-  return { runtime, startNew, appId, setApp, open, model, setModel };
+  return { runtime, startNew, appId, setApp, open, model, setModel, gateway };
 }
 
 /** A thread in an address (/dev/chat/<this>): its id, without the prefix assistant-ui gives one made on this page. */

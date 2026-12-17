@@ -351,6 +351,7 @@ export function Dev() {
               opening={opening}
               status={status}
               model={assistant.model}
+              gateway={assistant.gateway}
               onModel={assistant.setModel}
             />
           ) : inConnectors ? (

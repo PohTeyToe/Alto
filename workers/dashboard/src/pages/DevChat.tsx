@@ -19,7 +19,6 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { NARROW, usePanels } from "../components/Panels";
 import type { AppSummary } from "../lib/apps";
 import { chatModel, CLAUDE_MODELS, GPT_MODELS, type ChatModel } from "../lib/dev-models";
-import { loadRoles } from "../lib/roles-account";
 import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, loadFileTree, type HomeFile } from "../lib/files";
 import type { StoreItem } from "../lib/use-open-app";
@@ -36,7 +35,7 @@ const SUGGESTIONS = ["Make a to-do list", "Make a pomodoro timer", "Make a tip c
  * as the Files app has them, over the device's own picker, and the store's apps as Home's Store tab has them. The sidebar's Chat starts a new thread here and its Chats lists the others. The
  * app the thread is about (`appId`) runs in the right panel, which opens for it; the conversation stays here.
  */
-export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, model, onModel }: {
+export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, model, onModel, gateway }: {
   appId: string | undefined;
   /** The dev apps, for Apps. */
   apps: DevAppSummary[] | null;
@@ -58,6 +57,8 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
   /** The model the assistant asks (lib/dev-models.ts), by id. */
   model: string;
   onModel: (model: string) => void;
+  /** Whether an app holds the AI gateway role, so GPT models can be picked (useDevAssistant reads it). */
+  gateway: boolean;
 }) {
   const aui = useAui();
   const empty = useAuiState((s) => s.thread.isEmpty);
@@ -146,7 +147,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
           </div>
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
-      {menu?.kind === "model" && <ModelMenu anchor={menu.anchor} onClose={() => setMenu(null)} model={model} onModel={onModel} />}
+      {menu?.kind === "model" && <ModelMenu anchor={menu.anchor} onClose={() => setMenu(null)} model={model} onModel={onModel} gateway={gateway} />}
       {menu?.kind === "add" && (
         <Menu label="Add" anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon="grid-view" keepOpen onClick={() => show("apps")}>Apps</MenuItem>
@@ -272,16 +273,14 @@ function useRead<T>(read: () => Promise<T>): T | Error | undefined {
  * The models the assistant can ask: Claude's, which appOS calls itself, and ChatGPT's, which only the AI Gateway app
  * can call with the person's OpenAI key, so they are offered once that app holds the AI gateway role (Settings, Roles).
  */
-function ModelMenu({ anchor, onClose, model, onModel }: { anchor: HTMLElement; onClose: () => void; model: string; onModel: (model: string) => void }) {
-  const roles = useRead(loadRoles);
-  const gateway = !!roles && !(roles instanceof Error) && !!roles.holders["ai-gateway"];
+function ModelMenu({ anchor, onClose, model, onModel, gateway }: { anchor: HTMLElement; onClose: () => void; model: string; onModel: (model: string) => void; gateway: boolean }) {
   const row = (m: ChatModel, off?: boolean) => (
     <MenuItem key={m.id} description={m.description} checked={m.id === model} disabled={off} onClick={() => onModel(m.id)}>
       {m.name}
     </MenuItem>
   );
   return (
-    <Menu key={roles ? "in" : "wait"} label="Model" anchor={anchor} align="end" onClose={onClose}>
+    <Menu label="Model" anchor={anchor} align="end" onClose={onClose}>
       <MenuLabel>Claude</MenuLabel>
       {CLAUDE_MODELS.map((m) => row(m))}
       <MenuSeparator />
