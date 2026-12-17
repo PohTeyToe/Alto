@@ -197,8 +197,9 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files
     const d = (cmd.out.discarded ??= {});
     // io.c keeps 64 KB of whole characters at most, and says when it cut any.
     if (files.has(`bakeoff/null/${id}.cut`)) d.truncated = true;
+    // A capture cut at its first byte (not text) is empty, and the record drops an empty file: truncated alone.
     const to = fds.has(1) ? "stdout" : "stderr";
-    d[to] = (d[to] ?? "") + text;
+    if (text) d[to] = (d[to] ?? "") + text;
   }
   // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
   // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each

@@ -174,7 +174,7 @@ function CommandResponse({ command: c }: { command: BakeoffCommand }) {
   const out = shown(split ? c.stdout : c.output);
   const err = split ? shown(c.stderr) : undefined;
   // What it sent to /dev/null, which Bakeoff kept: shown dimmed, under a quiet divider.
-  const gone = !!(c.discarded?.stdout || c.discarded?.stderr);
+  const gone = !!(c.discarded?.stdout || c.discarded?.stderr || c.discarded?.truncated);
   return (
     <div className="response-body terminal">
       <div className="terminal-input">
@@ -194,6 +194,7 @@ function CommandResponse({ command: c }: { command: BakeoffCommand }) {
           <p className="terminal-divider">discarded</p>
           {c.discarded?.stdout && <pre className="terminal-out">{`${c.discarded.stdout.replace(/\n$/, "")}${c.discarded.truncated ? "\n…" : ""}`}</pre>}
           {c.discarded?.stderr && <pre className="terminal-err">{`${c.discarded.stderr.replace(/\n$/, "")}${c.discarded.truncated ? "\n…" : ""}`}</pre>}
+          {!c.discarded?.stdout && !c.discarded?.stderr && <p className="terminal-none">discarded output wasn't text</p>}
         </div>
       )}
       {!!c.exit_code && <span className="exit-pill">{`exit ${c.exit_code}`}</span>}
