@@ -26,6 +26,7 @@ Base's hard rules win over everything here.
 11. Light and dark both work. The theme follows the system until the person picks one (`src/lib/theme.ts`).
 12. Copy is sentence case, with no exclamation marks and no emoji. A button's label starts with a verb.
 13. Icons are Hugeicons' free stroke set at 1.5, in `currentColor`, 16px in controls and rows (`components/Icon.tsx`).
+14. A menu a right-click or a long press opens has a keyboard path too: the menu key or Shift+F10 where focus is.
 
 ## Density
 
