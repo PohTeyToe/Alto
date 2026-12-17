@@ -83,7 +83,8 @@ async function* call(options: Record<string, unknown>, signal: AbortSignal): Asy
 
 /**
  * Answers the last of `messages` (this conversation so far, the question at its end; it gets each step). `open` is
- * the app on screen, so "this app" means it. A new app is opened as soon as it exists.
+ * the app on screen, so "this app" means it. A new app is opened as soon as it exists. `navigate` is for the thread on
+ * screen: the caller ignores it for a thread left answering in the background.
  */
 export async function askDevAssistant(
   messages: LoopMessage[],

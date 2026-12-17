@@ -144,6 +144,8 @@ export function useDevAssistant(inChat: boolean) {
           navigate: (to) => {
             const app = DEV_APP.exec(to)?.[1];
             if (app) about(app);
+            // Only the thread on screen moves the page: one left answering after New thread just keeps its app.
+            if (threads.mainItem.getState().id !== thread.getState().id) return;
             if (!app || !now.current.inChat) now.current.navigate(to);
           },
           signal: abortSignal,
