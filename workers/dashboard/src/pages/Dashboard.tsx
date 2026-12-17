@@ -15,6 +15,11 @@ import {
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
+import { useMarquee } from "../components/useMarquee";
+import { IconButton } from "../components/Button";
+import { Tooltip } from "../components/Tooltip";
+import { openApp } from "../lib/files";
+import { openTab } from "../lib/tabs";
 import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { catalogEntry, loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
@@ -135,6 +140,16 @@ export function Dashboard() {
   const appFile = useAppFilePicker();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
+  /** What a drag over the ground touched: icons' keys. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const marquee = useMarquee(setPicked);
+  const anyPicked = picked.length > 0;
+  useEffect(() => {
+    if (!anyPicked) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open], [role=menu]") && setPicked([]);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [anyPicked]);
   // The App Store: only for its members (workers/dashboard/store.ts).
   const store = useStoreAccess();
   // The store was Home's Store tab (/?tab=store) from Dec 14 to Dec 16, 2026: a link to it opens the store. This can go Jan 16, 2027.
@@ -248,6 +263,29 @@ export function Dashboard() {
     setSheet({ kind: "confirm", ...ask, busy: "Removing…", run: () => removeAppTimed(app.id, local, "an app from Home") });
   }
 
+  /** Remove for the picked apps: one question for them all. */
+  async function confirmRemoveApps(list: AppSummary[]) {
+    if (list.length === 1) return confirmRemoveApp(list[0]!);
+    setSheet({
+      kind: "confirm",
+      title: `Remove ${list.length} apps?`,
+      text: "Their data on this device is deleted, with any files of theirs here. Files on your hosts stay there.",
+      action: "Remove",
+      busy: "Removing…",
+      run: async () => {
+        for (const app of list) await removeAppTimed(app.id, (await removeAppConfirm(app)).local, "an app from Home");
+      },
+    });
+  }
+
+  /** Open for the picked apps: a tab each, and the last one shown. */
+  async function openApps(ids: string[]) {
+    const open = goFromHere();
+    let last: string | undefined;
+    for (const id of ids) openTab((last = await openApp(id)));
+    if (last) open(last);
+  }
+
   /** Fork: the app first, then its owner is asked about the original's files they own. */
   async function runFork(app: AppSummary) {
     const fork = await forkApp(app.id);
@@ -311,7 +349,10 @@ export function Dashboard() {
   icons.set("settings", { key: "settings", name: "Settings", icon: "/icons/settings.svg", appKey: "settings", open: () => openSettings() });
   icons.set("trash", { key: "trash", name: "Trash", icon: "/icons/trash.svg", appKey: "trash", open: () => setSheet({ kind: "trash" }) });
   const layout = dragged ?? placed([...icons.keys()], saved);
-  const iconsAt = (keys: string[]) => keys.flatMap((k) => icons.get(k) ?? []);
+  // The apps picked by a drag over the ground (useMarquee), which a bar over the dock acts on. Apps only: the shell's
+  // own icons, Files among them, can't be removed.
+  const selected = picked.filter((id) => apps?.has(id) && icons.has(id));
+  const iconsAt = (keys: string[]) => keys.flatMap((k) => (icons.has(k) ? [{ ...icons.get(k)!, selected: selected.includes(k) }] : []));
 
   // A drag moves an icon; a touch held still on an app opens its menu.
   const drag = useHomeDrag({
@@ -340,7 +381,7 @@ export function Dashboard() {
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-invited");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -393,7 +434,12 @@ export function Dashboard() {
         e.preventDefault();
         setMenu({ kind: "add", x: e.clientX, y: e.clientY });
       }}
-      onPointerDown={(e) => onGround(e) && held.onPointerDown(e)}
+      onPointerDown={(e) => {
+        if (!onGround(e)) return;
+        held.onPointerDown(e);
+        // A mouse drag from the ground picks the apps it crosses; a click there lets them go.
+        marquee.onPointerDown(e);
+      }}
       onPointerUp={held.onPointerUp}
       onPointerCancel={held.onPointerCancel}
       onPointerMove={held.onPointerMove}
@@ -409,7 +455,30 @@ export function Dashboard() {
         {apps && !shown.length && saved.noDraw && <p className="home-empty">No apps yet. Drag an app file here, or make one in Developer.</p>}
       </SkeletonReveal>
 
+      {marquee.rect && <div className="marquee" style={marquee.rect} />}
       <div className="dock-area">
+        {/* The picked apps' actions, over the dock while any is picked. */}
+        {selected.length > 0 && (
+          <div className="select-bar" role="toolbar" aria-label="Selected apps">
+            <span className="select-count" role="status">
+              {selected.length} selected
+            </span>
+            <Tooltip trigger={<IconButton label="Open" icon="arrow-up-right-01" onClick={() => void openApps(selected).catch(fail)} />}>Open</Tooltip>
+            <Tooltip
+              trigger={
+                <IconButton
+                  label="Remove"
+                  icon="delete-02"
+                  className="danger"
+                  onClick={() => void confirmRemoveApps(selected.flatMap((id) => apps?.get(id) ?? [])).catch(fail)}
+                />
+              }
+            >
+              Remove
+            </Tooltip>
+            <Tooltip trigger={<IconButton label="Clear selection" icon="cancel-01" onClick={() => setPicked([])} />}>Clear</Tooltip>
+          </div>
+        )}
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
       </div>

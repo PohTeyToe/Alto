@@ -21,6 +21,8 @@ export interface AppsItem {
   added?: boolean;
   /** "Update available", with a badge. */
   update?: string;
+  /** Picked on Home (a drag over the ground): ringed. */
+  selected?: boolean;
   /** One line under the name, in the App Store's list (AppList). */
   description?: string;
   open: () => void;
@@ -104,11 +106,12 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
       {items.map((a) => {
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
         return (
-          <li key={a.key} data-id={a.key}>
+          <li key={a.key} data-id={a.key} className={a.selected ? "is-selected" : undefined}>
             <button
               type="button"
               className="app-icon"
               aria-description={note(a)}
+              aria-pressed={a.selected || undefined}
               {...handlers}
               onClick={(e) => (drag?.consumeClick(e.detail) ? e.preventDefault() : handlers.onClick(e))}
               onPointerDown={(e) => {

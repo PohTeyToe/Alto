@@ -159,15 +159,10 @@ body {
 
 /* The header lies over the top of the page as frosted glass, as the dock does at the bottom: Home and Developer
    scroll under it (.main's padding keeps their start clear of it), and an app's pane starts below it (.app-host).
-   --header-h is its height: the menu bar, the tab bar while an app is open, and the status bar's inset. */
+   One row, the design system's TabStrip (os-tabstrip): Home, then the open apps' tabs, 43px with its line and 8px at
+   its ends. --header-h is its height, with the status bar's inset. */
 .shell {
-  --bar-h: 28px;
-  --tabs-h: 0px;
-  /* And its bottom line. */
-  --header-h: calc(var(--bar-h) + var(--tabs-h) + var(--safe-top) + 1px);
-}
-.shell:has(.app-tab) {
-  --tabs-h: 43px;
+  --header-h: calc(43px + var(--safe-top));
 }
 .header {
   position: absolute;
@@ -175,10 +170,12 @@ body {
   left: 0;
   right: 0;
   z-index: 10;
+  height: var(--header-h);
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  padding-top: var(--safe-top);
+  align-items: center;
+  gap: 4px;
+  padding: var(--safe-top) max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 72%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
@@ -186,85 +183,66 @@ body {
   overflow: hidden;
 }
 
-/* The header is two rows on one sheet of glass (Layout.tsx). The menu bar, thin as a desktop's: appOS (Home) at its
-   start, Search and the account at its end. Under it the tab bar: the open apps' tabs and nothing else, gone while no
-   app is open. A tab's icon sits under appOS's. */
-.menu-bar,
-.tab-bar {
-  flex: none;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.menu-bar {
-  --bar-hover: color-mix(in srgb, var(--fg) 9%, transparent);
-  height: var(--bar-h);
-  padding: 0 max(12px, var(--safe-right)) 0 max(8px, var(--safe-left));
-}
-/* The design system's TabStrip (os-tabstrip): 43px with the header's line, 8px at its ends. */
-.tab-bar {
-  height: var(--tabs-h);
-  padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
-  /* A line under the menu bar. */
-  border-top: 1px solid var(--border);
-}
-.tab-bar:has(> .app-tabs[hidden]) {
-  display: none;
-}
-/* appOS's mark (src/components/HomeTab.tsx), the link to Home: its mark alone, as the menu bar's first item, with no box
-   around it, on Home or off. */
+/* appOS's mark (src/components/HomeTab.tsx): the link to Home, a tab's height and corners with its mark alone. Filled
+   on Home, as the tab that is shown. */
 .home-tab {
   --icon: 16px;
   flex: none;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  /* Its mark over a tab's icon: the tab bar's 8px and a tab's 10px. */
-  margin: 0 0 0 7px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
+  border-radius: var(--radius-md);
   text-decoration: none;
   outline: none;
-  transition: background-color 150ms ease-in-out;
+  transition: background-color 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
-.home-tab:hover,
-.menu-bar button.icon-button:hover {
-  background: var(--bar-hover);
+.home-tab:hover {
+  background: var(--hover);
+}
+.home-tab.active {
+  background: var(--selected);
 }
 
 .home-tab:focus-visible {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
-.menu-bar button.icon-button {
-  width: 22px;
-  height: 22px;
-  color: var(--fg);
-}
-
-/* Account menu at the end of the menu bar (HeaderMenus.tsx). */
-.header-menus {
+/* Search and the account (HeaderMenus.tsx): a small toolbar that floats over the page at the middle of its end edge,
+   on frosted glass as the dock and the header are, clear of both. */
+.float-bar {
+  position: absolute;
+  right: max(16px, var(--safe-right));
+  top: calc(50% + var(--header-h) / 2);
+  translate: 0 -50%;
+  z-index: 9;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  flex: none;
-  margin-left: auto;
-  padding-left: 8px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: var(--menu-shadow);
+}
+.float-bar button.icon-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
 }
 
 .header-avatar {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -272,30 +250,9 @@ body {
 }
 
 .header-avatar .avatar {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   font-size: var(--text-caption);
-}
-
-/* A finger needs more to hit: the bar and what is in it grow. */
-@media (pointer: coarse) {
-  .shell {
-    --bar-h: 36px;
-  }
-  .home-tab,
-  .menu-bar button.icon-button,
-  .header-avatar {
-    width: 30px;
-    height: 30px;
-  }
-  /* The mark stays over a tab's icon. */
-  .home-tab {
-    margin-left: 3px;
-  }
-  .header-avatar .avatar {
-    width: 22px;
-    height: 22px;
-  }
 }
 
 .header-avatar:hover .avatar,
@@ -306,6 +263,10 @@ body {
 .header-avatar:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--muted);
+}
+
+.avatar-blank {
+  color: var(--muted);
 }
 
 .menu.header-menu {
@@ -470,8 +431,7 @@ body {
   white-space: nowrap;
 }
 
-/* "dev", as the design system's Badge at a bar's size: on the tab of a build made on this machine, and beside appOS's
-   mark in the menu bar when the shell itself is the dev server's. */
+/* "dev", as the design system's Badge at a bar's size: on the tab of a build made on this machine. */
 .dev-tag {
   flex: none;
   height: 16px;
@@ -484,9 +444,6 @@ body {
   color: var(--accent-ink);
   -webkit-user-select: none;
   user-select: none;
-}
-.menu-bar .dev-tag {
-  margin-left: 6px;
 }
 /* A tab at its narrowest keeps as much of its name as one without the tag. */
 .app-tab:has(.dev-tag) {
@@ -535,11 +492,6 @@ body {
   color: var(--ink);
 }
 
-@media (max-width: 560px) {
-  .menu-bar {
-    padding-right: max(8px, var(--safe-right));
-  }
-}
 
 .main {
   position: relative;
@@ -759,6 +711,57 @@ select:disabled {
   align-items: center;
   gap: 12px;
   pointer-events: none;
+}
+
+/* A drag over Home's ground picks apps (components/useMarquee.ts): the rectangle, and a ring on each one picked. */
+.marquee {
+  position: fixed;
+  z-index: 5;
+  border: 1px solid var(--badge);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--badge) 12%, transparent);
+  pointer-events: none;
+}
+.app-grid > li.is-selected .icon-tile {
+  outline: 2px solid var(--badge);
+  outline-offset: 2px;
+}
+.home-grid > li.is-selected .app-label {
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* The picked apps' actions: a bar that floats over the dock, on the same glass, while any app is picked. */
+.select-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 4px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: var(--menu-shadow);
+  pointer-events: auto;
+}
+.select-count {
+  margin-right: 8px;
+  color: var(--ink-secondary);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.select-bar button.icon-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.select-bar button.icon-button.danger {
+  color: var(--danger-solid);
 }
 
 /* The dock floats over the apps, on frosted glass. */

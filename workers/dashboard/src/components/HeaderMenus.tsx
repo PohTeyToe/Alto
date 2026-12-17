@@ -9,6 +9,7 @@ import { shownName } from "../lib/shown-name";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
 import { IconButton } from "./Button";
+import { Tooltip } from "./Tooltip";
 import { onThemeChanged, setTheme, theme, type Theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
@@ -33,8 +34,11 @@ export function HeaderMenus() {
   const shown = useSyncExternalStore(onThemeChanged, theme);
 
   return (
-    <div className="header-menus">
-      <IconButton label="Search" size="sm" icon="search-01" tip="Search" shortcut="mod+k" onClick={openQuickOpen} />
+    <div className="float-bar" role="toolbar" aria-label={PRODUCT_NAME}>
+      {/* Named beside it, toward the page: under it is the account. */}
+      <Tooltip side="left" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
+        Search
+      </Tooltip>
       <button
         ref={button}
         className="header-avatar"
