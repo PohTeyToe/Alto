@@ -14,6 +14,7 @@ import {
   type Step,
 } from "atif-ui/atif";
 import { File } from "@pierre/diffs/react";
+import * as Popover from "@radix-ui/react-popover";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
 import { fold } from "cmdfold";
 import {
@@ -21,7 +22,6 @@ import {
   Fragment,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -148,129 +148,50 @@ const COMMAND = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } [data
 const stateOf = (action: Action) => (atifActionFailed(action) ? "failed" : action.output || action.end_time ? "done" : "unknown");
 
 /**
- * What came back from a call, in a popover anchored to what was clicked (a statement of a shell call, or the call):
- * the transcript's one popover (Popover), so opening another moves it.
+ * What came back from a call, in a popover: Radix's (what shadcn's Popover wraps), drawn with the gallery's own CSS.
+ * It opens under what was clicked (above it when there's no room below), within the transcript's scroller, its height
+ * at most half the viewport's and scrolling inside, with an arrow at what it points to. Radix moves focus into it and
+ * closes it on Esc or a click outside; focus goes back to the call. Nothing behind it dims.
  */
-function useResponse(action: Action, cwd?: string) {
-  const show = useContext(PopoverContext);
+function Response({ action, command, cwd, onClose }: { action: Action; command?: BakeoffCommand; cwd?: string; onClose?: () => void }) {
   const { description, subject } = atifActionLabel(action, cwd);
   const call = description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
   const output = [outputOf(action), action.error?.message].filter(Boolean).join("\n");
-  /** Opens it under `anchor` (a rect in the viewport), focus going back to `from` when it closes. */
-  const open = (from: HTMLElement, anchor: DOMRect, command?: BakeoffCommand) =>
-    show({
-      from,
-      anchor,
-      label: `Response: ${command ? command.text.split("\n", 1)[0] : call}`,
-      content: command ? <CommandResponse command={command} /> : <pre className="response-body">{output || "No output."}</pre>,
-    });
-  return { title: call, open };
-}
-
-interface Shown {
-  from: HTMLElement;
-  anchor: DOMRect;
-  label: string;
-  content: ReactNode;
-}
-
-const PopoverContext = createContext<(shown: Shown) => void>(() => {});
-
-/** How far the popover keeps from the column's and the scroller's edges, and from what it points at. */
-const EDGE = 8;
-const GAP = 8;
-
-/**
- * The transcript's column, holding its one popover: a card under what was clicked (above it when there is no room
- * below in the scroller), inside the column and the viewport, its height at most half the viewport's and scrolling
- * inside, with an arrow at what it points to. Esc or a click outside closes it, and focus goes back to the call;
- * nothing behind it dims.
- */
-function PopoverColumn({ children }: { children: ReactNode }) {
-  const [shown, setShown] = useState<Shown>();
-  const column = useRef<HTMLOListElement>(null);
-  const card = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number; arrow: number; above: boolean }>();
-  const close = (focus: boolean) => {
-    if (focus) shown?.from.focus();
-    setShown(undefined);
-    setPlace(undefined);
-  };
-  useLayoutEffect(() => {
-    const col = column.current;
-    const el = card.current;
-    if (!shown || !col || !el) return;
-    const c = col.getBoundingClientRect();
-    const scroller = col.closest(".transcript-scroll")?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
-    const style = getComputedStyle(col);
-    const inner = { left: parseFloat(style.paddingLeft), right: c.width - parseFloat(style.paddingRight) };
-    // As wide as the column's text, up to 560px; then its height, which that width decides.
-    el.style.width = `${Math.min(560, inner.right - inner.left)}px`;
-    const width = el.offsetWidth;
-    const height = el.offsetHeight;
-    const a = shown.anchor;
-    const anchorX = a.left + Math.min(a.width, 24) / 2 - c.left;
-    const left = Math.max(inner.left, Math.min(anchorX - 24, inner.right - width));
-    const below = scroller.bottom - a.bottom - GAP - EDGE;
-    const aboveRoom = a.top - scroller.top - GAP - EDGE;
-    const above = height > below && aboveRoom > below;
-    const top = above ? a.top - c.top - GAP - height : a.bottom - c.top + GAP;
-    setPlace({ left, top, arrow: Math.max(12, Math.min(anchorX - left, width - 12)), above });
-  }, [shown]);
-  // Once placed, focus moves into it: onto its scrolling body (tabIndex -1), so arrow keys and Page Up/Down scroll it.
-  useEffect(() => {
-    if (!place) return;
-    const body = card.current?.querySelector<HTMLElement>(".response-body") ?? card.current;
-    body?.setAttribute("tabindex", "-1");
-    body?.focus({ preventScroll: true });
-  }, [place]);
-  useEffect(() => {
-    if (!shown) return;
-    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && close(true);
-    // A click outside closes it; a click on another call moves it (that call opens its own).
-    const down = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (card.current?.contains(t) || shown.from.contains(t)) return;
-      close(false);
-    };
-    addEventListener("keydown", key);
-    addEventListener("pointerdown", down, true);
-    return () => {
-      removeEventListener("keydown", key);
-      removeEventListener("pointerdown", down, true);
-    };
-  }, [shown]);
   return (
-    <PopoverContext.Provider value={(next) => {
-      setPlace(undefined);
-      setShown(next);
-    }}>
-      <ol className="transcript" ref={column}>
-        {children}
-        {shown && (
-          <li className="popover-slot">
-            <div
-              ref={card}
-              className="response-popover"
-              role="dialog"
-              aria-label={shown.label}
-              data-above={place?.above || undefined}
-              // Nothing inside takes focus: Tab leaves it, closing it, back on the statement it came from.
-              onKeyDown={(e) => {
-                if (e.key !== "Tab") return;
-                e.preventDefault();
-                close(true);
-              }}
-              style={place ? { left: place.left, top: place.top, ["--arrow" as string]: `${place.arrow}px` } : { visibility: "hidden" }}
-            >
-              {shown.content}
-            </div>
-          </li>
-        )}
-      </ol>
-    </PopoverContext.Provider>
+    <Popover.Portal>
+      <Popover.Content
+        className="response-popover"
+        aria-label={`Response: ${command ? command.text.split("\n", 1)[0] : call}`}
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        collisionPadding={8}
+        collisionBoundary={typeof document === "undefined" ? undefined : document.querySelector(".transcript-scroll")}
+        // Focus goes to its scrolling body, so arrow keys and Page Up/Down scroll it.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".response-scroll")?.focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          if (!onClose) return;
+          e.preventDefault();
+          onClose();
+        }}
+      >
+        <div className="response-scroll" tabIndex={-1}>
+          {command ? <CommandResponse command={command} /> : <pre className="response-body">{output || "No output."}</pre>}
+        </div>
+        <Popover.Arrow className="response-arrow" width={12} height={6} />
+      </Popover.Content>
+    </Popover.Portal>
   );
 }
+
+/** A call's label, as a screen reader names its button. */
+const callTitle = (action: Action, cwd?: string) => {
+  const { description, subject } = atifActionLabel(action, cwd);
+  return description ?? subject?.split("\n", 1)[0] ?? action.name ?? "Tool call";
+};
 
 /** How to link a file of the run to the example's Code tab, when the example has it (App.tsx). */
 const FileLinks = createContext<((path: string) => string | undefined) | undefined>(undefined);
@@ -814,7 +735,6 @@ function useStatementBoxes(ref: RefObject<HTMLSpanElement | null>, parts: Piece[
 const SKIPPED = "Didn't run: an earlier command failed";
 
 function Command({ action, cwd }: { action: Action; cwd?: string }) {
-  const response = useResponse(action, cwd);
   const state = stateOf(action);
   const command = action.canonical!.shell_command!.command;
   const recorded = (action.extensions?.[BAKEOFF_NAMESPACE] as { commands?: BakeoffCommand[] } | undefined)?.commands;
@@ -836,29 +756,46 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
     const i = boxes.findIndex((rects) => rects.some((r) => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height));
     return i < 0 ? undefined : i;
   };
-  // With Bakeoff's record, a click opens the statement under it (one that ran); without, or from the keyboard, the
-  // whole call.
-  const open = (e: MouseEvent<HTMLButtonElement>) => {
-    const row = e.currentTarget;
-    if (!statements || e.detail === 0) return response.open(row, row.getBoundingClientRect());
-    const i = under(e) ?? -1;
-    const s = statements[i];
-    const origin = box.current?.getBoundingClientRect();
-    const first = boxes[i]?.[0];
-    if (!s || s.ran === "skipped" || !origin || !first) return;
-    response.open(row, new DOMRect(origin.left + first.left, origin.top + first.top, first.width, first.height), s.ran);
+  // What's open: the statement a click picked (one that ran), or the whole call (-1: without Bakeoff's record, or from
+  // the keyboard). A click on what's open closes it.
+  const [opened, setOpened] = useState<number>();
+  const row = useRef<HTMLButtonElement>(null);
+  const toggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const i = !statements || e.detail === 0 ? -1 : (under(e) ?? -2);
+    if (i === -2 || (i >= 0 && statements![i]!.ran === "skipped")) return setOpened(undefined);
+    setOpened(opened === i ? undefined : i);
   };
+  // Where it points: the open statement's first box, or the row.
+  const anchor = useMemo(
+    () => ({
+      current: {
+        getBoundingClientRect: () => {
+          const r = row.current?.getBoundingClientRect() ?? new DOMRect();
+          const origin = box.current?.getBoundingClientRect();
+          const first = opened !== undefined && opened >= 0 ? boxes[opened]?.[0] : undefined;
+          return origin && first ? new DOMRect(origin.left + first.left, origin.top + first.top, first.width, first.height) : r;
+        },
+      },
+    }),
+    [opened, boxes],
+  );
+  const picked = opened !== undefined && opened >= 0 ? statements?.[opened]?.ran : undefined;
   const hovered = hover === undefined ? undefined : statements?.[hover];
   return (
-    <>
+    <Popover.Root open={opened !== undefined} onOpenChange={(open) => !open && setOpened(undefined)}>
+      <Popover.Anchor virtualRef={anchor} />
       <button
+        ref={row}
         type="button"
         className="shell-row"
         data-statements={statements ? "" : undefined}
         aria-haspopup="dialog"
-        aria-label={`${response.title}: show the response`}
+        aria-expanded={opened !== undefined}
+        aria-label={`${callTitle(action, cwd)}: show the response`}
         title={hovered?.ran === "skipped" ? SKIPPED : hovered?.ran.exit_code === undefined && hovered ? "Exit status not recorded" : undefined}
-        onClick={open}
+        // The row is outside the popover, so Radix would close it on this press: the click decides instead.
+        onPointerDown={(e) => opened !== undefined && e.stopPropagation()}
+        onClick={toggle}
         onMouseMove={(e) => statements && setHover(under(e))}
         onMouseLeave={() => setHover(undefined)}
       >
@@ -879,8 +816,14 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
           ))}
         </span>
       </button>
-    </>
+      {opened !== undefined && <ResponseFor action={action} cwd={cwd} command={picked && picked !== "skipped" ? picked : undefined} back={row} />}
+    </Popover.Root>
   );
+}
+
+/** A shell call's popover, focus going back to its row when it closes. */
+function ResponseFor({ action, cwd, command, back }: { action: Action; cwd?: string; command?: BakeoffCommand; back: RefObject<HTMLButtonElement | null> }) {
+  return <Response action={action} cwd={cwd} command={command} onClose={() => back.current?.focus()} />;
 }
 
 /**
@@ -989,17 +932,21 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
 }
 
 function Call({ action, cwd }: { action: Action; cwd?: string }) {
-  const response = useResponse(action, cwd);
   const { description } = atifActionLabel(action, cwd);
   return (
     <div className="call-one" data-failed={atifActionFailed(action) || undefined}>
-      <button type="button" className="call-open" aria-haspopup="dialog" aria-label={`${response.title}: show the response`} onClick={(e) => response.open(e.currentTarget, e.currentTarget.getBoundingClientRect())}>
-        {description && <span className="call-line">{description}</span>}
-        <File
-          file={{ name: "input.json", contents: JSON.stringify(action.arguments ?? {}, null, 2), lang: "json" }}
-          options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: CLEAR }}
-        />
-      </button>
+      <Popover.Root>
+        <Popover.Trigger asChild>
+          <button type="button" className="call-open" aria-label={`${callTitle(action, cwd)}: show the response`}>
+            {description && <span className="call-line">{description}</span>}
+            <File
+              file={{ name: "input.json", contents: JSON.stringify(action.arguments ?? {}, null, 2), lang: "json" }}
+              options={{ theme: THEMES, disableFileHeader: true, disableLineNumbers: true, overflow: "wrap", unsafeCSS: CLEAR }}
+            />
+          </button>
+        </Popover.Trigger>
+        <Response action={action} cwd={cwd} />
+      </Popover.Root>
     </div>
   );
 }
@@ -1029,7 +976,7 @@ export default function Transcript({ prompt, trajectory, fileHref }: { prompt?: 
   return (
     <FileLinks.Provider value={fileHref}>
     <Fading>
-      <PopoverColumn>
+      <ol className="transcript">
         {turns.map((turn, i) =>
           turn.who === "user" ? (
             <li key={i} className="turn user-turn" aria-label="Prompt">
@@ -1069,7 +1016,7 @@ export default function Transcript({ prompt, trajectory, fileHref }: { prompt?: 
             <Block icon={<span className="end-mark" data-state={failed ? "failed" : "done"}>{failed ? <CrossIcon /> : <CheckIcon />}</span>}>{totals}</Block>
           </li>
         )}
-      </PopoverColumn>
+      </ol>
     </Fading>
     </FileLinks.Provider>
   );
