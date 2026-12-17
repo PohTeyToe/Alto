@@ -88,8 +88,9 @@ export function fileBlobObjects(dir: string): BlobObjects {
      * to its size. On a disk that ignores case, two keys that differ only by case shared one old folder, holding
      * whichever was written last; the one whose size matches is copied, the other's bytes were lost when the old
      * layout overwrote them (if both match, both get the same bytes: the old folder can't say whose they are). A
-     * part already in its encoded folder is newer and kept. Any folder that could belong to an incomplete key
-     * stays so the next open can migrate it after the missing bytes are restored.
+     * part already in its encoded folder is newer and kept. A folder that could belong to an incomplete key stays, so
+     * the next open can migrate it after the missing bytes are restored, unless it holds exactly what another key of
+     * that name (in any case) now has: then its bytes were that key's, already moved, and it goes.
      */
     async migrate(blobs) {
       const old = (await readdir(root, { withFileTypes: true }).catch((e) => (missing(e) ? [] : Promise.reject(e)))).filter(
@@ -97,6 +98,8 @@ export function fileBlobObjects(dir: string): BlobObjects {
       );
       if (!old.length) return;
       const incomplete = new Set<string>();
+      /** The keys moved or already in their encoded folders, by their name in lowercase. */
+      const whole = new Map<string, string[]>();
       for (const b of blobs) {
         const parts: (Uint8Array | null)[] = [];
         let size = 0;
@@ -117,9 +120,26 @@ export function fileBlobObjects(dir: string): BlobObjects {
           continue;
         }
         for (let n = 0; n < parts.length; n++) if (parts[n]) await write(at(`${b.key}/${n}`), parts[n]!);
+        const lower = b.key.toLowerCase();
+        whole.set(lower, [...(whole.get(lower) ?? []), b.key]);
       }
+      /** Whether every file in the old folder is, byte for byte, the same part of one of `keys` in its new folder. */
+      const movedAs = async (folder: string, keys: string[]) => {
+        const files = await readdir(folder, { withFileTypes: true });
+        if (!files.length || files.some((f) => !f.isFile())) return false;
+        const same = async (key: string) => {
+          for (const f of files) {
+            const moved = await readFile(at(`${key}/${f.name}`)).catch((e) => (missing(e) ? undefined : Promise.reject(e)));
+            if (!moved || !moved.equals(await readFile(join(folder, f.name)))) return false;
+          }
+          return true;
+        };
+        for (const key of keys) if (await same(key)) return true;
+        return false;
+      };
       for (const d of old) {
-        if (incomplete.has(d.name.toLowerCase())) continue;
+        const lower = d.name.toLowerCase();
+        if (incomplete.has(lower) && !(await movedAs(join(root, d.name), whole.get(lower) ?? []))) continue;
         await rm(join(root, d.name), { recursive: true, force: true });
       }
     },
