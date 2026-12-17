@@ -216,6 +216,11 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
   return app.source?.value || app.name;
 }
 
+/** A build made on this machine: an `appos push` or `appos dev` slot, or a Dev page app. Its tab says "dev". */
+export function isDevBuild(app: Pick<InstalledApp, "source">): boolean {
+  return app.source?.kind === "push" || app.source?.kind === "dev";
+}
+
 type Provenance = "created" | "imported";
 
 /** Pushes, dev apps and forks are made here; files and URLs come from elsewhere. */

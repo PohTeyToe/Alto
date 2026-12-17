@@ -23,6 +23,9 @@ import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./styles.css";
 
+// The dev server's shell says so in the browser's tab, as its menu bar does (Layout.tsx).
+if (import.meta.env.DEV) document.title += " dev";
+
 /** DBCR's way back (src/lib/dbcr.ts): the window the sign-in's state names, reopened once (StrictMode renders twice). */
 const dbcrTargets = new Map<string, string>();
 function DbcrCallback() {

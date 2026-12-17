@@ -401,6 +401,26 @@ body {
   white-space: nowrap;
 }
 
+/* "dev", as the design system's Badge at a bar's size: on the tab of a build made on this machine, and after appOS's
+   own tab when the shell itself is the dev server's. */
+.dev-tag {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  font-size: var(--text-caption);
+  line-height: 16px;
+  font-weight: var(--weight-bold);
+  color: var(--accent-ink);
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* In the room appOS's tab keeps for a close button it doesn't have. */
+.header > .dev-tag {
+  margin: 0 8px 0 -22px;
+}
+
 .app-tab.has-error .app-tab-name {
   color: var(--danger);
 }

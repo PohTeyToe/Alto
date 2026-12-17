@@ -162,6 +162,8 @@ export function Layout() {
     <div className="shell">
       <header className="header">
         <HomeTab />
+        {/* The shell from the dev server, told from the real one at a glance; the browser's tab says so too (main.tsx). */}
+        {import.meta.env.DEV && <span className="dev-tag">dev</span>}
         <AppTabs />
         <HeaderMenus />
       </header>
@@ -337,6 +339,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
       >
         <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
         <span className="app-tab-name">{name}</span>
+        {info?.dev && <span className="dev-tag">dev</span>}
       </NavLink>
       <button
         className="app-tab-close"

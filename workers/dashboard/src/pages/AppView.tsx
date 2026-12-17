@@ -7,6 +7,7 @@ import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
+  isDevBuild,
   listApps,
   onAppsChanged,
   sourceLabel,
@@ -160,6 +161,7 @@ function tabInfoOf(
     icon: shown.icon,
     appKey: shown.key,
     error: extra?.error ?? undefined,
+    dev: isDevBuild(shown),
     title: [
       name,
       publisher,
