@@ -29,6 +29,8 @@ Base's hard rules win over everything here.
 14. A menu a right-click or a long press opens has a keyboard path too: the menu key or Shift+F10 where focus is.
 15. Dialogs and sheets are native `<dialog>` elements (`components/Dialog.tsx`) with no role attribute: a selector for
     "inside a dialog" matches `dialog`, not `[role=dialog]`.
+16. A control that would do nothing visible doesn't look like it works: one whose page isn't there yet shows
+    `aria-disabled`, faint, and says "coming soon".
 
 ## Density
 

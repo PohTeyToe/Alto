@@ -137,8 +137,6 @@ export function Dashboard() {
   const add = useNewApp();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
-  /** The tab under the dock that is shown. Home, Apps and Cloud are all the icons, for now; Chat and Bots are pages. */
-  const [tab, setTab] = useState<"home" | "apps" | "cloud">("home");
   /** What a drag over the ground touched: icons' keys. */
   const [picked, setPicked] = useState<string[]>([]);
   const marquee = useMarquee(setPicked);
@@ -473,12 +471,13 @@ export function Dashboard() {
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
         <nav className="float-bar home-tabs" aria-label="Home">
-          <IconButton label="Home" tip="Home" icon="home-01" aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")} />
+          <IconButton label="Home" tip="Home" icon="home-01" aria-current="page" />
           <IconButton label="Chat" tip="Chat" onClick={() => navigate("/dev/chat")}>
             <AgentDots />
           </IconButton>
-          <IconButton label="Apps" tip="Apps" icon="grid-view" aria-current={tab === "apps" ? "page" : undefined} onClick={() => setTab("apps")} />
-          <IconButton label="Cloud" tip="Cloud" icon="cloud" aria-current={tab === "cloud" ? "page" : undefined} onClick={() => setTab("cloud")} />
+          {/* Pages to come: shown, but nothing to press yet. */}
+          <IconButton label="Apps, coming soon" tip="Apps: coming soon" icon="grid-view" aria-disabled="true" />
+          <IconButton label="Cloud, coming soon" tip="Cloud: coming soon" icon="cloud" aria-disabled="true" />
           <IconButton label="Bots" tip="Bots" icon="robot-01" onClick={() => navigate("/agents")} />
         </nav>
       </div>

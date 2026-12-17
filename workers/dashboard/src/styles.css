@@ -806,6 +806,11 @@ select:disabled {
   background: var(--selected);
   color: var(--ink);
 }
+/* A tab whose page isn't there yet: shown, faint, and nothing happens on a press. */
+.float-bar.home-tabs button.icon-button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
 
 /* The agent's mark (components/AgentDots.tsx), as the design system has it: two 6px dots that pulse in turn, the second
    half a beat behind. Under a hovered or focused button they wake up in full ink and blink once, the second a hair
