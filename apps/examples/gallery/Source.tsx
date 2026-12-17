@@ -7,7 +7,7 @@
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { THEMES } from "./code-theme.ts";
+import { PAGE_BACKGROUND, THEMES } from "./code-theme.ts";
 import type { Codebase, SourceFile } from "./examples.ts";
 
 // Languages Diffs can't tell from the file name.
@@ -88,7 +88,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
           ) : (
             <File
               file={{ name: file.path, contents: shown.contents, lang: LANGS[ext] }}
-              options={{ theme: THEMES, disableFileHeader: true, overflow: wrap ? "wrap" : "scroll", unsafeCSS: css }}
+              options={{ theme: THEMES, disableFileHeader: true, overflow: wrap ? "wrap" : "scroll", unsafeCSS: `${PAGE_BACKGROUND} ${css ?? ""}` }}
             />
           )}
         </div>

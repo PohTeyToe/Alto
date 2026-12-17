@@ -375,7 +375,9 @@ code {
   width: 100%;
   max-width: 600px;
   margin: 0 auto;
-  padding: 56px 16px;
+  /* Room on the left for the header's avatar, which hangs 32px left of the column: a narrow pane shrinks the column
+     rather than clip it. */
+  padding: 56px 16px 56px 40px;
   display: flex;
   flex-direction: column;
   gap: 16px;
