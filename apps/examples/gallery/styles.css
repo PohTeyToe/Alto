@@ -678,9 +678,12 @@ code {
   border-right: 1px solid var(--border);
   background: var(--surface);
 }
-/* @pierre/trees draws the tree in its own shadow root, in its own colors. It scrolls itself, so it gets a height. */
+/* @pierre/trees draws the tree in its own shadow root, in its own colors. It scrolls itself, so it gets a height; it
+   keeps clear of the tab row above it. */
 .tree {
   height: 100%;
+  box-sizing: border-box;
+  padding-block: 12px;
 }
 .file {
   flex: 1;
@@ -723,6 +726,7 @@ code {
   flex: 1;
   overflow: auto;
   min-height: 0;
+  padding-block: 12px;
 }
 .code .image {
   display: block;

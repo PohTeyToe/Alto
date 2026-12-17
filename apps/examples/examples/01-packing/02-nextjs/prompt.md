@@ -1,0 +1,1 @@
+Add appOS to this Next.js app: pack it into a .wbn with withAppOS from @assistant-ui/appos/next

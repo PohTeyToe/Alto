@@ -58,11 +58,6 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   "03-look-and-feel/02-frame": {
     "host/src/host.tsx": [["function AppFrame(", "style={{ flex: 1, ...style }}"]],
   },
-  "01-packing/02-nextjs": {
-    "app/next.config.ts": ['import { withAppOS } from "@assistant-ui/appos/next";', "export default withAppOS({});"],
-    "app/package.json": ['"@assistant-ui/appos"'],
-    "app/src/app/api/hello/route.ts": ["*"],
-  },
   "01-packing/03-pack": {
     "app/package.json": ['"build": "appos-pack site --out dist/app.wbn"', '"@assistant-ui/appos"'],
     "app/site/index.html": ['<link rel="manifest"'],
