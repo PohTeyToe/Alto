@@ -266,14 +266,18 @@ export function Dashboard() {
   /** Remove for the picked apps: one question for them all. */
   async function confirmRemoveApps(list: AppSummary[]) {
     if (list.length === 1) return confirmRemoveApp(list[0]!);
+    // Each app's files on this device, counted now, as single Remove counts them: the question names them, and an app
+    // whose files changed since isn't removed (removeAppWithFiles' check).
+    const asked = await Promise.all(list.map(async (app) => ({ app, local: (await removeAppConfirm(app)).local })));
+    const here = asked.reduce((n, a) => n + a.local.length, 0);
     setSheet({
       kind: "confirm",
       title: `Remove ${list.length} apps?`,
-      text: "Their data on this device is deleted, with any files of theirs here. Files on your hosts stay there.",
+      text: `${here === 0 ? "Their data on this device is deleted." : `Their ${here === 1 ? "file" : `${here} files`} on this device and their data are deleted.`} Files on your hosts stay there.`,
       action: "Remove",
       busy: "Removing…",
       run: async () => {
-        for (const app of list) await removeAppTimed(app.id, (await removeAppConfirm(app)).local, "an app from Home");
+        for (const { app, local } of asked) await removeAppTimed(app.id, local, "an app from Home");
       },
     });
   }
