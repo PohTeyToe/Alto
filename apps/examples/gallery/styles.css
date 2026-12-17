@@ -404,7 +404,7 @@ code {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 0 0 0 -26px;
+  margin: 0 0 0 -32px;
 }
 .agent-name {
   font-weight: 500;
@@ -418,12 +418,12 @@ code {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--hover);
   color: light-dark(#c2410c, #f0a070);
-  font-size: 11px;
+  font-size: 14px;
 }
 .totals {
   color: var(--muted);
