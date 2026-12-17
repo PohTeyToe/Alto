@@ -469,8 +469,8 @@ const TerminalIcon = () => (
   </Icon>
 );
 
-/** How far an indent guide stops short of its first and last line's box. */
-const GUIDE_INSET = 4;
+/** Indent guides span the full line box so they align flush with diff and statement background highlights. */
+const GUIDE_INSET = 0;
 
 interface Guide {
   left: number;
@@ -547,9 +547,8 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
             const cur = segDiff(i);
             const next = i < end ? segDiff(i + 1) : Symbol();
             if (cur !== next) {
-              const inset = cur ? 3 : GUIDE_INSET;
-              const top = lines[segStart]!.top + (segStart === start ? inset : 0);
-              const bottom = lines[i]!.bottom - (i === end ? inset : 0);
+              const top = lines[segStart]!.top + (segStart === start ? GUIDE_INSET : 0);
+              const bottom = lines[i]!.bottom - (i === end ? GUIDE_INSET : 0);
               if (bottom > top) out.push({ left: col0! + col * ch, top, height: bottom - top, ...(cur && { diff: cur }) });
               segStart = i + 1;
             }
