@@ -54,38 +54,23 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void):
   } catch {
     // No battery to read.
   }
-  // When the page was last shown again after being hidden (not its first load): a frame near it ran the catch-up work
+  // When the page was last back after being away (not its first load): a frame near it ran the catch-up work
   // of a background tab. Only frames (loaf, longtask) are checked against it, by their own start: a vital's time isn't a frame's.
   let shownAt = -Infinity;
-  let hidden = document.visibilityState === "hidden";
   // The spans the page was away (hidden, frozen or in the back-forward cache), the last few: a frame that overlaps one
   // ran its clock while nothing was drawn (a hidden tab's throttling, a laptop asleep), so it isn't a slow frame.
   const away: [number, number][] = [];
-  let awayFrom: number | undefined = hidden ? 0 : undefined;
+  let awayFrom: number | undefined = document.visibilityState === "hidden" ? 0 : undefined;
   const leave = () => void (awayFrom ??= performance.now());
   const back = () => {
     if (awayFrom === undefined) return;
-    away.push([awayFrom, performance.now()]);
+    shownAt = performance.now();
+    away.push([awayFrom, shownAt]);
     if (away.length > 20) away.shift();
     awayFrom = undefined;
   };
   const wasAway = (start: number, end: number) => (awayFrom !== undefined && end >= awayFrom) || away.some(([from, to]) => start <= to && end >= from);
-  addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.visibilityState === "hidden") {
-        hidden = true;
-        leave();
-      } else {
-        back();
-        if (hidden) {
-          hidden = false;
-          shownAt = performance.now();
-        }
-      }
-    },
-    { capture: true },
-  );
+  addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? leave() : back()), { capture: true });
   for (const [ev, on] of [["freeze", leave], ["pagehide", leave], ["resume", back], ["pageshow", back]] as const) addEventListener(ev, on, { capture: true });
   const deviceOf = (start?: number, end?: number) =>
     [
