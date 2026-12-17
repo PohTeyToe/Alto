@@ -4,28 +4,18 @@
 // The example's highlighted lines (what its agent changed, or its essential lines: essentials.ts) are highlighted, and
 // the tree marks the files that have them. A chunk of its own, which the page loads and draws hidden once it is idle
 // (App.tsx useMounted), so the App tab doesn't wait for it and the Code tab opens at once.
-import { getFiletypeFromFileName, preloadHighlighter } from "@pierre/diffs";
+import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { PAGE_BACKGROUND, THEMES } from "./code-theme.ts";
+import { loadGrammars, PAGE_BACKGROUND, THEMES } from "./code-theme.ts";
 import type { Codebase, SourceFile } from "./examples.ts";
-import { bundledLanguages } from "./shiki-langs.ts";
 
 // Languages Diffs can't tell from the file name.
 const LANGS: Record<string, string> = { webmanifest: "json", gitignore: "text" };
 
 /** The language Diffs highlights a file in. */
 const langOf = (path: string) => LANGS[path.slice(path.lastIndexOf(".") + 1)] ?? getFiletypeFromFileName(path);
-
-/**
- * Diffs draws a file only once Shiki has its theme and grammar, and nothing before that: a file is read together with
- * them, so the code never paints blank (the file before it stays until both are in).
- */
-async function grammarFor(path: string) {
-  const lang = langOf(path);
-  await preloadHighlighter({ themes: [THEMES.light, THEMES.dark], langs: Object.hasOwn(bundledLanguages, lang) ? [lang] : [] }).catch(() => {});
-}
 
 // The phone layout (styles.css): code wraps instead of scrolling sideways.
 const phone = matchMedia("(max-width: 760px)");
@@ -54,7 +44,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
   const [text, setText] = useState<{ file: SourceFile; contents: string } | { file: SourceFile; error: string }>();
   useEffect(() => {
     let live = true;
-    Promise.all([file.load(), file.image ? undefined : grammarFor(file.path)]).then(
+    Promise.all([file.load(), file.image ? undefined : loadGrammars([langOf(file.path)])]).then(
       ([contents]) => live && setText({ file, contents }),
       (e: unknown) => live && setText({ file, error: String(e) }),
     );
@@ -63,7 +53,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
     };
   }, [file]);
   const wrap = useSyncExternalStore(subscribe, () => phone.matches);
-  // The file shown until the next one is read and its grammar is in (a moment, from the bundle): never a loader between files.
+  // The file shown until the next one is read and its grammar is in (a moment, from the bundle): never a loader or a blank pane between files.
   const shown = text;
   const showing = shown?.file ?? file;
   const contents = shown && "contents" in shown ? shown.contents : undefined;

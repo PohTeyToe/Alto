@@ -13,7 +13,7 @@ import {
   type AtifTrajectoriesDocument,
   type Step,
 } from "atif-ui/atif";
-import { getFiletypeFromFileName, preloadHighlighter } from "@pierre/diffs";
+import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
@@ -32,9 +32,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { THEMES } from "./code-theme.ts";
+import { loadGrammars, THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
-import { bundledLanguages } from "./shiki-langs.ts";
 
 const Text = ({ text }: { text: string }) => <div className="doc" dangerouslySetInnerHTML={{ __html: markdownHtml(text) }} />;
 
@@ -965,11 +964,10 @@ function useLoaded<T>(load: (() => Promise<T>) | undefined): T | undefined {
   return value;
 }
 
-// Diffs draws a file only once Shiki has its theme and grammar, and nothing before that, so a call would show without
-// its code for the frames they take to load. Shiki, the themes, bash and JSON start loading with this module, beside
-// the run; the tab draws when the grammars of the run's calls are in (useGrammars).
+// Shiki, the themes, bash and JSON start loading with this module, beside the run; the tab draws when the grammars of
+// the run's calls are in (useGrammars), so no call paints without its code.
 const COMMON = ["bash", "json"];
-preloadHighlighter({ themes: [THEMES.light, THEMES.dark], langs: COMMON }).catch(() => {});
+void loadGrammars(COMMON);
 
 /** Whether the theme and every grammar the run's calls draw in are loaded: bash, JSON, and each heredoc's file's. */
 function useGrammars(document: AtifTrajectoriesDocument | undefined): boolean {
@@ -988,9 +986,7 @@ function useGrammars(document: AtifTrajectoriesDocument | undefined): boolean {
       }
     }
     let live = true;
-    preloadHighlighter({ themes: [THEMES.light, THEMES.dark], langs: [...langs].filter((lang) => Object.hasOwn(bundledLanguages, lang)) })
-      .catch(() => {})
-      .then(() => live && setReady(document));
+    void loadGrammars(langs).then(() => live && setReady(document));
     return () => {
       live = false;
     };
