@@ -35,7 +35,7 @@ const SUGGESTIONS = ["Make a to-do list", "Make a pomodoro timer", "Make a tip c
  * as the Files app has them, over the device's own picker, and the store's apps as Home's Store tab has them. The sidebar's Chat starts a new thread here and its Chats lists the others. The
  * app the thread is about (`appId`) runs in the right panel, which opens for it; the conversation stays here.
  */
-export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, tools, onTools }: {
+export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, tools, onTools }: {
   appId: string | undefined;
   /** The dev apps, for Apps. */
   apps: DevAppSummary[] | null;
@@ -45,10 +45,15 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
   onInstalled: (id: string) => void;
   /** A pick of one of the person's files opens it in its app. */
   onFile: (file: HomeFile) => void;
-  /** The store's apps as Home's Store tab lists them, from the catalog Developer already has; missing for a person without the App Store. */
-  store: StoreItem[] | undefined;
+  /**
+   * The store's apps as Home's Store tab lists them, from the catalog Developer already has (undefined while it loads, an
+   * Error when it couldn't, with Try again); missing for a person without the App Store.
+   */
+  store: { items: StoreItem[] | Error | undefined; retry: () => void } | undefined;
   /** The store apps being added now. */
   opening: string[];
+  /** Developer's last word on what it did: how opening a store app or a file went, here where it was asked for. */
+  status: string | null;
   tools: AssistantTools;
   onTools: (tools: AssistantTools) => void;
 }) {
@@ -95,6 +100,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
         <ThreadPrimitive.Messages>{({ message }) => (message.role === "user" ? <Asked /> : <Answer />)}</ThreadPrimitive.Messages>
         <ThreadPrimitive.ViewportFooter className="chat-foot">
           <div className="chat-composer-wrap">
+          {status && <p className="chat-status" role="status">{status}</p>}
           <ComposerPrimitive.Root className="chat-composer">
             <div className="chat-attachments">
               <ComposerPrimitive.Attachments>{() => <Attached remove />}</ComposerPrimitive.Attachments>
@@ -168,7 +174,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
         </Menu>
       )}
       {menu?.kind === "files" && <FilesMenu anchor={menu.anchor} onClose={() => setMenu(null)} onUpload={() => upload.current?.click()} onFile={onFile} />}
-      {menu?.kind === "store" && store && <StoreMenu anchor={menu.anchor} onClose={() => setMenu(null)} items={store} opening={opening} />}
+      {menu?.kind === "store" && store && <StoreMenu anchor={menu.anchor} onClose={() => setMenu(null)} store={store} opening={opening} />}
       {menu?.kind === "tools" && (
         <Menu label="Tools" anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon="add-01" description="Make new apps" checked={tools.create} keepOpen onClick={() => onTools({ ...tools, create: !tools.create })}>Create</MenuItem>
@@ -297,16 +303,22 @@ function FilesMenu({ anchor, onClose, onUpload, onFile }: { anchor: HTMLElement;
 }
 
 /** The store's apps as Home's Store tab has them (useOpenApp's storeList): one opens its copy here, and is added first when there is none. */
-function StoreMenu({ anchor, onClose, items, opening }: { anchor: HTMLElement; onClose: () => void; items: StoreItem[]; opening: string[] }) {
+function StoreMenu({ anchor, onClose, store, opening }: { anchor: HTMLElement; onClose: () => void; store: { items: StoreItem[] | Error | undefined; retry: () => void }; opening: string[] }) {
+  const { items, retry } = store;
   return (
-    <Menu label="Store" anchor={anchor} className="chat-pick" onClose={onClose}>
-      {!items.length && <MenuItem disabled>Nothing in the store yet</MenuItem>}
-      {items.map(({ app, added, description, open }) => (
+    <Menu key={items ? "in" : "wait"} label="Store" anchor={anchor} className="chat-pick" onClose={onClose}>
+      {!items && <MenuItem disabled>Loading the store…</MenuItem>}
+      {items instanceof Error && <MenuItem disabled description={items.message}>Couldn&apos;t load the store</MenuItem>}
+      {items instanceof Error && <MenuItem icon="refresh" keepOpen onClick={retry}>Try again</MenuItem>}
+      {Array.isArray(items) && !items.length && <MenuItem disabled>Nothing in the store yet</MenuItem>}
+      {(Array.isArray(items) ? items : []).map(({ app, added, description, open }) => (
         <MenuItem
           key={app.id}
           media={<AppIcon name={app.name} icon={app.icon} appKey={app.id} />}
           description={opening.includes(app.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
           disabled={opening.includes(app.id)}
+          // Open while it's added, so "Opening…" shows; how it went shows over the composer.
+          keepOpen
           onClick={open}
         >
           {app.name}
