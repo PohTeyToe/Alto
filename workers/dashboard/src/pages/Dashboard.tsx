@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { AgentDots } from "../components/AgentDots";
 import { GooeyPlus } from "../components/GooeyPlus";
 import { useNewApp } from "../components/NewApp";
 import { Invited } from "../components/Invited";
@@ -136,6 +137,8 @@ export function Dashboard() {
   const add = useNewApp();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
+  /** The tab under the dock that is shown. Home, Apps and Cloud are all the icons, for now; Chat and Bots are pages. */
+  const [tab, setTab] = useState<"home" | "apps" | "cloud">("home");
   /** What a drag over the ground touched: icons' keys. */
   const [picked, setPicked] = useState<string[]>([]);
   const marquee = useMarquee(setPicked);
@@ -377,7 +380,7 @@ export function Dashboard() {
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-invited, .select-bar");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -469,6 +472,15 @@ export function Dashboard() {
       <div className="dock-area">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
+        <nav className="float-bar home-tabs" aria-label="Home">
+          <IconButton label="Home" tip="Home" icon="home-01" aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")} />
+          <IconButton label="Chat" tip="Chat" onClick={() => navigate("/dev/chat")}>
+            <AgentDots />
+          </IconButton>
+          <IconButton label="Apps" tip="Apps" icon="grid-view" aria-current={tab === "apps" ? "page" : undefined} onClick={() => setTab("apps")} />
+          <IconButton label="Cloud" tip="Cloud" icon="cloud" aria-current={tab === "cloud" ? "page" : undefined} onClick={() => setTab("cloud")} />
+          <IconButton label="Bots" tip="Bots" icon="robot-01" onClick={() => navigate("/agents")} />
+        </nav>
       </div>
       <GooeyPlus className="home-goo" label="New app" actions={add.actions} />
       {add.dialogs}
