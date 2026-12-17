@@ -732,19 +732,40 @@ select:disabled {
 }
 
 /* Home's wallpaper, as a phone's: soft colour washed across the ground. On the pane, so it stays put while Home
-   scrolls over it. */
-.main:has(> .home) {
-  background:
-    radial-gradient(120% 80% at 10% 0%, color-mix(in srgb, #c7e8fb 70%, transparent), transparent 60%),
-    radial-gradient(100% 70% at 100% 20%, color-mix(in srgb, #d378d8 22%, transparent), transparent 60%),
-    radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, #f9eda1 60%, transparent), transparent 60%),
-    var(--bg);
+   scrolls over it. Which one is the person's pick in Settings' Appearance (src/lib/theme.ts), on <html
+   data-background>: three washes, each a light colour and a dark one. A swatch there wears the same attribute. */
+:root,
+[data-background="dawn"] {
+  --wash-1: light-dark(#c7e8fbb3, #58b8f438);
+  --wash-2: light-dark(#d378d838, #d378d829);
+  --wash-3: light-dark(#f9eda199, #ec9b8024);
 }
-[data-theme="dark"] .main:has(> .home) {
+[data-background="sky"] {
+  --wash-1: light-dark(#c7e8fbb3, #58b8f438);
+  --wash-2: light-dark(#7fa8f538, #6f7ff029);
+  --wash-3: light-dark(#c9f3ee99, #4fc7c024);
+}
+[data-background="meadow"] {
+  --wash-1: light-dark(#cdeecbb3, #4fbf7a38);
+  --wash-2: light-dark(#5fc08a38, #2fa89a29);
+  --wash-3: light-dark(#f4efa699, #c9c15a24);
+}
+[data-background="dusk"] {
+  --wash-1: light-dark(#dccbfbb3, #8e6cf038);
+  --wash-2: light-dark(#f08fb438, #e0609a29);
+  --wash-3: light-dark(#ffd7ae99, #f09a5524);
+}
+[data-background="none"] {
+  --wash-1: transparent;
+  --wash-2: transparent;
+  --wash-3: transparent;
+}
+.main:has(> .home),
+.background-swatch {
   background:
-    radial-gradient(120% 80% at 10% 0%, color-mix(in srgb, #58b8f4 22%, transparent), transparent 60%),
-    radial-gradient(100% 70% at 100% 20%, color-mix(in srgb, #d378d8 16%, transparent), transparent 60%),
-    radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, #ec9b80 14%, transparent), transparent 60%),
+    radial-gradient(120% 80% at 10% 0%, var(--wash-1), transparent 60%),
+    radial-gradient(100% 70% at 100% 20%, var(--wash-2), transparent 60%),
+    radial-gradient(120% 80% at 50% 110%, var(--wash-3), transparent 60%),
     var(--bg);
 }
 
@@ -6023,6 +6044,84 @@ button.settings-close {
   font-weight: var(--weight-bold);
   /* An app not on this device with no name known is shown by its DID. */
   overflow-wrap: anywhere;
+}
+
+/* Appearance's choices (Settings.tsx): each a group of radios, the inputs out of sight under their labels. */
+:is(.segmented, .background-choices) input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* One of a few, side by side (the theme): the avatar menu's toggle, with each choice's name. */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+}
+.segmented label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  color: var(--ink-subtle);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.segmented label:hover {
+  color: var(--ink);
+}
+.segmented label:has(:checked) {
+  background: var(--popover);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.segmented label:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Home's backgrounds: a small picture of each over its name, as many across as fit. */
+.settings-pane .background-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+.background-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+}
+.background-choices label {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-ui);
+  text-align: center;
+  cursor: pointer;
+}
+.background-choices label:has(:checked) {
+  color: var(--ink);
+}
+.background-swatch {
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.background-choices :checked + .background-swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.background-choices :focus-visible + .background-swatch {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @media (max-width: 600px) {

@@ -25,6 +25,9 @@ const SHELL_ICON = { name: PRODUCT_NAME, icon: "/icons/icon.svg", appKey: "appos
 const PLACES: ({ name: string; meta: string } & Where)[] = [
   { name: "Settings", settings: "ai", meta: PRODUCT_NAME },
   { name: "AI & voice", settings: "ai", meta: "Settings" },
+  { name: "Appearance", settings: "appearance", meta: "Settings" },
+  { name: "Theme", settings: "appearance", meta: "Settings" },
+  { name: "Background", settings: "appearance", meta: "Settings" },
   { name: "Roles", settings: "roles", meta: "Settings" },
   { name: "Connections", settings: "connections", meta: "Settings" },
   { name: "GitHub", settings: "connections", meta: "Settings" },

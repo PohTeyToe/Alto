@@ -11,12 +11,12 @@ import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { openQuickOpen, openSettings } from "../lib/sandbox";
 import { IconButton } from "./Button";
 import { Tooltip } from "./Tooltip";
-import { onThemeChanged, setTheme, theme, type Theme } from "../lib/theme";
+import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 
 /**
  * Search, then the person's avatar (the first signed-in account's face, or a blank one) and
@@ -139,13 +139,6 @@ export function HeaderMenus() {
     </>
   );
 }
-
-/** The shell's theme, kept on this browser (src/lib/theme.ts). System follows the device. */
-const THEMES: { value: Theme; label: string; icon: IconName }[] = [
-  { value: "light", label: "Light", icon: "sun-03" },
-  { value: "dark", label: "Dark", icon: "moon-02" },
-  { value: "system", label: "System", icon: "computer" },
-];
 
 /**
  * The cloud's notifications to the person: what apps sent them (appos.notify()), and appOS's own, each under the name

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Accounts } from "./Accounts";
 import { Dialog } from "./Dialog";
@@ -35,12 +35,14 @@ import { stopVoice } from "../lib/capabilities/voice";
 import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
+import { BACKGROUNDS, THEMES, background, onThemeChanged, setBackground, setTheme, theme } from "../lib/theme";
 import { Icon, type IconName } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 
 const PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
   { id: "ai", title: "AI & voice", icon: "ai-magic" },
+  { id: "appearance", title: "Appearance", icon: "paint-board" },
   { id: "roles", title: "Roles", icon: "briefcase-01" },
   { id: "connections", title: "Connections", icon: "link-01" },
   ...(PUSH_READY ? [{ id: "notifications" as const, title: "Notifications", icon: "notification-03" as const }] : []),
@@ -49,7 +51,7 @@ const PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
 ];
 
 /**
- * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), roles, connections, what each app
+ * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how appOS looks, roles, connections, what each app
  * may use, and the accounts appOS is signed in to. Layout opens it at a pane (openSettings, src/lib/sandbox.ts).
  */
 export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; onPane: (pane: SettingsPane) => void; onClose: () => void }) {
@@ -82,6 +84,7 @@ export function SettingsDialog({ pane, onPane, onClose }: { pane: SettingsPane; 
       </nav>
       <div key={pane} className="settings settings-pane">
         {pane === "ai" && <AiSection />}
+        {pane === "appearance" && <AppearanceSection />}
         {pane === "roles" && <RolesSection />}
         {pane === "connections" && (
           <section aria-labelledby="connections-pane">
@@ -185,6 +188,49 @@ function NotificationsSection() {
           {error}
         </p>
       )}
+    </section>
+  );
+}
+
+/**
+ * Appearance (src/lib/theme.ts): the shell's theme and Home's background, kept in this browser. Each is a group of
+ * radios, so the arrow keys move the choice, and it shows at once behind the dialog.
+ */
+function AppearanceSection() {
+  const shown = useSyncExternalStore(onThemeChanged, theme);
+  const picked = useSyncExternalStore(onThemeChanged, background);
+  return (
+    <section aria-labelledby="appearance">
+      <header className="settings-head">
+        <h2 id="appearance">Appearance</h2>
+        <p className="settings-hint">How appOS looks in this browser.</p>
+      </header>
+      <div className="settings-row">
+        <span id="theme-choice">Theme</span>
+        <div className="segmented" role="radiogroup" aria-labelledby="theme-choice">
+          {THEMES.map((t) => (
+            <label key={t.value}>
+              <input type="radio" name="theme" checked={shown === t.value} onChange={() => setTheme(t.value)} />
+              <Icon name={t.icon} size={14} />
+              {t.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="settings-row background-row">
+        <span id="background-choice">
+          Background <span className="settings-hint">Behind your apps on Home.</span>
+        </span>
+        <div className="background-choices" role="radiogroup" aria-labelledby="background-choice">
+          {BACKGROUNDS.map((b) => (
+            <label key={b.value}>
+              <input type="radio" name="background" checked={picked === b.value} onChange={() => setBackground(b.value)} />
+              <span className="background-swatch" data-background={b.value} />
+              {b.label}
+            </label>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }
