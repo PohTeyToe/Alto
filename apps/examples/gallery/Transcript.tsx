@@ -14,7 +14,7 @@ import {
   type Step,
 } from "atif-ui/atif";
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { File } from "@pierre/diffs/react";
+import { File, MultiFileDiff } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
 import { fold } from "cmdfold";
@@ -27,6 +27,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -296,6 +297,11 @@ interface Piece {
   lang?: "bash" | "text";
   shift?: number;
   body?: true;
+  /** The path a heredoc writes (`cat > vite.config.ts <<'EOF'`), and its opening line in the folded command. */
+  target?: string;
+  openLine?: number;
+  /** The file's contents before this heredoc overwrote it (from Bakeoff's redirect record), to render as a diff. */
+  before?: string;
   /** The heredoc this piece's last line opens: where `<<'EOF'` is on it, and its length. Or `closes`: the piece is
    * the line that ends one, the word alone. */
   opens?: { at: number; length: number };
@@ -329,7 +335,16 @@ function pieces(command: string): Piece[] {
     const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
     const text = lines.slice(i + 1, end).join("\n");
     // An empty body (`<<'EOF'` then `EOF`) is no piece: nothing to draw.
-    if (end > i + 1) out.push({ ...(target ? { name: target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }), text, shift: at + 2, body: true, from: i + 1 });
+    if (end > i + 1) {
+      out.push({
+        ...(target ? { name: target.split("/").pop()!, target } : { name: "heredoc.txt", lang: "text" as const }),
+        text,
+        shift: at + 2,
+        body: true,
+        openLine: i,
+        from: i + 1,
+      });
+    }
     out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at, closes: true, from: end });
     i = end;
   }
@@ -459,6 +474,7 @@ interface Guide {
   left: number;
   top: number;
   height: number;
+  diff?: "add" | "del";
 }
 
 /**
@@ -475,7 +491,7 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
     if (!box) return;
     const measure = (): boolean => {
       const origin = box.getBoundingClientRect();
-      const lines: { indent?: number; top: number; bottom: number }[] = [];
+      const lines: { indent?: number; top: number; bottom: number; diff?: "add" | "del"; diffCol?: number }[] = [];
       let col0: number | undefined;
       let ch = 0;
       for (const piece of box.querySelectorAll<HTMLElement>(".shell-piece")) {
@@ -483,6 +499,7 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
         // Not drawn yet: the observers below measure again once it is.
         if (!root?.querySelector("[data-line]")) return false;
         const base = Number(piece.dataset.base ?? 0);
+        const isDiff = piece.dataset.diff !== undefined;
         for (const line of root.querySelectorAll<HTMLElement>("[data-line]")) {
           const r = line.getBoundingClientRect();
           const text = line.textContent ?? "";
@@ -498,7 +515,18 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
             col0 = r.left + parseFloat(style.paddingInlineStart) + parseFloat(style.textIndent) - origin.left - base * ch;
           }
           const blank = text.trim() === "";
-          lines.push({ ...(!blank && { indent: base + (/^ */.exec(text)![0].length) }), top: r.top - origin.top, bottom: r.bottom - origin.top });
+          const lineType = isDiff ? line.getAttribute("data-line-type") : null;
+          const diff: "add" | "del" | undefined =
+            lineType === "change-addition" ? "add" : lineType === "change-deletion" ? "del" : undefined;
+          // Diff lines carry their add/del marker on the heredoc's outer guide column (`base - 2`), even when blank.
+          const diffCol = isDiff && base >= 2 ? base - 2 : undefined;
+          lines.push({
+            ...((!blank || isDiff) && { indent: base + (blank ? 0 : /^ */.exec(text)![0].length) }),
+            top: r.top - origin.top,
+            bottom: r.bottom - origin.top,
+            ...(diff && { diff }),
+            ...(diffCol !== undefined && { diffCol }),
+          });
         }
       }
       if (col0 === undefined) return false;
@@ -508,8 +536,21 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
         let start = -1;
         let end = -1;
         const flush = () => {
-          // A little short of the nested lines' boxes at both ends, so it doesn't touch the lines around it.
-          if (start >= 0) out.push({ left: col0! + col * ch, top: lines[start]!.top + GUIDE_INSET, height: lines[end]!.bottom - lines[start]!.top - 2 * GUIDE_INSET });
+          if (start < 0) return;
+          // Split the guide along a diff's outer column by add/del/context so the 1px line itself turns green/red,
+          // keeping GUIDE_INSET only at the very top and bottom of the whole run.
+          let segStart = start;
+          const segDiff = (i: number) => (lines[i]!.diffCol === col ? lines[i]!.diff : undefined);
+          for (let i = start; i <= end; i++) {
+            const cur = segDiff(i);
+            const next = i < end ? segDiff(i + 1) : Symbol();
+            if (cur !== next) {
+              const top = lines[segStart]!.top + (segStart === start ? GUIDE_INSET : 0);
+              const bottom = lines[i]!.bottom - (i === end ? GUIDE_INSET : 0);
+              if (bottom > top) out.push({ left: col0! + col * ch, top, height: bottom - top, ...(cur && { diff: cur }) });
+              segStart = i + 1;
+            }
+          }
           start = end = -1;
         };
         lines.forEach((l, i) => {
@@ -580,12 +621,61 @@ function bare(text: string): string {
   return t.replace(/(^|\s)1>&/g, "$1>&").replace(/\s+/g, "");
 }
 
-/** A command of the folded command: where its text is (lines and columns), and what Bakeoff recorded of its run. */
+/** Whether a shell command changes state ("edit"), only inspects ("read"), or runs something else ("neutral"). */
+type Role = "edit" | "read" | "neutral";
+
+const EDIT_VERBS = new Set(["tee", "rm", "mv", "cp", "mkdir", "rmdir", "touch", "chmod", "chown", "ln", "install", "patch", "truncate", "dd"]);
+const READ_VERBS = new Set([
+  "ls", "ll", "la", "dir", "cat", "head", "tail", "less", "more", "bat", "nl", "od", "xxd", "hexdump", "strings",
+  "wc", "file", "stat", "readlink", "realpath", "dirname", "basename", "pwd", "cd", "pushd", "popd", "echo", "printf",
+  "true", "false", "test", "[", "[[", "which", "whereis", "type", "hash", "env", "printenv", "uname", "whoami", "id",
+  "hostname", "date", "find", "fd", "locate", "rg", "grep", "egrep", "fgrep", "ag", "ack", "tree", "du", "df", "diff",
+  "cmp", "comm", "sort", "uniq", "cut", "tr", "paste", "column", "awk", "jq", "yq",
+]);
+const PKG_EDIT = new Set(["add", "install", "i", "remove", "rm", "uninstall", "up", "update", "upgrade", "init", "create", "link", "unlink", "patch"]);
+const PKG_READ = new Set(["view", "info", "show", "list", "ls", "why", "outdated", "search", "whoami", "root", "bin", "prefix"]);
+const GIT_EDIT = new Set(["add", "commit", "checkout", "switch", "restore", "reset", "revert", "apply", "rm", "mv", "init", "clone", "merge", "rebase", "cherry-pick", "stash", "tag", "push", "pull", "fetch", "clean"]);
+const GIT_READ = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "ls-tree", "describe", "remote", "blame", "shortlog", "reflog", "cat-file", "check-ignore", "for-each-ref"]);
+
+function statementRole(text: string, ran?: BakeoffCommand | "skipped"): Role {
+  if (ran && ran !== "skipped" && ran.redirects?.some((r) => r.fd === "stdout")) return "edit";
+  const first = text.split("\n", 1)[0]!.trim();
+  // Strip redirections to /dev/null and fd duplications (`2>&1`, `>&2`) before checking for file writes (`>`, `>>`, `>|`).
+  const stripped = first.replace(/(?:[0-9]*&?>>?\|?\s*\/dev\/null|[0-9]*>&[0-9-]+)/g, "");
+  if (/(?:^|[\s'"])(?:1?>>?\|?)(?!&)/.test(stripped)) return "edit";
+  let rest = first;
+  for (let was = ""; was !== rest; ) {
+    was = rest;
+    rest = rest
+      .replace(/^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/, "")
+      .replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "")
+      .replace(/^(?:sudo|command|builtin|exec|time|env)\s+(?:-\S+\s+)*/, "")
+      .trim();
+  }
+  const tokens = rest.split(/\s+/).filter(Boolean);
+  const cmd = tokens[0]?.split("/").pop();
+  if (!cmd) return "neutral";
+  if (EDIT_VERBS.has(cmd)) return "edit";
+  if (cmd === "sed" || cmd === "perl") return tokens.some((t) => /^-[a-zA-Z]*i/.test(t) || t === "--in-place") ? "edit" : "read";
+  const sub = tokens.slice(1).find((t) => !t.startsWith("-"));
+  if (cmd === "git") return sub && GIT_EDIT.has(sub) ? "edit" : sub && GIT_READ.has(sub) ? "read" : "neutral";
+  if (cmd === "pnpm" || cmd === "npm" || cmd === "yarn" || cmd === "bun") {
+    return sub && PKG_EDIT.has(sub) ? "edit" : sub && PKG_READ.has(sub) ? "read" : "neutral";
+  }
+  if (cmd === "pip" || cmd === "pip3" || cmd === "uv" || cmd === "cargo" || cmd === "brew" || cmd === "apt" || cmd === "apt-get") {
+    return sub && PKG_EDIT.has(sub) ? "edit" : "neutral";
+  }
+  if (READ_VERBS.has(cmd)) return "read";
+  return "neutral";
+}
+
+/** A command of the folded command: where its text is (lines and columns), its role, and what Bakeoff recorded of its run. */
 interface Statement {
   line: number;
   start: number;
   endLine: number;
   end: number;
+  role: Role;
   /** The last time it ran (a loop's body runs more than once), or "skipped": it never did. */
   ran: BakeoffCommand | "skipped";
 }
@@ -632,9 +722,27 @@ function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[
     }
     const close = closes.get(i);
     const last = close !== undefined && close >= 0 ? close : i;
-    out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, ran: ran.get(i) ?? "skipped" });
+    const hit = ran.get(i) ?? "skipped";
+    out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, role: statementRole(l.slice(start, end), hit), ran: hit });
   });
   return out;
+}
+
+/** Attaches `before` text from recorded redirects to heredoc body pieces that overwrote an existing file. */
+function attachBefore(parts: Piece[], statements: Statement[] | undefined): Piece[] {
+  if (!statements?.length) return parts;
+  return parts.map((p) => {
+    if (!p.body || p.openLine === undefined) return p;
+    const stmt = statements.find((s) => s.line === p.openLine);
+    if (!stmt || stmt.ran === "skipped") return p;
+    const writes = (stmt.ran.redirects ?? []).filter((r) => r.mode === "write" && r.fd === "stdout" && r.before !== undefined);
+    if (!writes.length) return p;
+    const target = p.target?.replace(/^\.\//, "");
+    const match =
+      (target ? writes.find((r) => r.path === target || r.path.endsWith(`/${target}`)) : undefined) ??
+      (writes.length === 1 ? writes[0] : undefined);
+    return match ? { ...p, before: match.before } : p;
+  });
 }
 
 const statementState = (s: Statement) => (s.ran === "skipped" ? "skipped" : s.ran.exit_code === undefined ? "unknown" : s.ran.exit_code === 0 ? "done" : "failed");
@@ -679,6 +787,16 @@ function useStatementBoxes(ref: RefObject<HTMLSpanElement | null>, parts: Piece[
       for (const s of statements) {
         const rects: Boxes = [];
         for (let g = s.line; g <= s.endLine; g++) {
+          const pieceIdx = parts.findIndex((p) => g >= p.from && g < p.from + p.text.split("\n").length);
+          const piece = parts[pieceIdx];
+          if (piece?.before !== undefined) {
+            const el = box.querySelectorAll<HTMLElement>(".shell-piece")[pieceIdx];
+            if (!el) return;
+            const r = el.getBoundingClientRect();
+            if (r.width && r.height) rects.push({ left: r.left - origin.left - 2, top: r.top - origin.top, width: r.width + 4, height: r.height });
+            g = piece.from + piece.text.split("\n").length - 1;
+            continue;
+          }
           const line = lineOf(g);
           if (!line) return;
           const text = plain(line.textContent ?? "");
@@ -738,15 +856,25 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const state = stateOf(action);
   const command = action.canonical!.shell_command!.command;
   const recorded = (action.extensions?.[BAKEOFF_NAMESPACE] as { commands?: BakeoffCommand[] } | undefined)?.commands;
-  const { parts, statements } = useMemo(() => {
+  const { parts, statements, rowRole } = useMemo(() => {
     const folded = fold(command);
-    const parts = pieces(folded);
-    return { parts, statements: recorded && statementsOf(folded.split("\n"), parts, recorded) };
+    const lines = folded.split("\n");
+    const rawParts = pieces(folded);
+    const statements = recorded && statementsOf(lines, rawParts, recorded);
+    const parts = attachBefore(rawParts, statements);
+    const roles: Role[] = statements?.length
+      ? statements.map((s) => s.role)
+      : lines
+          .filter((l) => l.trim() && !/^(?:done|fi|esac|\}|\)|else|then|do)\W*$/.test(l.trim()))
+          .map((l) => statementRole(l));
+    const rowRole: Role = roles.includes("edit") ? "edit" : roles.length > 0 && roles.every((r) => r === "read") ? "read" : "neutral";
+    return { parts, statements, rowRole };
   }, [command, recorded]);
   const box = useRef<HTMLSpanElement>(null);
   const guides = useGuides(box, parts);
   const boxes = useStatementBoxes(box, parts, statements);
   const [hover, setHover] = useState<number>();
+  const [markHover, setMarkHover] = useState(false);
   /** The statement under the pointer. */
   const under = (e: MouseEvent) => {
     const origin = box.current?.getBoundingClientRect();
@@ -793,6 +921,8 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
         type="button"
         className="shell-row"
         data-statements={statements ? "" : undefined}
+        data-role={rowRole}
+        data-state={state}
         aria-haspopup="dialog"
         aria-expanded={opened !== undefined}
         aria-label={`${callTitle(action, cwd)}: show the response`}
@@ -801,22 +931,46 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
         onPointerDown={(e) => opened !== undefined && e.stopPropagation()}
         onClick={toggle}
         onMouseMove={(e) => statements && setHover(under(e))}
-        onMouseLeave={() => setHover(undefined)}
+        onMouseLeave={() => {
+          setHover(undefined);
+          setMarkHover(false);
+        }}
       >
-        <span className="shell-mark" data-state={state} title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}>
+        <span
+          className="shell-mark"
+          data-state={state}
+          title={state === "failed" ? "Failed" : state === "done" ? "Done" : undefined}
+          onMouseEnter={() => setMarkHover(true)}
+          onMouseLeave={() => setMarkHover(false)}
+        >
           <TerminalIcon />
         </span>
-        <span className="shell-command" ref={box} data-hover={hover !== undefined || undefined}>
-          {boxes.map((rects, i) =>
-            rects.map((r, j) => (
-              <span key={`${i}-${j}`} className="statement" data-state={statementState(statements![i]!)} data-hover={hover === i || undefined} style={r} aria-hidden="true" />
-            )),
-          )}
+        <span
+          className="shell-command"
+          ref={box}
+          data-hover={hover !== undefined || undefined}
+          style={(markHover ? { "--st-all": 1 } : hover !== undefined ? { [`--st-${hover}`]: 1 } : undefined) as CSSProperties | undefined}
+        >
+          {boxes.map((rects, i) => {
+            const stmt = statements![i]!;
+            return rects.map((r, j) => (
+              <span
+                key={`${i}-${j}`}
+                className="statement"
+                data-state={statementState(stmt)}
+                data-role={stmt.role}
+                data-first={j === 0 || undefined}
+                data-hover={markHover || hover === i || undefined}
+                style={r}
+                aria-hidden="true"
+              />
+            ));
+          })}
           {parts.map((p, i) => (
             <CommandPiece key={i} piece={p} marks={statements && marksOf(p, statements)} />
           ))}
           {guides.map((g, i) => (
-            <span key={i} className="indent-guide" style={{ left: g.left, top: g.top, height: g.height }} aria-hidden="true" />
+            <span key={i} className="indent-guide" data-diff={g.diff} style={{ left: g.left, top: g.top, height: g.height }} aria-hidden="true" />
           ))}
         </span>
       </button>
@@ -879,13 +1033,23 @@ const DELIMITER = "[data-delimiter] { color: var(--muted) !important; }";
  * One piece of a command, highlighted. A heredoc's closing line is all delimiter; on the line that opens one, the
  * tokens that make up `<<'EOF'` are marked after Diffs draws them (again whenever it draws them again).
  */
-/** The piece's lines that never ran (statementsOf), as CSS on its own lines (Diffs numbers a piece's from 1): faded and struck through. */
+/** The piece's lines that never ran (faded and struck through) or are read-only (faded until that statement or the bash icon is hovered). */
 function marksOf(p: Piece, statements: Statement[]): string {
-  return statements
-    .filter((s) => s.ran === "skipped" && s.line >= p.from && s.line < p.from + p.text.split("\n").length)
-    .map((s) => `[data-line="${s.line - p.from + 1}"] { opacity: 0.45; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }`)
-    .join(" ");
+  const count = p.text.split("\n").length;
+  const rules: string[] = [];
+  statements.forEach((s, idx) => {
+    if (s.line < p.from || s.line >= p.from + count) return;
+    const lineNum = s.line - p.from + 1;
+    if (s.ran === "skipped") {
+      rules.push(`[data-line="${lineNum}"] { opacity: 0.45; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }`);
+    } else if (s.role === "read") {
+      rules.push(`[data-line="${lineNum}"] { opacity: var(--st-all, var(--st-${idx}, 0.48)); transition: opacity 0.12s ease; }`);
+    }
+  });
+  return rules.join(" ");
 }
+
+const DIFF_CSS = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code { overflow-x: hidden; scrollbar-width: none; } [data-line] { padding-inline: 0 !important; hyphens: none !important; word-break: normal !important; overflow-wrap: anywhere !important; }`;
 
 function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
@@ -895,7 +1059,7 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
     const opens = p.opens;
     const prepare = (root: ShadowRoot) => {
       if (opens) markDelimiter(root, opens);
-      breakHints(root);
+      if (p.before === undefined) breakHints(root);
     };
     let observer: MutationObserver | undefined;
     const start = () => {
@@ -915,7 +1079,26 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [p.opens?.at, p.opens?.length]);
+  }, [p.opens?.at, p.opens?.length, p.before]);
+  if (p.before !== undefined) {
+    return (
+      <span ref={el} className="shell-piece shell-diff" data-diff="" data-base={p.shift ?? 2} data-from={p.from} style={{ marginInlineStart: `${p.shift ?? 2}ch` }}>
+        <MultiFileDiff
+          oldFile={{ name: p.name, contents: `${p.before.replace(/\n$/, "")}\n` }}
+          newFile={{ name: p.name, contents: `${p.text.replace(/\n$/, "")}\n` }}
+          options={{
+            theme: THEMES,
+            diffStyle: "unified",
+            diffIndicators: "none",
+            disableFileHeader: true,
+            disableLineNumbers: true,
+            overflow: "wrap",
+            unsafeCSS: DIFF_CSS,
+          }}
+        />
+      </span>
+    );
+  }
   return (
     <span ref={el} className="shell-piece" data-base={p.body ? (p.shift ?? 2) : (p.shift ?? 0)} data-from={p.from}>
       <File

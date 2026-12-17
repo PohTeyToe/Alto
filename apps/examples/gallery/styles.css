@@ -469,8 +469,13 @@ code {
   font-size: 14px;
 }
 .totals {
-  color: var(--muted);
+  color: var(--fg);
   font-size: 12px;
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.totals:hover {
+  opacity: 1;
 }
 .end-mark {
   display: flex;
@@ -513,7 +518,19 @@ code {
 .call-one + .call-one {
   border-top: 1px solid var(--border);
 }
-/* What the agent thought (a summary): faint, two lines until a click shows the rest. */
+/* What the agent thought (a summary): same quiet opacity as read commands until hovered or opened, two lines until a click shows the rest. */
+.block:has(.thought) {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.block:has(.thought):hover,
+.block:has(.thought[data-open]),
+.block:has(.thought:focus-visible) {
+  opacity: 1;
+}
+.block:has(.thought) .block-icon {
+  color: var(--fg);
+}
 .thought {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -524,7 +541,7 @@ code {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--fg);
   font: inherit;
   font-size: 0.92em;
   font-style: italic;
@@ -585,14 +602,45 @@ code {
 .block-body {
   min-width: 0;
 }
-/* The agent's words along the way read quieter than its last, which is what it has to say. */
-.block:not([data-final]) .doc {
-  color: var(--muted);
+/* The agent's words along the way read at the same quiet opacity as read commands until hovered; its last stays bright. */
+.block:not([data-final]):has(.doc) {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.block:not([data-final]):has(.doc):hover {
+  opacity: 1;
+}
+.block:not([data-final]):has(.doc) .block-icon {
+  color: var(--fg);
 }
 .shell-piece {
   position: relative;
   z-index: 1;
   display: block;
+}
+.shell-diff {
+  display: block;
+}
+/* Non-edits (pure read/inspection commands) fade out until hovered, so edits and actions stand out without extra chrome.
+   With recorded statements, each read statement fades in individually (--st-<i>); without them, the whole row fades. */
+.shell-row[data-role="read"]:not([data-statements]) {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.shell-row[data-role="read"]:not([data-statements]):hover,
+.shell-row[data-role="read"]:not([data-statements]):focus-visible {
+  opacity: 1;
+}
+.shell-row[data-role="read"] .shell-mark {
+  opacity: 0.48;
+  transition: opacity 0.12s ease;
+}
+.shell-row[data-role="read"]:hover .shell-mark,
+.shell-row[data-role="read"]:focus-visible .shell-mark {
+  opacity: 1;
+}
+.shell-row[data-role="read"] .shell-mark[data-state="done"] {
+  color: var(--muted);
 }
 /* A command Bakeoff recorded (Transcript.tsx useStatementBoxes), under its text: one that failed faintly red, the one
    under the pointer tinted. Its call as a whole has no hover of its own. */
@@ -619,12 +667,19 @@ code {
 .shell-row[data-statements] .shell-command[data-hover] {
   cursor: pointer;
 }
-/* Indent guides (Transcript.tsx useGuides): VS Code's, a faint 1px line at each indent column of a command. */
+/* Indent guides (Transcript.tsx useGuides): VS Code's, a faint 1px line at each indent column of a command;
+   along a heredoc diff's outer column, the same 1px line turns green for additions and red for deletions. */
 .indent-guide {
   position: absolute;
   width: 1px;
   background: color-mix(in srgb, var(--muted) 22%, transparent);
   pointer-events: none;
+}
+.indent-guide[data-diff="add"] {
+  background: light-dark(#1a7f37, #3fb950);
+}
+.indent-guide[data-diff="del"] {
+  background: light-dark(#cf222e, #f85149);
 }
 .shell-command {
   position: relative;

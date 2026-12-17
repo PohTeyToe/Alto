@@ -41,10 +41,11 @@ export interface BakeoffCommand {
   discarded?: { stdout?: string; stderr?: string; truncated?: true };
   /**
    * Where else it wrote through a redirection (`> files.txt`, `>> .gitignore`, `2> errs.txt`): the file (relative to the
-   * session's folder when it is in it), whether it was written over or appended to, which fd it was, and how many bytes
-   * the command added to it, by the file's size, when the record saw it after (never its content).
+   * session's folder when it is in it), whether it was written over or appended to, which fd it was, how many bytes the
+   * command added to it, and—when O_TRUNC replaced an existing UTF-8 file—its contents beforehand (`before`) so viewers
+   * can render a diff.
    */
-  redirects?: { path: string; mode: "write" | "append"; fd: "stdout" | "stderr"; bytes?: number }[];
+  redirects?: { path: string; mode: "write" | "append"; fd: "stdout" | "stderr"; bytes?: number; before?: string }[];
   truncated?: true;
   start_time: string;
   end_time?: string;
@@ -53,7 +54,7 @@ export interface BakeoffCommand {
 type Rec = { k: string; p: number; t: number; n?: number; o?: number; o1?: number; o2?: number; r?: "f" | "m" | "l"; f?: number; same?: 1; s?: number; ps?: number[]; c?: string; call?: string; end?: 1 };
 
 /** io.jsonl's lines (runner/io.c): a process the shell started for a command, and how a process ended. */
-type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number; redirect?: string; abs?: string; append?: 0 | 1; after?: number; size?: number };
+type Io = { k: string; p: number; sp?: number; n?: number; fork?: number; wait?: number; x?: number; null?: string; fd?: number; redirect?: string; abs?: string; append?: 0 | 1; after?: number; size?: number; before?: 1 };
 
 /** A command's text as bash quoted it in `eval '<command>' < /dev/null` (Claude Code's), unquoted. */
 function unquote(call: string): string | undefined {
@@ -227,7 +228,14 @@ function commandsOf(recs: Rec[], output: Uint8Array | undefined, io: Io[], files
     fd ??= io.find((o, j) => j > i && o.redirect === id && o.fd !== undefined)?.fd;
     if (fd !== 1 && fd !== 2) return;
     const path = cwd && e.abs.startsWith(`${cwd.replace(/\/$/, "")}/`) ? e.abs.slice(cwd.replace(/\/$/, "").length + 1) : e.abs;
-    (cmd.out.redirects ??= []).push({ path, mode: e.append ? "append" : "write", fd: fd === 1 ? "stdout" : "stderr", ...(size !== undefined && { bytes: Math.max(0, size - e.after) }) });
+    const before = e.before ? files.get(`bakeoff/before/${id}.txt`) : undefined;
+    (cmd.out.redirects ??= []).push({
+      path,
+      mode: e.append ? "append" : "write",
+      fd: fd === 1 ? "stdout" : "stderr",
+      ...(size !== undefined && { bytes: Math.max(0, size - e.after) }),
+      ...(before !== undefined && { before }),
+    });
   });
   // Each command's output: the bytes the call's output grew by from its start to the next command's start (the
   // offsets are byte offsets in the output file, which the copy keeps byte for byte, up to where it stops), each

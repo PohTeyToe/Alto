@@ -26,10 +26,11 @@
 //
 // And where else a command writes through a redirection (`> files.txt`, `>> .gitignore`, `2> errs.txt`): for each open
 // bash makes to write any other path (outside the run's record), the path as written and where it is, whether it
-// appends, and the file's size after the open; then, as each later command starts and as the call ends,
-// how big each such file of the call has grown (stat, never its content):
+// appends, and the file's size after the open; when O_TRUNC replaces an existing regular UTF-8 file (up to CAP bytes),
+// its contents beforehand are kept in /trace/bakeoff/before/<id>.txt ("before":1) so viewers can show a diff; then, as
+// each later command starts and as the call ends, how big each such file of the call has grown (stat):
 //
-//   {"k","sp","n","p","redirect":<id>,"abs":<path>,"append":0|1,"after":<size>}
+//   {"k","sp","n","p","redirect":<id>,"abs":<path>,"append":0|1,"after":<size>,"before":1?}
 //   {"k","p","redirect":<id>,"fd":<fd>}                 bash made it the command's fd
 //   {"k","p","redirect":<id>,"size":<size>}             its size now (when it changed, as this process last saw it)
 //
@@ -261,17 +262,90 @@ static int list_of(char *path, size_t size) {
   return 1;
 }
 
+static int redirect_count;
+
+/**
+ * Before O_TRUNC replaces an existing regular UTF-8 file (up to CAP bytes), copy it to /trace/bakeoff/before/<id>.txt
+ * so a viewer can diff what the redirection changed. Sets `id` and returns 1 on success, 0 otherwise.
+ */
+static int snapshot_before(const char *path, char *id, size_t id_size) {
+  int src = real_open(path, O_RDONLY | O_CLOEXEC);
+  if (src < 0) return 0;
+  struct stat st;
+  if (fstat(src, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > CAP) {
+    real_close(src);
+    return 0;
+  }
+  size_t len = (size_t)st.st_size;
+  unsigned char *buf = malloc(len);
+  if (!buf) {
+    real_close(src);
+    return 0;
+  }
+  size_t got = 0;
+  while (got < len) {
+    ssize_t n = read(src, buf + got, len - got);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) break;
+    got += (size_t)n;
+  }
+  real_close(src);
+  int bad = 0;
+  if (got != len || memchr(buf, 0, got) != NULL || whole(buf, got, &bad) != got || bad) {
+    free(buf);
+    return 0;
+  }
+  snprintf(id, id_size, "r%d-%d", (int)getpid(), ++redirect_count);
+  char dest[96];
+  snprintf(dest, sizeof dest, "/trace/bakeoff/before/%s.txt", id);
+  int out = real_open(dest, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+  if (out < 0) {
+    free(buf);
+    id[0] = 0;
+    return 0;
+  }
+  size_t put = 0;
+  while (put < got) {
+    ssize_t n = write(out, buf + put, got - put);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) break;
+    put += (size_t)n;
+  }
+  real_close(out);
+  free(buf);
+  if (put != got) {
+    unlink(dest);
+    id[0] = 0;
+    return 0;
+  }
+  return 1;
+}
+
 /** bash opened `path` to write, for the command it is at: say so, and list it to measure later (grown). */
-static void redirected(int fd, const char *path, int flags) {
-  static int count;
+static void redirected(int fd, const char *path, int flags, const char *before_id) {
   struct stat st;
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) return;
   char id[24], abs[1024], cwd[768], a[2100], line[4096], list[160];
-  snprintf(id, sizeof id, "r%d-%d", (int)getpid(), ++count);
+  if (before_id) snprintf(id, sizeof id, "%s", before_id);
+  else snprintf(id, sizeof id, "r%d-%d", (int)getpid(), ++redirect_count);
   if (path[0] == '/') snprintf(abs, sizeof abs, "%s", path);
   else snprintf(abs, sizeof abs, "%s/%s", getcwd(cwd, sizeof cwd) ? cwd : ".", path);
   json(a, sizeof a, abs);
-  emit(line, snprintf(line, sizeof line, "{%s,\"p\":%d,\"redirect\":\"%s\",\"abs\":\"%s\",\"append\":%d,\"after\":%lld}\n", cmd, (int)getpid(), id, a, flags & O_APPEND ? 1 : 0, (long long)st.st_size));
+  emit(
+    line,
+    snprintf(
+      line,
+      sizeof line,
+      "{%s,\"p\":%d,\"redirect\":\"%s\",\"abs\":\"%s\",\"append\":%d,\"after\":%lld%s}\n",
+      cmd,
+      (int)getpid(),
+      id,
+      a,
+      flags & O_APPEND ? 1 : 0,
+      (long long)st.st_size,
+      before_id ? ",\"before\":1" : ""
+    )
+  );
   if (fd < 1024) snprintf(sinks[fd], sizeof sinks[fd], "%s", id);
   if (!list_of(list, sizeof list) || strchr(abs, '\n')) return;
   int f = real_open(list, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
@@ -353,10 +427,23 @@ int open(const char *path, int flags, ...) {
     if (fd >= 0) return fd;
   }
   if (path && cmd[0] && (flags & O_ACCMODE) == O_WRONLY && strncmp(path, "/trace/", 7) != 0) {
+    char id[24] = {0};
+    int had_before = 0;
+    if (flags & O_TRUNC) {
+      int saved = errno;
+      had_before = snapshot_before(path, id, sizeof id);
+      errno = saved;
+    }
     int fd = real_open(path, flags, mode);
     if (fd >= 0) {
       int saved = errno;
-      redirected(fd, path, flags);
+      redirected(fd, path, flags, had_before ? id : NULL);
+      errno = saved;
+    } else if (had_before) {
+      int saved = errno;
+      char dest[96];
+      snprintf(dest, sizeof dest, "/trace/bakeoff/before/%s.txt", id);
+      unlink(dest);
       errno = saved;
     }
     return fd;

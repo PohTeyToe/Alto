@@ -558,7 +558,8 @@
                           "path": "next.config.ts",
                           "mode": "write",
                           "fd": "stdout",
-                          "bytes": 253
+                          "bytes": 253,
+                          "before": "import type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n"
                         }
                       ]
                     },

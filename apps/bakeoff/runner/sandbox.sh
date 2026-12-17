@@ -36,7 +36,7 @@ exec setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-
       install -m 600 /run/agy/token ~/.gemini/antigravity-cli/antigravity-oauth-token
       exec agy -p "$1" ${2:+--model "$2"} ${3:+--effort "$3"} --output-format stream-json --dangerously-skip-permissions
     fi
-    mkdir -p ~/.claude /trace/bakeoff/out /trace/bakeoff/null
+    mkdir -p ~/.claude /trace/bakeoff/out /trace/bakeoff/null /trace/bakeoff/before
     ln -s /trace ~/.claude/projects
     # Not exec: Claude Code run in place of this shell starts the shells of its Bash calls without BASH_ENV (2.1.337).
     BASH_ENV=/etc/bakeoff/commands.bash claude -p "$1" ${2:+--model "$2"} ${3:+--effort "$3"} --thinking-display summarized --output-format stream-json --verbose --dangerously-skip-permissions

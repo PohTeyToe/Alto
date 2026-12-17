@@ -521,7 +521,8 @@
                           "path": "vite.config.ts",
                           "mode": "write",
                           "fd": "stdout",
-                          "bytes": 195
+                          "bytes": 195,
+                          "before": "import react from \"@vitejs/plugin-react\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n  plugins: [react()],\n});\n"
                         }
                       ]
                     },
