@@ -62,9 +62,16 @@ export function GooeyPlus({ actions, label, onOpen, className = "" }: {
         ))}
         <span className="goo-blob goo-blob-main" />
       </div>
-      <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
-        <Icon name="add-01" size={18} />
-      </button>
+      <Tooltip
+        side="left"
+        trigger={
+          <button ref={plus} type="button" className="goo-toggle" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
+            <Icon name="add-01" size={18} />
+          </button>
+        }
+      >
+        {label}
+      </Tooltip>
       {actions.map((a, i) => (
         <Tooltip
           key={a.label}

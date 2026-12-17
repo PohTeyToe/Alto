@@ -42,22 +42,29 @@ export function HeaderMenus() {
         </Tooltip>
       </div>
       <div className="float-bar">
-        <button
-          ref={button}
-          className="header-avatar"
-          aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+        <Tooltip
+          side="bottom"
+          trigger={
+            <button
+              ref={button}
+              className="header-avatar"
+              aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {first ? (
+                <Avatar label={first.label} image={first.image} />
+              ) : (
+                <span className="avatar" aria-hidden>
+                  <Icon name="user" />
+                </span>
+              )}
+            </button>
+          }
         >
-          {first ? (
-            <Avatar label={first.label} image={first.image} />
-          ) : (
-            <span className="avatar" aria-hidden>
-              <Icon name="user" />
-            </span>
-          )}
-        </button>
+          Account
+        </Tooltip>
       </div>
       {open && (
         <Menu label={PRODUCT_NAME} anchor={button.current} align="end" width={300} className="header-menu" onClose={() => setOpen(false)}>

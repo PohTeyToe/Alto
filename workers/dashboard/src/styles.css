@@ -945,25 +945,36 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   padding: 0;
 }
 
+/* A dock icon's name: drawn as the Tooltip (.tooltip), the ink pill, above it. */
 .dock .app-label {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--dock-pad) + 8px);
+  bottom: calc(100% + var(--dock-pad) + 6px);
   max-width: none;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
-  transform: translateX(-50%);
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 13px;
+  border-radius: var(--radius-full);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-ui);
+  white-space: nowrap;
+  transform: translateX(-50%) scale(0.96);
+  transform-origin: bottom center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
 }
 
 .dock .app-icon:hover .app-label,
 .dock .app-icon:focus-visible .app-label {
   opacity: 1;
+  transform: translateX(-50%);
 }
 
 @media (hover: none) {
