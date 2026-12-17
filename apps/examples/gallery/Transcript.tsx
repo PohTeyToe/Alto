@@ -13,6 +13,7 @@ import {
   type AtifTrajectoriesDocument,
   type Step,
 } from "atif-ui/atif";
+import { getFiletypeFromFileName, preloadHighlighter } from "@pierre/diffs";
 import { File } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
 import { BAKEOFF_NAMESPACE, type BakeoffCommand } from "atif";
@@ -22,6 +23,7 @@ import {
   Fragment,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,6 +34,7 @@ import {
 } from "react";
 import { THEMES } from "./code-theme.ts";
 import { markdownHtml } from "./markdown.ts";
+import { bundledLanguages } from "./shiki-langs.ts";
 
 const Text = ({ text }: { text: string }) => <div className="doc" dangerouslySetInnerHTML={{ __html: markdownHtml(text) }} />;
 
@@ -373,7 +376,7 @@ function Thought({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = el.current;
     if (!node || open) return;
     const measure = () => setCut(node.scrollHeight > node.clientHeight + 1);
@@ -468,7 +471,7 @@ interface Guide {
  */
 function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guide[] {
   const [guides, setGuides] = useState<Guide[]>([]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return;
     const measure = (): boolean => {
@@ -646,7 +649,7 @@ type Boxes = { left: number; top: number; width: number; height: number }[];
  */
 function useStatementBoxes(ref: RefObject<HTMLSpanElement | null>, parts: Piece[], statements: Statement[] | undefined): Boxes[] {
   const [boxes, setBoxes] = useState<Boxes[]>([]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = ref.current;
     if (!box || !statements?.length) return;
     const lineOf = (g: number) => {
@@ -887,7 +890,7 @@ function marksOf(p: Piece, statements: Statement[]): string {
 
 function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = el.current?.querySelector("diffs-container");
     if (!(host instanceof HTMLElement)) return;
     const opens = p.opens;
@@ -962,11 +965,45 @@ function useLoaded<T>(load: (() => Promise<T>) | undefined): T | undefined {
   return value;
 }
 
+// Diffs draws a file only once Shiki has its theme and grammar, and nothing before that, so a call would show without
+// its code for the frames they take to load. Shiki, the themes, bash and JSON start loading with this module, beside
+// the run; the tab draws when the grammars of the run's calls are in (useGrammars).
+const COMMON = ["bash", "json"];
+preloadHighlighter({ themes: [THEMES.light, THEMES.dark], langs: COMMON }).catch(() => {});
+
+/** Whether the theme and every grammar the run's calls draw in are loaded: bash, JSON, and each heredoc's file's. */
+function useGrammars(document: AtifTrajectoriesDocument | undefined): boolean {
+  const [ready, setReady] = useState<AtifTrajectoriesDocument>();
+  useEffect(() => {
+    if (!document) return;
+    const langs = new Set(COMMON);
+    for (const turn of turnsOf(document, undefined).turns) {
+      if (turn.who !== "agent") continue;
+      for (const part of turn.parts) {
+        if (!("calls" in part)) continue;
+        for (const action of part.calls) {
+          const command = action.canonical?.shell_command?.command;
+          for (const p of command ? pieces(fold(command)) : []) langs.add(p.lang ?? getFiletypeFromFileName(p.name));
+        }
+      }
+    }
+    let live = true;
+    preloadHighlighter({ themes: [THEMES.light, THEMES.dark], langs: [...langs].filter((lang) => Object.hasOwn(bundledLanguages, lang)) })
+      .catch(() => {})
+      .then(() => live && setReady(document));
+    return () => {
+      live = false;
+    };
+  }, [document]);
+  return !!document && ready === document;
+}
+
 export default function Transcript({ prompt, trajectory, fileHref }: { prompt?: () => Promise<string>; trajectory?: () => Promise<AtifTrajectoriesDocument>; fileHref?: (path: string) => string | undefined }) {
   const asked = useLoaded(prompt);
   const document = useLoaded(trajectory);
-  // Until the run is read (a moment, and the gallery reads it ahead: App.tsx), the tab is its empty frame.
-  if ((prompt && asked === undefined) || (trajectory && !document)) return <div className="transcript-scroll" />;
+  const drawn = useGrammars(document);
+  // Until the run is read and its code can be drawn (a moment, and the gallery reads it ahead: App.tsx), the tab is its empty frame.
+  if ((prompt && asked === undefined) || (trajectory && !drawn)) return <div className="transcript-scroll" />;
   const { turns, cwd } = turnsOf(document, asked);
   const model = document && modelOf(document);
   const firstAgent = turns.findIndex((t) => t.who === "agent");
