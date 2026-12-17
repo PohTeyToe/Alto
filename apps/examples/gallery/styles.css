@@ -602,15 +602,15 @@ code {
 .block-body {
   min-width: 0;
 }
-/* The agent's words along the way read at the same quiet opacity as read commands until hovered; its last stays bright. */
-.block:not([data-final]):has(.doc) {
+/* Agent messages sit at the same quiet opacity as read commands and thinking until hovered, so actions/edits stand out. */
+.block:has(.doc) {
   opacity: 0.48;
   transition: opacity 0.12s ease;
 }
-.block:not([data-final]):has(.doc):hover {
+.block:has(.doc):hover {
   opacity: 1;
 }
-.block:not([data-final]):has(.doc) .block-icon {
+.block:has(.doc) .block-icon {
   color: var(--fg);
 }
 .shell-piece {
