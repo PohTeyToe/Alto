@@ -67,7 +67,7 @@ interface Env {
   /** alto-os.com's origin client's key (the same job writes it, for that origin). */
   AUI_ORIGIN_CLIENT_KEY_ALTO?: string;
   /** Set (https://alto-os.com): the shell moved there, and its page loads on any other origin redirect (movedTo). */
-  APPOS_MOVED_TO?: string;
+  ALTO_MOVED_TO?: string;
   /** More emails that see the App Store once verified, comma separated (a secret; workers/dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
@@ -118,20 +118,22 @@ function pickHeaders(request: Request, names: string[]): Headers {
 const SOCKET_HEADERS = ["upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"];
 
 /**
- * What stays on the old origin once the shell moved (APPOS_MOVED_TO): everything programs and other sites reach by
+ * What stays on the old origin once the shell moved (ALTO_MOVED_TO): everything programs and other sites reach by
  * its address, which nothing can move. Its APIs and sign-in (accounts' callback, apps' provider callbacks at /dbcr),
- * its OAuth issuer and consent page, DBAT's broker, the DID documents and update feeds under /apps/ (app DIDs name
- * this host), Mint's, and the ways back a sign-in started here comes to (/accounts, /settings/atproto).
+ * its OAuth issuer and consent page, DBAT's broker, Mint's, and the ways back a sign-in started here comes to
+ * (/accounts, /settings/atproto, /settings/connections: src/main.tsx's routes for them). The DID documents and update
+ * feeds under /apps/ stay too, as programs' fetches and store files; /apps/<id> page loads are an open app's tab,
+ * which moves.
  */
-const STAYS = ["/api/", "/dbcr/", "/dbat/", "/oauth/", "/.well-known/", "/apps/", "/mint/", "/accounts", "/settings/atproto"];
+const STAYS = ["/api/", "/dbcr/", "/dbat/", "/oauth/", "/.well-known/", "/mint/", "/accounts", "/settings/atproto", "/settings/connections"];
 
 /**
- * A page load of the shell on an origin it moved from: a redirect to the same page at APPOS_MOVED_TO. 302, not 301:
+ * A page load of the shell on an origin it moved from: a redirect to the same page at ALTO_MOVED_TO. 302, not 301:
  * browsers keep a 301, and a move can be undone. An installed app (PWA) of the old origin opens the new one as a page
  * out of its scope; people install it again from there.
  */
 function movedTo(request: Request, env: Env): Response | undefined {
-  const to = env.APPOS_MOVED_TO;
+  const to = env.ALTO_MOVED_TO;
   const url = new URL(request.url);
   if (!to || url.origin === to || !isPageLoad(request) || isStorePath(url.pathname)) return undefined;
   if (STAYS.some((p) => url.pathname === p.replace(/\/$/, "") || url.pathname.startsWith(p))) return undefined;
