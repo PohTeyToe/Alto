@@ -4,7 +4,7 @@ import { Dialog } from "./Dialog";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import { Skeleton } from "./SkeletonReveal";
-import { TOOLTIP_DELAY } from "./Tooltip";
+import { Tooltip } from "./Tooltip";
 import type { HomeDrag } from "./useHomeDrag";
 import { listApps } from "../lib/apps";
 import { listAllLiveWorkers, purgeFile, restoreFile, trashFiles, type TrashFile } from "../lib/files";
@@ -101,51 +101,38 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
   listRef?: React.Ref<HTMLUListElement>;
 }) {
   const longPress = useLongPress();
-  const cooling = useRef<number | undefined>(undefined);
-  // The dock's names open like Tooltip's: after TOOLTIP_DELAY, but at once while one has opened (data-warm), until the
-  // pointer has been off the dock as long again (UI SDK's warm window).
-  const warmth = className !== "dock" ? {} : {
-    onTransitionStart: (e: React.TransitionEvent<HTMLUListElement>) => {
-      if (e.propertyName === "opacity" && (e.target as Element).matches(".app-icon:hover .app-label")) e.currentTarget.dataset.warm = "";
-    },
-    onPointerEnter: () => clearTimeout(cooling.current),
-    onPointerLeave: (e: React.PointerEvent<HTMLUListElement>) => {
-      const list = e.currentTarget;
-      cooling.current = window.setTimeout(() => delete list.dataset.warm, TOOLTIP_DELAY);
-    },
-  };
+  // In the dock, an icon's name is its Tooltip, above the dock (its padding, 12px, and the usual 6px).
+  const dock = className === "dock";
   return (
     // --n: how many icons, for a list that sizes them to fit (the dock on a phone).
-    <ul
-      className={`app-grid ${className}`.trim()}
-      aria-label={label}
-      ref={listRef}
-      style={{ "--n": items.length, "--tooltip-delay": `${TOOLTIP_DELAY}ms` } as React.CSSProperties}
-      {...warmth}
-    >
+    <ul className={`app-grid ${className}`.trim()} aria-label={label} ref={listRef} style={{ "--n": items.length } as React.CSSProperties}>
       {items.map((a) => {
         const handlers = openHandlers(drag ? { ...a, menu: undefined } : a, longPress);
+        const button = (
+          <button
+            type="button"
+            className="app-icon"
+            aria-label={dock ? a.name : undefined}
+            aria-description={note(a)}
+            aria-pressed={a.selected || undefined}
+            {...handlers}
+            onClick={(e) => (drag?.consumeClick(e.detail) ? e.preventDefault() : handlers.onClick(e))}
+            onPointerDown={(e) => {
+              handlers.onPointerDown(e);
+              drag?.onPointerDown(a.key, e);
+            }}
+            onContextMenu={openHandlers(a, longPress).onContextMenu}
+          >
+            <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+            <AddedMark added={a.added} size={12} />
+            {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
+            {!dock && <span className="app-label">{a.name}</span>}
+            {a.status && <span className="status-badge">{a.status}</span>}
+          </button>
+        );
         return (
           <li key={a.key} data-id={a.key} className={a.selected ? "is-selected" : undefined}>
-            <button
-              type="button"
-              className="app-icon"
-              aria-description={note(a)}
-              aria-pressed={a.selected || undefined}
-              {...handlers}
-              onClick={(e) => (drag?.consumeClick(e.detail) ? e.preventDefault() : handlers.onClick(e))}
-              onPointerDown={(e) => {
-                handlers.onPointerDown(e);
-                drag?.onPointerDown(a.key, e);
-              }}
-              onContextMenu={openHandlers(a, longPress).onContextMenu}
-            >
-              <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
-              <AddedMark added={a.added} size={12} />
-              {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
-              <span className="app-label">{a.name}</span>
-              {a.status && <span className="status-badge">{a.status}</span>}
-            </button>
+            {dock ? <Tooltip trigger={button} offset={18}>{a.name}</Tooltip> : button}
           </li>
         );
       })}
