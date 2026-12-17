@@ -71,24 +71,36 @@ const readmes = import.meta.glob<string>(["../examples/*/README.md", "../example
   import: "default",
   eager: true,
 });
-// What a fresh copy of each codebase holds: not what install and the builds write (its .gitignore lists them).
+// What the Code tab lists of each codebase: its files but what its .gitignore lists (what install and the builds write;
+// the repo's .gitignore adds *.log) and the pnpm lockfile. import.meta.glob takes only literals, so images repeat the
+// folders of the list.
 const sources = import.meta.glob<string>(
   [
     "../examples/*/*/{app,host}/**/*",
     "!**/node_modules/**",
     "!**/dist/**",
     "!**/public/apps/**",
-    "!**/*.wbn",
     "!**/.next/**",
+    "!**/out/**",
     "!**/next-env.d.ts",
+    "!**/*.tsbuildinfo",
+    "!**/*.log",
+    "!**/pnpm-lock.{yaml,json}",
     "!**/*.{png,jpg,webp}",
   ],
   { query: "?raw", import: "default" },
 );
-const images = import.meta.glob<string>(["../examples/*/*/{app,host}/**/*.{png,jpg,webp}", "!**/node_modules/**", "!**/dist/**"], {
-  query: "?url",
-  import: "default",
-});
+const images = import.meta.glob<string>(
+  [
+    "../examples/*/*/{app,host}/**/*.{png,jpg,webp}",
+    "!**/node_modules/**",
+    "!**/dist/**",
+    "!**/public/apps/**",
+    "!**/.next/**",
+    "!**/out/**",
+  ],
+  { query: "?url", import: "default" },
+);
 // Dotfiles take `exhaustive`, which `vite build` needs to see them.
 const dotfiles = import.meta.glob<string>("../examples/*/*/{app,host}/.gitignore", {
   query: "?raw",
