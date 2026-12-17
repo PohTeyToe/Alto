@@ -5,7 +5,7 @@
 //   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
 //              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
 //   prompt.md, trajectory.atif.json   optional: what the agent that built it was asked, and its run as ATIF
-//              (scripts/trajectory.ts writes it from the agent's session log), for the Prompt and Trajectory tabs
+//              (scripts/trajectory.ts writes it from the agent's session log), for the Source tab
 //   base.json  optional: the repository folder the agent started from, and its text of each file it changed
 //              (scripts/base.ts), so its Code tab highlights exactly what the agent changed
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.

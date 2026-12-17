@@ -3,14 +3,13 @@ import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSy
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
 import { DOCS, DOCS_AREA } from "./Docs.tsx";
-import { markdownHtml } from "./markdown.ts";
 import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 
 const Source = lazy(() => import("./Source.tsx"));
-const Trajectory = lazy(() => import("./Trajectory.tsx"));
+const Transcript = lazy(() => import("./Transcript.tsx"));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",
-// "#/ai/host/src/host.tsx"), or #/<slug>/trajectory and #/<slug>/prompt for those tabs. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-appos, #/signing/keys (gallery/Docs.tsx).
+// "#/ai/host/src/host.tsx"), or #/<slug>/source for the Source tab. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-appos, #/signing/keys (gallery/Docs.tsx).
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -26,8 +25,8 @@ function useRoute(): { slug: string; file?: string } {
 // The page: the examples in the sidebar; the open one's README, then tabs: App (the running app, the default), then a
 // Code tab per codebase, each its file tree beside the open file's code, as Bakeoff shows a run's files (an app alone
 // has one, Code; a host and an app have Host Code and App Code; a file in the URL opens the tab of its codebase), then
-// Trajectory (the agent run that built the example, drawn with atif-ui) and Prompt (what it was built from), each an
-// empty state for an example that doesn't keep it.
+// Source: the prompt the example was made from and the agent's run that made it, as a conversation (Transcript.tsx),
+// or an empty state for an example that keeps neither.
 export function App() {
   const route = useRoute();
   const doc = DOCS.find((d) => d.slug === route.slug);
@@ -35,7 +34,7 @@ export function App() {
   const files = example.codebases.flatMap((c) => c.files);
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
-  const tab: Tab = route.file === "trajectory" || route.file === "prompt" ? route.file : route.file ? "code" : "app";
+  const tab: Tab = route.file === "source" ? "source" : route.file ? "code" : "app";
   useEffect(() => {
     document.title = `${doc ? doc.title : example.title} · appOS examples`;
   }, [doc, example]);
@@ -101,11 +100,8 @@ export function App() {
                 {example.codebases.length > 1 ? `${c.label} Code` : "Code"}
               </a>
             ))}
-            <a role="tab" id="tab-trajectory" aria-selected={tab === "trajectory"} aria-controls="panel-trajectory" href={`#/${example.slug}/trajectory`}>
-              Trajectory
-            </a>
-            <a role="tab" id="tab-prompt" aria-selected={tab === "prompt"} aria-controls="panel-prompt" href={`#/${example.slug}/prompt`}>
-              Prompt
+            <a role="tab" id="tab-transcript" aria-selected={tab === "source"} aria-controls="panel-transcript" href={`#/${example.slug}/source`}>
+              Source
             </a>
           </div>
           {/* The app stays mounted under the other tabs, so it keeps its state while you read its code. */}
@@ -121,23 +117,17 @@ export function App() {
               <Source key={open.dir} slug={example.slug} codebase={open} file={current} />
             </Suspense>
           )}
-          {tab === "trajectory" &&
-            (example.trajectory ? (
-              <section className="pane trajectory-pane" id="panel-trajectory" role="tabpanel" aria-labelledby="tab-trajectory">
+          {tab === "source" &&
+            (example.prompt || example.trajectory ? (
+              <section className="pane transcript-pane" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript">
                 <Suspense fallback={<p className="muted pad">Loading…</p>}>
-                  <Trajectory load={example.trajectory} />
+                  <Transcript prompt={example.prompt} trajectory={example.trajectory} />
                 </Suspense>
               </section>
             ) : (
-              <Empty tab="trajectory">No trajectory for this example yet: the agent run that built it isn't kept with it.</Empty>
-            ))}
-          {tab === "prompt" &&
-            (example.prompt ? (
-              <section className="pane prompt-pane" id="panel-prompt" role="tabpanel" aria-labelledby="tab-prompt">
-                <Prompt load={example.prompt} />
+              <section className="pane empty-pane" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript">
+                <p className="muted">No source for this example yet: the prompt it was made from and the agent's run aren't kept with it.</p>
               </section>
-            ) : (
-              <Empty tab="prompt">No prompt for this example yet: the prompt it was built from isn't kept with it.</Empty>
             ))}
         </main>
       )}
@@ -145,15 +135,7 @@ export function App() {
   );
 }
 
-type Tab = "app" | "code" | "trajectory" | "prompt";
-
-function Empty({ tab, children }: { tab: "trajectory" | "prompt"; children: ReactNode }) {
-  return (
-    <section className="pane empty-pane" id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-      <p className="muted">{children}</p>
-    </section>
-  );
-}
+type Tab = "app" | "code" | "source";
 
 /** The repository folder an agent made the example from, at the commit it started from, linked. */
 function StartsFrom({ base }: { base: Base }) {
@@ -168,20 +150,6 @@ function StartsFrom({ base }: { base: Base }) {
       at <code>{base.commit.slice(0, 7)}</code>; the Code tab highlights what the agent changed.
     </p>
   );
-}
-
-/** What the agent that built the example was asked, as it was written. */
-function Prompt({ load }: { load: () => Promise<string> }) {
-  const [text, setText] = useState<string>();
-  useEffect(() => {
-    let live = true;
-    load().then((t) => live && setText(t));
-    return () => {
-      live = false;
-    };
-  }, [load]);
-  if (text === undefined) return <p className="muted pad">Loading…</p>;
-  return <article className="doc" dangerouslySetInnerHTML={{ __html: markdownHtml(text) }} />;
 }
 
 /** The example's own host page, or for an app alone the gallery's: the app's bundle, as <AppOSApp> embeds it. */

@@ -24,7 +24,8 @@
           "version": "2.1.337",
           "model": {
             "name": "claude-opus-5-5",
-            "provider": "anthropic"
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
           }
         },
         "environments": [

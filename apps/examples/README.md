@@ -62,8 +62,8 @@ examples/
     README.md        its title (the first "# " line) and one line on what it covers
     01-hello/        an example: an app alone
       README.md        title (the first "# " line) and what the example shows, rendered above it
-      prompt.md        optional: what the agent that made it was asked (its Prompt tab)
-      trajectory.atif.json  optional: that agent's run, as ATIF (its Trajectory tab), which
+      prompt.md        optional: what the agent that made it was asked (its Source tab)
+      trajectory.atif.json  optional: that agent's run, as ATIF (its Source tab), which
                        `node scripts/trajectory.ts <session log> <area>/<example>` writes from a Claude Code log
       base.json        optional: the repository folder and commit the agent started from, and the base's text of
                        each file it changed, which `node scripts/base.ts <area>/<example> <GitHub URL> <commit>
@@ -118,9 +118,11 @@ and its tabs open on the first file that has some: for an example an agent made 
 lines it changed and the files it added; for the others, the lines it teaches, which `gallery/essentials.ts` names by
 their text, so an edit can't move one onto another line. The trees are [`@pierre/trees`](https://trees.software)
 and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based viewer, light or dark with the page.
-Last come Trajectory, the agent run that built the example, drawn with atif-ui (`packages/atif-ui`, assistant-ui's
-blocks), and Prompt, what it was built from (`#/<slug>/trajectory`, `#/<slug>/prompt`); an example that keeps neither
-says so. React and Vite keeps both: Vite's React template, and a Bakeoff run that added appOS to it.
+Last comes Source (`#/<slug>/source`), where the example came from, as a chat: the prompt it was made from as the
+person's message, with the model and effort the agent ran at, then the agent's turns, its words and each tool call
+as a row that opens to what it ran and what came back (`gallery/Transcript.tsx`, reading the run with atif-ui's ATIF
+reader); an example that keeps neither says so. React and Vite keeps both: Vite's React template, and a Bakeoff run
+that added appOS to it.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
 example's app has a copy of that app (Asking for permission, The built-in dialog, Spend limit and Failing an AI call

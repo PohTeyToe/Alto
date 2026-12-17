@@ -350,23 +350,84 @@ code {
 .empty-pane p {
   margin: 0;
 }
-/* Trajectory and Prompt: the run, and what it was asked, scrolling inside the pane. */
-.trajectory-pane,
-.prompt-pane {
+/* Source: a chat. The prompt is the person's bubble, on the right; the agent's turns follow, its words and its tool
+   calls, each call a row that opens to what it ran and what came back. */
+.transcript-pane {
   overflow: auto;
 }
-.trajectory {
+.transcript {
+  list-style: none;
+  margin: 0;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 16px;
+  gap: 16px;
 }
-.prompt-pane {
-  height: auto;
-  padding: 16px;
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
-.prompt-pane .doc > :last-child {
+.turn .doc {
+  max-width: 720px;
+}
+.turn .doc > :last-child {
   margin-bottom: 0;
+}
+.user-turn {
+  align-self: flex-end;
+  max-width: min(80%, 640px);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--hover);
+}
+.run-line {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.call {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  min-width: 0;
+}
+.call summary {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.call-name {
+  flex: none;
+  font-weight: 600;
+}
+.call-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.call[data-failed] .call-name {
+  color: var(--danger);
+}
+.call-body {
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.call-out {
+  color: var(--muted);
 }
 /* Code: a narrow file-tree column, the open file's code beside it. */
 .source-pane {

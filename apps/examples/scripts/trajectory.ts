@@ -1,7 +1,7 @@
-// An example's Trajectory tab: the agent run that built it, converted from the agent's own session log to ATIF v2.0
+// An example's Source tab: the agent run that built it, converted from the agent's own session log to ATIF v2.0
 // by appOS's converter (packages/atif, as Bakeoff and Tracelake read traces), and written beside the example's README
-// as trajectory.atif.json, the draft's in-memory document (AtifTrajectoriesDocument), which the gallery draws with
-// atif-ui. Claude Code's log is the session's <session id>.jsonl (Bakeoff keeps a run's as trace-<session id>.jsonl).
+// as trajectory.atif.json, the draft's in-memory document (AtifTrajectoriesDocument), which the gallery draws as a chat
+// (gallery/Transcript.tsx). Claude Code's log is the session's <session id>.jsonl (Bakeoff keeps a run's as trace-<session id>.jsonl).
 // The gallery is public, so email addresses in it (npm's maintainers, a git author) are written as <email>.
 //
 //   node scripts/trajectory.ts <session log .jsonl> <example folder, relative to examples/: 01-packing/01-hello>

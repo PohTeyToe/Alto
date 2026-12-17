@@ -1,6 +1,6 @@
 # React and Vite
 
-An existing React app made an appOS app. `app/` is Vite's own React + TypeScript template, as `npm create vite` makes it, after a coding agent was asked to add appOS to it (its Prompt and Trajectory tabs). It installed `@assistant-ui/appos` and added `appos()` to the plugins, and changed nothing else: the Code tab highlights those lines. This gallery is its host, with `<AppOSApp src="/apps/hello.wbn" />`.
+An existing React app made an appOS app. `app/` is Vite's own React + TypeScript template, as `npm create vite` makes it, after a coding agent was asked to add appOS to it (its Source tab). It installed `@assistant-ui/appos` and added `appos()` to the plugins, and changed nothing else: the Code tab highlights those lines. This gallery is its host, with `<AppOSApp src="/apps/hello.wbn" />`.
 
 - `appos()` from `@assistant-ui/appos/vite`, in the app's [vite.config.ts](app/vite.config.ts), packs what `vite build` writes into `dist/app.wbn`. A site serves that file and embeds it by its URL; the next examples each have a host page of their own that does.
 - appOS reads an app's name from its web app manifest. This page links none, so `appos()` writes one, named for the page's `<title>` ("Vite + React + TS"), and links it; an app that links its own keeps it.
