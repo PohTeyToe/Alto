@@ -9,8 +9,8 @@
 //   node scripts/base.ts <example folder, relative to examples/: 01-packing/01-hello> bases/<name>
 //   node scripts/base.ts <example folder> <GitHub repository URL> <commit> [<folder in it>] [<ref>]
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 export interface Base {
   /** A GitHub repository's; none for one of the gallery's own bases. */
@@ -28,10 +28,14 @@ export interface Base {
 }
 
 const root = resolve(import.meta.dirname, "..");
-const walk = (top: string, dir = top): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.name === "node_modules" || e.name === "dist" || e.name === ".next" ? [] : e.isDirectory() ? walk(top, join(dir, e.name)) : [relative(top, join(dir, e.name))],
-  );
+/**
+ * What a fresh copy of a folder holds, as git lists it: the files it keeps or would keep, not what installs and builds
+ * wrote (the folder's .gitignore files). The base's files and the app's are listed alike, so they can't disagree.
+ */
+const gitFiles = (dir: string): string[] =>
+  execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: dir, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => f && existsSync(join(dir, f)));
 
 const get = async (u: string) => {
   const res = await fetch(u);
@@ -45,7 +49,7 @@ async function baseOf(args: string[]): Promise<{ where: Pick<Base, "url" | "ref"
   if (first && /^bases\/[\w-]+$/.test(first) && existsSync(join(root, first))) {
     const dir = join(root, first);
     // bakeoff.json is Bakeoff's (the base's setup commands, run before the agent starts), not the app's.
-    return { where: { path: first }, files: walk(dir).filter((f) => f !== "bakeoff.json"), read: async (f) => readFileSync(join(dir, f)) };
+    return { where: { path: first }, files: gitFiles(dir).filter((f) => f !== "bakeoff.json"), read: async (f) => readFileSync(join(dir, f)) };
   }
   const repo = first && /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(first)?.[1];
   if (!repo || !commit || !/^[0-9a-f]{40}$/.test(commit)) {
@@ -72,10 +76,7 @@ if (!folder) {
 }
 const base = await baseOf(rest);
 const app = join(root, "examples", folder, "app");
-// What a fresh copy of the app holds: its files git keeps or would, not what installs and builds wrote (its .gitignore).
-const appFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: app, encoding: "utf8" })
-  .split("\n")
-  .filter((f) => f && existsSync(join(app, f)));
+const appFiles = gitFiles(app);
 const changed: Record<string, string> = {};
 const unchanged: string[] = [];
 for (const file of appFiles.filter((f) => base.files.includes(f)).sort()) {
