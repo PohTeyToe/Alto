@@ -401,7 +401,7 @@ function createRelay(
           connection: "keep-alive",
           "x-accel-buffering": "no",
         });
-        res.write(": appos relay\n\n");
+        res.write(": alto relay\n\n");
         const client: Client = { res, browser: url.searchParams.get("browser")?.slice(0, 100) || randomUUID() };
         clients.push(client);
         const ping = setInterval(() => res.write(": ping\n\n"), 15_000);

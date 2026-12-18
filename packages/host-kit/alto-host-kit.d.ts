@@ -185,7 +185,7 @@ export declare function boxModules(code: string, className: string): { modules: 
  */
 export declare function boxedLiveWorker(fetch: (request: Request) => Promise<Response>, attach: BoxAttach): BoxedLiveWorker;
 /** The name of the binding (a box's `env.<name>.fetch`, answered by the host) that boxPlatform answers. */
-export declare const BOX_PLATFORM: "APPOS_PLATFORM";
+export declare const BOX_PLATFORM: "ALTO_PLATFORM";
 /**
  * The platform a host gives one boxed LiveWorker: env.alto's calls, by name, answered for that LiveWorker alone, as
  * the cloud's InstanceApi answers a facet's. Each takes what env.alto passes and answers JSON, bytes or dates; what it

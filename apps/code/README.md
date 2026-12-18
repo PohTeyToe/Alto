@@ -39,7 +39,7 @@ none builds on another's lines:
   origin. Its page takes the workbench as its parent only on the app's
   companion origin (below), by the sandbox's rule, which the app's build
   writes into it (`workbench/extension-host-page.ts`); its CSP lets it fetch
-  data URLs. A local build (`APPOS_CODE_LOCAL=1`) also lets it reach the
+  data URLs. A local build (`ALTO_CODE_LOCAL=1`) also lets it reach the
   app's `http://<label>.localhost` origin.
 - `extension-no-clipboard-read.patch`: extensions don't read the
   clipboard: `vscode.env.clipboard.readText()` returns `""` and `${CLIPBOARD}`
@@ -152,7 +152,7 @@ frame of the app's page on the app's origin, which the sandbox lets run
 (`workers/sandbox/src/frame-policy.ts`); its extensions run on the companion origin
 too.
 
-Embedded by a site (appos-host), the app opens a workspace the page sends
+Embedded by a site (@alto-os/host), the app opens a workspace the page sends
 (`src/seed.ts`):
 
 1. The app posts `{ type: "code:ready" }` to its parent.
@@ -259,12 +259,12 @@ click or key behind it) that the browser refuses asks (`src/clipboard.ts`:
 browser asks before the first read.
 
 Try it locally: `node apps/code/workbench/build.ts`, then build for a local sandbox
-(`APPOS_CODE_LOCAL=1`) and sign with a local key, since a `did:web`
+(`ALTO_CODE_LOCAL=1`) and sign with a local key, since a `did:web`
 resolves only once deployed:
 
 ```sh
 node scripts/alto.mjs keygen ~/.config/appos/keys/code-local.pem   # prints its did:key
-APPOS_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
+ALTO_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
 node scripts/alto.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
 ```
 

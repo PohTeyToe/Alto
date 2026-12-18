@@ -18,7 +18,7 @@ const CLASS_NAME = /^[A-Za-z_$][\w$]*$/;
 const MAX_CALL_BYTES = 4 * 1024 * 1024;
 
 /** The name of the binding (a box's `env.<name>.fetch`, answered by the host) that boxPlatform answers. */
-export const BOX_PLATFORM = "APPOS_PLATFORM" as const;
+export const BOX_PLATFORM = "ALTO_PLATFORM" as const;
 
 /** A BoxedLiveWorker's rpc for a method the class doesn't have or that can't be called: answer it 404 `no-method`. */
 export class NoMethodError extends Error {}

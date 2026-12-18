@@ -123,5 +123,5 @@ The server's own refusals (401, 403, 404) come back as its answer, not as errors
 
 - Providers other than GitHub and Atmosphere accounts.
 - Using a connection with no one calling (a schedule, a webhook).
-- Connections on hosts other than the Alto cloud, and in embeds (appos-host).
+- Connections on hosts other than the Alto cloud, and in embeds (@alto-os/host).
 - Answers that stream, and bodies that aren't text.

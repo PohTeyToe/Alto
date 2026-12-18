@@ -52,13 +52,13 @@ export function devBackend(): Plugin {
         wrangler("workers/cloud/wrangler.jsonc", CLOUD_PORT, {
           AUI_ISSUER: issuer,
           AUI_AUDIENCE: ORIGIN,
-          APPOS_SHELL_ORIGINS: ORIGIN,
-          APPOS_STORE_ORIGIN: ORIGIN,
+          ALTO_SHELL_ORIGINS: ORIGIN,
+          ALTO_STORE_ORIGIN: ORIGIN,
         }),
         wrangler("workers/dashboard/wrangler.jsonc", DASHBOARD_PORT, {
           AUI_ENV: "dev",
           ...(process.env.AUI_ISSUER ? { AUI_ISSUER: process.env.AUI_ISSUER } : {}),
-          APPOS_SANDBOXES: "http://{key}.localhost:10032",
+          ALTO_SANDBOXES: "http://{key}.localhost:10032",
           // Requests keep the dev server's origin: wrangler would hand the Worker its first route's (alto-os.com), and
           // sign-in would send the person back there.
         }, ["--local-upstream", new URL(ORIGIN).host, "--upstream-protocol", "http"]),

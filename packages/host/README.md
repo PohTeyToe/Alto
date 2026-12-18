@@ -262,12 +262,12 @@ const { resolvedTheme } = useTheme(); // next-themes, or your own toggle
 
 `"system"` (the default) follows your page's own `prefers-color-scheme`.
 Only light or dark crosses over: no colors or fonts. One channel carries
-it: **CSS `color-scheme` on the iframe**, which appos-host sets to `light`
+it: **CSS `color-scheme` on the iframe**, which @alto-os/host sets to `light`
 or `dark`. The browser makes it the app's own `prefers-color-scheme`
 (WebKit, and Chrome from 159), from the app's first paint and live as you
 change it, with no reload. An inherited `color-scheme` (from your `<html>`)
 or `light dark` doesn't count; it has to be `light` or `dark` on the
-element, which appos-host sets.
+element, which @alto-os/host sets.
 
 So an app styles with plain `@media (prefers-color-scheme: dark)` (Tailwind's
 default `dark:` variant, or `@custom-variant dark (@media
@@ -446,7 +446,7 @@ proves which app it is when it signs in to its developer's service. What still t
 app who frames it:
 
 - `location.ancestorOrigins`: Chromium and WebKit list every ancestor's origin, whatever the referrer policy (checked
-  in Chromium 156 and WebKit 26 with a salt and `referrerpolicy="no-referrer"`, which appos-host sets on every frame).
+  in Chromium 156 and WebKit 26 with a salt and `referrerpolicy="no-referrer"`, which @alto-os/host sets on every frame).
   Firefox has no `ancestorOrigins`. Nothing a page sets hides it.
 - `document.referrer` is the app's own boot page, never yours.
 - Its own origin's label, without the salt, names nothing.
@@ -478,7 +478,7 @@ Why the page's identity doesn't need a list:
   storage by the top-level site.
 - **What the page does see** is its own copy: the app's capability calls (prompts included), its console output, and
   what it renders. That is the shell's role.
-- **What the app can do to its page**: post messages, which appos-host checks by origin and source and answers only for
+- **What the app can do to its page**: post messages, which @alto-os/host checks by origin and source and answers only for
   the services the page gave it. The frame has no `allow-top-navigation`, so it can't navigate the page. It can open
   popups (`allow-popups`), which run unsandboxed (`allow-popups-to-escape-sandbox`), and hand the person a file
   (`allow-downloads`), as in Alto.
@@ -493,7 +493,7 @@ Limits:
 
 For Alto contributors, your own sandbox: deploy Alto's `workers/sandbox/` on a wildcard domain you control, add
 it to `APP_HOST_SUFFIXES`, and pass `sandbox="https://{key}.apps.example.com"`.
-`appos origin <did> --parent <your origin>` prints an app's origin for your page.
+`alto origin <did> --parent <your origin>` prints an app's origin for your page.
 Locally, `pnpm sandbox` in a clone of Alto serves `http://{key}.localhost:10032`.
 
 ## Not supported yet

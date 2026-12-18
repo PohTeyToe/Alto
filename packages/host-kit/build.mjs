@@ -45,11 +45,11 @@ const copy = (flag, what, files) => {
   for (const [from, to] of files) writeFileSync(join(out, to), head + readFileSync(from, "utf8"));
   console.log(`host-kit: copied to ${out}`);
 };
-copy("--out", "the Alto host kit (appos packages/host-kit/kit.ts", [
+copy("--out", "the Alto host kit (alto packages/host-kit/kit.ts", [
   [js, "kit.js"],
   [dts, "kit.d.ts"],
 ]);
-copy("--web-out", "Alto's embed host (appos workers/dashboard/src/lib/embeds.ts", [
+copy("--web-out", "Alto's embed host (alto workers/dashboard/src/lib/embeds.ts", [
   [webJs, "appos-embeds.js"],
   [join(web, "embeds.d.ts"), "appos-embeds.d.ts"],
 ]);

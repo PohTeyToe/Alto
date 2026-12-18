@@ -721,7 +721,7 @@ function pruneFeeds(files, keep) {
 }
 
 function prune(target, opts) {
-  if (opts.keep === undefined) die("appos prune needs --keep <n> (how many of the newest builds each feed keeps).");
+  if (opts.keep === undefined) die("alto prune needs --keep <n> (how many of the newest builds each feed keeps).");
   const keep = keepCount(opts.keep);
   const path = pathArg(target);
   if (!existsSync(path)) die(`No feed or folder at ${path}.`);
@@ -737,7 +737,7 @@ function prune(target, opts) {
  * feeds. A bundle the target feed's folder lacks is copied next to it.
  */
 async function promote(dir, opts) {
-  if (!opts.from || !opts.to) die("appos promote needs --from <channel|feed.json> and --to <channel|feed.json>.");
+  if (!opts.from || !opts.to) die("alto promote needs --from <channel|feed.json> and --to <channel|feed.json>.");
   const root = pathArg(dir);
   const fromFile = feedFile(root, opts.from);
   const toFile = feedFile(root, opts.to);
@@ -897,7 +897,7 @@ async function origin(did, opts) {
   try {
     parent = new URL(opts.parent).origin;
   } catch {
-    die("appos origin needs --parent <origin>: an app runs on an origin made for the page around it (https://example.com).");
+    die("alto origin needs --parent <origin>: an app runs on an origin made for the page around it (https://example.com).");
   }
   console.log(template.replace("{key}", await labelIn(did, parent)));
   // A page that brings a salt (Alto does) runs it on labelInSalted(did, parent, salt): only that page knows it.
@@ -1256,7 +1256,7 @@ const GIT_LOCK_REUSED_MS = 60 * 60_000;
 /** A lock with no pid yet (its helper died between creating it and writing it) is taken over past this. */
 const GIT_LOCK_BLANK_MS = 10_000;
 /**
- * The helper's client_id: Alto's own git client, built into its OAuth server (workers/cloud/oauth.ts, APPOS_CLIENTS), whose
+ * The helper's client_id: Alto's own git client, built into its OAuth server (workers/cloud/oauth.ts, ALTO_CLIENTS), whose
  * redirect URI is http://127.0.0.1/callback at any port (RFC 8252 §7.3).
  */
 const GIT_CLIENT_ID = "appos-git";
@@ -1295,7 +1295,7 @@ function pinnedOrigin(raw) {
     u = undefined;
   }
   const ok = u && u.origin === raw.replace(/\/+$/, "") && (u.protocol === "https:" || (u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname)));
-  if (!ok) throw new GitError("appos git-credential needs --origin <Alto origin>: https, or http to this machine. It signs in to that Alto only.");
+  if (!ok) throw new GitError("alto git-credential needs --origin <Alto origin>: https, or http to this machine. It signs in to that Alto only.");
   return u.origin;
 }
 

@@ -46,15 +46,15 @@ on the Board CLI until they come to appos.
 ## Other apps
 
 `alto attach <url>` reads the file's `GET <file>/agent`. A board goes to the Board module. A file whose app serves
-MCP runs as its app's name (`--as` picks another): `appos harvest --help` lists its tools, `appos harvest <tool>
+MCP runs as its app's name (`--as` picks another): `alto harvest --help` lists its tools, `alto harvest <tool>
 --<arg> <value>` calls one (`src/surface.ts`, `src/mcp-app.ts`). `alto files` lists them.
 
 ## Your files
 
-`appos drive ls` lists your folders and the files you own in the Alto cloud, each by its path and id (`--all`: those
-in Trash too; `--json`). `appos drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
-plan`) or its name; a name taken in its folder is refused, as in Alto. `appos drive rm <file>` moves one to Trash,
-where it is deleted for good after 30 days, and `appos drive restore <file>` takes it back (`appos drive ls --all`
+`alto drive ls` lists your folders and the files you own in the Alto cloud, each by its path and id (`--all`: those
+in Trash too; `--json`). `alto drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
+plan`) or its name; a name taken in its folder is refused, as in Alto. `alto drive rm <file>` moves one to Trash,
+where it is deleted for good after 30 days, and `alto drive restore <file>` takes it back (`alto drive ls --all`
 lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`appos
 login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `APPOS_SITE` names another
 (`src/drive.ts`).

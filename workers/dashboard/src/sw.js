@@ -19,9 +19,9 @@
 // SKIP_WAITING and each reloads into it, so activate deletes caches no tab
 // still runs on. Otherwise it takes over once every Alto window has closed.
 
-const VERSION = self.__APPOS_VERSION__;
-const PRECACHE = self.__APPOS_PRECACHE__;
-const LAZY = self.__APPOS_LAZY__;
+const VERSION = self.__ALTO_VERSION__;
+const PRECACHE = self.__ALTO_PRECACHE__;
+const LAZY = self.__ALTO_LAZY__;
 const CACHE = `appos-shell-${VERSION}`;
 // Home's page: the shell. Not "/index.html": Workers static assets redirect it.
 const INDEX = "/";

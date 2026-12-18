@@ -10,7 +10,7 @@ const root = import.meta.dirname;
 /**
  * Bakes the SHA-256 of each file the boot cache may serve (boot.html and /__appos/fonts/) and of the "no app here" page
  * (index.html and its scripts under /__appos/assets/, which a companion origin keeps), as the main sandbox build left
- * them in the output folder, into the worker as __APPOS_BOOT_DIGESTS__: it serves a cached copy
+ * them in the output folder, into the worker as __ALTO_BOOT_DIGESTS__: it serves a cached copy
  * only if it still matches (sw.ts, serveBootFile). Run after `vite build -c workers/sandbox/vite.config.ts`.
  */
 function bootDigests(): Plugin {
@@ -36,7 +36,7 @@ function bootDigests(): Plugin {
     configResolved: (config) => void (outDir = config.build.outDir),
     transform(code, id) {
       if (!id.endsWith("/sandbox/src/sw.ts")) return undefined;
-      const fallback = 'typeof __APPOS_BOOT_DIGESTS__ === "undefined" ? {} : __APPOS_BOOT_DIGESTS__';
+      const fallback = 'typeof __ALTO_BOOT_DIGESTS__ === "undefined" ? {} : __ALTO_BOOT_DIGESTS__';
       if (!code.includes(fallback)) throw new Error(`workers/sandbox/src/sw.ts no longer reads ${fallback}`);
       return code.replace(fallback, JSON.stringify(digests()));
     },

@@ -1,5 +1,5 @@
 /**
- * `appos drive …`: the person's file tree in the Alto cloud (workers/cloud/drive.ts), on the CLI's
+ * `alto drive …`: the person's file tree in the Alto cloud (workers/cloud/drive.ts), on the CLI's
  * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
@@ -154,7 +154,7 @@ export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
   Every drive command takes --host <host> (default: APPOS_SITE, else ${DEFAULT_SITE}) and uses your
   sign-in there (alto login <host>).`;
 
-/** `appos drive …`. */
+/** `alto drive …`. */
 export async function driveCommand(given: string[], io: Out): Promise<number> {
   const parsed = parseArgs(given, ["json", "all", "help"]);
   // Help before anything acts (`rm <file> --help` prints it; `rm -- --help` is a file called --help).
@@ -163,7 +163,7 @@ export async function driveCommand(given: string[], io: Out): Promise<number> {
     return 0;
   }
   const unknown = Object.keys(parsed.flags).filter((f) => !["host", "json", "all"].includes(f));
-  if (unknown.length) throw new Usage(`appos drive doesn't take ${unknown.map((f) => `--${f}`).join(", ")}. It takes --host, --json, --all and --help.`);
+  if (unknown.length) throw new Usage(`alto drive doesn't take ${unknown.map((f) => `--${f}`).join(", ")}. It takes --host, --json, --all and --help.`);
   if (has(parsed, "host") && !flag(parsed, "host")) throw new Usage("--host takes a value.");
   const host = cloudHost(flag(parsed, "host"));
   const json = has(parsed, "json");
@@ -212,7 +212,7 @@ export async function driveCommand(given: string[], io: Out): Promise<number> {
       io.out(DRIVE_HELP);
       return 0;
     default:
-      io.err(`appos drive: no command ${JSON.stringify(sub)}.`);
+      io.err(`alto drive: no command ${JSON.stringify(sub)}.`);
       io.err(DRIVE_HELP);
       return 2;
   }

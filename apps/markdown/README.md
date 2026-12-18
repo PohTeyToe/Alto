@@ -20,7 +20,7 @@ Agents reach a file on a host through its MCP server, at the file's address +
 `/mcp` (`backend/index.ts`): `read` answers `{ text, rev }`, and `write { text,
 rev }` (owner and editors) replaces the whole text only while the document is
 still at `rev`, else it is refused as a conflict and the agent reads again.
-`alto attach <the file's link>`, then `appos markdown read`.
+`alto attach <the file's link>`, then `alto markdown read`.
 
 Live files shared by link, `/f/<id>#k=<key>`, have no owner and need no
 account: the link is the capability, and anyone who has it opens the document

@@ -62,9 +62,9 @@ function builtinExtensions(): Plugin {
         await build(extension(builtin, true));
         for (const [file, make] of Object.entries(await assetsOf(builtin))) await writeFile(join(out, file), make());
       }
-      // APPOS_CODE_LOCAL=1: a bundle for a local sandbox (README, "Code").
+      // ALTO_CODE_LOCAL=1: a bundle for a local sandbox (README, "Code").
       const page = resolve(dist, EXTENSION_HOST_PAGE);
-      writeFileSync(page, extensionHostPage(readFileSync(page, "utf8"), { local: process.env.APPOS_CODE_LOCAL === "1" }));
+      writeFileSync(page, extensionHostPage(readFileSync(page, "utf8"), { local: process.env.ALTO_CODE_LOCAL === "1" }));
     },
   };
 }

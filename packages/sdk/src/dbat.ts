@@ -180,7 +180,7 @@ export interface CallTarget {
  * Where an app's own call goes, by what it reaches, never by the frame it runs in: a file's routes (/actor/<id>/…) go
  * to the host that file is on (fileHost: one on another host goes there, a cloud file to the shell's own host), and
  * the app's server (/server/…, /whoami), which lives in Alto's cloud, to the shell's own host. On a site
- * (appos-host), which opens no file, everything goes to the site's host. Undefined when there is none to go to.
+ * (@alto-os/host), which opens no file, everything goes to the site's host. Undefined when there is none to go to.
  */
 export function callTarget(h: { site?: true; dbat?: { host: string } }, path: string, framedBy: string | undefined): CallTarget | undefined {
   if (h.site) {

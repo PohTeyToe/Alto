@@ -27,16 +27,16 @@ const app = `import { DurableObject } from "cloudflare:workers";\nexport class A
 const sources = backendModules(app, ["App"], { attachFirst: true, storageBytes: 1 });
 // The check's own entry: it loads alto.js and answers what it exports, and whether each of alto-prims.js's exports
 // is defined (one that is there but undefined links and still breaks alto.js; a missing one fails the link).
-const entry = `import * as appos from "./alto.js";
+const entry = `import * as platform from "./alto.js";
 import * as app from "./app.js";
 import * as prims from "./alto-prims.js";
 export default {
   fetch() {
     const failures = [];
     for (const [name, value] of Object.entries(prims)) if (value === undefined) failures.push("alto-prims.js's " + name + " is undefined");
-    if (typeof appos.App !== "function") failures.push("alto.js doesn't export the app's class App");
-    else if (appos.App === app.App) failures.push("alto.js exports the app's class App unwrapped");
-    return Response.json({ failures, exports: Object.keys(appos) });
+    if (typeof platform.App !== "function") failures.push("alto.js doesn't export the app's class App");
+    else if (platform.App === app.App) failures.push("alto.js exports the app's class App unwrapped");
+    return Response.json({ failures, exports: Object.keys(platform) });
   },
 };`;
 

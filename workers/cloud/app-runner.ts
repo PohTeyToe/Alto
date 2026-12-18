@@ -638,7 +638,7 @@ export class AppRunner extends DurableObject<Env> {
     return res;
   }
 
-  /** The shell's Delete, Restore and Delete now, and a CLI's Delete and Restore (appos drive rm, restore). Only the owner; shared people remove it from their Home instead. */
+  /** The shell's Delete, Restore and Delete now, and a CLI's Delete and Restore (alto drive rm, restore). Only the owner; shared people remove it from their Home instead. */
   async #trashCall(request: Request, meta: Meta, call: string, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner can delete it.", 403);

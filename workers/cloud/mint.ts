@@ -57,7 +57,7 @@ import { readPayload, SecretsError } from "./secrets";
 
 interface MintEnv {
   /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
-  APPOS_SHELL_ORIGINS: string;
+  ALTO_SHELL_ORIGINS: string;
   /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
   BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>; head(key: string): Promise<unknown | null> };
   /** Where a build Mint signs in parts waits while it is checked and signed (mintSignParts), then is deleted. */
@@ -126,7 +126,7 @@ async function unwrap<T>(a: Promise<Answer<T>>): Promise<T> {
 
 /** Mint's origin: its public files, its DIDs' host and the page its links open. */
 export function mintOrigin(env: MintEnv): string {
-  return new URL(env.APPOS_SHELL_ORIGINS.split(/\s+/).filter(Boolean)[0]!).origin;
+  return new URL(env.ALTO_SHELL_ORIGINS.split(/\s+/).filter(Boolean)[0]!).origin;
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);

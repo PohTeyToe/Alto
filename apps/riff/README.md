@@ -30,7 +30,7 @@ number of lines) and `get_transcript { from?, to? }` (lines from `from` up
 to `to`, a page at a time). It has no write tools: a write would move the
 revision under an open page, whose next save is then refused. The app's DID
 is a did:key, so the CLI needs a name for it: `alto attach <the file's link>
---as riff`, then `appos riff get_map`.
+--as riff`, then `alto riff get_map`.
 
 Riff opened at `/embed` (the boot's `path`) shows one finished conversation,
 read-only, that its parent page sends: it posts `{ type: "riff:embed-ready" }`

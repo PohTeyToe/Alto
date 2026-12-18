@@ -446,7 +446,7 @@ function publisherUnreachable(id: string): string {
 export interface Trust {
   identity?: VerifiedIdentity;
   /**
-   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: appos-host's copies.ts sends
+   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: @alto-os/host's copies.ts sends
    * it back as appos:stage's `current`, and the boot page stages only a newer build (boot.ts). It can go only once
    * stageApp learns the running build another way.
    */

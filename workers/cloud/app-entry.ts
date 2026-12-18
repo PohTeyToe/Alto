@@ -71,7 +71,7 @@ function clientBuild(raw: string): number | undefined {
 
 /**
  * What an Authorization header carries at a file's address. Only one well-formed credential counts as a sign-in: an
- * Alto file token as `Bearer <token>` or as git's Basic password or user (`appos git-credential`). Any other bearer is
+ * Alto file token as `Bearer <token>` or as git's Basic password or user (`alto git-credential`). Any other bearer is
  * "refused", and so is anything that carries one of Alto's tokens or an accounts one, however it is written
  * (another scheme, a tab, two headers joined, `Bearer <token>` as a Basic password, base64url: token.ts jwtsIn),
  * since the rest (undefined: an app's own Basic login, CodeStorage's git tokens) reaches an app its owner opened to

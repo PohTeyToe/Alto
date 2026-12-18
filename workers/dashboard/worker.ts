@@ -1,4 +1,4 @@
-// Cloudflare Worker for Alto, for members only (APPOS_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc).
+// Cloudflare Worker for Alto, for members only (ALTO_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc).
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
 // /__appos/ (relay, MCP, push, token) don't exist here: they answer 404
@@ -72,11 +72,11 @@ interface Env {
   /** More emails that see the App Store once verified, comma separated (a secret; workers/dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
-  APPOS_MEMBERS_ONLY?: string;
+  ALTO_MEMBERS_ONLY?: string;
   /** Dynamic client registrations and device authorizations (POST /oauth/register, /oauth/device_authorization), one count per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The web shims apps run on, comma separated, `{key}` for the label: whose origins DBAT's broker serves (dbat.ts). */
-  APPOS_SANDBOXES?: string;
+  ALTO_SANDBOXES?: string;
 }
 
 const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/api/cloud/files/");
@@ -476,7 +476,7 @@ async function cliFile(did: string, hash: string, path: string): Promise<Respons
 }
 
 /**
- * The shell's page and files. With APPOS_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts): a file
+ * The shell's page and files. With ALTO_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts): a file
  * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
@@ -488,7 +488,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   if (pathname === "/home" && read && isPageLoad(request)) return new Response(null, { status: 302, headers: { Location: `/${search}`, "Cache-Control": "no-store" } });
   // /explore is the landing page, for everyone (Open Alto for someone Home lets in); /explore/ is where its files are.
   const atLanding = (pathname === "/explore" || pathname === EXPLORE) && read && isPageLoad(request);
-  if (!env.APPOS_MEMBERS_ONLY && !atLanding) return appFile(request, env);
+  if (!env.ALTO_MEMBERS_ONLY && !atLanding) return appFile(request, env);
   if (isProgramFile(pathname) || isLandingFile(pathname)) {
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
@@ -497,7 +497,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
   if (atLanding) {
-    const member = Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no);
+    const member = Boolean(session) && (!env.ALTO_MEMBERS_ONLY || !no);
     return withCookies(await landingPage(request, env, member), setCookies);
   }
   // Signed out at Home: the landing page, with Sign in, which comes back here with the query (/?install=…).
@@ -605,8 +605,8 @@ async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request):
   }
 }
 
-/** The web shims apps run on, `{key}` for the label (APPOS_SANDBOXES). */
-const sandboxesOf = (env: Env) => (env.APPOS_SANDBOXES ?? "https://{key}.apps.auiusercontent.com").split(",").map((t) => t.trim()).filter(Boolean);
+/** The web shims apps run on, `{key}` for the label (ALTO_SANDBOXES). */
+const sandboxesOf = (env: Env) => (env.ALTO_SANDBOXES ?? "https://{key}.apps.auiusercontent.com").split(",").map((t) => t.trim()).filter(Boolean);
 
 /**
  * /api/cloud/app/* to the cloud's AppEntry: what apps send through their
@@ -665,7 +665,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   const { session, setCookies } = await sessionOf(request, env, ctx);
   // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
   // So do apps' DID moves (workers/cloud/did-moves.ts): every device follows them, signed in or not.
-  const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") && url.pathname !== "/api/cloud/did-moves" ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
+  const no = env.ALTO_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") && url.pathname !== "/api/cloud/did-moves" ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) {
     if (session) noteRefusedSignIn(request, session, env, ctx);
     return withCookies(no, setCookies);
@@ -709,8 +709,8 @@ async function hook(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
-/** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY). */
-const membersOnly = (env: Env): Record<string, string> => (env.APPOS_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
+/** For the cloud, on a CLI's sign-in: with ALTO_MEMBERS_ONLY it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY). */
+const membersOnly = (env: Env): Record<string, string> => (env.ALTO_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
 
 /**
  * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
@@ -742,7 +742,7 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
  *     the token decides which app is reached. Without a bearer: 401. The open
  *     web reaches a file at its address instead (gitAddress).
  *
- * With APPOS_MEMBERS_ONLY the cloud answers a sign-in that isn't a member's with 403 not-a-member, so no new app
+ * With ALTO_MEMBERS_ONLY the cloud answers a sign-in that isn't a member's with 403 not-a-member, so no new app
  * token is made for one (an app token lasts an hour).
  */
 async function cli(request: Request, env: Env): Promise<Response> {
@@ -945,7 +945,7 @@ const dbatSession = (s: { accessToken: string; principal: { sessionId?: string |
   s?.principal.sessionId ? { accessToken: s.accessToken, sid: s.principal.sessionId } : null;
 
 /** Members-only's extra members, for the cloud's own check of a sign-in; undefined when anyone may sign in. */
-const extraMembers = (env: Env) => (env.APPOS_MEMBERS_ONLY ? (env.STORE_EXTRA_MEMBERS ?? "") : undefined);
+const extraMembers = (env: Env) => (env.ALTO_MEMBERS_ONLY ? (env.STORE_EXTRA_MEMBERS ?? "") : undefined);
 
 /** DBAT's routes (dbat.ts), with this request's sign-in and the cloud's record. */
 function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatDeps {
@@ -957,7 +957,7 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
       if (!signInReady(env)) return { session: null, setCookies: [] };
       const { session, setCookies, refused, resolvedWithoutWebSession } = await sessionOf(request, env, ctx);
       // Signed out is no refusal here: the sign-in page sends them to sign in.
-      const no = env.APPOS_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
+      const no = env.ALTO_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
       // No session, yet sign-in cookies that accounts didn't refuse: it couldn't be renewed now, not signed out.
       const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
       return { session: no ? null : dbatSession(session), setCookies, refusal: no, ...(unsure ? { unsure: true } : {}) };

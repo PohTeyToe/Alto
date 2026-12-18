@@ -13,7 +13,7 @@ import { durableStorage } from "./durable-sql.ts";
 /** The header on the host's own calls (box.ts's CALL_HEADER), which a client's request never keeps. */
 const CALL_HEADER = "x-appos-call";
 /** The binding in the box's env whose fetch reaches the host's platform (box.ts BOX_PLATFORM). Not in the class's env. */
-const PLATFORM_BINDING = "APPOS_PLATFORM";
+const PLATFORM_BINDING = "ALTO_PLATFORM";
 /** The LiveWorker's storage: one SQLite file in the box's folder, its working directory. */
 const DATABASE = "liveworker.sqlite";
 /** The calls env.alto looks for before making them: one the host doesn't offer is left out, and the app sees the feature absent. */
@@ -33,8 +33,8 @@ registerHooks({
     specifier === "cloudflare:workers" ? { url: new URL("./cloudflare-workers.ts", import.meta.url).href, shortCircuit: true } : next(specifier, context),
 });
 // A path in a variable, so TypeScript leaves the import of a module it can't see alone.
-const APPOS = "./alto.js";
-const classes = Object.values((await import(APPOS)) as Record<string, unknown>);
+const ALTO_MODULE = "./alto.js";
+const classes = Object.values((await import(ALTO_MODULE)) as Record<string, unknown>);
 if (classes.length !== 1 || typeof classes[0] !== "function") throw new Error("alto.js exports one class, the LiveWorker's.");
 const LiveWorker = classes[0] as new (ctx: object, env: Record<string, string>) => Facet;
 

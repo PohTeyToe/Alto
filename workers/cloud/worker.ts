@@ -83,7 +83,7 @@ export interface Env {
   /** Secret: that client's Ed25519 key, which the worker-key job registers and writes. Unset: refreshes read kept sign-ins only. */
   AUI_CLIENT_KEY?: string;
   /** The shell origins (space-separated) whose page may use app backends. */
-  APPOS_SHELL_ORIGINS: string;
+  ALTO_SHELL_ORIGINS: string;
   /**
    * Secret: 32 random bytes (base64) that seal users' AI keys and their connections' credentials
    * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable.
@@ -99,7 +99,7 @@ export interface Env {
    * store-only app folders (workers/dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the builds
    * those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
    */
-  APPOS_STORE_ORIGIN?: string;
+  ALTO_STORE_ORIGIN?: string;
   STORE_FILES: { fetch(request: Request): Promise<Response> };
   /** "delete": the scheduled cleanup deletes what it finds; anything else, unset included, is a dry run that only counts. */
   OAUTH_RETENTION?: string;
@@ -140,8 +140,8 @@ export const bundleKey = (did: string, hash: string) => `bundles/${did}/${hash}`
  */
 export const BUNDLE_HTTP = { contentType: "application/octet-stream", contentDisposition: "attachment", cacheControl: "public, max-age=31536000, immutable" };
 
-export const shellOrigins = (env: Env) => (env.APPOS_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
-export const storeOrigins = (env: Env) => (env.APPOS_STORE_ORIGIN ?? "").split(/\s+/).filter(Boolean);
+export const shellOrigins = (env: Env) => (env.ALTO_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
+export const storeOrigins = (env: Env) => (env.ALTO_STORE_ORIGIN ?? "").split(/\s+/).filter(Boolean);
 
 // --- Limits
 export const LIMITS = {

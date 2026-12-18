@@ -51,7 +51,7 @@ export function reactRuntime(): Plugin {
       const sha256 = digest.toString("hex");
       integrity = `sha256-${digest.toString("base64")}`;
       path = `/assets/appos-react-${sha256}.js`;
-      return { define: { "import.meta.env.APPOS_REACT": JSON.stringify({ path, sha256, length: bytes.length }) } };
+      return { define: { "import.meta.env.ALTO_REACT": JSON.stringify({ path, sha256, length: bytes.length }) } };
     },
     resolveId(id) {
       if (modules.has(id)) return prefix + id;

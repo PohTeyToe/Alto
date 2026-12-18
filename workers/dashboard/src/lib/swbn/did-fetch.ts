@@ -3,7 +3,7 @@
 // when it is another DID's, 400 for an unsupported DID, 502 when the publisher could not be asked.
 //
 // Any browser page or worker runs it straight from the publisher (browserDidFetch, the default in identity.ts): the
-// sandbox's boot page and service worker, the dashboard, and host pages through appos-host's checkKeys. It reads the
+// sandbox's boot page and service worker, the dashboard, and host pages through @alto-os/host's checkKeys. It reads the
 // document with no credentials, so no server of Alto's learns which app runs (AUI-856). The publisher must send
 // Access-Control-Allow-Origin: * (plc.directory does); one that doesn't can't be read, and the app doesn't install.
 // And Alto's cloud (workers/cloud/worker.ts), server side, for what it deploys.

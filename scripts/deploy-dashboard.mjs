@@ -12,7 +12,7 @@
 // both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
 // packs one), so the install line and installed CLIs keep finding it.
-// Each version's message is APPOS_DEPLOY_SHA when set, and its tag APPOS_DEPLOY_TIME.
+// Each version's message is APPOS_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
 // An upload carries the last day's builds' hashed files over (keepAssets), the shell's and each page's: a version serves only its own static assets, and a page
 // loaded before a deploy still asks for its lazy chunks by their old names.
 import { spawnSync } from "node:child_process";
@@ -33,9 +33,9 @@ const LIVE = "https://appos.assistant-ui.workers.dev";
 const versionFile = dirArg && join(resolve(dirArg), "appos.json");
 const sha = process.env.APPOS_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
-// The version's tag is its commit's time (APPOS_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
+// The version's tag is its commit's time (ALTO_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
 // never put an older commit over a newer one.
-const tag = process.env.APPOS_DEPLOY_TIME ? ["--tag", process.env.APPOS_DEPLOY_TIME] : [];
+const tag = process.env.ALTO_DEPLOY_TIME ? ["--tag", process.env.ALTO_DEPLOY_TIME] : [];
 
 const run = (cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });

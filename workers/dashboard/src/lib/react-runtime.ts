@@ -2,7 +2,7 @@ import { type KeptSource, type RangeHead } from "./swbn/range";
 import { hex, sha256 } from "./swbn/digest";
 
 // Only look up our own build's file. No app chooses a shell URL or puts bytes in the shell cache.
-const runtime = import.meta.env?.APPOS_REACT as { path: string; sha256: string; length: number } | undefined;
+const runtime = import.meta.env?.ALTO_REACT as { path: string; sha256: string; length: number } | undefined;
 
 async function readReact(cacheOnly: boolean) {
   if (!runtime) return;

@@ -4,7 +4,7 @@
 // is from its hello (sandbox.ts): its frame name and this origin, the only origin it accepts an answer from.
 //
 // A file on another host (one the shell is signed in to, host-client.ts) has its own host's broker: framed here the
-// first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (appos-host's unstable_dbatBroker:
+// first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/host's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, createElement } from "react";
 import { useAccount } from "./cloud";
@@ -217,7 +217,7 @@ export function connectHost(actor: string | undefined): Promise<boolean> {
       const [went] = await connectPrompts.ask({
         host: new URL(host).host,
         reason: word!,
-        // The host's own sign-in, in this tab (appos-host's DbatBroker.signIn); back to this page after.
+        // The host's own sign-in, in this tab (@alto-os/host's DbatBroker.signIn); back to this page after.
         go: () => {
           try {
             sessionStorage.setItem(RETURN_KEY, returnNote(location.pathname + location.search + location.hash, Date.now(), host));

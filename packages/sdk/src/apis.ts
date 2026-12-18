@@ -39,7 +39,7 @@ const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLangua
  * This package's own folder: its code names every API, and isn't the app's. Not `new URL("..", import.meta.url)`:
  * Vite's library build inlines that as a data: URL, which fileURLToPath rejects. In Alto's repo, where apps import
  * source, the host package and the shell's library both packages import from are Alto's own too (a site that embeds
- * apps imports appos-host; its comments name the APIs). Installed, NOT_APP's node_modules paths say the same.
+ * apps imports @alto-os/host; its comments name the APIs). Installed, NOT_APP's node_modules paths say the same.
  */
 const OWN = join(dirname(fileURLToPath(import.meta.url)), "../");
 const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../../workers/dashboard/src/")];

@@ -3,7 +3,7 @@
 //
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the board's state over Statewire, and its commands
 //   Through Alto, signed in, for agents: the board's address + /mcp, the host's MCP server, which the manifest declares
-//     (alto.mcp) and the platform hands to onMcp(). `alto attach <link>`, then `appos draw <tool>`, reaches the same.
+//     (alto.mcp) and the platform hands to onMcp(). `alto attach <link>`, then `alto draw <tool>`, reaches the same.
 //
 //   Tools   list_strokes { from? }             anyone on the board: a page of its finished strokes, oldest first
 //           add_stroke { points, color?, size? }   owner, editor: one finished stroke, as the page commits one

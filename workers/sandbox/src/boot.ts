@@ -55,7 +55,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    appos:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
 //   boot   -> parent  appos:error { message, code }
 //   parent -> boot    appos:stage { bundle, apply, current?, trust? }  an update
-//                     (workers/dashboard/src/lib/updates.ts, appos-host's stageApp): the same checks as
+//                     (workers/dashboard/src/lib/updates.ts, @alto-os/host's stageApp): the same checks as
 //                     appos:load, and the build must be newer than `current` (the release the parent runs,
 //                     { version, build? }) when it sends one; this origin's own record (checkRan) is checked
 //                     apart. With `apply` it is stored; without, only checked (the app is running). No
@@ -98,7 +98,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 // appos:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
 // open). A parent that sends none gets nothing from this origin's identity record: every bundle is checked as on a
 // first install. Which builds may run is this origin's own record instead (checkRan): the parent can't roll a copy back.
-// `trust.highest` is the build that runs there: appos-host's stageApp sends it back as appos:stage's `current`, so it
+// `trust.highest` is the build that runs there: @alto-os/host's stageApp sends it back as appos:stage's `current`, so it
 // still gates which update stages (copies.ts).
 //
 // `bundle` is a signed bundle (.wbn). It is stored only after its

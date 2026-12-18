@@ -21,7 +21,7 @@
 import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import {
-  APPOS_CLIENTS,
+  ALTO_CLIENTS,
   DEVICE_GRANT,
   OAUTH,
   OAuthError,
@@ -225,7 +225,7 @@ export function ipKey(ip: string): string {
  */
 async function clientOf(id: unknown, deps: OAuthDeps, person = false): Promise<ClientInfo> {
   if (typeof id !== "string" || !id) throw new OAuthError("invalid_client", "client_id is missing.");
-  if (Object.hasOwn(APPOS_CLIENTS, id)) return APPOS_CLIENTS[id]!;
+  if (Object.hasOwn(ALTO_CLIENTS, id)) return ALTO_CLIENTS[id]!;
   const doc = clientDocUrl(id);
   if (doc) {
     // Alto's own origins never publish a client: anyone who can put a file there would borrow Alto's name.
@@ -386,7 +386,7 @@ async function deviceAuthorization(request: Request, deps: OAuthDeps): Promise<R
   // Only Alto's own clients can take the device grant (a registered or URL client never does), so the lookup goes no
   // further: no fetch of a client's document, no row, for a request that would be refused anyway.
   const id = f.get("client_id") ?? "";
-  const client: ClientInfo | undefined = Object.hasOwn(APPOS_CLIENTS, id) ? APPOS_CLIENTS[id] : undefined;
+  const client: ClientInfo | undefined = Object.hasOwn(ALTO_CLIENTS, id) ? ALTO_CLIENTS[id] : undefined;
   if (!client || !takesDeviceGrant(client)) return oauthError("unauthorized_client", "This client doesn't use the device grant.");
   const sessionId = sessionOfResource(f.get("resource"), origin);
   const resource = sessionId ? { url: f.get("resource")! } : parseResource(f.get("resource"), origin);

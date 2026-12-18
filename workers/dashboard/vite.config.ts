@@ -15,8 +15,8 @@ export default defineConfig({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
   root: import.meta.dirname,
   define: {
-    "import.meta.env.APPOS_BUNDLES_ORIGIN": JSON.stringify(BUNDLES_ORIGIN),
-    "import.meta.env.APPOS_STARTUP": JSON.stringify(STARTUP),
+    "import.meta.env.ALTO_BUNDLES_ORIGIN": JSON.stringify(BUNDLES_ORIGIN),
+    "import.meta.env.ALTO_STARTUP": JSON.stringify(STARTUP),
   },
   plugins: [
     react(),

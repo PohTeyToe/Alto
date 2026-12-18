@@ -256,7 +256,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     logLevel: "warn",
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@assistant-ui\/appos$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
-    define: { __APPOS_STUB_ACTOR__: JSON.stringify(className !== undefined) },
+    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/connections.ts"));

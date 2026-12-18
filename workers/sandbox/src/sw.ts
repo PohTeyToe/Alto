@@ -655,9 +655,9 @@ async function refreshBoot(): Promise<void> {
   }
 }
 
-declare const __APPOS_BOOT_DIGESTS__: Record<string, string> | undefined;
+declare const __ALTO_BOOT_DIGESTS__: Record<string, string> | undefined;
 /** Each boot file's SHA-256, from this sandbox build (vite.sw.config.ts); none when built without it. */
-const BOOT_DIGESTS: Record<string, string> = typeof __APPOS_BOOT_DIGESTS__ === "undefined" ? {} : __APPOS_BOOT_DIGESTS__;
+const BOOT_DIGESTS: Record<string, string> = typeof __ALTO_BOOT_DIGESTS__ === "undefined" ? {} : __ALTO_BOOT_DIGESTS__;
 
 /**
  * A cached boot file, if it is still what this build shipped: the cache is this origin's own storage, which a page of

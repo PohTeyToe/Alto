@@ -4,7 +4,7 @@
 //   Through Alto, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`,
-//     then `appos slides <tool>`.
+//     then `alto slides <tool>`.
 //
 // Who calls is the person the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets
 // in without one.

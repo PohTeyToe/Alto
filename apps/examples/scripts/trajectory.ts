@@ -1,8 +1,8 @@
 // An example's Source tab: the agent run that built it, converted from the agent's own session files to ATIF v2.0 by
 // Alto's converters (packages/atif, as Bakeoff and Tracelake read traces), and written beside the example's README
 // as trajectory.atif.json, the draft's in-memory document (AtifTrajectoriesDocument), which the gallery draws as a chat
-// (gallery/Transcript.tsx). The run is a Bakeoff run as `appos bakeoff get` gives it with its trace
-// (`appos bakeoff get --id <n> --include '["trace"]' --json > run.json`): its agent (Claude Code, Antigravity) and its
+// (gallery/Transcript.tsx). The run is a Bakeoff run as `alto bakeoff get` gives it with its trace
+// (`alto bakeoff get --id <n> --include '["trace"]' --json > run.json`): its agent (Claude Code, Antigravity) and its
 // session files by their paths in the agent's store.
 // The gallery is public, so email addresses in it (npm's maintainers, a git author) are written as <email>.
 //
@@ -16,7 +16,7 @@ const CONVERTER: Record<string, string> = { "claude-code": "claude-code", antigr
 
 const [file, folder] = process.argv.slice(2);
 if (!file || !folder) {
-  console.error("Usage: node scripts/trajectory.ts <run.json, from appos bakeoff get --include '[\"trace\"]' --json> <example folder>");
+  console.error("Usage: node scripts/trajectory.ts <run.json, from alto bakeoff get --include '[\"trace\"]' --json> <example folder>");
   process.exit(1);
 }
 let run = JSON.parse(readFileSync(file, "utf8"));

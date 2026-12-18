@@ -21,14 +21,14 @@ export { default } from "../packages/sdk/src/index.ts";
  * signed in, it has moved to the stub's LiveWorker under its own id; ?signedout keeps it on the device. New
  * (alto.newLiveFile()) then opens the stub's LiveWorker as the new file.
  */
-declare const __APPOS_STUB_ACTOR__: boolean;
+declare const __ALTO_STUB_ACTOR__: boolean;
 const localId = new URLSearchParams(location.search).get("local");
 const signedOut = new URLSearchParams(location.search).has("signedout");
 const file: LiveFile = localId
-  ? __APPOS_STUB_ACTOR__ && !signedOut
+  ? __ALTO_STUB_ACTOR__ && !signedOut
     ? { id: localId, kind: "cloud", primary: true, actor: "stub" }
     : { id: localId, kind: "local", primary: true }
-  : __APPOS_STUB_ACTOR__
+  : __ALTO_STUB_ACTOR__
     ? { id: "stub", kind: "cloud", primary: true, actor: "stub" }
     : { id: "stub", kind: "local", primary: true };
 const stub = {
@@ -64,7 +64,7 @@ alto.liveFile = async () => file;
 alto.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof alto.files.open;
 alto.liveWorkers.open = async (id) => Object.assign(new LiveWorker(id), { roles: [shared ?? ("owner" as const)] });
 alto.markSpace = async () => 0;
-if (localId && __APPOS_STUB_ACTOR__)
+if (localId && __ALTO_STUB_ACTOR__)
   alto.newLiveFile = async () => {
     location.search = "";
     return { id: "stub", kind: "cloud" };

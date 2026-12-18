@@ -1,4 +1,4 @@
-// An app's name as Alto's own questions and notices show it (PermissionPrompts, SpendLimit, appos-host's built-in
+// An app's name as Alto's own questions and notices show it (PermissionPrompts, SpendLimit, @alto-os/host's built-in
 // permission dialog): the app's own words, so on one line and at most 40 characters, never a paragraph that reads as
 // Alto's.
 

@@ -7,11 +7,11 @@
 // on node's own crypto).
 //   node scripts/site.mjs <out dir>          packs
 //   node scripts/site.mjs --sign <out dir>   signs what is there: APPOS_CLI_RELEASE_KEY (the key's PEM)
-// The release build is APPOS_CLI_BUILD (the commit's time, as scripts/deploy.mjs sets it: one per
+// The release build is ALTO_CLI_BUILD (the commit's time, as scripts/deploy.mjs sets it: one per
 // release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
 //
-// A release is new only when the CLI is: with APPOS_CLI_LIVE_URL (the live site's appos-cli.json), a package that
+// A release is new only when the CLI is: with ALTO_CLI_LIVE_URL (the live site's appos-cli.json), a package that
 // packed with the live release's stamp is byte for byte the live one keeps that release whole (its stamp, build and
 // signature), so installed CLIs see nothing to update and the site's files don't change. Otherwise, or when the live
 // release can't be read, it's a new release: stamp and build are the commit's time.
@@ -116,7 +116,7 @@ async function pack() {
 
 /** The live site's release (appos-cli.json), or undefined when there's none to read. */
 async function liveRelease() {
-  const url = process.env.APPOS_CLI_LIVE_URL;
+  const url = process.env.ALTO_CLI_LIVE_URL;
   if (!url) return undefined;
   try {
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
@@ -127,7 +127,7 @@ async function liveRelease() {
 }
 
 const buildOf = (env) => {
-  const n = Number(env.APPOS_CLI_BUILD);
+  const n = Number(env.ALTO_CLI_BUILD);
   return Number.isInteger(n) && n > 0 ? n : undefined;
 };
 
@@ -137,7 +137,7 @@ function sign(out, pem) {
   const release = JSON.parse(readFileSync(file, "utf8"));
   const bytes = readFileSync(join(out, "appos-cli.tgz"));
   if (sha256Of(bytes) !== release.sha256) throw new Error("appos-cli.tgz isn't the package appos-cli.json names.");
-  if (release.build === undefined) throw new Error("No release build (APPOS_CLI_BUILD) to sign.");
+  if (release.build === undefined) throw new Error("No release build (ALTO_CLI_BUILD) to sign.");
   const key = createPrivateKey(pem);
   const said = { name: release.name, version: release.version, ...(release.stamp !== undefined && { stamp: release.stamp }), build: release.build };
   const signature = signRelease(bytes, said, key);

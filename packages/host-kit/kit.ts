@@ -152,7 +152,7 @@ export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../wor
 export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/custom-connections";
 export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/connections";
 
-/** The web shim apps run on (APPOS_SANDBOXES' default): `{key}` is an app's label. */
+/** The web shim apps run on (ALTO_SANDBOXES' default): `{key}` is an app's label. */
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */

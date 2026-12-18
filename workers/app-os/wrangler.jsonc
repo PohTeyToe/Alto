@@ -8,5 +8,5 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   // The CLI's release files are read from appos itself: a Worker can't fetch another workers.dev Worker of its account.
-  "services": [{ "binding": "APPOS", "service": "appos" }]
+  "services": [{ "binding": "ALTO", "service": "appos" }]
 }

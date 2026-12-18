@@ -165,7 +165,7 @@ interface Hello {
   embedded?: { app: { did: string; name: string }; role?: "viewer" };
   /** What is selected in that app now. */
   selection?: EmbeddedSelection | null;
-  /** A site runs this frame (appos-host's embed), not Alto (alto.onSite). */
+  /** A site runs this frame (@alto-os/host's embed), not Alto (alto.onSite). */
   site?: true;
   /** Where the host's DBAT broker is (backend.token()): its frame name in the shell and the host's origin. */
   dbat?: BrokerInfo;
@@ -2083,7 +2083,7 @@ export const alto = {
   setSelection,
   /** In a page another app shows: what is selected in that app, now and as it changes. */
   onSelection,
-  /** Whether a site runs this page (appos-host's embed) rather than Alto. False in a tab of its own. */
+  /** Whether a site runs this page (@alto-os/host's embed) rather than Alto. False in a tab of its own. */
   async onSite(): Promise<boolean> {
     if (window.parent === window) return false;
     try {

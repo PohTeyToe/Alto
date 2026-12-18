@@ -18,7 +18,7 @@
  * two imports at once renew once.
  *
  * Tracelake's CLI is its one user, so it lives beside it (the Alto CLI doesn't ship it). The git credential helper in
- * appos git-credential (packages/cli/dev/commands.mjs) keeps its own tokens the same way, for git.
+ * alto git-credential (packages/cli/dev/commands.mjs) keeps its own tokens the same way, for git.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, closeSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
@@ -27,7 +27,7 @@ import { join } from "node:path";
 import { unstoppable } from "../../../packages/cli/src/auth.ts";
 import { configDir, readJson, writeJson } from "../../../packages/cli/src/config.ts";
 
-/** Alto's own client for CLIs (workers/cloud/oauth.ts APPOS_CLIENTS). */
+/** Alto's own client for CLIs (workers/cloud/oauth.ts ALTO_CLIENTS). */
 const CLI_CLIENT = "appos-cli";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const RENEW_BEFORE_MS = 5 * 60_000;

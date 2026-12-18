@@ -147,11 +147,11 @@ export function underResource(granted: readonly string[], request: readonly stri
 }
 
 /**
- * How `client` says it reaches files: only Alto's own clients (APPOS_CLIENTS) say. Another client's appos_via counts
+ * How `client` says it reaches files: only Alto's own clients (ALTO_CLIENTS) say. Another client's appos_via counts
  * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as Alto's CLI or git.
  */
 export function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefined {
-  return Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id]!.appos_via : undefined;
+  return Object.hasOwn(ALTO_CLIENTS, client.client_id) ? ALTO_CLIENTS[client.client_id]!.appos_via : undefined;
 }
 
 /**
@@ -180,7 +180,7 @@ export function capRole(cap: Role, now: Role): Role {
 
 /**
  * Where Alto knows a client from: "cimd", a Client ID Metadata Document on the client_id URL's own host; "dcr", it
- * registered itself here; "appos", Alto's own (APPOS_CLIENTS).
+ * registered itself here; "appos", Alto's own (ALTO_CLIENTS).
  */
 export type ClientKind = "cimd" | "dcr" | "appos";
 
@@ -207,7 +207,7 @@ export interface ClientInfo {
  * its own tools don't register themselves. The git credential helper (packages/cli/dev/commands.mjs) is a native
  * client on a loopback port.
  */
-export const APPOS_CLIENTS: Readonly<Record<string, ClientInfo>> = {
+export const ALTO_CLIENTS: Readonly<Record<string, ClientInfo>> = {
   "appos-git": {
     client_id: "appos-git",
     client_name: "git",

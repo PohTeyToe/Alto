@@ -15,7 +15,7 @@ const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Header names a preflight may ask for: tokens, comma separated. */
 const ASKED = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+(?:\s*,\s*[A-Za-z0-9!#$%&'*+.^_`|~-]+)*$/;
 
-/** Whether `origin` is an app's origin on one of the web shims (`{key}` templates, as APPOS_SANDBOXES lists them). */
+/** Whether `origin` is an app's origin on one of the web shims (`{key}` templates, as ALTO_SANDBOXES lists them). */
 export function onSandbox(origin: string, templates: readonly string[]): boolean {
   return templates.some((t) => {
     const i = t.indexOf("{key}");

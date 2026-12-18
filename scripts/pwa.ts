@@ -45,9 +45,9 @@ function serviceWorker(bundle: OutputBundle, publicDir: string): string {
   for (const f of publicFiles) hash.update(readFileSync(join(publicDir, f)));
   const version = hash.digest("hex").slice(0, 12);
   return source
-    .replace("self.__APPOS_VERSION__", JSON.stringify(version))
-    .replace("self.__APPOS_PRECACHE__", JSON.stringify(precache))
-    .replace("self.__APPOS_LAZY__", JSON.stringify(lazy));
+    .replace("self.__ALTO_VERSION__", JSON.stringify(version))
+    .replace("self.__ALTO_PRECACHE__", JSON.stringify(precache))
+    .replace("self.__ALTO_LAZY__", JSON.stringify(lazy));
 }
 
 export function altoPwa(): Plugin {
