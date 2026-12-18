@@ -157,12 +157,6 @@ export async function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<
 export const FILE_TOKEN_TYPE = "alto-file+jwt";
 /** An authorization request the consent page holds while its person decides (workers/cloud/oauth-routes.ts). */
 export const AUTHZ_REQUEST_TYPE = "alto-authz+jwt";
-/**
- * Each type with its name from before the Alto rename, which verifiers take until every token signed under it has
- * expired (an hour for a file token, OAUTH.requestS for a request).
- */
-export const FILE_TOKEN_TYPES: readonly string[] = [FILE_TOKEN_TYPE, "appos-file+jwt"];
-export const AUTHZ_REQUEST_TYPES: readonly string[] = [AUTHZ_REQUEST_TYPE, "appos-authz+jwt"];
 
 interface FileTokenClaims {
   /** The issuer: the dashboard's origin. */
@@ -254,7 +248,7 @@ export async function verifyPlatformJwt(
 
 /** A file token's claims, verified (an access token's lifetime at most), every field the right shape; throws TokenError otherwise. */
 export async function verifyFileToken(token: string, key: VerifyingKey): Promise<FileTokenClaims> {
-  const c = await verifyPlatformJwt(token, [key], FILE_TOKEN_TYPES, OAUTH.accessS);
+  const c = await verifyPlatformJwt(token, [key], FILE_TOKEN_TYPE, OAUTH.accessS);
   const str = (k: string) => typeof c[k] === "string" && (c[k] as string).length > 0;
   if (!["iss", "sub", "aud", "client_id", "app", "lw", "gid", "jti"].every(str)) throw new TokenError("missing claims");
   if (c.role !== "owner" && c.role !== "editor" && c.role !== "viewer") throw new TokenError("unknown role");

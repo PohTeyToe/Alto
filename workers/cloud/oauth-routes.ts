@@ -53,9 +53,7 @@ import { fileAt } from "./drive";
 import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
 import {
   AUTHZ_REQUEST_TYPE,
-  AUTHZ_REQUEST_TYPES,
   FILE_TOKEN_TYPE,
-  FILE_TOKEN_TYPES,
   TokenError,
   peekTokenType,
   signPlatformJwt,
@@ -502,7 +500,7 @@ async function decide(body: Record<string, unknown> | null, user: string, deps: 
   const { verifying } = await deps.keys();
   let r: Record<string, unknown>;
   try {
-    r = await verifyPlatformJwt(body.request, [verifying], AUTHZ_REQUEST_TYPES, OAUTH.requestS);
+    r = await verifyPlatformJwt(body.request, [verifying], AUTHZ_REQUEST_TYPE, OAUTH.requestS);
   } catch {
     return pageError("expired", "This authorization request has expired. Start again from the app that asked.");
   }
@@ -708,7 +706,7 @@ async function revoke(request: Request, deps: OAuthDeps): Promise<Response> {
   let target: { app: string; id: string; grant: string; proof: { secret: string } | { verified: true } } | undefined;
   const rt = parseSecret(raw, "rt");
   if (rt) target = { app: rt.app, id: rt.id, grant: rt.grant, proof: { secret: rt.secret } };
-  else if (FILE_TOKEN_TYPES.includes(peekTokenType(raw) ?? "")) {
+  else if (peekTokenType(raw) === FILE_TOKEN_TYPE) {
     try {
       const c = await verifyFileToken(raw, (await deps.keys()).verifying);
       // Only this deployment's own.
