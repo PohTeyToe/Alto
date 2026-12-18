@@ -9,11 +9,15 @@ declare global {
 export const SESSION_ANSWER_MS = 3_000;
 
 /** Where the shell keeps its Light / Dark choice (src/lib/theme.ts); none is System. */
-export const THEME_KEY = "appos:theme"; // stored under its name from before the Alto rename, so it stays
+export const THEME_KEY = "alto:theme";
 /** Where the shell keeps Home's background (src/lib/theme.ts); none is its default. */
-export const BACKGROUND_KEY = "appos:background"; // stored under its name from before the Alto rename, so it stays
+export const BACKGROUND_KEY = "alto:background";
 
 // The build inlines this before the modules.
+// First, once (AUI-1105): localStorage and sessionStorage keys from before the Alto rename ("appos:…", "appos-…") move
+// to their Alto names ("alto:…", "alto-…"), a key already set under the new name winning, then the old one goes.
+// Idempotent, so tabs at once or a retry are harmless. The IndexedDB databases move in storage-move.ts. Remove after
+// Mar 15, 2027.
 // First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. csp.ts
 // permits its exact hash.
 // On Home start the session, then the Store access check once its cookies are renewed. Until cloud.ts takes
@@ -21,7 +25,18 @@ export const BACKGROUND_KEY = "appos:background"; // stored under its name from 
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
-export const STARTUP = `{
+export const STARTUP = `try {
+  for (const s of [localStorage, sessionStorage]) {
+    const old = [];
+    for (let i = 0; i < s.length; i++) if (/^appos[:-]/.test(s.key(i))) old.push(s.key(i));
+    for (const k of old) {
+      const to = "alto" + k.slice(5);
+      if (s.getItem(to) === null) s.setItem(to, s.getItem(k));
+      if (s.getItem(to) !== null) s.removeItem(k);
+    }
+  }
+} catch {}
+{
   let theme = null;
   try {
     theme = localStorage.getItem(${JSON.stringify(THEME_KEY)});
@@ -29,7 +44,7 @@ export const STARTUP = `{
   document.documentElement.dataset.theme = theme === "light" || theme === "dark" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 if (location.pathname === "/") {
-  const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
+  const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("alto-account") : undefined;
   if (changes) changes.onmessage = () => {
     changes.close();
     delete window.altoHome;
@@ -57,7 +72,7 @@ if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
     const { href, integrity } = link;
     let damaged = false;
     for (const name of await caches.keys()) {
-      if (!name.startsWith("appos-shell-")) continue;
+      if (!name.startsWith("alto-shell-")) continue;
       const cache = await caches.open(name);
       const hit = await cache.match(href, { ignoreVary: true });
       if (!hit) continue;

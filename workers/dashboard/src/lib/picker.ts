@@ -149,7 +149,7 @@ export interface Place {
   folder: string;
 }
 
-const PLACES = "appos:picker-places"; // stored under its name from before the Alto rename, so it stays
+const PLACES = "alto:picker-places";
 
 const readPlaces = (): Record<string, Place & { def?: string }> => {
   try {

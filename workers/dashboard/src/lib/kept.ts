@@ -45,7 +45,7 @@ type Kept = { value: string | Blob; size: number; at: number };
 
 type KeptKey = { privateKey: CryptoKey; publicKey: CryptoKey; at: number };
 
-const DB = "appos-kept"; // stored under its name from before the Alto rename, so it stays
+const DB = "alto-kept";
 const STORE = "kept";
 /** The pages' device keys, by app and person (version 2). */
 const KEYS = "keys";

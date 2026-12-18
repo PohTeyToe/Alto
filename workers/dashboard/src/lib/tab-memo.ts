@@ -1,7 +1,6 @@
 /**
  * A list read once and kept in memory until a write. People run the shell in several tabs, so a write clears it in
- * every tab over a BroadcastChannel (`appos-<name>`: its name from before the Alto rename, which tabs on the previous
- * build still use). `notify` also fires `alto:<name>-changed` in each tab, which onChange listens for.
+ * every tab over a BroadcastChannel (`alto-<name>`). `notify` also fires `alto:<name>-changed` in each tab, which onChange listens for.
  */
 export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
   const event = `alto:${name}-changed`;
@@ -13,7 +12,7 @@ export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
   const fire = () => {
     if (typeof window !== "undefined") window.dispatchEvent(new Event(event));
   };
-  const channel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel(`appos-${name}`);
+  const channel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel(`alto-${name}`);
   channel?.addEventListener("message", (e: MessageEvent<{ notify: boolean }>) => {
     drop();
     if (e.data.notify) fire();

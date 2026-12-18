@@ -393,7 +393,7 @@ export async function installFrom(
 }
 
 /** Hosted builds confirmed to have no icon. A failed download is retried on the next start. */
-const ICON_CHECKED = "appos:icon-checked"; // stored under its name from before the Alto rename, so it stays
+const ICON_CHECKED = "alto:icon-checked";
 
 /** If the picker closed during installation, recover the icon from the same verified build, one app at a time. */
 export async function fillMissingIcons(): Promise<void> {

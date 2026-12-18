@@ -22,7 +22,7 @@
 const VERSION = self.__ALTO_VERSION__;
 const PRECACHE = self.__ALTO_PRECACHE__;
 const LAZY = self.__ALTO_LAZY__;
-const CACHE = `appos-shell-${VERSION}`; // stored under its name from before the Alto rename, so it stays
+const CACHE = `alto-shell-${VERSION}`;
 // Home's page: the shell. Not "/index.html": Workers static assets redirect it.
 const INDEX = "/";
 
@@ -70,7 +70,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        if (key.startsWith("appos-shell-") && key !== CACHE) await caches.delete(key);
+        if (/^(alto|appos)-shell-/.test(key) && key !== CACHE) await caches.delete(key);
       }
       await self.registration.navigationPreload?.enable();
       await self.clients.claim();

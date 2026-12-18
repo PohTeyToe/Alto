@@ -306,7 +306,7 @@ export const LANGUAGES: { code: string; name: string; english: string; strings: 
   },
 ];
 
-const KEY = "appos:explore-lang"; // stored under its name from before the Alto rename, so it stays
+const KEY = "alto:explore-lang";
 const known = (code: string | null | undefined) => LANGUAGES.find((l) => l.code === code?.toLowerCase().split("-")[0])?.code;
 
 /** The browser's language, if the page has it, else English. */
@@ -327,7 +327,7 @@ export function choose(code: string): void {
   } catch {}
 }
 
-const THEME = "appos:explore-theme"; // stored under its name from before the Alto rename, so it stays
+const THEME = "alto:explore-theme";
 export type Theme = "light" | "dark";
 
 /** The theme picked here before, else the system's. */

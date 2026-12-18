@@ -1,6 +1,6 @@
 // Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing.
 
-export const RETURN_HASH = "appos:return-hash"; // stored under its name from before the Alto rename, so it stays
+export const RETURN_HASH = "alto:return-hash";
 
 /**
  * Leaves this page, once: Safari starts a navigation for each tap, so a second tap while the first is on its way (a

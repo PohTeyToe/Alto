@@ -86,7 +86,7 @@ export function connectRelay(
  * is a new one.
  */
 function browserId(): string {
-  const key = "appos:relay-browser";
+  const key = "alto:relay-browser";
   try {
     const kept = localStorage.getItem(key);
     if (kept) return kept;

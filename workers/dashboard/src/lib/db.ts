@@ -1,11 +1,11 @@
-// The dashboard's IndexedDB ("appos").
+// The dashboard's IndexedDB ("alto"; "appos" before the Alto rename, storage-move.ts).
 //   v1  apps   installed apps
 //   v2  meta   small records, such as the home screen order
 //   v3  keys   signing keys for apps made on this device (non-extractable)
 //   v5  liveFiles  the user's files: app instances that reference app code in `apps` (a v4 store, `grains`, is
 //       left behind: no browser of alto-os.com has one)
 
-const DB_NAME = "appos"; // stored under its name from before the Alto rename, so it stays
+const DB_NAME = "alto";
 export const APPS = "apps";
 export const META = "meta";
 export const KEYS = "keys";
@@ -14,6 +14,8 @@ export const LIVE_FILES = "liveFiles";
 export const REMOVED_PREFIX = "live-files-removed:";
 /** The meta key of the hosts this shell is signed in to (live-workers/saved-hosts.ts). */
 export const SAVED_HOSTS = "hosts";
+
+import { moveShellStorage } from "./storage-move";
 
 export function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -57,7 +59,8 @@ export function connection(open: () => IDBOpenDBRequest, { failBlocked = false }
   };
   const db = (): Promise<IDBDatabase> => {
     if (held) return held;
-    const opening: Promise<IDBDatabase> = new Promise((resolve, reject) => {
+    // The databases under their names from before the Alto rename move first (storage-move.ts).
+    const opening: Promise<IDBDatabase> = moveShellStorage().then(() => new Promise((resolve, reject) => {
       const r = open();
       r.onsuccess = () => {
         const d = r.result;
@@ -70,7 +73,7 @@ export function connection(open: () => IDBOpenDBRequest, { failBlocked = false }
       };
       r.onerror = () => reject(r.error ?? new Error("IndexedDB failed."));
       if (failBlocked) r.onblocked = () => reject(new Error("IndexedDB is blocked."));
-    });
+    }));
     held = opening;
     opening.catch(() => forget(opening));
     return opening;

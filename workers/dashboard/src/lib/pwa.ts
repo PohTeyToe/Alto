@@ -378,7 +378,7 @@ export function isIosSafari(): boolean {
   return isIos() && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
 }
 
-const IOS_HINT_KEY = "appos:ios-install-hint"; // stored under its name from before the Alto rename, so it stays
+const IOS_HINT_KEY = "alto:ios-install-hint";
 
 /** The iOS Add to Home Screen hint shows once, in Safari, when not installed. */
 export function shouldShowIosHint(): boolean {

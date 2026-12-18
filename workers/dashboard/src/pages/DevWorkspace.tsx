@@ -306,7 +306,7 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
     return () => watch.disconnect();
   }, []);
   // Hidden by hand where there is room for them stays hidden, for every app.
-  const [hidden, setHidden] = useKept("appos:dev-code-files-hidden", false);
+  const [hidden, setHidden] = useKept("alto:dev-code-files-hidden", false);
   const [folded, fold] = useState(tight || hidden);
   const [was, setWas] = useState(tight);
   if (was !== tight) {

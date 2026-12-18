@@ -15,7 +15,7 @@ import { eraseAppData, type EraseMark } from "./sandbox";
 
 /** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
 const REMOVE_AT_ONCE = 4;
-const KEPT = "appos:removing"; // stored under its name from before the Alto rename, so it stays
+const KEPT = "alto:removing";
 
 /** Apps being removed, each with the files on this device its confirm counted. */
 let pending = new Map<string, string[] | undefined>(readKept());

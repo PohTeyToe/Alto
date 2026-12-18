@@ -102,9 +102,8 @@ export function Dev() {
   const appFile = useAppFilePicker();
   const assistant = useDevAssistant(inChat);
   useChatAddress(assistant.runtime, inChat, inChat ? thread : undefined);
-  /** The Chat page's right panel has a Code toggle in its header (kept on this device), and whether it is pressed. Its key, as
-   * every "appos:dev-…" here, is stored under its name from before the Alto rename, so it stays. */
-  const [chatCode, setChatCode] = useKept("appos:dev-chat-code", false);
+  /** The Chat page's right panel has a Code toggle in its header (kept on this device), and whether it is pressed. */
+  const [chatCode, setChatCode] = useKept("alto:dev-chat-code", false);
   const [codeShown, setCodeShown] = useState(false);
   const showCode = chatCode && codeShown;
   // The dev app on screen: the one the address names, or on the Chat page the one its thread is about.
@@ -305,7 +304,7 @@ export function Dev() {
           // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
           sizes={{ left: ["288px", "192px", "400px"], right: ["520px", "280px", "75%"] }}
           defaultOpen={{ right: true }}
-          keep="appos:dev-panels"
+          keep="alto:dev-panels"
           left={
             <DevSide
               apps={apps}
@@ -652,9 +651,9 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
   onTrash: () => void;
 }) {
   const { closeSheet } = usePanels();
-  const [drafts, setDrafts] = useKept("appos:dev-side-drafts", true);
-  const [installs, setInstalls] = useKept("appos:dev-side-installed", true);
-  const [chats, setChats] = useKept("appos:dev-side-chats", true);
+  const [drafts, setDrafts] = useKept("alto:dev-side-drafts", true);
+  const [installs, setInstalls] = useKept("alto:dev-side-installed", true);
+  const [chats, setChats] = useKept("alto:dev-side-chats", true);
   const anyChats = useAuiState((s) => s.threads.threadIds.length > 0);
   // The thread on screen is one not asked anything yet: Chat's own, not one of Chats.
   const fresh = useAuiState((s) => !s.threads.threadIds.includes(s.threads.mainThreadId));
@@ -784,7 +783,7 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
 
 /** Developer's cards as a grid or as list rows: kept on this device, as Home keeps its own. */
 type View = "grid" | "list";
-const VIEW_KEY = "appos:dev-view"; // stored under its name from before the Alto rename, so it stays
+const VIEW_KEY = "alto:dev-view";
 function useView(): [View, (view: View) => void] {
   const [view, setView] = useState<View>(() => {
     try {

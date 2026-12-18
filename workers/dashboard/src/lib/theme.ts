@@ -42,7 +42,7 @@ export type Background = (typeof BACKGROUNDS)[number]["value"];
 const DEFAULT_BACKGROUND: Background = "graphite";
 
 /** Where the shell keeps that Home's background holds still; none is that it moves. */
-const MOTION_KEY = "appos:background-motion"; // stored under its name from before the Alto rename, so it stays
+const MOTION_KEY = "alto:background-motion";
 
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();

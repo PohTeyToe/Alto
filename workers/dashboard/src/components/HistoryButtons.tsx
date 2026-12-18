@@ -47,7 +47,7 @@ function useCan(): { back: boolean; forward: boolean } {
   return nav ? can : old;
 }
 
-const FURTHEST = "appos:history-furthest"; // stored under its name from before the Alto rename, so it stays
+const FURTHEST = "alto:history-furthest";
 /**
  * Whether the furthest step kept is this tab's history still: only once this page has written it, or after a reload or
  * Back/Forward into the page. A fresh load (a link, a sign-in's redirect back) starts over, as its history does.

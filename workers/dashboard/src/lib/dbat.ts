@@ -137,7 +137,7 @@ const connecting = new Map<string, Promise<boolean>>();
 const CONNECT_WAIT_MS = 20_000;
 
 /** The page to come back to after a host's sign-in (connectHost), kept for this tab while it is away. */
-const RETURN_KEY = "appos:connect-return"; // stored under its name from before the Alto rename, so it stays
+const RETURN_KEY = "alto:connect-return";
 
 /** How long Continue waits for this page to leave for the host's sign-in before it counts as not gone. */
 const LEAVE_MS = 10_000;
@@ -249,7 +249,7 @@ const RETRY_MS = 60_000;
 
 /** How long a host found without a broker isn't looked up again. */
 const MISS_MS = 6 * 60 * 60 * 1000;
-const missKey = (host: string) => `appos:dbat-miss:${host}`;
+const missKey = (host: string) => `alto:dbat-miss:${host}`;
 
 function missedLately(host: string): boolean {
   try {
@@ -365,7 +365,7 @@ async function localNetworkState(): Promise<PermissionState | undefined> {
 }
 
 /** Whether the unreachable-host sheet was shown for `host` in this session (Continue or Cancel): it isn't again. */
-const askedKey = (host: string) => `appos:connect-asked:${host}`;
+const askedKey = (host: string) => `alto:connect-asked:${host}`;
 function askedThisSession(host: string): boolean {
   try {
     return sessionStorage.getItem(askedKey(host)) !== null;
