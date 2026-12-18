@@ -1,5 +1,9 @@
 # @alto-os/sdk
 
+Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, and spoke the names of their time: the
+`appos` object and manifest member, `appos()` and `withAppOS`, `appos:` messages, `x-appos-*` headers, `/__appos/` and
+`/_appos/` paths, and the `appos-pack` and `appos` commands. Their entries below use Alto's names for the same things.
+
 ## 0.0.2
 
 - Speaks Alto's wire names: `alto:` messages, `x-alto-*` headers and `/__alto/` paths, replacing `appos:`,
@@ -136,7 +140,7 @@
   `alto.setSelection` reaches it as it reaches an embedded page.
 - A file shown in another app (its hello's `embedded.role` is `"viewer"`) sends `x-alto-role-cap: viewer` on its own
   calls to its host (`alto_cap=viewer` on a socket): the host runs them as a viewer.
-- Fixed: importing `@alto-os/sdk/next` (0.0.33, 0.0.34) threw ERR_INVALID_URL_SCHEME, and so did
+- Fixed: importing `@assistant-ui/appos/next` (0.0.33, 0.0.34) threw ERR_INVALID_URL_SCHEME, and so did
   `@alto-os/sdk/vite`. Publishing now checks that every built entry imports in plain Node.
 - Fixed: a sign-in (`liveWorker.oauth`'s `signIn()`) rejected with `timeout` ("Alto did not answer") after 20
   seconds while Alto's "wants to sign you in" dialog still waited on the person. Requests that wait on the person

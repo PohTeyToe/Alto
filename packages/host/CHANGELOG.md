@@ -1,5 +1,9 @@
 # @alto-os/host
 
+Versions below 0.0.1 (0.0.51 and down) were published as `@assistant-ui/appos-host`, and spoke the names of their
+time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths. Their entries below use Alto's names
+for the same things.
+
 ## 0.0.2
 
 - Speaks Alto's wire names: `alto:` messages, `x-alto-*` headers and `/__alto/` paths, replacing `appos:`,
