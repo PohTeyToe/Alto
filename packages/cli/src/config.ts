@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/config.ts at dfdf8cb931d6e639ab1b8d23bc95d85e927d0dfa: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/config.ts at 3c78d9cb9ceee8509b6e9ffc89d844b6d5c245fa: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the Alto CLI's under
  * `~/.config/appos` (`ALTO_CONFIG_DIR`, edition.ts), which its first command copies from `~/.config/board`:
