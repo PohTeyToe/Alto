@@ -361,7 +361,7 @@ export function DevAsk({ app, onNew, title = "Assistant", face }: { app?: { id: 
     <AskAI
       title={title}
       face={face}
-      greeting={app ? `What should ${app.name} do next?` : "What do you want to make?"}
+      greeting={app ? `What should ${app.name} do next?` : "Ask Alto"}
       suggestions={app ? ["Explain how this app works", "Add a dark mode", "Fix the errors in the logs"] : ideas.map((i) => i.label)}
       placeholder={app ? "Ask for a change" : "Describe an app"}
       items={items}
