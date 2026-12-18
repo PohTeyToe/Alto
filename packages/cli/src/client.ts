@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at a7ade85bce5e9d3d2d19dfd4195c265209243d86: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.

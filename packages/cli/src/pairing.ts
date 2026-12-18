@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at a7ade85bce5e9d3d2d19dfd4195c265209243d86: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -91,15 +91,14 @@ function notRootOnly(file: string, owner: number): string | undefined {
     if (dirname(p) === p) return undefined;
   }
 }
+/** Every `name` on `path`, in its order, links followed to the file itself. */
+const allOnPath = (name: string, path: string | undefined) => [
+  ...new Set(
+    (path ?? "").split(delimiter).filter((dir) => isAbsolute(dir)).map((dir) => join(dir, name)).filter(executable).map((file) => realpathSync(file)),
+  ),
+];
 /** `name` as the owner's shell finds it on `path`, links followed to the file itself. */
-function onPath(name: string, path: string | undefined): string | undefined {
-  for (const dir of (path ?? "").split(delimiter)) {
-    if (!isAbsolute(dir)) continue;
-    const file = join(dir, name);
-    if (executable(file)) return realpathSync(file);
-  }
-  return undefined;
-}
+const onPath = (name: string, path: string | undefined): string | undefined => allOnPath(name, path)[0];
 /**
  * The node that runs a node script: the first on `path` (a version manager's shim isn't node), else this CLI's own,
  * the first only root can change (one dropped into a folder others can write to, ahead on the owner's PATH, is passed
@@ -115,14 +114,13 @@ function nodeOf(path: string | undefined, owner: number): string | undefined {
   return found.find((file) => !notRootOnly(file, owner)) ?? found[0];
 }
 /**
- * What runs `name` from `path`, as absolute paths: the file itself when it is a program, node and the script when it is
+ * What runs `name` from `file` (found on `path`), as absolute paths: the file itself when it is a program, node and the script when it is
  * a node script, and the script a shell wrapper runs with node (`exec node "…/bin.js"`, as harness-launcher's
  * installer writes it). Only when it is `name`'s (a file or folder on its path is named so: a root-owned program of
  * another name, as a link to /bin/sh or npm's script, given these arguments could run what the owner's folders hold).
  * Why not, when it is none of those.
  */
-function programOf(name: string, path: string | undefined, owner: number): string[] | string {
-  const file = onPath(name, path);
+function programOf(name: string, file: string | undefined, path: string | undefined, owner: number): string[] | string {
   if (!file) return `${name} isn't on your PATH here`;
   const head = readFileSync(file, { encoding: "latin1" }).slice(0, 4096);
   const node = nodeOf(path, owner);
@@ -139,11 +137,22 @@ function rootOnly(program: string[] | string, owner: number): string[] | string 
   const why = program.map((file) => notRootOnly(file, owner)).find(Boolean);
   return why ? `${why}, so what you or your agents put there would run as root` : program;
 }
+/**
+ * How a Mac gets a root-owned harness-launcher. npm by node's path: run as `sudo npm`, its `#!/usr/bin/env node` can find
+ * Homebrew's node, and npm then installs into Homebrew's node folder.
+ */
+const rootInstall = (name: string) =>
+  name === "harness-launcher" && process.platform === "darwin"
+    ? ": on a Mac, Node.js's installer from nodejs.org (it puts node in /usr/local/bin), then sudo /usr/local/bin/node /usr/local/bin/npm install -g --prefix /usr/local @harness-sdk/harness-launcher"
+    : "";
 /** `name args…` as root, by absolute paths, or why it can't be said. */
 function asRoot(name: string, args: readonly string[], env: NodeJS.ProcessEnv, owner: number): RootCommand {
-  const program = rootOnly(programOf(name, env.PATH, owner), owner);
+  // The first copy only root can change: the owner's own (a wrapper in ~/.local/bin) ahead on PATH is passed over for root's.
+  const files = allOnPath(name, env.PATH);
+  const programs = (files.length ? files : [undefined]).map((file) => rootOnly(programOf(name, file, env.PATH, owner), owner));
+  const program = programs.find((p) => typeof p !== "string") ?? programs[0]!;
   // No command to paste instead: one by these paths would run as root what the check just refused.
-  if (typeof program === "string") return { why: `This CLI prints no command that runs ${name} as root: ${program}. Install ${name}, and the node it runs on, owned by root in folders only root can write to (not under your home or Homebrew's), then run this again and it prints the command.` };
+  if (typeof program === "string") return { why: `This CLI prints no command that runs ${name} as root: ${program}. Install ${name}, and the node it runs on, owned by root in folders only root can write to (not under your home or Homebrew's)${rootInstall(name)}, then run this again and it prints the command.` };
   return { run: ["sudo", ...program, ...args].map(shellWord).join(" ") };
 }
 /** What a printed command says: the line, indented, or why there is none. */
