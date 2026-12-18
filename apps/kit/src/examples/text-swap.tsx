@@ -1,4 +1,4 @@
-import { TextSwap } from "appos-ui/kit";
+import { TextSwap } from "alto-ui/kit";
 import { useState } from "react";
 
 const STEPS = ["Save", "Saving", "Saved to your files"];

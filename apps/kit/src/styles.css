@@ -1,5 +1,5 @@
-/* Kit's own parts: the page that shows things. The things are the kit's (appos-ui/kit.css). */
-@import "appos-ui/kit.css";
+/* Kit's own parts: the page that shows things. The things are the kit's (alto-ui/kit.css). */
+@import "alto-ui/kit.css";
 
 a {
   color: inherit;

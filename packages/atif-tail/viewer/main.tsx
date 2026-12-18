@@ -5,7 +5,7 @@
 import "./styles.css";
 import type { AtifTrajectoriesDocument, Step } from "atif-ui/atif";
 import { AtifTranscript, type AtifFallback } from "atif-ui/transcript";
-import { cn } from "appos-ui";
+import { cn } from "alto-ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";

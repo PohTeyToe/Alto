@@ -106,7 +106,7 @@ export function updateMode(app: Pick<AppSummary, "updates">): UpdateMode {
 type FeedFields = Pick<AppSummary, "updateUrl" | "channels" | "updates" | "bundleId" | "trust" | "followsUrl">;
 
 /**
- * The app's stable feed: its DID document's AppOSUpdates entry, as this shell last read it (its identity check, every
+ * The app's stable feed: its DID document's AltoUpdates entry, as this shell last read it (its identity check, every
  * KEYS_RECHECK_MS while the app runs), else the bundle's alto.update (identity.ts followedFeed). An app opened by URL
  * follows the URL, not a feed.
  */

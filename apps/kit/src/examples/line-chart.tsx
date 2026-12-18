@@ -1,4 +1,4 @@
-import { Chart } from "appos-ui/kit/chart";
+import { Chart } from "alto-ui/kit/chart";
 import { Line } from "diagrammatic";
 
 const WEEKS = ["W1", "W2", "W3", "W4", "W5", "W6"];

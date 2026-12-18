@@ -7,8 +7,8 @@
 //   only there: signed out they answer 401 sign-in-required (the shell shows
 //   "Sign in to use this app"), and with the cloud down or absent 503
 //   cloud-unavailable. Only with no Alto shell (a tab of its own, or a
-//   site's embed through appos-host) does the page run the same module itself
-//   (/_appos/server.js, `export default { fetch }`).
+//   site's embed through @alto-os/host) does the page run the same module itself
+//   (/_alto/server.js, `export default { fetch }`).
 // - Requests to the Vercel AI Gateway with Alto's key, from that module
 //   running here, reach this page the same way and go to the shell's AI.
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
@@ -34,12 +34,12 @@ const cloudUnavailable = () =>
   Response.json({ error: "cloud-unavailable", message: "The Alto cloud can't run this app's server right now." }, { status: 503 });
 const signInRequired = () => Response.json({ error: "sign-in-required", message: "Sign in to Alto to use this app." }, { status: 401 });
 
-const SERVER_URL = "/_appos/server.js";
+const SERVER_URL = "/_alto/server.js";
 let server: Promise<Server> | undefined;
 const local = () => (server ??= import(SERVER_URL).then((m: { default: Server }) => m.default));
 
 /**
- * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: appos-host says `site` in
+ * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: @alto-os/host says `site` in
  * its hello (0.0.41 and earlier answer hello "unavailable", which onSite reads as a site). Alto's shell always
  * answers hello, as itself (one that doesn't answer counts as the shell: its requests then fail as the cloud's).
  */

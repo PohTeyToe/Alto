@@ -1,7 +1,7 @@
-// apposd's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
+// altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
-import { lstatSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, lstatSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DBAT_TABLES, type DbatSql, type Deployed } from "./kit.ts";
 
@@ -58,6 +58,12 @@ export type Store = ReturnType<typeof openStore>;
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
 /** Only init may create a database. Other callers pass their error for a missing host. */
+/** The host's database in its data folder: altod.sqlite, or apposd.sqlite in a folder made before the rename (Dec 2026). */
+export function storePath(dataDir: string): string {
+  const old = join(dataDir, "apposd.sqlite");
+  return existsSync(old) ? old : join(dataDir, "altod.sqlite");
+}
+
 export function openStore(path: string, ifMissing?: Error) {
   // The folder protects both SQLite's files and the boxes. mkdir's mode only applies to new folders.
   const dataDir = dirname(path);
@@ -65,7 +71,7 @@ export function openStore(path: string, ifMissing?: Error) {
   if (!dir && ifMissing) throw ifMissing;
   if (!dir?.isDirectory() || dir.uid !== process.geteuid?.() || (dir.mode & 0o777) !== 0o700) {
     throw new Error(
-      `Use a private --data folder you own (mode 0700). If ${JSON.stringify(dataDir)} is your dedicated apposd folder, run chmod 700 on it and retry.`,
+      `Use a private --data folder you own (mode 0700). If ${JSON.stringify(dataDir)} is your dedicated altod folder, run chmod 700 on it and retry.`,
     );
   }
   const file = lstatSync(path, { throwIfNoEntry: false });

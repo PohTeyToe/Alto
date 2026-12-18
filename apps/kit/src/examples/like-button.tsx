@@ -1,4 +1,4 @@
-import { LikeButton } from "appos-ui/kit";
+import { LikeButton } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Like() {

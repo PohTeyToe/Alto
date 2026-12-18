@@ -16,7 +16,7 @@ export const isUnavailable = (e: unknown) => e instanceof CloudError && UNAVAILA
 const API = "https://api.github.com/";
 
 /** Routes vendor's GitHub requests that carry APPOS_TOKEN through Alto. Installed once, at start. */
-export function routeGithubThroughAppos() {
+export function routeGithubThroughAlto() {
   const direct = globalThis.fetch.bind(globalThis);
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);

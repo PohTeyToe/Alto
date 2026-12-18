@@ -1,4 +1,4 @@
-// What a page of many changed files knows of each before it diffs any (appos-ui/diff does that): its lines added and
+// What a page of many changed files knows of each before it diffs any (alto-ui/diff does that): its lines added and
 // removed (lineCounts), and whether its box starts open (openAtFirst), the one rule for CodeStorage's commits and
 // Bakeoff's runs. No React and no diffing here, so a LiveWorker counts a commit's lines with it (CodeStorage's
 // changesIn) without carrying either.

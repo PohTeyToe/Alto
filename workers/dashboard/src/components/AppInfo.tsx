@@ -3,7 +3,7 @@ import { AppIcon } from "./AppIcon";
 import { Icon, type IconName } from "./Icon";
 import { Dialog } from "./Dialog";
 import { Popover } from "./Popover";
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 import { appFileName, bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
 import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../lib/app-source";

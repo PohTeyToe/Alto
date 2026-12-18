@@ -1,4 +1,4 @@
-import { Avatar } from "appos-ui/kit";
+import { Avatar } from "alto-ui/kit";
 
 const PLANS = [
   { who: "Ana Sousa", what: "Check in at the flat" },

@@ -1,7 +1,7 @@
-import { appos } from "@alto-os/sdk/vite";
+import { alto } from "@alto-os/sdk/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react(), appos()],
+  plugins: [react(), alto()],
 });

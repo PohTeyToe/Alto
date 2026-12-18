@@ -1,18 +1,18 @@
-# apposd
+# altod
 
 **An Alto host you run yourself, on a Mac, a Linux machine, or a Linux VM at home or in the cloud: each live file
 runs walled off in a box of its own.**
 
-Alto opens an app's files on a host: the Alto cloud by default, or any host you add in Manage accounts. apposd is
+Alto opens an app's files on a host: the Alto cloud by default, or any host you add in Manage accounts. altod is
 one you run yourself. Alto's shell signs in to it, sends it each app's signed build, and calls each file's
-LiveWorker there. The LiveWorker is the app's own code, unchanged. apposd runs it in a box that can't read your files,
+LiveWorker there. The LiveWorker is the app's own code, unchanged. altod runs it in a box that can't read your files,
 reach your network, or see the other files.
 
 In your Alto checkout:
 
 ```sh
 pnpm install
-pnpm host:kit                                            # the host kit apposd runs on, built from this checkout
+pnpm host:kit                                            # the host kit altod runs on, built from this checkout
 node packages/altod/src/cli.ts init --name "Your Name"  # asks for the password that approves Alto here
 node packages/altod/src/cli.ts start                    # http://localhost:8787
 ```
@@ -21,35 +21,35 @@ Then in Alto: **Manage accounts → Add account → Custom**, type `http://local
 that opens. `start` prints the exact address to type. To use it from your other devices, put HTTPS in front of it:
 [on Linux](#run-it-on-linux-a-vm-a-server-or-a-machine-at-home), [on a Mac](#run-it-on-a-mac).
 
-It needs Node 24 or later and pnpm 11. On Linux, it also needs bubblewrap. apposd runs the kit `pnpm host:kit` last
+It needs Node 24 or later and pnpm 11. On Linux, it also needs bubblewrap. altod runs the kit `pnpm host:kit` last
 built into `dist-host/`, so build it again after each pull (`pnpm -C packages/altod start` builds it, then starts).
 
 ## Where it runs
 
 The box's walls come from the operating system: macOS's Seatbelt, or bubblewrap on Linux (the walls Flatpak uses).
-Anything else is refused at `start`, before apposd serves.
+Anything else is refused at `start`, before altod serves.
 
 | Machine | Run so far |
 | --- | --- |
 | A Mac (Apple silicon) | macOS 26.2, Node 24 and 26 (nodejs.org's builds). Pinboard's box tests also pass in CI under Homebrew's Node |
 | Linux on arm64: a VM, a cloud server, a machine at home | Ubuntu 24.04 in a VM, set up from fresh by the steps below |
-| Linux on x64 | Ubuntu 24.04: Pinboard's box tests in CI; apposd in an emulated x64 VM, where two timing checks missed at emulation speed |
+| Linux on x64 | Ubuntu 24.04: Pinboard's box tests in CI; altod in an emulated x64 VM, where two timing checks missed at emulation speed |
 | Other Linux distributions | Not tried. They need bubblewrap, and a kernel that lets it make user namespaces |
-| A container (Docker, an unprivileged LXC) | Not tried. bubblewrap needs user namespaces, which Docker's default profile refuses; `start` then stops and says why. Run apposd on the VM itself |
+| A container (Docker, an unprivileged LXC) | Not tried. bubblewrap needs user namespaces, which Docker's default profile refuses; `start` then stops and says why. Run altod on the VM itself |
 | Windows | Only inside a Linux VM (WSL 2 is one), which hasn't been tried |
 
 ## What it does
 
 - **Speaks `appos-host/v1`**, the protocol Alto's shell uses for hosts other than the cloud (Alto's spec,
-  `08-live-workers.md`, "Other hosts"). apposd is its own OAuth server: you approve a shell with your password, the
+  `08-live-workers.md`, "Other hosts"). altod is its own OAuth server: you approve a shell with your password, the
   shell gets a token bound to its own key (DPoP), and only requests signed with that key, from that shell's origin,
   stand.
 - **Runs only code a signed bundle carries.** Each build the shell sends is checked with Alto's own deploy checks:
   the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
-  apposd runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, apposd can
+  altod runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, altod can
   recover a missing `<hash>.wbn` from a signed bundle an earlier host kept as `<hash>.swbn`. It checks the 64-digit
   build hash, signatures and file contents offline using the saved build and keys. The original stays in place.
-  If a restore leaves the signed bundle or its LiveWorker module missing from `builds/`, apposd answers
+  If a restore leaves the signed bundle or its LiveWorker module missing from `builds/`, altod answers
   `bundle-unknown` (409). The shell sends the build again to restore the missing files.
   A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
@@ -64,24 +64,24 @@ Anything else is refused at `start`, before apposd serves.
     Missing or extra values stop that statement before it runs. Earlier statements may already have run.
   - On a `ctx.storage.sql.exec()` cursor, `rowsWritten` is the change in SQLite's `total_changes()` for the final
     statement, including writes with `RETURNING` and changes made by triggers. Workerd also counts index writes
-    and schema writes, so its totals can differ. Node's SQLite does not expose rows visited. On apposd, `rowsRead`
+    and schema writes, so its totals can differ. Node's SQLite does not expose rows visited. On altod, `rowsRead`
     counts the final statement's result rows. A `SUM` over three rows reports one, and a scan that returns no matches reports zero.
   - `ctx.storage.kv.list({ prefix: "note:" })` synchronously iterates matching `[key, value]` pairs in UTF-8 key
     order. Use `start` (inclusive) or `startAfter` (exclusive) for the lower bound and `end` (exclusive) for the
     upper bound. `reverse: true` visits the highest keys first, and `limit` caps the number of pairs returned.
     Finish consuming the iterator before starting another scan.
-  - It has no sockets, and its `fetch()` goes through apposd, which sends only https to hosts the app's
-    `alto.network` lists. Every address must be public, and apposd connects to the address it checked.
+  - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
+    `alto.network` lists. Every address must be public, and altod connects to the address it checked.
     For `Content-Encoding: gzip` or `Content-Encoding: br`, the box reads the decoded body and sees the original
     headers. The box's response limit applies to the decoded bytes.
   - It has memory and time limits. A box that crashes or passes a limit is started again on the next call.
 - **Streams answers.** A body reaches the caller as the app writes it, so Statewire's HTTP transport stays live
   through the shell. An open stream can outlast a call's time limit, and its box makes it on a tenth of a core. A stream ends,
-  in an error, at its first chunk after the sign-in it was opened with ends: `apposd revoke` or `passwd`, or for an
+  in an error, at its first chunk after the sign-in it was opened with ends: `altod revoke` or `passwd`, or for an
   app's own call, its token's 10 minutes.
 - **Gives the app `env.alto`**: who's calling (you, as the owner), people, blobs, a sealing key, and the origins its
   pages call from (`env.alto.origins`, which Statewire's origin check reads): the shells signed in, and the app's own
-  page, on each origin one of its app tokens was handed to. apposd keeps blobs and the key in a folder of its own beside
+  page, on each origin one of its app tokens was handed to. altod keeps blobs and the key in a folder of its own beside
   the box's, which the box can't reach. When a shell or app page adds an origin on the same build, the next call
   updates `env.alto.origins` in the running box. Pending saves and open streams continue. If a shell origin is
   removed, the next call restarts the box without waiting, even if it also switches builds.
@@ -90,26 +90,26 @@ Anything else is refused at `start`, before apposd serves.
   New calls wait for the switch and the class's `onUpgrade(from, to)`. Even an older shell then gets the newer
   build. See [Recovering an upgrade](#recovering-an-upgrade) if the switch fails.
 - **Hands each app a token of its own** (the spec's "App tokens", with the kit's broker and record). An app's frame
-  asks apposd's broker page, framed by the shell, for a 10-minute token. It then calls its file at
+  asks altod's broker page, framed by the shell, for a 10-minute token. It then calls its file at
   `/api/cloud/app/v1/actor/…` itself, so its data never passes through the shell. A token names one app and the origin
   it was handed to. It reaches that app's files only, and nothing only the shell may do (delete, share, and so on).
-  Approving a shell with your password also signs you in on apposd's own pages, which is what the broker needs. A
+  Approving a shell with your password also signs you in on altod's own pages, which is what the broker needs. A
   shell you approved needs no second consent.
 
 ```
-Alto shell ──appos-host/v1 (DPoP)──▶ apposd ──▶ Pinboard instance "Doc-…" ──▶ box: the app's Doc class
+Alto shell ──appos-host/v1 (DPoP)──▶ altod ──▶ Pinboard instance "Doc-…" ──▶ box: the app's Doc class
 app's frame ──/api/cloud/app/v1 (its app token)──▶ ┘
                                          │                                       └─ boxes/Doc-…/  (its SQLite)
-                                         ├─ apposd.sqlite  (owner, sign-ins, app token record and key, builds, files)
+                                         ├─ altod.sqlite  (owner, sign-ins, app token record and key, builds, files)
                                          ├─ builds/        (kept signed bundles, their LiveWorker modules)
                                          └─ host/Doc-…/    (its blobs, its sealing key: never the box's)
 ```
 
 ### Recovering an upgrade
 
-An app can finish `onUpgrade` before apposd can record the build in `apposd.sqlite`. To keep a retry from repeating
-the app's writes, apposd saves the completed build in the file's own host-side `host.sqlite` first. If recording
-it in `apposd.sqlite` fails, the call fails. Fix the storage error and retry. Even after a restart, the next call
+An app can finish `onUpgrade` before altod can record the build in `altod.sqlite`. To keep a retry from repeating
+the app's writes, altod saves the completed build in the file's own host-side `host.sqlite` first. If recording
+it in `altod.sqlite` fails, the call fails. Fix the storage error and retry. Even after a restart, the next call
 finishes recording that build before it reaches the app or upgrades to a newer build.
 
 If the hook throws, the call fails with `upgrade-failed` and the next attempt runs the hook again. The app's writes
@@ -122,7 +122,7 @@ A replacement's first part is written beside the one in use, and the old parts a
 committed the index that names the new one. If the write fails, the old attachment stays readable and you can retry.
 
 Unused parts left by a failed write or delete are listed in `blob_trash`. They take disk space but don't count
-against quota. apposd retries cleanup on the next write to that key or when the file reopens, even if the attachment
+against quota. altod retries cleanup on the next write to that key or when the file reopens, even if the attachment
 list is empty. It keeps any part the index names again. If the file's log shows a permission error, restore access
 to the folder and reopen the file.
 
@@ -133,10 +133,10 @@ next read. If you replace or delete the attachment while the stream still needs 
 If a part is missing or the byte count differs from `size`, the stream fails even if it has already returned
 some bytes. The remaining parts stay on disk. Restore the missing or damaged parts and call `blobs.get(key)` again.
 
-**Back up and restore each file's `host.sqlite` and `blobs/` together with apposd stopped.**
+**Back up and restore each file's `host.sqlite` and `blobs/` together with altod stopped.**
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
-Restore the missing parts to their original folder and restart apposd. The next attachment read migrates the recovered bytes.
+Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.
 
 ## What it doesn't do (yet)
 
@@ -148,7 +148,7 @@ Restore the missing parts to their original folder and restart apposd. The next 
 
 ## Run it on Linux (a VM, a server, or a machine at home)
 
-These are the steps a fresh Ubuntu 24.04 VM was set up with. Every Linux machine runs apposd the same way; on another
+These are the steps a fresh Ubuntu 24.04 VM was set up with. Every Linux machine runs altod the same way; on another
 distribution, install the same packages with its package manager.
 
 ### 1. Packages, Node and pnpm
@@ -195,7 +195,7 @@ prints why (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` is th
 
 ### 3. Alto and the host kit
 
-Clone Alto onto the machine (apposd is its `packages/altod`), then in the checkout:
+Clone Alto onto the machine (altod is its `packages/altod`), then in the checkout:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -205,7 +205,7 @@ node packages/altod/src/cli.ts init --name "Your Name"
 
 ### 4. HTTPS in front
 
-apposd listens on 127.0.0.1:8787 only. Pick how your devices reach it, and start it with that address as `--origin`.
+altod listens on 127.0.0.1:8787 only. Pick how your devices reach it, and start it with that address as `--origin`.
 Serve it on https's own port, 443: Alto's shell frames a host's broker page (`/dbat/frame`) only there, so on another
 port an app's page can't get its token and says the host can't be reached.
 
@@ -220,28 +220,28 @@ port an app's page can't get its token and says the host can't be reached.
   proxy get the certificate. With Caddy, `/etc/caddy/Caddyfile`:
 
   ```
-  apposd.example.com {
+  altod.example.com {
     reverse_proxy 127.0.0.1:8787
   }
   ```
 
   ```sh
-  node packages/altod/src/cli.ts start --origin https://apposd.example.com --always-on
+  node packages/altod/src/cli.ts start --origin https://altod.example.com --always-on
   ```
 
   Anyone can then load the approve page, so the password is all that stands in the way. Make it long (see
   [Security model](#security-model)).
 
-apposd answers as `--origin`, whatever address the proxy reached it at, so the proxy needs no extra headers. That's
+altod answers as `--origin`, whatever address the proxy reached it at, so the proxy needs no extra headers. That's
 been run behind `tailscale serve`; Caddy hasn't been tried.
 
 ### 5. Keep it running
 
-A systemd user service, at `~/.config/systemd/user/apposd.service` (`%h` is your home folder):
+A systemd user service, at `~/.config/systemd/user/altod.service` (`%h` is your home folder):
 
 ```ini
 [Unit]
-Description=apposd, an Alto host
+Description=altod, an Alto host
 
 [Service]
 ExecStart=%h/node/bin/node %h/Alto/packages/altod/src/cli.ts start --origin https://your-vm.your-tailnet.ts.net --always-on --local-network
@@ -251,13 +251,13 @@ Restart=on-failure
 WantedBy=default.target
 ```
 
-Then `systemctl --user enable --now apposd`, and `sudo loginctl enable-linger $USER` so it runs while you're logged
-out and after a reboot. `journalctl --user -u apposd` shows its log.
+Then `systemctl --user enable --now altod`, and `sudo loginctl enable-linger $USER` so it runs while you're logged
+out and after a reboot. `journalctl --user -u altod` shows its log.
 
 ### Size it to the machine
 
 Each running file is a Node process of its own, held under `--box-memory-mb` (256), and at most `--max-boxes` (32)
-run at once. On a small VM, pick `--max-boxes` so the two multiplied fit in its memory beside apposd itself: on a
+run at once. On a small VM, pick `--max-boxes` so the two multiplied fit in its memory beside altod itself: on a
 2 GB VM, `--max-boxes 4`. A call past that many waits with `503 host-busy` until a file goes idle.
 An app's own `503` streams like any other response and keeps its `Retry-After` header.
 
@@ -274,15 +274,15 @@ tailscale serve --bg 8787
 node packages/altod/src/cli.ts start --origin https://your-mac.your-tailnet.ts.net --always-on --local-network
 ```
 
-To keep it running across restarts, use a LaunchAgent at `~/Library/LaunchAgents/dev.apposd.plist`, with your own
-paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.apposd.plist`:
+To keep it running across restarts, use a LaunchAgent at `~/Library/LaunchAgents/dev.altod.plist`, with your own
+paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.altod.plist`:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>dev.apposd</string>
+  <key>Label</key><string>dev.altod</string>
   <key>ProgramArguments</key>
   <array>
     <string>/opt/homebrew/bin/node</string>
@@ -294,16 +294,16 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.apposd.
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardErrorPath</key><string>/Users/you/Library/Logs/apposd.log</string>
+  <key>StandardErrorPath</key><string>/Users/you/Library/Logs/altod.log</string>
 </dict>
 </plist>
 ```
 
 ## Options
 
-Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and their options.
+Run `altod help`, `altod --help`, or `altod -h` to list the commands and their options.
 
-- If two `apposd init` commands share a data folder, the first to save the owner succeeds. The other exits with
+- If two `altod init` commands share a data folder, the first to save the owner succeeds. The other exits with
   code `2` and leaves the owner and password unchanged.
 - For scripted setup, pipe the password into `node packages/altod/src/cli.ts init --name "Your Name" --password-stdin`.
   This requires a non-empty owner name.
@@ -318,40 +318,41 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   the app or answer a call. Pinboard's sandbox sets what they may be. `start` runs an empty box with them first, and
   won't serve if the sandbox refuses them or the box can't load and answer within them, saying why.
 - `--max-boxes` (32): how many files run at once.
-- `--data` is where apposd keeps everything. The default is `~/Library/Application Support/apposd` on macOS, and
-  `$XDG_DATA_HOME/apposd` (`~/.local/share/apposd`) on Linux. `init` creates the folder with mode `0700`.
-  If it already exists, the account running apposd must own it and its permissions must be `0700`. apposd refuses
-  to open the host otherwise and leaves permissions alone. For a folder dedicated to apposd that you own, run
-  `chmod 700 "/path/to/apposd"` and retry. For a shared folder, give `--data` a private subfolder of its own.
-  Keep `apposd.sqlite` in that folder as a regular file without symbolic or hard links.
+- `--data` is where altod keeps everything. The default is `~/Library/Application Support/altod` on macOS, and
+  `$XDG_DATA_HOME/altod` (`~/.local/share/altod`) on Linux; a host set up before the rename keeps its `apposd` folder there while no `altod`
+  folder is beside it. `init` creates the folder with mode `0700`.
+  If it already exists, the account running altod must own it and its permissions must be `0700`. altod refuses
+  to open the host otherwise and leaves permissions alone. For a folder dedicated to altod that you own, run
+  `chmod 700 "/path/to/altod"` and retry. For a shared folder, give `--data` a private subfolder of its own.
+  Keep `altod.sqlite` (`apposd.sqlite` in a folder made before the rename) in that folder as a regular file without symbolic or hard links.
   If you pass `--data`, the suggested `init`, `start`, `passwd`, `devices`, and `revoke` commands quote the path for a POSIX shell, as in
-  `apposd passwd --data 'host data'`.
+  `altod passwd --data 'host data'`.
 
 `start` prints the address to add in Alto (Settings → Accounts → Add account → Custom). Add it by exactly that
 address: Alto refuses a host whose sign-in names another one, so `127.0.0.1:8787` doesn't add a host that calls itself
 `localhost:8787`.
 
-`apposd devices` lists the shells signed in to this host, and `apposd revoke <device>` signs one out. A sign-in on
-apposd's own pages isn't tied to a device, so signing any shell out (here, or by removing the account in Alto) also
+`altod devices` lists the shells signed in to this host, and `altod revoke <device>` signs one out. A sign-in on
+altod's own pages isn't tied to a device, so signing any shell out (here, or by removing the account in Alto) also
 ends every one of those and every app token cookie made from them: a lost laptop's apps get no new token. Your other
-devices stay signed in; their apps ask for the password once more. `apposd passwd` changes the password and signs
-every shell out as well. apposd's status page (`/`) signs you out of its pages.
+devices stay signed in; their apps ask for the password once more. `altod passwd` changes the password and signs
+every shell out as well. altod's status page (`/`) signs you out of its pages.
 
 `SIGTERM` (what `systemctl --user stop` and `launchctl bootout` send) stops accepting connections and gives active
 responses up to `--call-ms` to finish. It then disconnects any streams still open, stops every box and keeps every file.
 
 The shell lists file changes to the minute. The host owns each box's folder and may read it: when a box call ends,
-apposd reads the change counter in the header of the box's SQLite (`boxes/<id>/liveworker.sqlite`), which SQLite
+altod reads the change counter in the header of the box's SQLite (`boxes/<id>/liveworker.sqlite`), which SQLite
 bumps on each commit, and it records blob-index changes on puts and deletes. A read-only call or a rolled-back
 `storage.transactionSync` leaves the time alone. A commit counts even when the final contents are unchanged, for
 example a raw SQL savepoint rolled back and then released. Writes made after a response has started streaming are
 seen when another box call ends, or when the box stops.
 
-Deleting a file takes it out of the file list immediately. apposd reports success once it has removed the file's
+Deleting a file takes it out of the file list immediately. altod reports success once it has removed the file's
 box and host directories. If disk cleanup fails, correct the filesystem error and retry the delete or restart
-apposd. Startup retries unfinished deletions.
+altod. Startup retries unfinished deletions.
 
-apposd keeps the newest 200 page error reports per app. It saves each batch and removes older reports in one
+altod keeps the newest 200 page error reports per app. It saves each batch and removes older reports in one
 transaction. If either write fails, retrying the batch after fixing the storage error records each report once.
 
 ## Security model
@@ -361,7 +362,7 @@ transaction. If either write fails, retrying the batch after fixing the storage 
 | A shell you approved | Act as you on this host, from its own origin, with its own key | Use its token from anywhere else, or without a fresh proof (5 minutes, once) |
 | An app's page, in that shell | Call its own files here with a 10-minute token of its own | Use the token from another origin, reach another app's files, or do what only the shell does |
 | An app's code (in a box) | Its own folder, `env.alto`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, Alto's own hosts |
-| Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make apposd fetch more than 4 client documents at once. |
+| Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make altod fetch more than 4 client documents at once. |
 
 The token stays with the host: a file's `fetch()` never sees `authorization` or `dpop`, and an app's answer can't set
 `x-appos-*` headers. What an app writes (its log, its pages' error reports) reaches your terminal with control
@@ -373,22 +374,22 @@ Known limits:
   the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
   whether this host keeps it.
 - App tokens have been run end to end through Alto's production shell once, by hand, in Chrome on a Mac, with
-  apposd behind `tailscale serve` on 443: sign-in, an app token, a new Markdown file, and typing into it. Safari, where
+  altod behind `tailscale serve` on 443: sign-in, an app token, a new Markdown file, and typing into it. Safari, where
   the broker frame needs a tap for storage access, hasn't been run.
-- Files on apposd can't be renamed or moved from Alto yet. Alto's shell offers that only for files in its own cloud
+- Files on altod can't be renamed or moved from Alto yet. Alto's shell offers that only for files in its own cloud
   and says "Files on <host> can't be renamed yet" for every other host.
-- While apposd's own origin is on `localhost`, a sign-in may name a shell on any `localhost` port. apposd then reads
+- While altod's own origin is on `localhost`, a sign-in may name a shell on any `localhost` port. altod then reads
   that port's client document (a GET). That's Alto's dashboard in development; an `https` origin turns it off.
   Apps on Alto's development sandbox (`*.localhost:10032`) get app tokens then too, so whatever listens on that port
   can ask for any app's.
-- Cookies don't keep ports apart. apposd and Alto's dashboard both on `localhost` set the same app token cookies, so
-  using cloud apps and apposd's apps side by side in development may sign one of them out.
+- Cookies don't keep ports apart. altod and Alto's dashboard both on `localhost` set the same app token cookies, so
+  using cloud apps and altod's apps side by side in development may sign one of them out.
 - An app token already handed out keeps working until it expires (10 minutes) after its device is signed out.
 
 ## Checking it
 
-Alto commits no tests (AGENTS.md), so check a change to apposd locally. The type-check is in the repo:
+Alto commits no tests (AGENTS.md), so check a change to altod locally. The type-check is in the repo:
 
 ```sh
-pnpm -C packages/altod typecheck    # builds the host kit, then type-checks apposd against it
+pnpm -C packages/altod typecheck    # builds the host kit, then type-checks altod against it
 ```

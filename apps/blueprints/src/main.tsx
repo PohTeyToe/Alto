@@ -6,7 +6,7 @@
 // a line. Only the owner gets these decisions; an editor or viewer reads. Each decision moves on to the next change
 // that waits. The page reads again as the file changes (its Statewire state, mcp.ts), without moving what you're
 // reading; nothing spins, and a line under the header says when the file can't be reached. Everything is read from and
-// written to the file's LiveWorker (backend/src/index.ts); nothing is kept here. Drawn with appos-ui, as nomOS and the
+// written to the file's LiveWorker (backend/src/index.ts); nothing is kept here. Drawn with alto-ui, as nomOS and the
 // Board are.
 //
 // Routes (the page's own paths, so a shell can open one: appos:navigate):
@@ -19,12 +19,12 @@
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Button, confirm, Textarea } from "appos-ui";
+import { Button, confirm, Textarea } from "alto-ui";
 import { History } from "lucide-react";
-import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "appos-ui/diff";
-import { keep, kept } from "appos-ui/kept";
-import { Offline } from "appos-ui/live";
-import { composing } from "appos-ui/keys";
+import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "alto-ui/diff";
+import { keep, kept } from "alto-ui/kept";
+import { Offline } from "alto-ui/live";
+import { composing } from "alto-ui/keys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -49,7 +49,7 @@ function patch(p: Partial<BlueprintShown>) {
   caughtUp();
 }
 
-/** The file open here, for what's kept of a reply (appos-ui/kept), by proposal. */
+/** The file open here, for what's kept of a reply (alto-ui/kept), by proposal. */
 let fileId = "";
 const askKey = (proposal: number) => `blueprints:ask:${fileId}:${proposal}`;
 

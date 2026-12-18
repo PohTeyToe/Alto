@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { build, defineConfig, type Connect, type Plugin } from "vite";
-import { apposUiFonts } from "appos-ui/vite";
+import { altoUiFonts } from "alto-ui/vite";
 import { handleApi } from "./api.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
@@ -105,8 +105,8 @@ function inlineBootPage(): Plugin {
 
 export default defineConfig({
   root,
-  // appos-ui's fonts at /__appos/fonts/ on every app's origin (packages/ui/vite.js).
-  plugins: [sandboxApi(), apposUiFonts(), inlineBootPage()],
+  // alto-ui's fonts at /__appos/fonts/ on every app's origin (packages/ui/vite.js).
+  plugins: [sandboxApi(), altoUiFonts(), inlineBootPage()],
   // Unknown paths get index.html, the "no app here" page, which tells
   // Alto to boot the app when the service worker has nothing to serve.
   appType: "spa",

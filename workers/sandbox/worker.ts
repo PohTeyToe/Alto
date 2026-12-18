@@ -144,7 +144,7 @@ export default {
           (await Promise.all([loadCachedAsset(env, pathname, request.url), pathname === BOOT_PATH && loadBootHash(env, request.url)]))[0]
         : undefined;
     const res = cached ? cachedResponse(cached, request) : await env.ASSETS.fetch(request);
-    // The sandbox's assets and appos-ui's fonts: a name that isn't one (an old hashed name after a deploy) is a 404,
+    // The sandbox's assets and alto-ui's fonts: a name that isn't one (an old hashed name after a deploy) is a 404,
     // never the "no app here" page in its place, cached for a year.
     if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });

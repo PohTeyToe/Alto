@@ -2,7 +2,7 @@
 // added lines green and removed red, a changed line's changed words darker. For apps that show code or text changing
 // (CodeStorage's commits, Bakeoff's runs against a base, Blueprints' changes: the unified diff its LiveWorker makes, and
 // the Board's pull requests: a patch GitHub made, patchLines, side by side too, splitRows). The `diff` package does the
-// diffing. What a page knows of a change before it diffs it is appos-ui/diff-counts'.
+// diffing. What a page knows of a change before it diffs it is alto-ui/diff-counts'.
 import { diffWordsWithSpace, structuredPatch } from "diff";
 import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "./cn";

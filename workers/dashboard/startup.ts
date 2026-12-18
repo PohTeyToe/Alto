@@ -1,7 +1,7 @@
 declare global {
   interface Window {
-    apposHome?: { session: Promise<Response>; store: Promise<boolean>; changes?: BroadcastChannel };
-    apposStarted?: boolean;
+    altoHome?: { session: Promise<Response>; store: Promise<boolean>; changes?: BroadcastChannel };
+    altoStarted?: boolean;
   }
 }
 
@@ -28,11 +28,11 @@ export const STARTUP = `{
   } catch {}
   document.documentElement.dataset.theme = theme === "light" || theme === "dark" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
-if (location.pathname === "/" && !("apposDesktop" in window)) {
+if (location.pathname === "/" && !("altoDesktop" in window)) {
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
   if (changes) changes.onmessage = () => {
     changes.close();
-    delete window.apposHome;
+    delete window.altoHome;
   };
   const once = async () => {
     const controller = new AbortController();
@@ -44,13 +44,13 @@ if (location.pathname === "/" && !("apposDesktop" in window)) {
     }
   };
   const session = once().catch(once);
-  const store = session.then(() => window.apposHome?.session === session &&
+  const store = session.then(() => window.altoHome?.session === session &&
     fetch("/apps/catalog.json", { method: "HEAD", cache: "no-cache" }).then(r => r.ok)
   ).catch(() => false);
-  window.apposHome = { session, store, changes };
+  window.altoHome = { session, store, changes };
 }
 if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
-  if (window.apposStarted && performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
+  if (window.altoStarted && performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
   async function repair() {
     const link = document.querySelector('link[rel="modulepreload"][integrity][href^="/assets/appos-react-"]');
     if (!link) return;
@@ -72,7 +72,7 @@ if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
     return fresh.ok;
   }
   const repaired = await repair().catch(() => false);
-  if (window.apposStarted) return;
+  if (window.altoStarted) return;
   if (repaired) location.reload();
   else document.getElementById("root").textContent = "Couldn't start Alto. Reconnect and reload.";
 }, { once: true });`;

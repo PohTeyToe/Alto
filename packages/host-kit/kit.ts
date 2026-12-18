@@ -114,7 +114,7 @@ export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, 
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
 export { shellOnlyCall } from "../../workers/dashboard/src/lib/shell-calls";
 // Host-owned sign-in (workers/cloud/oauth-signin.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
-// and the host hands it to the file's runtime (env.alto.oauth, the runtime's __apposOAuth), as the cloud does.
+// and the host hands it to the file's runtime (env.alto.oauth, the runtime's __altoOAuth), as the cloud does.
 export {
   FLOW_COOKIE,
   OAUTH_FLOW_MS,
@@ -175,7 +175,7 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
   return result;
 };
 
-// packages/host-kit/appos-host-kit.d.ts is the kit's types as the one file a host vendors beside the built module. TypeScript 7
+// packages/host-kit/alto-host-kit.d.ts is the kit's types as the one file a host vendors beside the built module. TypeScript 7
 // can't emit one file, so it's kept by hand, and `pnpm typecheck` holds it to this module: it declares exactly the
 // values exported here, each one the kit's export satisfies, and the records a host reads or implements match theirs,
 // field for field and type for type
@@ -185,7 +185,7 @@ type Fields<A, B> = { [K in keyof A | keyof B]-?: K extends keyof A ? (K extends
 type AllSame<A, B> = false extends Fields<A, B>[keyof Fields<A, B>] ? false : true;
 type Holds<T extends true> = T;
 type Kit = typeof import("./kit");
-type Declared = typeof import("./appos-host-kit");
+type Declared = typeof import("./alto-host-kit");
 // Every declared value: what the kit exports is one (its constants' literal types widen to the declared ones).
 // A class compares by its public side: a protected member (DbatRecord's sql) makes two declarations of one class never assignable.
 type Public<T> = T extends abstract new (...args: infer P) => infer I ? { [K in Exclude<keyof T, "prototype">]: T[K] } & (new (...args: P) => { [K in keyof I]: I[K] }) : T;
@@ -194,23 +194,23 @@ type ValuesSatisfy = { [K in keyof Kit & keyof Declared]: Satisfies<Kit[K], Decl
 export type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
-  Holds<AllSame<import("./appos-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,
-  Holds<AllSame<import("./appos-host-kit").AppRef, import("../../workers/dashboard/src/lib/live-workers/hosts").AppRef>>,
-  Holds<AllSame<import("./appos-host-kit").HostedApp, import("../../workers/dashboard/src/lib/live-workers/hosts").HostedApp>>,
-  Holds<AllSame<import("./appos-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerHost>>,
-  Holds<AllSame<import("./appos-host-kit").HostLogin, import("../../workers/dashboard/src/lib/live-workers/host-client").HostLogin>>,
-  Holds<AllSame<import("./appos-host-kit").Person, import("../../workers/cloud/auth").Person>>,
-  Holds<AllSame<import("./appos-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
+  Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,
+  Holds<AllSame<import("./alto-host-kit").AppRef, import("../../workers/dashboard/src/lib/live-workers/hosts").AppRef>>,
+  Holds<AllSame<import("./alto-host-kit").HostedApp, import("../../workers/dashboard/src/lib/live-workers/hosts").HostedApp>>,
+  Holds<AllSame<import("./alto-host-kit").LiveWorkerHost, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerHost>>,
+  Holds<AllSame<import("./alto-host-kit").HostLogin, import("../../workers/dashboard/src/lib/live-workers/host-client").HostLogin>>,
+  Holds<AllSame<import("./alto-host-kit").Person, import("../../workers/cloud/auth").Person>>,
+  Holds<AllSame<import("./alto-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
   Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/deploy").DeployResult>>,
-  Holds<AllSame<import("./appos-host-kit").HostSignIn, import("../../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
-  Holds<AllSame<import("./appos-host-kit").BoxAttach, import("./box").BoxAttach>>,
-  Holds<AllSame<import("./appos-host-kit").BoxCaller, import("./box").BoxCaller>>,
-  Holds<AllSame<import("./appos-host-kit").BoxedLiveWorker, import("./box").BoxedLiveWorker>>,
-  Holds<AllSame<import("./appos-host-kit").BoxPlatform, import("./box").BoxPlatform>>,
-  Holds<AllSame<import("./appos-host-kit").SessionPlace, import("../../workers/cloud/session-core").SessionPlace>>,
-  Holds<AllSame<import("./appos-host-kit").OpenFile, import("../../workers/cloud/session-core").OpenFile>>,
-  Holds<AllSame<import("./appos-host-kit").CallRow, import("../../workers/cloud/session-core").CallRow>>,
-  Holds<AllSame<import("./appos-host-kit").AgentGrant, import("../../workers/cloud/agents").AgentGrant>>,
-  Holds<AllSame<import("./appos-host-kit").CustomPlace, import("../../workers/cloud/custom-connections").CustomPlace>>,
-  Holds<AllSame<import("./appos-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,
+  Holds<AllSame<import("./alto-host-kit").HostSignIn, import("../../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
+  Holds<AllSame<import("./alto-host-kit").BoxAttach, import("./box").BoxAttach>>,
+  Holds<AllSame<import("./alto-host-kit").BoxCaller, import("./box").BoxCaller>>,
+  Holds<AllSame<import("./alto-host-kit").BoxedLiveWorker, import("./box").BoxedLiveWorker>>,
+  Holds<AllSame<import("./alto-host-kit").BoxPlatform, import("./box").BoxPlatform>>,
+  Holds<AllSame<import("./alto-host-kit").SessionPlace, import("../../workers/cloud/session-core").SessionPlace>>,
+  Holds<AllSame<import("./alto-host-kit").OpenFile, import("../../workers/cloud/session-core").OpenFile>>,
+  Holds<AllSame<import("./alto-host-kit").CallRow, import("../../workers/cloud/session-core").CallRow>>,
+  Holds<AllSame<import("./alto-host-kit").AgentGrant, import("../../workers/cloud/agents").AgentGrant>>,
+  Holds<AllSame<import("./alto-host-kit").CustomPlace, import("../../workers/cloud/custom-connections").CustomPlace>>,
+  Holds<AllSame<import("./alto-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,
 ];

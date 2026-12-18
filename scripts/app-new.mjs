@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pnpm app:new <name> [<Title>] [--single] [--description <text>]: a new Alto app, apps/<name>, as a copy of the baseline app (apps/baseline), which
 // has every feature apps share and nothing else: auto updates from its own feed, a Statewire host for the page's live
-// state, an MCP server for agents (which the Alto CLI reaches with `alto attach`), and the kit's look (appos-ui/kit).
+// state, an MCP server for agents (which the Alto CLI reaches with `alto attach`), and the kit's look (alto-ui/kit).
 //
 //   - Copies apps/baseline to apps/<name>, with Baseline and baseline, as whole words, renamed to <Title> and <name>,
 //     and a dev port of its own. Where Baseline is code (its LiveWorker class, alto.actors, a files kind) it becomes
@@ -15,7 +15,7 @@
 //   - `pnpm app dev <name>` runs it and `pnpm app publish <name>` releases it (scripts/app.mjs). Its backend is a
 //     workspace package already (pnpm-workspace.yaml: apps/*/backend).
 //
-// Everything else it uses is shared and stays shared: appos (and its /statewire), appos-ui, appos-cli, and the
+// Everything else it uses is shared and stays shared: appos (and its /statewire), alto-ui, appos-cli, and the
 // build and publish scripts (apps/static-app.vite.ts, scripts/app-publish.mjs). A change to those reaches the app on
 // its next publish. <name> is 1 to 16 lowercase letters or digits, starting with a letter: the app's folder, its file
 // extension, its DID's last part and its feed's folder.
@@ -91,7 +91,7 @@ function newApp({ repo, name, title, key, single = false, description = "" }) {
 
   const did = `did:web:appos.assistant-ui.workers.dev:apps:${name}`;
   mkdirSync(resolve(key, ".."), { recursive: true });
-  const made = execFileSync(process.execPath, [join(import.meta.dirname, "appos.mjs"), "keygen", key, "--did", did], { encoding: "utf8" });
+  const made = execFileSync(process.execPath, [join(import.meta.dirname, "alto.mjs"), "keygen", key, "--did", did], { encoding: "utf8" });
   const multikey = /^Multikey:\s+(\S+)$/m.exec(made)?.[1];
   if (!multikey) throw new Error("app:new: alto keygen didn't print the key's Multikey.");
   mkdirSync(feed, { recursive: true });
@@ -101,7 +101,7 @@ function newApp({ repo, name, title, key, single = false, description = "" }) {
     id: did,
     verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey }],
     assertionMethod: [vm],
-    service: [{ id: `${did}#updates`, type: "AppOSUpdates", serviceEndpoint: `https://appos.assistant-ui.workers.dev/apps/${name}/updates.json` }],
+    service: [{ id: `${did}#updates`, type: "AltoUpdates", serviceEndpoint: `https://appos.assistant-ui.workers.dev/apps/${name}/updates.json` }],
   };
   writeFileSync(join(feed, "did.json"), `${JSON.stringify(document, null, 2)}\n`);
   return { app, did, key };

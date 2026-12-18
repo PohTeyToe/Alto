@@ -1,4 +1,4 @@
-import { Avatar, Skeleton, SkeletonReveal } from "appos-ui/kit";
+import { Avatar, Skeleton, SkeletonReveal } from "alto-ui/kit";
 import { useEffect, useState } from "react";
 
 const row = { display: "flex", alignItems: "center", gap: 10, height: 36 };

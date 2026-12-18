@@ -1,7 +1,7 @@
 // Bakeoff's page: a prompt and an agent to run it, the runs, and each run's page, where you read what the agent built.
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport: the runs are its
 // state, and a run's output, files, commits and trace are its keyed document, which open(id) asks for. A runner on a machine
-// of the owner's (runner/runner.ts) takes each queued run. Drawn with appos-ui; code in color with appos-ui/highlight;
+// of the owner's (runner/runner.ts) takes each queued run. Drawn with alto-ui; code in color with alto-ui/highlight;
 // a run's output is its agent's trace, read as ATIF and drawn as Bakeoff's own (trace.tsx), or for a run without one (a craft run, or one
 // from before build 10), its log as a conversation drawn with assistant-ui (output.tsx). A run's files show against a base (compare.ts): the run
 // it started from or last ran its prompt, or the empty repository (files.tsx). A craft run (Craft Anything rebuilding a
@@ -12,7 +12,7 @@
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Button, confirm, ConfirmButton, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
+import { Button, confirm, ConfirmButton, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "alto-ui";
 import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, CircleStop, Clock, Cloud, Cpu, FileCode, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck, SquareTerminal, Trash2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,9 +24,9 @@ import { AGENTS, EFFORTS, MODELS, defaultModel, type Agent, type Detail, type Ru
 import { baseOfQuery, defaultBase, type Base } from "./compare";
 import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";
-import { ago } from "appos-ui/ago";
-import { useCanWrite, Waiting } from "appos-ui/live";
-import { keep, kept } from "appos-ui/kept";
+import { ago } from "alto-ui/ago";
+import { useCanWrite, Waiting } from "alto-ui/live";
+import { keep, kept } from "alto-ui/kept";
 import { baseLink, baseName, baseOfText, baseText, errorText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
 
 /** The output's code (assistant-ui and Markdown), loaded when a run's output is first shown. */
@@ -217,7 +217,7 @@ const offeredAgents = (said: readonly Agent[] | undefined): Partial<Record<Agent
 type Job = "build" | "craft";
 const JOBS: Record<Job, { label: string; icon: typeof Bot }> = { build: { label: "Build", icon: Bot }, craft: { label: "Craft", icon: Hammer } };
 
-/** The file open here, for the composer's kept words (appos-ui/kept): one for a new run, one per run to run again. */
+/** The file open here, for the composer's kept words (alto-ui/kept): one for a new run, one per run to run again. */
 let fileId = "";
 const composerKey = (from?: number) => `bakeoff:new-run:${fileId}:${from ?? "new"}`;
 type KeptRun = { prompt: string; job: Job; target: string; base?: string };

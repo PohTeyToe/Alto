@@ -52,14 +52,14 @@ npx alto-sdk pack hello --out public/hello.wbn
 
 ## 4. Show it
 
-`<AppOSApp>` works like `<iframe src>`: give it the bundle's URL. Save this as `main.jsx`:
+`<AltoApp>` works like `<iframe src>`: give it the bundle's URL. Save this as `main.jsx`:
 
 ```jsx
 import { createRoot } from "react-dom/client";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 
 createRoot(document.getElementById("root")).render(
-  <AppOSApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,
+  <AltoApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,
 );
 ```
 
@@ -94,7 +94,7 @@ Open the address Vite prints. Click the button a few times, then reload the page
 
 ## What happened
 
-- `<AppOSApp>` added a frame on `https://<hash of the bundle's URL and your page's origin>.apps.auiusercontent.com`. Each app gets an origin of its own for your page, so your page and the app can't read each other's DOM, storage or cookies. They talk only through messages.
+- `<AltoApp>` added a frame on `https://<hash of the bundle's URL and your page's origin>.apps.auiusercontent.com`. Each app gets an origin of its own for your page, so your page and the app can't read each other's DOM, storage or cookies. They talk only through messages.
 - The sandbox ran the bundle only after checking that its URL is on your page's own origin. Another site can't run its code as your app.
 - The count lives in the app's storage on that origin. The browser keeps it separate for each site that embeds the app, and it is only a cache: Safari clears an embedded app's localStorage and IndexedDB every time it quits. Keep what must last in Alto files ([LiveWorkers](01-spec/08-live-workers.md)).
 
@@ -102,4 +102,4 @@ An unsigned bundle's identity is its URL. Move or rename the file and it becomes
 
 ## Next
 
-`<AppOSApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's README](https://www.npmjs.com/package/@alto-os/host) has every option.
+`<AltoApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's README](https://www.npmjs.com/package/@alto-os/host) has every option.

@@ -8,15 +8,15 @@
 // harvest mark, with its links) shows under the item. Everything is read from and written to the file's LiveWorker
 // (backend/src/index.ts); nothing is kept here. The page is live: the file's head moves with every change (Statewire,
 // as the baseline app's page syncs), and the page reads what it shows again; a line under the tabs says when the file
-// can't be reached. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
+// can't be reached. Drawn with alto-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Button, cn, CommandLine, Input, SEGMENT, SEGMENT_ON, SEGMENTS } from "appos-ui";
+import { Button, cn, CommandLine, Input, SEGMENT, SEGMENT_ON, SEGMENTS } from "alto-ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { Offline, useCanWrite } from "appos-ui/live";
+import { Offline, useCanWrite } from "alto-ui/live";
 import { useStatewire } from "statewire";
 import { useCliLogin } from "../../shared/cli-login";
 import type { Dashboard, Facts, Item, Mark, Page, Source, State, Step } from "../backend/src/items";

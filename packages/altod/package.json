@@ -1,11 +1,11 @@
 {
-  "name": "apposd",
+  "name": "altod",
   "version": "0.0.0",
   "private": true,
   "description": "An Alto host for your own machine, macOS or Linux: each LiveWorker file runs in its own walled box.",
   "type": "module",
   "bin": {
-    "apposd": "./src/cli.ts"
+    "altod": "./src/cli.ts"
   },
   "engines": {
     "node": ">=24"

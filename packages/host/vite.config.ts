@@ -22,7 +22,7 @@ export default defineConfig({
         index: here("./src/index.ts"),
         // loadApp: the loader alone, for a page that is an app's whole shell (it answers the app itself).
         loader: here("./src/loader.ts"),
-        // <AppOSApp>: React stays out of index's modules, so a site without React can use embedApp.
+        // <AltoApp>: React stays out of index's modules, so a site without React can use embedApp.
         react: here("./src/react.ts"),
         server: here("./src/server.ts"),
       },

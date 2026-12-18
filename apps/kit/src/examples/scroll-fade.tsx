@@ -1,4 +1,4 @@
-import { ScrollFade } from "appos-ui/kit";
+import { ScrollFade } from "alto-ui/kit";
 
 const HOURS = Array.from({ length: 14 }, (_, i) => `${i + 8}:00`);
 

@@ -1,6 +1,6 @@
 // The modules the Worker Loader gets for an app backend: the app's own
-// verified module (app.js), a small platform module (appos.js) that
-// wraps each declared class, and the built-ins it imports (appos-prims.js). The wrapper gives the class `env.alto`, runs
+// verified module (app.js), a small platform module (alto.js) that
+// wraps each declared class, and the built-ins it imports (alto-prims.js). The wrapper gives the class `env.alto`, runs
 // requests with the caller the supervisor verified, and adds the
 // __appos* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
@@ -9,7 +9,7 @@ import { BLOB_LIMITS } from "./blobs";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./oauth-signin";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
-/** The compatibility flags an app backend runs with: appos.js imports node:async_hooks (AsyncLocalStorage). */
+/** The compatibility flags an app backend runs with: alto.js imports node:async_hooks (AsyncLocalStorage). */
 export const COMPATIBILITY_FLAGS: readonly string[] = ["nodejs_als"];
 
 /** Lifecycle and platform names a client may never call over _rpc. */
@@ -44,25 +44,25 @@ export const isUnattached = (answer: unknown): boolean =>
     : typeof answer === "object" && answer !== null && (answer as Record<string, unknown>)[FACET_UNATTACHED] === true;
 
 /**
- * What __apposRpc answers, before any app code runs, for a method the class doesn't have or that can't be called (a
+ * What __altoRpc answers, before any app code runs, for a method the class doesn't have or that can't be called (a
  * reserved or `_` name): { [FACET_NO_METHOD]: message }. An answer, not a throw, as FACET_UNATTACHED is: a throw is
  * the app's exception, and the app did nothing wrong (a caller may ask for an optional method, as the shell's file
  * picker asks every file for its title()). Each host answers it 404 `no-method` with the message (noMethod): the cloud
- * (app-runner.ts), apposd and the host kit's box (packages/altod/src/files.ts, packages/host-kit/box.ts NoMethodError),
+ * (app-runner.ts), altod and the host kit's box (packages/altod/src/files.ts, packages/host-kit/box.ts NoMethodError),
  * the dev stub (scripts/app-stub.mjs), and nomOS's host (its appos-host/actors.ts).
  */
 const FACET_NO_METHOD = "appos: this LiveWorker has no such method.";
-/** The refusal's message when `answer` is __apposRpc's no-such-method answer (FACET_NO_METHOD); otherwise undefined. */
+/** The refusal's message when `answer` is __altoRpc's no-such-method answer (FACET_NO_METHOD); otherwise undefined. */
 export const noMethod = (answer: unknown): string | undefined => {
   const message = typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>)[FACET_NO_METHOD] : undefined;
   return typeof message === "string" ? message : undefined;
 };
 
-/** Source of appos.js. Kept as plain JS: it runs as is in the app's isolate. */
+/** Source of alto.js. Kept as plain JS: it runs as is in the app's isolate. */
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -79,7 +79,7 @@ const UNATTACHED_ANSWER = freeze({ [UNATTACHED]: true });
 // A method the class doesn't have, or one that can't be called, is answered so, not thrown (FACET_NO_METHOD in runtime.ts).
 const NO_METHOD = __NO_METHOD__;
 // Host-owned sign-in (oauth-signin.ts), the file's side: env.alto.oauth(def).token() for the backend, and the supervisor's
-// __apposOAuth. The PKCE verifier, the tokens and the last outcome are kept here, in the file's own storage, sealed with
+// __altoOAuth. The PKCE verifier, the tokens and the last outcome are kept here, in the file's own storage, sealed with
 // the host's sealing key for this app; the client is the publisher's (its secrets, under the names def gives) or the one
 // the file's owner gave the host. A flow waits OAUTH_FLOW_MS (oauth-signin.ts) for its code.
 const OAUTH_FLOW_MS = 10 * 60 * 1000;
@@ -616,7 +616,7 @@ function makeConnections(platform) {
 
 // Every platform call RUNTIME makes, p.<name>, is in packages/host-kit/box-wire.ts PLATFORM_CALLS, or a boxed LiveWorker
 // never gets it.
-function makeAppos(state) {
+function makeAlto(state) {
   const platform = () => {
     if (!state.platform) throw new Error("env.alto is ready once the first request arrives, not in the constructor.");
     return state.platform;
@@ -978,7 +978,7 @@ const CALLER_TAG = "appos.caller:";
 
 /**
  * The class the runtime makes a backend's object of. That object is the platform's: app code never holds it, so the
- * supervisor's calls (__apposSize, __apposCloseUser, …) reach the platform's code with the platform's state, whatever
+ * supervisor's calls (__altoSize, __altoCloseUser, …) reach the platform's code with the platform's state, whatever
  * app code does to its own object or prototypes. The app's class is made apart (#app), with a sealed ctx, and each of
  * its handlers is called on it.
  */
@@ -999,7 +999,7 @@ function wrap(Base, name) {
       state.env = env;
       state.sql = () => this.#sql();
       // Hibernatable WebSockets carry their person, in tags only the platform writes (an app's own appos.* tags are
-      // dropped), so __apposCloseUser and __apposCloseGrant find them and their events run as that person (#socket).
+      // dropped), so __altoCloseUser and __altoCloseGrant find them and their events run as that person (#socket).
       // workerd keeps them with the socket through hibernation: the platform's record of who opened it. A socket is
       // accepted only inside a call the platform made (a request, an RPC: not the constructor or what it started), and
       // only once its tags read back as written.
@@ -1046,7 +1046,7 @@ function wrap(Base, name) {
       unsealing = { real: ctx, sealed };
       try {
         // env.alto, and the same object as env["appos"] for builds from before the rename (their signed code names it).
-        const alto = makeAppos(state);
+        const alto = makeAlto(state);
         this.#app = construct(Base, [sealed, { ...env, alto, appos: alto }]);
       } finally {
         unsealing = null;
@@ -1059,9 +1059,9 @@ function wrap(Base, name) {
     /**
      * Someone's access changed ({ type: "granted" | "role" | "revoked" | "left", user, role?, was?, rev, at }): the
      * app's onAccess(event) runs, with no caller. Throwing keeps the event queued: the platform tries again before the
-     * next request. Their WebSockets were closed already (__apposCloseUser), whatever onAccess does.
+     * next request. Their WebSockets were closed already (__altoCloseUser), whatever onAccess does.
      */
-    async __apposAccess(event) {
+    async __altoAccess(event) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onAccess === "function") await run({ user: undefined, roles: [], access: true }, () => app.onAccess(event));
@@ -1091,12 +1091,12 @@ function wrap(Base, name) {
       return n;
     }
     /** Someone lost access or their role changed: the WebSockets they opened close (4403), each let in under the old one. */
-    __apposCloseUser(user) {
+    __altoCloseUser(user) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return typeof user === "string" && user ? this.#close("user", user, "access changed") : 0;
     }
     /** An agent's grant was revoked: the WebSockets it opened close (4403). Its person's others stay. */
-    __apposCloseGrant(grant) {
+    __altoCloseGrant(grant) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("grant", grant, "access revoked") : 0;
     }
@@ -1143,7 +1143,7 @@ function wrap(Base, name) {
       const app = this.#app;
       return typeof app.alarm === "function" ? app.alarm(info) : undefined;
     }
-    __apposAttach(platform, info) {
+    __altoAttach(platform, info) {
       this.#state.platform = platform;
       this.#state.info = info;
       this.#state.attached?.();
@@ -1189,7 +1189,7 @@ function wrap(Base, name) {
       // its owner opened. Nobody the platform vouches for: the app checks it.
       return run(stamp ?? { user: undefined, roles: [], web: true }, () => apply(handler, app, [request]));
     }
-    async __apposRpc(method, args, caller) {
+    async __altoRpc(method, args, caller) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const { user, roles, via, agent, ticket } = caller ?? {};
       if (typeof method !== "string" || method.startsWith("_") || RESERVED.has(method)) {
@@ -1209,7 +1209,7 @@ function wrap(Base, name) {
         () => apply(fn, app, Array.isArray(args) ? args : []),
       );
     }
-    async __apposScheduled(id, data, info) {
+    async __altoScheduled(id, data, info) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onSchedule !== "function") return false;
@@ -1217,7 +1217,7 @@ function wrap(Base, name) {
       await run({ user: this.#state.info?.owner, roles: ["owner"], scheduled: id }, () => app.onSchedule(data, { id, attempt }));
       return true;
     }
-    async __apposUpgrade(from, to) {
+    async __altoUpgrade(from, to) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onUpgrade === "function") await app.onUpgrade(from, to);
@@ -1227,7 +1227,7 @@ function wrap(Base, name) {
      * Host-owned sign-in's calls from the supervisor (oauth-signin.ts): op "state", "start" ({ state, redirectUri }) and
      * "sign-out" for the client definition def, and "finish" ({ state, code } or { state, error }). No app code runs.
      */
-    async __apposOAuth(op, def, input) {
+    async __altoOAuth(op, def, input) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return this.#state.oauth.op(op, def, input ?? {});
     }
@@ -1238,19 +1238,19 @@ function wrap(Base, name) {
     }
     // Answers UNATTACHED as the calls that run app code do: a streamed request body goes into the facet only after
     // this call found it attached (worker.ts #streamIn), since that body can't be sent twice.
-    __apposSize() {
+    __altoSize() {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       return read(REAL.size, this.#sql(), "databaseSize");
     }
     // The rows written since this facet started (SQLite's total_changes(), the KV API's too): when it goes up, the
     // file changed. Reads leave it.
-    __apposWrites() {
+    __altoWrites() {
       const sql = this.#sql();
       const cursor = call("exec", sql, "exec", ["SELECT total_changes() AS n"]);
       return own(call("one", cursor, "one", []), "n");
     }
   };
-  // The platform's methods stay its own: app code that imports appos.js gets this class, not a way to change it.
+  // The platform's methods stay its own: app code that imports alto.js gets this class, not a way to change it.
   freeze(Platform.prototype);
   freeze(Platform);
   return Platform;
@@ -1260,8 +1260,8 @@ __EXPORTS__
 `;
 
 /**
- * Source of appos-prims.js: the built-ins the platform's code calls with the runtime's own objects, as they are before
- * app.js runs (appos.js imports it first). App code may replace a global, but never sees what the platform hands these.
+ * Source of alto-prims.js: the built-ins the platform's code calls with the runtime's own objects, as they are before
+ * app.js runs (alto.js imports it first). App code may replace a global, but never sees what the platform hands these.
  * app.js can import this module too, so nothing it exports is a capability: only built-ins any code has.
  */
 const PRIMS = String.raw`
@@ -1287,7 +1287,7 @@ export const REGEXP_EXEC = RegExp.prototype.exec;
 
 // WebSockets the app accepts itself (server.accept(), not ctx.acceptWebSocket), each with the context it was accepted
 // in: its listeners run in that context, so env.alto answers as the person whose request accepted it, and the
-// platform finds it by that person (appos.js #close). Set up before app.js runs, with the built-ins as they were then.
+// platform finds it by that person (alto.js #close). Set up before app.js runs, with the built-ins as they were then.
 // What it exports is the app's own sockets and the contexts they were accepted in: nothing the app didn't have.
 const WM = WeakMap;
 const WM_GET = WeakMap.prototype.get;
@@ -1397,7 +1397,7 @@ export function configVersion(config: Record<string, unknown>): string {
 }
 
 /**
- * The modules for one verified backend. `attachFirst`: the host attaches the facet (__apposAttach) before every call
+ * The modules for one verified backend. `attachFirst`: the host attaches the facet (__altoAttach) before every call
  * into it, so a call that finds nothing attached is refused with FACET_UNATTACHED before the app's code runs, for the
  * host to attach it and call again; without it (a host that may call before attaching), such a call runs as it is.
  * `storageBytes`: the facet's storage quota, past which writes that grow it throw storage-full; none without it.
@@ -1407,7 +1407,7 @@ export function backendModules(code: string, classes: string[], options: { attac
     .map((c) => `export const ${c} = wrap(app[${JSON.stringify(c)}], ${JSON.stringify(c)});`)
     .join("\n");
   return {
-    "appos.js": {
+    "alto.js": {
       js: RUNTIME.replace("__RESERVED__", JSON.stringify(RESERVED_METHODS))
         .replace("__AGENT_NAME__", String(AGENT_NAME))
         .replace("__BLOB_PART_BYTES__", String(BLOB_LIMITS.partBytes))
@@ -1421,7 +1421,7 @@ export function backendModules(code: string, classes: string[], options: { attac
         // A function, so a `$` in a class name is the name's own, not a replacement pattern.
         .replace("__EXPORTS__", () => exports),
     },
-    "appos-prims.js": { js: PRIMS },
+    "alto-prims.js": { js: PRIMS },
     "app.js": { js: code },
   };
 }

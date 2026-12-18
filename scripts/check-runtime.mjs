@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Before a deploy (deploy.mjs build): the modules every app backend loads (workers/cloud/runtime.ts backendModules:
-// appos.js, appos-prims.js and the app's own app.js) are module source held in strings, which neither TypeScript nor
+// alto.js, alto-prims.js and the app's own app.js) are module source held in strings, which neither TypeScript nor
 // the Worker's build reads. Here they load in workerd itself (Miniflare, wrangler's own copy), with the runtime's
 // compatibility date and flags, the way the Worker Loader loads them: an import with no matching export ("does not
 // provide an export named …", as 35858664 shipped), a module that throws while it loads, or one that does what Workers
-// refuses at load (a fetch, a timer) fails the deploy instead of every app backend. Then appos.js must export the app's
+// refuses at load (a fetch, a timer) fails the deploy instead of every app backend. Then alto.js must export the app's
 // class, wrapped.
 import { createRequire } from "node:module";
 import { build } from "esbuild-wasm";
@@ -22,20 +22,20 @@ const bundled = (
 ).outputFiles[0].text;
 const { backendModules, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
 
-// An app as a deploy stores it: one Durable Object class, which appos.js wraps and re-exports.
+// An app as a deploy stores it: one Durable Object class, which alto.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
 const sources = backendModules(app, ["App"], { attachFirst: true, storageBytes: 1 });
-// The check's own entry: it loads appos.js and answers what it exports, and whether each of appos-prims.js's exports
-// is defined (one that is there but undefined links and still breaks appos.js; a missing one fails the link).
-const entry = `import * as appos from "./appos.js";
+// The check's own entry: it loads alto.js and answers what it exports, and whether each of alto-prims.js's exports
+// is defined (one that is there but undefined links and still breaks alto.js; a missing one fails the link).
+const entry = `import * as appos from "./alto.js";
 import * as app from "./app.js";
-import * as prims from "./appos-prims.js";
+import * as prims from "./alto-prims.js";
 export default {
   fetch() {
     const failures = [];
-    for (const [name, value] of Object.entries(prims)) if (value === undefined) failures.push("appos-prims.js's " + name + " is undefined");
-    if (typeof appos.App !== "function") failures.push("appos.js doesn't export the app's class App");
-    else if (appos.App === app.App) failures.push("appos.js exports the app's class App unwrapped");
+    for (const [name, value] of Object.entries(prims)) if (value === undefined) failures.push("alto-prims.js's " + name + " is undefined");
+    if (typeof appos.App !== "function") failures.push("alto.js doesn't export the app's class App");
+    else if (appos.App === app.App) failures.push("alto.js exports the app's class App unwrapped");
     return Response.json({ failures, exports: Object.keys(appos) });
   },
 };`;
@@ -107,16 +107,16 @@ const probe = `export default {
   async fetch(req, env) {
     const failures = [];
     const s = env.D.get(env.D.idFromName("hostile"));
-    await s.__apposAttach({}, { app: "did:web:check", owner: "owner-1" });
+    await s.__altoAttach({}, { app: "did:web:check", owner: "owner-1" });
     const res = await s.fetch("http://check/", { headers: { Upgrade: "websocket", "x-appos-user": "viewer-1", "x-appos-roles": "viewer" } });
     const ws = res.webSocket;
     if (!ws) return Response.json({ failures: ["the hostile app's WebSocket wasn't accepted: " + res.status] });
     ws.accept();
     const closed = new Promise((ok) => ws.addEventListener("close", (e) => ok(e.code)));
-    const n = await s.__apposCloseUser("viewer-1");
+    const n = await s.__altoCloseUser("viewer-1");
     const code = await Promise.race([closed, new Promise((ok) => setTimeout(() => ok("still open"), 3000))]);
     if (n !== 1 || code !== 4403) failures.push("a person's WebSocket outlived their access (" + n + " closed, " + code + ")");
-    const seen = await s.__apposRpc("seen", [], { user: "owner-1", roles: ["owner"] });
+    const seen = await s.__altoRpc("seen", [], { user: "owner-1", roles: ["owner"] });
     if (seen.realCtx) failures.push("app code was handed the runtime's real ctx through Object.prototype.get");
     if (seen.restore) failures.push("app code can schedule a rewind of its storage (onNextSessionRestoreBookmark), which rewinds its supervisor's too");
     return Response.json({ failures });
@@ -146,7 +146,7 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
           manifest: {
             mainModule: "main.js",
             modules: esm([
-              ["main.js", `export { Hostile } from "./appos.js";\nexport default { fetch() { return new Response("app"); } };`],
+              ["main.js", `export { Hostile } from "./alto.js";\nexport default { fetch() { return new Response("app"); } };`],
               ...Object.entries(hostileModules).map(([path, { js }]) => [path, js]),
             ]),
           },
@@ -172,4 +172,4 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
     process.exit(1);
   }
 }
-console.log(`runtime modules load in workerd (${COMPATIBILITY_DATE}): ${Object.keys(sources).join(", ")}; appos.js exports ${exports.join(", ")}; a hostile app, with or without a quota, gets no real ctx, no storage rewind and no untagged socket`);
+console.log(`runtime modules load in workerd (${COMPATIBILITY_DATE}): ${Object.keys(sources).join(", ")}; alto.js exports ${exports.join(", ")}; a hostile app, with or without a quota, gets no real ctx, no storage rewind and no untagged socket`);

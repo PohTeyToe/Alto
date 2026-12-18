@@ -1,7 +1,7 @@
 // A commit's changed file as its open box shows it (main.tsx's FileDiff): its two texts read and diffed, or a sentence
 // saying why they aren't.
 import { CloudError } from "@alto-os/sdk";
-import { lineDiff, type DiffLine } from "appos-ui/diff";
+import { lineDiff, type DiffLine } from "alto-ui/diff";
 import { asText } from "./content";
 import { isSubmodule, type FileChange } from "./git";
 

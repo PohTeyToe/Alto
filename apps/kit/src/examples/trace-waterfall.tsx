@@ -1,4 +1,4 @@
-import { TraceWaterfall, type WaterfallSpan } from "appos-ui/kit";
+import { TraceWaterfall, type WaterfallSpan } from "alto-ui/kit";
 
 const SPANS: WaterfallSpan[] = [
   { id: "run", name: "Plan a day in Lisbon", start: 0, duration: 4200, status: "running" },

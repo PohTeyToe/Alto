@@ -55,8 +55,8 @@
       "loadBundle"
     ],
     "./react": [
-      "AppOSApp",
-      "AppOSAppProps"
+      "AltoApp",
+      "AltoAppProps"
     ],
     "./server": [
       "AiError",
@@ -68,5 +68,8 @@
       "aiResponse",
       "readErrorReports"
     ]
+  },
+  "approvedBy": {
+    "./react": "Simon, Dec 18, AUI-1099: AltoApp and AltoAppProps (were AppOSApp, AppOSAppProps), with no aliases"
   }
 }

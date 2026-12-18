@@ -1,13 +1,13 @@
 // Slides' page: the file's deck, live for everyone on the file. The deck and the commands are the file's Statewire
 // host's (backend/src/host.ts), over cloudTransport; a slide an agent adds shows the moment it is added. Three views:
 // the deck (every slide, small), Edit (the Markdown beside the slide the caret is in) and Present (one slide filling
-// the frame). Drawn with appos-ui, as the Baseline is: quiet, no spinners, nothing moves.
+// the frame). Drawn with alto-ui, as the Baseline is: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Button, cn } from "appos-ui";
-import { Offline, useCanWrite, Waiting } from "appos-ui/live";
-import { Markdown } from "appos-ui/markdown";
+import { Button, cn } from "alto-ui";
+import { Offline, useCanWrite, Waiting } from "alto-ui/live";
+import { Markdown } from "alto-ui/markdown";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";

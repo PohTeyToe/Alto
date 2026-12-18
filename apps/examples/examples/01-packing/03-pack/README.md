@@ -1,6 +1,6 @@
 # Without a bundler
 
-Just HTML, a script, and a stylesheet, packed into `dist/app.wbn` as they are. The build in [package.json](app/package.json) is `alto-sdk pack .` from `@alto-os/sdk`: it packs the package's own folder, leaving out package.json, the lockfile and what .gitignore ignores, and gives the bundle a manifest named for the page's `<title>`. This page embeds the bundle with `<AppOSApp src="/apps/pack.wbn" />`.
+Just HTML, a script, and a stylesheet, packed into `dist/app.wbn` as they are. The build in [package.json](app/package.json) is `alto-sdk pack .` from `@alto-os/sdk`: it packs the package's own folder, leaving out package.json, the lockfile and what .gitignore ignores, and gives the bundle a manifest named for the page's `<title>`. This page embeds the bundle with `<AltoApp src="/apps/pack.wbn" />`.
 
 ## Notes
 

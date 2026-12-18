@@ -1,4 +1,4 @@
-import { CardStack } from "appos-ui/kit";
+import { CardStack } from "alto-ui/kit";
 
 const STOPS = [
   { day: "Monday", place: "Alfama" },

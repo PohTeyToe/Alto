@@ -6,14 +6,14 @@
 // as a live file (no account; the link is the key) and copies its short link:
 // anyone who opens it sees the document and edits it live.
 // A viewer of a file on a host only reads it: no Edit, no Import.
-// Drawn with appos-ui, as nomOS and the Board are.
+// Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
 import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
-import { isRetryable } from "appos-ui/retry";
-import { copyText, Button } from "appos-ui";
-import { beginAt, findAgain } from "appos-ui/find-again";
-import { useCanWrite } from "appos-ui/live";
-import { rebase } from "appos-ui/rebase";
+import { isRetryable } from "alto-ui/retry";
+import { copyText, Button } from "alto-ui";
+import { beginAt, findAgain } from "alto-ui/find-again";
+import { useCanWrite } from "alto-ui/live";
+import { rebase } from "alto-ui/rebase";
 import { useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeDoc } from "./link";

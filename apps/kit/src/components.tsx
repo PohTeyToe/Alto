@@ -1,7 +1,7 @@
 // The kit's pieces, each running from its file in examples/ and shown as that file's own code.
 import { SourceCodeIcon } from "@hugeicons/core-free-icons";
-import { cx, Icon } from "appos-ui/kit";
-import { Code, CopyButton } from "appos-ui/kit/code";
+import { cx, Icon } from "alto-ui/kit";
+import { Code, CopyButton } from "alto-ui/kit/code";
 import { useState, type ComponentType } from "react";
 
 /** A stage of its own size: for what fills a page, what floats at its top, and a whole layout. */

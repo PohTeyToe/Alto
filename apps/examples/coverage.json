@@ -10,11 +10,11 @@
       "alto"
     ],
     "@alto-os/sdk/next": [
-      "withAppOS"
+      "withAlto"
     ],
     "@alto-os/sdk/pack": [],
     "@alto-os/sdk/vite": [
-      "appos"
+      "alto"
     ],
     "@alto-os/sdk/statewire": [],
     "@alto-os/host": [
@@ -36,8 +36,8 @@
     ],
     "@alto-os/host/loader": [],
     "@alto-os/host/react": [
-      "AppOSApp",
-      "AppOSAppProps"
+      "AltoApp",
+      "AltoAppProps"
     ],
     "@alto-os/host/server": [
       "ErrorReport",

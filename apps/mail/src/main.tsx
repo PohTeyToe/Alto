@@ -3,14 +3,14 @@
 // Google OAuth client or your own; this page never sees a token. Sign in with Google is the host's
 // (apps/shared/google/SignIn.tsx: liveWorker.oauth(gmail)). Nothing here sends, archives, labels
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
-// Drawn with appos-ui, as nomOS and the Board are.
+// Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { Button, Input } from "appos-ui";
+import { Button, Input } from "alto-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
 import { gmail } from "../../shared/google/clients";
 import { callDirect, problemOf, type Problem } from "../../shared/direct";
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { Kept, MailFolder, MailList, MailMessage, MailSummary, Status } from "../backend/src/index";

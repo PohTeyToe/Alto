@@ -9,7 +9,7 @@
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
 import { AtifTranscript } from "atif-ui/transcript";
 import { CloudError, type LiveWorker } from "@alto-os/sdk";
-import { Button, confirm } from "appos-ui";
+import { Button, confirm } from "alto-ui";
 import { useEffect, useState } from "react";
 import { rawText, sessionFiles } from "../backend/src/read";
 import type { Part, Session } from "../backend/src/store";

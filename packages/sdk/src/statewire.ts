@@ -12,7 +12,7 @@
 // and agents reach its MCP server (statewire/mcp's useMcpServer, declared by the manifest's alto.mcp) at /mcp.
 // What Alto adds to Statewire:
 //   - every attach and MCP request is authorized as the user the platform verified (env.alto.passport), so
-//     command handlers read `this.caller.auth` (the user's id) and `this.caller.claims` (AppOSClaims: their roles on
+//     command handlers read `this.caller.auth` (the user's id) and `this.caller.claims` (AltoClaims: their roles on
 //     the file);
 //   - an attach from a page is let in only from Alto's pages (env.alto.origins: the shell's, and the app's own page
 //     on its direct call); a CLI or an agent sends no Origin.
@@ -48,7 +48,7 @@ import type { StatewireMcp } from "statewire/mcp";
 import { alto, type LiveWorker } from "./index.ts";
 
 /** What command handlers see as `this.caller.claims`; `this.caller.auth` is the user's id. */
-export interface AppOSClaims {
+export interface AltoClaims {
   /** The caller's roles in this LiveWorker: ["owner"], ["editor"] or ["viewer"]. */
   roles: ("owner" | "editor" | "viewer")[];
 }
@@ -58,7 +58,7 @@ export interface AppOSClaims {
  * request carries (x-appos-roles).
  */
 export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean => {
-  const roles: readonly string[] = Array.isArray(who) ? who : ((who as StatewireHost.Ctx).caller.claims as AppOSClaims).roles;
+  const roles: readonly string[] = Array.isArray(who) ? who : ((who as StatewireHost.Ctx).caller.claims as AltoClaims).roles;
   return roles.includes("owner") || roles.includes("editor");
 };
 
@@ -72,7 +72,7 @@ type PlatformEnv = {
   passport?: { validate(request: Request): Promise<{ sub: string; scopes: string[] } | null> };
 };
 /** env.alto, or env.appos on a host whose runtime is from before the rename. */
-interface AppOSEnv {
+interface AltoEnv {
   alto?: PlatformEnv;
   appos?: PlatformEnv;
 }
@@ -82,7 +82,7 @@ const refused = () => new Response(null, { status: 403 });
 /**
  * Statewire's two checks for an Alto LiveWorker, read from env.alto at each attach:
  *   - authorize: the user the platform verified (env.alto.passport): their id is the identity, their roles the claims
- *     (AppOSClaims); an attach with none (the
+ *     (AltoClaims); an attach with none (the
  *     open web) is refused with 403. Identity is read from httpHeaders only (statewire 0.28.3 split them: those are
  *     the request's own, what the supervisor set; clientHeaders are the client's first frame), so a client can never
  *     name a user.
@@ -90,7 +90,7 @@ const refused = () => new Response(null, { status: 403 });
  *     list, none is let in (a CLI or an agent sends no Origin, so it isn't asked).
  */
 function altoStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "authorize" | "allowedOrigins"> {
-  const platform = () => (env as AppOSEnv | undefined)?.alto ?? (env as AppOSEnv | undefined)?.appos;
+  const platform = () => (env as AltoEnv | undefined)?.alto ?? (env as AltoEnv | undefined)?.appos;
   return {
     authorize: async ({ httpHeaders }) => {
       // No passport, no attach: identity comes only from the platform's check, never from headers read here.
@@ -103,7 +103,7 @@ function altoStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "a
         throw refused();
       }
       if (!principal) throw refused();
-      return credential(principal.sub, { claims: { roles: principal.scopes as AppOSClaims["roles"] } satisfies AppOSClaims });
+      return credential(principal.sub, { claims: { roles: principal.scopes as AltoClaims["roles"] } satisfies AltoClaims });
     },
     allowedOrigins: (origin) => platform()?.origins?.includes(origin) ?? false,
   };
@@ -112,7 +112,7 @@ function altoStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "a
 /**
  * The file's Statewire host as one fetch handler: its state for the page at /sw/stream and /sw/frames (Statewire over
  * HTTP, cloudTransport), and its MCP server (useMcpServer) at /mcp, which is onMcp's request; any other path is 404.
- * Who calls is the person the platform verified (altoStatewireOptions: `this.caller.auth` is their id, `this.caller.claims` AppOSClaims), and a page's
+ * Who calls is the person the platform verified (altoStatewireOptions: `this.caller.auth` is their id, `this.caller.claims` AltoClaims), and a page's
  * attach comes only from env.alto.origins. A command a page sends again after a restart never runs twice (fileClients,
  * in `sql`, the LiveWorker's SQLite). Build it once per LiveWorker, on its first request (env.alto is ready then).
  * The LiveWorker is the one instance, so the host is served alone (statewire's serveHost), with no router.

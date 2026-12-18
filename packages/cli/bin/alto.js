@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { alto } from "../dist/appos.js";
+import { alto } from "../dist/alto.js";
 import { fileURLToPath } from "node:url";
 import { runCli } from "./run.js";
 

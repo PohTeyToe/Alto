@@ -1,12 +1,12 @@
 // Switchboard's page: the file's connections, the address agents use, and the log of every call, live from the file's
 // Statewire host (backend/src/host.ts) over cloudTransport. No key is typed here: connecting opens Alto's own dialog
 // (alto.connections.add), where the person signs in at the server or gives its key, and the file gets only the
-// connection's id. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
+// connection's id. Drawn with alto-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Button, cn, confirm, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Switch } from "appos-ui";
-import { Offline, useCanWrite, Waiting } from "appos-ui/live";
+import { Button, cn, confirm, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Switch } from "alto-ui";
+import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";

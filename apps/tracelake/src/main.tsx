@@ -2,14 +2,14 @@
 // trajectory. The list is the file's Statewire state (backend/src/host.ts). Opening a session fetches its raw files
 // (zstd frames, as the file keeps them), decompresses them here and converts them with packages/atif, so what you
 // read is always made by the newest converter from the bytes the agent wrote. Sub-agents' logs load when opened.
-// Drawn with appos-ui; a session (viewer.tsx) with atif-ui.
+// Drawn with alto-ui; a session (viewer.tsx) with atif-ui.
 //
 // Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so Alto's address bar
 // shows them and a reload or a copied link lands on the same session.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker, type LiveWorkerInfo } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { CommandLine, cn } from "appos-ui";
+import { CommandLine, cn } from "alto-ui";
 import { ChevronLeft, Terminal } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,8 +19,8 @@ import manifest from "../manifest.json";
 import type { Commands, State } from "../backend/src/host";
 import type { Session } from "../backend/src/store";
 import { SessionPage } from "./viewer";
-import { ago } from "appos-ui/ago";
-import { Waiting } from "appos-ui/live";
+import { ago } from "alto-ui/ago";
+import { Waiting } from "alto-ui/live";
 import { agentName, count, projectOf, size, tokens } from "./words";
 
 const NAME = manifest.name;

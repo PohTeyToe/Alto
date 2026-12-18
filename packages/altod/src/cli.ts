@@ -1,60 +1,68 @@
 #!/usr/bin/env node
-// apposd init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
+// altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
 import { SandboxError } from "@assistant-ui/pinboard/sandbox";
-import { apposdCommand } from "./commands.ts";
+import { altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import { createApposd, DEFAULT_LIMITS } from "./server.ts";
-import { openStore } from "./store.ts";
+import { createAltod, DEFAULT_LIMITS } from "./server.ts";
+import { openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 
-const USAGE = `apposd: an Alto host on this machine; each live file runs walled off in a box of its own.
+const USAGE = `altod: an Alto host on this machine; each live file runs walled off in a box of its own.
 
-  apposd init [--name <your name>] [--data <dir>]
+  altod init [--name <your name>] [--data <dir>]
       Makes this host's owner, and asks for the password that approves Alto on it.
       For scripts, pass --name and read the password from stdin with --password-stdin.
-  apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
+  altod start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
                [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
       Serves the host. ${PORT_USAGE}
       --box-memory-mb and --call-ms are each box's limits; start refuses ones Pinboard's sandbox can't use.
       --origin is the address Alto reaches it at, https on port 443 with no port in it
       (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
       on port 80, which Alto on this machine can use.
-  apposd passwd [--data <dir>]
+  altod passwd [--data <dir>]
       Changes the password, and signs every Alto shell out of this host.
-  apposd devices [--data <dir>]
+  altod devices [--data <dir>]
       Lists the Alto shells signed in to this host.
-  apposd revoke <device> [--data <dir>]
-      Signs one of them out: <device> is its id from apposd devices.
+  altod revoke <device> [--data <dir>]
+      Signs one of them out: <device> is its id from altod devices.
 
-  --data defaults to ~/Library/Application Support/apposd on macOS, and $XDG_DATA_HOME/apposd
-  (~/.local/share/apposd) on Linux. Use a private folder you own (mode 0700).`;
+  --data defaults to ~/Library/Application Support/altod on macOS, and $XDG_DATA_HOME/altod
+  (~/.local/share/altod) on Linux; a host set up before the rename keeps its older folder there.
+  Use a private folder you own (mode 0700).`;
 
 class Usage extends Error {}
 
 function alreadyOwned(name: string, data: string | undefined) {
   return new Usage(
-    `This host already has an owner (${name}). To change the password: ${apposdCommand("passwd", data)}`,
+    `This host already has an owner (${name}). To change the password: ${altodCommand("passwd", data)}`,
   );
 }
 
-/** How much of a sign-in's hash names it in apposd devices: enough to tell any two apart. */
+/** How much of a sign-in's hash names it in altod devices: enough to tell any two apart. */
 const DEVICE_ID = 12;
 
-/** The platform's own folder for an app's data: XDG's on Linux, which ignores a relative XDG_DATA_HOME. */
+/**
+ * The platform's own folder for an app's data: XDG's on Linux, which ignores a relative XDG_DATA_HOME. A host set up
+ * before the rename keeps its folder under the old name (OLD_DATA_NAME) while there is no altod folder beside it.
+ */
 const defaultData = () => {
-  if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "apposd");
   const xdg = process.env.XDG_DATA_HOME;
-  return join(xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".local", "share"), "apposd");
+  const base = process.platform === "darwin" ? join(homedir(), "Library", "Application Support") : xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".local", "share");
+  const dir = join(base, "altod");
+  const old = join(base, OLD_DATA_NAME);
+  return !existsSync(dir) && existsSync(old) ? old : dir;
 };
+/** The data folder's name before the rename to altod (Dec 2026). */
+const OLD_DATA_NAME = "apposd";
 
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
@@ -85,9 +93,9 @@ async function main(argv: string[]): Promise<number> {
   if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
     throw new Usage(PORT_USAGE);
   const dataDir = values.data ?? defaultData();
-  const db = join(dataDir, "apposd.sqlite");
+  const db = storePath(dataDir);
   const noOwner = new Usage(
-    `This host has no owner yet. Run: ${apposdCommand("init", values.data)}`,
+    `This host has no owner yet. Run: ${altodCommand("init", values.data)}`,
   );
   // Only init makes a host: the commands for its owner leave a machine without one as they found it.
   if (["start", "passwd", "devices", "revoke"].includes(command)) {
@@ -112,14 +120,14 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       }
       const id = positionals[0] ?? "";
-      if (positionals.length !== 1 || id.length < DEVICE_ID) throw new Usage(`Name one device by its id from ${apposdCommand("devices", values.data)}: ${apposdCommand("revoke <device>", values.data)}`);
+      if (positionals.length !== 1 || id.length < DEVICE_ID) throw new Usage(`Name one device by its id from ${altodCommand("devices", values.data)}: ${altodCommand("revoke <device>", values.data)}`);
       const match = devices.filter((d) => d.hash.startsWith(id));
       if (match.length !== 1) {
-        console.error(`apposd: no signed-in device has the id ${id}. See ${apposdCommand("devices", values.data)}.`);
+        console.error(`altod: no signed-in device has the id ${id}. See ${altodCommand("devices", values.data)}.`);
         return 1;
       }
       store.revokeToken(match[0]!.hash);
-      console.log(`apposd: ${match[0]!.clientId} (${id}) is signed out of this host.`);
+      console.log(`altod: ${match[0]!.clientId} (${id}) is signed out of this host.`);
       return 0;
     } finally {
       store.close();
@@ -142,7 +150,7 @@ async function main(argv: string[]): Promise<number> {
       if (command === "init") {
         const name =
           suppliedName || (await ask("Your name, as Alto shows this host's account: ")).trim();
-        if (!name) throw new Usage(`Give a name: ${apposdCommand("init --name <your name>", values.data)}`);
+        if (!name) throw new Usage(`Give a name: ${altodCommand("init --name <your name>", values.data)}`);
         const created = store.createOwner({
           id: `u_${randomBytes(12).toString("base64url")}`,
           name: name.slice(0, 100),
@@ -150,13 +158,13 @@ async function main(argv: string[]): Promise<number> {
         });
         if (!created) throw alreadyOwned(store.owner()!.name, values.data);
         console.log(
-          `apposd: ${name} owns this host. Start it with: ${apposdCommand("start", values.data)}`,
+          `altod: ${name} owns this host. Start it with: ${altodCommand("start", values.data)}`,
         );
       } else {
         store.setOwner({ ...existing!, password: hash });
         store.revokeAllTokens();
         store.endAllSessions();
-        console.log("apposd: the password changed, and every Alto shell and every sign-in on this host's pages was signed out.");
+        console.log("altod: the password changed, and every Alto shell and every sign-in on this host's pages was signed out.");
       }
     } finally {
       store.close();
@@ -169,7 +177,7 @@ async function main(argv: string[]): Promise<number> {
     const callMs = Number(values["call-ms"] ?? DEFAULT_LIMITS.callMs);
     const memoryMb = Number(values["box-memory-mb"] ?? DEFAULT_LIMITS.memoryMb);
     const limits = { memoryMb, callMs };
-    const host = await createApposd({
+    const host = await createAltod({
       dataDir,
       origin,
       alwaysOn: values["always-on"] === true,
@@ -193,14 +201,14 @@ async function main(argv: string[]): Promise<number> {
       );
     }
     const server = await listenFetch({ fetch: host.fetch }, { port, host: values.listen ?? "127.0.0.1" });
-    console.error(`[apposd] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
+    console.error(`[altod] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
     // The shell checks that the host names itself by the address typed, so only this one adds it.
-    console.error(`[apposd] Add it in Alto (Settings → Accounts → Add account → Custom) as: ${host.origin}`);
+    console.error(`[altod] Add it in Alto (Settings → Accounts → Add account → Custom) as: ${host.origin}`);
     let closing = false;
     const close = async () => {
       if (closing) return;
       closing = true;
-      console.error("[apposd] stopping: every box ends, every file stays.");
+      console.error("[altod] stopping: every box ends, every file stays.");
       // Responses get one call window to finish, then open streams are cut; it resolves once every handler settled.
       await server.close(callMs);
       await host.close();
@@ -265,10 +273,10 @@ main(process.argv.slice(2)).then(
       e instanceof Usage ||
       (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))
     ) {
-      console.error(`apposd: ${e.message}`);
+      console.error(`altod: ${e.message}`);
       process.exit(2);
     }
-    console.error(`apposd: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`altod: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
   },
 );

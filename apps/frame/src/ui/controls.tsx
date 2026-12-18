@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
-import { composing } from "appos-ui/keys";
-import { Select } from "appos-ui";
+import { composing } from "alto-ui/keys";
+import { Select } from "alto-ui";
 
 export function IconButton({
   icon,

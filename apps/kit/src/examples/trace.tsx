@@ -1,5 +1,5 @@
 import { AiBrain01Icon, ComputerTerminal01Icon, FileEditIcon, Globe02Icon } from "@hugeicons/core-free-icons";
-import { Trace, TraceStep } from "appos-ui/kit";
+import { Trace, TraceStep } from "alto-ui/kit";
 
 export default function Steps() {
   return (

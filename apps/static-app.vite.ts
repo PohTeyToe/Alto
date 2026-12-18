@@ -2,12 +2,12 @@
 // manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
 // APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
 // the app's folder name. `server`: the app's alto.server module (`export default { fetch }`), built after the UI into
-// dist/_appos/server.js, as manifest.json's alto.server names it. `backend`: the app's LiveWorker, built after the UI into
+// dist/_alto/server.js, as manifest.json's alto.server names it. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an Alto
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
 // lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
-// Every app builds with React and Tailwind v4, so one that imports appos-ui (its
-// components, and appos-ui/styles.css from its own CSS) looks like nomOS and the
+// Every app builds with React and Tailwind v4, so one that imports alto-ui (its
+// components, and alto-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
 // Either an entry file, or a package folder (its own package.json, tsconfig.json and src/, as apps/harvest/backend),
 // whose src/index.ts is bundled with "react" read as tap's react-shim (backendReactShim), the rule tap's own packages
@@ -84,7 +84,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
     };
   }
 
-  /** One module of the app's code that runs in the cloud: its LiveWorker (backend.js) or its server (_appos/server.js). */
+  /** One module of the app's code that runs in the cloud: its LiveWorker (backend.js) or its server (_alto/server.js). */
   function backendModule(backend: string, fileName = "backend.js"): Plugin {
     return {
       name: `${name}-${fileName}`,
@@ -131,7 +131,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
   return defineConfig({
     root,
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), pageCsp, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_appos/server.js")] : []), listing],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), pageCsp, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_alto/server.js")] : []), listing],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });

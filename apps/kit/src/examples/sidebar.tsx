@@ -1,5 +1,5 @@
 import { Add01Icon, Calendar03Icon, Delete02Icon, Edit02Icon, Folder01Icon, Logout03Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, Settings01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { IconButton, Item, Menu, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "appos-ui/kit";
+import { IconButton, Item, Menu, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Trips() {

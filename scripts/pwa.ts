@@ -50,7 +50,7 @@ function serviceWorker(bundle: OutputBundle, publicDir: string): string {
     .replace("self.__APPOS_LAZY__", JSON.stringify(lazy));
 }
 
-export function apposPwa(): Plugin {
+export function altoPwa(): Plugin {
   let publicDir = "";
   return {
     name: "appos-pwa",

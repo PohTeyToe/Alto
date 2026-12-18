@@ -1,6 +1,6 @@
-import { Switch } from "appos-ui/kit";
-import { BACKGROUNDS, Bg } from "appos-ui/kit/bg";
-import { useDark } from "appos-ui/kit/theme";
+import { Switch } from "alto-ui/kit";
+import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
+import { useDark } from "alto-ui/kit/theme";
 import { useState } from "react";
 
 const glass = { background: "color-mix(in srgb, var(--surface) 45%, transparent)", backdropFilter: "blur(24px) saturate(1.8)" };

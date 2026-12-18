@@ -90,7 +90,7 @@ function appIcons(publicDir: string): Map<string, string> {
   return icons;
 }
 
-export function apposAppIcons(): Plugin {
+export function altoAppIcons(): Plugin {
   let publicDir = "";
   let outDir = "";
   return {

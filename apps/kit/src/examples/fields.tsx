@@ -1,4 +1,4 @@
-import { NumberField, useDraft } from "appos-ui/kit";
+import { NumberField, useDraft } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Fields() {

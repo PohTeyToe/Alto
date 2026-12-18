@@ -1,6 +1,6 @@
 // The rules that are easiest to get wrong, right and wrong side by side, then all of them: design.md, as agents read it.
 import { Cancel01Icon, Layers01Icon, PlayIcon, Route01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { cx, Icon } from "appos-ui/kit";
+import { cx, Icon } from "alto-ui/kit";
 import type { ReactNode } from "react";
 import design from "../../../.claude/skills/appos-app/design.md?raw";
 import { Doc } from "./doc";

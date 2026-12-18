@@ -1,7 +1,7 @@
 // What a repository's history adds up to, drawn: commits over time as
 // columns, the languages as one bar split into parts, and the people who
 // made it. Every number a mark shows is also in text or a table.
-import { cn } from "appos-ui";
+import { cn } from "alto-ui";
 import { useRef, useState } from "react";
 import { formatSize } from "./content";
 import type { Activity, Contributor, LanguageBytes } from "./git";

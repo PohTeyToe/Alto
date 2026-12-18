@@ -638,7 +638,7 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
   });
 }
 
-// The boot page (self-contained: its script and style are inline) and appos-ui's fonts are served cache-first, then
+// The boot page (self-contained: its script and style are inline) and alto-ui's fonts are served cache-first, then
 // the page is refreshed in the background, so opening an app never waits on the network for them.
 const BOOT_CACHE = "appos-boot";
 
@@ -650,7 +650,7 @@ async function refreshBoot(): Promise<void> {
   await cache.put(BOOT_PATH, page);
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
-    // appos-ui's fonts (workers/sandbox/vite.config.ts) stay once a page has needed them: they never change under one name.
+    // alto-ui's fonts (workers/sandbox/vite.config.ts) stay once a page has needed them: they never change under one name.
     if (path !== BOOT_PATH && !path.startsWith(FONTS_PREFIX)) await cache.delete(request);
   }
 }

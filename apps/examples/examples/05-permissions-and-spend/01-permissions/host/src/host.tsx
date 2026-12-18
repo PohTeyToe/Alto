@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { type Capability, type PermissionRequest } from "@alto-os/host";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 import { echoModel } from "./echo-model";
 
 const LABELS: Record<Capability, string> = { ai: "use AI", clipboard: "read your clipboard" };
 
 // "prompt" asks the visitor the first time the app uses AI. onPermissionRequest asks in your own UI; without it,
-// <AppOSApp> shows a small built-in dialog over the frame. The answer holds until the page reloads.
+// <AltoApp> shows a small built-in dialog over the frame. The answer holds until the page reloads.
 export default function Host() {
   const [asking, setAsking] = useState<{ request: PermissionRequest; answer: (allow: boolean) => void }>();
 
@@ -34,7 +34,7 @@ export default function Host() {
           </button>
         </div>
       )}
-      <AppOSApp
+      <AltoApp
         src="/apps/permissions.wbn"
         services={{ ai: echoModel }}
         permissions={{ ai: "prompt" }}

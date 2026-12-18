@@ -11,7 +11,7 @@
 @import "./pieces.css";
 @import "../highlight.css";
 
-/* Geist and Geist Mono for Latin alphabets, from appos-ui's fonts (../../fonts/OFL.txt). Other scripts take the system's. */
+/* Geist and Geist Mono for Latin alphabets, from alto-ui's fonts (../../fonts/OFL.txt). Other scripts take the system's. */
 @font-face {
   font-family: "Geist";
   font-weight: 100 900;

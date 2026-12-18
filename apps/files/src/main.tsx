@@ -3,7 +3,7 @@
 // finds a file by name on every host and in every folder; "/" goes to it.
 // The owner renames, moves, shares and deletes a file; Delete moves it to its host's Trash where it has one.
 // It reads only what alto.files.*() gives, which the shell gives this app alone, and never a file's data.
-// Drawn with appos-ui, as nomOS and the Board are.
+// Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
 import { alto, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import {
@@ -27,13 +27,13 @@ import {
   SEGMENT_ON,
   SEGMENTS,
   Select,
-} from "appos-ui";
+} from "alto-ui";
 import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid, List, Monitor, Search as SearchIcon, Server, Trash2, Users } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { daysLeft, fileMeta, findFiles, formatSize, hostMeta, hostTiles, itemsIn, moveTargets, ownsFile, pathTo, where, type SortBy } from "./group";
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 
 type View = { level: "hosts" } | { level: "host"; host: string; folder: string } | { level: "trash"; host: string };
 /** Search's results, with where each file is. */

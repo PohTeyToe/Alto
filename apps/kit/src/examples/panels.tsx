@@ -1,5 +1,5 @@
-import { Sidebar, SidebarItem } from "appos-ui/kit";
-import { Panels } from "appos-ui/kit/panels";
+import { Sidebar, SidebarItem } from "alto-ui/kit";
+import { Panels } from "alto-ui/kit/panels";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday"];
 

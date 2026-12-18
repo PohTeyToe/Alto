@@ -8,7 +8,7 @@
 //              (scripts/trajectory.ts writes it from the agent's session log), for the Source tab
 //   base.json  optional: the repository folder the agent started from, and its text of each file it changed
 //              (scripts/base.ts), so its Code tab highlights exactly what the agent changed
-// An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.
+// An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
 import type { ComponentType } from "react";
 import { version as appVersion } from "../../../packages/sdk/package.json";

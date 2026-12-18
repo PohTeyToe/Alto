@@ -5,7 +5,7 @@
 // reads trees and blobs from commits, and a commit is written straight from
 // the changes the person made (path → new bytes, a blob already stored, or
 // null to delete), so stock git clones it.
-import { isGenerated, lineCounts, tooLargeToDiff } from "appos-ui/diff-counts";
+import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
 import git, { type CommitObject, type ReadCommitResult, type TagObject, type TreeEntry, type TreeObject } from "isomorphic-git";
 import { buildBundle, parseBundle } from "./bundle";
 import { asText } from "./content";

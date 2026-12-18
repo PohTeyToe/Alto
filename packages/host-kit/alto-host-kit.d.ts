@@ -112,7 +112,7 @@ export declare function releaseLess(a: Release | undefined, b: Release | undefin
 // --- The actor wrapper (workers/cloud/runtime.ts)
 export declare const RESERVED_METHODS: string[];
 /**
- * "appos.js" (the wrapper, exporting each class, and the main module), "appos-prims.js" (the built-ins it imports) and
+ * "alto.js" (the wrapper, exporting each class, and the main module), "alto-prims.js" (the built-ins it imports) and
  * "app.js" (the app's module): load every module it returns. `storageBytes`: the storage limit, past which a write
  * that grows the facet's SQLite throws storage-full. With or without it, the app's storage has no
  * onNextSessionRestoreBookmark: a facet's restore rewinds its supervisor's storage too.
@@ -121,7 +121,7 @@ export declare function backendModules(
   code: string,
   classes: string[],
   options?: {
-    /** The host attaches the facet (__apposAttach) before every call; one that reaches it unattached is refused (the cloud's). */
+    /** The host attaches the facet (__altoAttach) before every call; one that reaches it unattached is refused (the cloud's). */
     attachFirst?: boolean;
     storageBytes?: number;
   },

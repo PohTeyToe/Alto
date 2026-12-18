@@ -1,9 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { apposAppIcons } from "../../scripts/app-icons.ts";
-import { apposPwa } from "../../scripts/pwa.ts";
+import { altoAppIcons } from "../../scripts/app-icons.ts";
+import { altoPwa } from "../../scripts/pwa.ts";
 import { reactRuntime, reactTemplate } from "../../scripts/react-runtime.ts";
-import { apposRelay } from "../../scripts/relay.ts";
+import { altoRelay } from "../../scripts/relay.ts";
 import { devBackend, devBackendProxy } from "../../scripts/dev-backend.ts";
 import { STARTUP } from "./startup.ts";
 import { clientMetadata } from "./client-metadata.ts";
@@ -21,11 +21,11 @@ export default defineConfig({
   plugins: [
     react(),
     reactRuntime(),
-    apposRelay(),
+    altoRelay(),
     // Sign-in and the cloud: the dashboard Worker and the cloud under wrangler dev (scripts/dev-backend.ts).
     devBackend(),
-    apposPwa(),
-    apposAppIcons(),
+    altoPwa(),
+    altoAppIcons(),
     reactTemplate(),
     // This shell's client metadata (client-metadata.ts), as the worker serves it, for a local host.
     {

@@ -8,7 +8,7 @@ Because the developer hosts the app, the developer holds the data. Every app bec
 
 Alto splits the stack the other way around.
 
-<!-- diagram:hosted-vs-appos -->
+<!-- diagram:hosted-vs-alto -->
 
 ## An app is a file, not a server
 

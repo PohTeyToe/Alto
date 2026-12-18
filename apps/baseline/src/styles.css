@@ -1,5 +1,5 @@
-/* The look is the kit's (appos-ui/kit.css, .claude/skills/appos-app/design.md). Below is only Baseline's own. */
-@import "appos-ui/kit.css";
+/* The look is the kit's (alto-ui/kit.css, .claude/skills/appos-app/design.md). Below is only Baseline's own. */
+@import "alto-ui/kit.css";
 
 /* One column of notes on the ground, clear of the bar; what scrolls fades out under it. */
 .page {

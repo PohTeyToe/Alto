@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-/** The kit's LearnMore (appos-ui/kit): a link onward whose chevron grows a stem into an arrow on hover, a line drawn under its words. */
+/** The kit's LearnMore (alto-ui/kit): a link onward whose chevron grows a stem into an arrow on hover, a line drawn under its words. */
 export function LearnMore({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link to={to} className="learn">

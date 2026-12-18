@@ -18,7 +18,7 @@ export const THEMES: { value: Theme; label: string; icon: IconName }[] = [
 ];
 
 /**
- * Home's backgrounds: the kit's wallpapers by their names (appos-ui/kit/bg-colors), colour that flows slowly, the
+ * Home's backgrounds: the kit's wallpapers by their names (alto-ui/kit/bg-colors), colour that flows slowly, the
  * muted ones after the others, and none. components/Wallpaper.tsx draws the one picked.
  */
 export const BACKGROUNDS = [

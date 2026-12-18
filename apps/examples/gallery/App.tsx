@@ -1,4 +1,4 @@
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 import { Component, Fragment, lazy, memo, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
@@ -10,7 +10,7 @@ const Source = memo(lazy(() => import("./Source.tsx")));
 const Transcript = memo(lazy(() => import("./Transcript.tsx")));
 
 // The route is the hash: #/<slug>, #/<slug>/<file path> to open one file ("#/hello/app/vite.config.ts",
-// "#/ai/host/src/host.tsx"), or #/<slug>/source for the Source tab. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-appos, #/signing/keys (gallery/Docs.tsx).
+// "#/ai/host/src/host.tsx"), or #/<slug>/source for the Source tab. A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-alto, #/signing/keys (gallery/Docs.tsx).
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -213,9 +213,9 @@ function StartsFrom({ base }: { base: Base }) {
   );
 }
 
-/** The example's own host page, or for an app alone the gallery's: the app's bundle, as <AppOSApp> embeds it. */
+/** The example's own host page, or for an app alone the gallery's: the app's bundle, as <AltoApp> embeds it. */
 function Host({ example }: { example: Example }) {
-  if (!example.host) return <AppOSApp src={`/apps/${example.slug}.wbn`} style={{ flex: 1 }} />;
+  if (!example.host) return <AltoApp src={`/apps/${example.slug}.wbn`} style={{ flex: 1 }} />;
   return <HostPage load={example.host} />;
 }
 

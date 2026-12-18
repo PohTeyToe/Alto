@@ -2,7 +2,7 @@
 // sign-in (liveWorker.oauth(client), with the app's client definition from clients.ts). The page never sees a code or a
 // token: Google sends the code to the host, which hands it to the app's file, which redeems it and keeps the tokens.
 import { CloudError, type LiveWorker, type OAuthClient, type OAuthState } from "@alto-os/sdk";
-import { Button, Input } from "appos-ui";
+import { Button, Input } from "alto-ui";
 import { useCallback, useEffect, useState } from "react";
 
 /** How the app says what it reads. */

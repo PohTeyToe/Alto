@@ -1,5 +1,5 @@
 import { ArrowUp02Icon, AudioWave01Icon, FilterHorizontalIcon, Notification01Icon, Search01Icon, SidebarRightIcon, StopIcon } from "@hugeicons/core-free-icons";
-import { IconButton } from "appos-ui/kit";
+import { IconButton } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function IconButtons() {

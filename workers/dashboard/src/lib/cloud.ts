@@ -78,7 +78,7 @@ const userOf = (a: Account) => (a.status === "signed-in" ? a.user.id : a.status 
  * signing out says so first ({ signingOut }): until a tab reads who is signed in after it (the signing-out tab's next
  * page, once the logout cleared the cookies), the others mint no app token, since the old sign-in still works.
  */
-const accountChannel = globalThis.window?.apposHome?.changes ??
+const accountChannel = globalThis.window?.altoHome?.changes ??
   (typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined);
 /** A sign-out under way in some tab: no app token is minted meanwhile (or for SIGN_OUT_MS at most). */
 let signingOut: ReturnType<typeof setTimeout> | undefined;
@@ -125,7 +125,7 @@ const SESSION_RETRY_MS = 3_000;
 async function readAccount(): Promise<Account> {
   try {
     // Home started the same bounded read in index.html. A backend call can be waiting on it (AUI-323).
-    const res = await (globalThis.window?.apposHome?.session ?? signedInFetch("/api/auth/session", { cache: "no-store" }, SESSION_ANSWER_MS));
+    const res = await (globalThis.window?.altoHome?.session ?? signedInFetch("/api/auth/session", { cache: "no-store" }, SESSION_ANSWER_MS));
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || !type.includes("json")) {
       // A server error is a moment's (a deploy); anything else means there's no sign-in here.
@@ -143,7 +143,7 @@ async function readAccount(): Promise<Account> {
 export function loadAccount(force = false): Promise<Account> {
   const retry = !reading && account.status === "unavailable" && account.unreachable && Date.now() - readAt >= SESSION_RETRY_MS;
   if (loading && !force && !retry) return loading;
-  if (force || retry) delete globalThis.window?.apposHome;
+  if (force || retry) delete globalThis.window?.altoHome;
   reading = true;
   const run: Promise<Account> = readAccount().then((next) => {
     // A forced read (e.g. another tab signed out) supersedes even a response already in flight.

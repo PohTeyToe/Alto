@@ -34,7 +34,7 @@ const services = (d: Doc): Service[] => (Array.isArray(d.service) ? (d.service a
 
 /**
  * The new DID's document, from the old DID's: every "<old>" and "<old>#…" named as the new DID's, so the same keys
- * sign for it, its AppOSUpdates entry (with the same floor) pointing at its own feed, no move entries of the old one's,
+ * sign for it, its AltoUpdates entry (with the same floor) pointing at its own feed, no move entries of the old one's,
  * and AltoMovedFrom naming the old DID. Undefined for a document that isn't a first-party app's.
  */
 export function newDocument(old: unknown): Doc | undefined {
@@ -46,7 +46,7 @@ export function newDocument(old: unknown): Doc | undefined {
   doc.service = [
     ...services(doc)
       .filter((s) => !typed(s, "AltoMovedTo") && !typed(s, "AltoMovedFrom"))
-      .map((s) => (typed(s, "AppOSUpdates") ? { ...s, serviceEndpoint: `https://${NEW_HOST}${newFeedPath(app)}` } : s)),
+      .map((s) => (typed(s, "AltoUpdates") ? { ...s, serviceEndpoint: `https://${NEW_HOST}${newFeedPath(app)}` } : s)),
     { id: `${to}#moved-from`, type: "AltoMovedFrom", serviceEndpoint: from },
   ];
   return doc;

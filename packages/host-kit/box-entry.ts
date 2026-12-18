@@ -1,5 +1,5 @@
 // The main module of a host's box for one LiveWorker (box.ts boxModules), run in the box as it is: Node strips its
-// types. It makes the app's class, wrapped as the cloud wraps it (appos.js), over the box's own SQLite file, and answers
+// types. It makes the app's class, wrapped as the cloud wraps it (alto.js), over the box's own SQLite file, and answers
 // the host's calls into it (box.ts boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.alto's platform
 // calls go to the host through the box's PLATFORM_BINDING (box.ts boxPlatform), the facet's InstanceApi in the cloud. It
 // runs beside the app's code, so it holds nothing that code may not have: the host takes every answer from here as the
@@ -23,9 +23,9 @@ type Binding = { fetch(input: string, init?: RequestInit): Promise<Response> };
 
 type Facet = {
   fetch(request: Request): Response | Promise<Response>;
-  __apposAttach(platform: object, info: unknown): unknown;
-  __apposRpc(method: unknown, args: unknown, caller: unknown): Promise<unknown>;
-  __apposUpgrade(from: unknown, to: unknown): Promise<unknown>;
+  __altoAttach(platform: object, info: unknown): unknown;
+  __altoRpc(method: unknown, args: unknown, caller: unknown): Promise<unknown>;
+  __altoUpgrade(from: unknown, to: unknown): Promise<unknown>;
 };
 
 registerHooks({
@@ -33,9 +33,9 @@ registerHooks({
     specifier === "cloudflare:workers" ? { url: new URL("./cloudflare-workers.ts", import.meta.url).href, shortCircuit: true } : next(specifier, context),
 });
 // A path in a variable, so TypeScript leaves the import of a module it can't see alone.
-const APPOS = "./appos.js";
+const APPOS = "./alto.js";
 const classes = Object.values((await import(APPOS)) as Record<string, unknown>);
-if (classes.length !== 1 || typeof classes[0] !== "function") throw new Error("appos.js exports one class, the LiveWorker's.");
+if (classes.length !== 1 || typeof classes[0] !== "function") throw new Error("alto.js exports one class, the LiveWorker's.");
 const LiveWorker = classes[0] as new (ctx: object, env: Record<string, string>) => Facet;
 
 const storage = durableStorage(new DatabaseSync(join(process.cwd(), DATABASE)));
@@ -71,9 +71,9 @@ async function ask(binding: Binding, name: string, args: unknown[]): Promise<unk
 }
 
 const CALLS: Record<string, (worker: Facet, args: unknown[]) => unknown> = {
-  attach: async (worker, [info]) => worker.__apposAttach(await platformOf(host), info),
-  rpc: (worker, [method, args, caller]) => worker.__apposRpc(method, args, caller),
-  upgrade: (worker, [from, to]) => worker.__apposUpgrade(from, to),
+  attach: async (worker, [info]) => worker.__altoAttach(await platformOf(host), info),
+  rpc: (worker, [method, args, caller]) => worker.__altoRpc(method, args, caller),
+  upgrade: (worker, [from, to]) => worker.__altoUpgrade(from, to),
 };
 let worker: Facet | undefined;
 

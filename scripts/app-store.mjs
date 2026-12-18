@@ -75,7 +75,7 @@ function packedHash(app) {
   const dir = mkdtempSync(join(tmpdir(), "app-pack-"));
   try {
     const out = join(dir, "app.wbn");
-    execFileSync(process.execPath, [join(import.meta.dirname, "appos.mjs"), "pack", app, "--no-build", "--out", out], { stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync(process.execPath, [join(import.meta.dirname, "alto.mjs"), "pack", app, "--no-build", "--out", out], { stdio: ["ignore", "ignore", "inherit"] });
     const bytes = readFileSync(out);
     return hex(parseAppBundle(bytes).buildHash);
   } finally {

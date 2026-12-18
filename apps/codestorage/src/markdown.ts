@@ -6,7 +6,7 @@
 // own files. Images in the repository show from it, remote ones as links;
 // fenced code is highlighted.
 import { Marked } from "marked";
-import { highlightFence } from "appos-ui/highlight";
+import { highlightFence } from "alto-ui/highlight";
 
 interface MarkdownHooks {
   /** The folder the document is in: relative links and images resolve against it. */

@@ -1,5 +1,5 @@
 // What a box may fetch, as Alto's cloud Gateway allows it (the kit's checkEgress): https on 443 to a host the app's
-// alto.network lists, every address public. apposd then connects to an address the check answered, so a name that
+// alto.network lists, every address public. altod then connects to an address the check answered, so a name that
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
 import { lookup as dnsLookup } from "node:dns/promises";
 import type { IncomingMessage } from "node:http";
@@ -45,7 +45,7 @@ export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
 }
 
 /**
- * A GET apposd itself sends (a shell's client document, a did:web document): https on 443 to a name, every address it
+ * A GET altod itself sends (a shell's client document, a did:web document): https on 443 to a name, every address it
  * resolves to public (the cloud's address rule), connected to one of them. Unlike a box's fetch it may reach Alto's
  * own hosts, where the shell and Alto's apps live.
  */
@@ -54,9 +54,9 @@ export async function checkedGet(
   lookup: Lookup = systemLookup,
   init: { signal?: AbortSignal | null; headers?: HeadersInit } = {},
 ): Promise<Response> {
-  if (url.protocol !== "https:" || url.port !== "") throw new Error(`apposd fetches https on port 443 only, not ${url.protocol}//${url.host}.`);
+  if (url.protocol !== "https:" || url.port !== "") throw new Error(`altod fetches https on port 443 only, not ${url.protocol}//${url.host}.`);
   const name = url.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(name)) throw new Error(`apposd fetches names, not addresses like ${url.hostname}.`);
+  if (isIP(name)) throw new Error(`altod fetches names, not addresses like ${url.hostname}.`);
   const addresses = await lookup(name).catch(() => [] as string[]);
   if (addresses.length === 0) throw new Error(`couldn't look up ${name}.`);
   if (addresses.some(isPrivateAddress)) throw new Error(`${name} resolves to a private address.`);

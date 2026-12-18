@@ -1,21 +1,21 @@
 // @alto-os/sdk/next: a Next.js build adapter (Next 16.2+, `adapterPath`)
-// that writes the build as an Alto app folder, `<distDir>/appos/`, next to
+// that writes the build as an Alto app folder, `<distDir>/alto/`, next to
 // the normal output, and packs it. The app turns it on in next.config:
 //
-//   import { withAppOS } from "@alto-os/sdk/next";
-//   export default withAppOS({ ...nextConfig }, { out: "dist/app.wbn" });
+//   import { withAlto } from "@alto-os/sdk/next";
+//   export default withAlto({ ...nextConfig }, { out: "dist/app.wbn" });
 //
-// `next dev` is untouched: the adapter only acts in `next build`. `appos
+// `next dev` is untouched: the adapter only acts in `next build`. `alto
 // pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
 // name where the bundle goes with APPOS_OUT, which wins over `out`. Each build
-// names the folder it wrote in node_modules/.appos/next.json, for that CLI. Such a
-// build is only for Alto, so its distDir is <distDir>/cache/appos/, not the
+// names the folder it wrote in node_modules/.alto/next.json, for that CLI. Such a
+// build is only for Alto, so its distDir is <distDir>/cache/alto/, not the
 // app's own: the app's `next build` can run beside it, and `next start` still
 // serves the app's own build.
 //
 // - Prerendered pages, their RSC payloads, static files and static metadata
 //   routes become bundle files, and so does public/, as is.
-// - Route handlers are bundled from source into /_appos/server.js, one
+// - Route handlers are bundled from source into /_alto/server.js, one
 //   `export default { fetch }` module (runtime.ts), declared as the
 //   manifest's alto.server. The Alto cloud runs it as the app's server Worker;
 //   the sandbox's service worker sends the page's requests for those routes
@@ -41,8 +41,8 @@
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns about dynamic pages and middleware, and
 //   `next/image` is built unoptimized.
-// - The folder is then packed into an unsigned .wbn, as appos() packs a Vite
-//   build: withAppOS's `out`, relative to the project folder ("[hash]" works
+// - The folder is then packed into an unsigned .wbn, as alto() packs a Vite
+//   build: withAlto's `out`, relative to the project folder ("[hash]" works
 //   as in pack()), `dist/app.wbn` by default.
 // - The bundling runs on esbuild-wasm, a dependency of @alto-os/sdk:
 //   esbuild's WebAssembly build, which has no install script to approve.
@@ -90,7 +90,7 @@ interface BuildContext {
   config: NextConfig;
 }
 
-const SCRIPT = `<script src="/_appos/next.js"></script>`;
+const SCRIPT = `<script src="/_alto/next.js"></script>`;
 
 /** Where a built file is served in the bundle. HTML pages become `<path>/index.html`. */
 function bundlePath(pathname: string, file: string): string {
@@ -132,11 +132,11 @@ function htmlFiles(dir: string): string[] {
 
 /** Resolves next/server to Alto's shim and server-only to nothing. */
 const nextShims: Plugin = {
-  name: "appos-next-shims",
+  name: "alto-next-shims",
   setup(b) {
     b.onResolve({ filter: /^next\/server(\.js)?$/ }, () => ({ path: sibling("server") }));
-    b.onResolve({ filter: /^(server-only|client-only)$/ }, () => ({ path: "empty", namespace: "appos-empty" }));
-    b.onLoad({ filter: /.*/, namespace: "appos-empty" }, () => ({ contents: "", loader: "js" }));
+    b.onResolve({ filter: /^(server-only|client-only)$/ }, () => ({ path: "empty", namespace: "alto-empty" }));
+    b.onLoad({ filter: /.*/, namespace: "alto-empty" }, () => ({ contents: "", loader: "js" }));
   },
 };
 
@@ -170,7 +170,7 @@ async function appCompiler(projectDir: string): Promise<GenerativeCompiler | und
  * @assistant-ui/next compiles nothing, as `next build` without withAui.
  */
 const generative = (projectDir: string): Plugin => ({
-  name: "appos-use-generative",
+  name: "alto-use-generative",
   setup(b) {
     b.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => {
       const source = readFileSync(path, "utf8");
@@ -270,10 +270,10 @@ const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${item
 
 async function writeApp(
   ctx: BuildContext,
-  { manifest: writeManifest = true }: Pick<AppOSNextOptions, "manifest"> = {},
+  { manifest: writeManifest = true }: Pick<AltoNextOptions, "manifest"> = {},
 ): Promise<{ out: string; routes: string[]; warnings: string[] }> {
   const { outputs, projectDir } = ctx;
-  const out = join(ctx.distDir, "appos");
+  const out = join(ctx.distDir, "alto");
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const put = (path: string, from: string) => {
@@ -287,7 +287,7 @@ async function writeApp(
   // (public/sitemap.xml and app/sitemap.js, public/feed.xml and a dynamic
   // app/feed.xml/route.js), the public file wins, as in `next start`, and the
   // build names it. A page's own file (/about/index.html, /404.html) wins
-  // over a public file at that path, and /_appos/ is Alto's. Links are
+  // over a public file at that path, and /_alto/ is Alto's. Links are
   // followed, and one to nothing is left out, as `next start` does.
   const publicDir = join(projectDir, "public");
   const publicFiles = new Set<string>();
@@ -346,7 +346,7 @@ async function writeApp(
   const fromPublic = new Set<string>();
   for (const path of publicFiles) {
     // In any letter case: on a disk that ignores case, public/_Appos/ is Alto's folder.
-    if (/^\/_appos(\/|$)/i.test(path)) warnings.push(`public${path} is left out of the bundle: /_appos/ holds Alto's own files.`);
+    if (/^\/_alto(\/|$)/i.test(path)) warnings.push(`public${path} is left out of the bundle: /_alto/ holds Alto's own files.`);
     else if (existsSync(join(out, path))) warnings.push(`public${path} is left out of the bundle: a page Next built is served from that file.`);
     else {
       put(path, join(publicDir, path));
@@ -396,11 +396,11 @@ async function writeApp(
   const holders = (value: string) => [...server].flatMap(([name, values]) => (values.has(value) ? [name] : []));
   const configEnv = Object.entries(ctx.config.env ?? {}).filter((e): e is [string, string] => e[1] != null);
   const withheld = configEnv.filter(([k, v]) => !k.startsWith("NEXT_PUBLIC_") && (server.has(k) || holders(v).length)).map(([k]) => k);
-  /** The names /_appos/server.js inlines. */
+  /** The names /_alto/server.js inlines. */
   const inServer = new Set<string>();
 
   if (routes.length) {
-    // /_appos/server.js is public: the page fetches it to run routes itself.
+    // /_alto/server.js is public: the page fetches it to run routes itself.
     // NEXT_PUBLIC_ variables and next.config's env are inlined where the code
     // reads them, as Next inlines them, so only values it reads ship. Server
     // env is not.
@@ -433,7 +433,7 @@ async function writeApp(
     ].join("\n");
     const tsconfig = join(projectDir, "tsconfig.json");
     await build({
-      stdin: { contents: entry, resolveDir: projectDir, sourcefile: "appos-server.js", loader: "js" },
+      stdin: { contents: entry, resolveDir: projectDir, sourcefile: "alto-server.js", loader: "js" },
       bundle: true,
       format: "esm",
       platform: "browser",
@@ -455,14 +455,14 @@ async function writeApp(
     stdin: {
       contents: `import { install } from ${JSON.stringify(sibling("page"))};\ninstall();`,
       resolveDir: projectDir,
-      sourcefile: "appos-page.js",
+      sourcefile: "alto-page.js",
       loader: "js",
     },
     bundle: true,
     format: "iife",
     target: "es2022",
     minify: true,
-    outfile: join(out, "_appos/next.js"),
+    outfile: join(out, "_alto/next.js"),
     logLevel: "warning",
   });
   for (const file of htmlFiles(out)) {
@@ -477,7 +477,7 @@ async function writeApp(
   const index = existsSync(join(out, "index.html")) ? readFileSync(join(out, "index.html"), "utf8") : "";
   let linked = manifestPath(index, "/");
   if (!linked && !writeManifest) {
-    throw new Error("index.html links no web app manifest, and withAppOS's manifest: false adds none. Link one (app/manifest.ts does).");
+    throw new Error("index.html links no web app manifest, and withAlto's manifest: false adds none. Link one (app/manifest.ts does).");
   } else if (!linked) {
     const own = ["manifest.webmanifest", "manifest.json"].find((f) => existsSync(join(out, f)));
     if (!own) writeFileSync(join(out, "manifest.webmanifest"), JSON.stringify(defaultManifest(projectDir, index, "Next.js app"), null, 2) + "\n");
@@ -542,16 +542,16 @@ async function writeApp(
   // as is, scripts included. Name each .env value such a file holds. The scan
   // skips code Next and Alto write: Next's compiled code in /_next/static/,
   // where the values named above put server env (one a loader or another
-  // plugin writes there isn't looked for), and Alto's own /_appos/ files (the
+  // plugin writes there isn't looked for), and Alto's own /_alto/ files (the
   // server module never inlines server env).
-  const isCode = (path: string) => path.startsWith("/_next/static/") || path.startsWith("/_appos/");
+  const isCode = (path: string) => path.startsWith("/_next/static/") || path.startsWith("/_alto/");
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
   const leaked = new Map<string, { page: string[]; route: string[]; public: string[] }>(secrets.map(([k]) => [k, { page: [], route: [], public: [] }]));
   const files = exposed.size || secrets.length ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()) : [];
   for (const file of files.map((e) => join(e.parentPath, e.name)).sort()) {
     const path = "/" + relative(out, file).split(sep).join("/");
     // Alto's own files hold no app value but what the server module inlines; a short one like "true" is in them anyway.
-    if (path === "/_appos/next.js") continue;
+    if (path === "/_alto/next.js") continue;
     const texts = readings(readFileSync(file, "utf8"));
     const holds = (v: string) => texts.some((t) => t.includes(v));
     for (const [k, values] of exposed) {
@@ -587,8 +587,8 @@ async function writeApp(
   return { out, routes: routes.map((r) => r.pathname), warnings };
 }
 
-/** withAppOS's options. */
-export interface AppOSNextOptions {
+/** withAlto's options. */
+export interface AltoNextOptions {
   /** Where `next build` packs the app, relative to the app's folder ("[hash]" works as in pack()). Default dist/app.wbn. */
   out?: string;
   /**
@@ -599,24 +599,24 @@ export interface AppOSNextOptions {
   manifest?: boolean;
 }
 
-// withAppOS's options, for the adapter: Next imports next.config and the adapter in the same process, but not
+// withAlto's options, for the adapter: Next imports next.config and the adapter in the same process, but not
 // necessarily the same copy of this module.
 const OPTIONS = Symbol.for("@alto-os/sdk/next options");
-const options = (): AppOSNextOptions => (globalThis as { [OPTIONS]?: AppOSNextOptions })[OPTIONS] ?? {};
+const options = (): AltoNextOptions => (globalThis as { [OPTIONS]?: AltoNextOptions })[OPTIONS] ?? {};
 
 /**
- * Builds the app for Alto too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`
+ * Builds the app for Alto too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/alto/`
  * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own
  * adapter, still wins.
  */
-export function withAppOS<C extends object>(nextConfig: C, Alto: AppOSNextOptions = {}): C & { adapterPath?: string } {
-  (globalThis as { [OPTIONS]?: AppOSNextOptions })[OPTIONS] = Alto;
+export function withAlto<C extends object>(nextConfig: C, Alto: AltoNextOptions = {}): C & { adapterPath?: string } {
+  (globalThis as { [OPTIONS]?: AltoNextOptions })[OPTIONS] = Alto;
   if (process.env.NEXT_ADAPTER_PATH) return nextConfig;
   return { ...nextConfig, adapterPath: fileURLToPath(import.meta.url) };
 }
 
 /** The file a build names the app folder it wrote in, relative to the app's folder: `{ "app": "<folder>" }`. */
-const NEXT_BUILT = "node_modules/.appos/next.json";
+const NEXT_BUILT = "node_modules/.alto/next.json";
 
 // Next's include for an app's sources, when its tsconfig names none of its own.
 const NEXT_INCLUDE = ["next-env.d.ts", "**/*.mts", "**/*.ts", "**/*.tsx"];
@@ -626,7 +626,7 @@ const NEXT_INCLUDE = ["next-env.d.ts", "**/*.mts", "**/*.ts", "**/*.tsx"];
  * what the app's includes, but for the app's own distDir's types, and the build's own instead. Next writes no include
  * into a tsconfig that extends another, so it is written here. A tsconfig that inherits its include gets Next's.
  */
-function writeAppOSTsconfig(projectDir: string, tsconfig: string, appDistDir: string, distDir: string, file: string) {
+function writeAltoTsconfig(projectDir: string, tsconfig: string, appDistDir: string, distDir: string, file: string) {
   // Read with the parser Next reads a tsconfig with (comments, trailing commas): Next is the app's, as this build is.
   const json = createRequire(join(projectDir, "package.json"))("next/dist/compiled/comment-json") as { parse(text: string): { include?: unknown } };
   const include = json.parse(readFileSync(tsconfig, "utf8")).include;
@@ -651,14 +651,14 @@ const adapter = {
     // A build only for Alto (NEXT_ADAPTER_PATH: `alto pack`, a site that embeds the app) writes its own distDir, so
     // the app's own `next build` can run beside it: in the app's distDir's cache/, which that build keeps when it empties
     // the rest, and which every app already ignores. Its tsconfig is ours, so the app's tsconfig.json stays as it is: in
-    // node_modules/.appos/, as Turbopack reads no tsconfig in `.next`.
+    // node_modules/.alto/, as Turbopack reads no tsconfig in `.next`.
     if (!process.env.NEXT_ADAPTER_PATH) return built;
     const appDistDir = config.distDir ?? ".next";
-    const distDir = join(appDistDir, "cache/appos");
+    const distDir = join(appDistDir, "cache/alto");
     const tsconfig = resolve(projectDir, config.typescript?.tsconfigPath ?? "tsconfig.json");
     if (!existsSync(tsconfig)) return { ...built, distDir };
-    const ours = "node_modules/.appos/tsconfig.json";
-    writeAppOSTsconfig(projectDir, tsconfig, appDistDir, distDir, join(projectDir, ours));
+    const ours = "node_modules/.alto/tsconfig.json";
+    writeAltoTsconfig(projectDir, tsconfig, appDistDir, distDir, join(projectDir, ours));
     return { ...built, distDir, typescript: { ...config.typescript, tsconfigPath: ours } };
   },
   async onBuildComplete(ctx: BuildContext) {
@@ -667,8 +667,8 @@ const adapter = {
     for (const w of warnings) console.warn(`Alto: ${w}`);
     const where = (path: string) => relative(process.cwd(), path) || path;
     console.log(`Alto: wrote ${where(out)}${routes.length ? ` with route handlers ${routes.join(", ")}` : ""}`);
-    // Where the app is, for the appos CLI (`alto pack|sign|push|dev`), which can't tell the distDir Next used.
-    mkdirSync(join(ctx.projectDir, "node_modules/.appos"), { recursive: true });
+    // Where the app is, for the alto CLI (`alto pack|sign|push|dev`), which can't tell the distDir Next used.
+    mkdirSync(join(ctx.projectDir, "node_modules/.alto"), { recursive: true });
     writeFileSync(join(ctx.projectDir, NEXT_BUILT), `${JSON.stringify({ app: relative(ctx.projectDir, out).split(sep).join("/") })}\n`);
     const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.APPOS_OUT || appOut || "dist/app.wbn") });
     console.log(`Alto: packed ${where(out)} into ${where(packed.out)} (${packed.files} files, ${Math.round(packed.size / 1024)} KB)`);

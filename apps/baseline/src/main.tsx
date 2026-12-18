@@ -1,13 +1,13 @@
 // Baseline's page: the file's notes, live for everyone on the file. The state and the commands are the file's
 // Statewire host's (backend/src/host.ts), over cloudTransport; an agent's note shows the moment it is added. Nothing
-// is kept here. Drawn with the kit (appos-ui/kit, .claude/skills/appos-app/design.md): the notes on the ground, the
+// is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/appos-app/design.md): the notes on the ground, the
 // controls floating over them.
 import "./styles.css";
 import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Confirm, Icon, IconButton, Toasts, Waiting, type Toast } from "appos-ui/kit";
-import { useCanWrite } from "appos-ui/live";
+import { Confirm, Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { useCanWrite } from "alto-ui/live";
 import { useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";

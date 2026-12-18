@@ -1,9 +1,9 @@
 import { aiGateway } from "@alto-os/host";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 
 // aiGateway sends each of the app's AI calls to this site's backend (api/ai.ts) and streams the answer back.
 const ai = aiGateway({ url: "/api/ai" });
 
 export default function Host() {
-  return <AppOSApp src="/apps/ai-gateway.wbn" services={{ ai }} permissions={{ ai: "granted" }} style={{ flex: 1 }} />;
+  return <AltoApp src="/apps/ai-gateway.wbn" services={{ ai }} permissions={{ ai: "granted" }} style={{ flex: 1 }} />;
 }

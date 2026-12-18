@@ -3,7 +3,7 @@ import { ancestorsOf, childrenOf, isAncestor, isContainer, reparentOps, type Doc
 import { deleteSelection } from "../state/actions";
 import { useEditor, useEditorState } from "../state/editor";
 import { Icon, type IconName } from "./icons";
-import { composing } from "appos-ui/keys";
+import { composing } from "alto-ui/keys";
 
 const TYPE_ICONS: Record<SceneNode["type"], IconName> = { frame: "frame", rect: "rect", ellipse: "ellipse", line: "line", path: "path", text: "text", group: "group" };
 

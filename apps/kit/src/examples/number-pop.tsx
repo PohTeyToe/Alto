@@ -1,5 +1,5 @@
 import { MinusSignIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
-import { IconButton, NumberPop } from "appos-ui/kit";
+import { IconButton, NumberPop } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Number() {

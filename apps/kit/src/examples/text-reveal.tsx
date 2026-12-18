@@ -1,4 +1,4 @@
-import { TextReveal } from "appos-ui/kit";
+import { TextReveal } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Reveal() {

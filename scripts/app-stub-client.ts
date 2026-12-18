@@ -2,7 +2,7 @@
 // stood in for, since no shell is around the page. The backend is the stub server's /__appos, the file the page runs
 // is the stub's LiveWorker, and the shell's chrome takes no room. Another app's page (alto.embed) or a file
 // (alto.embedFile), what the page says is selected (alto.setSelection) and each backend call, by the way it would go
-// (`calls`: "shell" for Alto's controls, "direct" for the app's own data: controlCall), are kept on window.apposStub,
+// (`calls`: "shell" for Alto's controls, "direct" for the app's own data: controlCall), are kept on window.altoStub,
 // for a check to read, with `appos` itself for a check to call. A sign-in (liveWorker.oauth) takes
 // the tab to the stub's own /dbcr/<DID>/start, as outside Alto. Alto's connections (alto.connections.fetch and list,
 // alto.github) are the stub's platform.connections (app-stub.mjs), the LiveWorker's too: with none given, none is
@@ -40,7 +40,7 @@ const stub = {
   ask: (type: string, data: Record<string, unknown>): Promise<unknown> | undefined =>
     type === "appos:connections" && (data.op === "fetch" || data.op === "list") ? connection(data) : undefined,
 };
-Object.assign(window, { apposStub: stub });
+Object.assign(window, { altoStub: stub });
 
 // The stub's LiveWorker takes the page's requests as its owner (app-stub.mjs), so the page holds that role, as open() says.
 // ?role=editor (or viewer) has the page see itself so instead, and its requests come as someone else's with that role:
@@ -71,7 +71,7 @@ if (localId && __APPOS_STUB_ACTOR__)
   };
 
 const { embed, embedFile, setSelection } = alto;
-/** Keeps what is shown on window.apposStub while it is. */
+/** Keeps what is shown on window.altoStub while it is. */
 const kept = (entry: (typeof stub.embeds)[number], shown: { remove(): void }) => {
   stub.embeds.push(entry);
   return {

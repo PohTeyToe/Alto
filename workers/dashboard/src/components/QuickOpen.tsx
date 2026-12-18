@@ -1,10 +1,10 @@
 // Quick open (⌘K or Ctrl+K, Layout.tsx): an app, a draft in Dev, a file on this device or any host, or a place in Alto
-// (Settings and its panes, accounts, Dev), found by name and opened as Home and Alto's menus open it. Names only (appos-ui/find,
+// (Settings and its panes, accounts, Dev), found by name and opened as Home and Alto's menus open it. Names only (alto-ui/find,
 // as the Files app's search), never what's in a file. The tabs along its foot (the design system's CommandPalette's) keep
 // it to one kind.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { findByName } from "appos-ui/find";
+import { findByName } from "alto-ui/find";
 import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
 import { listApps, type AppSummary } from "../lib/apps";

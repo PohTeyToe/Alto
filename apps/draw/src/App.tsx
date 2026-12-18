@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useStatewire, type StatewireClient } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { useCanWrite } from "appos-ui/live";
+import { useCanWrite } from "alto-ui/live";
 import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 import { moveBoard } from "./move";
 

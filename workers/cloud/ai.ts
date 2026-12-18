@@ -27,7 +27,7 @@ function modelFor(id: string | null): string {
 }
 
 /** A request for Alto's gateway: the Vercel gateway host with Alto's key. */
-export function isApposGatewayCall(request: Request): boolean {
+export function isAltoGatewayCall(request: Request): boolean {
   const url = new URL(request.url);
   return url.hostname === AI_GATEWAY_HOST && request.headers.get("authorization") === `Bearer ${APPOS_GATEWAY_KEY}`;
 }

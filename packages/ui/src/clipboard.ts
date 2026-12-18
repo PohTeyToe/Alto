@@ -1,4 +1,4 @@
-// Copying to the clipboard, the one way Alto's apps do it (appos-ui/clipboard: no components come with it).
+// Copying to the clipboard, the one way Alto's apps do it (alto-ui/clipboard: no components come with it).
 
 /**
  * Copies text, falling back to the older copy command in embedded browsers that refuse the async clipboard. Rejects

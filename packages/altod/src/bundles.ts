@@ -1,6 +1,6 @@
-// The builds apposd keeps: a signed bundle (.wbn) the shell sends, checked as the cloud checks a deploy (the kit's
+// The builds altod keeps: a signed bundle (.wbn) the shell sends, checked as the cloud checks a deploy (the kit's
 // verifyDeploy: signatures, the DID's keys, no downgrade, the actor module), with its LiveWorker module kept beside it.
-// apposd runs only code a kept build carries.
+// altod runs only code a kept build carries.
 import { randomBytes } from "node:crypto";
 import { lstatSync, statSync } from "node:fs";
 import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -24,7 +24,7 @@ export const codePath = (dataDir: string, hash: string) => join(dataDir, "builds
 const onDisk = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
 /**
- * A kept build apposd can run: its row and both its files. One whose files are gone (a partial restore) counts as not
+ * A kept build altod can run: its row and both its files. One whose files are gone (a partial restore) counts as not
  * kept, so the host answers bundle-unknown and the shell sends the build again, which restores them (keepBundle).
  */
 export async function keptBuild(

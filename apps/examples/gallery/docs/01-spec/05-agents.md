@@ -46,7 +46,7 @@ claude mcp add --transport http friction "<file address>/mcp"   # https://appos.
 
 ```sh
 pnpm alto push ./my-app               # in the Alto repo
-node /tmp/appos.mjs push ./my-app      # anywhere, after the curl below
+node /tmp/alto.mjs push ./my-app      # anywhere, after the curl below
 ```
 
 Folders with a `build` script are built first, then `dist/` is packed and signed with a key kept for that folder in `~/.config/appos/keys/`. The app's DID is that key's `did:key`, so pushing again updates the same app and keeps its data. The open dashboard installs it; with no dashboard open, the upload waits for the next one. To sign as your own domain, see [Signing and identity](02-signing.md).
@@ -73,17 +73,17 @@ a cache: Safari clears them when it quits. Keep data that must last in a
 LiveWorker (alto.newLiveFile()). Use relative or root paths (/main.js). For npm packages use an import map to
 https://esm.sh, or build with Vite and push the dist/ folder.
 
-To look like Alto's own apps, build the page with appos-ui
+To look like Alto's own apps, build the page with alto-ui
 (packages/ui in the Alto repo): React and Tailwind v4 with the
 tokens, Geist type and components of nomOS and the Board, light and dark.
-Import appos-ui/styles.css from the app's CSS.
+Import alto-ui/styles.css from the app's CSS.
 
 To install or update an app from a folder:
 
   export APPOS_URL=<your Alto URL>
   export APPOS_TOKEN=<token from .appos-token in the Alto repo>
-  curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o /tmp/appos.mjs
-  node /tmp/appos.mjs push ./my-app        # or a .wbn file
+  curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o /tmp/alto.mjs
+  node /tmp/alto.mjs push ./my-app        # or a .wbn file
 
 Pushing the same folder again updates the app in place: push signs it with
 a key kept for that folder in ~/.config/appos/keys/, so it keeps its

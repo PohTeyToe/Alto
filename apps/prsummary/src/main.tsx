@@ -3,13 +3,13 @@
 // token are kept in the person's file on their host (src/store.ts); Claude runs through Alto (src/agent.ts).
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
-import { isRetryable } from "appos-ui/retry";
-import { confirm } from "appos-ui";
-import { useCanWrite } from "appos-ui/live";
+import { isRetryable } from "alto-ui/retry";
+import { confirm } from "alto-ui";
+import { useCanWrite } from "alto-ui/live";
 import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { APPOS_TOKEN, isUnavailable, routeGithubThroughAppos } from "./github";
+import { APPOS_TOKEN, isUnavailable, routeGithubThroughAlto } from "./github";
 import { openStore, sameRef, type Saved, type Store } from "./store";
 import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
@@ -19,10 +19,10 @@ const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const label = (r: PrRef) => `${r.owner}/${r.repo}#${r.pr}`;
 
-/** GitHub's errors, said as what to do. `viaAppos`: the call went through Alto's GitHub service. */
-function githubProblem(e: unknown, ref: PrRef, viaAppos: boolean): string {
+/** GitHub's errors, said as what to do. `viaAlto`: the call went through Alto's GitHub service. */
+function githubProblem(e: unknown, ref: PrRef, viaAlto: boolean): string {
   const m = message(e);
-  if (viaAppos && /^GitHub 40[34]/.test(m))
+  if (viaAlto && /^GitHub 40[34]/.test(m))
     return `GitHub didn't show ${label(ref)} to you through Alto. If it's private, install Alto's GitHub App on ${ref.owner} (Alto Settings → Connections), or check the link.`;
   if (/^GitHub 401/.test(m)) return "GitHub refused the token. Paste a new one under GitHub token.";
   if (/^GitHub 40[34]/.test(m)) return `GitHub didn't show ${label(ref)} to your token. Give the token read access to ${ref.owner}/${ref.repo} (Contents and Pull requests), or check the link.`;
@@ -31,7 +31,7 @@ function githubProblem(e: unknown, ref: PrRef, viaAppos: boolean): string {
   return status ? `GitHub answered ${status}. Try again.` : m;
 }
 
-routeGithubThroughAppos();
+routeGithubThroughAlto();
 
 // Links leave the app as new pages: a sandboxed frame's popups can't open sites that send COOP (alto.openExternal).
 document.addEventListener("click", (e) => {
@@ -197,14 +197,14 @@ function App({ store }: { store: Store }) {
     const { signal } = controller;
     const log = (line: string) => setLog((prev) => [...prev, line]);
     // Alto's GitHub first; a pasted token only when Alto has none to offer (it then shows Connect GitHub itself).
-    let viaAppos = !needToken || !token;
+    let viaAlto = !needToken || !token;
     const read = async () => {
       try {
-        return await fetchPr(ref, viaAppos ? APPOS_TOKEN : token, signal);
+        return await fetchPr(ref, viaAlto ? APPOS_TOKEN : token, signal);
       } catch (e) {
         signal.throwIfAborted();
-        if (!viaAppos || !isUnavailable(e)) throw e;
-        viaAppos = false;
+        if (!viaAlto || !isUnavailable(e)) throw e;
+        viaAlto = false;
         if (!token) {
           setNeedToken("Alto has no GitHub connected for PR Summaries. Connect it in Alto Settings → Connections, then summarize again.");
           return;
@@ -231,7 +231,7 @@ function App({ store }: { store: Store }) {
       // one there before this run began never is, whatever the clock said then (store.put).
       await save(entry, existing);
     } catch (e) {
-      if (!signal.aborted) setProblem(githubProblem(e, ref, viaAppos));
+      if (!signal.aborted) setProblem(githubProblem(e, ref, viaAlto));
       else if (signal.reason?.name !== "AbortError") setProblem(message(signal.reason));
     } finally {
       controller.abort();

@@ -3,8 +3,8 @@
 // Copies atif-ui (assistant-ui's ATIF transcript, atif-ui-transcript, and every assistant-ui registry item it depends
 // on) into src/, the way `shadcn add` does: each file as the registry ships it in
 // its radix style, at its path under components/assistant-ui/, with only `@/lib/utils` pointed at src/lib/utils.ts
-// (appos-ui's cn). The items' CSS goes to styles.css, where it came from to source.json, and their npm dependencies to
-// package.json: each at the range the item names, else the one package.json has, beside appos-ui (what src/lib/utils.ts
+// (alto-ui's cn). The items' CSS goes to styles.css, where it came from to source.json, and their npm dependencies to
+// package.json: each at the range the item names, else the one package.json has, beside alto-ui (what src/lib/utils.ts
 // re-exports); one no item needs any more goes.
 //
 // <registry> is where the items' JSON is: https://r.assistant-ui.com, or a folder of a registry build
@@ -53,7 +53,7 @@ while (todo.length) {
 }
 
 const dependencies = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
-// package.json's dependencies: appos-ui and the items', each at the range the item names, else package.json's own.
+// package.json's dependencies: alto-ui and the items', each at the range the item names, else package.json's own.
 const pkgPath = join(root, "package.json");
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 const had = pkg.dependencies ?? {};
@@ -66,7 +66,7 @@ if (unranged.length) {
   process.stderr.write(`package.json has no version of ${unranged.join(", ")}, which no item gives a range for: add each with pnpm add --filter atif-ui <name>, and run this again.\n`);
   process.exit(1);
 }
-pkg.dependencies = Object.fromEntries([["appos-ui", had["appos-ui"] ?? "workspace:*"], ...ranged].sort(([a], [b]) => a.localeCompare(b)));
+pkg.dependencies = Object.fromEntries([["alto-ui", had["alto-ui"] ?? "workspace:*"], ...ranged].sort(([a], [b]) => a.localeCompare(b)));
 
 rmSync(src, { recursive: true, force: true });
 const files = new Set();
@@ -81,7 +81,7 @@ for (const it of items.values()) {
   }
 }
 mkdirSync(join(src, "lib"), { recursive: true });
-writeFileSync(join(src, "lib/utils.ts"), '// What the copied files import as "@/lib/utils" (sync.mjs points them here): appos-ui\'s cn.\nexport { cn } from "appos-ui";\n');
+writeFileSync(join(src, "lib/utils.ts"), '// What the copied files import as "@/lib/utils" (sync.mjs points them here): alto-ui\'s cn.\nexport { cn } from "alto-ui";\n');
 
 // The items' CSS: a nested object, as shadcn's registry writes it.
 const css = (rules, indent = "") =>
@@ -96,7 +96,7 @@ const imports = Object.fromEntries(Object.entries(rules).filter(([selector]) => 
 const rest = Object.fromEntries(Object.entries(rules).filter(([selector]) => !selector.startsWith("@import")));
 writeFileSync(
   join(root, "styles.css"),
-  `/* atif-ui's CSS, from its registry items (sync.mjs writes this file). An app imports it after appos-ui/styles.css. */\n${css(imports)}\n@source "./src";\n${css(rest)}\n`,
+  `/* atif-ui's CSS, from its registry items (sync.mjs writes this file). An app imports it after alto-ui/styles.css. */\n${css(imports)}\n@source "./src";\n${css(rest)}\n`,
 );
 
 writeFileSync(

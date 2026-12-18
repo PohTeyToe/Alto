@@ -1,4 +1,4 @@
-import { Dialog } from "appos-ui/kit";
+import { Dialog } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function NewTrip() {

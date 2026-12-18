@@ -114,7 +114,7 @@ try {
   const node = buildAs(version, build);
   /** Signs on this machine with the key file, and uploads with its proof. */
   const local = async () => {
-    node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
+    node([join(repo, "scripts/alto.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
     // The signed file is named for the manifest's name ("PR Summaries" → pr-summaries-…): the feed says which.
     const written = JSON.parse(readFileSync(join(out, "updates.json"), "utf8")).versions.find((v) => v.build === build).src;
     await upload(did, join(out, written), key);
@@ -124,7 +124,7 @@ try {
     await local();
   } else {
     // The same .wbn `alto publish` would sign (and --if-changed compares): packed here, signed by Mint.
-    node([join(repo, "scripts/appos.mjs"), "pack", app, "--no-build", "--out", join(out, "app.wbn")]);
+    node([join(repo, "scripts/alto.mjs"), "pack", app, "--no-build", "--out", join(out, "app.wbn")]);
     let signed;
     try {
       signed = await signWithMint(readFileSync(join(out, "app.wbn")));

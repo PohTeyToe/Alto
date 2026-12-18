@@ -1,10 +1,10 @@
 // Mint's page: your own app store. Your apps, each one identity from its first deploy to production; every deploy with
 // a link that opens it in Alto; promote one to production, roll back to the one before, unlist an app or relist it. The
 // store is the cloud's (workers/cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
-// kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with appos-ui: quiet, no spinners, nothing moves.
+// kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with alto-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { confirm, copyText, Button, CommandLine, Input } from "appos-ui";
+import { confirm, copyText, Button, CommandLine, Input } from "alto-ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 

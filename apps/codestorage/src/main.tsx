@@ -13,7 +13,7 @@
 // recent()).
 // Edits, new files, uploads and deletes collect as changes until Commit
 // writes them as one commit.
-// Drawn with appos-ui, as nomOS and the Board are. A page is made from what it
+// Drawn with alto-ui, as nomOS and the Board are. A page is made from what it
 // reads, then shown whole (render()); its slower parts (the last commit on each
 // file, counts) fill in as they come.
 import "./buffer";
@@ -46,7 +46,7 @@ import {
   SEGMENT_ON,
   SEGMENTS,
   Textarea,
-} from "appos-ui";
+} from "alto-ui";
 import {
   BookMarked,
   BookOpen,
@@ -83,21 +83,21 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType } from "./content";
-import { DiffRows, LineCounts } from "appos-ui/diff";
-import { composing } from "appos-ui/keys";
-import { openAtFirst } from "appos-ui/diff-counts";
+import { DiffRows, LineCounts } from "alto-ui/diff";
+import { composing } from "alto-ui/keys";
+import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
 import { cleanPath, DEFAULT_BRANCH, isSubmodule, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
-import { highlight } from "appos-ui/highlight";
-import { keep, kept } from "appos-ui/kept";
+import { highlight } from "alto-ui/highlight";
+import { keep, kept } from "alto-ui/kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown, scrollToSection } from "./markdown";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadDraft, loadFiles, openFs, putMeta, saveDraft, type Draft, type RepoMeta } from "./store";
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 import { Avatar, fullDate, plural, When } from "./ui";
 
 type View = "code" | "history" | "branches" | "insights" | "clone" | "repos";
@@ -1146,7 +1146,7 @@ function markdownHooks(dir: string) {
   };
 }
 
-/** A Markdown file, in appos-ui's prose (markdown.ts renders and sanitizes it, with its links and images). */
+/** A Markdown file, in alto-ui's prose (markdown.ts renders and sanitizes it, with its links and images). */
 function Markdown({ text, p }: { text: string; p: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1415,7 +1415,7 @@ async function fileView(p: string): Promise<ReactNode> {
   );
 }
 
-/** The file being edited and its text, kept (appos-ui/kept) until Done or Cancel: one per repository. */
+/** The file being edited and its text, kept (alto-ui/kept) until Done or Cancel: one per repository. */
 type KeptEdit = { branch: string; path: string; was: string; text: string };
 const editKey = () => `codestorage:edit:${id}`;
 const keepEdit = (edit: KeptEdit | undefined) => keep(editKey(), edit);

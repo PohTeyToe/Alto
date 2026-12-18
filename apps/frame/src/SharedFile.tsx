@@ -4,7 +4,7 @@
 // through editor.receive. Where this person points and what they selected go out as `presence`.
 import type { LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Offline, Waiting } from "appos-ui/live";
+import { Offline, Waiting } from "alto-ui/live";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, Presence, State } from "../backend/src/host";

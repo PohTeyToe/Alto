@@ -3,7 +3,7 @@
 // each took. The pictures come through the LiveWorker (worker.fetch): only people on the file may see them, and a plain
 // <img src> carries no sign-in.
 import type { LiveWorker } from "@alto-os/sdk";
-import { Button, Input, PANEL, cn } from "appos-ui";
+import { Button, Input, PANEL, cn } from "alto-ui";
 import { AppWindow, Check, ChevronRight, CircleCheck, CircleX, ImageOff, LoaderCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { STEPS, type Answer, type Card, type Check as Checked, type Progress, type Step } from "../backend/src/craft";

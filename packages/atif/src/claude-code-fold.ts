@@ -18,7 +18,7 @@
 // The document doesn't depend on when it was made: a trajectory still running reads as running (convert marks an
 // old one "interrupted" for the pages that read it whole). Every step keeps its own model; the trajectory's model is
 // the one most output came from.
-import { lineCounts } from "appos-ui/diff-counts";
+import { lineCounts } from "alto-ui/diff-counts";
 import type { Action, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 import { NAMESPACE, finish, type LogFold, type Usage } from "./atif.ts";
 import { MESSAGE_NAMESPACE, channelSteps, type ChannelMemo } from "./claude-code-channels.ts";
@@ -64,7 +64,7 @@ function partsOf(content: unknown): OutputContentPart[] {
 
 const STOP: Record<string, string> = { end_turn: "completed", tool_use: "tools", max_tokens: "max_tokens", stop_sequence: "completed", refusal: "refused", pause_turn: "tools", model_context_window_exceeded: "context_limit" };
 
-/** The lines an edit adds and deletes, counted as Alto counts a file's (appos-ui's lineCounts). */
+/** The lines an edit adds and deletes, counted as Alto counts a file's (alto-ui's lineCounts). */
 function changed(before = "", after = ""): [added: number, deleted: number] {
   const { add, del } = lineCounts(before, after);
   return [add, del];

@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "alto": "./bin/appos.js"
+    "alto": "./bin/alto.js"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json && node scripts/stamp.mjs",

@@ -27,7 +27,7 @@ for (const target of targets) {
   for (const slug of slugs) {
     await page.goto(`${base}/#/${slug}`);
     await page.reload();
-    // The app has run once its frame is visible: <AppOSApp> and embedApp hide it until the app's page loaded.
+    // The app has run once its frame is visible: <AltoApp> and embedApp hide it until the app's page loaded.
     const frame = page.locator(".app-body iframe");
     if (await frame.count()) await frame.waitFor({ state: "visible", timeout: 30_000 }).catch(() => {});
     await page.waitForTimeout(500);

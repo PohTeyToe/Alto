@@ -1,6 +1,6 @@
 # React and Vite
 
-`vite build` packs this app into `dist/app.wbn`. A coding agent added `appos()` to [vite.config.ts](app/vite.config.ts). This page embeds the bundle with `<AppOSApp src="/apps/hello.wbn" />`.
+`vite build` packs this app into `dist/app.wbn`. A coding agent added `appos()` to [vite.config.ts](app/vite.config.ts). This page embeds the bundle with `<AltoApp src="/apps/hello.wbn" />`.
 
 ## Notes
 

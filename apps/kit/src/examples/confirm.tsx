@@ -1,4 +1,4 @@
-import { Confirm } from "appos-ui/kit";
+import { Confirm } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function ConfirmExample() {

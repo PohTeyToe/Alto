@@ -1,6 +1,6 @@
 /**
  * The developer commands: `alto push`, `alto dev`, `alto publish` and the rest are dev/commands.mjs (once Alto's
- * scripts/appos.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
+ * scripts/alto.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -18,7 +18,7 @@ type DevCommands = { devCommand(argv: string[]): Promise<void> };
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The copy an install ships: the whole CLI as one file, the commands built in (scripts/cli-bundle.ts, scripts/site.mjs). */
-const SHIPPED = resolve(here, "../dev-tool/appos.mjs");
+const SHIPPED = resolve(here, "../dev-tool/alto.mjs");
 
 /** The commands the one-file CLI has built in (dev/one-file.mjs): it runs those, and looks for no file. */
 let builtIn: DevCommands | undefined;
@@ -59,7 +59,7 @@ export async function runDevTool(argv: string[], io: { err: (text: string) => vo
   if (!commands) {
     const file = devCommandsFile();
     if (!file) {
-      io.err("alto: this install has no developer commands. Run them from an Alto checkout (node scripts/appos.mjs push …), or reinstall the Alto CLI.");
+      io.err("alto: this install has no developer commands. Run them from an Alto checkout (node scripts/alto.mjs push …), or reinstall the Alto CLI.");
       return 1;
     }
     commands = (await import(pathToFileURL(file).href)) as DevCommands;

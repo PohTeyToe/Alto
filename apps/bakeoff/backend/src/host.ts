@@ -61,7 +61,7 @@
 // A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
 // claims a run, runs the agent in a container, and sends what came of it.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -118,7 +118,7 @@ const reject = (message: string, code: string): never => {
   throw new StatewireReject(message, { code });
 };
 const writer = (ctx: StatewireHost.Ctx, what: string) => canWrite(ctx) || reject(`Only the file's owner and editors ${what}.`, "forbidden");
-const owner = (ctx: StatewireHost.Ctx, what: string) => (ctx.caller.claims as AppOSClaims).roles.includes("owner") || reject(`Only the file's owner ${what}.`, "forbidden");
+const owner = (ctx: StatewireHost.Ctx, what: string) => (ctx.caller.claims as AltoClaims).roles.includes("owner") || reject(`Only the file's owner ${what}.`, "forbidden");
 const whole = (value: unknown, what: string) => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : reject(`${what} is a whole number.`, "bad-run"));
 const DID_KEY = /^did:key:z[1-9A-HJ-NP-Za-km-z]{1,100}$/;
 /** A base's ref: a branch, a tag or a commit, as git fetch takes it (no option, no range, no refspec). */

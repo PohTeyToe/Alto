@@ -28,7 +28,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   get it as it's stored; the app doesn't show it.
 - **Members, signed in:** a repository nobody opened to the web clones for
   its members through Alto's own sign-in. Once per machine,
-  `node scripts/appos.mjs git-setup` (or `alto git-setup`) points git at
+  `node scripts/alto.mjs git-setup` (or `alto git-setup`) points git at
   `appos git-credential`; the first clone of each file opens Alto to allow
   git there, and the helper keeps and refreshes that file's token.
   The token is the file's: the person's role, capped

@@ -7,7 +7,7 @@ is code. A slide whose only lines are an h1 and up to two short lines is a title
 
 - **The page** (`src/main.tsx`): every slide small, with a "Too long" mark on one that doesn't fit; Edit, the Markdown
   beside the slide the caret is in; Present, one slide filling the frame (arrows, Space, Page Up and Down, Home, End,
-  Escape; a tap on the left third goes back), asking the browser to keep the screen on. Slides are appos-ui's Markdown,
+  Escape; a tap on the left third goes back), asking the browser to keep the screen on. Slides are alto-ui's Markdown,
   sized to the slide's width (`cqw`), so a thumbnail and the full frame show the same slide.
 - **The file** (`backend/`): the deck is one Markdown text in the LiveWorker's SQLite, with a revision that goes up on
   every change. `backend/src/deck.ts` splits it into slides for both sides. Agents use its MCP tools: `read`, `write`

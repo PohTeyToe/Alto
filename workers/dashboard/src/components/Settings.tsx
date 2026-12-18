@@ -35,7 +35,7 @@ import { stopVoice } from "../lib/capabilities/voice";
 import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
-import { bgColors, bgGradient } from "appos-ui/kit/bg-colors";
+import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { BACKGROUNDS, THEMES, background, backgroundMotion, onThemeChanged, setBackground, setBackgroundMotion, setTheme, shellScheme, theme } from "../lib/theme";
 import { Icon, type IconName } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";

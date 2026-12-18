@@ -45,9 +45,9 @@
       "explain"
     ],
     "./next": [
-      "AppOSNextOptions",
+      "AltoNextOptions",
       "default",
-      "withAppOS"
+      "withAlto"
     ],
     "./pack": [
       "PackOptions",
@@ -55,11 +55,11 @@
       "pack"
     ],
     "./vite": [
-      "AppOSPluginOptions",
-      "appos"
+      "AltoPluginOptions",
+      "alto"
     ],
     "./statewire": [
-      "AppOSClaims",
+      "AltoClaims",
       "FileEvents",
       "Sql",
       "canWrite",
@@ -69,7 +69,9 @@
     ]
   },
   "approvedBy": {
-    "./statewire": "Simon, Dec 15, AUI-1009 step 13: Statewire for Alto apps ships as this entry, not as a package of its own",
-    ".": "Simon, Dec 17, AUI-1052 steps 5-6: the app API's object is alto (was appos), with no appos alias"
+    "./statewire": "Simon, Dec 15, AUI-1009 step 13: Statewire for Alto apps ships as this entry, not as a package of its own; Dec 18, AUI-1099: AltoClaims (was AppOSClaims)",
+    ".": "Simon, Dec 17, AUI-1052 steps 5-6: the app API's object is alto (was appos), with no appos alias",
+    "./next": "Simon, Dec 18, AUI-1099: withAlto and AltoNextOptions (were withAppOS, AppOSNextOptions), with no aliases",
+    "./vite": "Simon, Dec 18, AUI-1099: alto() and AltoPluginOptions (were appos(), AppOSPluginOptions), with no aliases"
   }
 }

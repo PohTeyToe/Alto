@@ -13,7 +13,7 @@
 // this page heard since added on top (useRecording). A save that fails otherwise shows, and is tried again while it may
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { isRetryable } from "appos-ui/retry";
+import { isRetryable } from "alto-ui/retry";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
 import type { SessionState } from "@shared/protocol";

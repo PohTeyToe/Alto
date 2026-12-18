@@ -10,7 +10,7 @@
 // a method the page calls: the class's own role checks hold. A tool that changes the file checks the caller's roles
 // itself too (rolesOf), so its refusal comes before any other.
 import { resource } from "@assistant-ui/tap";
-import { statewireFile, type AppOSClaims, type Sql } from "@alto-os/sdk/statewire";
+import { statewireFile, type AltoClaims, type Sql } from "@alto-os/sdk/statewire";
 import { useMcpServer, type StatewireMcp } from "statewire/mcp";
 
 type Options = Pick<StatewireMcp.Options<StatewireMcp.Tools, {}>, "name" | "instructions" | "tools">;
@@ -18,7 +18,7 @@ type Options = Pick<StatewireMcp.Options<StatewireMcp.Tools, {}>, "name" | "inst
 const ToolsHost = resource((options: Options) => ({ mcp: useMcpServer(options) }));
 
 /** The caller's roles on the file: ["owner"], ["editor"] or ["viewer"]. */
-export const rolesOf = (caller: StatewireMcp.Context["caller"]): readonly string[] => (caller.claims as AppOSClaims | undefined)?.roles ?? [];
+export const rolesOf = (caller: StatewireMcp.Context["caller"]): readonly string[] => (caller.claims as AltoClaims | undefined)?.roles ?? [];
 
 /** onMcp's handler: build it once per LiveWorker, on its first request (env.alto is ready then). */
 export const mcpTools = (options: Options, env: unknown, sql: Sql): ((request: Request) => Promise<Response>) => statewireFile(() => ToolsHost(options), env, sql);

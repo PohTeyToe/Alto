@@ -1,5 +1,5 @@
 // The small pieces CodeStorage's pages share: avatars, times and counts.
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 
 function hash(text: string): number {
   let h = 0;

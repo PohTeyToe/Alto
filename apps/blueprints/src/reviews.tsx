@@ -5,8 +5,8 @@
 //             (or takes one back).
 // He still reviews the change himself; this page is where his hunches meet the agent's. Quiet like the rest: one tap
 // records an answer, nothing moves on its own.
-import { Button, cn, ConfirmButton, Input, Select } from "appos-ui";
-import { LineCounts } from "appos-ui/diff";
+import { Button, cn, ConfirmButton, Input, Select } from "alto-ui";
+import { LineCounts } from "alto-ui/diff";
 import { useEffect, useRef, useState } from "react";
 import type { Answer, Evidence, Hunch, Miss, PrincipleTrust, Review, ReviewSummary, Trust } from "../backend/src/reviews";
 import { inline } from "./markdown";

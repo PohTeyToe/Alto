@@ -44,7 +44,7 @@ import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
 import { invocationLine, logText, readerGone, routeOf, type TracedInvocation } from "./invocation-log";
 import { readJson } from "./bodies";
-import { gatewayResponse, isApposGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
+import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
 import { AiAccount } from "./ai-account";
 import { storageDid } from "./did-alias";
@@ -737,7 +737,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const { allow, app, user, apis } = this.ctx.props as { allow: Network; app: string; user?: string; apis?: Api[] };
     const url = new URL(request.url);
-    if (user && isApposGatewayCall(request)) {
+    if (user && isAltoGatewayCall(request)) {
       if (!declares(apis, "ai")) {
         log("ai", { app, status: 403, refused: "not-declared" });
         return refusalResponse({ status: 403, type: "invalid_request_error", code: "not-declared", message: notDeclared("ai") });

@@ -34,7 +34,7 @@ The app's feed is the `updates.json` that lists its builds. For a `did:web` or `
 ```json
 "service": [{
   "id": "did:web:simonfarshid.com:apps:todo#updates",
-  "type": "AppOSUpdates",
+  "type": "AltoUpdates",
   "serviceEndpoint": "https://simonfarshid.com/apps/todo/updates.json"
 }]
 ```

@@ -1,4 +1,4 @@
-import { AvatarGroup } from "appos-ui/kit";
+import { AvatarGroup } from "alto-ui/kit";
 
 const PEOPLE = ["Ana Sousa", "Theo Park", "Mina Cole", "Jun Ito", "Lea Roy", "Sam Diaz", "Noor Aziz"].map((name) => ({ name }));
 

@@ -1,5 +1,5 @@
 import { GridViewIcon, Image01Icon, Note01Icon, Share03Icon, TextIcon } from "@hugeicons/core-free-icons";
-import { Icon, IconButton } from "appos-ui/kit";
+import { Icon, IconButton } from "alto-ui/kit";
 
 export default function Bar() {
   return (

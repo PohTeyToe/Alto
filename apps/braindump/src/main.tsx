@@ -1,12 +1,12 @@
 // Brain Dump's page, kept to one thing: a box that takes what you say or type, a Format button with four shapes to
 // pick from, and the result beside it (one at a time: a new one replaces the last). The dump and its formatted versions are the file's Statewire host's (backend/src/host.ts), live for
 // everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI (format.ts).
-// Drawn with appos-ui, as the other apps are. A prototype.
+// Drawn with alto-ui, as the other apps are. A prototype.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { Button, cn, confirm } from "appos-ui";
-import { Offline, useCanWrite, Waiting } from "appos-ui/live";
+import { Button, cn, confirm } from "alto-ui";
+import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";

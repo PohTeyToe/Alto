@@ -1,4 +1,4 @@
-// Keys the way Alto's apps read them (appos-ui/keys: no components come with it).
+// Keys the way Alto's apps read them (alto-ui/keys: no components come with it).
 
 /**
  * Whether a key press belongs to an input method that is composing text (Japanese, Chinese, Korean…): its Enter picks a

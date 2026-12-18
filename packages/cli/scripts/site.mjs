@@ -68,7 +68,7 @@ function tgz(dir) {
 /**
  * Every relative import in the package's own scripts (bin/, the compiled dist/, the plugins') names a file the package
  * ships: a CLI whose bin imports a file left out of PACKAGE_FILES dies on its first line, and so can't update itself
- * (0.1.0 shipped bin/appos.js without the bin/failure-log.js it imports). Throws, naming each one, so the deploy fails.
+ * (0.1.0 shipped bin/alto.js without the bin/failure-log.js it imports). Throws, naming each one, so the deploy fails.
  */
 function importsResolve(dir) {
   const missing = [];
@@ -98,7 +98,7 @@ async function pack() {
     // Imported here, not at the top: it loads vite, and --sign (which holds the release key) must load only node's own
     // modules and src/release.ts.
     const { bundleCli } = await import("../../../scripts/cli-bundle.ts");
-    writeFileSync(join(dir, "dev-tool/appos.mjs"), await bundleCli(), { mode: 0o755 });
+    writeFileSync(join(dir, "dev-tool/alto.mjs"), await bundleCli(), { mode: 0o755 });
     const { name, version, description, license, type, bin, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));
     writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version, description, license, type, bin, dependencies, engines, repository }, null, 2)}\n`);
     const packed = (stamp) => (writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`), tgz(dir));

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type SpendLimit, type SpendStore } from "@alto-os/host";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 import { echoModel } from "./echo-model";
 
 const LIMITS: SpendLimit[] = [0.01, 1, null];
@@ -25,7 +25,7 @@ export default function Host() {
           </label>
         ))}
       </div>
-      <AppOSApp
+      <AltoApp
         src="/apps/spend-limit.wbn"
         services={{ ai: echoModel }}
         permissions={{ ai: "granted" }}

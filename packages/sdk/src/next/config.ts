@@ -90,7 +90,7 @@ const emptyWebpackConfig = () => ({
 /** What next.config's webpack() makes of an empty config for the server or the client compiler. Throws what webpack() throws. */
 function readWebpack(config: NextConfig, projectDir: string, isServer: boolean): Partial<ReturnType<typeof emptyWebpackConfig>> {
   const empty = emptyWebpackConfig();
-  const context = { isServer, dev: false, nextRuntime: isServer ? "nodejs" : undefined, dir: projectDir, buildId: "appos", config, defaultLoaders: {}, webpack: webpackStandIn() };
+  const context = { isServer, dev: false, nextRuntime: isServer ? "nodejs" : undefined, dir: projectDir, buildId: "alto", config, defaultLoaders: {}, webpack: webpackStandIn() };
   return (config.webpack?.(empty, context) ?? empty) as Partial<typeof empty>;
 }
 

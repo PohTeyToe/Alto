@@ -1,5 +1,5 @@
 import { TextAlignCenterIcon, TextAlignLeft01Icon, TextAlignRight01Icon } from "@hugeicons/core-free-icons";
-import { ChoiceField, Segments, Switch } from "appos-ui/kit";
+import { ChoiceField, Segments, Switch } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Choices() {

@@ -24,7 +24,7 @@ const fail = (why) => {
 const { craft, work = "/work", kit = "/appos", max } = JSON.parse(process.argv[1] ?? "{}");
 // A convert run's app is in dist/, or, built with @alto-os/sdk/vite's appos() (which leaves only app.wbn in dist/),
 // in the unpacked build appos() keeps beside it.
-const dist = (craft === undefined ? ["dist", "node_modules/.appos/dist"] : ["dist", "build", "out", "."]).map((d) => join(work, d)).find((d) => existsSync(join(d, "index.html")));
+const dist = (craft === undefined ? ["dist", "node_modules/.alto/dist"] : ["dist", "build", "out", "."]).map((d) => join(work, d)).find((d) => existsSync(join(d, "index.html")));
 if (!dist) fail(`There's no built app: ${craft === undefined ? "dist/index.html is missing" : "app/ has no index.html, in dist/, build/, out/ or itself"}.`);
 const app = join(tmp, "app");
 // Links are followed: what they point at in this container is copied, nothing outside it.
@@ -61,7 +61,7 @@ delete appos.network;
 manifest.alto = appos;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
-const cli = (args) => execFileSync(process.execPath, [join(kit, "scripts/appos.mjs"), ...args], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const cli = (args) => execFileSync(process.execPath, [join(kit, "scripts/alto.mjs"), ...args], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const key = join(tmp, "key.pem");
 let did;
 try {

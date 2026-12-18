@@ -4,10 +4,10 @@
   "version": "0.0.1",
   "type": "module",
   "bin": {
-    "alto": "scripts/appos.mjs"
+    "alto": "scripts/alto.mjs"
   },
   "scripts": {
-    "alto": "node scripts/appos.mjs",
+    "alto": "node scripts/alto.mjs",
     "land": "node scripts/land.mjs",
     "prepare": "sh scripts/pre-push.sh install",
     "dev": "vite -c workers/dashboard/vite.config.ts",
@@ -36,7 +36,7 @@
     "@atcute/identity-resolver": "3.0.0",
     "@atcute/oauth-node-client": "3.0.0",
     "@alto-os/sdk": "workspace:*",
-    "appos-ui": "workspace:*",
+    "alto-ui": "workspace:*",
     "atif": "workspace:*",
     "atif-ui": "workspace:*",
     "aui-auth": "0.5.3",

@@ -1,4 +1,4 @@
-import { Chart } from "appos-ui/kit/chart";
+import { Chart } from "alto-ui/kit/chart";
 import { Bar } from "diagrammatic";
 
 const PLACES = [

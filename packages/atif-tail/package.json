@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@assistant-ui/tap": "0.9.28",
-    "appos-ui": "workspace:*",
+    "alto-ui": "workspace:*",
     "atif": "workspace:*",
     "atif-ui": "workspace:*",
     "react": "19.3.1",

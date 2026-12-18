@@ -2,7 +2,7 @@
 // this process, so a change can be seen and screenshotted live with no Alto shell, cloud or real file.
 //
 //   - The page is served with the app's own Vite config. Its "@alto-os/sdk" is scripts/app-stub-client.ts: the real
-//     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.apposStub; the
+//     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.altoStub; the
 //     Files app's alto.files.* is a small index in memory, scripts/app-stub-files.ts). ?role=editor (or viewer) makes the
 //     page and its requests to the LiveWorker someone else's with that role.
 //   - The LiveWorker is the class the manifest's alto.actors names, from the app's backend, wrapped as the platform
@@ -61,13 +61,13 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   const [className] = Object.keys(manifest.alto.actors ?? {});
   const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));
 
-  // The platform's module (appos.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
+  // The platform's module (alto.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
   let modules;
-  // __apposRpc's answer for a method the class doesn't have (runtime.ts FACET_NO_METHOD), from the runtime below.
+  // __altoRpc's answer for a method the class doesn't have (runtime.ts FACET_NO_METHOD), from the runtime below.
   let noMethod;
   const facetModules = {
     name: "app-stub-facet",
-    resolveId: (id, importer) => (id === "virtual:app-stub" ? "\0app-stub/appos.js" : importer === "\0app-stub/appos.js" && id.startsWith("./") && modules[id.slice(2)] ? "\0app-stub/" + id.slice(2) : null),
+    resolveId: (id, importer) => (id === "virtual:app-stub" ? "\0app-stub/alto.js" : importer === "\0app-stub/alto.js" && id.startsWith("./") && modules[id.slice(2)] ? "\0app-stub/" + id.slice(2) : null),
     load: (id) => (id.startsWith("\0app-stub/") ? modules[id.slice("\0app-stub/".length)].js : null),
   };
   const cloudflareWorkers = {
@@ -96,7 +96,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
       const { method, args } = JSON.parse(body.toString("utf8") || "{}");
       const caller = { user: headers.get("x-appos-user"), roles: (headers.get("x-appos-roles") ?? "").split(",").filter(Boolean) };
       try {
-        const result = await to.__apposRpc(method, Array.isArray(args) ? args : [], caller);
+        const result = await to.__altoRpc(method, Array.isArray(args) ? args : [], caller);
         const refused = noMethod(result);
         if (refused !== undefined) {
           res.writeHead(404, { "content-type": "application/json" });
@@ -145,7 +145,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     if (refused) return sendJson(res, 400, { error: "bad-client", message: refused });
     const redirectUri = oauth.redirectUriFor(url, manifest.alto.did);
     const state = async () => {
-      const r = await worker.__apposOAuth("state", def, {});
+      const r = await worker.__altoOAuth("state", def, {});
       return sendJson(res, 200, r.status === "needs-client" ? { status: r.status, redirectUri } : r);
     };
     if (op === "state") return state();
@@ -157,14 +157,14 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     }
     if (op === "forget-client" || op === "sign-out") {
       if (op === "forget-client") oauthClients.delete(def.clientId);
-      await worker.__apposOAuth("sign-out", def, {});
+      await worker.__altoOAuth("sign-out", def, {});
       return state();
     }
     if (op !== "start") return sendJson(res, 400, { error: "bad-op" });
     const flowNonce = oauth.newNonce();
     const stateNonce = oauth.newNonce();
     const stateValue = oauth.fileRef(FILE(), stateNonce);
-    const r = await worker.__apposOAuth("start", def, { state: stateValue, redirectUri });
+    const r = await worker.__altoOAuth("start", def, { state: stateValue, redirectUri });
     if (!r.url) return sendJson(res, 409, { error: "needs-client", message: "Give this app an OAuth client first.", redirectUri });
     oauth.keepFlow(flowStore, flowNonce, { owner: OWNER, state: stateValue, url: r.url, at: Date.now() }, stateNonce);
     sendJson(res, 200, { startUrl: `${url}/dbcr/${manifest.alto.did}/start?${new URLSearchParams({ flow: oauth.fileRef(FILE(), flowNonce) })}` });
@@ -186,7 +186,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     else {
       const code = u.searchParams.get("code");
       const error = u.searchParams.get("error");
-      const r = await worker.__apposOAuth("finish", null, code && error === null ? { state: taken.flow.state, code } : { state: taken.flow.state, error: oauth.errorCode(error) });
+      const r = await worker.__altoOAuth("finish", null, code && error === null ? { state: taken.flow.state, code } : { state: taken.flow.state, error: oauth.errorCode(error) });
       outcome = r.ok ? "done" : r.error === "denied" ? "access_denied" : "failed";
     }
     // No shell here: back to the page itself, which asks its file how it went.
@@ -211,7 +211,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     sendJson(res, 200, await connections(req.headers["x-appos-ticket"] ?? null, op, input));
   }
   // @alto-os/sdk's ask(), the one way a page asks Alto's shell, offers each ask to the stub client's stand-ins first
-  // (window.apposStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
+  // (window.altoStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
   // Vite's ids are forward-slashed on every OS.
   const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));
   const shellAsks = {
@@ -223,7 +223,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
       if (code.split(at).length !== 2) throw new Error(`app-stub: no one ask() in ${clientIndex} to stand in for.`);
       return `${code.replace(at, "\nfunction shellAsk<T>(")}
 function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: number, transfer?: Transferable[]): Promise<T> {
-  const stub = (globalThis as { apposStub?: { ask(type: string, data: Record<string, unknown>): Promise<T> | undefined } }).apposStub;
+  const stub = (globalThis as { altoStub?: { ask(type: string, data: Record<string, unknown>): Promise<T> | undefined } }).altoStub;
   return stub?.ask(type, data) ?? shellAsk<T>(type, data, timeoutMs, transfer);
 }
 `;
@@ -312,7 +312,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     ...more,
     connections,
   };
-  const attach = (w, name) => w.__apposAttach(platform, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name, owner: OWNER }, origins: [url] });
+  const attach = (w, name) => w.__altoAttach(platform, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name, owner: OWNER }, origins: [url] });
   attach(worker, "stub");
   let other;
   kept = () => {

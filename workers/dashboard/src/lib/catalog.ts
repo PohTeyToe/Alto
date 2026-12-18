@@ -214,8 +214,8 @@ let access: { key: string; open: Promise<boolean> } | undefined;
 function storeAccess(key: string): Promise<boolean> {
   if (access?.key !== key) {
     // Only the session Home started can use its access check. A session refresh drops both (cloud.ts).
-    const initial = window.apposHome?.store;
-    delete window.apposHome;
+    const initial = window.altoHome?.store;
+    delete window.altoHome;
     const open = initial ?? fetch(new URL(CATALOG_URL, location.href), { method: "HEAD", cache: "no-cache", credentials: "same-origin" }).then(
       (res) => res.ok,
       () => false,

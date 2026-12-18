@@ -112,7 +112,7 @@ command -v alto >/dev/null 2>&1 || { echo "board: the Alto CLI isn't installed a
 exec alto board "$@"
 `;
 /** The marker line of the shim before the CLI was alto (AUI-1052): such a shim is this CLI's too, and is rewritten. */
-const OLD_SHIM_MARK = "# The board command of the app" + "OS CLI (" + "appos setup): the Board's commands, as " + "appos board runs them.";
+const OLD_SHIM_MARK = "# The board command of the appOS CLI (" + "appos setup): the Board's commands, as " + "appos board runs them.";
 
 /** Whether a file is a board shim alto wrote: this text, or an older one with the same header line. */
 function isShim(file: string): boolean {
@@ -177,7 +177,7 @@ export function refreshShim(): void {
 const BOARD_PLUGIN_ID = "board@agentbase";
 
 /** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run alto then. */
-function boardIsAppos(): boolean {
+function boardIsAlto(): boolean {
   const board = onPath("board");
   return !board || isShim(board);
 }
@@ -254,7 +254,7 @@ export async function setup(options: { plugin?: boolean; shim?: boolean } = {}):
   if (plugin) notes.push(plugin.note);
   const shim = options.shim === false ? undefined : installShim();
   if (shim) notes.push(shim.note);
-  const removed = plugin?.ok && boardIsAppos() ? await removeBoardPlugin() : undefined;
+  const removed = plugin?.ok && boardIsAlto() ? await removeBoardPlugin() : undefined;
   if (removed) notes.push(removed);
   writeJson(setupFile(), {});
   return { notes };

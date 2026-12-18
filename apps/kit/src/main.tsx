@@ -1,8 +1,8 @@
 // Kit: the design system of Alto apps, to look at. A page for each part, and the kit's own pieces for everything.
 import "./styles.css";
 import { Layers01Icon } from "@hugeicons/core-free-icons";
-import { Icon, Item, Menu, Toasts, type Toast, useNarrow } from "appos-ui/kit";
-import { ThemeToggle } from "appos-ui/kit/theme";
+import { Icon, Item, Menu, Toasts, type Toast, useNarrow } from "alto-ui/kit";
+import { ThemeToggle } from "alto-ui/kit/theme";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import skill from "../../../.claude/skills/appos-app/SKILL.md?raw";

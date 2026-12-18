@@ -1,4 +1,4 @@
-import { Orb } from "appos-ui/kit/orb";
+import { Orb } from "alto-ui/kit/orb";
 import { useState } from "react";
 
 export default function Orbs() {

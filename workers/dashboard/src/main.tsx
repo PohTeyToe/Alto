@@ -53,16 +53,16 @@ const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Age
 // shell among it). The page never uses one: in Desktop it says so and starts nothing, no app loads, so a stale
 // Desktop.app gives no page of Alto a way in. Only Desktop's own bridge says so: other Electron apps (nomOS.app, Slack,
 // editors' webviews) run Alto as any browser.
-const isApposDesktop = () => "apposDesktop" in window;
+const isAltoDesktop = () => "altoDesktop" in window;
 
-if (isApposDesktop()) {
+if (isAltoDesktop()) {
   createRoot(document.getElementById("root")!).render(
     <div className="app-message" role="alert">
       <h2>Alto Desktop is gone</h2>
       <p>Use Alto in your browser at {location.origin}. You can delete the Desktop app.</p>
     </div>,
   );
-  window.apposStarted = true;
+  window.altoStarted = true;
 } else {
   start();
 }
@@ -138,7 +138,7 @@ function start() {
   );
 
   // The entry and its imports ran. The inline startup check can leave this page alone.
-  window.apposStarted = true;
+  window.altoStarted = true;
 
   requestAnimationFrame(() => {
     startUpdateChecks();

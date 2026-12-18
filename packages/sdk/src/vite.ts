@@ -2,17 +2,17 @@
 // unsigned .wbn, for a site to embed (as pack() does; an unsigned bundle's
 // identity is its URL, so the site serves it itself). Node only.
 //
-//   import { appos } from "@alto-os/sdk/vite";
-//   export default defineConfig({ plugins: [react(), appos({ out: "../public/apps/assistant.wbn" })] });
+//   import { alto } from "@alto-os/sdk/vite";
+//   export default defineConfig({ plugins: [react(), alto({ out: "../public/apps/assistant.wbn" })] });
 //
-// `vite build` then writes the app into node_modules/.appos/dist/ and packs
+// `vite build` then writes the app into node_modules/.alto/dist/ and packs
 // it into build.outDir/app.wbn (dist/app.wbn), so dist/ holds only the
 // bundle. Alto finds an app's manifest by its index.html's <link
 // rel="manifest">. A page that links none gets a link: to public/'s
 // manifest.webmanifest or manifest.json, else to a manifest.webmanifest the
 // build writes and `vite` (dev) serves (default-manifest.ts says what it
-// holds). An app with a server names it (`server`), as withAppOS finds a
-// Next app's route handlers: the build bundles it into _appos/server.js and
+// holds). An app with a server names it (`server`), as withAlto finds a
+// Next app's route handlers: the build bundles it into _alto/server.js and
 // declares it in the manifest. A LiveWorker whose manifest names its source
 // (`"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`) is
 // bundled into the app as one module (backend/Game.js), and the manifest names that. The build also lists the Alto APIs the app's
@@ -31,10 +31,10 @@ import { startupInput } from "./startup.ts";
 
 /** The page side that runs the server where Alto has no cloud for it: next/page.ts, or the published next-page.js. */
 const PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./next/page.ts" : "./next-page.js", import.meta.url));
-const PAGE_ID = "virtual:appos-page";
+const PAGE_ID = "virtual:alto-page";
 
 /** Where `vite build` writes the app before it is packed, relative to the Vite root. */
-const STAGE = "node_modules/.appos/dist";
+const STAGE = "node_modules/.alto/dist";
 
 /** Whether `path` is strictly inside `dir`. */
 const inside = (dir: string, path: string) => {
@@ -42,11 +42,11 @@ const inside = (dir: string, path: string) => {
   return r !== "" && !r.startsWith("..") && !isAbsolute(r);
 };
 
-export interface AppOSPluginOptions {
+export interface AltoPluginOptions {
   /**
    * Where to write the .wbn, relative to the Vite root (default "app.wbn" in `build.outDir`, so "dist/app.wbn").
    * "[hash]" in the name becomes the first 12 hex digits of its SHA-256. Vite's unpacked build goes to
-   * node_modules/.appos/dist/, and `build.outDir` holds only the bundle: a build empties it first, as Vite does, when
+   * node_modules/.alto/dist/, and `build.outDir` holds only the bundle: a build empties it first, as Vite does, when
    * `out` is inside it and it is inside the root.
    */
   out?: string;
@@ -59,10 +59,10 @@ export interface AppOSPluginOptions {
    */
   manifest?: boolean;
   /**
-   * The app's server, as withAppOS makes one of a Next app's route handlers. `main`, relative to the Vite root, is a
+   * The app's server, as withAlto makes one of a Next app's route handlers. `main`, relative to the Vite root, is a
    * module whose default export is `{ fetch(request) }` (a WinterTC module; it may use import.meta.glob and the app's
    * aliases); `routes` are the paths it answers, Next-style ("/api/chat", "/api/items/[id]", "/docs/[...slug]"), 1 to
-   * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's alto.server, and puts a
+   * 256. `vite build` bundles it into _alto/server.js, declares it as the manifest's alto.server, and puts a
    * small script in the page. Inside Alto, the app's requests to those paths then go to its server in the Alto
    * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.
    * Every file of a bundle is public, the server's too: secrets go in `alto secrets`, never in its code.
@@ -71,13 +71,13 @@ export interface AppOSPluginOptions {
 }
 
 /**
- * Builds the app into node_modules/.appos/dist/ and packs it into `out` (in `build.outDir`) once `vite build` has
+ * Builds the app into node_modules/.alto/dist/ and packs it into `out` (in `build.outDir`) once `vite build` has
  * written it, and links (and, for an app without one, writes) a
  * web app manifest when index.html links none.
  */
-export function appos({ out, manifest: writeManifest = true, server }: AppOSPluginOptions = {}): Plugin {
+export function alto({ out, manifest: writeManifest = true, server }: AltoPluginOptions = {}): Plugin {
   if (server && (!server.main || !Array.isArray(server.routes) || !server.routes.length)) {
-    throw new Error('appos(): server must be { main: "server.ts", routes: ["/api/chat"] }.');
+    throw new Error('alto(): server must be { main: "server.ts", routes: ["/api/chat"] }.');
   }
   let config: ResolvedConfig;
   // The app's build.outDir, which holds only the bundle; Vite's own build goes to STAGE.
@@ -105,7 +105,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
     return { href: `${config.base}manifest.webmanifest`, source: `${JSON.stringify(defaultManifest(config.root, expanded, "App"), null, 2)}\n` };
   };
   return {
-    name: "appos",
+    name: "alto",
     // The bundle is the app's page and what it loads: a server-side (SSR) build of the same config isn't packed.
     applyToEnvironment: (environment) => environment.config.consumer === "client",
     configEnvironment(name, env, { command }) {
@@ -118,7 +118,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
       config = resolved;
       // A bundle is its app's whole origin: its files sit at the root, so a page built for a subfolder loads nothing.
       if (resolved.command === "build" && !["/", "./", ""].includes(resolved.base)) {
-        throw new Error(`appos(): base is ${JSON.stringify(resolved.base)}, but an Alto bundle serves the app from its root. Set base to "/" or "./" (or leave it out).`);
+        throw new Error(`alto(): base is ${JSON.stringify(resolved.base)}, but an Alto bundle serves the app from its root. Set base to "/" or "./" (or leave it out).`);
       }
     },
     resolveId(id) {
@@ -185,21 +185,21 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
       // The APIs the code calls, in the manifest's alto.apis: what it adds, said.
       const manifestFile = linkedManifest(outDir);
       const said = manifestFile && uses?.declare(manifestFile, outDir);
-      if (said) config.logger.warn(`appos: ${said}`);
+      if (said) config.logger.warn(`alto: ${said}`);
       const r = await pack({ dir: outDir, out: target });
-      config.logger.info(`appos: packed ${relative(root, outDir) || "."} into ${relative(root, r.out)} (${r.files} files, ${Math.round(r.size / 1024)} KB)`);
+      config.logger.info(`alto: packed ${relative(root, outDir) || "."} into ${relative(root, r.out)} (${r.files} files, ${Math.round(r.size / 1024)} KB)`);
     },
   };
 }
 
 /**
- * Bundles the app's server into `outDir`/_appos/server.js with Vite (the app's aliases and defines, import.meta.glob),
+ * Bundles the app's server into `outDir`/_alto/server.js with Vite (the app's aliases and defines, import.meta.glob),
  * one module with nothing to import, and declares it, with its routes, as the manifest's alto.server.
  */
 async function buildServer(config: ResolvedConfig, server: { main: string; routes: string[] }, outDir: string): Promise<void> {
   const { build } = await import("vite");
   const entry = resolve(config.root, server.main);
-  if (!existsSync(entry)) throw new Error(`appos(): server.main ${server.main} doesn't exist (it is relative to the Vite root, ${config.root}).`);
+  if (!existsSync(entry)) throw new Error(`alto(): server.main ${server.main} doesn't exist (it is relative to the Vite root, ${config.root}).`);
   const file = join(outDir, SERVER_MAIN);
   mkdirSync(dirname(file), { recursive: true });
   await build({
@@ -220,7 +220,7 @@ async function buildServer(config: ResolvedConfig, server: { main: string; route
     },
   });
   const manifestFile = linkedManifest(outDir);
-  if (!manifestFile) throw new Error("appos(): an app with a server needs a web app manifest, to declare it in.");
+  if (!manifestFile) throw new Error("alto(): an app with a server needs a web app manifest, to declare it in.");
   declareServer(manifestFile, [...server.routes]);
 }
 
@@ -243,12 +243,12 @@ async function buildActors(config: ResolvedConfig, outDir: string): Promise<void
     const main = typeof actor?.main === "string" ? actor.main.replace(/^\/+/, "") : undefined;
     if (!main || existsSync(join(outDir, main))) continue;
     const entry = resolve(config.root, main);
-    if (!existsSync(entry) || statSync(entry).isDirectory()) throw new Error(`appos(): alto.actors.${name}.main is ${main}, which is neither in the build nor a file under the Vite root (${config.root}).`);
+    if (!existsSync(entry) || statSync(entry).isDirectory()) throw new Error(`alto(): alto.actors.${name}.main is ${main}, which is neither in the build nor a file under the Vite root (${config.root}).`);
     let file = built.get(entry);
     if (!file) {
       // Class names are the manifest's keys, so no two sources get one path; the page's own files are checked.
       file = `backend/${name}.js`;
-      if (existsSync(join(outDir, file))) throw new Error(`appos(): the build already has ${file}, where alto.actors.${name}'s module would go. Rename that file.`);
+      if (existsSync(join(outDir, file))) throw new Error(`alto(): the build already has ${file}, where alto.actors.${name}'s module would go. Rename that file.`);
       await bundleBackend({ root: config.root, entry, outDir, fileName: file, shimIn: (id) => !/[\\/]node_modules[\\/]/.test(id), mode: config.mode, alias: config.resolve.alias, define: config.define, minify: config.build.minify });
       built.set(entry, file);
     }

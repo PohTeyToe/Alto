@@ -19,7 +19,7 @@
 //                    GET  /files/<path>/chunks   { acked }: where the tailer sends from
 //                    GET  /blobs/<digest>        a tool output in full, where a step holds its first 16K characters
 //                    GET  /, /assets/<file>      the viewer (viewer/dist), and /__appos/fonts/<file> its fonts: the
-//                                                viewer's one root-absolute URL (appos-ui's fonts.css), so under a
+//                                                viewer's one root-absolute URL (alto-ui's fonts.css), so under a
 //                                                path (serve.ts) the server's root answers it
 //
 // A step's tool output past OUTPUT_LIMIT characters is cut there, with truncated_fields.text naming the whole as a
@@ -176,7 +176,7 @@ function publisher(trace: Trace, state: State, host: StatewireHost.StateHost, bl
 
 const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".wasm": "application/wasm" };
 
-/** A file of `from` (the viewer's build, appos-ui's fonts) by its path there; nothing outside it. */
+/** A file of `from` (the viewer's build, alto-ui's fonts) by its path there; nothing outside it. */
 export function staticFile(name: string, from: string): Response {
   const path = join(from, name);
   if (!path.startsWith(`${from}/`) || !existsSync(path)) return new Response("Not found", { status: 404 });
@@ -187,7 +187,7 @@ interface HostOptions {
   trace: Trace;
   /** The tailer's bearer token for POST /files. */
   token: string;
-  /** The built viewer (viewer/dist), and appos-ui's fonts folder, which its CSS loads some faces from (/__appos/fonts). */
+  /** The built viewer (viewer/dist), and alto-ui's fonts folder, which its CSS loads some faces from (/__appos/fonts). */
   viewer: string;
   fonts: string;
   /** Whole tool outputs by digest, and the chunk documents mounted: the publisher's, read by the routes and commands. */

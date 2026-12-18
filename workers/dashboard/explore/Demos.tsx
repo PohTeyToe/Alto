@@ -31,10 +31,10 @@ const PACK = `# Turn the hello/ folder into one web bundle
 npx alto-sdk pack hello --out public/hello.wbn`;
 
 const MAIN = `import { createRoot } from "react-dom/client";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 
 createRoot(document.getElementById("root")).render(
-  <AppOSApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,
+  <AltoApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,
 );`;
 
 const PAGE = `<!doctype html>
@@ -45,7 +45,7 @@ const PAGE = `<!doctype html>
   </body>
 </html>`;
 
-/** The counter app, as it runs: a stand-in for the embedded frame. `framed`: as <AppOSApp> shows it on a page. */
+/** The counter app, as it runs: a stand-in for the embedded frame. `framed`: as <AltoApp> shows it on a page. */
 function Counter({ framed }: { framed?: boolean }) {
   const [n, setN] = useState(0);
   const app = (
@@ -65,7 +65,7 @@ function Counter({ framed }: { framed?: boolean }) {
         <div className="ex-demo-origin">https://&lt;hash&gt;.apps.auiusercontent.com</div>
         {app}
       </div>
-      <span className="ex-demo-note">&lt;AppOSApp src="/hello.wbn" /&gt; on your page</span>
+      <span className="ex-demo-note">&lt;AltoApp src="/hello.wbn" /&gt; on your page</span>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { type AgentRun, type ModelCall, type Segment, speakerLabel, type Utterance } from "@shared/protocol";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
-import { Button, Tooltip, TooltipContent, TooltipTrigger } from "appos-ui";
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from "alto-ui";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useSidebar } from "@/components/ui/sidebar";

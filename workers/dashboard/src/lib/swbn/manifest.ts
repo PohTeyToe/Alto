@@ -54,7 +54,7 @@ export interface BackendInfo {
  * cloud runs it as the app's server Worker; without a cloud the page runs it.
  */
 export interface ServerInfo {
-  /** The module, a path inside the bundle ("_appos/server.js"). */
+  /** The module, a path inside the bundle ("_alto/server.js"). */
   main: string;
   /** The paths it answers, as Next.js route patterns ("/api/items/[id]"). */
   routes: string[];

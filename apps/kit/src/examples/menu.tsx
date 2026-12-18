@@ -1,5 +1,5 @@
 import { Copy01Icon, Delete02Icon, Edit02Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
-import { Icon, Item, Line, Menu, Sub } from "appos-ui/kit";
+import { Icon, Item, Line, Menu, Sub } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function MenuExample() {

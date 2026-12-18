@@ -53,7 +53,7 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
     "app/main.ts": ['const dark = matchMedia("(prefers-color-scheme: dark)");', 'dark.addEventListener("change", show);'],
   },
   "02-embedding/02-inspect": {
-    "host/src/host.tsx": ["loadBundle(SRC, abort.signal)", "if (running) return <AppOSApp src={SRC}"],
+    "host/src/host.tsx": ["loadBundle(SRC, abort.signal)", "if (running) return <AltoApp src={SRC}"],
   },
   "03-look-and-feel/02-frame": {
     "host/src/host.tsx": [["function AppFrame(", "style={{ flex: 1, ...style }}"]],

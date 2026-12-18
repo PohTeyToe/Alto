@@ -202,8 +202,8 @@ arrive as `vscode.LanguageModelError`s: `not-configured` as NotFound,
 `denied` as NoPermissions, `rate-limited` and `over-limit` as Blocked. A
 workbench the page starts in a frame (the runner's Extension Development
 Host) has no shell of its own, so its model makes its calls over a port the
-page around it serves (`createAppOSBridgePort()` and `bridgeCall()` in
-`src/appos-bridge.ts`), from page to page.
+page around it serves (`createAltoBridgePort()` and `bridgeCall()` in
+`src/alto-bridge.ts`), from page to page.
 
 F5 runs a web extension in the workspace with the `.vscode/launch.json`
 desktop VS Code takes (`"type": "extensionHost"`,
@@ -233,7 +233,7 @@ extension, the runner (`extensions/runner/`), contributes the
   with its `main` as its `browser` entry, and opens the copy in an Extension
   Development Host: this page again, in a frame over the editor
   (`?devhost=`, `src/devhost.ts`), with the same built-in extensions, a port
-  from `createAppOSBridgePort()` and `developmentOptions.extensions`. The copy
+  from `createAltoBridgePort()` and `developmentOptions.extensions`. The copy
   is there because the dev host lists its extensions before any extension
   runs, so before the `appos-device:` file system does, while the user data
   store (`vscode-userdata:`) is the workbench's own. Restart reloads the dev
@@ -263,9 +263,9 @@ Try it locally: `node apps/code/workbench/build.ts`, then build for a local sand
 resolves only once deployed:
 
 ```sh
-node scripts/appos.mjs keygen ~/.config/appos/keys/code-local.pem   # prints its did:key
+node scripts/alto.mjs keygen ~/.config/appos/keys/code-local.pem   # prints its did:key
 APPOS_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
-node scripts/appos.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
+node scripts/alto.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
 ```
 
 and drop `apps/code.wbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`). A bundle installed whole like this

@@ -1,4 +1,4 @@
-import { Toasts, type Toast } from "appos-ui/kit";
+import { Toasts, type Toast } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function ToastsExample() {

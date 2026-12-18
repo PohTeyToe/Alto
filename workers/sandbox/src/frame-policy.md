@@ -36,7 +36,7 @@ The sandbox is a public utility (AUI-856): there are no trusted shells. Alto, no
 
 ## An app's own frames
 
-An app's page may frame its own pages: a plain `<iframe src="/page.html">` on the app's own origin, from its own verified bundle. There is no API for it and no runtime in it. `<AppOSApp>` stays the way to host another app.
+An app's page may frame its own pages: a plain `<iframe src="/page.html">` on the app's own origin, from its own verified bundle. There is no API for it and no runtime in it. `<AltoApp>` stays the way to host another app.
 
 - **The check** (`inject.ts`, before anything else in a framed page): `window.parent.location.origin === location.origin`. The browser lets a page read its parent's origin only when it is the same origin, so nothing an outer page writes (the URL, the frame's name, a message) can pass it. The agent never reads the ancestors' list for it.
 - **Why it's safe.** The parent is a page that is already running on this origin, which only this app's verified bundle serves, where Alto put it. The inner page is the same app on the same storage: it gets nothing it didn't have. A page some other origin frames still stops, at any depth, so an app between the two (A → X → A) is refused as before.

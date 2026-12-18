@@ -1,5 +1,5 @@
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { IconSwap } from "appos-ui/kit";
+import { IconSwap } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Swap() {

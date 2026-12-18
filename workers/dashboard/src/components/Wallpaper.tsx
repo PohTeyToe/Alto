@@ -2,10 +2,10 @@
 // theme. Its colours show at once, still; the shader that moves them is loaded after, over them. With Motion off in
 // Settings' Appearance it holds still.
 import { Suspense, lazy, useSyncExternalStore } from "react";
-import { bgColors, bgGradient } from "appos-ui/kit/bg-colors";
+import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
 import { background, backgroundMotion, onThemeChanged, shellScheme } from "../lib/theme";
 
-const Bg = lazy(() => import("appos-ui/kit/bg").then((m) => ({ default: m.Bg })));
+const Bg = lazy(() => import("alto-ui/kit/bg").then((m) => ({ default: m.Bg })));
 
 /** Behind the header and the page, on the pane, so it stays put while Home scrolls over it. Nothing for no background. */
 export function Wallpaper() {

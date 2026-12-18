@@ -1,6 +1,6 @@
 # A Next.js app
 
-`next build` also packs this app into `dist/app.wbn`. A coding agent wrapped [next.config.ts](app/next.config.ts) in `withAppOS` from `@alto-os/sdk/next`. This page embeds the bundle with `<AppOSApp src="/apps/nextjs.wbn" />`.
+`next build` also packs this app into `dist/app.wbn`. A coding agent wrapped [next.config.ts](app/next.config.ts) in `withAlto` from `@alto-os/sdk/next`. This page embeds the bundle with `<AltoApp src="/apps/nextjs.wbn" />`.
 
 ## Notes
 

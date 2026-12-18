@@ -43,8 +43,8 @@ const KIT_FILES = import.meta.glob(
  */
 const CLI_FILES: Record<string, string> = kitCliFiles;
 /**
- * The kit's CLI, scripts/appos.mjs: the Alto CLI's developer commands alone (its whole CLI needs its packages
- * installed, which the kit has none of), as Alto's scripts/appos.mjs ran them before they moved into the CLI.
+ * The kit's CLI, scripts/alto.mjs: the Alto CLI's developer commands alone (its whole CLI needs its packages
+ * installed, which the kit has none of), as Alto's scripts/alto.mjs ran them before they moved into the CLI.
  */
 const KIT_CLI = `#!/usr/bin/env node
 // Alto's CLI in this kit: its developer commands (pack, sign, keygen and the rest; --help lists them).
@@ -76,7 +76,7 @@ function kitFiles(): Record<string, string> {
       return [at, rewrites[at]?.(text) ?? text];
     }),
   );
-  return { ...files, "scripts/appos.mjs": KIT_CLI };
+  return { ...files, "scripts/alto.mjs": KIT_CLI };
 }
 /**
  * The kit's folder on this machine, written the first time this version of it is needed. `docs: false` leaves out

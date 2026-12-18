@@ -1,1 +1,1 @@
-Add Alto to this Next.js app: pack it into a .wbn with withAppOS from @assistant-ui/appos/next
+Add Alto to this Next.js app: pack it into a .wbn with withAlto from @assistant-ui/appos/next

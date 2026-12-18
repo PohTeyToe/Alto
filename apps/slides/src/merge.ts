@@ -1,11 +1,11 @@
 // How the page lays one person's typing and others' changes together (main.tsx): the caret and selection through someone
 // else's change (kept), typing over a deck that moved (rebase, holds), and, where the typing won over someone's lines,
 // just those lines (lineRanges, conflicts) and putting them back (restore).
-import { beginAt, findAgain } from "appos-ui/find-again";
-import { lineHunks } from "appos-ui/line-hunks";
-import { stretch } from "appos-ui/rebase";
+import { beginAt, findAgain } from "alto-ui/find-again";
+import { lineHunks } from "alto-ui/line-hunks";
+import { stretch } from "alto-ui/rebase";
 
-export { rebase } from "appos-ui/rebase";
+export { rebase } from "alto-ui/rebase";
 
 /**
  * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;

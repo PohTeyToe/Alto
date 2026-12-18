@@ -3,8 +3,8 @@
 // runner's notes before and after are the reply's header (the agent and model) and footer (turns and time).
 import { AssistantRuntimeProvider, MessagePrimitive, ThreadPrimitive, useExternalStoreRuntime, type ThreadMessageLike, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from "@assistant-ui/react-markdown";
-import { cn } from "appos-ui";
-import { Image, Link } from "appos-ui/markdown";
+import { cn } from "alto-ui";
+import { Image, Link } from "alto-ui/markdown";
 import { Bot, ChevronRight, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import remarkGfm from "remark-gfm";
@@ -85,13 +85,13 @@ export function Output({ log, status }: { log: Entry[]; status: Run["status"] })
 // --- The parts.
 
 
-/** A fenced code block in color, when appos-ui/highlight knows its language. */
+/** A fenced code block in color, when alto-ui/highlight knows its language. */
 function Code({ components: { Pre, Code }, language, code }: SyntaxHighlighterProps) {
   const html = useHighlighted(code, language);
   return <Pre>{html === undefined ? <Code>{code}</Code> : <Code dangerouslySetInnerHTML={{ __html: html }} />}</Pre>;
 }
 
-/** What the agent said, as Markdown in appos-ui's document look (.prose). Raw HTML in it shows as text, remote images as links. */
+/** What the agent said, as Markdown in alto-ui's document look (.prose). Raw HTML in it shows as text, remote images as links. */
 const Markdown = () => <MarkdownTextPrimitive className="prose" smooth={false} remarkPlugins={[remarkGfm]} components={{ a: Link, img: Image, SyntaxHighlighter: Code }} />;
 
 /** A note of the runner's in the middle of the output. */

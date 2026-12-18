@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type ColorSchemePreference } from "@alto-os/host";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 
 const SCHEMES: ColorSchemePreference[] = ["system", "light", "dark"];
 
@@ -16,7 +16,7 @@ export default function Host() {
           </label>
         ))}
       </div>
-      <AppOSApp src="/apps/color-scheme.wbn" colorScheme={scheme} style={{ flex: 1 }} />
+      <AltoApp src="/apps/color-scheme.wbn" colorScheme={scheme} style={{ flex: 1 }} />
     </>
   );
 }

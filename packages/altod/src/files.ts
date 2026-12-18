@@ -82,7 +82,7 @@ function commitsOf(path: string): string {
  * serves, not at every file's first call.
  */
 export async function checkBoxes(limits: BoxLimits): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), "apposd-check-"));
+  const dir = await mkdtemp(join(tmpdir(), "altod-check-"));
   try {
     const box = await createSandbox({
       modules: { "check.js": 'export default { fetch: () => new Response("ok") };' },
@@ -112,7 +112,7 @@ export class FileError extends Error {
 }
 
 /**
- * A file's blobs: Blobs over its host SQLite and a folder of plain files. apposd's builds of Dec 17 staged a replace's
+ * A file's blobs: Blobs over its host SQLite and a folder of plain files. altod's builds of Dec 17 staged a replace's
  * first part as <key>/staged until it was copied to <key>/0, keeping what was left to do in blob_cleanup; that becomes
  * Blobs' own record once (a staged part not yet copied is the blob's first part, the rest is trash).
  */
@@ -168,7 +168,7 @@ export function fileObject(o: FilesOptions) {
       };
     }
     const owner = o.store.owner();
-    if (!owner) throw new Error("apposd has no owner: run apposd init.");
+    if (!owner) throw new Error("altod has no owner: run altod init.");
     const own = hostDir(o.dataDir, id);
     mkdirSync(own, { recursive: true, mode: 0o700 });
     const db = new DatabaseSync(join(own, "host.sqlite"));
@@ -246,7 +246,7 @@ export function fileObject(o: FilesOptions) {
       return run;
     };
 
-    // A completed hook outlives its box, even when apposd.sqlite won't take the write. Finish it before
+    // A completed hook outlives its box, even when altod.sqlite won't take the write. Finish it before
     // deciding which hook to run next. A crash after setRan can leave just the delete to do.
     let pending = db.prepare("SELECT previous, build FROM pending_upgrade").get() as { previous: string; build: string } | undefined;
     const finishUpgrade = (row: FileRow) => {

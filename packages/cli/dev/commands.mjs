@@ -3,7 +3,7 @@
 // them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this file from source, with the app's
 // own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
 // code built in and no dependencies (scripts/cli-bundle.ts):
-//   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
+//   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o alto.mjs && node alto.mjs push .
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the Alto repo), then dist/ (or build/, out/,
@@ -42,10 +42,10 @@ import { SignedOut } from "../src/auth.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
- * The Alto repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/appos.mjs's
+ * The Alto repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/alto.mjs's
  * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout, or the bakeoff kit that has the
  * repo's layout), this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
- * one-file CLI (the dev server's /__appos/cli.mjs, an install's dev-tool/appos.mjs), it is the folder above that file's,
+ * one-file CLI (the dev server's /__appos/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
  * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
  * there, and the token comes from the flag, $APPOS_TOKEN or the folder the command runs in (findToken).
  */
@@ -58,7 +58,7 @@ const repo = (() => {
 const typedIn = process.env.INIT_CWD ?? process.cwd();
 /** A path argument, as typed in that folder. */
 const pathArg = (path) => resolve(typedIn, path);
-/** What `--version` printed when these commands were a script of their own (scripts/appos.mjs): Alto's version. */
+/** What `--version` printed when these commands were a script of their own (scripts/alto.mjs): Alto's version. */
 const CLI_VERSION = "0.0.1";
 
 const USAGE =
@@ -168,7 +168,7 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/appos/appos/. */
+/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/appos/. */
 function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
@@ -193,10 +193,10 @@ function nextAdapter(dir) {
   }
 }
 
-/** The app folder the last Next build for Alto in `dir` named (node_modules/.appos/next.json), if it is still there. */
+/** The app folder the last Next build for Alto in `dir` named (node_modules/.alto/next.json), if it is still there. */
 function nextBuilt(dir) {
   try {
-    const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.appos/next.json"), "utf8"));
+    const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.alto/next.json"), "utf8"));
     return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? join(dir, app) : undefined;
   } catch {
     return undefined;
@@ -212,8 +212,8 @@ function build(dir) {
       const bin = join(dir, "node_modules/.bin/next");
       const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
       // The adapter also packs the build; this CLI packs the folder it wrote itself, so that copy goes beside its note.
-      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), APPOS_OUT: join(dir, "node_modules/.appos/next.wbn") });
-      return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.appos/next.json).`);
+      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), APPOS_OUT: join(dir, "node_modules/.alto/next.wbn") });
+      return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.alto/next.json).`);
     }
     if (pkg.scripts?.build) {
       const pm = existsSync(join(dir, "pnpm-lock.yaml"))
@@ -236,11 +236,11 @@ function build(dir) {
 }
 
 /** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
-const BUILT = ["node_modules/.appos/dist", "dist", "build", "out"];
+const BUILT = ["node_modules/.alto/dist", "dist", "build", "out"];
 
 /**
  * The built app in `dir`, or undefined: for a Next app, only the folder its last build for Alto named
- * (node_modules/.appos/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the
+ * (node_modules/.alto/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the
  * last build's (an app that dropped the alto() plugin, or took it up, leaves the other behind). The one place a command
  * finds a build (appRoot, secrets).
  */
@@ -277,7 +277,7 @@ function appRoot(dir) {
   const root = findBuilt(dir) ?? (existsSync(join(dir, "index.html")) ? dir : undefined);
   if (root && isSource(root)) die(`${join(root, "index.html")} loads unbuilt source (a .ts, .tsx or .jsx script): build the app first, or name its build's folder.`);
   if (root) return root;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for Alto names its folder in node_modules/.appos/next.json).`);
+  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for Alto names its folder in node_modules/.alto/next.json).`);
 }
 
 function slotFor(dir, manifest) {
@@ -850,7 +850,7 @@ function keygen(target, opts) {
 /**
  * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
  * host, so no server of Alto's learns which app runs (workers/dashboard/src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
- * the header; warns when nothing is served there yet. Returns the document's build floor (an AppOSUpdates entry's
+ * the header; warns when nothing is served there yet. Returns the document's build floor (an AltoUpdates entry's
  * minimumBuild, identity.ts buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
  */
 async function checkDidCors(did) {

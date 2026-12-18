@@ -1,4 +1,4 @@
-// The host's own sign-in (Alto spec 08-live-workers.md, "Other hosts"): apposd is its own OAuth authorization server.
+// The host's own sign-in (Alto spec 08-live-workers.md, "Other hosts"): altod is its own OAuth authorization server.
 // A shell is a public client whose client_id is the URL of its metadata document; the owner approves it here with
 // their password, and the shell trades the code (PKCE S256) for an opaque host token bound to its DPoP key.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -219,7 +219,7 @@ export function createSignIn(options: SignInOptions) {
     if (!p) return page(400, errorPage("This sign-in expired. Start again from Alto."));
     if (form.get("decision") === "deny") return back(p.redirectUri, { error: "access_denied", state: p.state });
     const owner = store.owner();
-    if (!owner) return page(503, errorPage("This host has no owner yet. Run apposd init on it."));
+    if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
     const wait = guard.take();
     if (wait > 0)
       return page(
@@ -267,7 +267,7 @@ export function createSignIn(options: SignInOptions) {
     const form = new URLSearchParams(await readCapped(request, 8 * 1024));
     const to = returnPath(form.get("return"));
     const owner = store.owner();
-    if (!owner) return page(503, errorPage("This host has no owner yet. Run apposd init on it."));
+    if (!owner) return page(503, errorPage("This host has no owner yet. Run altod init on it."));
     const wait = guard.take();
     if (wait > 0) return page(429, loginPage(to, owner.name, `Too many wrong passwords. Try again in ${Math.ceil(wait / 1000)} s.`));
     let right = false;
@@ -457,8 +457,8 @@ function shell(title: string, inner: string): string {
 
 function approvePage(id: string, client: { name: string; origin: string }, owner: string, error?: string): string {
   return shell(
-    "Approve Alto · apposd",
-    `<p class="label">apposd / Sign in</p>
+    "Approve Alto · altod",
+    `<p class="label">altod / Sign in</p>
     <h1>Run apps on this machine?</h1>
     <p><b>${escape(client.name)}</b> (${escape(client.origin)}) wants to run apps on this machine as <b>${escape(owner)}</b>. Each app's files run walled off from this machine and from each other.</p>
     <form method="post" action="${AUTHORIZE_PATH}">
@@ -476,8 +476,8 @@ function approvePage(id: string, client: { name: string; origin: string }, owner
 
 function loginPage(to: string, owner: string, error?: string): string {
   return shell(
-    "Sign in · apposd",
-    `<p class="label">apposd / Sign in</p>
+    "Sign in · altod",
+    `<p class="label">altod / Sign in</p>
     <h1>Sign in to this host.</h1>
     <p>As <b>${escape(owner)}</b>, so the apps you open in Alto get their own short tokens from here.</p>
     <form method="post" action="/login">
@@ -491,5 +491,5 @@ function loginPage(to: string, owner: string, error?: string): string {
 }
 
 function errorPage(message: string): string {
-  return shell("Sign-in stopped · apposd", `<p class="label">apposd / Sign in</p><h1>Sign-in stopped.</h1><p>${escape(message)}</p>`);
+  return shell("Sign-in stopped · altod", `<p class="label">altod / Sign in</p><h1>Sign-in stopped.</h1><p>${escape(message)}</p>`);
 }

@@ -1,4 +1,4 @@
-import { ErrorShake } from "appos-ui/kit";
+import { ErrorShake } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Shake() {

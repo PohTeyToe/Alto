@@ -241,7 +241,7 @@ function createRelay(
     const slot = `${dir}-dev`;
     let run = repoRuns.get(dir);
     if (!run || run.exited) {
-      const child = spawn(process.execPath, ["scripts/appos.mjs", "dev", `apps/${dir}`, "--no-open", "--url", origin, "--token", token], {
+      const child = spawn(process.execPath, ["scripts/alto.mjs", "dev", `apps/${dir}`, "--no-open", "--url", origin, "--token", token], {
         cwd: REPO,
         stdio: ["ignore", "pipe", "pipe"],
         // The app's own build, as `pnpm alto dev` in a shell makes it: not this dev server's NODE_ENV, under which
@@ -463,7 +463,7 @@ function createRelay(
 }
 
 /** Vite plugin: mounts the relay on the dev server and prints the token. */
-export function apposRelay(): Plugin {
+export function altoRelay(): Plugin {
   return {
     name: "appos-relay",
     apply: "serve",

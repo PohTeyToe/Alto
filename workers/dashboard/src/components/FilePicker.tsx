@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
-import { composing } from "appos-ui/keys";
+import { composing } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
 import type { InstalledApp } from "../lib/apps";

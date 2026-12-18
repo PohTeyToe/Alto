@@ -1,4 +1,4 @@
-import { StreamingText } from "appos-ui/kit";
+import { StreamingText } from "alto-ui/kit";
 import { useEffect, useState } from "react";
 
 const ANSWER = "Start in Alfama, while it's cool.\nThe tram is slow but pretty, and the castle opens at nine.".split(" ");

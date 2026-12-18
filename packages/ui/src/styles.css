@@ -1,6 +1,6 @@
 /*
  * Alto's look, as nomOS and the Board have it: Tailwind v4, the Geist type, and the tokens below (colors light and
- * dark, type, layout, radii). An app imports this once from its own CSS (`@import "appos-ui/styles.css";`), and
+ * dark, type, layout, radii). An app imports this once from its own CSS (`@import "alto-ui/styles.css";`), and
  * Tailwind finds the classes of this package's components (the @source below) and of the app's own files.
  * Dark is plain prefers-color-scheme: inside Alto (or a site's embed) the shell sets it, by the frame's CSS
  * color-scheme; outside one it is the system's.

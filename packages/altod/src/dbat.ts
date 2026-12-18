@@ -1,6 +1,6 @@
 // App tokens (Alto spec 08-live-workers.md, "App tokens"): every host, the cloud too, hands each app a short token of
 // its own through a page of its own (the broker), so the app's calls reach its file's host without passing through the
-// shell. The kit carries the cloud's broker, sign-in and record (dbatRoute, DbatRecord, mintFor); this is apposd's
+// shell. The kit carries the cloud's broker, sign-in and record (dbatRoute, DbatRecord, mintFor); this is altod's
 // side of them: its one owner, its key, its sign-in sessions, and the shells it lets in.
 import { checkedGet, type Lookup } from "./egress.ts";
 import {
@@ -70,7 +70,7 @@ export async function createAppTokens(o: { store: Store; origin: string; session
   const jwk: JsonWebKey & { kid: string } = { kty, crv, x, kid: kept.kid, alg: "EdDSA", use: "sig" };
 
   const record = new HostRecord(o.store);
-  // apposd keeps its sign-ins, so each mint checks the one behind its cookie: a new password ends them all.
+  // altod keeps its sign-ins, so each mint checks the one behind its cookie: a new password ends them all.
   const checked = checkingSessions(record, async (sid) => o.sessions.live(sid));
   const owner = () => o.store.owner()!.id;
   const storeOf = (sub: string) => (sub === owner() ? checked : NOBODY);

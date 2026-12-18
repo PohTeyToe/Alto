@@ -237,7 +237,7 @@ export function autoUpdate(options: { force?: boolean } = {}): boolean {
   try {
     if (autoUpdateOff() || installOf(CLI_DIR).kind !== "npm") return false;
     if (!claimCheck(options.force ? FORCED_EVERY_MS : CHECK_EVERY_MS)) return false;
-    detached(process.execPath, [join(CLI_DIR, "bin/appos.js"), "update", "--background"]);
+    detached(process.execPath, [join(CLI_DIR, "bin/alto.js"), "update", "--background"]);
     return true;
   } catch {
     return false;

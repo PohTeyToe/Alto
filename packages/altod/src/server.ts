@@ -1,4 +1,4 @@
-// apposd: an Alto host (Alto spec 08-live-workers.md, "Other hosts") for one owner's own machine. It answers the
+// altod: an Alto host (Alto spec 08-live-workers.md, "Other hosts") for one owner's own machine. It answers the
 // shell's appos-host/v1 wire: its own sign-in (signin.ts), the builds it keeps (bundles.ts), and each LiveWorker file,
 // which runs in a Pinboard instance with a walled box of its own (files.ts).
 import { randomBytes } from "node:crypto";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createWorker } from "@assistant-ui/pinboard";
 import { Hono } from "hono";
 import { bundlePath, keepBundle, keptBuild } from "./bundles.ts";
-import { apposdCommand } from "./commands.ts";
+import { altodCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
@@ -37,10 +37,10 @@ import {
 } from "./kit.ts";
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
-import { fileMinute, openStore, type FileRow, type Store } from "./store.ts";
+import { fileMinute, openStore, storePath, type FileRow, type Store } from "./store.ts";
 
-export interface ApposdOptions {
-  /** Where apposd keeps everything: its records, the builds, each file's box folder and the host's folder for it. */
+export interface AltodOptions {
+  /** Where altod keeps everything: its records, the builds, each file's box folder and the host's folder for it. */
   dataDir: string;
   /** The origin shells reach this host at: https://<host> (http only for localhost or 127.0.0.1). */
   origin: string;
@@ -67,11 +67,11 @@ const RPC_BYTES = 1024 * 1024;
 const FETCH_BYTES = 16 * 1024 * 1024;
 const REPORTS_BYTES = 256 * 1024;
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
-const INTERNAL = "http://apposd.internal/file";
+const INTERNAL = "http://altod.internal/file";
 /** The door for an app's own calls, with its app token (the spec: `/api/cloud/app/v1/…` on every host). */
 const APP_API = "/api/cloud/app/v1";
 
-export type Apposd = Awaited<ReturnType<typeof createApposd>>;
+export type Altod = Awaited<ReturnType<typeof createAltod>>;
 
 /** Why this Node can't run boxes, or undefined: the kit's storage in a box uses node:sqlite as Node 24 has it. */
 export function nodeTooOld(version = process.versions.node): string | undefined {
@@ -79,7 +79,7 @@ export function nodeTooOld(version = process.versions.node): string | undefined 
   return `Boxes need Node 24 or later; this is Node ${version}. Upgrade it: nodejs.org's build, \`nvm install 24\`, or \`brew upgrade node\` on a Mac.`;
 }
 
-export async function createApposd(options: ApposdOptions) {
+export async function createAltod(options: AltodOptions) {
   const old = nodeTooOld();
   if (old) throw new Error(old);
   const origin = hostOrigin(options.origin);
@@ -89,21 +89,21 @@ export async function createApposd(options: ApposdOptions) {
   // on any other port an app's page gets no token and says the host can't be reached.
   if (origin.startsWith("https:") && new URL(origin).port !== "")
     throw new Error(
-      `Alto's shell opens a host's /dbat/frame only on https's port 443, so apps would get no token from ${origin}. Serve apposd on 443 (\`tailscale serve --bg 8787\`, or your proxy on 443) and pass --origin without a port.`,
+      `Alto's shell opens a host's /dbat/frame only on https's port 443, so apps would get no token from ${origin}. Serve altod on 443 (\`tailscale serve --bg 8787\`, or your proxy on 443) and pass --origin without a port.`,
     );
-  // Pinboard's createSandbox checks them, at startup in apposd start's checkBoxes and at every box's start.
+  // Pinboard's createSandbox checks them, at startup in altod start's checkBoxes and at every box's start.
   const limits: BoxLimits = {
     memoryMb: options.limits?.memoryMb ?? DEFAULT_LIMITS.memoryMb,
     callMs: options.limits?.callMs ?? DEFAULT_LIMITS.callMs,
   };
   const now = options.now ?? Date.now;
-  const log = options.log ?? ((line: string) => console.error(`[apposd] ${line}`));
+  const log = options.log ?? ((line: string) => console.error(`[altod] ${line}`));
   const maxBoxes = options.maxBoxes ?? 32;
   const { dataDir } = options;
   const noOwner = new Error(
-    `apposd has no owner in ${dataDir}. Run: ${apposdCommand("init", dataDir)}`,
+    `altod has no owner in ${dataDir}. Run: ${altodCommand("init", dataDir)}`,
   );
-  const store = openStore(join(dataDir, "apposd.sqlite"), noOwner);
+  const store = openStore(storePath(dataDir), noOwner);
   const owner = store.owner();
   if (!owner) {
     store.close();
@@ -336,7 +336,7 @@ export async function createApposd(options: ApposdOptions) {
 
   /**
    * The answer, its body ending in an error at the first chunk after `valid()` turns false: a stream stops when the
-   * sign-in or app token it was opened with ends (`apposd revoke` or `passwd`, from any process, or the token's expiry).
+   * sign-in or app token it was opened with ends (`altod revoke` or `passwd`, from any process, or the token's expiry).
    */
   function whileValid(res: Response, valid: () => boolean): Response {
     if (res.body === null) return res;
@@ -411,7 +411,7 @@ export async function createApposd(options: ApposdOptions) {
         }),
       });
     }
-    // The person's agents signed in by device login: apposd has none to list yet.
+    // The person's agents signed in by device login: altod has none to list yet.
     if (head === "logins") return fail(404, "no-logins", "This host has no agent sign-ins.");
 
     const app = request.headers.get(APP_HEADER) ?? "";
@@ -528,7 +528,7 @@ export async function createApposd(options: ApposdOptions) {
   http.notFound(() => fail(404, "not-found", "Not a route of this host."));
   http.onError((e) => {
     log(`error: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-    return fail(500, "host-error", "apposd failed on this request; its log says why.");
+    return fail(500, "host-error", "altod failed on this request; its log says why.");
   });
 
   return {
@@ -555,7 +555,7 @@ export function printable(text: string): string {
 }
 
 /**
- * The request as made to this host's own origin. Behind a proxy (tailscale serve, Caddy) apposd sees plain http and
+ * The request as made to this host's own origin. Behind a proxy (tailscale serve, Caddy) altod sees plain http and
  * whatever Host the proxy or the caller sent; the host is only ever its --origin, so nothing (the app tokens' issuer,
  * the broker's own-shell check) takes its address from the request.
  */
@@ -600,13 +600,13 @@ function statusPage(store: Store, origin: string, signedIn: boolean): Response {
   const files = store.files().length;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>apposd</title><style>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>altod</title><style>
       :root { color-scheme: dark; } body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #000; color: #ededed; font: 300 15px/1.6 ui-sans-serif, system-ui, sans-serif; }
       main { width: min(420px, calc(100vw - 48px)); } .label { font: 11px ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: 0.06em; color: #929292; }
       h1 { font-size: 22px; font-weight: 300; margin: 12px 0; } p { color: #b7b7b7; } code { font-family: ui-monospace, Menlo, monospace; color: #ededed; }
       button { height: 44px; padding: 0 16px; border-radius: 4px; font: inherit; cursor: pointer; background: transparent; color: #ededed; border: 1px solid rgb(255 255 255 / 0.18); }
       button:hover { background: rgb(255 255 255 / 0.06); } button:focus-visible { outline: 2px solid #ededed; outline-offset: 2px; }
-    </style></head><body><main><p class="label">apposd / ${esc(host)}</p><h1>An Alto host is running here.</h1>
+    </style></head><body><main><p class="label">altod / ${esc(host)}</p><h1>An Alto host is running here.</h1>
     <p>In Alto, open Manage accounts, choose Add account, then Custom, and type <code>${esc(origin)}</code>. You'll approve it here with this host's password.</p>
     <p>${files} live file${files === 1 ? "" : "s"}.</p>
     ${

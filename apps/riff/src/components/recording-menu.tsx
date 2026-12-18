@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "appos-ui";
+} from "alto-ui";
 
 /**
  * What Riff's session sidebar did, now that recordings are Alto files: a new recording is a new file (it opens in

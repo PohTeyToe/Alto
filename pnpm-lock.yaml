@@ -44,7 +44,7 @@ importers:
       '@ui-sdk/react':
         specifier: 0.1.0-beta.25
         version: 0.1.0-beta.25(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.25)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      appos-ui:
+      alto-ui:
         specifier: workspace:*
         version: link:packages/ui
       atif:
@@ -1269,7 +1269,7 @@ importers:
       '@alto-os/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
-      appos-ui:
+      alto-ui:
         specifier: workspace:*
         version: link:../../packages/ui
       class-variance-authority:
@@ -1418,7 +1418,7 @@ importers:
 
   packages/atif:
     dependencies:
-      appos-ui:
+      alto-ui:
         specifier: workspace:*
         version: link:../ui
       atif-ui:
@@ -1430,7 +1430,7 @@ importers:
       '@assistant-ui/tap':
         specifier: 0.9.28
         version: 0.9.28(@types/react@19.3.3)(react@19.3.1)
-      appos-ui:
+      alto-ui:
         specifier: workspace:*
         version: link:../ui
       atif:
@@ -1464,7 +1464,7 @@ importers:
 
   packages/atif-ui:
     dependencies:
-      appos-ui:
+      alto-ui:
         specifier: workspace:*
         version: link:../ui
       cmdfold:

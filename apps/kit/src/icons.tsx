@@ -1,8 +1,8 @@
 // Every free Hugeicons icon, to find and copy. They are a few megabytes, so they come when this page is opened.
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import { copyText } from "appos-ui/clipboard";
-import { Icon, Tip } from "appos-ui/kit";
+import { copyText } from "alto-ui/clipboard";
+import { Icon, Tip } from "alto-ui/kit";
 import { useDeferredValue, useEffect, useState } from "react";
 
 /** What people call the things Hugeicons names otherwise. */

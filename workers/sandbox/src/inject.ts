@@ -32,7 +32,7 @@ import { watchPageReports } from "./page-reports.ts";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to Alto.
  */
-function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports) {
+function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -174,7 +174,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
   window.addEventListener("unhandledrejection", (e) => send("error", ["Unhandled rejection:", e.reason]));
   // The reports, by the rule the shell's own follow too (page-reports.ts).
   pageReports(report);
-  // An app this page embeds (appos-host's embedApp, <AppOSApp>) that failed to load: its boot page, on an app origin
+  // An app this page embeds (appos-host's embedApp, <AltoApp>) that failed to load: its boot page, on an app origin
   // beside this one, says appos:error to this page. Filed as "embed-load-failed" with the boot page's own code (a fixed
   // word: "wrong-origin", "not-yours"...), never its message, which names URLs; each failure counts, 50 at most a page.
   // Here, not in appos-host, so a page built with any version of it reports. The page's onError still shows it.
@@ -418,7 +418,7 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
  * the companionResponder, as one script's source.
  */
 export function agentSource(parent: string | null, companion?: string): string {
-  const agent = `(${apposAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()});`;
+  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return agent + responder;

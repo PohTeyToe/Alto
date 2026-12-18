@@ -25,7 +25,7 @@
   "service": [
     {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:blueprints#updates",
-      "type": "AppOSUpdates",
+      "type": "AltoUpdates",
       "serviceEndpoint": "https://appos.assistant-ui.workers.dev/apps/blueprints/updates.json"
     }
   ]

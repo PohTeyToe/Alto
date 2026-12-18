@@ -41,7 +41,7 @@ export const OPEN_PATH = `${RESERVED_PREFIX}open`;
 /** The sandbox's built scripts (the "no app here" page's, companion.ts's). */
 export const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 
-/** appos-ui's fonts (vite.config.ts). */
+/** alto-ui's fonts (vite.config.ts). */
 export const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 
 /**

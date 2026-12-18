@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pnpm host:kit [--out <dir>] [--web-out <dir>]: builds the Alto host kit
-// (packages/host-kit/kit.ts) into dist-host/appos-host-kit.js with its types
-// (appos-host-kit.d.ts), and the shell's embed host for the browser
+// (packages/host-kit/kit.ts) into dist-host/alto-host-kit.js with its types
+// (alto-host-kit.d.ts), and the shell's embed host for the browser
 // (workers/dashboard/src/lib/embeds.ts, which imports nothing) into dist-host/web/embeds.js with
 // its types. --out copies the kit into <dir> as kit.js and kit.d.ts, and
 // --web-out the embed host as appos-embeds.js and appos-embeds.d.ts, each
@@ -15,9 +15,9 @@ execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "bu
   cwd: root,
   stdio: "inherit",
 });
-const js = join(root, "dist-host", "appos-host-kit.js");
-const dts = join(root, "dist-host", "appos-host-kit.d.ts");
-copyFileSync(join(import.meta.dirname, "appos-host-kit.d.ts"), dts);
+const js = join(root, "dist-host", "alto-host-kit.js");
+const dts = join(root, "dist-host", "alto-host-kit.d.ts");
+copyFileSync(join(import.meta.dirname, "alto-host-kit.d.ts"), dts);
 console.log(`host-kit: ${js}`);
 
 const web = join(root, "dist-host", "web");

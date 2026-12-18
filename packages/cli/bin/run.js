@@ -1,7 +1,7 @@
 import { crashText, logFailure } from "./failure-log.js";
 
 /**
- * Runs the CLI with this process's arguments, as bin/appos.js and the one-file CLI (dev/one-file.mjs) do. `root` is the
+ * Runs the CLI with this process's arguments, as bin/alto.js and the one-file CLI (dev/one-file.mjs) do. `root` is the
  * CLI's own folder or file, for a crash's line (failure-log.js).
  */
 export function runCli(alto, root) {

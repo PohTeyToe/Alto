@@ -6,12 +6,12 @@
 // the page's reporter says what is under the point and sends a crop, and the
 // pin goes to the source's feedback endpoint. Pins lists every pin by scene
 // with its state.
-// The bar, the forms and Pins are React on appos-ui, as nomOS and the Board are.
+// The bar, the forms and Pins are React on alto-ui, as nomOS and the Board are.
 // The canvas (frames, their pages and pins) is drawn straight into the DOM:
 // it moves with every pointer event, and its pages load a few at a time.
 import "./styles.css";
 import { alto } from "@alto-os/sdk";
-import { Button, cn, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea } from "appos-ui";
+import { Button, cn, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea } from "alto-ui";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";

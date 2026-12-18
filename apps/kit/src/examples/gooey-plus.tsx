@@ -1,5 +1,5 @@
 import { Image01Icon, Note01Icon, TextIcon } from "@hugeicons/core-free-icons";
-import { GooeyPlus } from "appos-ui/kit";
+import { GooeyPlus } from "alto-ui/kit";
 
 export default function Gooey() {
   return (

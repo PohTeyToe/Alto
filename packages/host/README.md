@@ -8,9 +8,9 @@ inside Alto.
 
 ```tsx
 import { aiGateway } from "@alto-os/host";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 
-<AppOSApp
+<AltoApp
   src="/apps/article-assistant.wbn"
   services={{ ai: aiGateway({ url: "/api/ai" }) }}
   permissions={{ ai: "granted" }}
@@ -145,7 +145,7 @@ into `dist/`.
 - `@alto-os/host` sits next to `@alto-os/sdk`: that one is
   what an app imports (its SDK and build tools), this one is what a website
   that runs apps imports.
-- `<AppOSApp src>` reads like `<iframe src>` or `<video src>`: one element,
+- `<AltoApp src>` reads like `<iframe src>` or `<video src>`: one element,
   one URL. Everything else is optional.
 - `services` is keyed by capability (`ai`), the same names apps ask for
   and Alto grants. `ai` with no service is unavailable to the app.
@@ -177,7 +177,7 @@ into `dist/`.
 
 ## API
 
-`<AppOSApp>` props (all of `EmbedOptions` except `src`, `did`, `sandbox` and
+`<AltoApp>` props (all of `EmbedOptions` except `src`, `did`, `sandbox` and
 `salt` change live; those reload the app; `trustStore` and `spendStore` are read once, at the first render):
 
 | prop | |
@@ -242,7 +242,7 @@ Also exported:
   now. Keep your own copy too; call this when you have none, and a visitor who cleared your site's storage but not the
   sandbox's gets their apps back.
 
-`<AppOSApp>` is its own entry, `@alto-os/host/react`, so nothing a site
+`<AltoApp>` is its own entry, `@alto-os/host/react`, so nothing a site
 imports from `@alto-os/host` loads React: a site without it installs
 none.
 
@@ -257,7 +257,7 @@ Pass your site's theme, and the app follows it, live:
 
 ```tsx
 const { resolvedTheme } = useTheme(); // next-themes, or your own toggle
-<AppOSApp src="/app.wbn" colorScheme={resolvedTheme === "dark" ? "dark" : "light"} />;
+<AltoApp src="/app.wbn" colorScheme={resolvedTheme === "dark" ? "dark" : "light"} />;
 ```
 
 `"system"` (the default) follows your page's own `prefers-color-scheme`.
@@ -296,7 +296,7 @@ An embedded app gets the same daily AI spend limit as in Alto, and your
 page sets it: `spendLimit` (dollars per UTC day, `5` when you leave it out,
 `null` for none, `0` for no AI spend at all, whole cents up to `10000`). It
 can change live. Any other value (negative, `NaN`, over `10000`) throws a
-`RangeError` from `embedApp` and `update`, and so from `<AppOSApp>`; it never
+`RangeError` from `embedApp` and `update`, and so from `<AltoApp>`; it never
 falls back to `5`.
 
 - **Metered in the page, per visitor.** Each call's token usage times the
@@ -329,7 +329,7 @@ Inside Alto, the shell sends an app's errors to the host of the file it has open
 Embedded, they go to your site when you say where:
 
 ```tsx
-<AppOSApp src="/app.wbn" forwardErrors="/api/app-errors" />;
+<AltoApp src="/app.wbn" forwardErrors="/api/app-errors" />;
 ```
 
 The app sends a report for each uncaught error, rejection and resource that
@@ -348,7 +348,7 @@ them on as Alto's shell does:
   blocked), the batch goes again. At most 20 reports and 32 KB a request: a
   bigger batch goes as several. An embed keeps 500 distinct reports at most.
 - **On close:** what's still waiting goes when the page hides or closes,
-  or the app is removed (`destroy()`, or `<AppOSApp>` unmounting), as
+  or the app is removed (`destroy()`, or `<AltoApp>` unmounting), as
   keepalive requests, which outlive the page. The browser gives a page
   64 KiB of keepalive requests in flight, shared with your page's own
   `sendBeacon` and keepalive fetches: whichever goes first can leave the
@@ -389,7 +389,7 @@ A report carries what failed, never what people wrote. Without
   the origin's label, and that the copy may run that build. The service worker checks again before serving a byte. A
   host can only run what the app's key or publisher signed, on that app's origin.
 - **The copy keeps its builds.** Each copy's origin keeps a floor that only goes up: the highest `alto.minimumBuild`
-  of the builds stored there, or their own build when they declare none, and the `minimumBuild` on the `AppOSUpdates`
+  of the builds stored there, or their own build when they declare none, and the `minimumBuild` on the `AltoUpdates`
   entry of the app's DID document, read from its publisher (a copy already running below it stops, and `embedApp`
   fails with code `below-floor`, until it gets a newer build). It runs no build below it, and no other
   bundle under a build number that already ran there. Your page can't move it, with or without its records. Erasing the
@@ -464,7 +464,7 @@ page named with a token, or one the page its copy was opened for framed directly
 `ancestorOrigins` for that, so in Firefox it boots the long way instead). Anywhere else it stops before the app's
 scripts run.
 
-**Apps hosting apps.** An Alto app may use `<AppOSApp>` in its own page, at any depth. Nothing about it is special:
+**Apps hosting apps.** An Alto app may use `<AltoApp>` in its own page, at any depth. Nothing about it is special:
 the app runs on `labelIn(id, the hosting app's origin)`, with its own storage. The page's `permissions`, `services` and
 `onPermissionRequest` answer none of its asks then: its AI calls and permission asks go up as the host page's own, to
 Alto (or the site on top), which asks the person and counts the spend. An app that sets its own

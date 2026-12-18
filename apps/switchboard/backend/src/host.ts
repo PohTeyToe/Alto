@@ -40,7 +40,7 @@
 // file holds only the Alto connection's id. A file made when Switchboard kept keys itself loses them when it opens
 // (store.ts): its connections wait to be connected again.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { ANY, readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, toolResult, useMcpEvent, useMcpServer, type StatewireMcp } from "statewire/mcp";
@@ -88,7 +88,7 @@ export interface SwitchboardFile {
   connections: () => Connections | undefined;
 }
 
-const isOwner = (claims: unknown) => ((claims as AppOSClaims | undefined)?.roles ?? []).includes("owner");
+const isOwner = (claims: unknown) => ((claims as AltoClaims | undefined)?.roles ?? []).includes("owner");
 
 /**
  * The state as anyone but the owner gets it: no connection's address, and no call's detail. An address can carry its

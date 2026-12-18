@@ -1,4 +1,4 @@
-import { ChoiceField, Panel, Switch } from "appos-ui/kit";
+import { ChoiceField, Panel, Switch } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function PanelExample() {

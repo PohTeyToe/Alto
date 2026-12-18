@@ -1,8 +1,8 @@
 // What every screen of Blueprints' page draws with (main.tsx, reviews.tsx): the file's LiveWorker, links that route
 // inside the page, times, the header, lists of rows, and the foot every screen shares: its review bar and the Board's
-// composer. The look is appos-ui's, as nomOS's and the Board's.
+// composer. The look is alto-ui's, as nomOS's and the Board's.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { Button, cn } from "appos-ui";
+import { Button, cn } from "alto-ui";
 import { ChevronLeft } from "lucide-react";
 import { createContext, use, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -164,7 +164,7 @@ export function Screen({ header, foot, children }: { header: ReactNode; foot?: R
 /**
  * Tells Alto what is selected in a screen's text as it changes (alto.setSelection), for the composer at the foot: the
  * words, the screen's own address (`/b/writing?p=14`: the blueprint, the change in front) and the lines of its text they
- * are on. A blueprint read whole numbers its source's lines, a diff its new text's (markdown.tsx, appos-ui/diff's DiffRows:
+ * are on. A blueprint read whole numbers its source's lines, a diff its new text's (markdown.tsx, alto-ui/diff's DiffRows:
  * data-line, data-last). Anything else selected, or nothing, is null.
  */
 export function reportSelection() {

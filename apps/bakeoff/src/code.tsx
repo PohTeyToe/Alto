@@ -1,7 +1,7 @@
 // What both ways of showing a run's output (output.tsx's log, trace.tsx's trace) draw a tool call with: its icon, a
 // shell command laid out and in color, and a block of text as written.
-import { cn } from "appos-ui";
-import { highlightFence } from "appos-ui/highlight";
+import { cn } from "alto-ui";
+import { highlightFence } from "alto-ui/highlight";
 import { Bot, FilePenLine, FilePlus2, FileText, FolderSearch, Globe, ListChecks, Search, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fold } from "cmdfold";
@@ -28,7 +28,7 @@ export const local = (path: string) => (path.startsWith("/work/") ? path.slice("
 /** A tool's icon, by its name. */
 export const toolIcon = (name: string): LucideIcon => ICONS[name] ?? Wrench;
 
-/** `code` in color as HTML, once appos-ui/highlight has it; undefined until then, or for a language it doesn't know. */
+/** `code` in color as HTML, once alto-ui/highlight has it; undefined until then, or for a language it doesn't know. */
 export function useHighlighted(code: string, language: string): string | undefined {
   const [html, setHtml] = useState<{ code: string; html?: string }>();
   useEffect(() => {

@@ -1,4 +1,4 @@
-// What a file's bytes are to a person: text or not, and how big. How two versions differ is appos-ui/diff's.
+// What a file's bytes are to a person: text or not, and how big. How two versions differ is alto-ui/diff's.
 
 /** Text git would show: valid UTF-8 with no NUL in its first 8 KB. */
 export function asText(bytes: Uint8Array): string | undefined {

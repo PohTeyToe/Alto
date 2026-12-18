@@ -3,7 +3,7 @@
 //
 // The exports are the packages' own in this repo (packages/sdk, packages/host), as main has them: each
 // entry of its public-exports.json (".", "./server", …), named by its module specifier: "@alto-os/host/react".
-// An example uses a name when a file under examples/ imports it (`import { AppOSApp }`, `import type { … }`, a default
+// An example uses a name when a file under examples/ imports it (`import { AltoApp }`, `import type { … }`, a default
 // import) or names the entry itself as a string, as a Next.js config does for the adapter
 // (`import.meta.resolve("@alto-os/sdk/next")` uses its default export).
 //

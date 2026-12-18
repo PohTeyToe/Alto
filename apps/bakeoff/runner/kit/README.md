@@ -19,10 +19,10 @@ npm install -D vite @vitejs/plugin-react
 
 ```ts
 import react from "@vitejs/plugin-react";
-import { appos } from "@alto-os/sdk/vite";
+import { alto } from "@alto-os/sdk/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [react(), appos()] });
+export default defineConfig({ plugins: [react(), alto()] });
 ```
 
 `public/manifest.json`, with each LiveWorker's source (leave out `appos` for an app with no backend):

@@ -1,7 +1,7 @@
 // TraceHub's page: one host's repositories, each repository's traces, and a trace: each of its sessions turned into
 // ATIF (packages/atif) and drawn with atif-ui, as Tracelake draws one. The host is the file's LiveWorker (backend/index.ts); the tracehub CLI uploads to the file's address.
 // The app serves that CLI (manifest alto.cli, cli/vite.config.ts), and the page shows the line that installs it.
-// Drawn with appos-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
+// Drawn with alto-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { fromTracehub } from "atif";
@@ -18,7 +18,7 @@ import {
   Button,
   CommandLine,
   PANEL,
-} from "appos-ui";
+} from "alto-ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { TraceDocument, TraceSession } from "../upstream/src/protocol/pages";

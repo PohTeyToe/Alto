@@ -4,7 +4,7 @@ import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { Icon } from "../components/Icon";
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";

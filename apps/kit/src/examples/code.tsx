@@ -1,4 +1,4 @@
-import { Code } from "appos-ui/kit/code";
+import { Code } from "alto-ui/kit/code";
 
 const TRIP = `// The trips in a file, the next one first.
 export function upcoming(trips: Trip[], today = new Date()) {

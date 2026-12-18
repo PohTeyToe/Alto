@@ -2,8 +2,8 @@
 // saved host, in the shell's order; empty ones too, so the user sees every place their data could be), and in a
 // host, one folder's folders and files. The files are the host's: their names and folders are what the host keeps.
 import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
-import { ago } from "appos-ui/ago";
-import { findByName } from "appos-ui/find";
+import { ago } from "alto-ui/ago";
+import { findByName } from "alto-ui/find";
 
 export interface HostTile {
   id: string;
@@ -44,7 +44,7 @@ export function itemsIn(index: FileIndex, host: string, folder: string, sort: So
 }
 
 /**
- * Search: the files on every host whose name has `query` in it (appos-ui/find; the extension is for show, not the
+ * Search: the files on every host whose name has `query` in it (alto-ui/find; the extension is for show, not the
  * name), best match first, then in the user's order; each with where it is, its host and folders
  * ("Alto cloud › Work › Plans"), so two of one name are told apart.
  */

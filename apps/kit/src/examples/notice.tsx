@@ -1,4 +1,4 @@
-import { Notice } from "appos-ui/kit";
+import { Notice } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Notices() {

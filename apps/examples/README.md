@@ -5,7 +5,7 @@ Its Docs pages say what Alto is, why apps are files, how to embed one in a site 
 hold the spec for app authors and the essays.
 The examples use two packages. An app imports [`@alto-os/sdk`](https://www.npmjs.com/package/@alto-os/sdk):
 its SDK and the build tools (`appos()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
-[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host): `<AppOSApp>`, `embedApp` and
+[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host): `<AltoApp>`, `embedApp` and
 `./server`.
 The gallery lives in Alto's repo (`apps/examples`), and every example, the gallery and its tests take both packages
 from the workspace (`"workspace:*"`), so they always run main's, and go live with it.
@@ -50,7 +50,7 @@ it shows the "unavailable" error a keyless site gives.
 An example is one of two kinds, told by which folders it has:
 
 - **An app alone** (`app/` only): the Alto app is the whole lesson. The gallery is its host, with
-  `<AppOSApp src="/apps/<slug>.wbn" />`. The Packing examples are this kind.
+  `<AltoApp src="/apps/<slug>.wbn" />`. The Packing examples are this kind.
 - **A host and an app** (`host/` and `app/`): the lesson is in the page that embeds the app (services, permissions,
   its own frame…), so the example has that page too. Every other example is this kind.
 
@@ -153,7 +153,7 @@ pnpm build        # typechecks, builds the app, then the page into dist/
 ```
 
 An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any site to serve and embed with
-`<AppOSApp src>`. `pnpm dev`, where the app has one, serves it as a plain site, outside Alto.
+`<AltoApp src>`. `pnpm dev`, where the app has one, serves it as a plain site, outside Alto.
 
 
 ## Add an example

@@ -41,8 +41,8 @@ function packageName(projectDir: string): string | undefined {
   }
 }
 
-/** Where both build tools bundle an app's server, in its build's output (next/page.ts fetches it at /_appos/server.js). */
-export const SERVER_MAIN = "_appos/server.js";
+/** Where both build tools bundle an app's server, in its build's output (next/page.ts fetches it at /_alto/server.js). */
+export const SERVER_MAIN = "_alto/server.js";
 
 /**
  * Throws when an app's manifest still keeps Alto's fields under "appos", their name before the rename: a build reads

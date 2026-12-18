@@ -93,7 +93,7 @@ const SECRETS_RECHECK_MS = 60_000;
 const SECRETS_RETRY_MAX_MS = 60 * 60_000;
 
 /**
- * The feeds a build follows: its DID document's AppOSUpdates entries, the publisher's say now (identity.ts
+ * The feeds a build follows: its DID document's AltoUpdates entries, the publisher's say now (identity.ts
  * followedFeed), else its own alto.update (a did:key app, or a document that names none). `strict`: a DID document
  * that can't be read throws (the caller tries again later) instead of counting as no feed.
  */
@@ -127,7 +127,7 @@ class BuildRefused extends Error {
   }
 }
 
-/** The facet answered __apposUpgrade with nothing attached (runtime.ts FACET_UNATTACHED): #withFacet attaches it and calls again. */
+/** The facet answered __altoUpgrade with nothing attached (runtime.ts FACET_UNATTACHED): #withFacet attaches it and calls again. */
 class FacetUnattached extends Error {}
 
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
@@ -526,7 +526,7 @@ export class AppRunner extends DurableObject<Env> {
         await this.#changesFirst();
         const ticket = this.#callerTicket(user, roles[0]!);
         const result = await this.#withFacet((facet) =>
-          facet.__apposRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
+          facet.__altoRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}), ...(ticket ? { ticket } : {}) }),
         ).finally(() => ticket && this.#callerTickets.delete(ticket));
         // A method the class doesn't have: the caller's miss, not the app's error (runtime.ts FACET_NO_METHOD).
         const refused = noMethod(result);
@@ -614,7 +614,7 @@ export class AppRunner extends DurableObject<Env> {
     if (Number(request.headers.get("content-length")) > limit) return "over";
     if (!request.body) return null;
     const capped = cappedStream(request.body, limit);
-    await this.#withFacet((facet) => facet.__apposSize());
+    await this.#withFacet((facet) => facet.__altoSize());
     return capped;
   }
 
@@ -1318,12 +1318,12 @@ export class AppRunner extends DurableObject<Env> {
     const config = (code: string) => ({
       compatibilityDate: COMPATIBILITY_DATE,
       compatibilityFlags: [...COMPATIBILITY_FLAGS],
-      mainModule: "appos.js",
+      mainModule: "alto.js",
       modules: backendModules(code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
       limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
     });
     // The build a facet runs is its runtime's config and the app's bundle: a facet that outlived a deploy of another
-    // runtime (its loaded modules, appos-prims.js among them) is ended like one of an older bundle. It is the loader id
+    // runtime (its loaded modules, alto-prims.js among them) is ended like one of an older bundle. It is the loader id
     // too: the whole config is in it (the app's code as its bundle's hash), so a warm isolate loaded from any other one,
     // another wrapper, quota or cap, is not reused.
     const build = `${configVersion(config(""))}:${running.bundleHash}`;
@@ -1416,13 +1416,13 @@ export class AppRunner extends DurableObject<Env> {
   /** The attach in flight (#attach): one at a time, whoever asked first. */
   #attaching?: Promise<void>;
 
-  /** Attaches the facet: the platform its env.alto calls, and what it is (__apposAttach). */
+  /** Attaches the facet: the platform its env.alto calls, and what it is (__altoAttach). */
   #attach(facet: FacetStub): Promise<void> {
     if (!this.#attaching) {
       const running = this.#running()!;
       const meta = this.#meta()!;
       const run = (async () => {
-        await facet.__apposAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
+        await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
           // The app's newest DID (did-alias.ts): its files stay under the one they were made under.
           app: await publicDid(this.ctx.exports, meta.app),
           owner: meta.owner,
@@ -1478,7 +1478,7 @@ export class AppRunner extends DurableObject<Env> {
     if (ran && releaseLess(releaseOf(ran), releaseOf(running))) {
       let answer: unknown;
       try {
-        answer = await facet.__apposUpgrade(ran.version, running.version);
+        answer = await facet.__altoUpgrade(ran.version, running.version);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         log("upgrade-hook-failed", { app: running.did, from: ran.version, to: running.version, message });
@@ -1537,7 +1537,7 @@ export class AppRunner extends DurableObject<Env> {
     // Only the facet running now, never one this would start or restart (#facet): the answer may still be streaming.
     if (!this.#attached || !this.#facetBuild?.endsWith(`:${this.#running()?.bundleHash}`) || this.#budget.restartDue(this.#busy)) return;
     void (async () => {
-      const n: unknown = await this.#withFacet((facet) => facet.__apposWrites());
+      const n: unknown = await this.#withFacet((facet) => facet.__altoWrites());
       if (typeof n !== "number" || n === this.#changes) return;
       const seen = this.#changes;
       this.#changes = n;
@@ -1551,7 +1551,7 @@ export class AppRunner extends DurableObject<Env> {
   /** Before a call that may write, the first since this runner started: how many rows the facet wrote, so the call's own writes count. */
   async #changesFirst() {
     if (this.#changes !== undefined) return;
-    const n: unknown = await this.#withFacet((facet) => facet.__apposWrites()).catch(() => null);
+    const n: unknown = await this.#withFacet((facet) => facet.__altoWrites()).catch(() => null);
     if (typeof n === "number") this.#changes = n;
   }
 
@@ -1577,14 +1577,14 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's), for
-   * the Files app and the owner's warning. __apposSize runs in its facet, on a prototype app code can't change
+   * the Files app and the owner's warning. __altoSize runs in its facet, on a prototype app code can't change
    * (runtime.ts wrap). The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
    * only writes that grow the file are refused, so a full file can still be opened and cleaned up
    * (assistant-ui/alto#69).
    */
   async #measure() {
     if (this.#writes++ % 25 === 0 && this.#running()) {
-      const size = Number(await this.#withFacet((facet) => facet.__apposSize()));
+      const size = Number(await this.#withFacet((facet) => facet.__altoSize()));
       // For the Files app: what each file holds (best effort).
       const meta = this.#meta();
       if (meta) await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
@@ -2103,7 +2103,7 @@ export class AppRunner extends DurableObject<Env> {
   /** Ends `user`'s open streams here and asks the facet to close their WebSockets (tagged at accept). */
   async #closeConnections(user: string) {
     for (const cut of [...(this.#streams.get(user) ?? [])]) cut();
-    await this.#closeSockets((facet) => facet.__apposCloseUser(user));
+    await this.#closeSockets((facet) => facet.__altoCloseUser(user));
   }
 
   /**
@@ -2145,7 +2145,7 @@ export class AppRunner extends DurableObject<Env> {
     const sent = new Set<number>();
     try {
       for (const e of queue) {
-        await this.#withFacet((facet) => facet.__apposAccess(e));
+        await this.#withFacet((facet) => facet.__altoAccess(e));
         sent.add(e.rev);
       }
     } catch (err) {
@@ -2514,7 +2514,7 @@ export class AppRunner extends DurableObject<Env> {
     const redirectUri = redirectUriFor(host, meta.app);
     const store = this.#store(meta.app);
     const state = async () => {
-      const r = (await this.#withFacet((facet) => facet.__apposOAuth("state", def, {}))) as { status: string; own?: boolean; error?: string };
+      const r = (await this.#withFacet((facet) => facet.__altoOAuth("state", def, {}))) as { status: string; own?: boolean; error?: string };
       return json(r.status === "needs-client" ? { status: r.status, redirectUri } : r);
     };
     switch (op) {
@@ -2530,16 +2530,16 @@ export class AppRunner extends DurableObject<Env> {
       }
       case "forget-client":
         await store.setOauthConfig(meta.owner, def.clientId, null);
-        await this.#withFacet((facet) => facet.__apposOAuth("sign-out", def, {}));
+        await this.#withFacet((facet) => facet.__altoOAuth("sign-out", def, {}));
         log("oauth-client", { app: meta.app, set: false });
         return state();
       case "sign-out":
-        await this.#withFacet((facet) => facet.__apposOAuth("sign-out", def, {}));
+        await this.#withFacet((facet) => facet.__altoOAuth("sign-out", def, {}));
         return state();
       case "start": {
         const flowNonce = newNonce();
         const stateValue = fileRef(this.#id(meta), newNonce());
-        const r = (await this.#withFacet((facet) => facet.__apposOAuth("start", def, { state: stateValue, redirectUri }))) as { url?: string; error?: string };
+        const r = (await this.#withFacet((facet) => facet.__altoOAuth("start", def, { state: stateValue, redirectUri }))) as { url?: string; error?: string };
         if (!r.url) return fail("needs-client", "Give this app an OAuth client on this host first.", 409, { redirectUri });
         this.#pruneFlows();
         keepFlow(this.#kv, flowNonce, { owner: meta.owner, state: stateValue, url: r.url, at: Date.now() }, stateValue.slice(stateValue.lastIndexOf(".") + 1));
@@ -2578,7 +2578,7 @@ export class AppRunner extends DurableObject<Env> {
     if (taken.flow.state !== input.state) return { outcome: "expired", ...(taken.flow.back ? { back: taken.flow.back } : {}) };
     const code = typeof input.code === "string" && input.code.length > 0 && input.code.length <= 4096 ? input.code : undefined;
     const r = (await this.#withFacet((facet) =>
-      facet.__apposOAuth("finish", null, code && input.error === undefined ? { state: input.state, code } : { state: input.state, error: errorCode(input.error) }),
+      facet.__altoOAuth("finish", null, code && input.error === undefined ? { state: input.state, code } : { state: input.state, error: errorCode(input.error) }),
     )) as { ok?: true; error?: string };
     const outcome = r.ok ? "done" : r.error === "denied" ? "access_denied" : "failed";
     log("oauth-callback", { app: meta.app, outcome });
@@ -2979,7 +2979,7 @@ export class AppRunner extends DurableObject<Env> {
   async #agentGone(g: AgentGrant) {
     log("agent-revoked", { app: this.#meta()?.app, via: g.via });
     for (const cut of [...(this.#streams.get(`grant:${g.id}`) ?? [])]) cut();
-    await this.#closeSockets((facet) => facet.__apposCloseGrant(g.id));
+    await this.#closeSockets((facet) => facet.__altoCloseGrant(g.id));
   }
 
   /** Notes a member's name and avatar from their token, when they changed. */
@@ -3059,7 +3059,7 @@ export class AppRunner extends DurableObject<Env> {
       this.#schedules.run(
         this.#running() && live()
           ? async (id, data, info) => {
-              await this.#withFacet((facet) => facet.__apposScheduled(id, data, info));
+              await this.#withFacet((facet) => facet.__altoScheduled(id, data, info));
             }
           : undefined,
         // Moved to Trash while the batch runs: what is left of it waits for the restore.

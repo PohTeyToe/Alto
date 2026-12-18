@@ -113,7 +113,7 @@ export function didDocument(did: string, publicRaw: Uint8Array, feed: string) {
     id: did,
     verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw: publicRaw }) }],
     assertionMethod: [vm],
-    service: [{ id: `${did}#updates`, type: "AppOSUpdates", serviceEndpoint: feed }],
+    service: [{ id: `${did}#updates`, type: "AltoUpdates", serviceEndpoint: feed }],
   };
 }
 

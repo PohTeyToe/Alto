@@ -19,7 +19,7 @@ const bridgeError = (error: unknown): BridgeError =>
   error instanceof CloudError ? { code: error.code, message: error.message } : { code: "error", message: error instanceof Error ? error.message : String(error) };
 
 /** Answers the requests that come in on `port` with Alto AI calls (shellCall), until the port closes. */
-function serveAppOSBridge(port: MessagePort): () => void {
+function serveAltoBridge(port: MessagePort): () => void {
   const calls = new Map<number, AbortController>();
   const reply = (message: BridgeReply) => port.postMessage(message);
   port.onmessage = async ({ data }: MessageEvent<BridgeRequest>) => {
@@ -45,12 +45,12 @@ function serveAppOSBridge(port: MessagePort): () => void {
 }
 
 /** A new port to Alto's AI, served by this page, for a workbench it starts in a frame, and how to stop serving it. */
-export function createAppOSBridgePort(): { port: MessagePort; stop: () => void } {
+export function createAltoBridgePort(): { port: MessagePort; stop: () => void } {
   const { port1, port2 } = new MessageChannel();
-  return { port: port2, stop: serveAppOSBridge(port1) };
+  return { port: port2, stop: serveAltoBridge(port1) };
 }
 
-/** Alto's AI over a port the page around this frame serves (serveAppOSBridge). */
+/** Alto's AI over a port the page around this frame serves (serveAltoBridge). */
 export function bridgeCall(port: MessagePort): Call {
   const calls = new Map<number, (reply: BridgeReply) => void>();
   let lastId = 0;

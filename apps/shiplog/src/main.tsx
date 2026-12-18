@@ -4,8 +4,8 @@
 // Alto's GitHub service: the person connects GitHub once in Alto Settings, and this app never holds a token.
 import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { Button, Select } from "appos-ui";
-import { ago } from "appos-ui/ago";
+import { Button, Select } from "alto-ui";
+import { ago } from "alto-ui/ago";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "./commits";

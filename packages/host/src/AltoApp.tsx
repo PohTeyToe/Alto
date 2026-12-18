@@ -10,7 +10,7 @@ import {
 } from "./embed.ts";
 import { shownName } from "../../../workers/dashboard/src/lib/shown-name.ts";
 
-export interface AppOSAppProps extends Omit<EmbedOptions, "src"> {
+export interface AltoAppProps extends Omit<EmbedOptions, "src"> {
   /** The bundle: a signed .wbn (URL or bytes) or an unsigned .wbn URL on this site. A new value reloads the app. */
   src: EmbedOptions["src"];
   className?: string;
@@ -36,7 +36,7 @@ const srcKey = (src: EmbedOptions["src"]) =>
  * app follow it. Changing services, permissions, colorScheme or callbacks
  * doesn't reload the app. Changing `src`, `did`, `sandbox` or `salt` does.
  */
-export function AppOSApp({ src, did, sandbox, salt, className, style, title, ...live }: AppOSAppProps) {
+export function AltoApp({ src, did, sandbox, salt, className, style, title, ...live }: AltoAppProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const embed = useRef<Embed | null>(null);
   const [app, setApp] = useState<EmbeddedApp>();

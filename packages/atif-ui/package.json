@@ -16,7 +16,7 @@
     "tailwindcss": "^4.3.3"
   },
   "dependencies": {
-    "appos-ui": "workspace:*",
+    "alto-ui": "workspace:*",
     "cmdfold": "^0.1.2",
     "lucide-react": "^1.89.0",
     "radix-ui": "^1.8.4",

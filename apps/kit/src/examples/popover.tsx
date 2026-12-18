@@ -1,4 +1,4 @@
-import { Pop } from "appos-ui/kit";
+import { Pop } from "alto-ui/kit";
 
 export default function Popover() {
   return (

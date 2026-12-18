@@ -6,9 +6,9 @@
 // follows the newest row, unless you scrolled up.
 import { converters, traceFiles } from "atif";
 import { atifActionFailed, atifActionKey, atifActionLabel, atifCwd, atifLineage, atifModels, atifStepFailed, atifTime, atifTotals, atifTrajectoryName, type Action, type AtifTrajectoriesDocument, type ContentPart, type Step, type TrajectoryWithSteps } from "atif-ui/atif";
-import { cn } from "appos-ui";
-import { DiffRows, lineDiff } from "appos-ui/diff";
-import { Markdown } from "appos-ui/markdown";
+import { cn } from "alto-ui";
+import { DiffRows, lineDiff } from "alto-ui/diff";
+import { Markdown } from "alto-ui/markdown";
 import { Bot, ChevronRight, Clock, Coins, Cpu, GitBranch, ListTree, MessageSquareText, Minimize2, TriangleAlert, User, type LucideIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TRACE_CONVERTER, type Run, type TraceChunk } from "../backend/src/store";

@@ -1,7 +1,7 @@
 import { Suspense, createElement, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { AssistantRuntimeProvider, ThreadListItemPrimitive, ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
-import { ago } from "appos-ui/ago";
+import { ago } from "alto-ui/ago";
 import { AppIcon } from "../components/AppIcon";
 import { AppsEmpty } from "../components/AppsEmpty";
 import { Button, IconButton } from "../components/Button";

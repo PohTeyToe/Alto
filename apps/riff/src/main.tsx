@@ -1,6 +1,6 @@
 import { StrictMode, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
-import { TooltipProvider } from "appos-ui";
+import { TooltipProvider } from "alto-ui";
 import { config } from "zod";
 import { EMBED_PATH } from "@/lib/embed";
 import "./index.css";

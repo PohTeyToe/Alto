@@ -52,7 +52,7 @@ export default defineConfig({
     lib: {
       entry: resolve(root, "src/sw.ts"),
       formats: ["iife"],
-      name: "apposSandboxSw",
+      name: "altoSandboxSw",
       fileName: () => "__appos/sw.js",
     },
   },

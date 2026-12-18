@@ -51,7 +51,7 @@ A manifest with `"mcp": true` can add `"mcpListing": "mcp.json"`: a file in the
 bundle with the server's tools and events as `tools/list` and `events/list`
 answer them (`{ "tools": [...], "events": [...] }`), so App info shows them
 for an app with no file yet; with a file, App info asks that file's server.
-`pack()`, `appos()`, `withAppOS` and `alto-sdk pack` refuse a listing that is
+`pack()`, `appos()`, `withAlto` and `alto-sdk pack` refuse a listing that is
 missing or malformed, and say what is wrong, but never compare it with the
 server: write it from the server's answers in your build, not by hand.
 
@@ -110,7 +110,7 @@ A content-hashed name gives the app a new identity, and new
 storage, on every change; use a stable name if the app keeps data.
 
 A Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`
-has `vite build` write the app into `node_modules/.appos/dist/` and packs it
+has `vite build` write the app into `node_modules/.alto/dist/` and packs it
 into `out`, relative to the app's Vite root (default `dist/app.wbn`, in
 `build.outDir`, `[hash]` as above): `dist/` holds only the bundle. Alto requires a web
 app manifest, which it finds as the web does, by `index.html`'s
@@ -135,12 +135,12 @@ An app with a LiveWorker names its source in the manifest, and the build bundles
 into the app (one ES module, `backend/<Class>.js`) and names that instead:
 `"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`.
 
-An app with a server names it, as `withAppOS` finds a Next app's route handlers:
+An app with a server names it, as `withAlto` finds a Next app's route handlers:
 `appos({ server: { main: "server.ts", routes: ["/api/chat", "/api/items/[id]"] } })`.
 `main`, relative to the Vite root, is a module whose default export is
 `{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);
 `routes` are the paths it answers, Next-style. `vite build` bundles it into
-`_appos/server.js`, declares it as the manifest's `alto.server`, and puts a
+`_alto/server.js`, declares it as the manifest's `alto.server`, and puts a
 small script first in the page. In Alto the app's requests to those paths
 go to its server in the Alto cloud, and only there: signed out they answer
 401 `{ "error": "sign-in-required" }` (Alto shows "Sign in to use this app"),
@@ -180,16 +180,16 @@ sharing their files), `alto.server`, `alto.connections`, `alto.storage`,
 `openSettings`, `openExternal`, `embed` and `embedFile`.
 
 A manifest without `alto.apis` is from before it: Alto leaves every API open
-to it except `"notifications"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add
+to it except `"notifications"`, which an app gets only by listing it. `appos()` and `withAlto` fill the list in the built manifest: they add
 each API the app's code calls (`appos()` reads every module the build reads,
-`withAppOS` the app's own source files), keep what it lists, and say what they
+`withAlto` the app's own source files), keep what it lists, and say what they
 added. A manifest without the field gets one, so every build declares its
-APIs. A call the build can't see (through a package `withAppOS` doesn't read,
+APIs. A call the build can't see (through a package `withAlto` doesn't read,
 say) fails with `"not-declared"`: add the entry it names.
 
 A Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:
-wrap next.config in `withAppOS`, and `next build` writes the app as an Alto app in
-`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path
+wrap next.config in `withAlto`, and `next build` writes the app as an Alto app in
+`.next/alto/` and packs it into `dist/app.wbn` in the app's folder, or the path
 `out` names (relative to that folder, `[hash]` as above). `manifest: false` works as
 in `appos()`: the build then fails when no page links a manifest. `next dev` is
 untouched. Nothing else to install: the adapter bundles route handlers with
@@ -197,16 +197,16 @@ untouched. Nothing else to install: the adapter bundles route handlers with
 
 A build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `alto pack`
 does, or a site that embeds the app and builds it for Alto) is only for Alto:
-it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,
+it writes to `<distDir>/cache/alto/` (`.next/cache/alto/` by default), which the app's own `next build` leaves alone,
 so the two can run at the same time. It checks its own types with
-`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it
+`node_modules/.alto/tsconfig.json`, which extends the app's tsconfig and leaves it
 as it is.
 
 ```ts
 // next.config.ts
-import { withAppOS } from "@alto-os/sdk/next";
+import { withAlto } from "@alto-os/sdk/next";
 
-export default withAppOS({ reactStrictMode: true }, { out: "../public/apps/nextjs.wbn" });
+export default withAlto({ reactStrictMode: true }, { out: "../public/apps/nextjs.wbn" });
 ```
 
 ## Install

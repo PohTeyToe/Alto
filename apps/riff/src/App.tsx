@@ -1,7 +1,7 @@
 import { Mic, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { alto, type LiveWorker } from "@alto-os/sdk";
-import { useCanWrite } from "appos-ui/live";
+import { useCanWrite } from "alto-ui/live";
 import { DEFAULT_SPEAKER_NAME, type Utterance } from "@shared/protocol";
 import { subjectsFromFile } from "@shared/timeline";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AppOSApp } from "@alto-os/host/react";
+import { AltoApp } from "@alto-os/host/react";
 import type { ErrorReport } from "@alto-os/host/server";
 
 const REPORTS = "/api/reports";
@@ -10,7 +10,7 @@ export default function Host() {
   const received = useReceived();
   return (
     <>
-      <AppOSApp
+      <AltoApp
         src="/apps/error-reports.wbn"
         forwardErrors={REPORTS}
         onLog={({ level, text }) => setLog((lines) => [...lines.slice(-30), `${level}: ${text}`])}

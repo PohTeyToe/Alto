@@ -6,13 +6,13 @@ pills and panels on a near-white ground, in black ink, with navy for what is sel
 shouts, and nothing on screen is there without a job.
 
 ```tsx
-import "appos-ui/kit.css";                                      // once, or @import it at the top of the app's styles.css
-import { Confirm, Icon, IconButton, Item, Menu } from "appos-ui/kit";
+import "alto-ui/kit.css";                                      // once, or @import it at the top of the app's styles.css
+import { Confirm, Icon, IconButton, Item, Menu } from "alto-ui/kit";
 ```
 
 Use the kit's component or class when there is one, and its tokens for everything else. A color, shadow or font written
-out in an app's CSS is a mistake. Don't mix in `appos-ui` (its Button, Dialog...) or Tailwind classes: that is the older
-look. Its modules without one (`appos-ui/live`'s `useCanWrite`, `keys`, `clipboard`, `ago`) are fine.
+out in an app's CSS is a mistake. Don't mix in `alto-ui` (its Button, Dialog...) or Tailwind classes: that is the older
+look. Its modules without one (`alto-ui/live`'s `useCanWrite`, `keys`, `clipboard`, `ago`) are fine.
 
 ## The page
 
@@ -48,19 +48,19 @@ look. Its modules without one (`appos-ui/live`'s `useCanWrite`, `keys`, `clipboa
 | say what just went wrong, or is going on | `Toasts` |
 | speak, or stop what is coming | `.send` with `AudioWave01Icon`; `.send.is-stop` with `StopIcon`, where Send was |
 | say something new is behind a button | `IconButton` with `fresh` |
-| show numbers | a chart from `diagrammatic`, in `Chart` from `appos-ui/kit/chart`: `Column`, `Line`, `Bar`, `Pie` with `inner`; `Sparkline` and `ProgressRing` on their own. Never drawn by hand, its colors are set, one measure to a chart |
-| lay out an app with a sidebar, details or a drawer | `Panels` from `appos-ui/kit/panels`: `left`, `right`, `bottom`, and `headers`. It has the toggles, ⌘B ⌘I ⌘J, and sheets on a phone |
+| show numbers | a chart from `diagrammatic`, in `Chart` from `alto-ui/kit/chart`: `Column`, `Line`, `Bar`, `Pie` with `inner`; `Sparkline` and `ProgressRing` on their own. Never drawn by hand, its colors are set, one measure to a chart |
+| lay out an app with a sidebar, details or a drawer | `Panels` from `alto-ui/kit/panels`: `left`, `right`, `bottom`, and `headers`. It has the toggles, ⌘B ⌘I ⌘J, and sheets on a phone |
 | go from place to place | `Sidebar` in `left` of `Panels`: pages with an icon in `nav`, then a `SidebarSection` for each kind of thing, its rows without icons, `SidebarGroup` for days, and `SidebarAccount` in `foot`. The open one is gray, not blue |
 | open something under the row that was pressed | `Fold`, so it slides open. Never there at once |
 | fill in a few things over the page | `Dialog`, its buttons in `foot`. For what can't be undone, `Confirm` |
-| show code | `Code` from `appos-ui/kit/code`, always with its `language`; `CopyButton` beside anything else to copy. Never code in one color |
+| show code | `Code` from `alto-ui/kit/code`, always with its `language`; `CopyButton` beside anything else to copy. Never code in one color |
 | show what an agent did on the way to its answer | `Trace` with a `TraceStep` for each thing: thinking, a tool, its sources. The title is a sentence that says how it went |
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`. One at a time where you can |
-| give an assistant a face | `Orb` from `appos-ui/kit/orb`, with its name as the `seed` and half its size as the `radius`. One large one to a page |
-| put color behind a page, as a wallpaper | `Bg` from `appos-ui/kit/bg`, with its `name` (one of `BACKGROUNDS`, or any name) and `dark` for its dark look. It fills what it is put in. `motion` off holds it still. One to a page; `swatch` for a small picture of it |
+| give an assistant a face | `Orb` from `alto-ui/kit/orb`, with its name as the `seed` and half its size as the `radius`. One large one to a page |
+| put color behind a page, as a wallpaper | `Bg` from `alto-ui/kit/bg`, with its `name` (one of `BACKGROUNDS`, or any name) and `dark` for its dark look. It fills what it is put in. `motion` off holds it still. One to a page; `swatch` for a small picture of it |
 | scroll a part of the page | `ScrollFade`, which fades an edge while there is more |
-| let a person choose light or dark | `ThemeToggle` from `appos-ui/kit/theme`. Only where an app needs its own: without it an app follows the system |
+| let a person choose light or dark | `ThemeToggle` from `alto-ui/kit/theme`. Only where an app needs its own: without it an app follows the system |
 | change an icon as it is pressed | `IconButton` with `swap` |
 | show a person, people | `Avatar`, `AvatarGroup` |
 
