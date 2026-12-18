@@ -8403,3 +8403,39 @@ a.agents-row:hover {
   width: 14px;
   height: 14px;
 }
+
+/* A local page's tab (src/pages/LocalPane.tsx): the bar that says what it is, over the page's frame. */
+.local-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 33px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--text-ui);
+}
+
+.local-bar-kind {
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+}
+
+.local-bar-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+.local-pane .local-message {
+  top: 34px;
+}
+
+.local-actions {
+  display: flex;
+  gap: 8px;
+}

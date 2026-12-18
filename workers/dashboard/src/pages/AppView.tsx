@@ -49,7 +49,8 @@ import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
+import { isBuiltinId, isLocalId, isStartId, isStoreId } from "../lib/tab-ids";
+import { LocalPane } from "./LocalPane";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
@@ -312,7 +313,7 @@ function SideWindow({ id }: { id: string }) {
   );
 }
 
-/** One open tab's content: an app's frame or an app's start page.
+/** One open tab's content: an app's frame, an app's start page or a local page.
  * `active`: shown. `side`: shown in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
  * pane laid out and painting under what shows. */
 type PaneProps = { id: string; active: boolean; side?: boolean; behind?: boolean };
@@ -345,6 +346,8 @@ function Pane({ id, active, side, behind }: PaneProps) {
     <StorePane id={id} active={active} side={side} />
   ) : isStartId(id) ? (
     <StartPane id={id} active={active} side={side} />
+  ) : isLocalId(id) ? (
+    <LocalPane id={id} active={active} side={side} />
   ) : (
     <AppPane id={id} active={active} side={side} behind={behind} />
   );

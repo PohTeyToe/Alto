@@ -6,7 +6,9 @@ import { AGENTS_DOCS } from "../name";
 import { IconButton } from "./Button";
 import { useAppFilePicker } from "./DropToInstall";
 import type { IconName } from "./Icon";
-import { Menu, MenuItem } from "./Menu";
+import { Menu, MenuItem, MenuSeparator } from "./Menu";
+import { localUrl, keepLocalUrl } from "../lib/local-url";
+import { localId } from "../lib/tab-ids";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.AddAppSheet })));
@@ -15,10 +17,11 @@ const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.
 export function useNewApp() {
   const navigate = useNavigate();
   const file = useAppFilePicker();
-  const [sheet, setSheet] = useState<"create" | "url" | null>(null);
+  const [sheet, setSheet] = useState<"create" | "url" | "local" | null>(null);
   const close = () => setSheet(null);
   const create = () => setSheet("create");
   const fromUrl = () => setSheet("url");
+  const local = () => setSheet("local");
   const withAgents = () => void window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer");
   const actions: { icon: IconName; label: string; onClick: () => void }[] = [
     { icon: "pencil-edit-02", label: "Create app", onClick: create },
@@ -31,6 +34,7 @@ export function useNewApp() {
     fromUrl,
     fromFile: file.pick,
     withAgents,
+    local,
     actions,
     dialogs: (
       <>
@@ -56,15 +60,35 @@ export function useNewApp() {
               }}
             />
           )}
+          {sheet === "local" && (
+            <AddAppSheet
+              onClose={close}
+              copy={LOCAL_COPY}
+              onSubmit={async (value) => {
+                const page = localUrl(value);
+                if ("error" in page) throw new Error(page.error);
+                keepLocalUrl(page.url);
+                navigate(`/apps/${localId(page.url)}`);
+              }}
+            />
+          )}
         </Suspense>
       </>
     ),
   };
 }
 
-/** The header's plus, with them in its menu. */
+const LOCAL_COPY = {
+  heading: "Open a local page",
+  description:
+    "A page served on this computer, such as a dev server, in a tab of its own. It runs in a sandbox, with no access to your apps or files.",
+  label: "Local URL",
+  placeholder: "http://localhost:5173",
+};
+
+/** The header's plus, with them in its menu, and Open a local page. */
 export function NewAppMenu() {
-  const { actions, dialogs } = useNewApp();
+  const { actions, local, dialogs } = useNewApp();
   const plus = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -79,6 +103,10 @@ export function NewAppMenu() {
               {a.label}
             </MenuItem>
           ))}
+          <MenuSeparator />
+          <MenuItem icon="computer" onClick={local}>
+            Open a local page…
+          </MenuItem>
         </Menu>
       )}
       {dialogs}

@@ -347,9 +347,11 @@ export function ConfirmDialog({
 }
 
 /** Open by URL, in Home's Add menu. */
-export function AddAppSheet({ onClose, onSubmit }: {
+export function AddAppSheet({ onClose, onSubmit, copy = OPEN_BY_URL }: {
   onClose: () => void;
   onSubmit: (value: string) => Promise<void>;
+  /** Its words, for another use of the same sheet (Open a local page). */
+  copy?: SheetCopy;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
@@ -374,8 +376,8 @@ export function AddAppSheet({ onClose, onSubmit }: {
       className="sheet"
       dismissOnBackdrop
       onClose={onClose}
-      heading="Open by URL"
-      description={<p>A web app hosted on its own server, with a web app manifest. It runs in its own sandbox, like any app.</p>}
+      heading={copy.heading}
+      description={<p>{copy.description}</p>}
     >
       <form
         onSubmit={(e) => {
@@ -395,10 +397,10 @@ export function AddAppSheet({ onClose, onSubmit }: {
             type="text"
             inputMode="url"
             autoFocus
-            aria-label="App URL"
+            aria-label={copy.label}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "app-field-error" : undefined}
-            placeholder="https://example.com/app/"
+            placeholder={copy.placeholder}
             value={value}
             readOnly={busy}
             onChange={(e) => {
@@ -466,3 +468,17 @@ export function Trash({ files, onClose, onChanged, onError }: { files?: TrashFil
     <TrashSheet files={files ?? listed} onClose={onClose} onRestore={(t) => restoreFile(t).then(changed)} onPurge={setPurging} />
   );
 }
+
+interface SheetCopy {
+  heading: string;
+  description: string;
+  label: string;
+  placeholder: string;
+}
+
+const OPEN_BY_URL: SheetCopy = {
+  heading: "Open by URL",
+  description: "A web app hosted on its own server, with a web app manifest. It runs in its own sandbox, like any app.",
+  label: "App URL",
+  placeholder: "https://example.com/app/",
+};
