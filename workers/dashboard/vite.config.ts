@@ -59,6 +59,9 @@ export default defineConfig({
       transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.ALTO_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
     },
   ],
+  // Zod probes for eval (`Function("")`) when a z.object() is made, and the page's CSP (csp.ts) blocks and reports it:
+  // every chunk turns the probe off before any of its code runs, as an app's does (apps/static-app.vite.ts).
+  build: { rolldownOptions: { output: { intro: "(globalThis.__zod_globalConfig ??= {}).jitless = true;" } } },
   server: {
     host: "0.0.0.0",
     port: 10031,

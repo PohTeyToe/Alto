@@ -16,7 +16,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, parseAst, type Plugin } from "vite";
 import { ApiUses } from "../packages/sdk/src/apis.ts";
 import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/startup.ts";
@@ -123,16 +123,58 @@ export function staticApp(root: string, port: number, { backend, server, startup
     transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" }],
   };
   // Zod (statewire's MCP client has it) tries `new Function("")` once to see whether it may compile its parsers, and
-  // the CSP blocks and reports it. Under a policy with no eval, the entry tells it up front that it may not.
+  // the CSP blocks and reports it. Under a policy with no eval, every chunk tells it up front that it may not: zod
+  // probes when a z.object() is made, often at the top of a chunk the entry imports, which runs before the entry does.
   const scripts = directives["script-src"];
   const noEval = scripts !== undefined && !scripts.includes("'unsafe-eval'");
-  const intro = (chunk: { isEntry: boolean }) => (noEval && chunk.isEntry ? "(globalThis.__zod_globalConfig ??= {}).jitless = true;" : "");
+  const intro = noEval ? "(globalThis.__zod_globalConfig ??= {}).jitless = true;" : "";
+  // Under that policy a chunk that calls eval or Function fails the build: the browser reports each call as a violation,
+  // even one the code catches. Zod's probe, `Function("")`, is let through: the intro keeps it from running.
+  const evalCheck: Plugin = {
+    name: `${name}-no-eval`,
+    apply: "build",
+    generateBundle(_, bundle) {
+      if (!noEval) return;
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") continue;
+        const found = evalCall(parseAst(chunk.code));
+        if (found) this.error(`${name}: ${chunk.fileName} calls ${found.name}() (…${chunk.code.slice(Math.max(0, found.start - 80), found.end + 40)}…), which the page's CSP (script-src without 'unsafe-eval') blocks and reports.`);
+      }
+    },
+  };
 
   return defineConfig({
     root,
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), pageCsp, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_alto/server.js")] : []), listing],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), pageCsp, evalCheck, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_alto/server.js")] : []), listing],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });
+}
+
+type Node = { type?: string; start: number; end: number; callee?: { type: string; name?: string }; arguments?: Node[]; value?: unknown; expressions?: unknown[]; quasis?: { value: { cooked?: string } }[] };
+
+/** The first call of eval or Function (with or without new) in a chunk's AST, other than zod's `Function("")`. */
+function evalCall(node: unknown): (Node & { name: string }) | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = evalCall(child);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!node || typeof node !== "object") return undefined;
+  const n = node as Node;
+  const name = n.callee?.type === "Identifier" ? n.callee.name : undefined;
+  if ((n.type === "CallExpression" || n.type === "NewExpression") && (name === "eval" || name === "Function") && !(name === "Function" && isEmptyString(n.arguments))) return { ...n, name };
+  for (const child of Object.values(n)) {
+    const found = typeof child === "object" ? evalCall(child) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function isEmptyString(args: Node[] = []) {
+  const [a] = args;
+  return args.length === 1 && ((a.type === "Literal" && a.value === "") || (a.type === "TemplateLiteral" && !a.expressions?.length && a.quasis?.[0]?.value.cooked === ""));
 }

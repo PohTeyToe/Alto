@@ -1,13 +1,8 @@
 import { StrictMode, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "alto-ui";
-import { config } from "zod";
 import { EMBED_PATH } from "@/lib/embed";
 import "./index.css";
-
-// zod checks whether it may compile its parsers (new Function) on the first parse; the app's CSP has no eval, and
-// the browser reports even that caught probe as a violation. Parsing without compiling skips the probe.
-config({ jitless: true });
 
 // /embed shows a conversation another page sends (embed-view.tsx) and never
 // loads the recording store, so it opens no file and asks the shell nothing.
