@@ -8,13 +8,16 @@ import {
   useAui,
   useAuiState,
   useLocalRuntime,
+  useRemoteThreadListRuntime,
   type AssistantRuntime,
+  type RemoteThreadListAdapter,
   type ChatModelAdapter,
   type ThreadAssistantMessagePart,
   type ThreadMessage,
 } from "@assistant-ui/react";
 import { AskAI, type AskItem } from "../components/AskAI";
 import type { WireMessage } from "../lib/dev-assistant";
+import { deleteChat, getChat, keepMessage, listChats, updateChat, type ChatMessage } from "../lib/chats";
 import { someIdeas } from "../lib/dev-ideas";
 import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
@@ -103,6 +106,57 @@ const attachments = () =>
     Object.assign(new SimpleTextAttachmentAdapter(), { accept: "text/*,application/json,application/javascript,application/xml,image/svg+xml,.md,.ts,.tsx,.jsx" }),
   ]);
 
+/** A thread's id in the store: the one assistant-ui made for it on this page, without its prefix (threadSlug). */
+const chatId = (threadId: string) => threadId.replace(/^__LOCALID_/, "");
+
+/** What was said in the thread on screen, read from the store and kept there as it is said (assistant-ui's history adapter). */
+function useChatHistory() {
+  const aui = useAui();
+  return useMemo(
+    () => ({
+      history: {
+        async load() {
+          const id = aui.threadListItem().getState().remoteId;
+          return { messages: (id && (await getChat(id))?.messages) || [] };
+        },
+        async append(item: ChatMessage) {
+          const { remoteId } = await aui.threadListItem().initialize();
+          await keepMessage(remoteId, item);
+        },
+      },
+    }),
+    [aui],
+  );
+}
+
+const listed = (c: { id: string; title?: string; custom?: Record<string, unknown>; at: number }) =>
+  ({ status: "regular", remoteId: c.id, title: c.title, custom: c.custom, lastMessageAt: new Date(c.at) }) as const;
+
+/**
+ * The assistant's threads as assistant-ui keeps a list of them (its RemoteThreadListAdapter), in this device's store
+ * (lib/chats.ts): a thread is kept from its first question, which is its title (the adapter's run names it), so there
+ * is no title to generate.
+ */
+const CHATS: RemoteThreadListAdapter = {
+  list: async () => ({ threads: (await listChats()).map(listed) }),
+  initialize: async (threadId, o) => {
+    const id = chatId(threadId);
+    await updateChat(id, (c) => (o?.custom && !c.custom ? { ...c, custom: o.custom } : c), true);
+    return { remoteId: id };
+  },
+  rename: (id, title) => updateChat(id, (c) => ({ ...c, title })),
+  updateCustom: (id, custom) => updateChat(id, (c) => ({ ...c, custom })),
+  archive: async () => {},
+  delete: deleteChat,
+  fetch: async (id) => {
+    const chat = await getChat(chatId(id));
+    if (!chat) throw new Error("That chat is gone.");
+    return listed(chat);
+  },
+  generateTitle: async () => new ReadableStream({ start: (c) => c.close() }),
+  unstable_useAdapters: useChatHistory,
+};
+
 /** The dev app the current thread has made or opened: kept on the thread (its `custom`). */
 const threadApp = (runtime: AssistantRuntime) => {
   const app = runtime.threads.mainItem.getState().custom?.app;
@@ -112,8 +166,9 @@ const threadApp = (runtime: AssistantRuntime) => {
 /**
  * The Developer page's conversations with its assistant (lib/dev-assistant.ts), as an assistant-ui runtime: a list
  * of threads, the current one shown whole by the Chat page (DevChat.tsx) and small by the critter in the corner
- * (DevAsk). They last as long as the page: assistant-ui keeps a thread inside the provider its runtime is given to,
- * so that provider is around all of Developer (Dev.tsx).
+ * (DevAsk). They are kept on this device (lib/chats.ts), so they outlast the page and are the same ones on Home and in
+ * Developer; assistant-ui runs a thread inside the provider its runtime is given to, so that provider is around all of
+ * Developer (Dev.tsx).
  *
  * A thread keeps the dev app it is about (`appId`, for the current one). On the Chat page (`inChat`) that app runs
  * beside the conversation, so one the assistant makes or opens there doesn't take the page; anywhere else the page
@@ -218,7 +273,9 @@ export function useDevAssistant(inChat: boolean) {
   );
   // Dictation is the browser's own speech recognition, where it has one.
   const adapters = useMemo(() => ({ attachments: attachments(), ...(WebSpeechDictationAdapter.isSupported() && { dictation: new WebSpeechDictationAdapter() }) }), []);
-  const runtime = useLocalRuntime(adapter, { adapters });
+  // Each thread is a local runtime; the list of them, and what was said in each, is kept on this device (CHATS).
+  const options = useMemo(() => ({ runtimeHook: () => useLocalRuntime(adapter, { adapters }), adapter: CHATS }), [adapter, adapters]);
+  const runtime = useRemoteThreadListRuntime(options);
   self.current = runtime;
 
   /** A new thread, for the corner's panel: the conversation is empty again. The one left stays in the list, and goes on if it was answering. */
@@ -246,12 +303,14 @@ export function useChatAddress(runtime: AssistantRuntime, inChat: boolean, slug:
   const threads = useSyncExternalStore(
     useCallback((changed: () => void) => runtime.threads.subscribe(changed), [runtime]),
     () => {
-      const { mainThreadId, threadIds } = runtime.threads.getState();
-      return `${mainThreadId} ${threadIds.join(" ")}`;
+      const { mainThreadId, threadIds, isLoading } = runtime.threads.getState();
+      return `${isLoading ? "loading" : ""} ${mainThreadId} ${threadIds.join(" ")}`;
     },
   );
+  // The kept threads are read as the page starts: until they are in, none is gone.
+  const loaded = !threads.startsWith("loading");
   useEffect(() => {
-    if (!inChat) return;
+    if (!inChat || !loaded) return;
     const { mainThreadId, threadIds } = runtime.threads.getState();
     const id = threadIds.find((t) => threadSlug(t) === slug);
     if (slug === undefined) {
@@ -260,9 +319,9 @@ export function useChatAddress(runtime: AssistantRuntime, inChat: boolean, slug:
     else if (id !== mainThreadId) void runtime.threads.switchToThread(id);
     // Only a change of address picks a thread.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inChat, slug]);
+  }, [inChat, slug, loaded]);
   useEffect(() => {
-    if (!inChat) return;
+    if (!inChat || !loaded) return;
     const { mainThreadId, threadIds } = runtime.threads.getState();
     if (slug === undefined) {
       if (threadIds.includes(mainThreadId)) navigate(`/dev/chat/${threadSlug(mainThreadId)}`, { replace: true });
@@ -310,6 +369,8 @@ export function DevAsk({ app, onNew, title = "Assistant", face }: { app?: { id: 
       onSubmit={(text) => aui.thread().append(ideas.find((i) => i.label === text)?.ask ?? text)}
       onStop={() => aui.thread().cancelRun()}
       onNew={onNew}
+      chats={async () => (await listChats()).flatMap((c) => (c.title ? [{ id: c.id, title: c.title }] : []))}
+      onChat={(id) => void aui.threads().switchToThread(id)}
     />
   );
 }

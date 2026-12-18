@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./Button";
 import { Critter } from "./Critter";
 import { Icon } from "./Icon";
+import { Menu, MenuItem, MenuLabel } from "./Menu";
 
 /** A line of the conversation: what the person asked, what the assistant said, something it did, or why it stopped. */
 export interface AskItem {
@@ -13,7 +14,7 @@ export interface AskItem {
  * The design system's AskAI, with a Critter for its face, or the `face` it is given: a critter in the corner that opens
  * an assistant in a floating panel. It draws the conversation it is given; asking and answering are the page's (onSubmit).
  */
-export function AskAI({ title, face = (size) => <Critter shape="orb" size={size} />, greeting, suggestions = [], items, busy, onSubmit, onStop, onNew, placeholder }: {
+export function AskAI({ title, face = (size) => <Critter shape="orb" size={size} />, greeting, suggestions = [], items, busy, onSubmit, onStop, onNew, chats, onChat, placeholder }: {
   /** What the assistant is called, for people who can't see the critter: the button's name and the panel's. */
   title: string;
   /** Its face at a size: in the corner, in the panel's head and over its greeting. The orb critter unless given. */
@@ -28,10 +29,16 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
   onStop: () => void;
   /** Starts a new thread: the conversation is empty again, and an answer on its way is stopped. */
   onNew: () => void;
+  /** The conversations kept, the newest first, read when History is pressed; picking one (onChat) shows it here. */
+  chats: () => Promise<{ id: string; title: string }[]>;
+  onChat: (id: string) => void;
   placeholder: string;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  /** History's menu, once its conversations are read. */
+  const [history, setHistory] = useState<{ id: string; title: string }[]>();
+  const historyButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -64,6 +71,33 @@ export function AskAI({ title, face = (size) => <Critter shape="orb" size={size}
       <div className="ask-ai-panel" id={id} role="dialog" aria-label={title} inert={!open}>
         <div className="ask-ai-head">
           <span className="ask-ai-face">{face(24)}</span>
+          <IconButton
+            ref={historyButton}
+            icon="history"
+            label="History"
+            tip="History"
+            size="sm"
+            aria-haspopup="menu"
+            aria-expanded={!!history}
+            onClick={() => (history ? setHistory(undefined) : void chats().then(setHistory, () => setHistory([])))}
+          />
+          {history && (
+            <Menu label="History" anchor={historyButton.current} align="end" width={280} className="ask-ai-history" onClose={() => setHistory(undefined)}>
+              <MenuLabel>Chats</MenuLabel>
+              {history.length === 0 && <MenuItem disabled>No chats yet</MenuItem>}
+              {history.map((c) => (
+                <MenuItem
+                  key={c.id}
+                  onClick={() => {
+                    onChat(c.id);
+                    field.current?.focus();
+                  }}
+                >
+                  {c.title}
+                </MenuItem>
+              ))}
+            </Menu>
+          )}
           <IconButton
             icon="add-01"
             label="New thread"

@@ -3097,6 +3097,11 @@ button.ghost.danger:hover {
 .ask-ai-head > :first-child {
   margin-right: auto;
 }
+/* History's menu: every chat, scrolling past what fits. */
+.ask-ai-history {
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+}
 .ask-ai-body {
   flex: 1;
   min-height: 0;
