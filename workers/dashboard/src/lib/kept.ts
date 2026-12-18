@@ -29,6 +29,7 @@
 // this one as it: the same key, so the device needs no new pairing.
 
 import { connection } from "./db.ts";
+import { nameFor } from "./storage-move";
 
 const MAX_KEY = 256;
 /** The longest string kept (characters). */
@@ -54,7 +55,7 @@ const SEP = "\u0000";
 
 const keptDb = connection(
   () => {
-    const req = indexedDB.open(DB, 2);
+    const req = indexedDB.open(nameFor(DB), 2);
     req.onupgradeneeded = () => {
       for (const name of [STORE, KEYS]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
     };

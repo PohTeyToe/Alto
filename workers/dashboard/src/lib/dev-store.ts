@@ -1,5 +1,6 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
 import { connection, req } from "./db.ts";
+import { nameFor } from "./storage-move";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh
@@ -72,7 +73,7 @@ export function promotedApp(dev: Pick<DevApp, "promotedAppId">, installed: { has
 const DB_NAME = "alto-dev";
 const STORE = "apps";
 const dev = connection(() => {
-  const open = indexedDB.open(DB_NAME, 1);
+  const open = indexedDB.open(nameFor(DB_NAME), 1);
   open.onupgradeneeded = () => open.result.createObjectStore(STORE, { keyPath: "id" });
   return open;
 });

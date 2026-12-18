@@ -15,7 +15,7 @@ export const REMOVED_PREFIX = "live-files-removed:";
 /** The meta key of the hosts this shell is signed in to (live-workers/saved-hosts.ts). */
 export const SAVED_HOSTS = "hosts";
 
-import { moveShellStorage } from "./storage-move";
+import { moveShellStorage, nameFor } from "./storage-move";
 
 export function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -93,7 +93,7 @@ export function connection(open: () => IDBOpenDBRequest, { failBlocked = false }
 
 /** The shell's database. */
 const shell = connection(() => {
-  const open = indexedDB.open(DB_NAME, 5);
+  const open = indexedDB.open(nameFor(DB_NAME), 5);
   open.onupgradeneeded = (e) => {
     if (e.oldVersion < 1) open.result.createObjectStore(APPS, { keyPath: "id" });
     if (e.oldVersion < 2) open.result.createObjectStore(META);

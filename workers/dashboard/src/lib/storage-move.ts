@@ -1,9 +1,13 @@
 // The shell's IndexedDB databases under their Alto names (AUI-1105): "appos" is "alto", "appos-kept" "alto-kept" (the
 // Board's drafts, uploads on their way and device keys) and "appos-dev" "alto-dev". Each moves once, before this tab
 // opens any of them (db.ts connection): its stores, as the old one has them, then every record, then a check that each
-// is there, and only then is the old one deleted. A record already in the new database stays as it is, so a move cut
-// short (a crash, a closed tab) or an old database a tab on the previous build wrote again moves what is missing on the
-// next start. One tab moves at a time (a Web Lock); the others wait for it. A CryptoKey (a device key) moves as the
+// is there; only then is the move marked done (localStorage MOVED) and the old one deleted. One tab moves at a time (a
+// Web Lock); the others wait for it.
+//
+// A move that fails (a full quota, a crash, a closed tab) never leaves a half-filled database in use: this tab keeps
+// the old name (nameFor), the failure is filed (fileShellError "storage-move"), and the next start drops the partial
+// new database and copies again from the old one. Once the move is marked done, an old database seen again was written
+// by a tab still on the previous build: what it holds that the new one lacks is added, the rest of the new one kept. A CryptoKey (a device key) moves as the
 // browser clones it, its private key still not extractable. localStorage and sessionStorage keys move in the page's
 // first script (startup.ts STARTUP).
 //
@@ -16,6 +20,15 @@ const MOVES: [from: string, to: string][] = [
 ];
 
 let moved: Promise<void> | undefined;
+/** The databases whose move failed in this tab: it keeps their old names. */
+const kept = new Set<string>();
+/** Marks a database's move done (and so its new name in use), in localStorage. */
+const MOVED = (to: string) => `alto:storage-moved:${to}`;
+
+/** The name to open for `to`: its old one when its move failed in this tab. Call after moveShellStorage. */
+export function nameFor(to: string): string {
+  return kept.has(to) ? MOVES.find(([, t]) => t === to)![0] : to;
+}
 
 /** Moves the databases (once per tab; every opener waits for it). A move that fails leaves the old database for the next start. */
 export function moveShellStorage(): Promise<void> {
@@ -23,7 +36,13 @@ export function moveShellStorage(): Promise<void> {
     if (typeof indexedDB === "undefined" || typeof indexedDB.databases !== "function") return;
     const run = async () => {
       const names = new Set((await indexedDB.databases()).map((d) => d.name));
-      for (const [from, to] of MOVES) if (names.has(from)) await moveDatabase(from, to).catch(() => {});
+      for (const [from, to] of MOVES) {
+        if (!names.has(from)) continue;
+        await moveDatabase(from, to, names.has(to)).catch((e: unknown) => {
+          kept.add(to);
+          void import("./error-filing").then((m) => m.fileShellError("storage-move", `Moving ${from} failed (${e instanceof DOMException ? e.name : "check"})`), () => {});
+        });
+      }
     };
     if (navigator.locks) await navigator.locks.request("alto:storage-move", run);
     else await run();
@@ -53,8 +72,22 @@ const settled = (tx: IDBTransaction) =>
     tx.onabort = () => reject(tx.error ?? new Error("aborted"));
   });
 
-/** One database, `from` into `to`: what `to` lacks, checked, then `from` deleted. */
-export async function moveDatabase(from: string, to: string): Promise<void> {
+const isDone = (to: string) => {
+  try {
+    return localStorage.getItem(MOVED(to)) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** One database, `from` into `to` (`exists`: whether `to` is there): copied, checked, marked done, then `from` deleted. */
+export async function moveDatabase(from: string, to: string, exists: boolean): Promise<void> {
+  const done = isDone(to);
+  // Not done: a `to` there is a partial one from a move that failed, never used. It goes, and the copy starts over.
+  if (exists && !done) {
+    await request(indexedDB.deleteDatabase(to) as unknown as IDBRequest<unknown>);
+    exists = false;
+  }
   const old = await open(from);
   try {
     const stores = [...old.objectStoreNames];
@@ -75,7 +108,6 @@ export async function moveDatabase(from: string, to: string): Promise<void> {
     }
     // The new database at the old one's version, with its stores, all made in one upgrade: the shell's own opener then
     // upgrades it as it would have the old one. On a retry it is there already, stores and all.
-    const exists = (await indexedDB.databases()).some((d) => d.name === to);
     const target = exists
       ? await open(to)
       : await open(to, old.version, (db) => {
@@ -117,9 +149,16 @@ export async function moveDatabase(from: string, to: string): Promise<void> {
     } finally {
       target.close();
     }
+  } catch (e) {
+    // Never left half-filled for a later open: dropped now (and, if that fails, at the next start, as not done).
+    if (!done) indexedDB.deleteDatabase(to);
+    throw e;
   } finally {
     old.close();
   }
+  try {
+    localStorage.setItem(MOVED(to), "1");
+  } catch {}
   // A tab on the previous build lets go of it (its versionchange); until then the delete waits, and this tab goes on.
   const deleting = request(indexedDB.deleteDatabase(from) as unknown as IDBRequest<unknown>);
   await Promise.race([deleting, new Promise((resolve) => setTimeout(resolve, 3_000))]);
