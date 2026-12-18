@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -43,6 +43,9 @@ export const agentOf = (doc: Pick<DocumentResponse, "agents">, id: string | unde
  */
 export function agentName(doc: Pick<DocumentResponse, "agents">, id: string): string {
   const a = agentOf(doc, id);
+  // A sub-agent of a sign-in's agent (AUI-1092: `nom/antigravity` on a personal host) reads as that agent's: "nom › Antigravity".
+  const cut = id.indexOf("/");
+  if (cut > 0) return `${agentName(doc, id.slice(0, cut))} › ${a?.name || id.slice(cut + 1)}`;
   if (!a) return id;
   if (a.kind !== "session") return a.name || id;
   const named = doc.agents.filter((x) => x.owner === a.owner && x.kind === "named" && x.name).sort((x, y) => y.lastSeenAt.localeCompare(x.lastSeenAt));

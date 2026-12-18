@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -138,12 +138,13 @@ function rootOnly(program: string[] | string, owner: number): string[] | string 
   return why ? `${why}, so what you or your agents put there would run as root` : program;
 }
 /**
- * How a Mac gets a root-owned harness-launcher. npm by node's path: run as `sudo npm`, its `#!/usr/bin/env node` can find
- * Homebrew's node, and npm then installs into Homebrew's node folder.
+ * How an Apple silicon Mac gets a root-owned harness-launcher (on an Intel Mac, /usr/local is Homebrew's). npm by node's
+ * path, in an empty environment: as `sudo npm`, its `#!/usr/bin/env node` can find Homebrew's node and install into
+ * Homebrew's folder, and sudo keeps HOME, so root's npm would read the owner's ~/.npmrc.
  */
 const rootInstall = (name: string) =>
-  name === "harness-launcher" && process.platform === "darwin"
-    ? ": on a Mac, Node.js's installer from nodejs.org (it puts node in /usr/local/bin), then sudo /usr/local/bin/node /usr/local/bin/npm install -g --prefix /usr/local @harness-sdk/harness-launcher"
+  name === "harness-launcher" && process.platform === "darwin" && process.arch === "arm64"
+    ? ": on this Mac, Node.js's installer from nodejs.org (it puts node in /usr/local/bin), then sudo env -i PATH=/usr/bin:/bin HOME=/var/root /usr/local/bin/node /usr/local/bin/npm install -g --prefix /usr/local --userconfig /dev/null --registry https://registry.npmjs.org/ @harness-sdk/harness-launcher"
     : "";
 /** `name args…` as root, by absolute paths, or why it can't be said. */
 function asRoot(name: string, args: readonly string[], env: NodeJS.ProcessEnv, owner: number): RootCommand {

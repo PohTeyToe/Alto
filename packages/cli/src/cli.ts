@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -25,6 +25,7 @@ import { TomlError } from "./codex-toml.ts";
 import { settledSteps } from "./settled.ts";
 import { INBOX_LANE, InboxClient, copyId, entriesText, inboxClient, personalInbox, savePersonalInbox, sourceOf, type InboxEntry } from "./inbox.ts";
 import { WorkspaceClient, actorOfUrl, findWorkspace, workspaceText, type ProjectRef, type WorkspaceInfo } from "./workspace.ts";
+import { compareWorkspaces, exportWorkspace, importWorkspace, markMoved, moveClient } from "./workspace-move.ts";
 import { datesText, startOf as dayStart, withNamedDates, type Moved } from "./dates.ts";
 import { STAYS_IN_SESSION, citeQuote, docHeader, sessionName, sessionText, sessionsText, severalOpen, withSection, type OpenSession, type Session, type SessionDoc, type SessionMessage, type SessionView } from "./session.ts";
 import { filePlaces, findAttachment } from "./attachment.ts";
@@ -139,6 +140,14 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    board attach does; without a URL, the workspace attached here). link: an attached
                                    board into it; unlink: out of it (its tasks stay where they are). Alone: its boards,
                                    and which are attached here.
+  board workspace export <dir> [--from <url>] | import <dir> --to <url> | compare <url> <url>
+                  | moved --to <url> [--from <url>] | moved --clear [--from <url>]
+                                   Your workspace moved to another host, nothing lost: export writes every table's rows
+                                   and every file into <dir>, counted and hashed; import puts them into an empty
+                                   workspace, which checks each table and file before it opens; compare checks two.
+                                   moved marks the old one (the attached one without --from): it then refuses all but
+                                   its info and export and names the new one, which the Board page, this CLI and nomOS
+                                   follow; --clear takes the mark off. Every id, position and the lane's seqs stay.
   board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links [--json]
                                    Projects on different boards of your workspace as one (LIFE:appOS AUI:appOS; a
                                    project by its name or path, Customers/Athena): the Board page over those boards
@@ -437,7 +446,7 @@ const FLAGS: Record<string, readonly string[]> = {
   "routing show": [],
   "routing set": ["file", "template"],
   inbox:["board", "all", "source", "dev-user", "file"],
-  workspace: ["dev-user"],
+  workspace: ["dev-user", "from", "to", "clear"],
   "dates list": [],
   "dates set": ["why"],
   "dates remove": [],
@@ -797,6 +806,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     if (!info.boards.length) io.out("It links no board yet: board workspace link <PREFIX> adds an attached one.");
     return failed ? 1 : 0;
   }
+  if (sub === "export" || sub === "import" || sub === "compare" || sub === "moved") return moveCommand(io, sub, rest, args);
   const client = sessionClient();
   if (sub === "link" || sub === "unlink") {
     const prefix = need(rest[0], "a board's prefix").toUpperCase();
@@ -812,13 +822,45 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     print(io, args, { ok: true, changed, board: linked }, () => (changed ? `Linked ${board.name} (${prefix}) into your workspace.` : `${board.name} (${prefix}) is in your workspace already.`));
     return 0;
   }
-  if (sub !== undefined) throw new Usage("Usage: board workspace [attach [<url>] | link <PREFIX> | unlink <PREFIX>]");
+  if (sub !== undefined) throw new Usage("Usage: board workspace [attach [<url>] | link <PREFIX> | unlink <PREFIX> | export <dir> | import <dir> --to <url> | compare <url> <url> | moved --to <url>|--clear]");
   const info = await client.workspaceInfo().catch((error: unknown) => {
     // An Inbox attached before workspaces (or one not made as a workspace): it answers no workspace routes.
     if (error instanceof Refused && error.status === 404) throw new Usage("The Inbox attached here is no workspace yet: open Your workspace on the Board page, then board workspace attach <its URL>.");
     throw error;
   });
   print(io, args, info, () => workspaceText(info, boards()));
+  return 0;
+}
+
+/** `board workspace export|import|compare|moved` (workspace-move.ts): a workspace moved to another host. */
+async function moveCommand(io: Out, sub: "export" | "import" | "compare" | "moved", rest: string[], args: Args): Promise<number> {
+  const say = (line: string) => io.out(line);
+  const at = (url: string) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Usage(`"${url}" is not a URL.`);
+    }
+    const local = isLoopback(url) && !parsed.pathname.startsWith("/api/cloud/cli/");
+    return moveClient(url, identityOf(), flag(args, "dev-user") ?? (local ? devUser() : undefined));
+  };
+  const attachedOr = (url: string | undefined) => {
+    if (url) return at(url);
+    const kept = personalInbox();
+    if (!kept) throw new Usage(NO_WORKSPACE);
+    return moveClient(kept.url, identityOf(), kept.dev);
+  };
+  if (sub === "export") {
+    const written = await exportWorkspace(attachedOr(flag(args, "from")), resolve(need(rest[0], "a folder to export into")), say);
+    return written.drift?.length ? 1 : 0;
+  }
+  if (sub === "import") return (await importWorkspace(at(need(flag(args, "to"), "--to <the new, empty workspace's URL>")), resolve(need(rest[0], "the export's folder")), say)) ? 0 : 1;
+  if (sub === "compare") return (await compareWorkspaces(at(need(rest[0], "a workspace's URL")), at(need(rest[1], "the other workspace's URL")), say)) ? 0 : 1;
+  const clear = has(args, "clear");
+  const to = flag(args, "to");
+  if (clear === !!to) throw new Usage("board workspace moved --to <the new workspace's URL> | --clear");
+  await markMoved(attachedOr(flag(args, "from")), to, say);
   return 0;
 }
 

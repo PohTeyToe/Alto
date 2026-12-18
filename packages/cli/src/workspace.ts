@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -16,12 +16,13 @@ import { BoardClient } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
 import type { NamedDate } from "./dates.ts";
 import type { Session, SessionCommandResult, SessionView } from "./session.ts";
+import { followPersonal } from "./inbox.ts";
 
 /** One board of the workspace (apps/board/src/actor/workspace.ts LinkedBoard). */
 export type LinkedBoard = { prefix: string; name: string; url: string; actor?: string; linkedAt: number };
 /** A project of one of its boards: the board's prefix and the project's id there (apps/board/src/actor/workspace.ts ProjectRef). */
 export type ProjectRef = { board: string; project: string };
-export type WorkspaceInfo = { kind: string; protocol: string; boards: LinkedBoard[]; projectLinks?: ProjectRef[][]; head: number; unplaced: number; writeFirst?: boolean };
+export type WorkspaceInfo = { kind: string; protocol: string; boards: LinkedBoard[]; projectLinks?: ProjectRef[][]; head: number; unplaced: number; writeFirst?: boolean; moved?: { to: { actor?: string; url?: string }; at: number }; importing?: true };
 
 /** The workspace over HTTP: its own routes under `/api/workspace/` (its Inbox's, under `/api/inbox/`, are InboxClient's). */
 /** Its owner's own settings (apps/board/src/actor/workspace.ts WorkspaceMe). */
@@ -29,8 +30,18 @@ export type WorkspaceMe = { github?: string | null; agentName?: string };
 
 export class WorkspaceClient extends BoardClient {
   protected override readonly area: string = "workspace";
+  protected override followMove(to: { url?: string }) {
+    return followPersonal(this.entry, to);
+  }
 
-  workspaceInfo = () => this.request<WorkspaceInfo>("GET", "info");
+  /** Its info; a workspace attached here that moved (AUI-1092): the one it moved to, attached in its place. */
+  workspaceInfo = async (): Promise<WorkspaceInfo> => {
+    const info = await this.request<WorkspaceInfo>("GET", "info");
+    const next = info.moved ? this.followMove(info.moved.to) : undefined;
+    if (!next) return info;
+    this.entry = next;
+    return this.request<WorkspaceInfo>("GET", "info");
+  };
   /** Its owner's own settings: their GitHub login, and what they call their own agent (AUI-1065). */
   me = () => this.request<WorkspaceMe>("GET", "me");
   /** Each field given replaces its own (null clears it); one not given stays. A workspace from before agentName refuses it (400). */

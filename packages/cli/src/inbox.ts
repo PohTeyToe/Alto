@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -35,9 +35,29 @@ type InboxInfo = { kind: string; protocol: string; head: number; unplaced: numbe
 
 const INBOX_SOURCES = ["typed", "phone", "pebble", "voice", "slack", "board", "cli"] as const;
 
+/**
+ * The workspace attached here moved to another host (AUI-1092: its 409 `moved` names the new URL): inbox.json names the
+ * new one from now on, and the client goes there. Its lane's seqs are the same there, so `board stream`'s positions
+ * hold. A workspace this machine doesn't have attached (one read by its URL) isn't followed.
+ */
+export function followPersonal(entry: BoardEntry, to: { url?: string }): BoardEntry | undefined {
+  const kept = personalInbox();
+  if (!to.url || !/^https?:\/\//.test(to.url) || !kept || kept.url.replace(/\/+$/, "") !== entry.url.replace(/\/+$/, "")) return undefined;
+  const url = to.url.replace(/\/+$/, "");
+  // A workspace on this machine (a dev server's) keeps the person it signs in as; any other signs in as a host's does.
+  const local = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url) && !url.includes("/api/cloud/cli/");
+  const next: BoardEntry = { url, name: kept.name, ...(local && kept.dev !== undefined && { dev: kept.dev }) };
+  savePersonalInbox(next);
+  process.stderr.write(`Your workspace moved to ${next.url}: attached there now.\n`);
+  return next;
+}
+
 /** The Inbox over HTTP: the same requests, sign-in and retries as a board's, under `/api/inbox/`. */
 export class InboxClient extends BoardClient {
   protected override readonly area: string = "inbox";
+  protected override followMove(to: { url?: string }) {
+    return followPersonal(this.entry, to);
+  }
 
   inboxInfo = () => this.request<InboxInfo>("GET", "info");
   entries = (all = false) => this.request<{ entries: InboxEntry[] }>("GET", `entries${all ? "?all=1" : ""}`).then((r) => r.entries);

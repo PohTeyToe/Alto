@@ -1,10 +1,11 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 2b9b4897b4fed6cbdadba67f8b6ddf29b2e10b20: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
  */
-import { bearer, forgetToken, SignedOut } from "./auth.ts";
-import type { BoardEntry } from "./config.ts";
+import { join } from "node:path";
+import { bearer, forgetToken, hostOf, SignedOut } from "./auth.ts";
+import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import { hearLatest } from "./update.ts";
 import type { HookTexts, Part, Served } from "./prompts.ts";
 import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Refusal, type Task } from "./protocol.ts";
@@ -68,6 +69,32 @@ function refusedOf(status: number, parsed: unknown, text: string): Refused {
 }
 
 export type Identity = { agent?: string; session?: string };
+
+/**
+ * The agent each host's sign-in is, where a host signs every CLI in as one of its owner's agents (a personal appOS host,
+ * such as nomOS's: `nom`), learned from its refusal (`agent_not_yours` with `data.signIn`) and kept in
+ * `sign-in-agents.json`. On such a host this CLI's agent is that agent's sub-agent (AUI-1092): `nom/antigravity`,
+ * `nom/<session>`, which the Board takes as the sign-in's own; elsewhere it is as it was.
+ */
+const signInAgentsFile = () => join(configDir(), "sign-in-agents.json");
+const signInAgentOf = (url: string): string | undefined => {
+  try {
+    return readJson<Record<string, string>>(signInAgentsFile(), {})[hostOf(url)];
+  } catch {
+    return undefined;
+  }
+};
+/** An identity as a host whose sign-in is agent `over` takes it: the agent under it (none, the sign-in's own, as it is). */
+export function underSignIn(identity: Identity, over: string | undefined): Identity {
+  const agent = identity.agent;
+  if (!over || !agent || agent === over || agent.startsWith(`${over}/`)) return identity;
+  return { ...identity, agent: `${over}/${agent}` };
+}
+/** The sign-in's agent a refusal names, when it is `agent_not_yours` for an agent this CLI could name under it. */
+const signInIn = (refused: Refused, identity: Identity): string | undefined => {
+  const over = refused.code === "agent_not_yours" ? refused.data?.signIn : undefined;
+  return typeof over === "string" && /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,150}$/.test(over) && underSignIn(identity, over) !== identity ? over : undefined;
+};
 /** An item of a board's agent inbox (apps/board/src/engine/agent-inbox.ts). Its `text` is the board's words. */
 export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: string; title: string; text: string; command: string; waitedOn?: string; stopped?: { agent?: string; at: string } };
 export type Op = { op: string } & Record<string, unknown>;
@@ -99,13 +126,50 @@ function servedOf(v: unknown): Served | undefined {
 }
 
 export class BoardClient {
-  readonly entry: BoardEntry;
-  readonly identity: Identity;
+  entry: BoardEntry;
+  identity: Identity;
   private fetcher: typeof fetch;
   constructor(entry: BoardEntry, identity: Identity = {}, fetcher: typeof fetch = fetch) {
     this.entry = entry;
-    this.identity = identity;
+    this.identity = entry.dev === undefined ? underSignIn(identity, signInAgentOf(entry.url)) : identity;
     this.fetcher = fetcher;
+  }
+
+  /**
+   * A refusal that names this host's sign-in agent (signInIn): kept for the host, and this client's agent named under it
+   * from now on. True when the call should be sent again as that.
+   */
+  protected learnSignIn(refused: Refused): boolean {
+    const over = signInIn(refused, this.identity);
+    if (!over) return false;
+    try {
+      writeJson(signInAgentsFile(), { ...readJson<Record<string, string>>(signInAgentsFile(), {}), [hostOf(this.entry.url)]: over });
+    } catch {
+      // Not kept: this process names it all the same.
+    }
+    this.identity = underSignIn(this.identity, over);
+    return true;
+  }
+
+  /**
+   * A workspace that moved (its 409 `moved`, `data.movedTo`): where this client goes instead, or undefined to stay
+   * refused. A board never moves this way; the workspace's and Inbox's clients follow it (workspace-move.ts).
+   */
+  protected followMove(_to: { url?: string; actor?: string }): BoardEntry | undefined {
+    return undefined;
+  }
+  /** The refusal's new place, when it says this moved and this client follows it there. */
+  #moved(refused: Refused): boolean {
+    if (refused.code !== "moved" || refused.status !== 409) return false;
+    const to = refused.data?.movedTo as { url?: string; actor?: string } | undefined;
+    const next = to && typeof to === "object" ? this.followMove(to) : undefined;
+    if (!next || next.url === this.entry.url) return false;
+    this.entry = next;
+    return true;
+  }
+  /** Sent again after a refusal: as the sign-in's sub-agent (learnSignIn), or to where the workspace moved. */
+  protected again(refused: Refused): boolean {
+    return this.learnSignIn(refused) || this.#moved(refused);
   }
 
   private async headers(extra: Record<string, string> = {}, fetcher: typeof fetch = this.fetcher): Promise<Record<string, string>> {
@@ -128,6 +192,17 @@ export class BoardClient {
 
   private url(path: string) {
     return `${this.entry.url.replace(/\/$/, "")}/api/${this.area}/${path}`;
+  }
+
+  /** One request as it is, bytes in or out (a workspace's move, workspace-move.ts), signed in as every other; a 401 once more. */
+  protected async raw(method: string, path: string, body?: Uint8Array, type?: string, retried = false): Promise<Response> {
+    const response = await this.fetcher(this.url(path), { method, headers: await this.headers(type ? { "content-type": type } : {}), ...(body && { body: body as Uint8Array<ArrayBuffer> }) });
+    if (response.status === 401 && !retried && this.entry.dev === undefined) {
+      await response.body?.cancel().catch(() => {});
+      forgetToken(this.entry);
+      return this.raw(method, path, body, type, true);
+    }
+    return response;
   }
 
   /** Waits between the tries of a write whose outcome is unknown (tests set none). */
@@ -186,7 +261,12 @@ export class BoardClient {
     hearLatest(response.headers);
     const text = await response.text();
     const parsed = parseJson(text);
-    if (!response.ok) throw refusedOf(response.status, parsed, text);
+    if (!response.ok) {
+      const refused = refusedOf(response.status, parsed, text);
+      // Once: as the sign-in's sub-agent, or at the workspace's new place (a write keeps its Idempotency-Key).
+      if (!retried && this.again(refused)) return this.request(method, path, body, true, key, signal);
+      throw refused;
+    }
     return parsed as T;
   }
 
@@ -308,7 +388,9 @@ export class BoardClient {
       // A board from before its own commands (no /cli: 404 not-found), or before this body (400 bad-request): nothing ran.
       if ((response.status === 404 && code === "not-found") || (response.status === 400 && code === "bad-request"))
         throw new Refused({ code: "board-behind", status: response.status, message: "This board runs a build from before this CLI: it runs the board's own commands once it is updated. Nothing was done." });
-      throw refusedOf(response.status, parsed, text);
+      const refused = refusedOf(response.status, parsed, text);
+      if (!retried && this.learnSignIn(refused)) return this.cli(command, args, cwd, { ...options, key }, true);
+      throw refused;
     }
     return response;
   }
@@ -393,7 +475,7 @@ export class BoardClient {
     }
   }
 
-  async #follow(from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean, copy: boolean): Promise<void> {
+  async #follow(from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean, copy: boolean, retried = false): Promise<void> {
     const response = await this.fetcher(this.url(`events?from=${from}${open ? "&open=1" : ""}${copy ? "&hears=0" : ""}`), { headers: await this.headers({ accept: "text/event-stream" }), signal }).catch((error: unknown) => {
       // Aborted before the lane answered (its age, or the caller's stop): nothing came on this connection.
       if (signal.aborted) return undefined;
@@ -407,7 +489,10 @@ export class BoardClient {
       try {
         refusal = JSON.parse(text) as Partial<Refusal>;
       } catch {}
-      throw new Refused({ code: refusal?.code ?? refusal?.error ?? `http_${response.status}`, status: response.status, message: refusal?.message ?? `The events lane answered ${response.status}.`, ...(refusal?.data && { data: refusal.data }) });
+      const refused = new Refused({ code: refusal?.code ?? refusal?.error ?? `http_${response.status}`, status: response.status, message: refusal?.message ?? `The events lane answered ${response.status}.`, ...(refusal?.data && { data: refusal.data }) });
+      // Once: as the sign-in's sub-agent, or the moved workspace's lane at its new place (its seqs are the same there).
+      if (!retried && this.again(refused)) return this.#follow(from, handlers, signal, open, copy, true);
+      throw refused;
     }
     const decoder = new TextDecoder();
     let buffer = "";
