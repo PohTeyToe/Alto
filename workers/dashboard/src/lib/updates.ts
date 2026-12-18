@@ -1001,7 +1001,10 @@ async function moveFromSwbn(stored: InstalledApp): Promise<InstalledApp> {
     }
   }
   const problem = `${app.name} was installed in a format Alto no longer opens (.swbn)${why ? `, and ${why.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()).replace(/\.+$/, "")}` : ""}. It opens again once it gets a new build from its publisher.`;
-  await updateApp(app.id, { problem }, { notify: true });
+  // Moved meanwhile (another pane opened it): that build opens.
+  const now = await getApp(app.id);
+  if (now && !onSwbn(now)) return now;
+  await updateApp(app.id, { problem }, { notify: true, when: (current) => onSwbn(current) });
   throw Object.assign(new Error(problem), { code: "needs-update" });
 }
 
