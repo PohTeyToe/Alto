@@ -234,8 +234,7 @@ body {
   background: var(--bar-surface);
   box-shadow: var(--bar-shadow);
 }
-/* Search (components/HeaderMenus.tsx), the first at the header's end: what is before it says where you are and what you
-   add, what is from it on is how you look and who you are, as the kit's bar has its two sides. */
+/* New app (components/NewApp.tsx), the first at the header's end. */
 .float-end {
   margin-left: auto;
 }

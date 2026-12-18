@@ -93,11 +93,11 @@ export function NewAppMenu() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="float-bar">
+      <div className="float-bar float-end">
         <IconButton ref={plus} label="New app" tip="New app" icon="add-01" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
       </div>
       {open && (
-        <Menu label="New app" anchor={plus.current} align="start" className="header-menu" onClose={() => setOpen(false)}>
+        <Menu label="New app" anchor={plus.current} align="end" className="header-menu" onClose={() => setOpen(false)}>
           {actions.map((a) => (
             <MenuItem key={a.label} icon={a.icon} onClick={a.onClick}>
               {a.label}

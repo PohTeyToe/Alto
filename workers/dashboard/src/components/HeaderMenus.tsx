@@ -36,7 +36,7 @@ export function HeaderMenus() {
 
   return (
     <>
-      <div className="float-bar float-end">
+      <div className="float-bar">
         <Tooltip side="bottom" shortcut="mod+k" trigger={<IconButton label="Search" icon="search-01" onClick={openQuickOpen} />}>
           Search
         </Tooltip>
