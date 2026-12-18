@@ -987,12 +987,18 @@ async function moveFromSwbn(stored: InstalledApp): Promise<InstalledApp> {
   if (app.signedHere) {
     // The .wbn after the integrity block: the files this device signed, signed again in the format it opens. An app its
     // host serves (a fork moved to the cloud) is read from there first, as the build its record names.
-    const bytes = app.bundle.byteLength ? new Uint8Array(app.bundle) : await keptSwbn(app);
-    // Named as the app it is here (a dev build's manifest can name the did:web it is published as).
-    const unsigned = namedBundle(bytes.subarray(readCbor(bytes).end), app.signedHere);
-    await replaceBundle(app.id, unsigned.slice().buffer, app.source);
-    const fresh = await getApp(app.id);
-    if (fresh) return fresh;
+    try {
+      const bytes = app.bundle.byteLength ? new Uint8Array(app.bundle) : await keptSwbn(app);
+      // Named as the app it is here (a dev build's manifest can name the did:web it is published as).
+      const unsigned = namedBundle(bytes.subarray(readCbor(bytes).end), app.signedHere);
+      await replaceBundle(app.id, unsigned.slice().buffer, app.source);
+      const fresh = await getApp(app.id);
+      if (fresh && !onSwbn(fresh)) return fresh;
+    } catch (error) {
+      // Its build can't be had or signed again: it says so below, as any app that can't move.
+      console.warn("[appos] re-signing a .swbn install failed", error);
+      why ??= "it couldn't be signed again on this device";
+    }
   }
   const problem = `${app.name} was installed in a format Alto no longer opens (.swbn)${why ? `, and ${why.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()).replace(/\.+$/, "")}` : ""}. It opens again once it gets a new build from its publisher.`;
   await updateApp(app.id, { problem }, { notify: true });
