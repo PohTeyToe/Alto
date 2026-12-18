@@ -26,9 +26,9 @@ export class DbatError extends Error {
   constructor(code: string) {
     super(
       code === "login_required"
-        ? "Sign in to your appOS host first."
+        ? "Sign in to your Alto host first."
         : code === "consent_required"
-          ? "Allow appOS to use your account on that host first."
+          ? "Allow Alto to use your account on that host first."
           : code === "wrong_origin"
             ? "That host doesn't recognize this app."
             : code === "timeout"

@@ -32,7 +32,7 @@ interface Relayed {
 const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable", "no-cloud", "sign-in-not-configured"]);
 const cloudUnavailable = () =>
   Response.json({ error: "cloud-unavailable", message: "The appOS cloud can't run this app's server right now." }, { status: 503 });
-const signInRequired = () => Response.json({ error: "sign-in-required", message: "Sign in to appOS to use this app." }, { status: 401 });
+const signInRequired = () => Response.json({ error: "sign-in-required", message: "Sign in to Alto to use this app." }, { status: 401 });
 
 const SERVER_URL = "/_appos/server.js";
 let server: Promise<Server> | undefined;

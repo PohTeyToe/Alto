@@ -78,7 +78,7 @@ async function originProof(): Promise<{ did: string; chain: string }> {
   const proof = (await fetch("/__appos/proof")
     .then((r) => (r.ok ? r.json() : undefined))
     .catch(() => undefined)) as { did?: string; chain?: string } | undefined;
-  if (!proof?.did || !proof.chain) throw new CloudError("no-proof", "This copy of the app isn't on an origin appOS can vouch for, so it can't prove which app it is.");
+  if (!proof?.did || !proof.chain) throw new CloudError("no-proof", "This copy of the app isn't on an origin Alto can vouch for, so it can't prove which app it is.");
   return { did: proof.did, chain: proof.chain };
 }
 
@@ -108,15 +108,15 @@ function ask<T>(
   timeoutMs = 20_000,
   transfer: Transferable[] = [],
 ): Promise<T> {
-  if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from appOS."));
+  if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from Alto."));
   const id = `${Date.now()}-${++seq}`;
   const origin = parentOrigin();
   // appOS's agent checked no parent here: the page framing this one is nobody's shell.
-  if (origin === NO_CHECKED_PARENT) return Promise.reject(new CloudError("no-shell", "appOS couldn't check the page this app runs in."));
+  if (origin === NO_CHECKED_PARENT) return Promise.reject(new CloudError("no-shell", "Alto couldn't check the page this app runs in."));
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       removeEventListener("message", onMessage);
-      reject(new CloudError("timeout", "appOS didn't answer. Try again.", 0, { type }));
+      reject(new CloudError("timeout", "Alto didn't answer. Try again.", 0, { type }));
     }, timeoutMs);
     const onMessage = (e: MessageEvent) => {
       if (!fromShell(e, origin)) return;
@@ -343,7 +343,7 @@ const targetAsk = (t: CallTarget) => ({ to: t.to });
 /** Where a call to `path` goes (callTarget), or "no-broker" when there is no host to go to. */
 async function targetOf(h: Hello, path: string): Promise<CallTarget> {
   const t = callTarget(h, path, parentOrigin());
-  if (!t) throw new CloudError("no-broker", "appOS can't reach this app's data. Sign in and try again.");
+  if (!t) throw new CloudError("no-broker", "Alto can't reach this app's data. Sign in and try again.");
   return t;
 }
 
@@ -363,8 +363,8 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
   const to = directHost(target, broker);
   if (!to) {
     // The shell's own host names no broker while nobody is signed in: the same sheet as the shell's.
-    if (target.host === hostOrigin(parentOrigin()) && !h.site) explain(new CloudError("signed-out", "Sign in to appOS Cloud first.", 401), liveWorkerPathOf(path));
-    throw new CloudError("no-broker", "appOS can't reach this app's data. Sign in and try again.");
+    if (target.host === hostOrigin(parentOrigin()) && !h.site) explain(new CloudError("signed-out", "Sign in to Alto first.", 401), liveWorkerPathOf(path));
+    throw new CloudError("no-broker", "Alto can't reach this app's data. Sign in and try again.");
   }
   if ("refused" in to) {
     alto.reportError("dbat-wrong-host");
@@ -797,7 +797,7 @@ export function explain(error: CloudError, liveWorkerPath?: string) {
     case "signed-out":
       showSheet({
         title: "Sign in to continue",
-        text: `Sign in to appOS to keep using ${appName}.`,
+        text: `Sign in to Alto to keep using ${appName}.`,
         actions: [{ label: "Sign in", primary: true, run: () => void ask("appos:sign-in").catch(() => {}) }],
       });
       break;
@@ -881,7 +881,7 @@ function onWire(e: MessageEvent) {
 
 /** The port to the shell, set up on first use and pipelined so the first call doesn't wait on appos:backend:reply. */
 function bridge(): Promise<MessagePort> {
-  if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from appOS."));
+  if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from Alto."));
   if (!port) {
     const channel = new MessageChannel();
     channel.port1.onmessage = onWire;
@@ -1520,7 +1520,7 @@ export type PermissionState = "granted" | "denied" | "prompt";
 
 /** A port to the shell for one AI call or voice session. */
 function shellPort(type: string): MessagePort {
-  if (window.parent === window) throw new CloudError("no-shell", "Open this app from appOS.");
+  if (window.parent === window) throw new CloudError("no-shell", "Open this app from Alto.");
   const ch = new MessageChannel();
   window.parent.postMessage({ type }, parentOrigin() ?? "*", [ch.port2]);
   ch.port1.start();
