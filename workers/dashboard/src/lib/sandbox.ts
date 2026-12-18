@@ -33,7 +33,7 @@ import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, updateNow } from "./updates";
 import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission } from "./permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "./permissions";
 import { declares, notDeclared, type Api } from "./swbn/manifest";
 import { CapabilityError } from "./capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, SHELL_ACTIONS } from "./shell-actions";
@@ -591,7 +591,17 @@ interface LaunchOptions {
   embed?: EmbedOf;
   /** Keeps the hosting tab awake while background work (AI stream, voice capture, prompts/pickers) runs. */
   hold?: () => () => void;
+  /**
+   * Settles once the person sees the frame: a frame that loads behind what shows (a hover or a press warming it up,
+   * src/lib/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
+   * and ASKS: pickers and dialogs), so pointing at an app never asks anything. Such a call waits, and a frame dropped
+   * unseen never asks; one a grant already answers doesn't wait. Default: seen.
+   */
+  seen?: Promise<void>;
 }
+
+/** What the SDK asks its shell that puts a dialog in front of the person: held till its frame is seen (seen). */
+const ASKS = new Set(["appos:new-grain", "appos:files-new", "appos:files-open", "appos:open-web", "appos:install", "appos:storage"]);
 
 /** Show the frame anyway if the app never reports back. */
 const REVEAL_TIMEOUT_MS = 8000;
@@ -683,8 +693,13 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
-  { startPath, persist = true, liveFile, embed, early, paints = false, hold }: LaunchOptions = {},
+  { startPath, persist = true, liveFile, embed, early, paints = false, hold, seen = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
+  // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
+  const ask = async (a: InstalledApp, cap: Capability) => {
+    if (!(await grantsOf(a.bundleId))[cap]) await seen;
+    return requestPermission(a, cap);
+  };
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
   const onError = (message: string, code?: string) => {
     reportOpenRefusal(app, code, message, liveFile?.actor);
@@ -1075,7 +1090,8 @@ export function launch(
         return;
       }
       const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
-      void cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile)
+      void (ASKS.has(String(msg.type)) ? seen : Promise.resolve())
+        .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile))
         .then(reply, (e: unknown) =>
           reply({
             ...(e instanceof CloudError ? e.details : {}),
@@ -1143,6 +1159,7 @@ export function launch(
             },
             // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
             async (refused) => {
+              await seen;
               const a = await currentApp();
               // The account has no yes for it (a Reset on another device, say): read it again, then ask.
               if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
@@ -1215,9 +1232,9 @@ export function launch(
         }
         capPort((ended) =>
           serveAi(port, a.bundleId, {
-            allowed: () => {
+            allowed: async () => {
               mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
-              return requestPermission(a, "ai");
+              return ask(a, "ai");
             },
             onNotConfigured: () => askToSetUpAi(a),
             onOverLimit: () => askToRaiseLimit(a),
@@ -1241,7 +1258,7 @@ export function launch(
             a.bundleId,
             async () => {
               mustDeclare(a, "microphone", (m) => new CapabilityError("not-declared", m));
-              return requestPermission(a, "microphone");
+              return ask(a, "microphone");
             },
             hold,
             ended,
@@ -1305,6 +1322,7 @@ export function launch(
               const policy = p.apps[a.bundleId];
               if (!policy?.allowed || !declared![provider]!.scopes.every((s) => policy.scopes.includes(s))) {
                 if (policy && !policy.allowed) throw denied;
+                await seen;
                 if (!(await requestPermission(a, provider, !!policy))) throw denied;
               }
             }
@@ -1314,7 +1332,10 @@ export function launch(
           }
         } catch (e) {
           const err = e instanceof ConnectionError ? e : new ConnectionError("unavailable", e instanceof Error ? e.message : String(e));
-          if (provider && (err.code === "not-connected" || err.code === "reconnect")) askToConnect(a, provider, (await loadAccount()).status !== "signed-in");
+          if (provider && (err.code === "not-connected" || err.code === "reconnect")) {
+            const signedOut = (await loadAccount()).status !== "signed-in";
+            void seen.then(() => askToConnect(a, provider, signedOut));
+          }
           reply({ error: err.code, message: err.message });
         } finally {
           releaseHold?.();
@@ -1350,7 +1371,7 @@ export function launch(
           const state = noProvider || noClipboard || noNetwork
             ? "denied"
             : msg.request
-              ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
+              ? (await ask(a, msg.cap)) ? "granted" : "denied"
               : ((await grantsOf(a.bundleId))[msg.cap] ?? "prompt");
           reply({ state });
         } finally {
@@ -1458,7 +1479,7 @@ export function launch(
           const host = liveFile.actor ? parseLiveWorkerId(liveFile.actor)?.host : DEVICE;
           return host ? { name, host: host === DEVICE ? "this device" : hostLabel(host) } : undefined;
         };
-        void forFile().catch(() => undefined).then((file) => askToLeave({
+        void seen.then(forFile).catch(() => undefined).then((file) => askToLeave({
           appName: app.name,
           icon: app.icon,
           appKey: app.key,

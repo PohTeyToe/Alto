@@ -367,6 +367,15 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const location = useLocation();
   const frame = useRef<HTMLIFrameElement>(null);
   const slot = useRef<HTMLDivElement>(null);
+  // Each launch's frame asks the person nothing until its pane shows: not while it loads behind what shows (a hover
+  // or press warming it up) or as a tab in the background. `seen` settles once it shows.
+  const seen = useRef<{ promise: Promise<void>; settle: () => void }>(undefined);
+  const showing = active && !behind;
+  const isShowing = useRef(showing);
+  isShowing.current = showing;
+  useEffect(() => {
+    if (showing) seen.current?.settle();
+  }, [showing]);
   // The pane the route names (the main window) shows its app's page in the URL, and
   // follows the URL when back, forward or a link moves it (src/lib/app-url.ts). `at`: the page the app last said it
   // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
@@ -522,6 +531,13 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     atState.current = null;
     const origin = sandboxOrigin(runsOn(app));
     let ran = false;
+    const seenNow = () => {
+      let settle = () => {};
+      const promise = new Promise<void>((r) => (settle = r));
+      seen.current = { promise, settle };
+      if (isShowing.current) settle();
+      return promise;
+    };
     const stop = launch(
       iframe,
       app,
@@ -555,7 +571,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
             setGeneration((g) => g + 1);
           }),
       },
-      { startPath, liveFile, early, paints: true, hold: () => holdAwake(id) },
+      { startPath, liveFile, early, paints: true, hold: () => holdAwake(id), seen: seenNow() },
     );
     return () => {
       // Remove the iframe first so its pagehide handler flushes pending writes before launch() drains its data ports.
