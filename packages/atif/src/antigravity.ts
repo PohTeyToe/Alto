@@ -11,12 +11,16 @@
 // A transcript line: { step_index, source, type, status, created_at, content, model?, input_tokens?,
 // cache_read_tokens?, output_tokens?, tool_calls?: [{ name, args }] }. By source and type:
 //
-//   USER_EXPLICIT / USER_INPUT     a user step
-//   SYSTEM*, or SYSTEM_SDK input   a system step (what agy or its SDK put in: notifications, reminders)
+//   USER_EXPLICIT / USER_INPUT     a user step: the text inside its <USER_REQUEST> (the context after it, such as the
+//                                  local time, kept in the step's extensions)
+//   SYSTEM*, or SYSTEM_SDK input   a system step (what agy or its SDK put in: notifications, reminders), the text
+//                                  inside agy's <SYSTEM_MESSAGE> wrapper. A request of channel events (harness-launcher's
+//                                  <channel> blocks) is a step per event, as Claude Code's (claude-code-channels.ts)
 //   MODEL / PLANNER_RESPONSE       an agent step: its text, its tool calls as actions, its tokens (input inclusive of
 //                                  the cache reads, as Gemini counts them)
 //   MODEL / GENERIC                the run of the tool call before it: the action's output (steps/<n>/output.txt
-//                                  when the bundle has it), ending when the line says DONE
+//                                  when the bundle has it, without agy's Created At / Completed At lines and a
+//                                  command's exit code, which fails it when not 0), ending when the line says DONE
 //
 // A model line's `thinking` is its reasoning. The transcript has no signatures and no tool-call ids (agy 1.5.25); a
 // tool call's id here is "<step>.<i>", and a line with several calls is followed by one tool-run line for each, in
@@ -27,6 +31,7 @@
 // agy only appends to the transcript, so it is read a line at a time (antigravityFold, atif.ts's LogFold): convert runs
 // the fold over the whole file, and a live reader (packages/atif-tail) runs it as the file grows, for the same document.
 import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
+import { channelSteps } from "./claude-code-channels.ts";
 import { NAMESPACE, finish, foldText, interrupted, oneLogDocument, type AgentFiles, type Converter, type FileRole, type FileSummary, type LogFold, stretchTimes } from "./atif.ts";
 
 /** agy names a model with its effort level: "gemini-4-neon-medium" is gemini-4-neon at medium effort. */
@@ -78,6 +83,19 @@ function summarize(s: FileSummary, line: string): void {
   if (model) s.models[model] = (s.models[model] ?? 0) + (output ?? 0);
 }
 
+/** A tool's output without agy's own lines: when it started and ended, and a command's exit code (returned apart). */
+function runOutput(text: string): { text: string; exitCode?: number } {
+  const rest = text.replace(/^Created At: .*\n/, "").replace(/^Completed At: .*\n/, "");
+  const ran = /^Command exited with code (-?\d+)\.\n\n(?:Command output:\n)?/.exec(rest);
+  return ran ? { text: rest.slice(ran[0].length), exitCode: Number(ran[1]) } : { text: rest };
+}
+
+/** What agy wraps a person's or its SDK's input in: the request, and the context after it (the local time, a setting changed). */
+const REQUEST = /^<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>\s*([\s\S]*)$/;
+/** agy's wrapper of a system message, and its notices' header (`[Message] timestamp=… sender=… priority=… content=`). */
+const SYSTEM_MESSAGE = /^The following is a <SYSTEM_MESSAGE>[^\n]*\n+<SYSTEM_MESSAGE>\n?([\s\S]*?)\n?<\/SYSTEM_MESSAGE>\s*$/;
+const NOTICE = /^\[Message\] (?:\w+=\S+ )*content=/;
+
 export interface AntigravityFoldOptions {
   /** The transcript's path in agy's store (brain/<id>/.system_generated/logs/transcript_full.jsonl). */
   path: string;
@@ -120,12 +138,16 @@ export function antigravityFold({ path, session, persisted }: AntigravityFoldOpt
     if (source === "MODEL" && type === "GENERIC" && pending.length) {
       const action = pending.shift()!;
       runs.set(index, action);
-      action.output = [{ type: "text", text: persisted?.(outputOf(index)) ?? content }];
+      const { text: output, exitCode } = runOutput(persisted?.(outputOf(index)) ?? content);
+      action.output = [{ type: "text", text: output }];
       // Its end, failed too: without one, a waterfall stretches it to whatever comes next.
       if ((o.status === "DONE" || o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") && at) action.end_time = at;
       if (o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") {
         action.errored = true;
         action.error = { message: (str(o.error) || String(o.status).toLowerCase()).slice(0, 2000) };
+      } else if (exitCode !== undefined && exitCode !== 0) {
+        action.errored = true;
+        action.error = { message: `exit code ${exitCode}` };
       }
       const owner = owners.get(action)!;
       if (at) owner.end_time = at;
@@ -171,8 +193,17 @@ export function antigravityFold({ path, session, persisted }: AntigravityFoldOpt
       push(step);
       return;
     }
+    // A person's or the SDK's input: its request, whose channel events (claude-code-channels.ts) are steps of their own.
+    const request = REQUEST.exec(content);
+    const said = request ? request[1]! : (SYSTEM_MESSAGE.exec(content)?.[1]?.replace(NOTICE, "") ?? content);
+    const more = { [NAMESPACE]: { lines: [n, n], ...(request?.[2] && { context: request[2] }) } };
+    const channels = request ? channelSteps(said) : undefined;
+    if (channels) {
+      for (const c of channels) push({ step_id: 0, source: c.source, ...times, content: [{ type: "text", text: c.text }], extensions: { [NAMESPACE]: { ...more[NAMESPACE], channel: c.channel } } });
+      return;
+    }
     const user = source === "USER_EXPLICIT";
-    push({ step_id: 0, source: user ? "user" : "system", ...times, content: content ? [{ type: "text", text: content }] : [], extensions: ext });
+    push({ step_id: 0, source: user ? "user" : "system", ...times, content: said ? [{ type: "text", text: said }] : [], extensions: more });
   };
 
   return {
@@ -183,7 +214,13 @@ export function antigravityFold({ path, session, persisted }: AntigravityFoldOpt
       const m = name.startsWith(dir) ? /^\.system_generated\/steps\/(\d+)\/output\.txt$/.exec(name.slice(dir.length)) : null;
       const action = m ? runs.get(Number(m[1])) : undefined;
       if (!action) return;
-      action.output = [{ type: "text", text }];
+      const { text: output, exitCode } = runOutput(text);
+      action.output = [{ type: "text", text: output }];
+      // As the line would have: a failed run's own error stays.
+      if (exitCode !== undefined && exitCode !== 0 && !action.errored) {
+        action.errored = true;
+        action.error = { message: `exit code ${exitCode}` };
+      }
       changed.add(owners.get(action)!);
     },
     get steps() {

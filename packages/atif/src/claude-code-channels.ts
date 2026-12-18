@@ -44,12 +44,19 @@ export function channelSteps(text: string): ChannelStep[] | undefined {
 function stepOf(name: string, a: Record<string, string>, body: string): Omit<ChannelStep, "channel"> {
   const json = body.startsWith("{") ? parse(body) : undefined;
   if (json) {
+    // harness-launcher's events: { name, server, data: <the event> }, or the event itself ({ type, session, message }).
+    // A message's `by` is the agent that said it; a person's has none.
+    const event = isRecord(json.data) ? json.data : json;
+    const message = isRecord(event.message) ? event.message : undefined;
+    const said = str(message?.text);
+    if (said) return str(message!.by) ? { source: "system", text: `${str(message!.by)}: ${said}` } : { source: "user", text: said };
     const from = str(json.from) ?? str(json.by);
     const words = str(json.text) ?? str(json.message);
     if (words && from && from !== "board" && from !== "nom") return { source: "user", text: words };
     const kind = str(json.kind) ?? "event";
-    const head = kind === "event" ? [str(json.source), str(json.name)].filter(Boolean).join(" · ") : kind.replace(/_/g, " ");
-    const what = str(json.summary) ?? words ?? [str(json.outbox), str(json.channel), str(json.card)].filter(Boolean).join(" · ");
+    const head = kind === "event" ? [str(json.source), str(json.name) ?? str(event.type)].filter(Boolean).join(" · ") : kind.replace(/_/g, " ");
+    const keys = Array.isArray(event.keys) ? event.keys.filter((k): k is string => typeof k === "string").join(", ") : undefined;
+    const what = str(json.summary) ?? words ?? (keys || [str(json.outbox), str(json.channel), str(json.card)].filter(Boolean).join(" · "));
     return { source: "system", text: what ? `${head || name}: ${what}` : head || name };
   }
   const type = a.type ?? "event";
@@ -70,4 +77,5 @@ function parse(text: string): Record<string, unknown> | undefined {
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const str = (value: unknown) => (typeof value === "string" && value ? value : undefined);
