@@ -222,7 +222,22 @@ function useTelemetry(status: string, complete: boolean, chunks: number, cached:
     if (!complete || lostAt.current === undefined || status !== "connected") return;
     tell({ event: "reconnect", ms: Date.now() - lostAt.current, chunks, cached });
     lostAt.current = undefined;
+    reloadIfRebuilt();
   }, [complete, status, chunks, cached]);
+}
+
+/**
+ * After a reconnect: the host may have restarted on a rebuilt viewer, and a page left open would keep running this
+ * code, the fixes since never reaching it (nomOS PF-773, Dec 18). Loads the page again when its page no longer loads this script.
+ */
+function reloadIfRebuilt() {
+  void fetch(new URL(".", location.href), { cache: "no-store" })
+    .then((res) => (res.ok ? res.text() : ""))
+    .then((html) => {
+      const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => new URL(m[1]!, location.href).pathname);
+      if (scripts.length && !scripts.includes(new URL(import.meta.url).pathname)) location.reload();
+    })
+    .catch(() => {});
 }
 
 function tell(data: Record<string, unknown>) {
