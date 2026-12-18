@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 3c78d9cb9ceee8509b6e9ffc89d844b6d5c245fa: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 73bfa75fa630a37ff84a2f303f15aff87e889faa: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -154,6 +154,9 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    shows one project with both boards' tasks, each task still on its own board. The link
                                    is your workspace's: each board keeps its projects, and nobody else sees it. unlink:
                                    each on its own again. links: every link.
+  board project rename <BOARD>:<project> <new name>
+                                   A project's new name on its board (AUI:appOS Alto). It keeps its place, its
+                                   sub-projects, its lane, its links and every task in it: tasks name it by its id.
   board dates [list] [--json] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>
                                    Named dates (in your workspace): a day named once ("Back from the trip") that snoozes and
                                    time waits follow: board snooze <KEY> --until '<name>' (or @<name>; step add|edit
@@ -871,8 +874,9 @@ async function moveCommand(io: Out, sub: "export" | "import" | "compare" | "move
  */
 async function projectCommand(io: Out, args: Args): Promise<number> {
   const [sub = DEFAULT_SUB.project!, ...rest] = args._;
-  const usage = "Usage: board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links";
-  if (!["link", "unlink", "links"].includes(sub)) throw new Usage(usage);
+  const usage = "Usage: board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links | rename <BOARD>:<project> <new name>";
+  if (!["link", "unlink", "links", "rename"].includes(sub)) throw new Usage(usage);
+  if (sub === "rename") return renameProject(io, args, rest, usage);
   const client = sessionClient();
   const docs = new Map<string, Promise<DocumentResponse>>();
   const docOf = (prefix: string) => {
@@ -913,6 +917,33 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
         ? `${said}: on ${refs.length === 1 ? "its" : "their"} own again.`
         : `${said} wasn't linked.`,
   );
+  return 0;
+}
+
+/**
+ * `board project rename <BOARD>:<project> <new name>`: the board's `project.update` with a name. Tasks, lanes and the
+ * workspace's links name a project by its id, so only its name changes.
+ */
+async function renameProject(io: Out, args: Args, rest: string[], usage: string): Promise<number> {
+  const [raw, ...words] = rest;
+  const m = raw ? /^([A-Za-z][A-Za-z0-9]{0,15}):(.+)$/.exec(raw) : null;
+  const name = words.join(" ").replace(/\s+/g, " ").trim();
+  if (!m || !name) throw new Usage(`Name the project as <BOARD>:<project> and its new name: board project rename AUI:appOS Alto.\n${usage}`);
+  if (name.includes("/")) throw new Usage(`A project's name can't hold "/" (it separates a path: Alto/store).`);
+  if (name.length > 60) throw new Usage("A project's name is at most 60 characters.");
+  const board = m[1]!.toUpperCase();
+  const { client } = boardFor({ board });
+  const doc = await client.document();
+  const id = resolveProject(doc, m[2]!);
+  const was = projectPath(doc, id);
+  const project = doc.projects.find((p) => p.id === id)!;
+  if (project.name === name) {
+    print(io, args, { ok: true, changed: false, project: id }, () => `${board}:${was} is called that already.`);
+    return 0;
+  }
+  await client.command("project.update", { project: id, name });
+  const now = projectPath({ projects: doc.projects.map((p) => (p.id === id ? { ...p, name } : p)) }, id);
+  print(io, args, { ok: true, changed: true, project: id, from: was, to: now }, () => `${board}:${was} is now ${board}:${now}: its tasks, sub-projects, lane and links stay with it.`);
   return 0;
 }
 
