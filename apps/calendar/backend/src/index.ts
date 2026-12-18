@@ -11,24 +11,14 @@
 // event(id). Errors carry a message with no event in it; nothing logs an event.
 import { DurableObject } from "cloudflare:workers";
 import { GoogleAccount, GoogleError, type OAuthHost } from "../../../shared/google/account";
-import { retireRelaySignIn } from "../../../shared/google/legacy";
-import { Vault } from "../../../shared/google/vault";
 import { GOOGLE_CALENDAR, getEvent, listEvents, type CalendarEvent } from "./google";
 
 export type { CalendarEvent } from "./google";
 
 type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
-type AltoHost = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
+type AltoHost = OAuthHost & { caller(): Caller | undefined };
 
 export class Calendar extends DurableObject {
-  /** The vault the sign-in Calendar kept itself was sealed in, to revoke and delete it once (shared/google/legacy.ts). */
-  #openVault = Vault.kept(() => {
-    const i = this.#alto?.instance;
-    const file = i?.name ? `${i.className ?? "Calendar"}:${i.name}:${i.owner ?? ""}` : String(this.ctx.id ?? "");
-    return Vault.forApp((this.env as Record<string, unknown>).CALENDAR_VAULT_KEY, this.#alto, file, "appos-calendar-vault-v1" /* a salt: sealed vaults derive from it, so it stays */);
-  });
-  #retired = false;
-
   get #alto(): AltoHost | undefined {
     return (this.env as { alto?: AltoHost }).alto;
   }
@@ -46,7 +36,6 @@ export class Calendar extends DurableObject {
   /** Who is signed in, when someone is. */
   async status(): Promise<{ account?: string }> {
     this.#person();
-    if (!this.#retired) this.#retired = await retireRelaySignIn(this.ctx.storage.sql, await this.#openVault()).catch(() => false);
     const account = await this.#google().account();
     return account ? { account } : {};
   }
