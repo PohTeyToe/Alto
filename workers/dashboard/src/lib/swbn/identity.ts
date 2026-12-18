@@ -531,9 +531,9 @@ export async function checkIdentity(
 // --- Moving an app to another DID (AUI-1063)
 //
 // An app's did:web document may say it moved: a service entry
-//   { "id": "<old>#moved-to", "type": "AppOSMovedTo", "serviceEndpoint": "<new DID>", "proof": "<base64url>" }
+//   { "id": "<old>#moved-to", "type": "AltoMovedTo", "serviceEndpoint": "<new DID>", "proof": "<base64url>" }
 // and the new DID's document must name it back:
-//   { "id": "<new>#moved-from", "type": "AppOSMovedFrom", "serviceEndpoint": "<old DID>" }
+//   { "id": "<new>#moved-from", "type": "AltoMovedFrom", "serviceEndpoint": "<old DID>" }
 // Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
 // committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
 // (workers/sandbox/src/carry.ts). `proof`, an Ed25519 signature by one of the old DID's assertion keys over
@@ -566,7 +566,7 @@ const PROOF_RE = /^[A-Za-z0-9_-]{86}$/;
 /** Where `did`'s document says the app moved, with its proof when it carries one; undefined for none, or for two or more. */
 export function movedToFromDidDocument(doc: unknown, did: string): { to: string; proof?: string } | undefined {
   if (!canMoveFrom(did)) return undefined;
-  const entries = servicesOf(doc, did, "AppOSMovedTo");
+  const entries = servicesOf(doc, did, "AltoMovedTo");
   if (entries.length !== 1) return undefined;
   const { serviceEndpoint: to, proof } = entries[0];
   if (typeof to !== "string" || to === did || !canMoveTo(to)) return undefined;
@@ -575,14 +575,14 @@ export function movedToFromDidDocument(doc: unknown, did: string): { to: string;
 
 /** The DIDs `did`'s document says the app moved from. */
 export function movedFromDidDocument(doc: unknown, did: string): string[] {
-  const out = servicesOf(doc, did, "AppOSMovedFrom").flatMap((e) =>
+  const out = servicesOf(doc, did, "AltoMovedFrom").flatMap((e) =>
     typeof e.serviceEndpoint === "string" && e.serviceEndpoint !== did && canMoveFrom(e.serviceEndpoint) ? [e.serviceEndpoint] : [],
   );
   return [...new Set(out)].slice(0, 16);
 }
 
 /** What the old DID's key signs to move it (`proof`). */
-export const moveStatement = (from: string, to: string): Uint8Array => new TextEncoder().encode(`appos-did-move\n${from}\n${to}`);
+export const moveStatement = (from: string, to: string): Uint8Array => new TextEncoder().encode(`alto-did-move\n${from}\n${to}`);
 
 /** Whether `proof` is a signature over moveStatement(from, to) by one of `keys` (formatKey's form, as keysFromDidDocument gives). */
 export async function verifyMoveProof(from: string, to: string, proof: unknown, keys: readonly string[]): Promise<boolean> {

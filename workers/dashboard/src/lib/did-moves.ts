@@ -1,5 +1,5 @@
 // Following an app that moved to another DID (AUI-1063). The host (Alto Cloud, workers/cloud/did-moves.ts) commits a
-// move once the old DID's document said AppOSMovedTo and the new one's AppOSMovedFrom (swbn/identity.ts) for 72 hours;
+// move once the old DID's document said AltoMovedTo and the new one's AltoMovedFrom (swbn/identity.ts) for 72 hours;
 // this shell trusts what it commits, as it trusts the host that serves it. Pending moves change nothing here: App info
 // only shows them (moveStatus).
 //
@@ -13,6 +13,11 @@
 //      stay), with this device's grants, scopes and live files moved to the new DID, and `movedFrom` kept so removing
 //      the app erases the old copy too.
 // Anything failing before 4 leaves the app as it was, on its old DID, and the next scan tries again.
+//
+// While a follow runs it holds the Web Lock moveLock(app id), across this Alto's tabs and windows, and every open of the
+// app waits on it (sandbox.ts launch, afterMove), then opens the app as the follow left it: nothing it writes during the
+// carry is left on the origin it leaves. The old copy also refuses the carry while any page of it is open
+// (workers/sandbox/src/carry.ts), which covers a frame that was open before the follow started.
 //
 // Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one running now (what it writes
 // meanwhile would stay behind), and one with a cloud backend: its LiveWorkers, deployments and Drive entries are keyed
@@ -53,7 +58,7 @@ async function committedMoves(): Promise<Map<string, DidMove>> {
 }
 
 /**
- * Where `did`'s move stands, for App info. Its document is read here, in the browser; only one that says AppOSMovedTo
+ * Where `did`'s move stands, for App info. Its document is read here, in the browser; only one that says AltoMovedTo
  * is asked of the host (which reads both documents again first), so the host learns nothing of apps that aren't moving.
  * Otherwise a committed move from the public list. Undefined: no move, or nobody can say now.
  */
@@ -76,6 +81,20 @@ export function holdsBack(app: InstalledApp, running: readonly string[]): string
   return undefined;
 }
 
+/** The Web Lock a follow holds for the app `id`, which its opens wait on. */
+const moveLock = (id: string) => `appos:did-move:${id}`;
+
+/**
+ * `app` as it should open: at once when no follow of it is running in any tab; else once that follow is done, read again
+ * (it may run as its new DID now).
+ */
+export async function afterMove<T extends { id: string }>(app: T, read: (id: string) => Promise<T | undefined>): Promise<T> {
+  if (!navigator.locks) return app;
+  const free = await navigator.locks.request(moveLock(app.id), { mode: "shared", ifAvailable: true }, (lock) => !!lock);
+  if (free) return app;
+  return navigator.locks.request(moveLock(app.id), { mode: "shared" }, async () => (await read(app.id)) ?? app);
+}
+
 /** How often a tab reads the committed moves. */
 export const MOVES_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -84,13 +103,16 @@ export async function followMoves(): Promise<void> {
   const moves = await committedMoves().catch(() => undefined);
   if (!moves) return;
   const running = runningApps();
-  for (const summary of await listApps().catch(() => [] as AppSummary[])) {
+  const apps = await listApps().catch(() => [] as AppSummary[]);
+  for (const summary of apps) {
     const move = summary.moving ?? moves.get(summary.bundleId);
     const app = move && (await getApp(summary.id));
     if (!move || !app || holdsBack(app, running)) continue;
-    // One tab at a time per app; another tab's follow finishes it.
+    // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
+    if (summary.bundleId !== move.to && apps.some((a) => a.bundleId === move.to)) continue;
+    // One tab at a time per app; another tab's follow finishes it. Opens of the app in any tab wait on the lock.
     await navigator.locks
-      .request(`appos:did-move:${app.id}`, { ifAvailable: true }, async (lock) => {
+      .request(moveLock(app.id), { ifAvailable: true }, async (lock) => {
         if (lock) await follow(app.id, move.from, move.to, move.proof);
       })
       .catch(() => {});

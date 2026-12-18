@@ -1,6 +1,6 @@
 // An app's data, carried from a page's copy of it on its old DID's origin to that page's copy on the new DID's
 // (AUI-1063). A DID decides the origin (identity.ts labelIn, labelInChain), so an app that moves to another DID
-// (AppOSMovedTo, AppOSMovedFrom: identity.ts) runs on another origin, where what it kept is out of its reach. The
+// (AltoMovedTo, AltoMovedFrom: identity.ts) runs on another origin, where what it kept is out of its reach. The
 // parent asks once the move is committed (workers/dashboard/src/lib/did-moves.ts), before it switches to the new copy:
 //
 //   parent -> new boot page (boot.ts)   appos:carry { from, fromKey?, proof? }
@@ -8,17 +8,24 @@
 //   old (carry-page.ts)  -> new         appos:carry-ready
 //   new                  -> old         appos:carry-out { from, to, toKey?, proof? }
 //   old                  -> new         appos:carry-out { data? } (none once carried to `to`, or no app ran there),
-//                                       appos:carry-refused { why }, appos:carry-failed (try again)
-//   new: stores it, then checks every record, item and file is here (copy, then verify)
-//   new                  -> old         appos:carry-done; old marks itself carried (its data stays) -> appos:carry-noted
+//                                       appos:carry-refused { why }, appos:carry-busy (a page of it is open: later),
+//                                       appos:carry-failed (try again)
+//   new: empties itself, stores it, then checks every record, item and file is here (copy, then verify)
+//   new                  -> old         appos:carry-done; old checks again that no page of it opened meanwhile, marks
+//                                       itself carried (its data stays) -> appos:carry-noted, or appos:carry-busy
 //   new boot page -> parent             appos:carried { records, items, files }: what the old copy held, all here now
 //
-// Only then does the parent switch the app to the new copy. Anything that fails before leaves the old copy as it was
-// and the app on it; asking again is safe: records go in only where their keys are free (origin-data.ts), so a second
-// copy adds nothing twice, and what the app already wrote on the new origin wins.
+// Only then does the parent switch the app to the new copy. Nothing the app writes may be left behind, so the old copy
+// hands its data over only while no other page of its origin is open, the app's own or a boot page (its service
+// worker counts them, sw.ts appos:open-pages), both before it packs and when it is told the data is in: a page that
+// opened in between fails the carry, to be tried again. Alto keeps its own tabs and windows from opening the app while
+// it follows a move (the appos:did-move:<app id> lock, workers/dashboard/src/lib/did-moves.ts), so that is rare.
+// The new copy has never run (the parent switches to it only after this), so it takes an exact copy: what it held from
+// an earlier try goes first, and asking again brings the old copy's data as it is then. Anything that fails before the
+// switch leaves the old copy as it was and the app on it.
 //
 // The sandbox trusts no page (frame-policy.md), the parent included, so each side checks the move itself:
-// - The new origin takes data only for its own DID, whose document must name `from` (AppOSMovedFrom), and only from
+// - The new origin takes data only for its own DID, whose document must name `from` (AltoMovedFrom), and only from
 //   the parent's copy of `from`, the origin it works out itself (labelIn, or labelInChain with the parent's key for
 //   `from`), through its frame there, which only the sandbox's page answers.
 // - The old origin hands it only to the parent's copy of `to`: its records must say it runs `from` for that parent, and
@@ -29,7 +36,7 @@
 import { chainOf, isChain, labelIn, labelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMoveProof } from "../../dashboard/src/lib/swbn/identity";
 import { CARRY_PATH, originLabel, withLabel } from "./config";
 import { readCarried, readOriginMeta, writeCarried } from "./store";
-import { missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
+import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
 
 /** An app's key from the parent's salt (copyKey): 43 base64url characters, like a chain. */
 const isKey = isChain;
@@ -82,6 +89,27 @@ async function refusal(db: IDBDatabase, asker: string, ask: CarryAsk): Promise<s
   return live.reached ? `${from} doesn't say it moved to ${to}` : `couldn't read ${from}'s document`;
 }
 
+/** How long this origin's service worker may take to say how many pages are open. */
+const OPEN_PAGES_MS = 3_000;
+
+/**
+ * How many other pages of this origin are open (sw.ts appos:open-pages), or -1 when its service worker doesn't say. No
+ * worker: none of the app's pages can be open, as only it serves them.
+ */
+async function openPages(): Promise<number> {
+  const sw = navigator.serviceWorker?.controller ?? (await navigator.serviceWorker?.getRegistration().catch(() => undefined))?.active;
+  if (!sw) return 0;
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => resolve(-1), OPEN_PAGES_MS);
+    port1.onmessage = (e) => {
+      clearTimeout(timer);
+      resolve(typeof e.data === "number" ? e.data : -1);
+    };
+    sw.postMessage({ type: "appos:open-pages" }, [port2]);
+  });
+}
+
 async function answer(asker: string, raw: unknown): Promise<void> {
   const reply = (message: unknown) => window.parent.postMessage(message, asker);
   const ask = (raw ?? {}) as CarryAsk;
@@ -93,11 +121,14 @@ async function answer(asker: string, raw: unknown): Promise<void> {
     if (!db) return reply({ type: ask.type === "appos:carry-done" ? "appos:carry-noted" : "appos:carry-out" });
     const why = await refusal(db, asker, ask);
     if (why) return reply({ type: "appos:carry-refused", why });
+    if ((await readCarried(db)) === ask.to) return reply({ type: ask.type === "appos:carry-done" ? "appos:carry-noted" : "appos:carry-out" });
+    // A page of the app open now could write what the carry leaves behind: asked before the data goes, and again once
+    // it is in, so one opened in between fails this carry.
+    if ((await openPages()) !== 0) return reply({ type: "appos:carry-busy" });
     if (ask.type === "appos:carry-done") {
       await writeCarried(db, ask.to as string);
       return reply({ type: "appos:carry-noted" });
     }
-    if ((await readCarried(db)) === ask.to) return reply({ type: "appos:carry-out" });
     reply({ type: "appos:carry-out", data: await packOrigin() });
   } catch {
     reply({ type: "appos:carry-failed" });
@@ -175,22 +206,25 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
           items: data.local.length,
           files: data.files.length,
         };
-        unpackOrigin(data)
+        clearAppData()
+          .then(() => unpackOrigin(data))
           .then(() => missingHere(data))
           .then(
             (missing) => {
               const lost = missing.records + missing.items + missing.files;
               if (lost) return finish(new CarryError(`${lost} of the app's records didn't come over: its old copy keeps them.`, "carry-failed"));
-              // All of it is here: the old copy may mark itself carried. A lost appos:carry-noted only means it may
-              // hand the data over again, which adds nothing.
+              // All of it is here: the old copy checks no page of it opened meanwhile, and marks itself carried. No
+              // answer is a failure: asked again, an old copy marked carried hands over nothing and is settled.
               clearTimeout(timer);
-              timer = setTimeout(() => finish(), NOTED_MS);
+              timer = setTimeout(() => finish(new CarryError("The app's old copy didn't confirm the carry.", "carry-failed")), NOTED_MS);
               post("appos:carry-done");
             },
             () => finish(new CarryError("Couldn't store the app's data here.", "carry-failed")),
           );
       } else if (d?.type === "appos:carry-noted") {
         finish();
+      } else if (d?.type === "appos:carry-busy") {
+        finish(new CarryError("The app is open in another tab or window: it moves once it's closed.", "carry-failed"));
       } else if (d?.type === "appos:carry-refused") {
         finish(new CarryError(`The app's old copy refused: ${typeof d.why === "string" ? d.why : "no reason"}.`, "carry-refused"));
       } else if (d?.type === "appos:carry-failed") {

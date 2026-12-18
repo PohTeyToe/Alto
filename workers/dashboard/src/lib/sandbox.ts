@@ -1572,8 +1572,12 @@ export function launch(
     }
   };
   // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
-  // opens on its new origin.
-  void bootTarget(app).then(
+  // opens on its new origin. An app this Alto is moving to another DID opens once that's done, as it then is
+  // (did-moves.ts afterMove).
+  void import("./did-moves")
+    .then(({ afterMove }) => afterMove(app, getApp))
+    .then((current) => bootTarget(current))
+    .then(
     ({ app: placed, url }) => open(placed, url),
     (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
   );

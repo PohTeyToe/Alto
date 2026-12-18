@@ -128,6 +128,22 @@ export async function sandboxStore(): Promise<IDBDatabase | undefined> {
 
 // --- Storing it, on the origin that takes it
 
+/** Empties this origin of the app's own data (what packOrigin reads), the sandbox's records left as they are. */
+export async function clearAppData(): Promise<void> {
+  for (const name of (await appDatabases()).keys()) {
+    await new Promise<void>((resolve, reject) => {
+      const r = indexedDB.deleteDatabase(name);
+      r.onsuccess = () => resolve();
+      r.onerror = () => reject(r.error);
+      // Another page holds it open: the carry checks there is none, so this is a failure to try again.
+      r.onblocked = () => reject(new Error("blocked"));
+    });
+  }
+  localStorage.clear();
+  const root = (await navigator.storage.getDirectory()) as Directory;
+  for await (const [name] of root.entries()) await root.removeEntry(name, { recursive: true });
+}
+
 async function restoreDatabase(d: DatabaseDump, existing: number | undefined): Promise<void> {
   // An app opens its database at the version it knows: a newer one here (the app ran here first) stays as it is.
   const open = indexedDB.open(d.name, Math.max(existing ?? 0, d.version));

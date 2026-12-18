@@ -82,7 +82,7 @@ export class DidMoves extends DurableObject<Env> {
     if (!canMoveFrom(from)) return { state: "none", why: "Only a did:web app can move." };
     const row = this.status(from);
     if (row?.state === "committed" || (row && Date.now() - row.checkedAt < WATCH_GAP_MS && Date.now() >= row.checkedAt)) return row;
-    return (await this.#check(from, row)) ?? { state: "none", why: `${from}'s document names no AppOSMovedTo.` };
+    return (await this.#check(from, row)) ?? { state: "none", why: `${from}'s document names no AltoMovedTo.` };
   }
 
   /** The hourly re-read of every pending move. */
@@ -99,7 +99,7 @@ export class DidMoves extends DurableObject<Env> {
     const old = await readDidDocument(from, fetcher);
     const to = old.doc === undefined ? undefined : movedToFromDidDocument(old.doc, from)?.to;
     const target = to ?? row?.to;
-    const checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AppOSMovedTo` };
+    const checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     const sql = this.ctx.storage.sql;
     if (checked.ok && target) {
       const fresh = !row || row.state !== "pending" || row.to !== target;

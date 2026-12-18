@@ -957,6 +957,19 @@ const allowed = new Map<string, string>();
 
 self.addEventListener("message", (event) => {
   const data = event.data as { type?: unknown; nonce?: unknown; bundleHash?: unknown; hash?: unknown; parts?: unknown } | null;
+  // The carry page (carry.ts): how many other pages of this origin are open, the app's own or a boot page about to run
+  // it. While any is, the app could write what a carry would leave behind.
+  if (!APP_ORIGIN && data?.type === "appos:open-pages") {
+    const port = event.ports[0];
+    const asker = event.source && "id" in event.source ? event.source.id : undefined;
+    event.waitUntil(
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(
+        (list) => port?.postMessage(list.filter((c) => c.id !== asker).length),
+        () => port?.postMessage(-1),
+      ),
+    );
+    return;
+  }
   if (!APP_ORIGIN && data?.type === "appos:warm-range" && typeof data.hash === "string") {
     if (!(event.source && "type" in event.source && event.source.type === "window")) return;
     const hash = data.hash;
