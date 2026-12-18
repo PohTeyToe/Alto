@@ -21,6 +21,7 @@
 import { lineCounts } from "appos-ui/diff-counts";
 import type { Action, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 import { NAMESPACE, finish, type Usage } from "./atif.ts";
+import { channelSteps } from "./claude-code-channels.ts";
 
 export type Json = Record<string, any>;
 export const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -594,6 +595,13 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
           lines(prev, n);
           touch(prev, line);
         } else push({ step_id: 0, source: "system", ...(at && { start_time: at, end_time: at }), compaction: { boundary: "replace", summary: text } }, n, line);
+        return;
+      }
+      // A channel's notifications (claude-code-channels.ts): a person's message as theirs, any other as a system row.
+      const channels = channelSteps(text);
+      if (channels) {
+        for (const c of channels)
+          push({ step_id: 0, source: c.source, ...(at && { start_time: at, end_time: at }), content: [{ type: "text", text: c.text }], extensions: { [NAMESPACE]: { channel: c.channel } } }, n, line);
         return;
       }
       push({ step_id: 0, source: o.isMeta === true || o.promptSource === "system" ? "system" : "user", ...(at && { start_time: at, end_time: at }), content: rest as ContentPart[] }, n, line);
