@@ -1,8 +1,9 @@
 // Panels: a main area with up to three collapsible panels (left, right, bottom) on react-resizable-panels, each with a
 // 40px header and its own show/hide toggle. ⌘B, ⌘I and ⌘J toggle them; dragging a panel past its minimum snaps it
 // shut. On a phone the left and right panels are sheets over the page. Opening and closing ease the panel's size over
-// 200ms; reduced motion snaps. Split is one such panel beside the rest, for a split inside a panel. Their look is in
-// styles.css (.panels).
+// 200ms; reduced motion snaps. Split is one such panel beside the rest, for a split inside a panel, or around the
+// whole shell (Sidebar.tsx, which takes a panel's header, body and sheet from here too). Their look is in styles.css
+// (.panels).
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { IconButton } from "./Button";
@@ -32,7 +33,7 @@ const watchNarrow = (changed: () => void) => {
   query.addEventListener("change", changed);
   return () => query.removeEventListener("change", changed);
 };
-const useIsMobile = () => useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches);
+export const useIsMobile = () => useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches);
 
 type PanelsContextValue = {
   isOpen: (side: Side) => boolean;
@@ -70,7 +71,7 @@ function PanelToggle({ side, close = false }: { side: Side; close?: boolean }) {
   );
 }
 
-function PanelHeader({ title, start, end }: { title: ReactNode; start?: ReactNode; end?: ReactNode }) {
+export function PanelHeader({ title, start, end }: { title: ReactNode; start?: ReactNode; end?: ReactNode }) {
   return (
     <header className="panel-header">
       {start}
@@ -80,7 +81,7 @@ function PanelHeader({ title, start, end }: { title: ReactNode; start?: ReactNod
   );
 }
 
-function PanelBody({ scroll = true, children }: { scroll?: boolean; children?: ReactNode }) {
+export function PanelBody({ scroll = true, children }: { scroll?: boolean; children?: ReactNode }) {
   return (
     <div className="panel-body" data-scroll={scroll ? "" : undefined}>
       {children}
@@ -156,14 +157,17 @@ function CollapsiblePanel({ id, side, size, open, children }: {
 }
 
 /** A side panel on a phone: a modal sheet from its edge. What's in it is there only while the sheet is. */
-function PanelSheet({ side, header, open, onClose, children }: {
+export function PanelSheet({ side, label, header, close, open, onClose, children }: {
   side: "left" | "right";
+  /** What the sheet is called. */
+  label: string;
   header: ReactNode;
+  /** The button at its header's end that closes it. */
+  close: ReactNode;
   open: boolean;
   onClose: () => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
-  const { names } = usePanels();
   const dialog = useRef<HTMLDialogElement>(null);
   // Kept until the sheet has slid away.
   const [shown, setShown] = useState(open);
@@ -184,7 +188,7 @@ function PanelSheet({ side, header, open, onClose, children }: {
     <dialog
       ref={dialog}
       className={`panel-sheet panel-sheet-${side}`}
-      aria-label={names[side]}
+      aria-label={label}
       onClose={onClose}
       onClick={(e) => {
         // The backdrop's presses target the dialog.
@@ -195,7 +199,7 @@ function PanelSheet({ side, header, open, onClose, children }: {
     >
       {shown && (
         <>
-          <PanelHeader title={header} end={<PanelToggle side={side} close />} />
+          <PanelHeader title={header} end={close} />
           <PanelBody>{children}</PanelBody>
         </>
       )}
@@ -431,12 +435,12 @@ export function Panels({ left, right, bottom, headers = {}, names, sizes, defaul
       </Group>
 
       {isMobile && has.left ? (
-        <PanelSheet side="left" header={headers.left} open={sheet === "left"} onClose={() => setSheet(null)}>
+        <PanelSheet side="left" label={leftName} header={headers.left} close={<PanelToggle side="left" close />} open={sheet === "left"} onClose={() => setSheet(null)}>
           {left}
         </PanelSheet>
       ) : null}
       {isMobile && has.right ? (
-        <PanelSheet side="right" header={headers.right} open={sheet === "right"} onClose={() => setSheet(null)}>
+        <PanelSheet side="right" label={rightName} header={headers.right} close={<PanelToggle side="right" close />} open={sheet === "right"} onClose={() => setSheet(null)}>
           {right}
         </PanelSheet>
       ) : null}

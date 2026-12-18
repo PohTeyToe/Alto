@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentDots } from "../components/AgentDots";
 import { GooeyPlus } from "../components/GooeyPlus";
 import { useNewApp } from "../components/NewApp";
@@ -18,10 +18,12 @@ import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { SelectBar } from "../components/SelectBar";
 import { useMarquee } from "../components/useMarquee";
 import { IconButton } from "../components/Button";
+import { HomeTabs, useDeskRows, type HomePage } from "../components/HomeNav";
+import { useIsMobile } from "../components/Panels";
 import { AppIcon } from "../components/AppIcon";
 import { LearnMore } from "../components/LearnMore";
 import { openApp } from "../lib/files";
-import { openTab } from "../lib/tabs";
+import { getTabInfo, openTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { downloadApp, getApp, getHomeLayout, listApps, removeHomeDraw, onAppsChanged, setHomeLayout, type AppSummary, type SavedHome } from "../lib/apps";
 import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFiles } from "../lib/fork";
 import { catalogEntry, loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
@@ -111,12 +113,15 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
 }
 
 /**
- * Home, as a phone's home screen: the person's apps, an icon and a name each, and nothing over them, with a dock at
- * the bottom (Search, quick open, is in the header). The dock starts with the shell's own icons: the Files app, and the
- * shell's pages that aren't apps: the App Store for its members (src/store), Developer (where drafts are until they
- * are added here), Agents (agent sessions, signed in), Settings and Trash. A drag moves any icon among the others, into
- * the dock or out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the
- * ground opens Add's menu; on an app, the app's.
+ * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop it is a Mac's: the icons
+ * in columns from the top right, and a dock at the bottom edge whose icons grow under the pointer, with a dot under
+ * each one that is open. On a phone it is a phone's home screen: the icons four to a row, Home's pages (Chat, Files,
+ * Bots and those to come) in a bar where a phone has Search, and the dock under it (styles.css,
+ * components/HomeNav.tsx). The dock starts with the shell's own icons: the Files app, and the shell's
+ * pages that aren't apps: the App Store for its members (src/store), Developer (where drafts are until they are added
+ * here), Agents (agent sessions, signed in), Settings and Trash. A drag moves any icon among the others, into the dock
+ * or out of it, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or a long press on the ground opens
+ * Add's menu; on an app, the app's.
  */
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
@@ -160,6 +165,13 @@ export function Dashboard() {
     if (wantsStore) navigate(`/apps/${STORE_ID}`, { replace: true });
   }, [wantsStore]);
   const account = useAccount().status;
+  /** A phone, or a window as narrow: Home is a phone's. Wider, a Mac's. */
+  const phone = useIsMobile();
+  const homeRef = useRef<HTMLDivElement>(null);
+  // The apps with a tab open, by their keys: each has a dot under it in the dock.
+  const tabs = useTabs();
+  useTabInfoVersion();
+  const running = new Set(tabs.map((id) => getTabInfo(id)?.appKey));
 
   // This device's apps and files.
   useEffect(() => {
@@ -351,7 +363,8 @@ export function Dashboard() {
   // The apps picked by a drag over the ground (useMarquee), which the bar beside them acts on (SelectBar). Apps only: the shell's
   // own icons, Files among them, can't be removed.
   const selected = picked.filter((id) => apps?.has(id) && icons.has(id));
-  const iconsAt = (keys: string[]) => keys.flatMap((k) => (icons.has(k) ? [{ ...icons.get(k)!, selected: selected.includes(k) }] : []));
+  const iconsAt = (keys: string[]) =>
+    keys.flatMap((k) => (icons.has(k) ? [{ ...icons.get(k)!, selected: selected.includes(k), running: running.has(icons.get(k)!.appKey) }] : []));
 
   // A drag moves an icon; a touch held still on an app opens its menu.
   const drag = useHomeDrag({
@@ -380,7 +393,7 @@ export function Dashboard() {
   const menuApp = menu?.kind === "app" ? apps?.get(menu.appId) : undefined;
   // The ground: Home but for what is on it. A right-click there, or a long press, opens Add's menu.
   const ground = useLongPress();
-  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .home-invited, .select-bar");
+  const onGround = (e: { target: EventTarget }) => !(e.target as Element).closest("button, a, .dock, .home-tabs, .goo, .home-invited, .select-bar");
   const held = ground.handlers((x, y) => setMenu({ kind: "add", x, y }));
   // From the keyboard, the menu key or Shift+F10 opens Add's menu too, wherever focus is on Home but on an icon with a
   // menu of its own (an app's, which takes the key's contextmenu first): under the focused element, or above the dock
@@ -424,10 +437,23 @@ export function Dashboard() {
   }, [sheet]);
 
   const infoApp = sheet?.kind === "info" ? apps?.get(sheet.appId) : undefined;
+  const rows = useDeskRows(homeRef, drag.grid, layout.grid.length, !phone);
+  // Home's pages, on a phone. Apps and Cloud are to come: shown, but nothing to press yet. Files is the Files app, as the dock's
+  // Files icon opens it, with the app's own icon for its glyph.
+  const pages: HomePage[] = [
+    { name: "Home", icon: "home-01", current: true },
+    { name: "Chat", glyph: <AgentDots />, open: () => navigate("/dev/chat") },
+    { name: "Files", glyph: <AppIcon name="Files" icon={filesIcon?.icon} appKey={filesIcon?.appKey ?? "files"} />, className: "home-tab-app", open: filesIcon?.open },
+    { name: "Apps", icon: "grid-view", soon: true },
+    { name: "Cloud", icon: "cloud", soon: true },
+    { name: "Bots", icon: "robot-01", open: () => navigate("/agents") },
+  ];
 
   return (
     <div
+      ref={homeRef}
       className="home"
+      style={{ "--rows": rows } as React.CSSProperties}
       onContextMenu={(e) => {
         if (!onGround(e)) return;
         e.preventDefault();
@@ -477,24 +503,14 @@ export function Dashboard() {
         </SelectBar>
       )}
       <div className="dock-area">
+        {/* Over the dock on a phone: Home's pages, and New app at their end. On a desktop New app is in the corner. */}
+        <div className="home-bar">
+          {phone && <HomeTabs pages={pages} />}
+          <GooeyPlus className="home-goo" label="New app" actions={add.actions} />
+        </div>
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
         <AppGrid items={apps ? iconsAt(layout.dock) : []} className="dock" label="Dock" drag={drag} listRef={drag.dock} />
-        <nav className="float-bar home-tabs" aria-label="Home">
-          <IconButton label="Home" tip="Home" icon="home-01" aria-current="page" />
-          <IconButton label="Chat" tip="Chat" onClick={() => navigate("/dev/chat")}>
-            <AgentDots />
-          </IconButton>
-          {/* The Files app, as the dock's Files icon opens it. */}
-          <IconButton label="Files" tip="Files" className="home-tab-app" aria-disabled={!filesIcon || undefined} onClick={() => filesIcon?.open()}>
-            <AppIcon name="Files" icon={filesIcon?.icon} appKey={filesIcon?.appKey ?? "files"} />
-          </IconButton>
-          {/* Pages to come: shown, but nothing to press yet. */}
-          <IconButton label="Apps, coming soon" tip="Apps: coming soon" icon="grid-view" aria-disabled="true" />
-          <IconButton label="Cloud, coming soon" tip="Cloud: coming soon" icon="cloud" aria-disabled="true" />
-          <IconButton label="Bots" tip="Bots" icon="robot-01" onClick={() => navigate("/agents")} />
-        </nav>
       </div>
-      <GooeyPlus className="home-goo" label="New app" actions={add.actions} />
       {add.dialogs}
 
       {menu?.kind === "add" && (

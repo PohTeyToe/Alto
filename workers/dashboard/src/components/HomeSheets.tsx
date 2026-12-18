@@ -24,6 +24,8 @@ export interface AppsItem {
   update?: string;
   /** Picked on Home (a drag over the ground): ringed. */
   selected?: boolean;
+  /** Open in a tab: a dot under it in the dock. */
+  running?: boolean;
   /** One line under the name, in the App Store's list (AppList). */
   description?: string;
   open: () => void;
@@ -101,7 +103,8 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
   listRef?: React.Ref<HTMLUListElement>;
 }) {
   const longPress = useLongPress();
-  // In the dock, an icon's name is its Tooltip, above the dock (its padding, 12px, and the usual 6px).
+  // In the dock, an icon's name is its Tooltip, above the icon as it is grown under the pointer (18px, styles.css
+  // .dock) and the usual 6px.
   const dock = className === "dock";
   return (
     // --n: how many icons, for a list that sizes them to fit (the dock on a phone).
@@ -113,7 +116,7 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
             type="button"
             className="app-icon"
             aria-label={dock ? a.name : undefined}
-            aria-description={note(a)}
+            aria-description={[note(a), a.running && "Open"].filter(Boolean).join(", ") || undefined}
             aria-pressed={a.selected || undefined}
             {...handlers}
             onClick={(e) => (drag?.consumeClick(e.detail) ? e.preventDefault() : handlers.onClick(e))}
@@ -131,8 +134,8 @@ export function AppGrid({ items, className = "", label = "Apps", drag, listRef }
           </button>
         );
         return (
-          <li key={a.key} data-id={a.key} className={a.selected ? "is-selected" : undefined}>
-            {dock ? <Tooltip trigger={button} offset={18}>{a.name}</Tooltip> : button}
+          <li key={a.key} data-id={a.key} className={[a.selected && "is-selected", a.running && "is-running"].filter(Boolean).join(" ") || undefined}>
+            {dock ? <Tooltip trigger={button} offset={24}>{a.name}</Tooltip> : button}
           </li>
         );
       })}

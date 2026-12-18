@@ -11,6 +11,7 @@ import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
+import { SidebarToggle, WithSidebar, useSidebar } from "./components/Sidebar";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { NewAppMenu } from "./components/NewApp";
@@ -50,6 +51,7 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
+  const sidebar = useSidebar();
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const resize = () => setWide(isWide());
@@ -162,34 +164,38 @@ export function Layout() {
   }, []);
   return (
     <div className="shell">
-      <header className="header">
-        {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
-        <HistoryButtons />
-        <div className="float-bar">
-          <HomeTab />
-        </div>
-        <AppTabs />
-        <NewAppMenu />
-        <HeaderMenus />
-      </header>
-      <main className={`main${inApp ? " in-app" : ""}`}>
-        {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
-        <ErrorBoundary
-          resetOn={location.pathname}
-          fallback={(error) => (
-            <div className="app-message" role="alert">
-              <h2>This page stopped</h2>
-              <p>{errorText(error)}</p>
-              <button onClick={() => window.location.reload()}>Reload</button>
-            </div>
-          )}
-        >
-          <Suspense fallback={null}>
-            <Outlet />
-          </Suspense>
-        </ErrorBoundary>
-        <AppHost side={side} />
-      </main>
+      {/* The shell in panels: the sidebar, and beside it the header and the page. */}
+      <WithSidebar sidebar={sidebar}>
+        <header className="header">
+          {!sidebar.open && <SidebarToggle onOpen={sidebar.toggle} />}
+          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
+          <HistoryButtons />
+          <div className="float-bar">
+            <HomeTab />
+          </div>
+          <AppTabs />
+          <NewAppMenu />
+          <HeaderMenus />
+        </header>
+        <main className={`main${inApp ? " in-app" : ""}`}>
+          {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
+          <ErrorBoundary
+            resetOn={location.pathname}
+            fallback={(error) => (
+              <div className="app-message" role="alert">
+                <h2>This page stopped</h2>
+                <p>{errorText(error)}</p>
+                <button onClick={() => window.location.reload()}>Reload</button>
+              </div>
+            )}
+          >
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+          <AppHost side={side} />
+        </main>
+      </WithSidebar>
       <DropToInstall />
       <InstallLink />
       <PwaPrompts />

@@ -183,6 +183,24 @@ body {
   pointer-events: auto;
 }
 
+/* The sidebar (components/Sidebar.tsx): the shell is in panels (Panels.tsx Split), the sidebar along its start and
+   the header and the page beside it. Its header is as tall as the shell's, so its title and the button that closes it
+   are level with the header's bars. */
+.shell > .panels-split {
+  flex: 1;
+  min-height: 0;
+}
+.sidebar {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar > .panel-header {
+  height: var(--header-h);
+  padding: var(--safe-top) 10px 0 max(12px, var(--safe-left));
+}
+
 /* One of the header's bars: agentbase's floating page bar, with its glass and shadow and less
    padding. What's in it is 28px, 1px in from its line. */
 .float-bar {
@@ -724,16 +742,23 @@ select:disabled {
   font-weight: var(--weight-bold);
 }
 
-/* Home screen (src/pages/Dashboard.tsx): a phone's. The apps' icons in a column 832px wide at most, and the dock. */
+/* Home (src/pages/Dashboard.tsx). On a desktop a Mac's: the apps' icons in columns from the top right, and the dock
+   at the bottom edge. On a phone, or a window as narrow (760px, Panels.tsx NARROW), a phone's home screen: the icons
+   in rows, in a column 832px wide at most, Home's pages in a bar under them and the dock under that. */
 
 .home {
   /* The whole pane, so a right-click anywhere on the ground opens Add's menu. */
   width: 100%;
   position: relative;
-  padding: 40px max(24px, (100% - 832px) / 2) 16px;
+  padding: 12px 12px 8px;
   /* A column as tall as the pane at least, so the dock rests at its bottom. */
   display: flex;
   flex-direction: column;
+}
+@media (max-width: 760px) {
+  .home {
+    padding: 40px max(24px, (100% - 832px) / 2) 12px;
+  }
 }
 
 /* Home's wallpaper, as a phone's: soft colour washed across the ground. On the pane, so it stays put while Home
@@ -774,18 +799,41 @@ select:disabled {
     var(--bg);
 }
 
-/* Search and, under it, the dock: at the bottom of the pane while Home scrolls behind them. */
+/* The dock, and on a phone Home's pages over it: at the bottom of the pane while Home scrolls behind them. */
 .dock-area {
   position: sticky;
-  bottom: 16px;
+  bottom: 8px;
   z-index: 1;
   margin-top: auto;
-  padding-top: 32px;
+  padding-top: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
   pointer-events: none;
+}
+/* What is over the dock on a phone (pages/Dashboard.tsx): Home's pages in the middle and New app at the end, with as
+   much room kept at the start so the pages stay centred. On a desktop it holds New app alone, which is in the corner. */
+.home-bar {
+  display: contents;
+}
+@media (max-width: 760px) {
+  .dock-area {
+    bottom: 12px;
+    padding-top: 32px;
+  }
+  .home-bar {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .home-bar::before {
+    content: "";
+    flex: none;
+    width: 36px;
+  }
 }
 
 /* A drag over Home's ground picks apps (components/useMarquee.ts): the rectangle, and a ring on each one picked. */
@@ -822,22 +870,27 @@ select:disabled {
 
 /* The dock floats over the apps, on frosted glass. */
 .app-grid.dock {
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
   pointer-events: auto;
 }
 
-/* The tabs under the dock (pages/Dashboard.tsx): Home, Chat, Apps, Cloud and Bots, a bar like the header's with the shown one filled. */
+/* Home's pages over the dock on a phone (components/HomeNav.tsx HomeTabs): Home, Chat, Files, Apps, Cloud and Bots, a
+   bar like the header's with the shown one filled. Its buttons give way where the screen is narrow. */
 .float-bar.home-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
   height: 40px;
   gap: 4px;
   padding: 0 3px;
   pointer-events: auto;
 }
 .float-bar.home-tabs button.icon-button {
-  width: 48px;
+  flex: 0 1 44px;
+  min-width: 28px;
+  width: 44px;
   height: 32px;
   border-radius: var(--radius-full);
 }
@@ -931,19 +984,93 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   }
 }
 
-/* The dock: Files and the shell's own pages to begin with, with icons as large as the apps' and no names. Its corner is
-   an icon's and its padding, so the two stay concentric. Each icon's name shows above it on hover or focus. */
+/* The dock, as a Mac's: Files and the shell's own pages to begin with, close together with no names, on glass at the
+   bottom edge. Its corner is an icon's and its padding, so the two stay concentric. Each icon's name shows above it
+   on hover or focus. The room between two icons is theirs (--dock-gap, half each side), so the pointer is always over
+   one. */
 .app-grid.dock {
-  --dock-pad: 12px;
+  --icon: 52px;
+  --dock-pad: 8px;
+  --dock-gap: 6px;
   display: flex;
-  gap: 16px;
-  padding: var(--dock-pad);
+  gap: 0;
+  padding: var(--dock-pad) calc(var(--dock-pad) - var(--dock-gap) / 2);
   border-radius: calc(var(--icon) * 0.22 + var(--dock-pad));
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
 }
 
 .dock li {
   position: relative;
+  padding: 0 calc(var(--dock-gap) / 2);
+}
+
+/* An icon grows under the pointer, from its foot, and the two beside it a little, as a Mac's dock: each takes the
+   room it grew by, so the dock widens around it. Under the keyboard's focus too. Not while an icon is dragged, on a
+   touch screen or with reduced motion. */
+@media (hover: hover) and (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  :root:not(.app-reordering) .dock li {
+    --grow: 1;
+    padding: 0 calc(var(--dock-gap) / 2 + var(--icon) * (var(--grow) - 1) / 2);
+    transition: padding 0.16s ease;
+  }
+  :root:not(.app-reordering) .dock li .icon-tile {
+    transform: scale(var(--grow));
+    transform-origin: 50% 100%;
+  }
+  :root:not(.app-reordering) .dock li:is(:hover, :has(:focus-visible)) {
+    --grow: 1.35;
+  }
+  :root:not(.app-reordering) .dock li:is(:has(+ li:is(:hover, :has(:focus-visible))), li:is(:hover, :has(:focus-visible)) + li) {
+    --grow: 1.15;
+  }
+  /* Pressed, it gives a little. */
+  :root:not(.app-reordering) .dock li:hover .app-icon:active .icon-tile {
+    transform: scale(calc(var(--grow) - 0.05));
+  }
+}
+
+/* An app with a tab open (HomeSheets.tsx AppGrid): a dot under its icon. */
+.dock li.is-running::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: calc(var(--dock-pad) / -2 - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-secondary);
+}
+
+/* Files, the App Store, Developer, Settings and Trash are their drawings alone, in the dock or among the apps: no tile behind them and no
+   edge around them. Files with no icon keeps its monogram's tile. */
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile:not(.monogram) {
+  border-radius: 0;
+  background: none;
+}
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile:not(.monogram)::after {
+  content: none;
+}
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile img {
+  object-fit: contain;
+}
+
+/* Settings and Trash at the dock's end stand apart, past a line, as a Mac's; Trash alone where Settings isn't beside
+   it. Not on a phone, whose dock has no line. */
+@media (min-width: 761px) {
+  .dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child),
+  .dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child {
+    margin-left: 13px;
+  }
+  .dock li + li[data-id="settings"]:has(+ li[data-id="trash"]:last-child)::before,
+  .dock li:not([data-id="settings"]) + li[data-id="trash"]:last-child::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 4px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--border);
+  }
 }
 
 /* Emptied, the dock keeps its place and shows only while an icon is dragged, to take it back. */
@@ -970,7 +1097,7 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 32px 0 96px;
+  padding: 32px 0;
   text-align: center;
   text-wrap: balance;
   animation: home-empty-in 400ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
@@ -1204,15 +1331,26 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   user-select: none;
 }
 
+/* A phone's dock, or a narrow window's: icons as large as the apps', further apart. */
+@media (max-width: 760px) {
+  .app-grid.dock {
+    --icon: 60px;
+    --dock-pad: 14px;
+    --dock-gap: 16px;
+  }
+}
 @media (max-width: 520px) {
   .home {
-    padding: 28px 16px 16px;
+    padding: 28px 16px 12px;
   }
-  /* The dock fits the screen: past four icons they shrink (--n, HomeSheets.tsx AppGrid: how many there are). */
+  /* The dock is as wide as the screen, as a phone's, with its icons spread along it: past four they shrink to fit
+     (--n, HomeSheets.tsx AppGrid: how many there are). */
   .app-grid.dock {
-    --dock-gap: clamp(8px, 4vw, 16px);
-    --icon: min(60px, (100vw - 34px - 2 * var(--dock-pad) - (var(--n) - 1) * var(--dock-gap)) / var(--n));
-    gap: var(--dock-gap);
+    --dock-gap: 8px;
+    --icon: min(60px, (100vw - 34px - 2 * var(--dock-pad) - var(--n) * var(--dock-gap)) / var(--n));
+    align-self: stretch;
+    justify-content: space-evenly;
+    padding: var(--dock-pad);
   }
   .app-grid {
     --icon: 60px;
@@ -3354,7 +3492,8 @@ button.icon-button.panel-toggle[data-filled] {
 }
 
 /* A frame would take the pointer from a drag that crosses it. */
-.panels:has([data-separator="active"]) iframe {
+.panels:has([data-separator="active"]) iframe,
+.panels-split:has([data-separator="active"]) iframe {
   pointer-events: none;
 }
 
@@ -3799,16 +3938,19 @@ button.icon-button.panel-toggle[data-filled] {
   }
 }
 
-/* Home's, in the corner; over the dock where the dock takes the page's width. */
+/* Home's, in the corner. On a phone it is over the dock, at the end of Home's pages (.home-bar). */
 .home-goo {
   position: fixed;
   right: max(16px, var(--safe-right));
   bottom: calc(16px + var(--safe-bottom));
   z-index: 2;
+  pointer-events: auto;
 }
 @media (max-width: 760px) {
   .home-goo {
-    bottom: calc(108px + var(--safe-bottom));
+    position: relative;
+    right: auto;
+    bottom: auto;
   }
 }
 
@@ -5612,12 +5754,47 @@ button.file-row-open {
   }
 }
 
-/* Home's apps. The grid's columns are as wide as an icon and spread edge to edge. A name is centred under its icon
-   and may be wider than it. */
+/* Home's apps. On a desktop, a Mac's: in columns from the top right, each as many rows as fit over the dock (--rows,
+   components/HomeNav.tsx useDeskRows, which reads the cell's size here). A name is centred under its icon and may be
+   wider than it. */
 .home-grid {
-  grid-template-columns: repeat(auto-fill, var(--icon));
-  justify-content: space-between;
-  gap: 28px 32px;
+  --icon: 64px;
+  --cell-w: 100px;
+  --cell-h: 104px;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-template-rows: repeat(var(--rows, 4), var(--cell-h));
+  grid-auto-columns: var(--cell-w);
+  justify-content: start;
+  gap: 0;
+  direction: rtl;
+}
+.home-grid > li {
+  direction: ltr;
+  display: flex;
+  justify-content: center;
+}
+/* With no icons it takes no room, so what Home says instead is in the middle. */
+.home-grid:empty {
+  display: none;
+}
+.home-grid .app-label {
+  font-weight: var(--weight-bold);
+}
+/* A phone's, or a narrow window's: in rows. The grid's columns are as wide as an icon and spread edge to edge. */
+@media (max-width: 760px) {
+  .home-grid {
+    --icon: 72px;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, var(--icon));
+    grid-template-rows: none;
+    justify-content: space-between;
+    gap: 28px 32px;
+    direction: ltr;
+  }
+  .home-grid .app-label {
+    font-weight: inherit;
+  }
 }
 .home-grid .app-icon {
   position: relative;
@@ -5645,6 +5822,7 @@ button.file-row-open {
 /* On a phone, four to a row, as far from the screen's edges as from each other. */
 @media (max-width: 520px) {
   .home-grid {
+    --icon: 60px;
     grid-template-columns: repeat(4, var(--icon));
     justify-content: space-around;
     gap: 24px 0;
