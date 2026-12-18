@@ -239,7 +239,7 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       // The key Mint holds for the app's old DID, held for its new one too (AUI-1063): its owner asks, and the new
       // DID's document names the old one as moved from and lists the key (heldAdd checks that).
       const from = heldDid(i.from);
-      const { key } = unwrap(await exports.MintStore.getByName(heldName(from)).heldCarry(user, from, did)) as { key: string };
+      const { key } = (await unwrap(exports.MintStore.getByName(heldName(from)).heldCarry(user, from, did))) as { key: string };
       return unwrap(held.heldAdd(user, did, fromBase64(key)));
     }
     case "key-sign-move":
