@@ -24,6 +24,8 @@ const WBN_MAGIC = [0xf0, 0x9f, 0x8c, 0x90, 0xf0, 0x9f, 0x93, 0xa6];
 const HEADER = Uint8Array.from([0x85, 0x48, ...WBN_MAGIC, 0x44, 0x62, 0x32, 0x00, 0x00]);
 /** What a signature signs, before the build hash. */
 const SIGNED_LINE = "appos-bundle-integrity\n"; // signed into every bundle, so its "appos" stays
+/** The lines a signature may sign: SIGNED_LINE, and its Alto name, which readers take before signers move to it. */
+export const SIGNED_LINES = [SIGNED_LINE, "alto-bundle-integrity\n"] as const;
 const MAX_SIGNATURES = 8;
 /** The Web Bundle spec's cap on the section table. */
 const MAX_TABLE = 8192;
@@ -207,9 +209,9 @@ export function parseAppBundle(bytes: Uint8Array): AppBundleHead | undefined {
   return { sections, base, primary, index: entries, buildHash: sha256Sync(raw("integrity")), signatures };
 }
 
-/** The bytes a signature signs: SIGNED_LINE, then the build hash. */
-export function signedText(buildHash: Uint8Array): Uint8Array {
-  const line = new TextEncoder().encode(SIGNED_LINE);
+/** The bytes a signature signs: SIGNED_LINE (or `line`, one of SIGNED_LINES), then the build hash. */
+export function signedText(buildHash: Uint8Array, signedLine: string = SIGNED_LINE): Uint8Array {
+  const line = new TextEncoder().encode(signedLine);
   const out = new Uint8Array(line.length + buildHash.length);
   out.set(line);
   out.set(buildHash, line.length);

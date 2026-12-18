@@ -2,7 +2,7 @@
 // signs its build hash. Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, hex, sha512 } from "./digest.ts";
 import { formatKey, parseMultikey, toMultikey, type PublicKey } from "./keys.ts";
-import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse, type Exchange } from "./sections.ts";
+import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, SIGNED_LINES, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse, type Exchange } from "./sections.ts";
 import { sha256Sync } from "./sha256.ts";
 import { bootManifestInfo, findManifestAt, liveHtml, type ManifestJson } from "./boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
@@ -126,10 +126,12 @@ export async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uin
  * keys as "ed25519:<base64url>" strings. Says nothing about whether the keys may sign for the bundle's id.
  */
 export async function verifySignatures(signed: SignedBundle): Promise<string[]> {
-  const data = signedText(signed.app.buildHash);
+  const data = SIGNED_LINES.map((line) => signedText(signed.app.buildHash, line));
   const keys: string[] = [];
   for (const sig of signed.signatures) {
-    if (!(await verifyOne(sig.key, sig.signature, data))) {
+    let ok = false;
+    for (const d of data) if (!ok && (await verifyOne(sig.key, sig.signature, d))) ok = true;
+    if (!ok) {
       throw new Error("The bundle's signature does not match its contents. It may have been changed after signing.");
     }
     keys.push(formatKey(sig.key));
