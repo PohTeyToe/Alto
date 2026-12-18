@@ -1,4 +1,4 @@
-/* appOS components. Colours, radii and shadows come from tokens.css; literal px are measured sizes. */
+/* Alto components. Colours, radii and shadows come from tokens.css; literal px are measured sizes. */
 
 body { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 20px; color: var(--ink); background: var(--surface); -webkit-font-smoothing: antialiased; }
 
