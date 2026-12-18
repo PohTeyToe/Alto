@@ -531,7 +531,7 @@ const hostOf = (u: string) => {
 };
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
-function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[] }) => void }) {
+function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[]; refresh?: true }) => void }) {
   const [tools, setTools] = useState(false);
   const on = f.tools.filter((t) => !f.off.includes(t) && (!f.readOnly || f.readOnlyTools.includes(t))).length;
   const name = f.kind ? f.name : (app?.name ?? f.name);
@@ -559,7 +559,10 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
         <div className="agents-tools">
           <p className="agents-empty">
             Agents call these as <code>{f.alias}.&lt;tool&gt;</code>
-            {f.events.length ? `, and hear its ${f.events.length} ${f.events.length === 1 ? "event" : "events"}` : ""}.
+            {f.events.length ? `, and hear its ${f.events.length} ${f.events.length === 1 ? "event" : "events"}` : ""}.{" "}
+            <button className="ghost" onClick={() => onSwitch({ refresh: true })}>
+              Read tools again
+            </button>
           </p>
           <label>
             <input type="checkbox" checked={f.readOnly} onChange={(e) => onSwitch({ readOnly: e.target.checked })} /> Read-only tools only

@@ -381,16 +381,14 @@ export class SessionCore {
     let tools: UpTool[];
     let events: UpEvent[];
     try {
-      const listed = await this.#rpc(draft, "tools/list", {});
-      // A file's own wait_for_events isn't relayed: the session pushes every open file's events itself (file.event).
-      tools = ((listed as { tools?: UpTool[] }).tools ?? []).filter((t) => typeof t?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(t.name) && t.name !== "wait_for_events");
+      tools = await this.#listTools(draft);
       events = (((await this.#rpc(draft, "events/list", {}).catch(() => ({ events: [] }))) as { events?: UpEvent[] }).events ?? []).filter(
         (e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name),
       );
     } catch (e) {
       // A connection's MCP session made while listing goes with the open that failed.
       if (!this.#file(draft.alias)) this.#kv.delete(`mcpsid:${draft.alias}`);
-      return { error: "no-mcp", message: e instanceof UpstreamError ? e.message : draft.kind ? "This server answered no MCP." : "This file's app serves no agent tools.", status: 409 };
+      return { error: "no-mcp", message: noTools(draft, e), status: 409 };
     }
     // Opened meanwhile by another call: the first one stands.
     if (this.#file(input.alias) || !this.#live()) return { error: "open-already", message: `"${input.alias}" is open in this session already.`, status: 409 };
@@ -418,20 +416,40 @@ export class SessionCore {
     return true;
   }
 
+  /** The tools a file's or connection's MCP server lists now, as the session relays them. */
+  async #listTools(f: OpenFile): Promise<UpTool[]> {
+    const listed = await this.#rpc(f, "tools/list", {});
+    // A file's own wait_for_events isn't relayed: the session pushes every open file's events itself (file.event).
+    return ((listed as { tools?: UpTool[] }).tools ?? []).filter((t) => typeof t?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(t.name) && t.name !== "wait_for_events");
+  }
+
   /**
    * The person's switches on an open file or connection: only read-only tools (readOnlyHint), and tools off. A tool
-   * that is off leaves tools/list, and a call to it is refused.
+   * that is off leaves tools/list, and a call to it is refused. refresh: its tools are read again first, since the
+   * server or the app's build may have added or dropped some since it opened; a tool turned off stays off.
+   * False: nothing open under that alias. A refusal: its tools couldn't be read, and it keeps the ones it had.
    */
-  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown }): boolean {
+  async setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; refresh?: unknown }): Promise<boolean | { error: string; message: string; status: number }> {
     const m = this.#live();
-    const f = m?.owner === user ? this.#file(alias) : undefined;
-    if (!f) return false;
-    const next: OpenFile = { ...f };
+    const opened = m?.owner === user ? this.#file(alias) : undefined;
+    if (!opened) return false;
+    let tools = opened.tools;
+    if (input.refresh === true) {
+      try {
+        tools = await this.#listTools(opened);
+      } catch (e) {
+        return { error: "no-mcp", message: noTools(opened, e), status: 409 };
+      }
+    }
+    // Closed (or closed and opened again) meanwhile: nothing to change.
+    const f = this.#live() ? this.#file(alias) : undefined;
+    if (!f || f.at !== opened.at) return false;
+    const next: OpenFile = { ...f, tools, off: (f.off ?? []).filter((t) => tools.some((x) => x.name === t)) };
     if (typeof input.readOnly === "boolean") {
       if (input.readOnly) next.readOnly = true;
       else delete next.readOnly;
     }
-    if (Array.isArray(input.off)) next.off = input.off.filter((t): t is string => typeof t === "string" && f.tools.some((x) => x.name === t));
+    if (Array.isArray(input.off)) next.off = input.off.filter((t): t is string => typeof t === "string" && tools.some((x) => x.name === t));
     this.#kv.put(`file:${alias}`, next);
     this.#listChanged();
     return true;
@@ -1223,6 +1241,11 @@ const rowOf = (r: Record<string, unknown>): CallRow => ({
   ms: r.ms as number,
   detail: r.detail as string,
 });
+
+/** Why a file's or connection's tools couldn't be listed. */
+function noTools(f: OpenFile, e: unknown): string {
+  return e instanceof UpstreamError ? e.message : f.kind ? "This server answered no MCP." : "This file's app serves no agent tools.";
+}
 
 /** The tools of an open file or connection that its switches leave on. */
 function visible(f: OpenFile): UpTool[] {

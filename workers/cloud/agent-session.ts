@@ -67,7 +67,7 @@ export class AgentSession extends DurableObject<Env> {
   closeFile(user: string, alias: string) {
     return this.#core.closeFile(user, alias);
   }
-  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown }) {
+  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; refresh?: unknown }) {
     return this.#core.setSwitches(user, alias, input);
   }
   rename(user: string, name: string) {

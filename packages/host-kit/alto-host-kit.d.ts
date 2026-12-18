@@ -989,7 +989,8 @@ export declare class SessionCore {
   openFile(user: string, input: FileToOpen): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
-  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown }): boolean;
+  /** refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). */
+  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; refresh?: unknown }): Promise<boolean | SessionRefusal>;
   rename(user: string, name: string): boolean;
   setAgentsOpen(user: string, on: boolean): boolean;
   log(user: string, before?: number, after?: number): CallRow[] | null;
