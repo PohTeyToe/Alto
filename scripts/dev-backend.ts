@@ -34,8 +34,8 @@ export const devBackendProxy: Record<string, ProxyOptions> = Object.fromEntries(
 
 const WRANGLER = join(dirname(createRequire(import.meta.url).resolve("wrangler/package.json")), "bin/wrangler.js");
 
-function wrangler(config: string, port: number, vars: Record<string, string>): ChildProcess {
-  const args = [WRANGLER, "dev", "-c", config, "--port", String(port), "--inspector-port", "0", "--show-interactive-dev-session=false"];
+function wrangler(config: string, port: number, vars: Record<string, string>, more: string[] = []): ChildProcess {
+  const args = [WRANGLER, "dev", "-c", config, "--port", String(port), "--inspector-port", "0", "--show-interactive-dev-session=false", ...more];
   for (const [k, v] of Object.entries(vars)) args.push("--var", `${k}:${v}`);
   return spawn(process.execPath, args, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] });
 }
@@ -59,7 +59,9 @@ export function devBackend(): Plugin {
           AUI_ENV: "dev",
           ...(process.env.AUI_ISSUER ? { AUI_ISSUER: process.env.AUI_ISSUER } : {}),
           APPOS_SANDBOXES: "http://{key}.localhost:10032",
-        }),
+          // Requests keep the dev server's origin: wrangler would hand the Worker its first route's (alto-os.com), and
+          // sign-in would send the person back there.
+        }, ["--local-upstream", new URL(ORIGIN).host, "--upstream-protocol", "http"]),
       ];
       const stop = () => children.forEach((c) => c.kill());
       server.httpServer?.on("close", stop);
