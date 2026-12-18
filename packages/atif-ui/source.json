@@ -1,6 +1,6 @@
 {
   "registry": "a local registry build",
-  "commit": "60ec63fc0864958c7b4892b9ea969e31a9948a1c",
+  "commit": "846fde43984b9ad19b92edf2aa788118dbd96db6",
   "synced": "2026-12-18",
   "items": [
     "atif-ui-core",
