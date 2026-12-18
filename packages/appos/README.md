@@ -50,8 +50,10 @@ const { state, commands } = useStatewire({ transport: cloudTransport(await alto.
 A manifest with `"mcp": true` can add `"mcpListing": "mcp.json"`: a file in the
 bundle with the server's tools and events as `tools/list` and `events/list`
 answer them (`{ "tools": [...], "events": [...] }`), so App info shows them
-without starting a file. `pack()`, `appos()`, `withAppOS` and `alto-sdk pack`
-refuse a listing that is missing or malformed, and say what is wrong.
+for an app with no file yet; with a file, App info asks that file's server.
+`pack()`, `appos()`, `withAppOS` and `alto-sdk pack` refuse a listing that is
+missing or malformed, and say what is wrong, but never compare it with the
+server: write it from the server's answers in your build, not by hand.
 
 Callers are the people appOS verified (`this.caller.auth`, their roles in
 `this.caller.claims`; `canWrite(this)` for an owner or editor), and a page

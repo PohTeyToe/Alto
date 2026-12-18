@@ -128,7 +128,7 @@ export interface ManifestInfo extends BootManifestInfo {
   mcp?: true;
   /**
    * alto.mcpListing: the bundle's file ("mcp.json") that lists what that MCP server offers, as its tools/list and
-   * events/list answer (swbn/mcp-listing.ts): App info shows it without starting a file. Only beside alto.mcp; a
+   * events/list answer (swbn/mcp-listing.ts): App info shows it when no file of the app answers. Only beside alto.mcp; a
    * malformed path is no listing (the packers refuse it).
    */
   mcpListing?: string;

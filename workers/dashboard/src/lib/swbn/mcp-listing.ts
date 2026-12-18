@@ -1,10 +1,10 @@
 // alto.mcpListing: "mcp.json" names a file in the bundle that lists what the MCP server each of the app's files serves
-// (alto.mcp) offers agents, as its own tools/list and events/list answer: { "tools": [...], "events": [...] }. App
-// info reads it from the build, so it shows them without starting a file; without it, App info asks a file's server.
-// The listing is the author's word for what the server offers, shown and never enforced: the server answers agents.
+// (alto.mcp) offers agents, as its own tools/list and events/list answer them: { "tools": [...], "events": [...] }.
+// App info shows it only when no file of the app on a host answers (none made yet, or it can't be reached): the server
+// is the truth. Alto's own apps write it in their build from the server itself (scripts/mcp-listing.mjs).
 //
 // The packers (the SDK's pack(), the CLI's, Mint's) refuse a build whose listing is missing or malformed
-// (bundleMcpListingError); the shell reads a listing leniently (parseMcpListing) and falls back to the live list.
+// (bundleMcpListingError); nothing here can check it against the server. The shell reads it leniently (parseMcpListing).
 import { findManifestAt } from "./boot-manifest.ts";
 import { platformFields } from "./platform-key.ts";
 import { readWbn, wbnText } from "./wbn.ts";

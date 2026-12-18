@@ -1,5 +1,11 @@
 # @assistant-ui/appos
 
+## 0.0.46
+
+- `alto.mcpListing` is what App info shows only for an app with no file on a host (or one that can't answer): with a
+  file, App info asks its MCP server, as before 0.0.45. Packing checks the listing's shape, never that it matches the
+  server, so write it from the server's `tools/list` and `events/list` answers in your build.
+
 ## 0.0.45
 
 - `"alto": { "mcp": true, "mcpListing": "mcp.json" }`: a file in the bundle that lists the tools and events each

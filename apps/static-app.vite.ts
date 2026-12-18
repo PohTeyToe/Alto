@@ -21,6 +21,7 @@ import { ApiUses } from "../packages/appos/src/apis.ts";
 import { bundleBackend, reactShim } from "../packages/appos/src/backend-build.ts";
 import { startupAssets } from "../packages/appos/src/startup.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
+import { mcpListingPath } from "../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 
 /**
  * For a package backend's src/ (its build here, and scripts/app-stub.mjs): "react" there reads as tap's react-shim, so
@@ -96,6 +97,22 @@ export function staticApp(root: string, port: number, { backend, server, startup
     };
   }
 
+  /**
+   * The file alto.mcpListing names, written from the app's own MCP server (scripts/mcp-listing.mjs), never by hand: the
+   * listing App info shows for an app with no file is what the server answers. A malformed path is left to the pack,
+   * which refuses it.
+   */
+  const listing: Plugin = {
+    name: `${name}-mcp-listing`,
+    apply: "build",
+    async closeBundle() {
+      const path = mcpListingPath((readManifest().alto as { mcpListing?: unknown }).mcpListing);
+      if (!path) return;
+      const { writeMcpListing } = await import("../scripts/mcp-listing.mjs");
+      await writeMcpListing(name, resolve(outDir, path));
+    },
+  };
+
   const directives = { ...PAGE_CSP, ...csp };
   const policy = Object.entries(directives)
     .flatMap(([directive, value]) => (value === undefined ? [] : [`${directive} ${value}`]))
@@ -114,7 +131,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
   return defineConfig({
     root,
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), pageCsp, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_appos/server.js")] : [])],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), pageCsp, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_appos/server.js")] : []), listing],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });

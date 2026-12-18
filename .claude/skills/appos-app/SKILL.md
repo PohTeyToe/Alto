@@ -54,9 +54,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   that changes something.
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
   nothing else.
-- `public/mcp.json` lists the MCP tools and events for App info (the manifest's `alto.mcpListing`), as `tools/list` and
-  `events/list` answer them: change it with the tools. To write it, call both on the stub's
-  `<url>/__appos/actor/stub/mcp` and save `{ "tools": [...], "events": [...] }` (`apps/braindump/public/mcp.json`).
+- `"mcpListing": "mcp.json"` in the manifest lets App info show the MCP tools and events of an app with no file yet.
+  The build writes that file from the app's own server (`scripts/mcp-listing.mjs`): never write it by hand.
 
 **What every page handles.** The kit has a piece for each.
 - Opening, and a file that won't open: `Waiting`.

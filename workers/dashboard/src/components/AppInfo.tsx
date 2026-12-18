@@ -379,9 +379,9 @@ async function builtListing(app: InstalledApp): Promise<McpListing | null> {
 
 /**
  * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
- * emits, with their payloads. A build that lists them (alto.mcpListing) is read once the section opens, starting no
- * file. Otherwise they are read from one of its files' servers (tools/list, events/list), which starts that file.
- * Read-only: nothing is called.
+ * emits, with their payloads, once the section opens. A file of the app on a host answers (tools/list, events/list):
+ * the server itself is the truth. Only with no such file, or when it can't answer, is the build's own listing shown
+ * (alto.mcpListing), which starts nothing. Read-only: nothing is called.
  */
 function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] }) {
   const [shown] = useContext(OpenSection);
@@ -398,27 +398,13 @@ function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] })
       gone = true;
     };
   }, [app.id, app.bundleHash, app.version, app.build]);
-  // undefined while the build's listing is read, null when there is none to read.
-  const [built, setBuilt] = useState<McpListing | null>();
-  useEffect(() => setBuilt(undefined), [full]);
-  useEffect(() => {
-    if (!open || !full || built !== undefined) return;
-    let gone = false;
-    void builtListing(full).then(
-      (l) => !gone && setBuilt(l),
-      () => !gone && setBuilt(null),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [open, full, built]);
   const live = files.filter((f) => f.liveWorker && !f.workspace);
   const [picked, pick] = useState<string>();
   const file = live.find((f) => f.key === picked) ?? live.find((f) => f.role === "owner") ?? live[0];
   const [listings, setListings] = useState<Record<string, Listing>>({});
   const listing = file && listings[file.key];
   useEffect(() => {
-    if (!open || !full || built !== null || !file?.liveWorker || listing) return;
+    if (!open || !full || !file?.liveWorker || listing) return;
     const id = file.liveWorker;
     const key = file.key;
     let gone = false;
@@ -429,17 +415,35 @@ function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] })
     return () => {
       gone = true;
     };
-  }, [open, full, built, file?.key, file?.liveWorker, listing]);
+  }, [open, full, file?.key, file?.liveWorker, listing]);
+  // The build's listing: undefined until read, null when it has none. Read only when no file answers.
+  const failed = !!listing && "error" in listing;
+  const wantBuilt = !file || failed;
+  const [built, setBuilt] = useState<McpListing | null>();
+  useEffect(() => setBuilt(undefined), [full]);
+  useEffect(() => {
+    if (!open || !full || !wantBuilt || built !== undefined) return;
+    let gone = false;
+    void builtListing(full).then(
+      (l) => !gone && setBuilt(l),
+      () => !gone && setBuilt(null),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [open, full, wantBuilt, built]);
   if (!full) return null;
   return (
     <Section title={AGENT_SURFACE}>
       <div className="info-card">
-        {built ? (
-          <ListingView listing={built} />
-        ) : built === undefined ? (
-          open && <p className="info-row" role="status">Reading {app.name}'s tools…</p>
-        ) : !file ? (
-          <p className="info-row">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
+        {!file ? (
+          built ? (
+            <ListingView listing={built} />
+          ) : built === undefined ? (
+            open && <p className="info-row" role="status">Reading {app.name}'s tools…</p>
+          ) : (
+            <p className="info-row">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
+          )
         ) : (
           <>
             {live.length > 1 ? (
@@ -466,7 +470,13 @@ function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] })
             {!listing ? (
               <p className="info-row" role="status">Reading {file.title}'s tools…</p>
             ) : "error" in listing ? (
-              <p className="info-row error" role="alert">Couldn't read them: {listing.error}</p>
+              <>
+                <p className="info-row error" role="alert">
+                  Couldn't read them: {listing.error}
+                  {built && ` What ${app.name}'s build lists:`}
+                </p>
+                {built && <ListingView listing={built} />}
+              </>
             ) : (
               <ListingView listing={listing} />
             )}
