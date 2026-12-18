@@ -181,7 +181,7 @@ export function capRole(cap: Role, now: Role): Role {
 /**
  * Where Alto knows a client from: "cimd", a Client ID Metadata Document on the client_id URL's own host; "dcr", it
  * registered itself here; "appos", Alto's own (ALTO_CLIENTS): its name from before the Alto rename, which grants and the
- * host kit keep, so the value stays. The client ids appos-git and appos-cli stay with it: grants and installed CLIs name them.
+ * host kit keep, so the value stays. The client id appos-cli stays with it: grants and installed CLIs name it.
  */
 export type ClientKind = "cimd" | "dcr" | "appos";
 
@@ -209,6 +209,19 @@ export interface ClientInfo {
  * client on a loopback port.
  */
 export const ALTO_CLIENTS: Readonly<Record<string, ClientInfo>> = {
+  "alto-git": {
+    client_id: "alto-git",
+    client_name: "git",
+    redirect_uris: ["http://127.0.0.1/callback"],
+    grant_types: ["authorization_code", "refresh_token"],
+    kind: "appos",
+    native: true,
+    alto_via: "git",
+  },
+  /**
+   * The git helper's id before the Alto rename: helpers from before it sign in as it, and every helper refreshes the
+   * grants it holds under the id they were made for (~/.config/alto/git/), so it stays while any such grant does.
+   */
   "appos-git": {
     client_id: "appos-git",
     client_name: "git",
