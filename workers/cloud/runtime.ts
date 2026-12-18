@@ -36,7 +36,7 @@ export const RESERVED_METHODS = [
  * the app's exception in its Tail, and nothing of the app's ran. A fetch() answers 503 with FACET_UNATTACHED_HEADER;
  * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again once.
  */
-const FACET_UNATTACHED = "appos: this LiveWorker's facet started again with nothing attached yet.";
+const FACET_UNATTACHED = "alto: this LiveWorker's facet started again with nothing attached yet.";
 const FACET_UNATTACHED_HEADER = "x-alto-unattached";
 export const isUnattached = (answer: unknown): boolean =>
   answer instanceof Response
@@ -51,7 +51,7 @@ export const isUnattached = (answer: unknown): boolean =>
  * (app-runner.ts), altod and the host kit's box (packages/altod/src/files.ts, packages/host-kit/box.ts NoMethodError),
  * the dev stub (scripts/app-stub.mjs), and nomOS's host (its appos-host/actors.ts).
  */
-const FACET_NO_METHOD = "appos: this LiveWorker has no such method.";
+const FACET_NO_METHOD = "alto: this LiveWorker has no such method.";
 /** The refusal's message when `answer` is __altoRpc's no-such-method answer (FACET_NO_METHOD); otherwise undefined. */
 export const noMethod = (answer: unknown): string | undefined => {
   const message = typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>)[FACET_NO_METHOD] : undefined;
@@ -456,7 +456,7 @@ class SealedBase extends DurableObject {
   constructor(_ctx, env) {
     const pair = unsealing;
     unsealing = null;
-    if (pair === null) throw new ERROR("appos: a LiveWorker's class is made by the platform only.");
+    if (pair === null) throw new ERROR("alto: a LiveWorker's class is made by the platform only.");
     const self = construct(DurableObject, [pair.real, env], Bare);
     setPrototypeOf(self, new.target.prototype);
     defineProperty(self, "ctx", { __proto__: null, value: pair.sealed, writable: true, configurable: true, enumerable: true });
@@ -469,7 +469,7 @@ function reparent(Base) {
     const parent = getPrototypeOf(c);
     if (parent === SealedBase) return;
     if (parent === DurableObject) {
-      if (!setPrototypeOf(c, SealedBase) || !setPrototypeOf(c.prototype, SealedBase.prototype)) throw new ERROR("appos: the backend's class can't be sealed.");
+      if (!setPrototypeOf(c, SealedBase) || !setPrototypeOf(c.prototype, SealedBase.prototype)) throw new ERROR("alto: the backend's class can't be sealed.");
       return;
     }
   }
@@ -1005,7 +1005,7 @@ function wrap(Base, name) {
       // only once its tags read back as written.
       const accept = (ws, tags) => {
         const store = current();
-        if (!store) throw new ERROR("appos: a WebSocket is accepted while a request runs, in its fetch().");
+        if (!store) throw new ERROR("alto: a WebSocket is accepted while a request runs, in its fetch().");
         const user = own(store, "user");
         const grant = own(store, "grant");
         const all = [];
@@ -1031,7 +1031,7 @@ function wrap(Base, name) {
             try {
               apply(WS_CLOSE, ws, [1011, "untagged"]);
             } catch {}
-            throw new ERROR("appos: the WebSocket's person wasn't kept with it.");
+            throw new ERROR("alto: the WebSocket's person wasn't kept with it.");
           }
         }
         return r;
