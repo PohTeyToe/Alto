@@ -135,15 +135,21 @@ function App() {
     setShown((n) => n + CHUNKS_SHOWN);
   };
   // Near the top, the next earlier chunks load, one batch at a time (not while one is on its way), until the start.
-  const loadEarlier = useRef<(() => void) | undefined>(undefined);
-  loadEarlier.current = hidden > 0 && loaded && !before.current ? showEarlier : undefined;
+  // Read when it's needed, not when the page last drew: the draw that lands a batch still has it on its way.
+  const live = useRef({ hidden, loaded });
+  live.current = { hidden, loaded };
+  const loadEarlier = () => {
+    if (live.current.hidden > 0 && live.current.loaded && !before.current) showEarlier();
+  };
   const nearTop = (el: HTMLDivElement) => el.scrollTop < LOAD_EARLIER_AT && !atEnd.current;
+  const [atTop, setAtTop] = useState(false);
   useEffect(() => {
     const el = scroller();
     if (!el) return;
     const onScroll = () => {
       atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 80;
-      if (nearTop(el)) loadEarlier.current?.();
+      setAtTop(el.scrollTop < LOAD_EARLIER_AT);
+      if (nearTop(el)) loadEarlier();
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
@@ -158,11 +164,11 @@ function App() {
       else el.scrollTop = top + (el.scrollHeight - height);
       before.current = undefined;
       // Still near the top (a short batch): the next one.
-      if (nearTop(el) && hidden > 0) showEarlier();
+      if (nearTop(el)) loadEarlier();
     } else if (atEnd.current) {
       el.scrollTop = el.scrollHeight;
       // Too short to scroll up through: the earlier chunks load until it isn't, or until the start.
-      if (el.scrollHeight - el.clientHeight < LOAD_EARLIER_AT) loadEarlier.current?.();
+      if (el.scrollHeight - el.clientHeight < LOAD_EARLIER_AT) loadEarlier();
     }
   }, [view]);
 
@@ -185,6 +191,14 @@ function App() {
           <p role="status" className="bg-background/90 text-muted-foreground pointer-events-none absolute inset-x-0 top-0 z-10 py-1.5 text-center text-xs">
             Loading earlier steps…
           </p>
+        )}
+        {/* At the top with earlier steps left: a way to ask for them by hand too. */}
+        {view && loaded && hidden > 0 && atTop && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center py-1.5">
+            <button type="button" onClick={showEarlier} className="bg-background/90 text-muted-foreground hover:text-foreground border-border pointer-events-auto rounded-full border px-2.5 py-0.5 text-xs">
+              Show earlier
+            </button>
+          </div>
         )}
         {view ? <AtifTranscript document={view} className="flex-1" /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
       </div>
