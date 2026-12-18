@@ -40,8 +40,8 @@ const local = () => (server ??= import(SERVER_URL).then((m: { default: Server })
 
 /**
  * Whether Alto's shell runs this page. None in a tab of its own, or in a site's embed: @alto-os/host says `site` in
- * its hello (0.0.41 and earlier answer hello "unavailable", which onSite reads as a site). Alto's shell always
- * answers hello, as itself (one that doesn't answer counts as the shell: its requests then fail as the cloud's).
+ * its hello. Alto's shell always answers hello, as itself (one that doesn't answer counts as the shell: its requests
+ * then fail as the cloud's).
  */
 let shell: Promise<boolean> | undefined;
 const inShell = () =>

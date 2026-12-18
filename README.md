@@ -10,4 +10,4 @@ pnpm sandbox    # app sandbox on :10032
 
 Make an app with `pnpm app:new <name>`, run it with `pnpm app dev <name>`, ship it with `pnpm app publish <name>`.
 
-Docs and example apps are in [apps/examples](apps/examples) and the [Examples app](https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples).
+Docs and example apps are in [apps/examples](apps/examples) and the [Examples app](https://alto-os.com/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples).

@@ -474,21 +474,6 @@ export function useDraft(value: string, save: (text: string) => Promise<boolean>
   };
 }
 
-/** Runs `fn` when a press lands outside `ref`'s element and outside every popup opened from it. */
-export function useOutsidePress(ref: { current: HTMLElement | null }, fn: () => void, on = true) {
-  const latest = useRef(fn);
-  latest.current = fn;
-  useEffect(() => {
-    if (!on) return;
-    const press = (e: PointerEvent) => {
-      const target = e.target as Element;
-      if (!ref.current?.contains(target) && !target.closest?.("[popover]")) latest.current();
-    };
-    document.addEventListener("pointerdown", press, true);
-    return () => document.removeEventListener("pointerdown", press, true);
-  }, [on, ref]);
-}
-
 /**
  * A few things to fill in or look at, over the page. Escape, its Close and a press beside it close it, unless `onOpenChange`
  * doesn't. `foot`: its buttons, the main one last. For a question before something is gone, use `Confirm`.

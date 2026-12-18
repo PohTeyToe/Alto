@@ -3,7 +3,7 @@
 //   node scripts/shots.ts <out dir> <base URL> [slug…]
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { chromium, devices, webkit, type Browser } from "@playwright/test";
+import { chromium, devices, webkit, type Browser } from "playwright";
 
 // The base URL is always named: a default would shoot whatever gallery happens to run on that port.
 const [outArg, base, ...only] = process.argv.slice(2);

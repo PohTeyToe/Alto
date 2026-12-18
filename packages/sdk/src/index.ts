@@ -2048,9 +2048,8 @@ export const alto = {
     if (window.parent === window) return false;
     try {
       return (await getHello()).site === true;
-    } catch (e) {
-      // appos-host up to 0.0.41 answers hello "unavailable"; Alto's shells always answer it.
-      return e instanceof CloudError && e.code === "unavailable";
+    } catch {
+      return false;
     }
   },
   /**
