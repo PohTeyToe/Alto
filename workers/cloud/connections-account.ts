@@ -15,9 +15,8 @@
 //
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
-// "custom-row:<id>" (they were one value, "custom", which the constructor moves: a value has a size limit, and a
-// refresh rewrote them all); their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
-import { DurableObject, type DurableObjectState } from "cloudflare:workers";
+// "custom-row:<id>"; their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
+import { DurableObject } from "cloudflare:workers";
 import { keysKey, openKey, sealKey } from "./ai-keys";
 import {
   Refusal,
@@ -68,9 +67,6 @@ export type { CustomInput } from "./custom-connections";
 
 type Refused = { refused: RefusalCode; message: string };
 
-/** Custom connections were one value, "custom", until Dec 13, 2026 (see the constructor). */
-const CUSTOM_ROW = "custom-row:";
-
 export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   /** The person's custom connections (custom-connections.ts), over this account's rows, its seal and #egress. */
   #customs = new CustomConnections({
@@ -82,17 +78,6 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   });
   /** Each provider's sign-in (workers/cloud/connections.ts ProviderSession), over this account's rows. */
   #sessions = new Map<string, ProviderSession>();
-
-  constructor(ctx: DurableObjectState, env: ConnectionsEnv) {
-    super(ctx, env);
-    // Custom connections were one value, "custom", until Dec 13, 2026: an account holding it moves it to rows when it
-    // starts. Delete this once no account can hold it.
-    const old = ctx.storage.kv.get<Record<string, { id: string }>>("custom");
-    if (old) {
-      for (const r of Object.values(old)) ctx.storage.kv.put(CUSTOM_ROW + r.id, r);
-      ctx.storage.kv.delete("custom");
-    }
-  }
 
   get #kv() {
     return this.ctx.storage.kv;
