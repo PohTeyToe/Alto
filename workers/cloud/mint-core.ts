@@ -33,7 +33,7 @@ export const MAX_NOTE = 200;
  * Alto's name and its maker's, and the marks only Alto gives, on the publisher line (workers/dashboard/src/lib/apps.ts
  * publisherLabel): no store name is one of them or has one as a part, whatever its hyphens (app-os-team, aui-apps).
  */
-const BRANDS = ["appos", "assistantui", "aui", "official", "verified"];
+const BRANDS = ["alto", "appos", "assistantui", "aui", "official", "verified"];
 /** Store names nobody claims, as they are: words that read as the platform's own. A store that has one keeps it. */
 const RESERVED_STORES = new Set([
   "mint", "store", "apps", "app", "system", "admin", "root", "staff", "team", "support", "help", "security", "settings",
@@ -42,12 +42,12 @@ const RESERVED_STORES = new Set([
 
 /**
  * Whether `slug` reads as a brand: with its hyphens dropped it holds one anywhere (apposteam, myappos, app-os-team).
- * A brand short enough to sit inside ordinary words (aui: gaius, sauid) counts only as a run of whole hyphen-separated
- * parts (aui-apps).
+ * A brand short enough to sit inside ordinary words (alto, aui: dalton, gaius) counts only as a run of whole
+ * hyphen-separated parts (alto-apps, aui-apps).
  */
 function brandIn(slug: string): boolean {
   const joined = slug.replaceAll("-", "");
-  if (BRANDS.some((b) => b.length > 3 && joined.includes(b))) return true;
+  if (BRANDS.some((b) => b.length > 4 && joined.includes(b))) return true;
   const parts = slug.split("-");
   for (let i = 0; i < parts.length; i++) {
     let run = "";

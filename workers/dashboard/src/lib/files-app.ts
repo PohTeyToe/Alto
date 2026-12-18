@@ -19,12 +19,15 @@ import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 
-/** The Files app's DID: the one app the shell gives alto.files to, and Home's dock keeps. */
-export const FILES_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:files";
+/** The Files app's DIDs (old and moved): the one app the shell gives alto.files to, and Home's dock keeps. */
+export const FILES_APP_DIDS = new Set([
+  "did:web:appos.assistant-ui.workers.dev:apps:files",
+  "did:web:alto-os.com:apps:files",
+]);
 
 /** Whether the app with this DID may list every file (alto.files.all) and open one in its app. */
-export function mayListFiles(did: string): boolean {
-  return did === FILES_APP_DID;
+export function mayListFiles(did: string | undefined): boolean {
+  return did !== undefined && FILES_APP_DIDS.has(did);
 }
 
 /** alto.files.all(): every file on every host and the hosts' folders, read-only; not the Files app's own (`self`, its DID). */

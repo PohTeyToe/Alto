@@ -12,14 +12,14 @@ const BASE = "https://app.invalid";
 
 /**
  * A path on the app's own origin ("/a?b#c") as appPath takes it (parsed, normalized, percent-encoded, at most 2,048
- * characters, never /__alto/), without Alto's own launch fragments (#appos-data, #appos-actor with a link's key);
+ * characters, never /__alto/), without Alto's own launch fragments (#alto-actor with a link's key);
  * undefined for anything appPath refuses.
  */
 export function cleanAppPath(raw: unknown): string | undefined {
   const path = appPath(raw);
   if (path === undefined) return undefined;
   const at = path.indexOf("#");
-  return at >= 0 && path.startsWith("#appos-", at) ? path.slice(0, at) : path;
+  return at >= 0 && path.startsWith("#alto-", at) ? path.slice(0, at) : path;
 }
 
 /** `search` with the shell's param `name` set to `value` (undefined: dropped), every other param kept as it was. */

@@ -31,7 +31,10 @@ export const isRole = (v: unknown): v is RoleName => typeof v === "string" && Ob
  * publisher's app hold a role, and an AI gateway sees every app's prompts.
  */
 export const ROLE_APPS: Record<RoleName, readonly string[]> = {
-  "ai-gateway": ["did:web:appos.assistant-ui.workers.dev:apps:aigateway"],
+  "ai-gateway": [
+    "did:web:appos.assistant-ui.workers.dev:apps:aigateway",
+    "did:web:alto-os.com:apps:aigateway",
+  ],
 };
 
 /** Whether `did` may hold `role`: one ROLE_APPS lists for it. */

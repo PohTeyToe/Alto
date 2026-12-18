@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
-import { FILES_APP_DID } from "./files-app";
+import { mayListFiles } from "./files-app";
 import { openWhenReady } from "./opening";
 import { markOpenStart } from "./sandbox";
 
@@ -21,7 +21,7 @@ export interface StoreItem {
 }
 
 /** The store's Files app, which Home's dock offers while none is here. */
-export const storeFilesApp = (catalog: readonly CatalogApp[]) => catalog.find((c) => c.id === FILES_APP_DID);
+export const storeFilesApp = (catalog: readonly CatalogApp[]) => catalog.find((c) => mayListFiles(c.id));
 
 export function useOpenApp(fail: (e: unknown) => void) {
   const navigate = useNavigate();
@@ -56,7 +56,7 @@ export function useOpenApp(fail: (e: unknown) => void) {
    */
   function storeList(catalog: readonly CatalogApp[], installed: Iterable<{ id: string; bundleId?: string }>, query: string): { items: StoreItem[]; empty: string } {
     const here = [...installed];
-    const listed = catalog.filter((c) => c.id !== FILES_APP_DID);
+    const listed = catalog.filter((c) => !mayListFiles(c.id));
     const needle = query.trim().toLowerCase();
     const items = listed.filter((c) => c.name.toLowerCase().includes(needle)).map((c): StoreItem => {
       const copy = here.find((a) => a.bundleId === c.id);

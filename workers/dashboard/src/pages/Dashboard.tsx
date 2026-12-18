@@ -29,7 +29,7 @@ import { filesForkConfirm, forkApp, forkConfirm, forkFiles, forkRefusal, ownedFi
 import { catalogEntry, loadCatalog, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { DRAW_ENTRY } from "../lib/public-apps";
 import { storeFilesApp, useOpenApp } from "../lib/use-open-app";
-import { FILES_APP_DID } from "../lib/files-app";
+import { mayListFiles } from "../lib/files-app";
 import { useAccount, type CloudTrashed } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
@@ -329,7 +329,7 @@ export function Dashboard() {
 
   // The Files app is one of the shell's own icons, not one of the apps: the one here, or for the App Store's members
   // the store's, which the first click adds.
-  const filesApp = [...(apps?.values() ?? [])].find((a) => a.bundleId === FILES_APP_DID);
+  const filesApp = [...(apps?.values() ?? [])].find((a) => mayListFiles(a.bundleId));
   const noFiles = Boolean(apps) && !filesApp;
   // The store's catalog, for the dock's Files while none is here.
   useEffect(() => {
