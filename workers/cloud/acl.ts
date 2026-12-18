@@ -5,10 +5,8 @@
 // A link is a key that grants one role. The LiveWorker keeps only the key's hash
 // (to check a join) and derives the key itself from a secret of its own and
 // the link's id, so the owner can copy a live link again from any device.
-// The two keys from before links (one per role, kv invite:<role>) became
-// links of their own, with no expiry, and keep working until revoked or
-// rotated. A rotation keeps a link's lifetime, so the link that replaces one
-// of them never expires either (makeLink).
+// A rotation keeps a link's lifetime (makeLink): the links that replaced the
+// keys from before links never expire.
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { randomId, timingSafeEqual } from "./b64";
@@ -27,11 +25,9 @@ export interface Link {
   keyHash: string;
   by: string;
   at: number;
-  /** null: never (the links from before links, and the links rotated from them). */
+  /** null: never (the links rotated from the keys from before links). */
   expiresAt: number | null;
   revokedAt?: number;
-  /** The key from before links: kept in kv invite:<role>, not derived. */
-  legacy?: true;
 }
 
 /** How a member got their role: a link's id, or "direct" (the owner granted it, or before links). */
@@ -58,15 +54,6 @@ export function linkState(l: Link, now: number): LinkState {
   if (l.expiresAt !== null && now >= l.expiresAt) return "expired";
   return "live";
 }
-
-/**
- * The live links that never expire, by id: the keys from before links, and links rotated from them. Shared before
- * Alto's Share sheet, under an app's own approval (the Board's), they are rotated once (AppRunner #links).
- */
-export const neverExpiringLive = (links: Record<string, Link>, now: number): string[] =>
-  Object.values(links)
-    .filter((l) => l.expiresAt === null && linkState(l, now) === "live")
-    .map((l) => l.id);
 
 export const liveLinks = (links: Record<string, Link>, now: number) => Object.values(links).filter((l) => linkState(l, now) === "live");
 

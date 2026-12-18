@@ -32,6 +32,3 @@ export function storageNotice(file: { app: string; id: string; name?: string; pa
     at,
   };
 }
-
-/** A storage notice from before Dec 2026, which named no file and opened nothing: the Inbox no longer lists it. */
-export const unnamedStorageNotice = (n: Notice) => n.key === undefined && /^A live file is \d+% full$/.test(n.title);

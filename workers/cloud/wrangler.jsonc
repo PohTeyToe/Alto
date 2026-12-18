@@ -62,8 +62,8 @@
   },
   // Web push (push.ts) signs with APPOS_VAPID_KEY, a secret: node scripts/vapid-key.mjs makes one and says how to set it.
   // Without it, notices stay in the Inbox and nothing is pushed.
-  // The cleanup, hourly (worker.ts scheduled); every 10 minutes, the one-off conversion of old stored forms (old-forms.ts).
-  "triggers": { "crons": ["23 * * * *", "*/10 * * * *"] },
+  // The cleanup, hourly (worker.ts scheduled).
+  "triggers": { "crons": ["23 * * * *"] },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
   "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }

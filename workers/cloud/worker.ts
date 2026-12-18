@@ -61,8 +61,6 @@ import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
-import { unnamedStorageNotice } from "./storage-warning";
-import { OLD_PICTURE, OLD_FORMS_CRON, sweepOldForms } from "./old-forms";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
 export interface Env {
@@ -414,7 +412,7 @@ export class Inbox extends DurableObject<Env> {
     if (rest.length !== all.length) this.ctx.storage.kv.put("list", rest);
   }
   list(): Notice[] {
-    return (this.ctx.storage.kv.get<Notice[]>("list") ?? []).filter((n) => !unnamedStorageNotice(n));
+    return this.ctx.storage.kv.get<Notice[]>("list") ?? [];
   }
 
   // Web push (workers/cloud/push.ts): each app's notifications grant, and the devices the person turned notifications on for.
@@ -482,27 +480,6 @@ export class Inbox extends DurableObject<Env> {
     if (!p) return null;
     const { image, ...rest } = p;
     return { ...rest, ...(cleanImage(image) ? { image: cleanImage(image) } : {}) };
-  }
-  /** One-off (old-forms.ts): this Inbox's old storage notices and old-host picture, counted, and with `convert` brought to the current form. */
-  oldForms(convert: boolean) {
-    const kv = this.ctx.storage.kv;
-    const count = () => ({
-      notices: (kv.get<Notice[]>("list") ?? []).filter(unnamedStorageNotice).length,
-      picture: OLD_PICTURE.test(kv.get<Profile>("profile")?.image ?? "") ? 1 : 0,
-    });
-    const before = count();
-    const changed: Record<string, unknown> = {};
-    if (convert && before.notices) {
-      const list = kv.get<Notice[]>("list")!;
-      changed.notices = list.filter(unnamedStorageNotice).length;
-      kv.put("list", list.filter((n) => !unnamedStorageNotice(n)));
-    }
-    if (convert && before.picture) {
-      const profile = kv.get<Profile>("profile")!;
-      changed.picture = 1;
-      kv.put("profile", { ...profile, image: cleanImage(profile.image) });
-    }
-    return { before, after: count(), changed };
   }
 }
 
@@ -1019,8 +996,7 @@ export default {
    * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
    * go.
    */
-  async scheduled(event: { cron?: string }, env: Env, ctx: { exports: any }): Promise<void> {
-    if (event.cron === OLD_FORMS_CRON) return sweepOldForms(env, ctx.exports);
+  async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
   },

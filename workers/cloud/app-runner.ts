@@ -15,7 +15,7 @@ import { instanceName } from "./routing";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
-import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, neverExpiringLive, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
+import { LIMITS_ACL, linkForKey, linkKey, linkState, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
@@ -37,7 +37,6 @@ import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, keepFlow, keptClient, n
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
-import { OLD_PICTURE } from "./old-forms";
 import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
@@ -211,9 +210,6 @@ interface Pending {
   /** The hosts it may reach that the running build may not (alto.network): the owner's approval names them. */
   reaches?: string[];
 }
-
-/** kv: when the file's live links that never expire were rotated (AppRunner #links), once. */
-const OLD_LINKS_ROTATED = "old-links-rotated";
 
 /**
  * Whether the owner's call may change who is on a file (#membersCall): any change from the shell's Share sheet; a
@@ -1642,89 +1638,13 @@ export class AppRunner extends DurableObject<Env> {
     return s;
   }
 
-  /**
-   * The links, with the two keys from before links (kv invite:<role>) made links on first read. On a file's first read
-   * since, its live links that never expire are rotated, once (Simon, Dec 12): they were handed out before Alto's
-   * access, when an app's own approval (the Board's) still stood between a holder and the file, and now let anyone
-   * holding one straight in. Whoever joined by one keeps their role; the new keys are derived (#linkKeyOf), read only by
-   * the Share sheet (GET _links, the shell's alone). The mark is set first, so two reads never rotate twice.
-   */
+  /** The links. Each key is derived (#linkKeyOf), read only by the Share sheet (GET _links, the shell's alone). */
   async #links(): Promise<Record<string, Link>> {
-    const links = { ...(this.#kv.get<Record<string, Link>>("links") ?? {}) };
-    let changed = false;
-    for (const role of ["editor", "viewer"] as const) {
-      const key = this.#kv.get<string>(`invite:${role}`);
-      if (!key || this.#kv.get<string>(`invite-link:${role}`)) continue;
-      const id = newLinkId();
-      links[id] = { id, role, keyHash: await keyHash(key), by: this.#meta()!.owner, at: Date.now(), expiresAt: null, legacy: true };
-      this.#kv.put(`invite-link:${role}`, id);
-      changed = true;
-    }
-    if (this.#kv.get<number>(OLD_LINKS_ROTATED) === undefined) {
-      this.#kv.put(OLD_LINKS_ROTATED, Date.now());
-      const old = neverExpiringLive(links, Date.now());
-      for (const id of old) await this.#revokeLink(links, id, true, this.#meta()!.owner);
-      if (old.length) {
-        changed = true;
-        log("links-rotated-once", { app: this.#meta()?.app, n: old.length });
-      }
-    }
-    if (changed) this.#kv.put("links", links);
-    return links;
+    return { ...(this.#kv.get<Record<string, Link>>("links") ?? {}) };
   }
 
-  async #linkKeyOf(l: Link): Promise<string | undefined> {
-    if (!l.legacy) return linkKey(this.#linkSecret(), l.id);
-    return this.#kv.get<string>(`invite-link:${l.role}`) === l.id ? this.#kv.get<string>(`invite:${l.role}`) : undefined;
-  }
-
-  /**
-   * One-off (old-forms.ts): this file's old forms, counted, and with `convert` brought to the current form: profile
-   * pictures on accounts' old host rewritten; share keys from before links and never-expiring live links through
-   * #links, as the file's next read would; and a Mail or Calendar file's own Google sign-in from before the host's
-   * revoked and deleted by the app's status(), as the owner's next open would. `changed` names what it changed (ids, roles, digests: never a key or sealed value; the rows are backed up off the cloud).
-   */
-  async oldForms(convert: boolean): Promise<unknown> {
-    const meta = this.#meta();
-    if (!meta) return { meta: false };
-    const google = /:apps:(mail|calendar)$/.test(meta.app) && !!this.#running();
-    const sealed = async (): Promise<unknown[][]> =>
-      this.#asCopier(async (c) => {
-        const table = (await c.schema()).tables.find((t) => t.name === "sealed");
-        return table ? (await c.rows(table)).items : [];
-      });
-    const count = async () => {
-      const profiles = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
-      const links = this.#kv.get<Record<string, Link>>("links") ?? {};
-      const rows = google ? await sealed() : [];
-      return {
-        pictures: Object.values(profiles).filter((p) => OLD_PICTURE.test(p?.image ?? "")).length,
-        inviteKeys: (["editor", "viewer"] as const).filter((r) => this.#kv.get(`invite:${r}`) !== undefined).length,
-        neverExpiringLive: this.#kv.get(OLD_LINKS_ROTATED) === undefined ? neverExpiringLive(links, Date.now()).length : 0,
-        googleTokens: rows.filter((r) => r.includes("tokens")).length,
-        rows,
-      };
-    };
-    const { rows: sealedBefore, ...before } = await count();
-    const changed: Record<string, unknown> = {};
-    if (convert && before.pictures) {
-      const profiles = this.#kv.get<Record<string, Profile>>("profiles")!;
-      changed.profiles = Object.keys(profiles).filter((id) => OLD_PICTURE.test(profiles[id]?.image ?? ""));
-      this.#kv.put("profiles", Object.fromEntries(Object.entries(profiles).map(([id, p]) => [id, { ...p, ...(p.image ? { image: cleanImage(p.image) } : {}) }])));
-    }
-    if (convert && (before.inviteKeys || before.neverExpiringLive)) {
-      const ids = (l: Record<string, Link>) => Object.values(l).map((x) => ({ id: x.id, role: x.role, live: linkState(x, Date.now()) === "live" }));
-      changed.linksBefore = ids(this.#kv.get<Record<string, Link>>("links") ?? {});
-      await this.#links();
-      changed.linksAfter = ids(this.#kv.get<Record<string, Link>>("links") ?? {});
-    }
-    if (convert && sealedBefore.length) {
-      // Names and a digest only, never the sealed values: those stay in the file until status() revokes and deletes them.
-      changed.sealed = await Promise.all(sealedBefore.map(async (r) => ({ name: r.find((v) => typeof v === "string" && ["tokens", "pending", "client"].includes(v)), sha256: await sha256Hex(new TextEncoder().encode(JSON.stringify(r))) })));
-      await this.#withFacet((facet) => facet.__altoRpc("status", [], { user: meta.owner, roles: ["owner"] }));
-    }
-    const { rows: sealedAfter, ...after } = await count();
-    return { app: meta.app, deleted: meta.deleted !== undefined, before, after: { ...after, sealedRows: sealedAfter.length }, changed };
+  async #linkKeyOf(l: Link): Promise<string> {
+    return linkKey(this.#linkSecret(), l.id);
   }
 
   /** Revokes a link; when it was still live and `remake`, a new one with its role and lifetime takes its place. */
@@ -1735,10 +1655,7 @@ export class AppRunner extends DurableObject<Env> {
     links[id] = { ...old, revokedAt: Date.now() };
     const slot = `invite-link:${old.role}`;
     const wasInvite = this.#kv.get<string>(slot) === id;
-    if (wasInvite) {
-      this.#kv.delete(slot);
-      this.#kv.delete(`invite:${old.role}`);
-    }
+    if (wasInvite) this.#kv.delete(slot);
     if (!remake || !wasLive) return undefined;
     const made = await makeLink(this.#linkSecret(), old.role, by, Date.now(), old);
     links[made.link.id] = made.link;
@@ -2038,8 +1955,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * The app's own share sheet (alto.share(id, role) before the shell's Share sheet): the role's standing link.
-   * A key from before links keeps working until revoked or rotated; with none live, the owner gets a new one
-   * (7 days) and anyone else a refusal, since only the owner makes links. Viewers get only the viewer link.
+   * With none live, the owner gets a new one (7 days) and anyone else a refusal, since only the owner makes links. Viewers get only the viewer link.
    */
   // Only SDKs before 0.0.24 call it (their alto.share made the link; 0.0.24's opens the Share sheet). It goes, with the
   // invite-link slots (#revokeLink's wasInvite, #membersCall's standing links), once no live app build is on one:
