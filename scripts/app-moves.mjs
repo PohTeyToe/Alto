@@ -15,7 +15,7 @@
 import { createPrivateKey, sign } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { configDir } from "./config-dir.mjs";
+import { configDir } from "../packages/cli/src/config.ts";
 import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, moveStatement, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";

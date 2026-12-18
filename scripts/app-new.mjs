@@ -22,7 +22,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { configDir } from "./config-dir.mjs";
+import { configDir } from "../packages/cli/src/config.ts";
 
 const NAME = /^[a-z][a-z0-9]{0,15}$/;
 // Letters in any script, digits, spaces and punctuation that is plain text in every file the title lands in (JSON and

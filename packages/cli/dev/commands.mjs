@@ -346,7 +346,10 @@ function resolveDid(flag, privateKey, declared) {
   return did;
 }
 
-/** The Alto CLI's config folder, ~/.config/alto: ~/.config/appos while that is there and this isn't (before the Alto rename). */
+/**
+ * The Alto CLI's config folder, ~/.config/alto: ~/.config/appos while that is there and this isn't (before the Alto rename).
+ * src/config.ts configDir's rule, written out here because this file runs as plain JavaScript beside the built CLI.
+ */
 function configFolder() {
   const home = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
   return existsSync(join(home, "alto")) || !existsSync(join(home, "appos")) ? join(home, "alto") : join(home, "appos");

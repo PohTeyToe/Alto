@@ -31,7 +31,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { configDir } from "./config-dir.mjs";
+import { configDir } from "../packages/cli/src/config.ts";
 import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
 import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../packages/cli/src/auth.ts";
