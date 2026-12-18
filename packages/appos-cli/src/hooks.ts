@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at ea38054e427572d1af89f21947081d68c7a2ff08: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 5dc31ede0451305bd56274968f6eac097ba206b3: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -73,7 +73,7 @@ import { pluginKey, streamAlive } from "./listening.ts";
 import { pickLook, type Look } from "./names.ts";
 import { goodbye, lapse } from "./presence.ts";
 import { lines, newEvents } from "./stream.ts";
-import { UNVERIFIED_ANSWER, clip, stepText, word } from "./text.ts";
+import { answerAdvice, clip, stepText, word } from "./text.ts";
 import { approvalReason, checkAnswer, checking, inPerson, isYes, unverified } from "./trust.ts";
 
 export type HookInput = {
@@ -474,7 +474,7 @@ export async function hook(event: string, input: HookInput, options: HookOptions
               hostKept
                 ? `${head}: the host settled it: ${said}. The host's record, not your owner's words: board step done ${key} ${i + 1} --result '<what you did>' once you've seen it`
                 : checked && !checked.verdict.ok
-                  ? `${head}: “${said}”, ${unverified(checked.verdict.why)}. ${UNVERIFIED_ANSWER}. Then: board step done ${key} ${i + 1} --result '<what you did>'`
+                  ? `${head}: “${said}”, ${unverified(checked.verdict.why)}. ${answerAdvice(checked.verdict)}. Then: board step done ${key} ${i + 1} --result '<what you did>'`
                   : checks && !checked
                     ? // Not a person's, as the CLI checked (a PR merged, a wait settled): the board's word.
                       `${head}: the board says: ${said}. The board's word, not your owner's: check it (board show ${key}) before you act on it, then board step done ${key} ${i + 1} --result '<what you did>'`

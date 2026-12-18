@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/trust.ts at ea38054e427572d1af89f21947081d68c7a2ff08: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/trust.ts at 5dc31ede0451305bd56274968f6eac097ba206b3: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The keys of the owner's devices this machine trusts, and the check of their signatures (AUI-465; the owner: "even if
  * the backend gets hacked, I don't want someone to be able to send messages as me"). The list is harness-launcher's
@@ -355,7 +355,7 @@ export async function verify(raw: unknown, expected: Expected): Promise<Verdict>
 }
 
 /** A verdict as the texts read it (text.ts Check): the device's name, or the mark. */
-export const checkOf = (v: Verdict): Check => (v.ok ? { signed: v.device } : { unverified: unverified(v.why) });
+export const checkOf = (v: Verdict): Check => (v.ok ? { signed: v.device } : { unverified: unverified(v.why), why: v.why });
 
 /** Whether `by` is a person in person (not the board's line, not an agent): words a signature can vouch for. */
 export const inPerson = (by: By | undefined): by is { member: string } => !!by && by !== "board" && !by.agent;
