@@ -34,7 +34,7 @@ import { ROOT, type DriveFile } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
 import { appSealKey } from "./seal-key";
 import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, keepFlow, keptClient, networkRefusal, newNonce, oauthDefinition, redirectUriFor, startFlow, takeFlow, type Flow, type KeptClient } from "./oauth-signin";
-import { OLD_SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
+import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
 import { OLD_PICTURE } from "./old-forms";
@@ -2718,8 +2718,7 @@ export class AppRunner extends DurableObject<Env> {
     const exp = Math.floor(Date.now() / 1000) + lifetime;
     const sig = await signPath(await urlKey(this.ctx.exports), { origin, app: meta.app, liveWorker: this.#id(meta), path: clean }, grant.at, exp);
     log("signed-url", { app: meta.app, class: meta.className, path: clean, lifetime });
-    // The old name until every AppEntry reads the new one (a deploy reaches them a little apart).
-    return `${address}${clean}?${OLD_SIG_PARAM}=${sig}`;
+    return `${address}${clean}?${SIG_PARAM}=${sig}`;
   }
 
   /**
