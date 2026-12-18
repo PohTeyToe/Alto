@@ -39,10 +39,15 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "@alto-os/sdk": "*"
+  },
+  "peerDependenciesMeta": {
+    "@alto-os/sdk": {
+      "optional": true
+    }
   },
   "dependencies": {
-    "@alto-os/sdk": "workspace:*",
     "@hugeicons/core-free-icons": "4.5.0",
     "@hugeicons/react": "1.1.11",
     "diagrammatic": "0.0.4",
@@ -63,6 +68,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0"
+    "@types/react-dom": "^19.3.0",
+    "@alto-os/sdk": "workspace:*"
   }
 }

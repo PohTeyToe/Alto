@@ -1540,9 +1540,6 @@ importers:
 
   packages/ui:
     dependencies:
-      '@alto-os/sdk':
-        specifier: workspace:*
-        version: link:../sdk
       '@hugeicons/core-free-icons':
         specifier: 4.5.0
         version: 4.5.0
@@ -1604,6 +1601,9 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
     devDependencies:
+      '@alto-os/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
