@@ -39,6 +39,7 @@ import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.t
 import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../src/auth.ts";
+import { configDir } from "../src/config.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
@@ -346,18 +347,9 @@ function resolveDid(flag, privateKey, declared) {
   return did;
 }
 
-/**
- * The Alto CLI's config folder, ~/.config/alto: ~/.config/appos while that is there and this isn't (before the Alto rename).
- * src/config.ts configDir's rule, written out here because this file runs as plain JavaScript beside the built CLI.
- */
-function configFolder() {
-  const home = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
-  return existsSync(join(home, "alto")) || !existsSync(join(home, "appos")) ? join(home, "alto") : join(home, "appos");
-}
-
 /** Where push and dev keep the keys they make, and their build counters: ~/.config/alto/keys. */
 function keysDir() {
-  return join(configFolder(), "keys");
+  return join(configDir(), "keys");
 }
 
 /**
@@ -1276,7 +1268,7 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 class GitError extends Error {}
 
-const gitDir = () => join(configFolder(), "git");
+const gitDir = () => join(configDir(), "git");
 const b64url = (bytes) => Buffer.from(bytes).toString("base64url");
 const sha256Hex = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
