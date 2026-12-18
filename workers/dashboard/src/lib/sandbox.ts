@@ -597,14 +597,13 @@ interface LaunchOptions {
   /**
    * Settles once the person sees the frame: a frame that loads behind what shows (a hover or a press warming it up,
    * src/lib/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
-   * and ASKS: pickers and dialogs), so pointing at an app never asks anything. Such a call waits, and a frame dropped
-   * unseen never asks; one a grant already answers doesn't wait. Default: seen.
+   * and SHELL_ACTIONS: tabs, pickers, dialogs, sign-in), so pointing at an app never asks anything. Such a call waits;
+   * one a grant already answers doesn't. A frame stopped unseen ends the waits: each is refused ("closed"), so its
+   * awake hold goes too. Default: seen.
    */
   seen?: Promise<void>;
 }
 
-/** What the SDK asks its shell that puts a dialog in front of the person: held till its frame is seen (seen). */
-const ASKS = new Set(["appos:new-grain", "appos:files-new", "appos:files-open", "appos:open-web", "appos:install", "appos:storage"]);
 
 /** Show the frame anyway if the app never reports back. */
 const REVEAL_TIMEOUT_MS = 8000;
@@ -696,11 +695,18 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
-  { startPath, persist = true, liveFile, embed, early, paints = false, hold, seen = Promise.resolve() }: LaunchOptions = {},
+  { startPath, persist = true, liveFile, embed, early, paints = false, hold, seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
+  // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
+  let unseen = (_: Error) => {};
+  const seen = new Promise<void>((resolve, reject) => {
+    unseen = reject;
+    void shows.then(resolve);
+  });
+  seen.catch(() => {});
   // requestPermission, but a question waits till the person sees the frame (seen); an answer they gave doesn't.
   const ask = async (a: InstalledApp, cap: Capability) => {
-    if (!(await grantsOf(a.bundleId))[cap]) await seen;
+    if (!(await grantsOf(a.bundleId))[cap] && !(await seen.then(() => true, () => false))) return false;
     return requestPermission(a, cap);
   };
   // Every way this frame can't open the app is a refusal the person didn't choose: shown, and filed under the app.
@@ -1093,7 +1099,7 @@ export function launch(
         return;
       }
       const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
-      void (ASKS.has(String(msg.type)) ? seen : Promise.resolve())
+      void (SHELL_ACTIONS.has(String(msg.type)) ? seen : Promise.resolve())
         .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile))
         .then(reply, (e: unknown) =>
           reply({
@@ -1162,7 +1168,7 @@ export function launch(
             },
             // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
             async (refused) => {
-              await seen;
+              if (!(await seen.then(() => true, () => false))) return;
               const a = await currentApp();
               // The account has no yes for it (a Reset on another device, say): read it again, then ask.
               if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
@@ -1337,7 +1343,7 @@ export function launch(
           const err = e instanceof ConnectionError ? e : new ConnectionError("unavailable", e instanceof Error ? e.message : String(e));
           if (provider && (err.code === "not-connected" || err.code === "reconnect")) {
             const signedOut = (await loadAccount()).status !== "signed-in";
-            void seen.then(() => askToConnect(a, provider, signedOut));
+            void seen.then(() => askToConnect(a, provider, signedOut), () => {});
           }
           reply({ error: err.code, message: err.message });
         } finally {
@@ -1482,7 +1488,8 @@ export function launch(
           const host = liveFile.actor ? parseLiveWorkerId(liveFile.actor)?.host : DEVICE;
           return host ? { name, host: host === DEVICE ? "this device" : hostLabel(host) } : undefined;
         };
-        void seen.then(forFile).catch(() => undefined).then((file) => askToLeave({
+        // Unseen and closed, it asks nothing: the frame that wanted the answer is gone.
+        void seen.then(() => forFile().catch(() => undefined)).then((file) => askToLeave({
           appName: app.name,
           icon: app.icon,
           appKey: app.key,
@@ -1496,7 +1503,7 @@ export function launch(
           },
         })).then((went) => {
           if (!went) post({ type: "appos:sign-in-redirect:reply", id, error: "declined", message: "The person stayed." });
-        });
+        }, () => {});
         break;
       }
       case "appos:open-settings": {
@@ -1612,6 +1619,7 @@ export function launch(
   appFrames.set(app.id, mine.add(iframe));
   return () => {
     disposed = true;
+    unseen(new CloudError("closed", "The app closed before it showed."));
     mine.delete(iframe);
     if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);
     coldSeed?.abort.abort();
