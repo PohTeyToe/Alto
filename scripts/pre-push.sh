@@ -3,7 +3,8 @@
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
 # whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
-# where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts. No
+# where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
+# a build, record or request to a storage DID (keptDid). No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -56,6 +57,13 @@ while read -r _ local_sha remote_ref _; do
   raw=$(grep -rnE 'AppStore\.getByName\(|getByName\(instanceName\(' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:' | grep -v 'getByName(STORE_CATALOG)')
   if [ -n "$raw" ]; then
     echo "pre-push: name an app's AppStore or AppRunner through workers/cloud/did-alias.ts (appStore, appRunner):" >&2
+    echo "$raw" >&2
+    status=1
+  fi
+  # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
+  raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
+  if [ -n "$raw" ]; then
+    echo "pre-push: keptDid is only for a DID read back from storage; map this one with storageDid (workers/cloud/did-alias.ts):" >&2
     echo "$raw" >&2
     status=1
   fi

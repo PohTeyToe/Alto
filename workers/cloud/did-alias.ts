@@ -26,8 +26,10 @@ declare const kept: unique symbol;
 export type StorageDid = string & { readonly [kept]: true };
 
 /**
- * A DID read back from the cloud's own storage (a runner's meta.app, a Drive row, an Inbox note, a store's own record):
- * it was mapped before it was written, so it names that storage already.
+ * A DID read back from a row the cloud wrote after mapping it: a runner's meta.app, a Drive row, an Inbox note or invite,
+ * the DID an AppStore kept from its runners. Never a DID that came from a build, a record or a request (Deployed.did, an
+ * app token, a call, a URL), which after a move may be the new DID: map those with storageDid. scripts/pre-push.sh
+ * refuses keptDid on what looks like one.
  */
 export const keptDid = (did: string): StorageDid => did as StorageDid;
 

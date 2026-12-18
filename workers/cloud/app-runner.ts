@@ -1,6 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, publicDid, storageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
 import { randomId, timingSafeEqual } from "./b64";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
@@ -173,8 +173,12 @@ function withRole(res: Response, role: Role | null): Response {
   return out;
 }
 
+/** A call as #answer passes it on: its app mapped to the DID the file's data is kept under (did-alias.ts). */
+type KeptCall = Call & { app: StorageDid };
+
 interface Meta {
-  app: string;
+  /** The DID this file's data is kept under (did-alias.ts): mapped before it is written, so a StorageDid as read back. */
+  app: StorageDid;
   className: string;
   /** The LiveWorker's key. */
   name: string;
@@ -302,9 +306,12 @@ export class AppRunner extends DurableObject<Env> {
   #setGrants(g: Grants) {
     this.#kv.put("grants", g.grants);
   }
-  /** The app's store: `app` is this runner's own meta.app, or a call's, mapped in #answer (did-alias.ts). */
-  #store(app: string) {
-    return appStore(this.ctx.exports, keptDid(app));
+  /**
+   * The app's store, by the DID its data is kept under: this runner's own meta.app, or a call's, mapped in #answer
+   * (did-alias.ts). Never a build's own DID (Deployed.did), which after a move is the new DID's, whose store is empty.
+   */
+  #store(app: StorageDid) {
+    return appStore(this.ctx.exports, app);
   }
   #name() {
     const m = this.#meta()!;
@@ -320,15 +327,16 @@ export class AppRunner extends DurableObject<Env> {
     const started = Date.now();
     const hook = request.headers.get("x-appos-hook");
     if (hook !== null) return this.#webhook(request, hook);
-    let call: Call;
+    let asked: Call;
     try {
-      call = JSON.parse(request.headers.get("x-appos-call") ?? "");
+      asked = JSON.parse(request.headers.get("x-appos-call") ?? "");
     } catch {
       return fail("bad-call", "Missing call.", 400);
     }
+    if (typeof asked?.app !== "string") return fail("bad-call", "Missing call.", 400);
     // The DID this file's data is kept under (did-alias.ts): an app that moved to another DID still names its files by
     // the one they were made under, whichever its caller named.
-    if (typeof call?.app === "string") call.app = await storageDid(this.ctx.exports, call.app);
+    const call: KeptCall = { ...asked, app: await storageDid(this.ctx.exports, asked.app) };
     const res = await this.#handle(request, call).catch((e) => {
       if (e instanceof BuildRefused) return fail(e.refusal.error, e.refusal.message, e.refusal.status);
       // A deploy reset this object, Cloudflare dropped its connection, or its facet was replaced for a new build,
@@ -355,7 +363,7 @@ export class AppRunner extends DurableObject<Env> {
     return answer;
   }
 
-  async #handle(request: Request, call: Call): Promise<Response> {
+  async #handle(request: Request, call: KeptCall): Promise<Response> {
     if (call.open) return this.#openWebRequest(request, call);
     if (call.signed) return this.#signedRequest(request, call);
     const { target, user } = call;
@@ -769,7 +777,7 @@ export class AppRunner extends DurableObject<Env> {
    * client upgrades it only if the running version's own feed lists that
    * version, or the owner approves (a user's own instance: implicitly). Answers the refusal; nothing lets it through.
    */
-  async #gate(call: Call, isOwner: boolean): Promise<Response | undefined> {
+  async #gate(call: KeptCall, isOwner: boolean): Promise<Response | undefined> {
     const { version, build, hash } = call.client;
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).
@@ -866,7 +874,7 @@ export class AppRunner extends DurableObject<Env> {
    * ListedBundleRefused when the bundle isn't what the feed says.
    */
   async #storeListed(running: Deployed, entry: UpdateEntry, clientHash?: string): Promise<string> {
-    const store = this.#store(running.did);
+    const store = this.#store(this.#meta()!.app);
     if (entry.hash && (clientHash === undefined || entry.hash === clientHash) && (await store.get(entry.hash))) return entry.hash;
     const bytes = await getPublic(this.env, entry.src, BUNDLE_MAX_BYTES, 60_000).catch((e: unknown) => {
       // It is read in one request here, so a bigger build is skipped like a refused one, not asked for again.
@@ -928,7 +936,7 @@ export class AppRunner extends DurableObject<Env> {
    * included) moves it first. A feed that can't be read, or an upgrade that
    * fails, leaves the running build serving.
    */
-  async #followFeeds(app: string) {
+  async #followFeeds(app: StorageDid) {
     const running = this.#running();
     if (!running || this.#newestChecked > Date.now() - FEED_MEMO_MS) return;
     this.#newestChecked = Date.now();
@@ -969,7 +977,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #upgradeTo(hash: string, reason: string, ownerSaid = false): Promise<boolean> {
     const running = this.#running()!;
-    const stored: Deployed | null = await this.#store(running.did).get(hash);
+    const stored: Deployed | null = await this.#store(this.#meta()!.app).get(hash);
     const record = stored && storedDeployed(stored);
     if (!record || !releaseLess(running.highest, releaseOf(record))) return false;
     if (!ownerSaid && addedHosts(running.network, record.network).length) {
@@ -1082,8 +1090,8 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in #forkCall (did-alias.ts). */
-  #runner(file: FileName) {
-    return appRunner(this.ctx.exports, keptDid(file.app), file);
+  #runner(file: FileName & { app: StorageDid }) {
+    return appRunner(this.ctx.exports, file.app, file);
   }
 
   /**
@@ -1099,11 +1107,11 @@ export class AppRunner extends DurableObject<Env> {
     if (body === undefined) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
     const ask = forkAsk(body);
     if (!ask) return fail("bad-request", "Send { app?, hash? }, or { app?, fork } to go on with one.", 400);
-    const from: FileName = { app: meta.app, className: meta.className, name: meta.name };
+    const from: FileName & { app: StorageDid } = { app: meta.app, className: meta.className, name: meta.name };
     if (ask.app !== undefined && !parseDid(ask.app)) return fail("bad-request", "app is the DID of the app the copy belongs to.", 400);
     // The DID the copy's data is kept under (did-alias.ts), as for any file.
     const app = ask.app === undefined ? meta.app : await storageDid(this.ctx.exports, ask.app);
-    let to: FileName;
+    let to: FileName & { app: StorageDid };
     if (ask.fork) {
       const ref = parseLiveWorkerId(ask.fork);
       if (!ref || ref.host !== "cloud" || ref.name !== meta.className) return fail("no-fork", "No such fork is under way.", 404);
@@ -1154,7 +1162,8 @@ export class AppRunner extends DurableObject<Env> {
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
   async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number): Promise<boolean> {
     if (this.#meta()) return false;
-    this.#kv.put("meta", { ...to, owner, forking: { from, started: Date.now() } } satisfies Meta);
+    // The forking runner mapped it (#forkCall); mapped again here, as any DID this runner is handed.
+    this.#kv.put("meta", { ...to, app: await storageDid(this.ctx.exports, to.app), owner, forking: { from, started: Date.now() } } satisfies Meta);
     this.#kv.put("running", record);
     // The build its data last ran on: the fork's first call runs the app's onUpgrade from there, as an update would.
     if (ran) this.#kv.put("ran", ran);
@@ -1201,8 +1210,10 @@ export class AppRunner extends DurableObject<Env> {
   async platformForkBlobs(from: FileName, budget: number): Promise<{ done: boolean } | null> {
     const meta = this.#forking(from);
     if (!meta) return null;
-    const source = this.#runner(from);
-    const theirs = r2Objects(this.env.BLOBS, await sha256Hex(new TextEncoder().encode(instanceName(from.app, from))));
+    // The file this is a fork of, as the forking runner named it: mapped, as any DID this runner is handed.
+    const file = { ...from, app: await storageDid(this.ctx.exports, from.app) };
+    const source = this.#runner(file);
+    const theirs = r2Objects(this.env.BLOBS, await sha256Hex(new TextEncoder().encode(instanceName(file.app, file))));
     const mine = await this.#blobs();
     let { after, part = 0 } = meta.forking!.blobs ?? {};
     const keep = () => this.#kv.put("meta", { ...this.#meta()!, forking: { ...meta.forking!, blobs: { ...(after ? { after } : {}), ...(part ? { part } : {}) } } });
@@ -1276,7 +1287,7 @@ export class AppRunner extends DurableObject<Env> {
     if (this.#keysHeld?.hash === running.bundleHash && Date.now() < this.#keysHeld.until) return;
     let held: { until: number } | KeysRefusal;
     try {
-      held = await this.#store(running.did).keysHold(running.bundleHash);
+      held = await this.#store(this.#meta()!.app).keysHold(running.bundleHash);
     } catch (e) {
       // A deploy moves each Durable Object to the new code at its own time (runner-reset.ts): for a while this runner
       // may call a store still on code without keysHold. That decides nothing, as a DID that can't be read doesn't; the
@@ -1322,7 +1333,7 @@ export class AppRunner extends DurableObject<Env> {
       this.#endFacet(FACET_RESTARTED);
     } else if (this.#attached && this.#secretsRev !== undefined && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
       const now = (this.#secretsChecked = Date.now());
-      const store = this.#store(running.did);
+      const store = this.#store(this.#meta()!.app);
       if (this.#secretsRev < 0) {
         // Secrets that didn't open are read again here, the facet left running: only once they open does a new facet
         // start with them. Their revision is compared every minute, and secrets set again (the fix for ones that
@@ -1361,7 +1372,7 @@ export class AppRunner extends DurableObject<Env> {
       // upgrade, a restart, an eviction) gets newer ones. Their revision is in the loader id, so a warm isolate loaded
       // with older ones is not reused.
       // Secrets that don't open (a sealing key gone) leave the env empty, rather than the file unable to start.
-      const secrets: { rev: number; values: Record<string, string> } = await this.#store(running.did)
+      const secrets: { rev: number; values: Record<string, string> } = await this.#store(this.#meta()!.app)
         .secrets()
         .catch((e: unknown) => {
           log("secrets-unreadable", { app: running.did, message: e instanceof Error ? e.message : String(e) });
@@ -1375,7 +1386,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#secretsRetryAt = 0;
       }
       const worker = this.env.LOADER.get(`appos:${build}:${secrets.rev}:${this.ctx.id.toString()}`, async () => {
-        const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
+        const stored: { record: Deployed; code: string } | null = await this.#store(this.#meta()!.app).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
         }
