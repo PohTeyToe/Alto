@@ -16,7 +16,7 @@
 
 - Breaking: a `.swbn` (Chrome's integrity block in front of a `.wbn`) no longer loads, by URL or as bytes. A signed
   bundle is a `.wbn` signed in its own sections, whatever the size of its files: a big file is read whole, once,
-  then answered by range from there. Sign it again with `appos sign`.
+  then answered by range from there. Sign it again with `alto sign`.
 
 ## 0.0.50
 
@@ -48,7 +48,7 @@
   floor rises stops until it gets a newer build.
 - `unstable_dbatBroker({ host, clientId, redirectUri, onSignInRequired?, onReady? })` (experimental) and `embedApp`'s
   `unstable_dbat`: the person's Alto host's DBAT broker on your page, so each app you embed gets a token of its own
-  from it (`appos.dbat.token()` in @assistant-ui/appos), which your page never holds. The page reads the host's
+  from it (`alto.dbat.token()` in @alto-os/sdk), which your page never holds. The page reads the host's
   `/.well-known/openid-configuration`, frames its broker once (hidden until it needs a tap, then a bar at the foot of
   the page), names your site to it by `clientId` (your client metadata document, on your origin, listing
   `redirectUri`), and tells each app where it is. When the host needs the person to sign in or to let your site open
@@ -81,7 +81,7 @@
 
 - A salted copy's label is now two hashes, a chain from the page's origin and the app's key, then the app's id on that
   chain (identity.ts labelInChain), so the app can prove which app it is to a service it signs in to without naming
-  your page: the sandbox answers `/__appos/proof` with `{ did, chain }` on a salted origin. **Salted copies move to new
+  your page: the sandbox answers `/__alto/proof` with `{ did, chain }` on a salted origin. **Salted copies move to new
   origins and start fresh there: data in a copy from before stays on its old origin.** Copies without a salt don't
   change.
 - The app's frame gets `allow-popups-to-escape-sandbox` and `allow-storage-access-by-user-activation`, for a
@@ -93,7 +93,7 @@
   the same build there itself; the mark lasts a week, a range read that works clears it, and it never keeps the copy
   the sandbox holds from opening offline. (0.0.45 set it on any error without a code, offline included, and then
   skipped that copy for good.)
-- A bundle this page sent whole opens offline as the sandbox stored it (appos:open by its stored hash), not by range.
+- A bundle this page sent whole opens offline as the sandbox stored it (alto:open by its stored hash), not by range.
 
 ## 0.0.45
 
@@ -103,7 +103,7 @@
 
 ## 0.0.44
 
-- `@assistant-ui/appos-host/loader`: `loadApp(iframe, options)`, the loader alone, for a page that is an app's whole
+- `@alto-os/host/loader`: `loadApp(iframe, options)`, the loader alone, for a page that is an app's whole
   shell and answers its requests itself (README, "Your own shell"). `embedApp` is now `loadApp` plus its answers, and
   behaves as before.
 - `loadApp` takes a start `path`, a `hash` that pins a URL of one build (only it runs, and a new build's URL takes its
@@ -125,16 +125,16 @@
 
 ## 0.0.42
 
-- The embed sends the sandbox the build it means to run (`bundleHash` with `appos:open`): the sandbox opens its stored
+- The embed sends the sandbox the build it means to run (`bundleHash` with `alto:open`): the sandbox opens its stored
   copy only when that copy is this build, so a copy an old build left in the app's own storage can't outlive an update
   or its key's revocation.
 - What the embed keeps of a copy's trust (its keys, its highest release) comes from its own reading of the bundle it
   sent, never from what the app's frame answers. `stageBundle` likewise answers the release read from the bytes given.
 - An embed's boot that a restart, a key revoke or an empty direct open starts again supersedes the one in flight: the
   older one stops at its next step instead of also setting the bundle and opening the frame.
-- An embed answers the app's hello, so `appos.ready()`, `appos.liveFile()` and `appos.markSpace()` resolve as their
-  docs say (no file, 0) instead of rejecting "unavailable"; the app can tell it runs on a site with `appos.onSite()`.
-- The boot commands no longer carry `ack`: the sandbox always waits for `appos:loaded:reply`.
+- An embed answers the app's hello, so `alto.ready()`, `alto.liveFile()` and `alto.markSpace()` resolve as their
+  docs say (no file, 0) instead of rejecting "unavailable"; the app can tell it runs on a site with `alto.onSite()`.
+- The boot commands no longer carry `ack`: the sandbox always waits for `alto:loaded:reply`.
 
 ## 0.0.41
 
@@ -190,7 +190,7 @@
 
 ## 0.0.33
 
-- An AI call's finish part carries the cost its limit is charged (providerMetadata.appos.costUsd): a call cut off
+- An AI call's finish part carries the cost its limit is charged (providerMetadata.alto.costUsd): a call cut off
   upstream reported $0 though it was charged.
 
 ## 0.0.32
@@ -208,7 +208,7 @@
 - A running app can no longer answer in place of its boot page: the embed keeps the identity a boot answer names only
   when its own read of the DID confirms it, and a quick open names the keys that DID lists, so the service worker opens
   a stored build only if one of them signed it.
-- With `did` set, a cached or early-read bundle signed as another DID is never opened, and `<AppOSApp>` reloads when
+- With `did` set, a cached or early-read bundle signed as another DID is never opened, and `<AltoApp>` reloads when
   `did` changes.
 
 ## 0.0.29
@@ -252,10 +252,10 @@
 
 ## 0.0.24
 
-- A copy keeps its own floor (AUI-874): its sandbox origin runs no build below the highest `appos.minimumBuild` (or
+- A copy keeps its own floor (AUI-874): its sandbox origin runs no build below the highest `alto.minimumBuild` (or
   build) stored there, and no other bundle under a build number that already ran there. Your page's record no longer
-  gates builds, so a page that loses it, or sends an old one, can't roll the copy back. `appos.minimumBuild` in an
-  app's manifest (1 up to its `appos.build`) lets a publisher roll a bad build back to it. `Trust.highest` gates
+  gates builds, so a page that loses it, or sends an old one, can't roll the copy back. `alto.minimumBuild` in an
+  app's manifest (1 up to its `alto.build`) lets a publisher roll a bad build back to it. `Trust.highest` gates
   nothing now; boot pages still answer with it for older pages, and it goes in a later release.
 
 ## 0.0.23
@@ -316,7 +316,7 @@
 - AI calls pass on only tools the app runs itself (no provider-run tools) and Anthropic's thinking, effort, caching
   and answer-shape options; other provider options are dropped.
 - `destroy()` puts the frame's `allow` back as the site set it, so an app shown next in the same frame (as
-  `<AppOSApp>` does when `src` changes) doesn't get the last app's features.
+  `<AltoApp>` does when `src` changes) doesn't get the last app's features.
 
 ## 0.0.15
 
@@ -357,10 +357,10 @@ A did:web app's DID document is now read in the browser, straight from its host,
 
 ### `clipboard` is asked when the app asks, not before it loads (AUI-856)
 
-An app that declares `"clipboard-read"` now asks for it in context (`appos.permissions.request("clipboard")`), and a
+An app that declares `"clipboard-read"` now asks for it in context (`alto.permissions.request("clipboard")`), and a
 `"prompt"` (the default) reaches the built-in dialog or `onPermissionRequest` then: nothing is asked before the app
-loads. Once granted, the app calls `appos.restart()` and the host loads its frame again, on the page it was on, with
-`allow="clipboard-read"`. `"granted"` in `permissions` still puts it in the frame from the first load. `appos.restart()`
+loads. Once granted, the app calls `alto.restart()` and the host loads its frame again, on the page it was on, with
+`allow="clipboard-read"`. `"granted"` in `permissions` still puts it in the frame from the first load. `alto.restart()`
 works for any embedded app.
 
 ## 0.0.12
@@ -375,7 +375,7 @@ it verified and stored, instead of checking and storing the whole bundle again.
 
 ### A signed bundle at a URL loads by range, never downloaded or stored whole (AUI-865)
 
-`<AppOSApp src>` and `embedApp` with a signed `.swbn` at an https URL now load it as Alto loads the apps their host
+`<AltoApp src>` and `embedApp` with a signed `.swbn` at an https URL now load it as Alto loads the apps their host
 serves: the page reads the bundle's head and small files by HTTP Range requests, and the app's sandbox reads the rest
 from the same URL, file by file, each checked against the bundle's signed file list. A 105 MB app no longer has to be
 downloaded first, and no longer fails to store in WebKit. The bundle's host must answer Range requests and send
@@ -388,7 +388,7 @@ hosts whose CORS admits only the page load whole, as before.
 ### `clipboard`: reading the clipboard, for an app that declares it (AUI-856)
 
 `permissions` takes `clipboard` beside `ai`, and `Capability` gains `"clipboard"`. An app whose manifest lists
-`"clipboard-read"` in `appos.permissions` gets `allow="clipboard-read"` on its frame only once it's granted: `"prompt"`
+`"clipboard-read"` in `alto.permissions` gets `allow="clipboard-read"` on its frame only once it's granted: `"prompt"`
 (the default) asks the visitor before the app loads, since a frame's `allow` is set when it navigates. The browser asks
 the visitor too.
 
@@ -396,7 +396,7 @@ the visitor too.
 
 ### An app's apps run in its own sandbox, a local one too (AUI-844)
 
-In an Alto app's own page, `<AppOSApp>` and `embedApp` default to the sandbox that page runs in, so an app hosting
+In an Alto app's own page, `<AltoApp>` and `embedApp` default to the sandbox that page runs in, so an app hosting
 apps in a local or test sandbox keeps them there rather than in the hosted one. An unsigned bundle may come over http
 from a `*.localhost` name as well as `localhost` and `127.0.0.1`: in a local sandbox, that is an app's own origin.
 
@@ -404,7 +404,7 @@ from a `*.localhost` name as well as `localhost` and `127.0.0.1`: in a local san
 
 ### Apps can host apps (AUI-844)
 
-`<AppOSApp>` and `embedApp` work in an Alto app's own page, at any depth. When the host page is itself framed, the
+`<AltoApp>` and `embedApp` work in an Alto app's own page, at any depth. When the host page is itself framed, the
 app runs on an origin of its own for that page (a hash of the app's id and the page's origin, so a deeper chain is
 folded in one step at a time and spelled out nowhere), with its own storage, and its AI calls and
 permission asks go up as the host page's own, to Alto or the site on top; the page's `permissions`, `services` and
@@ -425,6 +425,6 @@ in behavior.
 
 ### The host side of `@assistant-ui/appos` 0.0.5, under its own name (AUI-843)
 
-`embedApp`, `loadBundle`, `aiGateway` and the host types (`.`), `<AppOSApp>` (`./react`), and `aiResponse`,
-`aiErrorResponse` and `readErrorReports` (`./server`), as `@assistant-ui/appos` 0.0.5 had them. `@assistant-ui/appos`
+`embedApp`, `loadBundle`, `aiGateway` and the host types (`.`), `<AltoApp>` (`./react`), and `aiResponse`,
+`aiErrorResponse` and `readErrorReports` (`./server`), as `@assistant-ui/appos` 0.0.5 had them. `@alto-os/sdk`
 is now the app side (its SDK and build tools); its changelog has this package's history until 0.0.5.
