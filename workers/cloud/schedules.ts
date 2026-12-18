@@ -62,8 +62,8 @@ export class Schedules {
    * on the five a wake used to set (AUI-1091).
    */
   #armed: number | null | undefined;
-  /** run()s underway: they arm once, at their end, for whatever their handlers scheduled or cancelled. */
-  #runs = 0;
+  /** When the schedule being delivered would be tried again were the process to die under its handler. */
+  #retryAt = 0;
 
   constructor(runtime: ScheduleRuntime) {
     this.#rt = runtime;
@@ -106,7 +106,7 @@ export class Schedules {
     if (key !== null) exec(`DELETE FROM schedules WHERE key = ? AND ${pending}`, key, ...params);
     const id = crypto.randomUUID();
     exec(`INSERT INTO schedules (id, at, data, key) VALUES (?, ?, ?, ?)`, id, when, text, key);
-    if (!this.#runs) await this.arm();
+    await this.arm();
     return id;
   }
 
@@ -114,13 +114,22 @@ export class Schedules {
   async cancel(id: unknown): Promise<boolean> {
     if (typeof id !== "string") return false;
     this.#rt.exec(`DELETE FROM schedules WHERE id = ?`, id);
-    if (!this.#runs) await this.arm();
+    await this.arm();
     return true;
   }
 
-  /** Sets the runtime's wake to the earliest pending schedule (or none), unless it is set to that already. */
+  /**
+   * Sets the runtime's wake to the earliest schedule (or none), unless it is set to that already. A schedule being
+   * delivered counts as due when its retry would be (SCHEDULE_LIMITS.retryMs from now), not at its own time, which has
+   * come: armed at that, a handler's own schedule or cancel set the wake to "now" and run() then set it again (each a
+   * hold on a Durable Object, AUI-1091). The process dying under a handler still has it tried again that soon.
+   */
   async arm(): Promise<void> {
-    const next = (this.#rt.exec(`SELECT min(at) AS at FROM schedules`)[0]!.at as number | null) ?? null;
+    const [pending, params] = this.#pending();
+    const rows = this.#rt.exec(`SELECT min(at) AS at FROM schedules WHERE ${pending}`, ...params);
+    const own = (rows[0]?.at as number | null | undefined) ?? null;
+    const retry = this.#delivering.size ? this.#retryAt : null;
+    const next = own === null ? retry : retry === null ? own : Math.min(own, retry);
     if (next === this.#armed) return;
     this.#armed = next;
     try {
@@ -146,17 +155,6 @@ export class Schedules {
     this.#armed = null;
     // Nothing can run them now: they wait, with no wake, until a schedule, a cancel or the host (a restore) arms it.
     if (!deliver) return;
-    // A handler's schedule or cancel arms nothing while this runs: it arms once at its end. Armed inside, the wake
-    // pointed at the row being delivered (its time has come) and was set again after it, each a hold on the object.
-    this.#runs++;
-    try {
-      await this.#deliver(deliver, canRun);
-    } finally {
-      this.#runs--;
-    }
-  }
-
-  async #deliver(deliver: Deliver, canRun?: () => boolean): Promise<void> {
     const exec = this.#rt.exec;
     const due = exec(`SELECT id, data, attempts FROM schedules WHERE at <= ? ORDER BY at LIMIT ${SCHEDULE_LIMITS.batch}`, this.#now());
     {
@@ -166,6 +164,7 @@ export class Schedules {
         if (!exec(`SELECT 1 AS x FROM schedules WHERE id = ?`, row.id as string).length) continue;
         const attempt = (row.attempts as number) + 1;
         this.#delivering.add(row.id as string);
+        this.#retryAt = this.#now() + SCHEDULE_LIMITS.retryMs;
         try {
           await deliver(row.id as string, JSON.parse(row.data as string), { attempt });
           exec(`DELETE FROM schedules WHERE id = ?`, row.id as string);
