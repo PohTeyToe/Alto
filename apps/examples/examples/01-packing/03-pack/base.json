@@ -1,12 +1,11 @@
 {
   "path": "bases/static",
-  "changed": {
-    "site/index.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Hello</title>\n    <link rel=\"stylesheet\" href=\"/style.css\" />\n  </head>\n  <body>\n    <main>\n      <h1>Hello</h1>\n      <button id=\"count\">Clicked 0 times</button>\n    </main>\n    <script src=\"/main.js\"></script>\n  </body>\n</html>\n"
-  },
+  "changed": {},
   "unchanged": [
     ".gitignore",
-    "site/main.js",
-    "site/style.css"
+    "index.html",
+    "main.js",
+    "style.css"
   ],
   "removed": []
 }

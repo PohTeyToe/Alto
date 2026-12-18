@@ -1,4 +1,4 @@
-// @assistant-ui/appos/pack: packs a built app folder into an unsigned .wbn,
+// @assistant-ui/appos/pack: packs an app's folder into an unsigned .wbn,
 // for a site's build to embed (an unsigned bundle's identity is its URL, so it
 // must be served from the embedding site itself). Node only; the package's
 // bin has the same step as `appos-pack <dir> --out app.wbn` (pack-cli.ts).
@@ -8,13 +8,18 @@
 //
 // Imports carry .ts so Node can run this file with type stripping.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
+import { findManifestAt } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { defaultManifest } from "./default-manifest.ts";
 import { isBuildOutput, packPath, packWalk } from "./pack-walk.ts";
 
 export interface PackOptions {
-  /** The built app: index.html at its root, plus its assets and manifest. */
+  /**
+   * The app: index.html at its root, plus its assets and (optionally) its manifest. A build's output, or a project
+   * folder as it is ("."), whose package.json, lockfiles, node_modules and .gitignore'd files stay out.
+   */
   dir: string;
   /** Where to write the .wbn. "[hash]" in the name becomes the first 12 hex digits of its SHA-256. */
   out: string;
@@ -27,16 +32,65 @@ export interface PackResult {
   hash: string;
   size: number;
   files: number;
+  /** The manifest pack() wrote into the bundle, when the folder has none (`/manifest.webmanifest`). */
+  manifest?: Record<string, unknown>;
 }
 
-/** Packs `dir` into a .wbn at `out`. `/index.html` is also served at `/`, the primary URL. */
+/**
+ * Packs `dir` into a .wbn at `out`. `/index.html` is also served at `/`, the primary URL. The bundle `out` names (any
+ * "[hash]" of it) stays out, so a folder packs into itself again unchanged. With no web app manifest in the folder, the
+ * bundle gets a default /manifest.webmanifest (defaultManifest's name, and package.json's description and icons found).
+ */
 export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   const root = resolve(dir);
-  const files = packWalk(root, isBuildOutput(root)).map((f) => ({ path: packPath(root, f), body: new Uint8Array(readFileSync(f)) }));
+  const target = resolve(out);
+  const [before, after] = target.split("[hash]");
+  const own = (f: string) => (after === undefined ? f === target : f.length === target.length + 6 && f.startsWith(before) && f.endsWith(after) && /^[0-9a-f]{12}$/.test(f.slice(before.length, -after.length || undefined)));
+  const files = packWalk(root, isBuildOutput(root))
+    .filter((f) => !own(f))
+    .map((f) => ({ path: packPath(root, f), body: new Uint8Array(readFileSync(f)) }));
+  const text = (path: string) => {
+    const f = files.find((f) => f.path === path);
+    return f && new TextDecoder().decode(f.body);
+  };
+  let manifest: Record<string, unknown> | undefined;
+  if (text("/index.html") !== undefined && !findManifestAt(text, "/")) {
+    manifest = packManifest(root, text("/index.html")!, files.map((f) => f.path));
+    files.push({ path: "/manifest.webmanifest", body: new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`) });
+  }
   const wbn = packFiles(files);
   const hash = createHash("sha256").update(wbn).digest("hex");
-  const target = resolve(out.replaceAll("[hash]", hash.slice(0, 12)));
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, wbn);
-  return { out: target, hash, size: wbn.length, files: files.length };
+  const written = resolve(out.replaceAll("[hash]", hash.slice(0, 12)));
+  mkdirSync(dirname(written), { recursive: true });
+  writeFileSync(written, wbn);
+  return { out: written, hash, size: wbn.length, files: files.length, manifest };
+}
+
+const ICON = /^\/(?:icons?\/)?(?:icon|logo|favicon|apple-touch-icon|android-chrome)[\w.-]*\.(png|svg|webp)$/i;
+
+/** The manifest for a folder that has none: defaultManifest's, with package.json's description and the icons among `paths`. */
+function packManifest(root: string, html: string, paths: string[]): Record<string, unknown> {
+  // The project's package.json: the folder's own, else the one where the pack runs (`appos-pack site` in a build script).
+  const project = existsSync(join(root, "package.json")) ? root : process.cwd();
+  let description: unknown;
+  try {
+    description = JSON.parse(readFileSync(join(project, "package.json"), "utf8")).description;
+  } catch {
+    // No package.json, or not JSON: no description.
+  }
+  const { name, start_url } = defaultManifest(project, html, basename(root));
+  const icons = paths.filter((p) => ICON.test(p)).map((src) => {
+    const ext = ICON.exec(src)![1].toLowerCase();
+    const size = /(\d{2,4})x\1|[-_.](\d{2,4})\./.exec(src);
+    const px = size?.[1] ?? size?.[2];
+    return { src, type: ext === "svg" ? "image/svg+xml" : `image/${ext}`, sizes: ext === "svg" ? "any" : px ? `${px}x${px}` : undefined };
+  });
+  return {
+    name,
+    short_name: name,
+    ...(typeof description === "string" && description.trim() ? { description: description.trim() } : {}),
+    start_url,
+    display: "standalone",
+    ...(icons.length ? { icons } : {}),
+  };
 }

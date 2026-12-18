@@ -1,5 +1,5 @@
-// The web app manifest appOS's build tools write for an app that has none: the Vite plugin (vite.ts) and the Next.js
-// adapter (next/adapter.ts) name an app the same way. appOS still requires a manifest; this is what the build writes
+// The web app manifest appOS's build tools write for an app that has none: the Vite plugin (vite.ts), the Next.js
+// adapter (next/adapter.ts) and pack() (pack.ts) name an app the same way. appOS still requires a manifest; this is what the build writes
 // when the app's source has none. It names no icon: appOS then takes the page's <link rel="icon"> or /favicon.*, and
 // draws one from the name without either. Both also declare an app's server in its manifest here (declareServer).
 // Node only.

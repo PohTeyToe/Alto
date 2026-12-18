@@ -1,7 +1,12 @@
 # @assistant-ui/appos
 
-## Unreleased
+## 0.0.41
 
+- `appos-pack .` packs a site's own folder: a folder with a package.json leaves out package.json, lockfiles, every
+  `node_modules` and what its `.gitignore` files ignore, and any pack leaves out the bundle `--out` names, which may
+  now be inside the folder. A folder with no web app manifest gets a default `manifest.webmanifest` in the bundle
+  (named for the page's `<title>`, else package.json's `name`, with its `description` and any `icon*` files), and
+  `appos-pack` says so; `pack()` returns it as `manifest`. `appos-pack --help` says what is packed.
 - `"appos": { "startPage": true }`: a file-based app (one with `appos.extension`) draws its own start page. Opened
   without a file it runs (`appos.liveFile()` is undefined), where appOS would draw its page of the app's files. The app
   lists them with `appos.files.list()`, opens one in its tab with `appos.files.open(address)` and makes one with

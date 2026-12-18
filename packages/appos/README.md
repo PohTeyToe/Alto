@@ -63,12 +63,39 @@ const { out, hash } = await pack({ dir: "assistant/dist", out: "public/apps/assi
 ```
 
 or from a shell, with the package's `appos-pack` bin (a hand-written page, or
-another bundler's output; `--out` defaults to `dist/app.wbn`, and must be
-outside the folder it packs):
+another bundler's output). A site with no bundler packs its own folder, in
+package.json:
+
+```json
+{ "scripts": { "build": "appos-pack . --out dist/app.wbn" } }
+```
+
+`appos-pack <dir> [--out <file>]` packs every file in `<dir>` at its path,
+`<dir>/index.html` being the page; `--out` defaults to `dist/app.wbn`.
+What stays out:
+
+- always: dot files and folders (`.git`, `.env`), files that hold secrets by
+  their name (`*.pem`, `*.key`, `credentials.json`, `wrangler.toml`…), a
+  top-level `node_modules`, and the bundle `--out` names (any `[hash]` of it);
+- in a project folder, one with a package.json (`.`): also `package.json`,
+  lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`,
+  `bun.lockb`), every `node_modules`, and what its `.gitignore` files ignore
+  (a nested one for its own folder, as git reads them). A built file the
+  `.gitignore` names stays out too: pack the build's own folder instead.
+
+appOS requires a web app manifest: the one `index.html` links, else
+`manifest.webmanifest` or `manifest.json`. A folder with none gets a default
+`manifest.webmanifest` in the bundle (not on disk), and `appos-pack` says so:
+named for the page's `<title>`, else package.json's `name`, with its
+`description`, `start_url` `/`, and `icon*`/`logo*` PNG, SVG or WebP files at
+the top or in `icons/` as its icons. A manifest of the app's own is never
+changed. `pack()` does the same, and returns the manifest it wrote as
+`manifest`.
 
 ```sh
-appos-pack site --out dist/app.wbn
-# appos: packed site into dist/app.wbn (3 files, 2 KB)
+appos-pack . --out dist/app.wbn
+# appos: . has no web app manifest; wrote a default manifest.webmanifest ("Hello") into the bundle
+# appos: packed . into dist/app.wbn (3 files, 2 KB)
 ```
 
 A content-hashed name gives the app a new identity, and new
