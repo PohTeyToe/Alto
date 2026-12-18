@@ -13,6 +13,7 @@ import {
   type AtifTrajectoriesDocument,
   type Step,
 } from "atif-ui/atif";
+import { attachBefore, piecesOf, writtenText, type Piece as HeredocPiece } from "atif-ui/heredoc";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File, MultiFileDiff } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
@@ -292,74 +293,20 @@ function Calls({ calls, cwd }: { calls: Action[]; cwd?: string }) {
   );
 }
 
-const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1/;
-const TARGET = /(?:>>?|\btee\s+(?:-a\s+)?)\s*(['"]?)([^\s'";&|<>]+)\1/;
-
-/** A piece of a command: bash, or a heredoc's body; `shift` moves it right by that many columns. */
-interface Piece {
-  name: string;
-  text: string;
-  lang?: "bash" | "text";
-  shift?: number;
-  body?: true;
-  /** The path a heredoc writes (`cat > vite.config.ts <<'EOF'`), and its opening line in the folded command. */
-  target?: string;
-  openLine?: number;
-  quoted?: boolean;
-  stripTabs?: boolean;
-  /** The file's contents before this heredoc overwrote it (from Bakeoff's redirect record; "" for a new/empty file), to render as a diff. */
-  before?: string;
-  /** The heredoc this piece's last line opens: where `<<'EOF'` is on it, and its length. Or `closes`: the piece is
-   * the line that ends one, the word alone. */
-  opens?: { at: number; length: number };
-  closes?: true;
-  /** Its first line's index in the folded command. */
-  from: number;
-}
-
 /**
- * A folded command as pieces to highlight, on one grid of whole columns: bash, except a heredoc's body, which is
- * named for the file it writes (`cat > vite.config.ts <<'EOF'`), so Diffs picks its language from the name as the
- * Code tab's does, or plain text. The body sits one step (2 columns) in from the line that opens it, and its closing
- * word under that line, wherever cmdfold put it. cmdfold leaves heredoc bodies as they were, so their lines are the
- * agent's.
+ * A piece of a command (atif-ui's piecesOf), named for Diffs: bash, or a heredoc's body named for the file it writes
+ * (`cat > vite.config.ts <<'EOF'`), so Diffs picks its language from the name as the Code tab's does, else plain text.
  */
-function pieces(command: string): Piece[] {
-  const out: Piece[] = [];
-  const lines = command.split("\n");
-  let bash: string[] = [];
-  let from = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (!bash.length) from = i;
-    bash.push(lines[i]);
-    const open = HEREDOC.exec(lines[i]);
-    if (!open) continue;
-    const end = lines.findIndex((l, j) => j > i && l.replace(/^\t+/, "") === open[2]);
-    if (end < 0) continue;
-    out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", opens: { at: open.index, length: open[0].length }, from });
-    bash = [];
-    const at = /^ */.exec(lines[i])![0].length;
-    const target = TARGET.exec(lines[i].slice(0, open.index))?.[2] ?? TARGET.exec(lines[i])?.[2];
-    const text = lines.slice(i + 1, end).join("\n");
-    // An empty body (`<<'EOF'` then `EOF`) is no piece: nothing to draw.
-    if (end > i + 1) {
-      out.push({
-        ...(target ? { name: target.split("/").pop()!, target } : { name: "heredoc.txt", lang: "text" as const }),
-        text,
-        shift: at + 2,
-        body: true,
-        openLine: i,
-        quoted: Boolean(open[1]),
-        stripTabs: open[0].startsWith("<<-"),
-        from: i + 1,
-      });
-    }
-    out.push({ name: "command.sh", text: lines[end], lang: "bash", shift: at, closes: true, from: end });
-    i = end;
-  }
-  if (bash.length) out.push({ name: "command.sh", text: bash.join("\n"), lang: "bash", from });
-  return out.filter((p) => p.lang !== "bash" || p.text !== "" || out.length === 1);
-}
+type Piece = HeredocPiece & { name: string; lang?: "bash" | "text" };
+
+const named = (parts: HeredocPiece[]): Piece[] =>
+  parts.map((p) => ({
+    ...p,
+    ...(!p.body ? { name: "command.sh", lang: "bash" as const } : p.target ? { name: p.target.split("/").pop()! } : { name: "heredoc.txt", lang: "text" as const }),
+  }));
+
+/** A folded command as pieces to highlight, on one grid of whole columns (atif-ui's piecesOf). */
+const pieces = (command: string): Piece[] => named(piecesOf(command));
 
 /** One row of the agent's turn: an icon in the gutter, centered on the block's first line, and the block beside it. */
 function Block({ icon, children }: { icon: ReactNode; children: ReactNode }) {
@@ -693,7 +640,7 @@ interface Statement {
  * heredoc's command reaches to its closing word. Recorded commands are matched to lines in order, a line after the one
  * before or, when a loop goes round again, from the top; a command line no record matches never ran.
  */
-function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[]): Statement[] {
+function statementsOf(lines: string[], parts: HeredocPiece[], recorded: BakeoffCommand[]): Statement[] {
   const keys = lines.map((l) => bare(l));
   const commandLine = lines.map((l) => /^(?!(?:done|fi|esac|\}|\)|else|then|do)\W*$)/.test(l.trim()));
   /** A heredoc's opening line: the line of its closing word. */
@@ -740,24 +687,6 @@ function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[
     }
   }
   return out;
-}
-
-/** Attaches `before` text from recorded redirects to heredoc body pieces that overwrote or created a file. */
-function attachBefore(parts: Piece[], statements: Statement[] | undefined): Piece[] {
-  if (!statements?.length) return parts;
-  return parts.map((p) => {
-    if (!p.body || p.openLine === undefined) return p;
-    if (!p.quoted && /[$`\\]/.test(p.text)) return p;
-    const stmt = statements.find((s) => s.line === p.openLine);
-    if (!stmt || stmt.ran === "skipped") return p;
-    const writes = (stmt.ran.redirects ?? []).filter((r) => r.mode === "write" && r.fd === "stdout" && r.before !== undefined);
-    if (!writes.length) return p;
-    const target = p.target?.replace(/^\.\//, "");
-    const match =
-      (target ? writes.find((r) => r.path === target || r.path.endsWith(`/${target}`)) : undefined) ??
-      (writes.length === 1 ? writes[0] : undefined);
-    return match?.before !== undefined ? { ...p, before: match.before } : p;
-  });
 }
 
 const statementState = (s: Statement) => (s.ran === "skipped" ? "skipped" : s.ran.exit_code === undefined ? "unknown" : s.ran.exit_code === 0 ? "done" : "failed");
@@ -874,9 +803,9 @@ function Command({ action, cwd }: { action: Action; cwd?: string }) {
   const { parts, statements, rowRole } = useMemo(() => {
     const folded = fold(command);
     const lines = folded.split("\n");
-    const rawParts = pieces(folded);
+    const rawParts = piecesOf(folded);
     const statements = recorded && statementsOf(lines, rawParts, recorded);
-    const parts = attachBefore(rawParts, statements);
+    const parts = named(attachBefore(rawParts, statements));
     const roles: Role[] = statements?.length
       ? statements.map((s) => s.role)
       : lines
@@ -1110,7 +1039,7 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   }, [p.opens?.at, p.opens?.length, p.before]);
   const outer = p.body ? Math.max(0, (p.shift ?? 2) - 2) : 0;
   if (p.before !== undefined) {
-    const afterText = p.stripTabs ? p.text.split("\n").map((l) => l.replace(/^\t+/, "")).join("\n") : p.text;
+    const afterText = writtenText(p);
     return (
       <span ref={el} className="shell-piece shell-diff" data-diff="" data-base={p.shift ?? 2} data-from={p.from} style={outer ? { marginInlineStart: `${outer}ch` } : undefined}>
         <MultiFileDiff

@@ -1,7 +1,7 @@
 {
   "registry": "a local registry build",
-  "commit": "b3901fb3c196",
-  "synced": "2026-12-17",
+  "commit": "8ba428cd6e0d",
+  "synced": "2026-12-18",
   "items": [
     "atif-ui-core",
     "atif-ui-transcript",
@@ -21,6 +21,7 @@
   ],
   "files": [
     "atif-ui/atif.ts",
+    "atif-ui/heredoc.ts",
     "atif-ui/response-popover.tsx",
     "atif-ui/transcript.tsx",
     "elements/shiki-highlighter.tsx",
