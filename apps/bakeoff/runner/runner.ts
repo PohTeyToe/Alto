@@ -112,6 +112,8 @@ const WAIT_MS = 2 * 60_000;
 export const IMAGE = `bakeoff-agent:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
 export const RUNS = join(HOME, "runs");
 const SECRETS = join(HOME, "secrets");
+/** Where a convert run's containers see Alto's kit (kit.ts), read-only. Its agent is told so (runOne), and sign.mjs too. */
+export const KIT_MOUNT = "/alto";
 /** A run's folder on this machine, its container's name, and (Antigravity's) its sign-in's folder: each names this runner's pid, so a later runner can tell what a stopped one left (sweep). */
 export const runDir = (run: Pick<Run, "id">) => join(RUNS, `run-${run.id}-${process.pid}`);
 /** The runs going on in this runner, by folder: how to stop each, saying why (watchDisk, or cancel through the file). */
@@ -815,7 +817,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         }
       });
   };
-  /** A convert run: Alto's kit, at /alto in its containers. */
+  /** A convert run: Alto's kit, at KIT_MOUNT in its containers. */
   let kit: string | undefined;
   const inContainer = (args: string[], input = "") => script(args, input, ["-v", `${dir}:/work`]);
   try {
@@ -831,7 +833,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     };
     if (run.from !== undefined) {
       // It starts from the run it converts.
-      pending.push({ kind: "note", text: cut(`${await seedFrom(run.from)}, with Alto's docs and SDK at /alto.`, LIMITS.entry) });
+      pending.push({ kind: "note", text: cut(`${await seedFrom(run.from)}, with Alto's docs and SDK at ${KIT_MOUNT}.`, LIMITS.entry) });
       snapshot();
     } else if (run.base && "run" in run.base) {
       pending.push({ kind: "note", text: cut(`${await seedFrom(run.base.run)}.`, LIMITS.entry) });
@@ -871,11 +873,11 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       "docker",
       [
         "run", "--rm", "--init", "--name", name, ...SANDBOX,
-        "-v", `${dir}:/work`, "-v", `${traceDir}:/trace`, ...(kit ? ["-v", `${kit}:/alto:ro`] : []), "-w", "/work",
+        "-v", `${dir}:/work`, "-v", `${traceDir}:/trace`, ...(kit ? ["-v", `${kit}:${KIT_MOUNT}:ro`] : []), "-w", "/work",
         ...(antigravity
           ? ["-v", `${join(secrets, "token")}:/run/agy/token:ro`]
           : CLAUDE_ENV),
-        IMAGE, "bash", "-c", withFirewall(sandbox), "sandbox", run.prompt, run.model ?? "", run.effort ?? "", run.agent, commands, io,
+        IMAGE, "bash", "-c", withFirewall(sandbox), "sandbox", kit ? `${run.prompt}\n\nAlto's kit is at ${KIT_MOUNT}, read-only.` : run.prompt, run.model ?? "", run.effort ?? "", run.agent, commands, io,
       ],
       { env: { PATH: process.env.PATH, HOME: process.env.HOME, ...(!antigravity && { CLAUDE_CODE_OAUTH_TOKEN: token }) }, stdio: ["ignore", "pipe", "pipe"] },
     );
@@ -1033,7 +1035,7 @@ export async function fetchBase(dir: string, url: string, ref = "", path = ""): 
  * did:key of a key made there for this run alone and gone with it, and sends it to the file (uploadApp).
  */
 export const signApp = async (file: Pick<Bakeoff, "call">, id: number, dir: string, options: Record<string, unknown>, redact: (text: string) => string) =>
-  uploadApp(file, id, await script([sign, JSON.stringify({ ...options, max: LIMITS.app })], "", ["-v", `${dir}:/work:ro`, "-v", `${await ensureKit({ docs: false })}:/alto:ro`]), redact);
+  uploadApp(file, id, await script([sign, JSON.stringify({ ...options, kit: KIT_MOUNT, max: LIMITS.app })], "", ["-v", `${dir}:/work:ro`, "-v", `${await ensureKit({ docs: false })}:${KIT_MOUNT}:ro`]), redact);
 
 /**
  * Sends the app sign.mjs printed to the file with add_app, part by part, its name (the agent's manifest's) redacted.
