@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/mcp.ts at 2b4cd03ee9f11ad82b9b8935231dc9a7b59e9a45: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/mcp.ts at 0a41b6a3cb27a3d6fd673cdc171cff841d3b936d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board mcp`: a stdio MCP server with the board's events for harnesses that can't follow a stream. Two read tools,
  * `events` and `tasks`; no write tools (writes go through the CLI).
