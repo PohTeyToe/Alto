@@ -46,6 +46,7 @@ import { hex } from "../dashboard/src/lib/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
+import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { formatKey, fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { allowedKeys, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -286,6 +287,8 @@ export async function mintSign(exports: any, user: string, bytes: Uint8Array): P
   }
   if (!did) throw new MintError("no-did", "The bundle's manifest names no app (alto.did): Mint signs as the app its manifest names.");
   if (!parseDid(did)) throw new MintError("bad-did", `The manifest's alto.did isn't a DID: ${JSON.stringify(did)}.`);
+  const listing = bundleMcpListingError(wbn);
+  if (listing) throw new MintError("bad-listing", listing);
   return unwrap(exports.MintStore.getByName(heldName(did)).heldSign(user, did, wbn));
 }
 

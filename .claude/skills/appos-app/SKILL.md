@@ -39,7 +39,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
 | `backend/src/host.ts` | `Store` (SQLite), the `State` the page shows, the `Commands`, the MCP tools |
 | `backend/src/index.ts` | the LiveWorker. It rarely changes |
 | `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
-| `manifest.json` | name, description, and the appOS APIs it uses (`alto.apis`) |
+| `manifest.json` | name, description, the appOS APIs it uses (`alto.apis`), and `alto.mcpListing` |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
 
 ## 3. Build it right
@@ -54,6 +54,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
   that changes something.
 - People and agents share the commands. A tool's description says what it does and what it answers, so an agent needs
   nothing else.
+- `public/mcp.json` lists the MCP tools and events for App info (the manifest's `alto.mcpListing`), as `tools/list` and
+  `events/list` answer them: change it with the tools. To write it, call both on the stub's
+  `<url>/__appos/actor/stub/mcp` and save `{ "tools": [...], "events": [...] }` (`apps/braindump/public/mcp.json`).
 
 **What every page handles.** The kit has a piece for each.
 - Opening, and a file that won't open: `Waiting`.

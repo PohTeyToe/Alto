@@ -47,6 +47,12 @@ import { cloudTransport } from "@assistant-ui/appos/statewire";
 const { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });
 ```
 
+A manifest with `"mcp": true` can add `"mcpListing": "mcp.json"`: a file in the
+bundle with the server's tools and events as `tools/list` and `events/list`
+answer them (`{ "tools": [...], "events": [...] }`), so App info shows them
+without starting a file. `pack()`, `appos()`, `withAppOS` and `alto-sdk pack`
+refuse a listing that is missing or malformed, and say what is wrong.
+
 Callers are the people appOS verified (`this.caller.auth`, their roles in
 `this.caller.claims`; `canWrite(this)` for an owner or editor), and a page
 attaches only from appOS's own pages.

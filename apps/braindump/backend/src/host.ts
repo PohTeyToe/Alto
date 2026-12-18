@@ -127,6 +127,7 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
     },
   });
 
+  // public/mcp.json lists these tools and events for App info (alto.mcpListing): change it with them.
   const mcp = useMcpServer({
     name: "braindump",
     instructions:

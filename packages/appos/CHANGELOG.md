@@ -1,5 +1,13 @@
 # @assistant-ui/appos
 
+## 0.0.45
+
+- `"alto": { "mcp": true, "mcpListing": "mcp.json" }`: a file in the bundle that lists the tools and events each
+  file's MCP server offers, as its `tools/list` and `events/list` answer them (`{ "tools": [...], "events": [...] }`).
+  Alto's App info shows them from it without starting a file. `pack()`, `appos()`, `withAppOS` and `alto-sdk pack`
+  refuse a listing that is missing, isn't JSON, or has a tool or event without a name, a name twice or a schema that
+  isn't an object, and say which.
+
 ## 0.0.44
 
 - A manifest file that is JSON but not an object (an array, a string) packs as it is again, as before 0.0.41, where

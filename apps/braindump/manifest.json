@@ -13,6 +13,7 @@
     "update": "https://appos.assistant-ui.workers.dev/apps/braindump/updates.json",
     "home": true,
     "actors": { "BrainDump": { "main": "backend.js" } },
-    "mcp": true
+    "mcp": true,
+    "mcpListing": "mcp.json"
   }
 }

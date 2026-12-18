@@ -18,7 +18,9 @@ import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
+import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, verifyHead, type KeptPart } from "./swbn/range";
+import { readWbn } from "./swbn/wbn";
+import { hex } from "./swbn/digest";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, readIcon, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
@@ -81,6 +83,30 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
     fetched.set(key, pending);
   }
   return pending;
+}
+
+/**
+ * One file of the app's build as text ("/mcp.json"): from its stored bundle, else read alone by range from its host,
+ * checked against the build's signed file list (the build this app runs). Undefined when the build has no such file.
+ */
+export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl" | "bundleHash">, path: string): Promise<string | undefined> {
+  if (app.bundle.byteLength) {
+    const res = readWbn(innerBundle(new Uint8Array(app.bundle))).byPath.get(path);
+    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
+  }
+  if (!app.bundleUrl) return undefined;
+  const http = new HttpRangeSource(app.bundleUrl);
+  try {
+    const source = new KeptSource(http);
+    const head = await readHead(source);
+    if (app.bundleHash && hex(head.list.hash) !== app.bundleHash) throw new Error(`${app.bundleUrl} isn't the build this app runs.`);
+    await verifyHead(head);
+    const entry = head.list.files.get(path);
+    if (entry?.status !== 200) return undefined;
+    return new TextDecoder().decode(await new RangeBundle(source, head).file(entry));
+  } finally {
+    http.stop();
+  }
 }
 
 /** What the shell reads of a bundle at a URL before it makes the app's record (src/lib/read-hosted.ts). */

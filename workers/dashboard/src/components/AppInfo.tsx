@@ -14,13 +14,14 @@ import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
 import { sandboxOrigin } from "../lib/sandbox";
-import { appManifest } from "../lib/hosted";
+import { appFileText, appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { runningApps } from "../lib/logs";
 import { releaseLabel } from "../lib/swbn/release";
 import { GrantList, useGrants } from "./Settings";
-import { backendApp, mcpListing, type McpEvent, type McpTool } from "../lib/backend";
+import { backendApp, mcpListing } from "../lib/backend";
+import { parseMcpListing, type McpListing } from "../lib/swbn/mcp-listing";
 import type { UpdateMode } from "../lib/swbn/updates";
 import { heritageLine, type FramePermission } from "../lib/swbn/manifest";
 import {
@@ -363,15 +364,24 @@ function SchemaFold({ label, schema, none }: { label: string; schema: unknown; n
   );
 }
 
-type Listing = { tools: McpTool[]; events: McpEvent[] } | { error: string };
+type Listing = McpListing | { error: string };
 
 /** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
 const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
 
+/** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */
+async function builtListing(app: InstalledApp): Promise<McpListing | null> {
+  const path = appManifest(app).mcpListing;
+  const text = path && (await appFileText(app, `/${path}`));
+  const listing = path && text !== undefined ? parseMcpListing(text, path) : null;
+  return listing && !("error" in listing) ? listing : null;
+}
+
 /**
  * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
- * emits, with their payloads. Nothing declares them outside the app's code, so they are read from one of its files'
- * servers (tools/list, events/list) once the section opens, which starts that file. Read-only: nothing is called.
+ * emits, with their payloads. A build that lists them (alto.mcpListing) is read once the section opens, starting no
+ * file. Otherwise they are read from one of its files' servers (tools/list, events/list), which starts that file.
+ * Read-only: nothing is called.
  */
 function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] }) {
   const [shown] = useContext(OpenSection);
@@ -388,13 +398,27 @@ function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] })
       gone = true;
     };
   }, [app.id, app.bundleHash, app.version, app.build]);
+  // undefined while the build's listing is read, null when there is none to read.
+  const [built, setBuilt] = useState<McpListing | null>();
+  useEffect(() => setBuilt(undefined), [full]);
+  useEffect(() => {
+    if (!open || !full || built !== undefined) return;
+    let gone = false;
+    void builtListing(full).then(
+      (l) => !gone && setBuilt(l),
+      () => !gone && setBuilt(null),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [open, full, built]);
   const live = files.filter((f) => f.liveWorker && !f.workspace);
   const [picked, pick] = useState<string>();
   const file = live.find((f) => f.key === picked) ?? live.find((f) => f.role === "owner") ?? live[0];
   const [listings, setListings] = useState<Record<string, Listing>>({});
   const listing = file && listings[file.key];
   useEffect(() => {
-    if (!open || !full || !file?.liveWorker || listing) return;
+    if (!open || !full || built !== null || !file?.liveWorker || listing) return;
     const id = file.liveWorker;
     const key = file.key;
     let gone = false;
@@ -405,12 +429,16 @@ function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] })
     return () => {
       gone = true;
     };
-  }, [open, full, file?.key, file?.liveWorker, listing]);
+  }, [open, full, built, file?.key, file?.liveWorker, listing]);
   if (!full) return null;
   return (
     <Section title={AGENT_SURFACE}>
       <div className="info-card">
-        {!file ? (
+        {built ? (
+          <ListingView listing={built} />
+        ) : built === undefined ? (
+          open && <p className="info-row" role="status">Reading {app.name}'s tools…</p>
+        ) : !file ? (
           <p className="info-row">Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
         ) : (
           <>
@@ -440,50 +468,57 @@ function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] })
             ) : "error" in listing ? (
               <p className="info-row error" role="alert">Couldn't read them: {listing.error}</p>
             ) : (
-              <>
-                <h4 className="info-subhead">Tools</h4>
-                {listing.tools.length === 0 ? (
-                  <p className="info-row">No tools.</p>
-                ) : (
-                  <ul className="grant-list info-declared info-surface" aria-label="Tools">
-                    {listing.tools.map((t) => (
-                      <li key={t.name}>
-                        <span>
-                          <code>{t.name}</code>
-                          {t.annotations?.readOnlyHint && <span className="info-tag">Read-only</span>}
-                          {t.annotations?.destructiveHint && <span className="info-tag">Destructive</span>}
-                        </span>
-                        {t.description && <span className="settings-hint">{t.description}</span>}
-                        <SchemaFold label="Input" schema={t.inputSchema ?? {}} none="No arguments" />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <h4 className="info-subhead">Events</h4>
-                {listing.events.length === 0 ? (
-                  <p className="info-row">No events.</p>
-                ) : (
-                  <ul className="grant-list info-declared info-surface" aria-label="Events">
-                    {listing.events.map((e) => (
-                      <li key={e.name}>
-                        <span>
-                          <code>{e.name}</code>
-                        </span>
-                        {e.description && <span className="settings-hint">{e.description}</span>}
-                        <SchemaFold label="Payload" schema={e.payloadSchema ?? {}} none="Nothing" />
-                        {Object.keys((e.inputSchema as { properties?: object } | undefined)?.properties ?? {}).length > 0 && (
-                          <SchemaFold label="Subscribe with" schema={e.inputSchema} none="No arguments" />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
+              <ListingView listing={listing} />
             )}
           </>
         )}
       </div>
     </Section>
+  );
+}
+
+/** A server's tools and events, each with its words and its schemas folded. */
+function ListingView({ listing }: { listing: McpListing }) {
+  return (
+    <>
+      <h4 className="info-subhead">Tools</h4>
+      {listing.tools.length === 0 ? (
+        <p className="info-row">No tools.</p>
+      ) : (
+        <ul className="grant-list info-declared info-surface" aria-label="Tools">
+          {listing.tools.map((t) => (
+            <li key={t.name}>
+              <span>
+                <code>{t.name}</code>
+                {t.annotations?.readOnlyHint && <span className="info-tag">Read-only</span>}
+                {t.annotations?.destructiveHint && <span className="info-tag">Destructive</span>}
+              </span>
+              {t.description && <span className="settings-hint">{t.description}</span>}
+              <SchemaFold label="Input" schema={t.inputSchema ?? {}} none="No arguments" />
+            </li>
+          ))}
+        </ul>
+      )}
+      <h4 className="info-subhead">Events</h4>
+      {listing.events.length === 0 ? (
+        <p className="info-row">No events.</p>
+      ) : (
+        <ul className="grant-list info-declared info-surface" aria-label="Events">
+          {listing.events.map((e) => (
+            <li key={e.name}>
+              <span>
+                <code>{e.name}</code>
+              </span>
+              {e.description && <span className="settings-hint">{e.description}</span>}
+              <SchemaFold label="Payload" schema={e.payloadSchema ?? {}} none="Nothing" />
+              {Object.keys((e.inputSchema as { properties?: object } | undefined)?.properties ?? {}).length > 0 && (
+                <SchemaFold label="Subscribe with" schema={e.inputSchema} none="No arguments" />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

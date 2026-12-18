@@ -47,6 +47,8 @@ import { basename, join, relative, resolve } from "node:path";
 import { signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigned } from "./sign-client.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
+import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 import { isBuildOutput, packPath, packWalk } from "../../../packages/appos/src/pack-walk.ts";
 // @ts-expect-error: plain JS, no types
 import { crashText, logFailure } from "../../../packages/appos-cli/bin/failure-log.js";
@@ -139,8 +141,20 @@ function filesIn(dir: string, built: boolean) {
   return packWalk(dir, built).map((p) => ({ path: packPath(dir, p), body: readFileSync(p) }));
 }
 
-/** The build to deploy, and the name it suggests for the app. */
+/** The build to deploy, and the name it suggests for the app. Dies for one whose alto.mcpListing won't do. */
 function buildAt(target: string): { bytes: Uint8Array; from: string; folder: string } {
+  const build = findBuild(target);
+  let listing: string | undefined;
+  try {
+    listing = bundleMcpListingError(innerBundle(build.bytes));
+  } catch {
+    // Not a bundle: Mint says so.
+  }
+  if (listing) die(listing);
+  return build;
+}
+
+function findBuild(target: string): { bytes: Uint8Array; from: string; folder: string } {
   const path = resolve(target);
   if (!existsSync(path)) die(`${target} isn't there.`);
   if (statSync(path).isFile()) return { bytes: readFileSync(path), from: path, folder: resolve(path, "..") };

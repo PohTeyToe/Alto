@@ -29,6 +29,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter, packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
+import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 import { isBuildOutput, packPath, packWalk } from "../../appos/src/pack-walk.ts";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
@@ -485,7 +486,10 @@ function pack(root, built) {
     body: readFileSync(f),
   }));
   console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
-  return Buffer.from(packFiles(files));
+  const wbn = packFiles(files);
+  const listing = bundleMcpListingError(wbn);
+  if (listing) die(listing);
+  return Buffer.from(wbn);
 }
 
 function appUrl(opts) {

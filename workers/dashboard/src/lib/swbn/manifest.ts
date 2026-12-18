@@ -36,6 +36,7 @@
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../roles.ts";
 import { platformFields } from "./platform-key.ts";
+import { mcpListingPath } from "./mcp-listing.ts";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
 
@@ -125,6 +126,12 @@ export interface ManifestInfo extends BootManifestInfo {
    * LiveWorker's onMcp(request). The manifest is the registration.
    */
   mcp?: true;
+  /**
+   * alto.mcpListing: the bundle's file ("mcp.json") that lists what that MCP server offers, as its tools/list and
+   * events/list answer (swbn/mcp-listing.ts): App info shows it without starting a file. Only beside alto.mcp; a
+   * malformed path is no listing (the packers refuse it).
+   */
+  mcpListing?: string;
   /**
    * alto.storage: true when the app may ask its files' owners for more room for a file's blobs than the 1 GB every
    * file has. Declaring it gives nothing.
@@ -354,7 +361,7 @@ function parseOpenWeb(v: unknown): OpenWebInfo | { error: string } {
   return { maxBody: Math.min(max as number, OPEN_WEB_MAX_BODY) };
 }
 
-type BackendFields = "backend" | "backendError" | "network" | "server" | "openWeb" | "mcp" | "storage";
+type BackendFields = "backend" | "backendError" | "network" | "server" | "openWeb" | "mcp" | "mcpListing" | "storage";
 
 /** Validates alto.actors, alto.server, alto.network, alto.openWeb, alto.mcp and alto.storage; never throws. */
 function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
@@ -394,8 +401,11 @@ function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, Backen
   }
   // Only LiveWorkers serve MCP: each file's own, at its address.
   if ("mcp" in appos && !out.backendError) {
-    if (appos.mcp === true) out.mcp = true;
-    else out.backendError = "alto.mcp must be true: each file serves MCP at its address + /mcp (onMcp).";
+    if (appos.mcp === true) {
+      out.mcp = true;
+      const listing = mcpListingPath(appos.mcpListing);
+      if (listing) out.mcpListing = listing;
+    } else out.backendError = "alto.mcp must be true: each file serves MCP at its address + /mcp (onMcp).";
   }
   // Only LiveWorkers keep blobs: room is asked for one file at a time.
   if ("storage" in appos && !out.backendError) {

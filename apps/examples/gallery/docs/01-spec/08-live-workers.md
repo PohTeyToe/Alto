@@ -214,7 +214,7 @@ const same = await board.profiles();            // in the app
 ## MCP
 
 ```json
-{ "alto": { "actors": { "Notes": { "main": "backend.js" } }, "mcp": true } }
+{ "alto": { "actors": { "Notes": { "main": "backend.js" } }, "mcp": true, "mcpListing": "mcp.json" } }
 ```
 
 ```js
@@ -232,6 +232,8 @@ export class Notes extends DurableObject {
 - Standard MCP (streamable HTTP), from any MCP server library. `statewireFile` serves a Statewire host's MCP endpoint (`statewire/mcp`), and the same host's state to the page at `/sw`.
 - Alto does the rest: the agent signs in to that one file (the 401 and the metadata MCP clients read), the token is checked for that file, bodies are capped at 1 MB, and `onMcp` runs with the person in `env.alto.caller()`. The app never sees a token.
 - `/mcp` reaches `onMcp`, never `fetch()`, and only with someone signed in. A build without `mcp` has no `/mcp`. The platform keeps that segment in every spelling (`/MCP`, `/mcp/x`): `fetch()` never sees it, and an agent's token for `…/mcp` reaches `/mcp` alone.
+- `"mcpListing": "mcp.json"`, beside `"mcp": true`, names a file in the bundle that lists the server's tools and events, as its `tools/list` and `events/list` answer them: `{ "tools": [{ "name", "description", "inputSchema", "annotations" }], "events": [{ "name", "description", "inputSchema", "payloadSchema" }] }` (`"events"` may be left out). App info shows them from it without starting a file; without it, App info asks one of the app's files. The listing is your word for what the server offers: Alto shows it and checks nothing against it, so change it with the tools. In a Vite app it goes in `public/mcp.json`.
+- Packing refuses a listing that is missing, isn't JSON, or has a tool or event without a `name`, a name twice, or a schema that isn't an object (`alto-sdk pack`, `pack()`, `appos()`, `withAppOS`, `appos pack` and `mint sign`).
 - `GET <file>/agent`, with a token for the file, answers `{ "surface": "mcp", "mcp": "<file address>/mcp" }`, without `mcp` when the file has no address.
 
 ## From a CLI

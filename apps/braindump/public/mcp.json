@@ -1,0 +1,136 @@
+{
+  "tools": [
+    {
+      "name": "read",
+      "description": "The dump's text and its formatted versions, newest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "write",
+      "description": "Replaces the dump's text, up to 100000 characters.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "add",
+      "description": "Keeps a formatted version of the dump: stickies (items are short notes, each with its type in front: \"[want] …\", \"[concern] …\", \"[question] …\", \"[todo] …\" or \"[idea] …\"), bullets (items are bullets), writeup (a title, and items are its paragraphs) or evaluate (a title, and items are its parts in order, each with what it is in front: \"[summary] …\", \"[thought] …\" then its \"[take] …\", \"[option] …\", \"[question] …\" then its \"[guess] …\"). Answers its id. The next Format on the page replaces every version, this one too.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "stickies",
+              "bullets",
+              "writeup",
+              "evaluate"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "items"
+        ]
+      }
+    },
+    {
+      "name": "remove",
+      "description": "Removes a formatted version by its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "wait_for_events",
+      "description": "Waits until one of this server's events happens and returns { events, cursor }. Pass the cursor back on the next call to get only newer events, so none are missed between calls. `names` limits which events to wait for, and `arguments` gives an event the subscription arguments its listing asks for. A call returns no events and a fresh cursor after about 50 seconds; call it again to keep waiting.\n\nEvents:\n- changed: The dump or its outputs changed, on the page or by an agent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Event names to wait for; every event when omitted."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The cursor the previous call returned."
+          },
+          "arguments": {
+            "type": "object",
+            "description": "Subscription arguments by event name, for events whose listing (events/list inputSchema) asks for some."
+          }
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "changed",
+      "description": "The dump or its outputs changed, on the page or by an agent.",
+      "delivery": [
+        "poll",
+        "push"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "payloadSchema": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "text",
+              "outputs"
+            ]
+          }
+        },
+        "required": [
+          "what"
+        ]
+      }
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, RO
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
 import { readManifest } from "./swbn/manifest";
+import type { McpEvent, McpListing, McpTool } from "./swbn/mcp-listing";
 
 /** What the bridge needs to know about the app on the other end. */
 export interface BackendApp {
@@ -420,23 +421,6 @@ async function actorCall(app: BackendApp, id: string, call: string, method: stri
   return (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
 }
 
-/** A tool of a file's MCP server, as its tools/list names it. */
-export interface McpTool {
-  name: string;
-  title?: string;
-  description?: string;
-  inputSchema?: unknown;
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
-}
-
-/** An event of a file's MCP server, as its events/list (statewire's useMcpEvent) names it. */
-export interface McpEvent {
-  name: string;
-  description?: string;
-  inputSchema?: unknown;
-  payloadSchema?: unknown;
-}
-
 /** One JSON-RPC list call on a file's MCP server (alto.mcp, its /mcp): its result, from a JSON or an SSE answer. */
 async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "events/list", signal: AbortSignal): Promise<T> {
   const res = await actorCall(app, id, "mcp", "POST", { jsonrpc: "2.0", id: 1, method, params: {} }, signal, "application/json, text/event-stream");
@@ -458,7 +442,7 @@ async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "e
  * What a file's MCP server offers agents, for App info: its tools and the events it emits. Read-only: it lists and
  * calls nothing. Listing starts the file on its host. A server with no events (an older statewire) lists none.
  */
-export async function mcpListing(app: BackendApp, id: string): Promise<{ tools: McpTool[]; events: McpEvent[] }> {
+export async function mcpListing(app: BackendApp, id: string): Promise<McpListing> {
   const signal = AbortSignal.timeout(15_000);
   const [tools, events] = await Promise.all([
     mcpList<{ tools?: McpTool[] }>(app, id, "tools/list", signal),
