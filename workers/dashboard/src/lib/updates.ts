@@ -55,6 +55,7 @@ import { DEV_ORIGINS } from "./remote-apps";
 import { isSigned, parseSignedBundle, type SignedBundle } from "./swbn/integrity";
 import { pinRefuses } from "./app-source";
 import { readCapped } from "./swbn/did-fetch";
+import { readCbor } from "./swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
 import { LiveWorkerHostClient } from "./live-workers/host-client";
@@ -924,6 +925,8 @@ const OPEN_CHECK_DELAY_MS = 1500;
 
 /** Launch the installed build without waiting for the feed. A concurrent check only queues a future update. */
 export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
+  const stored = preloaded ?? (await getApp(id));
+  if (stored && onSwbn(stored)) preloaded = await moveFromSwbn(stored);
   // A build held for its new hosts: asked before the app launches, once per open. Allow launches that build.
   const held = heldFor(preloaded ?? (await getApp(id)));
   const asked = held && !held.allowed ? await askHeld(id, { opening: true }) : undefined;
@@ -934,6 +937,50 @@ export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<
     setTimeout(() => void checkForUpdate(id).catch(() => {}), OPEN_CHECK_DELAY_MS);
   }
   return bootTarget(app).then((t) => t.app, () => app);
+}
+
+/** Chrome's integrity block magic, at a .swbn's start after its CBOR array head and byte string head. */
+const SWBN_MAGIC = [0x84, 0x48, 0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6];
+
+/**
+ * Whether the app this device keeps is a build signed before Alto dropped .swbn (AUI-846), which no sandbox opens now:
+ * its stored bytes are one, or its host serves one (named by its 128-digit SHA-512, where a build hash has 64).
+ */
+export function onSwbn(app: Pick<InstalledApp, "bundle" | "bundleHash">): boolean {
+  if (app.bundleHash) return /^[0-9a-f]{128}$/.test(app.bundleHash);
+  const head = new Uint8Array(app.bundle, 0, Math.min(SWBN_MAGIC.length, app.bundle.byteLength));
+  return head.length === SWBN_MAGIC.length && SWBN_MAGIC.every((b, i) => head[i] === b);
+}
+
+/**
+ * An app kept here as a .swbn (onSwbn), moved to a build its sandbox opens before it launches, its data kept as any
+ * update keeps it: its feed's newest build, installed now whatever its update setting (every App Store app has a .wbn
+ * build); else, for an app this device signed (made here, or installed unsigned), its own files signed again with its
+ * key as its next build. Else it can't open until its publisher sends a new build: it says so (App info's problem, and
+ * the error the open shows), and nothing else changes. Remove after Jan 12, 2027, with the App Store's .swbn address.
+ */
+async function moveFromSwbn(app: InstalledApp): Promise<InstalledApp> {
+  // An update queued in the old format goes: the feed's build replaces it.
+  if (app.updates?.pending && (/^[0-9a-f]{128}$/.test(app.updates.pending.hash ?? "") || (app.pendingBundle instanceof ArrayBuffer && onSwbn({ bundle: app.pendingBundle })))) {
+    await updateApp(app.id, { pendingBundle: undefined, updates: { pending: undefined } });
+  }
+  let why: string | undefined;
+  if (feedUrl(app)) {
+    let result = await checkForUpdate(app.id, { manual: true, install: true });
+    if (result.status === "held") result = (await askHeld(app.id, { opening: true })) ?? result;
+    const fresh = await getApp(app.id);
+    if (fresh && !onSwbn(fresh)) return fresh;
+    why = result.status === "failed" ? result.error : result.status === "held" ? "its new build waits for your OK to reach more hosts" : "its feed lists no newer build";
+  } else if (app.signedHere && app.bundle.byteLength) {
+    // The .wbn after the integrity block: the files this device signed, signed again in the format it opens.
+    const bytes = new Uint8Array(app.bundle);
+    await replaceBundle(app.id, bytes.slice(readCbor(bytes).end).buffer, app.source);
+    const fresh = await getApp(app.id);
+    if (fresh) return fresh;
+  }
+  const problem = `${app.name} was installed in a format Alto no longer opens (.swbn)${why ? `, and ${why}` : ""}. It opens again once it gets a new build from its publisher.`;
+  await updateApp(app.id, { problem }, { notify: true });
+  throw Object.assign(new Error(problem), { code: "needs-update" });
 }
 
 /** Updates that need attention in App info. Routine checks live on the refresh button. */

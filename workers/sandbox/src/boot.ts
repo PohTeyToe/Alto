@@ -17,7 +17,6 @@ import {
   raiseFloor,
   readKeptSalt,
   readOriginMeta,
-  readBundleBytes,
   writeBinding,
   writeUrlBundle,
   writeIdentity,
@@ -743,7 +742,7 @@ async function handle(origin: string, message: unknown) {
         stored?.hash === data.hash && previous
           ? await (async () => {
               await labelFor(previous.id);
-              const head = await verifyStoredHead(stored.block, previous, await readBundleBytes(db, stored.bundleHash));
+              const head = await verifyStoredHead(stored.block, previous);
               return { head, release: keptBuild(head, ran, pin) };
             })().catch(() => undefined)
           : undefined;
