@@ -287,6 +287,8 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
   let byResponse = new Map<string, Step>();
   let actions = new Map<string, Action>();
   let ownerOf = new Map<Action, Step>();
+  /** Each subagent started so far, by its agent id: the description it was started with, for a SendMessage to it. */
+  let agentNames = new Map<string, string>();
   let creator = new Map<Step, number>();
   let touchers = new Map<Step, number[]>();
   let pending = new Map<string, Pending[]>();
@@ -310,6 +312,7 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
     byResponse = new Map();
     actions = new Map();
     ownerOf = new Map();
+    agentNames = new Map();
     creator = new Map();
     touchers = new Map();
     pending = new Map();
@@ -547,6 +550,10 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
           const { canonical, executor } = c.type === "server_tool_use" ? { canonical: undefined, executor: "provider" as const } : canonicalOf(name, input, cwd);
           const action: Action = { action_id: c.id, type: "tool", executor, name, arguments: { ...input }, ...(at && { start_time: at }), ...(canonical && { canonical }) };
           if (name === "Bash" && input.run_in_background === true) action.task_detached = true;
+          // A message to a subagent names it as it was started, which a reader showing only recent steps can't look up.
+          const to = name === "SendMessage" ? (str(input.to) ?? str(input.recipient)) : undefined;
+          const toName = to === undefined ? undefined : agentNames.get(to);
+          if (toName) action.extensions = { [MESSAGE_NAMESPACE]: { to_name: toName } };
           actions.set(c.id, action);
           ownerOf.set(action, step);
           (step.actions ??= []).push(action);
@@ -608,6 +615,8 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
         if (at) action.end_time = at;
         const agentId = isObj(o.toolUseResult) ? str(o.toolUseResult.agentId) : undefined;
         if (agentId && action.canonical?.subagent) action.canonical.subagent.trajectory_id = agentId;
+        const started = agentId && (str(action.arguments?.description) ?? action.canonical?.subagent?.agent_name);
+        if (agentId && started) agentNames.set(agentId, started);
         if (owner) {
           owner.end_time = later(owner.end_time, at);
           lines(owner, n);
