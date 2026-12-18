@@ -12,7 +12,7 @@ import { altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
 import { createAltod, DEFAULT_LIMITS } from "./server.ts";
-import { idle, openStore, storePath } from "./store.ts";
+import { checkPlace, idle, openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 
@@ -61,8 +61,17 @@ const defaultData = () => {
   const dir = join(base, "altod");
   const old = join(base, OLD_DATA_NAME);
   if (existsSync(dir) || !lstatSync(old, { throwIfNoEntry: false })?.isDirectory()) return dir;
-  const dbs = ["apposd.sqlite", "altod.sqlite"].map((name) => join(old, name)).filter((db) => existsSync(db));
-  if (dbs.every(idle)) {
+  const dbs = ["apposd.sqlite", "altod.sqlite"].map((name) => join(old, name)).filter((db) => lstatSync(db, { throwIfNoEntry: false }));
+  // openStore's checks first: idle opens the file, which only a private folder's own regular file may be.
+  const placed = (db: string) => {
+    try {
+      checkPlace(db);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (dbs.every(placed) && dbs.every(idle)) {
     try {
       renameSync(old, dir);
       return dir;

@@ -1,7 +1,7 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DBAT_TABLES, type DbatSql, type Deployed } from "./kit.ts";
 
@@ -59,24 +59,20 @@ export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
 /** Only init may create a database. Other callers pass their error for a missing host. */
 /**
- * The host's database in its data folder: altod.sqlite. A folder made before the rename (Dec 2026) has apposd.sqlite,
- * renamed once no altod has it open (idle); until then, and in a folder that somehow has both, that one is used.
+ * The host's database in its data folder: altod.sqlite, or apposd.sqlite in a folder made before the rename (Dec 2026),
+ * which openStore renames once its checks pass and no altod has it open; a folder that somehow has both uses the old one.
  */
 export function storePath(dataDir: string): string {
-  const old = join(dataDir, "apposd.sqlite");
-  const path = join(dataDir, "altod.sqlite");
-  if (existsSync(old) && !existsSync(path) && idle(old)) {
-    try {
-      renameSync(old, path);
-    } catch {}
-  }
-  return existsSync(old) ? old : path;
+  const old = join(dataDir, OLD_DB);
+  return existsSync(old) ? old : join(dataDir, "altod.sqlite");
 }
+const OLD_DB = "apposd.sqlite";
 
 /**
  * Whether no other connection has the database at `path` open, which every running altod does: SQLite leaves WAL mode
  * only for its one connection. It is left in rollback mode, its -wal and -shm files gone with the close, so its one
  * file can move; the next open (openStore) turns WAL on again. False for anything that isn't a database it can open.
+ * It opens and changes the file: only for one checkPlace passed.
  */
 export function idle(path: string): boolean {
   let db: DatabaseSync | undefined;
@@ -90,7 +86,11 @@ export function idle(path: string): boolean {
   }
 }
 
-export function openStore(path: string, ifMissing?: Error) {
+/**
+ * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the
+ * file, if there, a regular one with no symbolic or hard links. Throws why not (`ifMissing` for a missing folder or file).
+ */
+export function checkPlace(path: string, ifMissing?: Error): void {
   // The folder protects both SQLite's files and the boxes. mkdir's mode only applies to new folders.
   const dataDir = dirname(path);
   const dir = statSync(dataDir, { throwIfNoEntry: false });
@@ -104,6 +104,19 @@ export function openStore(path: string, ifMissing?: Error) {
   if (!file && ifMissing) throw ifMissing;
   if (file && (!file.isFile() || file.nlink !== 1)) {
     throw new Error(`Keep ${JSON.stringify(path)} as a regular file inside the private --data folder, without symbolic or hard links.`);
+  }
+}
+
+export function openStore(given: string, ifMissing?: Error) {
+  checkPlace(given, ifMissing);
+  let path = given;
+  // apposd.sqlite takes its name from after the rename once checked and idle: never while another altod has it open.
+  const renamed = join(dirname(given), "altod.sqlite");
+  if (basename(given) === OLD_DB && existsSync(given) && !lstatSync(renamed, { throwIfNoEntry: false }) && idle(given)) {
+    try {
+      renameSync(given, renamed);
+      path = renamed;
+    } catch {}
   }
   // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
   const db = new DatabaseSync(path, { timeout: ifMissing ? 0 : 1_000 });
