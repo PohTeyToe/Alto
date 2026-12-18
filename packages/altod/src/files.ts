@@ -143,8 +143,9 @@ interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
   build: string;
-  /** The origins it was attached with: env.alto.origins (the shells', then its app's own), which a box learns once. */
-  origins: string;
+  /** The origins of the latest attachment, including one the box is still receiving. */
+  origins: readonly string[];
+  attach: (origins: string[]) => BoxedLiveWorker;
   dead: boolean;
 }
 
@@ -224,12 +225,13 @@ export function fileObject(o: FilesOptions) {
     });
     const caller = { user: owner.id, roles: ["owner"] };
 
-    const originsOf = (did: string) => [...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])];
+    const originsOf = (did: string) =>
+      new Set([...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])]);
 
     let current: Live | undefined;
     let stopped = false;
     let calls = 0;
-    let drained: (() => void) | undefined;
+    let wake: (() => void) | undefined;
     // One start or switch at a time: two requests that both find a new build mustn't both start a box for it.
     let turn: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(f: () => Promise<T>): Promise<T> => {
@@ -271,15 +273,26 @@ export function fileObject(o: FilesOptions) {
         onLog: (line) => o.onLog?.(id, line),
       });
       try {
-        const origins = originsOf(row.did);
+        const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
-        const fetch = (r: Request) =>
+        const send = (r: Request) =>
           box.fetch(r).catch((e: unknown) => {
             if (e instanceof SandboxError && e.code !== "handler-error") live.dead = true;
             throw e;
           });
-        const worker = boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins));
-        const live: Live = { box, build: row.build, origins: origins.join(" "), dead: false, worker };
+        // Each wrapper attaches lazily. Order just those calls so a slow attach can't undo a later addition.
+        let attaching: Promise<unknown> = Promise.resolve();
+        const fetch = (r: Request) => {
+          if (r.headers.get("x-appos-call") !== "attach") return send(r);
+          const next = () => send(r);
+          const response = attaching.then(next, next);
+          attaching = response;
+          return response;
+        };
+        const attach = (origins: string[]) =>
+          boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins));
+        const worker = attach(origins);
+        const live: Live = { box, build: row.build, origins, attach, dead: false, worker };
         void box.stopped.then(() => (live.dead = true));
         if (!row.ran) {
           o.store.setRan(id, row.build);
@@ -310,18 +323,29 @@ export function fileObject(o: FilesOptions) {
     // Admit calls in turn but run them together. A build switch holds the turn until the old calls answer
     // (for fetch, at the headers), so no more can enter the old box while it drains.
     const withWorker = async <T>(run: (worker: BoxedLiveWorker) => Promise<T>): Promise<T> => {
+      // A shell may have signed out while we were waiting to switch builds.
+      wake?.();
       const worker = await inTurn(async () => {
         let row = file();
         finishUpgrade(row);
-        if (current && !current.dead && current.build !== row.build && calls > 0) {
-          await new Promise<void>((resolve) => (drained = resolve));
-          drained = undefined;
-          // Another build, a deletion or shutdown may have arrived while we waited.
-          row = file();
-        }
-        if (current && (current.dead || current.build !== row.build || current.origins !== originsOf(row.did).join(" "))) {
-          await current.box.stop();
-          current = undefined;
+        while (current) {
+          const origins = originsOf(row.did);
+          const canKeep = !current.dead && current.origins.every((origin) => origins.has(origin));
+          if (canKeep && current.build === row.build) {
+            if (current.origins.length !== origins.size) {
+              const updated = [...origins];
+              current.worker = current.attach(updated);
+              current.origins = updated;
+            }
+            break;
+          }
+          if (canKeep && calls > 0) {
+            await new Promise<void>((resolve) => (wake = resolve));
+            wake = undefined;
+          } else {
+            await current.box.stop();
+            current = undefined;
+          }
           row = file();
         }
         if (!current) {
@@ -335,14 +359,14 @@ export function fileObject(o: FilesOptions) {
       try {
         return await run(worker);
       } finally {
-        if (--calls === 0) drained?.();
+        if (--calls === 0) wake?.();
       }
     };
 
     const stop = () => {
-      // Deletion and shutdown can interrupt a build switch waiting for calls.
+      // Deletion and shutdown interrupt a drain.
       stopped = true;
-      drained?.();
+      wake?.();
       return inTurn(async () => {
         await current?.box.stop();
         await blobs.idle();
