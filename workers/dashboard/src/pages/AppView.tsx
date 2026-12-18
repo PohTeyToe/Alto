@@ -74,6 +74,8 @@ async function readPaneRecord(id: string): Promise<{
     let storedSalt: unknown;
     let saltKept: unknown;
     tx.onerror = () => reject(tx.error);
+    // Aborted without a request's error (the browser's own): it settles too.
+    tx.onabort = () => reject(tx.error ?? new Error("Couldn't read this app's data on this device."));
     tx.oncomplete = () => {
       primeSalt(storedSalt, saltKept);
       const grants = (installed?.bundleId ? allPerms?.[installed.bundleId] : undefined) ?? {};

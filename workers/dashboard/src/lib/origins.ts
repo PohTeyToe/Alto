@@ -20,7 +20,7 @@
 // Not salted: apps from a URL, on labelIn(their URL, Alto's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
 import { updateApp, type InstalledApp } from "./apps";
-import { META, req, transaction } from "./db";
+import { META, done, req, transaction } from "./db";
 import { SALT_RE, writeFragment } from "./fragment";
 import { toBase64Url } from "./swbn/keys";
 import { copyKey, labelIn, labelInSalted, takesSalt } from "./swbn/identity";
@@ -129,10 +129,7 @@ export function getSalt(): Promise<string> {
     const tx = await transaction(META, "readwrite");
     tx.objectStore(META).put(chosen, SALT_KEY);
     if (kept === chosen) tx.objectStore(META).put(true, KEPT_KEY);
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    await done(tx);
     return chosen;
   })().catch((error) => {
     salt = undefined;

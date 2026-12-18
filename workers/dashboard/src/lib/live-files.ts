@@ -8,7 +8,7 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { listApps, removeApp, type AppSummary, type InstalledApp } from "./apps";
-import { LIVE_FILES, META, REMOVED_PREFIX, committed, req, store } from "./db";
+import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
@@ -67,10 +67,7 @@ export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
 export async function moveLiveFiles(appId: string, did: string): Promise<void> {
   const files = await store("readwrite", LIVE_FILES);
   for (const g of (await req(files.getAll())) as LiveFile[]) if (g.app === appId && g.did !== did) files.put({ ...g, did });
-  await new Promise<void>((resolve, reject) => {
-    files.transaction.oncomplete = () => resolve();
-    files.transaction.onerror = () => reject(files.transaction.error);
-  });
+  await done(files.transaction);
   notifyLiveFilesChanged();
 }
 

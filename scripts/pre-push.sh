@@ -4,7 +4,7 @@
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
-# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()). No
+# a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()). No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -68,6 +68,14 @@ while read -r _ local_sha remote_ref _; do
     echo "$raw" >&2
     status=1
   fi
+  # A transaction's own wait settles on abort too (a quota abort at commit fires abort, no error): done() in
+  # workers/dashboard/src/lib/db.ts, or an onabort beside the oncomplete.
+  for f in $(grep -rlE '\.oncomplete *=|addEventListener\("complete"' workers/dashboard/src | grep -v '^workers/dashboard/src/lib/db\.ts$'); do
+    if ! grep -qE '\.onabort *=|addEventListener\("abort"' "$f"; then
+      echo "pre-push: $f waits on a transaction's oncomplete with no abort: await done(tx) (workers/dashboard/src/lib/db.ts)" >&2
+      status=1
+    fi
+  done
   # keptDid is for a DID read back from the cloud's own rows; one from a build, a record or a request is mapped instead.
   raw=$(grep -rnE 'keptDid\((app\)|[^)]*(\.did\b|\b(running|record|deployed|claims|call|input|ask|body|params|query|url|request|entry|manifest)\b))' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:')
   if [ -n "$raw" ]; then
