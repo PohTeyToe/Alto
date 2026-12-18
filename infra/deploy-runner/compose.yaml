@@ -23,7 +23,7 @@ services:
       - logs:/logs
       - secrets:/run/secrets:ro
       # The Mac's Alto clone, read-only: a commit pushed from this Mac (pre-push hook) is fetched from it.
-      - ${ALTO_GIT:-${HOME}/code/appos/.git}:/host/alto.git:ro
+      - ${ALTO_GIT:-${HOME}/code/alto/.git}:/host/alto.git:ro
   logs:
     image: alto-deploy-runner
     container_name: alto-deploy-logs

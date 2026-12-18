@@ -24,7 +24,7 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
   the WebSocket the runner keeps open to it, so the runner needs no public address. It refuses a delivery that isn't
   signed with the webhook's secret, which the runner hands it on each connect; the runner checks it again. Deployed by hand (`relay/wrangler.jsonc` says how).
 - `Dockerfile`, `compose.yaml`: the container. Its volumes: `alto-deploy-runner-data` (the checkout, node_modules,
-  pnpm's store), `alto-deploy-runner-secrets` and `alto-deploy-runner-logs`; the Mac's Alto clone's `.git` (`~/code/appos/.git`, or
+  pnpm's store), `alto-deploy-runner-secrets` and `alto-deploy-runner-logs`; the Mac's Alto clone's `.git` (`~/code/alto/.git`, or
   `ALTO_GIT`), read-only at `/host/alto.git`. A second container, `alto-deploy-logs`, copies the logs to a folder on the host.
 - `install.sh`: on Simon's Mac mini, builds and (re)starts it with its secrets from nomOS's store, and installs the
   launchd job `com.yonom.alto-deploy-runner`, which starts OrbStack and the container at login.
@@ -42,11 +42,6 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 
 Elsewhere: put the six files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
 pre-push path needs the pushing clone's `.git` mounted at `/host/alto.git`; without it, every push takes the webhook.
-
-install.sh takes each nomOS secret under its name before the Alto rename (`APPOS_…`) when the `ALTO_` one is
-missing, and the runner reads `appos_cli_release_key` when `alto_cli_release_key` is missing. The first install after the rename
-moved `~/.appos-deploy-runner` here (a link stays at the old path) and copied the `appos-deploy-runner-*` volumes, which
-stay as they were.
 
 ## Running it
 

@@ -1,4 +1,4 @@
-// Alto's kit for a convert run's agent, mounted read-only at /appos (kit/README.md says what is in it): Alto's docs,
+// Alto's kit for a convert run's agent, mounted read-only at /alto (kit/README.md says what is in it): Alto's docs,
 // its SDK built with its guide, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
 // Files only: the agent gets no access to Alto's repositories.
 import kitCliFiles from "virtual:bakeoff-kit-cli";

@@ -4,39 +4,20 @@
 # the container at login (Docker's restart policy restarts it if it stops). Run again after changing the runner, or to
 # refresh a secret: the container is made anew, its volumes (the warm checkout, node_modules) stay.
 #   sh infra/deploy-runner/install.sh
-# The Mac's Alto clone (~/code/appos, or ALTO_GIT=<its .git>) is mounted read-only, for pushes from this Mac.
+# The Mac's Alto clone (~/code/alto, or ALTO_GIT=<its .git>) is mounted read-only, for pushes from this Mac.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 home="$HOME/.alto-deploy-runner"
 
-# The runner before the Alto rename (appos-deploy-runner): its folder moves here and a link to it stays at the old path,
-# its containers and launchd jobs go, and its data and logs volumes are copied into the new ones. The old volumes stay
-# as they were, for going back to it.
-if [ -d "$HOME/.appos-deploy-runner" ] && [ ! -L "$HOME/.appos-deploy-runner" ] && [ ! -e "$home" ]; then
-  mv "$HOME/.appos-deploy-runner" "$home"
-  ln -s "$home" "$HOME/.appos-deploy-runner"
-fi
-for job in appos-deploy-runner appos-deploy-watch; do
-  launchctl bootout "gui/$(id -u)/com.yonom.$job" 2>/dev/null || true
-  rm -f "$HOME/Library/LaunchAgents/com.yonom.$job.plist"
-done
 mkdir -p "$home/logs/runner"
 orbctl start >/dev/null 2>&1 || true
 docker compose -f "$here/compose.yaml" build -q
-docker rm -f appos-deploy-runner appos-deploy-logs >/dev/null 2>&1 || true
-for v in data logs; do
-  if docker volume inspect "appos-deploy-runner-$v" >/dev/null 2>&1 && ! docker volume inspect "alto-deploy-runner-$v" >/dev/null 2>&1; then
-    docker volume create "alto-deploy-runner-$v" >/dev/null
-    docker run --rm --entrypoint sh -v "appos-deploy-runner-$v:/from:ro" -v "alto-deploy-runner-$v:/to" alto-deploy-runner -c "cp -a /from/. /to/"
-    echo "volume alto-deploy-runner-$v: copied from appos-deploy-runner-$v"
-  fi
-done
 docker volume create alto-deploy-runner-secrets >/dev/null
 
-# <nomOS secret> <file in /run/secrets> [<its name before the Alto rename>]; one that isn't in the store yet is skipped
+# <nomOS secret> <file in /run/secrets>; one that isn't in the store yet is skipped
 # (the runner says what it lacks).
 put() {
-  if { value=$(nomos secret get "$1" --reveal 2>/dev/null) && [ -n "$value" ]; } || { [ -n "${3:-}" ] && value=$(nomos secret get "$3" --reveal 2>/dev/null) && [ -n "$value" ]; }; then
+  if value=$(nomos secret get "$1" --reveal 2>/dev/null) && [ -n "$value" ]; then
     printf '%s\n' "$value" | docker run -i --rm --entrypoint sh -v alto-deploy-runner-secrets:/s alto-deploy-runner \
       -c "umask 077 && cat > /s/$2 && chown 0:0 /s/$2"
     echo "secret $2: from nomOS's store"
@@ -44,10 +25,10 @@ put() {
     echo "secret $2: $1 isn't in nomOS's store (or isn't granted to the CLI); skipped"
   fi
 }
-put ALTO_DEPLOY_RUNNER_DEPLOY_KEY deploy_key APPOS_DEPLOY_RUNNER_DEPLOY_KEY
-put ALTO_DEPLOY_RUNNER_WEBHOOK_SECRET webhook_secret APPOS_DEPLOY_RUNNER_WEBHOOK_SECRET
-put ALTO_CLI_RELEASE_KEY alto_cli_release_key APPOS_CLI_RELEASE_KEY
-put ALTO_DEPLOY_CLOUDFLARE_TOKEN cloudflare_api_token APPOS_DEPLOY_CLOUDFLARE_TOKEN
+put ALTO_DEPLOY_RUNNER_DEPLOY_KEY deploy_key
+put ALTO_DEPLOY_RUNNER_WEBHOOK_SECRET webhook_secret
+put ALTO_CLI_RELEASE_KEY alto_cli_release_key
+put ALTO_DEPLOY_CLOUDFLARE_TOKEN cloudflare_api_token
 # The GitHub App that posts each deploy's check run (assistant-ui-harvest; it needs Checks: write on Alto).
 put HARVEST_APP_ID github_app_id
 put HARVEST_APP_PRIVATE_KEY github_app_key

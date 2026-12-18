@@ -25,8 +25,7 @@
 //   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
 //                          keeps it in its storage and checks it too)
 //   cloudflare_api_token   deploys Alto's Workers (appos, appos-cloud and appos-sandbox: Worker names kept)
-//   alto_cli_release_key   signs the CLI's release (only the sign step has it; appos_cli_release_key, its name before
-//                          the Alto rename, is read when it's absent)
+//   alto_cli_release_key   signs the CLI's release (only the sign step has it)
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
@@ -463,8 +462,7 @@ async function deploy(reasons) {
     // key alone) and deploy (the Cloudflare token alone) as deployer, from deployer's checkout, with the build's output
     // (ARTIFACTS and the CLI's release) copied in by root. The build's code can change its own tree, node_modules and
     // pnpm store, never deployer's: what runs with a secret is the commit's files and the lockfile's packages.
-    // Each ALTO_ variable also goes under its name before the Alto rename, which a commit from before it reads.
-    const base = { ALTO_DEPLOY_SHA: sha, APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
+    const base = { ALTO_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
     const step = async (name, as, env) => {
       current.phase = name;
       // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
@@ -502,13 +500,13 @@ async function deploy(reasons) {
     await stopBuilder();
     await copyArtifacts(out);
     lap("copy");
-    const releaseKey = secret("alto_cli_release_key") ?? secret("appos_cli_release_key");
-    if (releaseKey) await step("sign", "deployer", { ALTO_CLI_RELEASE_KEY: releaseKey, APPOS_CLI_RELEASE_KEY: releaseKey });
+    const releaseKey = secret("alto_cli_release_key");
+    if (releaseKey) await step("sign", "deployer", { ALTO_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
     const main = `http://127.0.0.1:${PORT}/main`;
-    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, ALTO_DEPLOY_MAIN_URL: main, APPOS_DEPLOY_MAIN_URL: main });
+    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, ALTO_DEPLOY_MAIN_URL: main });
     if (deployed.olderUnder) {
       log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
       record.superseded = deployed.live ?? deployed.main;

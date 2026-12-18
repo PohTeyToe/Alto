@@ -2,7 +2,7 @@
 # Node, git, iptables (the run's firewall, firewall.sh), Claude Code, Antigravity's CLI, Craft Anything's CLI with the
 # Chromium it studies websites in (a craft run, craft.sh), and a web bundle packer. The agent runs as `node`
 # (uid 1000) with no capabilities; it sees only its run's folder, mounted at /work (and a convert run Alto's kit,
-# read-only at /appos), and the internet.
+# read-only at /alto), and the internet.
 #
 # Its cloud stage is Alto Cloud's runner (cloud.ts): the same sandbox with the runner in it, which a container host
 # runs as one long-lived container (README, "Alto Cloud's runner"). The runner on a Mac builds only the sandbox.
@@ -42,7 +42,7 @@ RUN set -eu; \
   tar -xzf /tmp/craft.tar.gz -C /tmp "craft-anything-0.6.1-linux-$arch/bin/craft-anything-cli"; \
   install -m 755 "/tmp/craft-anything-0.6.1-linux-$arch/bin/craft-anything-cli" /usr/local/bin/craft-anything-cli; \
   rm -rf /tmp/craft.tar.gz "/tmp/craft-anything-0.6.1-linux-$arch"
-# The packer Alto's CLI uses (workers/dashboard/src/lib/pack.ts in its kit, which a convert run mounts at /appos; kit.ts links the
+# The packer Alto's CLI uses (workers/dashboard/src/lib/pack.ts in its kit, which a convert run mounts at /alto; kit.ts links the
 # kit's node_modules here).
 RUN npm install -g wbn@0.0.10 && npm cache clean --force
 # pnpm, for a base whose setup or an agent that uses it: on the PATH of everyone in the container (installed with npm,

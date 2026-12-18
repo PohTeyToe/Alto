@@ -1,9 +1,9 @@
 // A convert or craft run's app, packed and signed inside a container of its own (runner.ts starts it as `node`, with no
-// network and no token, the run's folder at /work and Alto's kit at /appos, both read-only). A convert run's agent
+// network and no token, the run's folder at /work and Alto's kit at /alto, both read-only). A convert run's agent
 // left the built app in /work/dist. A craft run's is Craft Anything's app/ folder, whose site is where Craft Anything
 // looks for it (dist/, build/ or out/, or app/ itself); argv[1] is JSON then, { craft: <the app's name>, work: <the
 // app/ folder> }, and a site without a web app manifest gets one by that name. Alto Cloud's runner signs in its own
-// container, where argv[1] also says where the kit is ({ kit }; /appos unless given). A copy of it gets the manifest's
+// container, where argv[1] also says where the kit is ({ kit }; /alto unless given). A copy of it gets the manifest's
 // identity cleared (no alto.did, update, channels, build or minimumBuild: the app is signed as build 1 of the did:key
 // of a key made here, for this run alone) and must list no alto.network. Then Alto's own CLI makes the key and signs
 // the bundle, and the key goes with the container (or, in Alto Cloud's, with its temporary folder). It prints one
@@ -21,7 +21,7 @@ const fail = (why) => {
   process.stderr.write(`${why}\n`);
   process.exit(1);
 };
-const { craft, work = "/work", kit = "/appos", max } = JSON.parse(process.argv[1] ?? "{}");
+const { craft, work = "/work", kit = "/alto", max } = JSON.parse(process.argv[1] ?? "{}");
 // A convert run's app is in dist/, or, built with @alto-os/sdk/vite's alto() (which leaves only app.wbn in dist/),
 // in the unpacked build alto() keeps beside it.
 const dist = (craft === undefined ? ["dist", "node_modules/.alto/dist"] : ["dist", "build", "out", "."]).map((d) => join(work, d)).find((d) => existsSync(join(d, "index.html")));

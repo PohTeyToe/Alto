@@ -39,7 +39,7 @@ own trace read as ATIF, or for a run without one, its log made into ATIF.
   of the commit's tree, never a checkout, with a `.git` in it left out. A run's base goes in the first `log` call
   (`commit`). Only a runner that says it runs `base` runs claims one.
 - **Play** (a convert run): Play on a finished run queues a run that makes its files an Alto app. Its agent also gets
-  Alto's kit read-only at `/appos` (`runner/kit.ts`: the docs, the SDK and two example apps), and the app it leaves
+  Alto's kit read-only at `/alto` (`runner/kit.ts`: the docs, the SDK and two example apps), and the app it leaves
   in `dist/` is packed and signed in a container of its own (`runner/sign.mjs`), for the run's page to open.
 - **Craft runs** (`backend/src/craft.ts`, `runner/craft.ts`): pick Craft and Bakeoff hands the prompt to
   [Craft Anything](https://github.com/storytold/craft-anything), which studies a web address (or nothing) and has

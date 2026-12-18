@@ -25,11 +25,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
 
-// A runner from before the Alto rename hands these under their APPOS_ names.
-for (const name of ["DEPLOY_SHA", "DEPLOY_MAIN_URL", "DEPLOY_MAIN_TOKEN", "CLI_RELEASE_KEY"]) {
-  if (process.env[`ALTO_${name}`] === undefined && process.env[`APPOS_${name}`] !== undefined) process.env[`ALTO_${name}`] = process.env[`APPOS_${name}`];
-}
-
 const [step, dirArg] = process.argv.slice(2);
 if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
   console.error("Usage: node scripts/deploy.mjs build|sign|deploy <dir>");
