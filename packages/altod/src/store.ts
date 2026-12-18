@@ -2,6 +2,7 @@
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { existsSync, lstatSync, renameSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DBAT_TABLES, type DbatSql, type Deployed } from "./kit.ts";
 
@@ -115,11 +116,22 @@ export function openStore(given: string, ifMissing?: Error) {
   if (basename(given) === OLD_DB && existsSync(given) && !lstatSync(renamed, { throwIfNoEntry: false }) && idle(given)) {
     try {
       renameSync(given, renamed);
-      path = renamed;
     } catch {}
+    // Another altod starting at once may have renamed it first: whichever name it has now.
+    path = existsSync(given) ? given : renamed;
   }
-  // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
-  const db = new DatabaseSync(path, { timeout: ifMissing ? 0 : 1_000 });
+  // Only init (no ifMissing) may create the database: any other opens it read-write only, so a file gone since the
+  // checks is never made again empty.
+  const at = pathToFileURL(path);
+  if (ifMissing) at.searchParams.set("mode", "rw");
+  let db: DatabaseSync;
+  try {
+    // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
+    db = new DatabaseSync(at, { timeout: ifMissing ? 0 : 1_000 });
+  } catch (e) {
+    if (ifMissing && !existsSync(path)) throw ifMissing;
+    throw e;
+  }
   try {
     db.exec("PRAGMA journal_mode = WAL");
   } catch (e) {
