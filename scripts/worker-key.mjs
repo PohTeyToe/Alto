@@ -19,17 +19,11 @@
 // and tries the write again, because each key registered and never written
 // moves the one in service closer to being dropped.
 //
-// An origin client (`--client https://riff.assistant-ui.com`, assistant-internal docs/first-party-auth.md
-// section 9) registers at /api/auth/origin-client/key instead, against the
-// Worker rule accounts holds for that origin, and sends the Worker's
-// Cloudflare id so a Worker recreated under the same name is refused. Its
-// secret defaults to AUI_ORIGIN_CLIENT_KEY.
-//
 // `--replace` is for a key that leaked: accounts drops every earlier key, so
 // the Worker in service cannot authenticate until the new secret lands.
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
-import { isOriginClient, keyId } from "./worker-key-id.mjs";
+import { keyId } from "./worker-key-id.mjs";
 
 const WRITE_ATTEMPTS = 3;
 const WRITE_RETRY_MS = Number(process.env.WORKER_KEY_RETRY_MS ?? 5000);
@@ -48,9 +42,7 @@ for (const name of ["client", "worker", "accounts"]) {
   if (!values[name]) throw new Error(`--${name} is required`);
 }
 const accounts = new URL(values.accounts).origin;
-const isOrigin = isOriginClient(values.client);
-const secret =
-  values.secret ?? (isOrigin ? "AUI_ORIGIN_CLIENT_KEY" : "AUI_CLIENT_KEY");
+const secret = values.secret ?? "AUI_CLIENT_KEY";
 const { ACTIONS_ID_TOKEN_REQUEST_URL, ACTIONS_ID_TOKEN_REQUEST_TOKEN } =
   process.env;
 if (!ACTIONS_ID_TOKEN_REQUEST_URL || !ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
@@ -77,26 +69,6 @@ function wrangler(args, input) {
 
 await wrangler(["secret", "list", "--name", values.worker]);
 
-/** The Worker's Cloudflare id (its script tag), which survives renames and redeploys. */
-async function workerId() {
-  const { CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID } = process.env;
-  const url = new URL(
-    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts-search`,
-  );
-  url.searchParams.set("name", values.worker);
-  const response = await fetch(url, {
-    headers: { authorization: `Bearer ${CLOUDFLARE_API_TOKEN}` },
-  });
-  if (!response.ok) throw new Error(`Cloudflare refused (${response.status})`);
-  const { result } = await response.json();
-  const match = (result ?? []).filter(
-    (script) => script.script_name === values.worker,
-  );
-  if (match.length !== 1) throw new Error(`no single Worker ${values.worker}`);
-  return match[0].id;
-}
-const worker_id = isOrigin ? await workerId() : undefined;
-
 const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
   "sign",
   "verify",
@@ -114,32 +86,25 @@ if (!identity.ok)
   throw new Error(`GitHub refused an identity token (${identity.status})`);
 const { value: githubToken } = await identity.json();
 
-const registered = await fetch(
-  new URL(
-    isOrigin ? "/api/auth/origin-client/key" : "/api/workload/keys",
-    accounts,
-  ),
-  {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${githubToken}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      client_id: values.client,
-      ...(worker_id && { worker_id }),
-      ...(values.replace && { replace: true }),
-      jwk: {
-        kty: "OKP",
-        crv: "Ed25519",
-        x: publicJwk.x,
-        kid,
-        alg: "EdDSA",
-        use: "sig",
-      },
-    }),
+const registered = await fetch(new URL("/api/workload/keys", accounts), {
+  method: "POST",
+  headers: {
+    authorization: `Bearer ${githubToken}`,
+    "content-type": "application/json",
   },
-);
+  body: JSON.stringify({
+    client_id: values.client,
+    ...(values.replace && { replace: true }),
+    jwk: {
+      kty: "OKP",
+      crv: "Ed25519",
+      x: publicJwk.x,
+      kid,
+      alg: "EdDSA",
+      use: "sig",
+    },
+  }),
+});
 if (!registered.ok) {
   throw new Error(
     `accounts refused the key (${registered.status}): ${await registered.text()}`,

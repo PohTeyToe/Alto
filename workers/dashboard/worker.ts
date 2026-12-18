@@ -8,10 +8,8 @@
 // https://appos.assistant-ui.workers.dev (aui.json), or https://alto-os.com on that host (assistant-internal
 // docs/first-party-auth.md, section 9): no registration, the Worker proves
 // each origin with a fresh Cloudflare OIDC token from its ACCOUNTS_OIDC binding (wrangler.jsonc's oidc_tokens), which
-// names the Worker; accounts ties it to each origin by its rule and Cloudflare's routing. While the binding is there,
-// aui-auth never uses the old keys, AUI_ORIGIN_CLIENT_KEY and AUI_ORIGIN_CLIENT_KEY_ALTO (the monthly worker-key
-// workflow): they are only for a rollback, which removes the oidc_tokens entry, until they go. Tokens live in host-only cookies page scripts
-// never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
+// names the Worker; accounts ties it to each origin by its rule and Cloudflare's routing. Tokens live in host-only
+// cookies page scripts never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
 // itself. On a laptop (`pnpm dev`, scripts/dev-backend.ts) it runs with
 // AUI_ENV=dev: sign-in goes through staging accounts as http://localhost:10031,
@@ -67,10 +65,6 @@ interface Env {
   AUI_ISSUER?: string;
   /** The oidc_tokens binding for accounts (wrangler.jsonc): each token proves either origin. Has no signer under wrangler dev. */
   ACCOUNTS_OIDC?: { getToken(): Promise<string> };
-  /** The origin client's key (a secret the worker-key job writes), used only without ACCOUNTS_OIDC. */
-  AUI_ORIGIN_CLIENT_KEY?: string;
-  /** alto-os.com's origin client's key (the same job writes it, for that origin). */
-  AUI_ORIGIN_CLIENT_KEY_ALTO?: string;
   /** Set (https://alto-os.com): the shell moved there, and its page loads on any other origin redirect (movedTo). */
   ALTO_MOVED_TO?: string;
   /** "1": first-party apps' old DID documents say AltoMovedTo their alto-os.com DIDs (app-moves.ts). Simon's to set. */
@@ -94,18 +88,16 @@ const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
 const isStoreUploadPath = (p: string) => p.startsWith("/api/cloud/store/");
 
 /**
- * The shell's origins in production, each its own origin client at accounts with its own key: aui.json's (the first,
- * AUI_ORIGIN_CLIENT_KEY) and alto-os.com (AUI_ORIGIN_CLIENT_KEY_ALTO). Both run the one Worker; each origin's sign-in
- * is its own (host-only cookies), and the cloud takes either's tokens (AUI_AUDIENCE).
+ * The shell's origins in production, each its own origin client at accounts: aui.json's and alto-os.com. Both run the
+ * one Worker; each origin's sign-in is its own (host-only cookies), and the cloud takes either's tokens (AUI_AUDIENCE).
  */
 const ALTO_ORIGIN = "https://alto-os.com";
 /** The origin client that serves `request`: alto-os.com's on that host, aui.json's everywhere else. */
 const clientOriginOf = (request: Request) => (new URL(request.url).origin === ALTO_ORIGIN ? ALTO_ORIGIN : aui.origin);
-const originKey = (env: Env, origin: string) => (origin === ALTO_ORIGIN ? env.AUI_ORIGIN_CLIENT_KEY_ALTO : env.AUI_ORIGIN_CLIENT_KEY);
 
-/** Production signs in only once the origin can be proven (the OIDC binding, or its key); a local dev worker (AUI_ENV=dev) needs neither. */
-function signInReady(env: Env, request: Request) {
-  return Boolean(env.ACCOUNTS_OIDC) || Boolean(originKey(env, clientOriginOf(request))) || env.AUI_ENV === "dev";
+/** Production signs in only once the origin can be proven (the OIDC binding); a local dev worker (AUI_ENV=dev) needs none. */
+function signInReady(env: Env) {
+  return Boolean(env.ACCOUNTS_OIDC) || env.AUI_ENV === "dev";
 }
 
 /** Whether the request may change something (it has a body to pass on). */
@@ -165,7 +157,6 @@ function signInOf(env: Env, request: Request): Auth {
   if (!a) {
     const where = resolveEnvironment({ ...(aui as AuiJson), origin }, {
       AUI_ENV: env.AUI_ENV,
-      AUI_ORIGIN_CLIENT_KEY: originKey(env, origin),
       AUI_ISSUER: env.AUI_ISSUER,
     });
     a = { issuer: where.issuer, clientId: where.clientId, auth: createAuth({ ...where, oidcToken: env.ACCOUNTS_OIDC, errorPath: "/", afterLogoutPath: "/explore" }) };
@@ -180,7 +171,7 @@ const verifyFor = (env: Env, request: Request) => async (token: string) => (awai
 
 /** The accounts issuer, once sign-in is set up (the CSP lets Sign out's form go there). */
 function issuerOf(env: Env, request: Request): string | undefined {
-  if (!signInReady(env, request)) return undefined;
+  if (!signInReady(env)) return undefined;
   try {
     return signInOf(env, request).issuer;
   } catch {
@@ -503,7 +494,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
-  const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env, request) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
+  const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
   if (atLanding) {
     const member = Boolean(session) && (!env.APPOS_MEMBERS_ONLY || !no);
@@ -515,7 +506,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
   const unsure = signInUnsure({ session, refused, resolvedWithoutWebSession, hasTokenCookie: hasTokenCookie(request, names(request, env)) });
-  const broker = env.CLOUD && isPageLoad(request) && signInReady(env, request) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
+  const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   return withCookies(no ?? (await appFile(request, env)), [...setCookies, ...broker]);
 }
 
@@ -963,7 +954,7 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
     sandboxes: sandboxesOf(env),
     members: extraMembers(env),
     session: async () => {
-      if (!signInReady(env, request)) return { session: null, setCookies: [] };
+      if (!signInReady(env)) return { session: null, setCookies: [] };
       const { session, setCookies, refused, resolvedWithoutWebSession } = await sessionOf(request, env, ctx);
       // Signed out is no refusal here: the sign-in page sends them to sign in.
       const no = env.APPOS_MEMBERS_ONLY && session ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
@@ -1006,7 +997,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // Bundles by hash are public (share links open apps for anyone).
     // So are live files: the link is the capability (workers/cloud/livefile.ts).
     (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
-  if (needsSignIn && !signInReady(env, request)) {
+  if (needsSignIn && !signInReady(env)) {
     // The dashboard shows no sign-in (and apps no cloud) until then.
     res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (pathname.startsWith("/api/cloud/app/")) {
@@ -1042,7 +1033,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname.startsWith("/api/")) {
     res = new Response("Not found\n", { status: 404 });
   } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {
-    res = signInReady(env, request) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    res = signInReady(env) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (pathname === "/.well-known/oauth-protected-resource") {
     // Protected resource metadata (RFC 9728): who signs people in for this origin's APIs. A CLI given a URL here
     // (a LiveWorker's CLI URL) reads the issuer from it, as it takes a personal host, which names none, for its own.
@@ -1056,7 +1047,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // cookie; its answers keep the cloud's own headers (a redirect, the flow cookie, a page's CSP, no referrer).
     // A start with no sign-in on this host (alto-os.com's app sign-ins start here, sign-in-start.ts) signs in first:
     // accounts sends the person straight back when they are signed in there.
-    if (pathname.endsWith("/start") && signInReady(env, request) && !hasTokenCookie(request, names(request, env))) {
+    if (pathname.endsWith("/start") && signInReady(env) && !hasTokenCookie(request, names(request, env))) {
       return new Response(null, { status: 302, headers: { Location: `/api/auth/login?${new URLSearchParams({ return: `${pathname}${requestUrl.search}` })}`, "Cache-Control": "no-store" } });
     }
     const flow = cookieOf(request.headers.get("cookie"), FLOW_COOKIE);
@@ -1068,7 +1059,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/oauth-client.json") {
     res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
   } else if (isStorePath(pathname)) {
-    res = signInReady(env, request)
+    res = signInReady(env)
       ? await storeFile(request, env, ctx)
       : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (parseMintPath(pathname)) {
