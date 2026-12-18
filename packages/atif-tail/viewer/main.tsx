@@ -6,7 +6,7 @@ import "./styles.css";
 import type { AtifTrajectoriesDocument, Step } from "atif-ui/atif";
 import { AtifTranscript, type AtifFallback } from "atif-ui/transcript";
 import { cn } from "appos-ui";
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { StatewireHttp } from "statewire/http";
@@ -116,13 +116,9 @@ function App() {
   if (document && loaded) last.current = document;
   const view = document && loaded ? document : last.current;
   // The agent that wrote the trace (atif-ui's name for it: claude-code, antigravity, codex), for the fallback reports.
-  const harness = useRef("unknown");
-  const agent = view?.trajectories[0]?.trajectory.agent?.name;
-  // Before atif-ui's own effects, which report as its rows mount (a child's effects run before its parent's).
-  useInsertionEffect(() => {
-    if (agent) harness.current = agent;
-  }, [agent]);
-  const reportFallback = useCallback((fallback: AtifFallback) => tell({ event: "fallback", harness: harness.current, ...fallback }), []);
+  // atif-ui keeps onFallback current itself, so this closure is passed straight through.
+  const harness = view?.trajectories[0]?.trajectory.agent?.name ?? "unknown";
+  const reportFallback = (fallback: AtifFallback) => tell({ event: "fallback", harness, ...fallback });
   useTelemetry(client.connection.status, !!(document && loaded), wanted.length, cachedAtLoss.current);
 
   // Follow the end while the page is at it; keep the place when earlier steps come in above.
