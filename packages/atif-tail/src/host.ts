@@ -174,7 +174,14 @@ function publisher(trace: Trace, state: State, host: StatewireHost.StateHost, bl
   };
 }
 
-const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".wasm": "application/wasm" };
+const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".wasm": "application/wasm" };
+
+/** A file of `from` (the viewer's build, appos-ui's fonts) by its path there; nothing outside it. */
+export function staticFile(name: string, from: string): Response {
+  const path = join(from, name);
+  if (!path.startsWith(`${from}/`) || !existsSync(path)) return new Response("Not found", { status: 404 });
+  return new Response(readFileSync(path), { headers: { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": name === "index.html" ? "no-cache" : "max-age=31536000, immutable" } });
+}
 
 interface HostOptions {
   trace: Trace;
@@ -208,11 +215,7 @@ const TraceHost = resource(({ trace, token, viewer, fonts, blobs, mounted }: Hos
     },
   });
 
-  const file = (name: string, from = viewer) => {
-    const path = join(from, name);
-    if (!path.startsWith(from) || !existsSync(path)) return new Response("Not found", { status: 404 });
-    return new Response(readFileSync(path), { headers: { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": name === "index.html" ? "no-cache" : "max-age=31536000, immutable" } });
-  };
+  const file = (name: string, from = viewer) => staticFile(name, from);
   const routes: StatewireHost.Route[] = [
     {
       method: "POST",

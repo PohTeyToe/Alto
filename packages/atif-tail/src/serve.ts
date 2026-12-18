@@ -19,9 +19,9 @@
 // holds it reads (nomOS Server makes one per run), not every process or page on the machine.
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { basename, join } from "node:path";
 import { serve } from "statewire/node";
-import { localOnly, traceHandler, type TraceHandler } from "./host.ts";
+import { localOnly, staticFile, traceHandler, type TraceHandler } from "./host.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
 
@@ -85,8 +85,6 @@ function sourceLog(projects: string, source: string): string | undefined {
     return undefined;
   }
 }
-
-const FONT_TYPES: Record<string, string> = { ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf" };
 
 const sameToken = (given: string | null, token: string) => {
   const a = Buffer.from(given ?? "");
@@ -180,7 +178,7 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
     const [, key = "", ...rest] = url.pathname.split("/");
     if (!key) return new Response("Not found", { status: 404 });
     // The viewer's one root-absolute URL: appos-ui's fonts beyond Latin (Cyrillic, Vietnamese, box drawing).
-    if (key === "__appos" && rest[0] === "fonts" && rest.length === 2 && request.method === "GET") return font(rest[1]!);
+    if (key === "__appos" && rest[0] === "fonts" && rest.length === 2 && request.method === "GET") return staticFile(rest[1]!, o.fonts);
     // The page's links are relative to its folder.
     if (rest.length === 0) return new Response(null, { status: 308, headers: { location: `./${key}/` } });
     const sub = `/${rest.join("/")}`;
@@ -197,14 +195,6 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
     const inner = new Request(new URL(`${sub}${url.search}`, url.origin), { method: request.method, headers: request.headers, body, signal: request.signal });
     return counted(r, await r.served.handler(inner));
-  };
-
-  /** One of appos-ui's font files, by name only. */
-  const font = (name: string) => {
-    const type = FONT_TYPES[extname(name)];
-    const path = join(o.fonts, name);
-    if (!type || basename(name) !== name || !existsSync(path)) return new Response("Not found", { status: 404 });
-    return new Response(readFileSync(path), { headers: { "content-type": type, "cache-control": "max-age=31536000, immutable" } });
   };
 
   const local = localOnly(o.port, handle);
