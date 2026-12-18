@@ -22,7 +22,7 @@ import { leaving, readRequestCapped } from "./bodies";
 import { ALTO_GATEWAY_KEY } from "./ai";
 import { ROOT, baseName, fileAt } from "./drive";
 import { parseGitAddress } from "../dashboard/src/lib/address";
-import { canonicalPath, checkSig, sealAnswer, sigParamOf, signedAnswer } from "./signed-url";
+import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./signed-url";
 import { withoutCookies } from "./cookies";
 import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
 import { NO_STORE, fail, json } from "./answers";
@@ -345,8 +345,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const issuers = platformIssuers(this.env);
     if (carriesPlatformElsewhere(request, url, issuers)) return nothing(true);
     // A signed URL: GET or HEAD of the one path it names, nothing else with it.
-    const sigParam = sigParamOf(url);
-    if (sigParam) return this.#signed(request, url, pathname, origin, sigParam);
+    if (url.searchParams.has(SIG_PARAM)) return this.#signed(request, url, pathname, origin);
     const credential = credentialOf(h.get("authorization"), issuers);
     if (credential?.kind === "alto") return this.#asAgent(request, url, pathname, credential.token, origin);
     if (credential?.kind === "refused" || h.get("upgrade") !== null) return nothing(credential?.kind === "refused");
@@ -429,8 +428,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   /**
    * A signed URL at an address. It passes only when every one of these holds; any
    * that doesn't is the address's one answer for nothing, so a probe learns nothing of the file:
-   *   - GET or HEAD, no Authorization, no WebSocket, and `alto-sig` (or `appos-sig`, its name before the rename)
-   *     the query's one parameter, once;
+   *   - GET or HEAD, no Authorization, no WebSocket, and `alto-sig` the query's one parameter, once;
    *   - the address reaches a file now, and the path under it is one (canonicalPath: no empty or dot segments, none
    *     the platform's);
    *   - the signature, made with this deployment's key for its origin, that file's app and LiveWorker id, this path
@@ -439,7 +437,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * It reaches the file's runner with no user (Call.signed), which lets it in only under that same grant and forwards
    * it to the app's fetch() at the canonical path, without the signature.
    */
-  async #signed(request: Request, url: URL, pathname: string, origin: string, sigParam: string): Promise<Response> {
+  async #signed(request: Request, url: URL, pathname: string, origin: string): Promise<Response> {
     const nothing = () => nothingAtAddress(origin, pathname);
     const h = request.headers;
     const params = [...url.searchParams.keys()];
@@ -451,7 +449,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const { hit, ref } = at;
     // The path in its one spelling: what was signed, and what the app gets.
     const path = canonicalPath(`/${pathname.split("/").slice(2 + hit.at + 1).join("/")}`);
-    const sig = url.searchParams.get(sigParam)!;
+    const sig = url.searchParams.get(SIG_PARAM)!;
     if (!origin || !path) return nothing();
     const signed = await checkSig(await urlKey(this.ctx.exports), sig, { origin, app: hit.app, liveWorker: hit.id, path });
     if (!signed) return nothing();

@@ -10,10 +10,6 @@ import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 
 /** The query parameter: `alto-sig=<expiry, epoch seconds>.<the grant's at, epoch ms>.<HMAC-SHA256, base64url>`. */
 export const SIG_PARAM = "alto-sig";
-/** Its name before the Alto rename, which URLs signed until then carry (an hour at most): read, never written. */
-export const OLD_SIG_PARAM = "appos-sig";
-/** The signature parameter a URL's query has, under either name; undefined for none. */
-export const sigParamOf = (url: URL): string | undefined => [SIG_PARAM, OLD_SIG_PARAM].find((p) => url.searchParams.has(p));
 /** A URL's lifetime when the app names none, and the most it may ask for. */
 const SIGNED_URL_DEFAULT_S = 15 * 60;
 const SIGNED_URL_MAX_S = 60 * 60;
