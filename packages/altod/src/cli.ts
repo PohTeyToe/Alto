@@ -38,6 +38,12 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
 
 class Usage extends Error {}
 
+function alreadyOwned(name: string) {
+  return new Usage(
+    `This host already has an owner (${name}). To change the password: apposd passwd`,
+  );
+}
+
 /** How much of a sign-in's hash names it in apposd devices: enough to tell any two apart. */
 const DEVICE_ID = 12;
 
@@ -123,7 +129,7 @@ async function main(argv: string[]): Promise<number> {
     const store = openStore(db, command === "init" ? undefined : noOwner);
     try {
       const existing = store.owner();
-      if (command === "init" && existing) throw new Usage(`This host already has an owner (${existing.name}). To change the password: apposd passwd`);
+      if (command === "init" && existing) throw alreadyOwned(existing.name);
       if (command === "passwd" && !existing) throw noOwner;
       const fromStdin = values["password-stdin"] === true;
       const suppliedName = values.name?.trim();
@@ -135,7 +141,12 @@ async function main(argv: string[]): Promise<number> {
         const name =
           suppliedName || (await ask("Your name, as appOS shows this host's account: ")).trim();
         if (!name) throw new Usage("Give a name: apposd init --name <your name>");
-        store.setOwner({ id: `u_${randomBytes(12).toString("base64url")}`, name: name.slice(0, 100), password: hash });
+        const created = store.createOwner({
+          id: `u_${randomBytes(12).toString("base64url")}`,
+          name: name.slice(0, 100),
+          password: hash,
+        });
+        if (!created) throw alreadyOwned(store.owner()!.name);
         console.log(
           `apposd: ${name} owns this host. Start it with: ${apposdCommand("start", values.data)}`,
         );

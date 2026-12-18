@@ -300,6 +300,8 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.apposd.
 
 Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and their options.
 
+- If two `apposd init` commands share a data folder, the first to save the owner succeeds. The other exits with
+  code `2` and leaves the owner and password unchanged.
 - For scripted setup, pipe the password into `node packages/altod/src/cli.ts init --name "Your Name" --password-stdin`.
   This requires a non-empty owner name.
 - `--origin`: the address shells reach this host at. It defaults to `http://localhost:<port>`, or `http://localhost`

@@ -51,6 +51,7 @@ export interface ReportRow {
 
 /** The most error reports kept per app; the oldest go first. */
 const REPORTS_PER_APP = 200;
+const SQLITE_BUSY = 5;
 
 export type Store = ReturnType<typeof openStore>;
 
@@ -72,9 +73,17 @@ export function openStore(path: string, ifMissing?: Error) {
   if (file && (!file.isFile() || file.nlink !== 1)) {
     throw new Error(`Keep ${JSON.stringify(path)} as a regular file inside the private --data folder, without symbolic or hard links.`);
   }
-  const db = new DatabaseSync(path);
+  // Two init commands can reach the schema or the owner insert together. Let SQLite serialize their writes.
+  const db = new DatabaseSync(path, { timeout: ifMissing ? 0 : 1_000 });
+  try {
+    db.exec("PRAGMA journal_mode = WAL");
+  } catch (e) {
+    // Switching to WAL can fail without waiting if both initializers hold read locks. Wait for the
+    // other writer with BEGIN IMMEDIATE, then retry the switch outside the transaction.
+    if (ifMissing || (e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
+    db.exec("BEGIN IMMEDIATE; COMMIT; PRAGMA journal_mode = WAL");
+  }
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, jkt TEXT NOT NULL, client_id TEXT NOT NULL, client_origin TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER);
@@ -161,6 +170,12 @@ export function openStore(path: string, ifMissing?: Error) {
     owner(): Owner | undefined {
       const r = db.prepare("SELECT v FROM meta WHERE k = 'owner'").get();
       return r ? (JSON.parse(r.v as string) as Owner) : undefined;
+    },
+    createOwner(owner: Owner): boolean {
+      const { changes } = db
+        .prepare("INSERT INTO meta (k, v) VALUES ('owner', ?) ON CONFLICT (k) DO NOTHING")
+        .run(JSON.stringify(owner));
+      return changes === 1;
     },
     setOwner(owner: Owner) {
       db.prepare("INSERT INTO meta (k, v) VALUES ('owner', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v").run(JSON.stringify(owner));
