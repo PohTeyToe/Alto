@@ -538,8 +538,9 @@ body {
     background: var(--bg);
   }
 
+  /* Its inner ring takes 1px a side from the padding, so the active tab is as wide as when it isn't: the tabs don't move. */
   .shell.in-app .app-tab.active .app-tab-link {
-    padding-bottom: 10px;
+    padding: 0 9px 10px;
     border: 1px solid var(--chrome-inner-border);
     border-bottom: 0;
     border-radius: 14px 14px 0 0;
