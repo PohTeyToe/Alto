@@ -58,7 +58,8 @@ done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
 if [ "$status" = 0 ] && [ -n "${main_sha-}" ]; then
   case ${2-} in
-  *assistant-ui/appOS | *assistant-ui/appOS.git) (curl -s -m 2 -H "x-appos-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
+  # The repo's name before and after its rename to alto: clones keep the remote they were made with.
+  *assistant-ui/appOS | *assistant-ui/appOS.git | *assistant-ui/alto | *assistant-ui/alto.git) (curl -s -m 2 -H "x-appos-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
   esac
 fi
 exit "$status"
