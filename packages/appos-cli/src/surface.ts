@@ -63,7 +63,7 @@ export async function lookupFile(raw: string): Promise<{ url: string; app: strin
   const response = await fetch(to, {
     headers: { ...(await deviceHeaders(host, "GET", to)), accept: "application/json" },
   });
-  if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
+  if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
   if (response.status === 404) throw new Usage(NOTHING_THERE);
   if (!response.ok) throw new Error(`${host} didn't look the address up (${response.status}).`);
   const file = (await response.json().catch(() => null)) as { app?: unknown; id?: unknown } | null;

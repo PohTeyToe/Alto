@@ -11,7 +11,7 @@
 //
 // The app describes the provider in one object, page and backend alike (OAuthClient in @assistant-ui/appos): its
 // endpoints, scopes, and the NAMES of the config values that hold its client id and secret. The values are the
-// publisher's secrets under those names (appos secrets), else the client the file's owner gave this host for the app
+// publisher's secrets under those names (alto secrets), else the client the file's owner gave this host for the app
 // (AppStore oauthConfig). No client id is ever in an app's code, and no provider name in the platform's.
 //
 // The file's calls (AppRunner `_oauth`, from the app's own origin with its DBAT token): POST { op, client, input? }

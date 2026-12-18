@@ -850,7 +850,7 @@ async function files(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * /api/cloud/secrets/<did> (`appos secrets`): no session and no cookies go
+ * /api/cloud/secrets/<did> (`alto secrets`): no session and no cookies go
  * along; the body is signed with the app's key, which the cloud checks.
  */
 async function secrets(request: Request, env: Env): Promise<Response> {

@@ -1,5 +1,5 @@
 /**
- * The developer commands: `appos push`, `appos dev`, `appos publish` and the rest are dev/commands.mjs (once appOS's
+ * The developer commands: `alto push`, `alto dev`, `alto publish` and the rest are dev/commands.mjs (once appOS's
  * scripts/appos.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -9,9 +9,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /** The script's commands, as its usage() lists them; git runs git-credential, so help leaves it out. */
 const LISTED = ["push", "dev", "sign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
 export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
-/** What appos help says of them, beside devCommandsFile(), which it describes. */
+/** What alto help says of them, beside devCommandsFile(), which it describes. */
 export const DEV_HELP = `appos ${LISTED.join(" | ")} …
-                                  Build, sign, publish and push apps (appos push --help lists them all). A CLI run
+                                  Build, sign, publish and push apps (alto push --help lists them all). A CLI run
                                   from an appOS checkout runs that checkout's code.`;
 
 type DevCommands = { devCommand(argv: string[]): Promise<void> };
@@ -59,7 +59,7 @@ export async function runDevTool(argv: string[], io: { err: (text: string) => vo
   if (!commands) {
     const file = devCommandsFile();
     if (!file) {
-      io.err("appos: this install has no developer commands. Run them from an appOS checkout (node scripts/appos.mjs push …), or reinstall the appOS CLI.");
+      io.err("alto: this install has no developer commands. Run them from an appOS checkout (node scripts/appos.mjs push …), or reinstall the Alto CLI.");
       return 1;
     }
     commands = (await import(pathToFileURL(file).href)) as DevCommands;

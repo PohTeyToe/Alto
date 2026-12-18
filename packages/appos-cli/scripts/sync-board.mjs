@@ -1,4 +1,4 @@
-// The Board module (`appos board …`) is the Board CLI's code: assistant-ui/board `packages/cli`, copied here at one
+// The Board module (`alto board …`) is the Board CLI's code: assistant-ui/board `packages/cli`, copied here at one
 // commit of the Board's main. This copies its src (but the tests, and the files each CLI has its own of: OWN), three of its
 // docs (DOCS) and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
 // each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
@@ -18,7 +18,7 @@ const cli = resolve(import.meta.dirname, "..");
 const MANIFEST = join(cli, "board.json");
 
 /**
- * What the appOS CLI keeps of its own: which CLI this is (edition.ts), its sign-in (the Board copies it from here) and
+ * What the Alto CLI keeps of its own: which CLI this is (edition.ts), its sign-in (the Board copies it from here) and
  * how it updates itself.
  */
 const OWN = new Set(["src/edition.ts", "src/auth.ts", "src/self-update.ts", "src/release.ts"]);
@@ -86,11 +86,11 @@ if (process.argv[2] === "--check") {
   const gone = Object.keys(files).filter((place) => !want.has(place));
   if (differ.length || gone.length) {
     console.error(
-      `The appOS CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm -C packages/appos-cli sync:board in an appOS checkout once this lands, and push it (assistant-ui/appOS packages/appos-cli/scripts/sync-board.mjs).`,
+      `The Alto CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm -C packages/appos-cli sync:board in an appOS checkout once this lands, and push it (assistant-ui/appOS packages/appos-cli/scripts/sync-board.mjs).`,
     );
     process.exit(1);
   }
-  console.log(`The appOS CLI's copy of packages/cli is this Board's (${want.size} files).`);
+  console.log(`The Alto CLI's copy of packages/cli is this Board's (${want.size} files).`);
   process.exit(0);
 }
 

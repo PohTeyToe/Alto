@@ -62,7 +62,7 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
 }
 
 /**
- * Signs a .wbn as the key's did:key with the next build (nextBuild) in its manifest's alto.build, as `appos dev`
+ * Signs a .wbn as the key's did:key with the next build (nextBuild) in its manifest's alto.build, as `alto dev`
  * does: each bundle signed here is its own build, since a copy refuses a second bundle under a build it ran. A bundle
  * this can't rewrite (no manifest, or not packed by appOS's packer) is signed as it is.
  */

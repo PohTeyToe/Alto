@@ -28,7 +28,7 @@ export interface UpdateEntry {
   /** Absolute https URL of the signed bundle. */
   src: string;
   /**
-   * Optional: SHA-512 of the inner .wbn, hex (what `appos publish` writes).
+   * Optional: SHA-512 of the inner .wbn, hex (what `alto publish` writes).
    * The cloud uses a copy it already holds when this matches.
    */
   hash?: string;

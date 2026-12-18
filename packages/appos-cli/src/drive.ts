@@ -1,6 +1,6 @@
 /**
  * `appos drive …`: the person's file tree in the appOS cloud (workers/cloud/drive.ts), on the CLI's
- * own sign-in (`appos login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
+ * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
  *   appos drive [ls] [--all] [--json]           their folders and the files they own, each file by its path and id
@@ -30,7 +30,7 @@ export type Drive = { folders: DriveFolder[]; files: DriveFile[] };
 /** The cloud's answer to a drive call, or why it refused. */
 async function answerOf(host: string, res: Response): Promise<unknown> {
   const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
+  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
   if (!res.ok) {
     const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
     throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
@@ -152,7 +152,7 @@ export const DRIVE_HELP = `  appos drive [ls] [--all] [--json]
                                   now, use Delete forever in appOS's Trash.
   appos drive restore <file>      Take one of your files back out of Trash (appos drive ls --all lists them).
   Every drive command takes --host <host> (default: APPOS_SITE, else ${DEFAULT_SITE}) and uses your
-  sign-in there (appos login <host>).`;
+  sign-in there (alto login <host>).`;
 
 /** `appos drive …`. */
 export async function driveCommand(given: string[], io: Out): Promise<number> {

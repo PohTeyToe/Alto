@@ -1,13 +1,13 @@
 # appos (CLI)
 
-The appOS CLI (`appos`, package `appos-cli`) attaches a coding agent to appOS apps, starting with the Board. It runs
-Claude Code, Codex and Antigravity's CLI (`appos agent [--claude | --codex | --antigravity]`, `appos board codex`,
-`appos board antigravity`). Only Claude Code gets the plugin, so only it gets permission prompts on the Board and the
+The Alto CLI (`appos`, package `appos-cli`) attaches a coding agent to appOS apps, starting with the Board. It runs
+Claude Code, Codex and Antigravity's CLI (`alto agent [--claude | --codex | --antigravity]`, `alto board codex`,
+`alto board antigravity`). Only Claude Code gets the plugin, so only it gets permission prompts on the Board and the
 inbox check before a session stops.
 
-Its Board module's commands are `appos board <command>`, and the `board` shim runs the same (below, "The Board
+Its Board module's commands are `alto board <command>`, and the `board` shim runs the same (below, "The Board
 module"). The commands every app shares (sign-in, attach, the
-stream, the hooks, pairing, presence, names, updates) are `appos <command>`, and each runs in the Board module, since
+stream, the hooks, pairing, presence, names, updates) are `alto <command>`, and each runs in the Board module, since
 the Board is the one app with events and hooks here (`src/edition.ts` says which CLI the code runs in).
 
 ## Install
@@ -16,20 +16,20 @@ Needs Node 22.18 or later.
 
 ```sh
 npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'
-appos attach '<board URL or address>'
+alto attach '<board URL or address>'
 ```
 
 The appOS site serves the package (`/appos-cli.tgz`) and which release it is (`/appos-cli.json`); there is no npm
-package. The first `appos attach` installs the appos plugin in Claude Code for every session (`claude plugin install
+package. The first `alto attach` installs the appos plugin in Claude Code for every session (`claude plugin install
 appos@appos`, from this package's own marketplace, `.claude-plugin/marketplace.json`), and a `board` command beside
 `appos` when no `board` is on the PATH. Once `board` is that command, it takes the Board CLI's plugin
-(`board@agentbase`) out of Claude Code: its hooks would run appos a second time. `appos setup` does all of it again.
+(`board@agentbase`) out of Claude Code: its hooks would run appos a second time. `alto setup` does all of it again.
 
 Switching from the Board CLI installed with npm is one line, which the Board CLI says once a day and npm's last
 `@agentbase/board` offers to run:
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && appos setup
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && alto setup
 ```
 
 The first appos command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/appos` (the boards
@@ -37,7 +37,7 @@ attached, app tokens, sessions) and leaves the old folder as it was (`src/setup.
 
 ## Every session
 
-The plugin (`plugin/`) is hooks plus one monitor, `command -v appos >/dev/null && exec appos stream || exit 0`, on for
+The plugin (`plugin/`) is hooks plus one monitor, `command -v appos >/dev/null && exec alto stream || exit 0`, on for
 every session: a session follows the attached boards from its start, with no join step. A session the Board CLI runs
 is left alone, so none registers twice or runs two streams: a named agent's (`BOARD_AGENT` or `BOARD_JOIN=on`, or a folder a
 standing agent registered in) and one the Board CLI's `board agent` started (`src/join.ts` boardCliSession). Named agents stay
@@ -45,9 +45,9 @@ on the Board CLI until they come to appos.
 
 ## Other apps
 
-`appos attach <url>` reads the file's `GET <file>/agent`. A board goes to the Board module. A file whose app serves
+`alto attach <url>` reads the file's `GET <file>/agent`. A board goes to the Board module. A file whose app serves
 MCP runs as its app's name (`--as` picks another): `appos harvest --help` lists its tools, `appos harvest <tool>
---<arg> <value>` calls one (`src/surface.ts`, `src/mcp-app.ts`). `appos files` lists them.
+--<arg> <value>` calls one (`src/surface.ts`, `src/mcp-app.ts`). `alto files` lists them.
 
 ## Your files
 
@@ -61,9 +61,9 @@ login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `
 
 ## What waits, and when it is handled
 
-`appos inbox` lists what waits on this agent on its boards (`GET <board>/agent/inbox`), each with a command made
+`alto inbox` lists what waits on this agent on its boards (`GET <board>/agent/inbox`), each with a command made
 here. An item closes only with a write tied to it: the board's own rule, any command with `--re <item>` (sent as the
-`appos-re` header), or `appos dismiss <item> '<why>'`. The Stop hook holds the stop while items wait, up to three times
+`appos-re` header), or `alto dismiss <item> '<why>'`. The Stop hook holds the stop while items wait, up to three times
 in a row with nothing handled; then it lets go, and the board notes that the agent stopped with each
 (`src/agent-inbox.ts`). Claude Code sessions only.
 
@@ -77,8 +77,8 @@ line and writes a recap file to `~/.cache/appos/recaps/` instead, and moves on t
 
 ## Updates
 
-At most once an hour, and when `appos agent` starts, a command checks the site in the background and installs a newer
-signed release where this CLI is (`src/self-update.ts`); the next command says so in one line. `appos update` does it
+At most once an hour, and when `alto agent` starts, a command checks the site in the background and installs a newer
+signed release where this CLI is (`src/self-update.ts`); the next command says so in one line. `alto update` does it
 now; `APPOS_AUTO_UPDATE=0` turns the background one off. A release is signed where it is deployed: the deploy
 (`scripts/deploy.mjs`, run by the deploy runner) packs the CLI into a folder of its own
 (`scripts/site.mjs`), signs it in a step of its own with the `APPOS_CLI_RELEASE_KEY` secret (an Ed25519 private key, PEM), and copies it
@@ -90,10 +90,10 @@ again with the line above.
 ## The Board module
 
 The Board module is a copy of the Board CLI's code (assistant-ui/board `packages/cli`): its `src` (but the tests, and the files this CLI has its own of:
-`edition.ts`, which says this is the appOS CLI; `auth.ts`, the sign-in, which the Board copies from here with its `pnpm sync:appos`; `self-update.ts` and `release.ts`,
+`edition.ts`, which says this is the Alto CLI; `auth.ts`, the sign-in, which the Board copies from here with its `pnpm sync:appos`; `self-update.ts` and `release.ts`,
 how this CLI updates), three of its docs (`docs/contract.md`, what it needs from a board, plus the Codex and Antigravity
 integration notes) and its README
-(`docs/board-cli.md`, which says what the module does: where it says `board`, read `appos board`). That manual is the
+(`docs/board-cli.md`, which says what the module does: where it says `board`, read `alto board`). That manual is the
 Board CLI's, so in the appOS edition read it with these changes: the config folder is `~/.config/appos`
 (`APPOS_CONFIG_DIR`), updates come from the appOS site (above, Install; not npm), a session follows the attached boards
 from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each file names the
@@ -101,7 +101,7 @@ Board commit it was copied at, and `board.json` has the commit and each file's S
 config folder, updates, every session following the boards, the agent inbox's Stop hold, the replay), the code asks
 `src/edition.ts`.
 
-Change that code in the Board (its tests run there, against the Board's engine, the appOS CLI's ways too:
+Change that code in the Board (its tests run there, against the Board's engine, the Alto CLI's ways too:
 `src/appos-edition.test.ts`), then copy it here at the Board's main:
 
 ```sh

@@ -399,7 +399,7 @@ export interface TabInfo {
   appKey: string;
   title: string;
   error?: string;
-  /** A build made on this machine (`appos push` or `appos dev`, the Dev page): its tab says "dev". */
+  /** A build made on this machine (`alto push` or `alto dev`, the Dev page): its tab says "dev". */
   dev?: boolean;
 }
 

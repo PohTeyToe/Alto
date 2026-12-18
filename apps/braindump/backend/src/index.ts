@@ -3,7 +3,7 @@
 //
 //   Through appOS, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through appOS, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
-//     (alto.mcp) and the platform hands to onMcp(). The appOS CLI reaches the same tools: `appos attach <link>`,
+//     (alto.mcp) and the platform hands to onMcp(). The appOS CLI reaches the same tools: `alto attach <link>`,
 //     then `appos braindump <tool>`.
 //
 // Who calls is the person the platform verified, with their role on the file (@assistant-ui/appos/statewire's checks); nobody gets

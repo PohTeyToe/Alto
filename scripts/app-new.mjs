@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // pnpm app:new <name> [<Title>] [--single] [--description <text>]: a new appOS app, apps/<name>, as a copy of the baseline app (apps/baseline), which
 // has every feature apps share and nothing else: auto updates from its own feed, a Statewire host for the page's live
-// state, an MCP server for agents (which the appOS CLI reaches with `appos attach`), and the kit's look (appos-ui/kit).
+// state, an MCP server for agents (which the appOS CLI reaches with `alto attach`), and the kit's look (appos-ui/kit).
 //
 //   - Copies apps/baseline to apps/<name>, with Baseline and baseline, as whole words, renamed to <Title> and <name>,
 //     and a dev port of its own. Where Baseline is code (its LiveWorker class, alto.actors, a files kind) it becomes
 //     the title as a class name instead: Kit Check is KitCheck, Café & Co is CafeCo, 3D viewer is App3DViewer. Its manifest's description is --description, or empty: the baseline's is about the
 //     baseline, and the App Store shows it.
-//   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `appos keygen`, and its
+//   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `alto keygen`, and its
 //     identity, workers/dashboard/public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
 //     straight there. The copy drops the baseline's alto.extension, which makes an app file-based, opening on a
@@ -93,7 +93,7 @@ function newApp({ repo, name, title, key, single = false, description = "" }) {
   mkdirSync(resolve(key, ".."), { recursive: true });
   const made = execFileSync(process.execPath, [join(import.meta.dirname, "appos.mjs"), "keygen", key, "--did", did], { encoding: "utf8" });
   const multikey = /^Multikey:\s+(\S+)$/m.exec(made)?.[1];
-  if (!multikey) throw new Error("app:new: appos keygen didn't print the key's Multikey.");
+  if (!multikey) throw new Error("app:new: alto keygen didn't print the key's Multikey.");
   mkdirSync(feed, { recursive: true });
   const vm = `${did}#appos`;
   const document = {

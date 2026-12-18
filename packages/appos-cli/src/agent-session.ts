@@ -1,16 +1,16 @@
 /**
- * `appos session …`: appOS agent sessions (Agents in appOS's menu; workers/cloud/agent-session.ts), on the CLI's own sign-in
- * (`appos login <host>`): the device login's access token as the bearer at `/api/cloud/cli/agents`.
+ * `alto session …`: appOS agent sessions (Agents in appOS's menu; workers/cloud/agent-session.ts), on the CLI's own sign-in
+ * (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/agents`.
  *
- *   appos session ls [--json]                          your sessions
- *   appos session new [name] [--json]                  a new one, and its URL
- *   appos session open <id> <address> [--as <alias>] [--view]
+ *   alto session ls [--json]                          your sessions
+ *   alto session new [name] [--json]                  a new one, and its URL
+ *   alto session open <id> <address> [--as <alias>] [--view]
  *                                                      opens one of your files in it (its address in appOS)
- *   appos session close <id> <alias>                   closes it
- *   appos session end <id>                             ends the session (every agent disconnected, every file closed)
- *   appos session connect <url|id>                     connects this machine's agent: a grant on the session for this
+ *   alto session close <id> <alias>                   closes it
+ *   alto session end <id>                             ends the session (every agent disconnected, every file closed)
+ *   alto session connect <url|id>                     connects this machine's agent: a grant on the session for this
  *                                                      CLI, kept here (its refresh token rotates on every use)
- *   appos session headers <id>                         an access token for it, as the JSON headers harness-launcher's
+ *   alto session headers <id>                         an access token for it, as the JSON headers harness-launcher's
  *                                                      headersCommand reads: {"Authorization":"Bearer …"}
  *
  * All take `--host <host>` (the appOS site by default). Nothing here prints a refresh token; `headers` prints the
@@ -34,7 +34,7 @@ const grants = () => readJson<Record<string, Grant>>(grantsFile(), {});
 
 async function answerOf(host: string, res: Response): Promise<any> {
   const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
+  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: alto login ${host}`);
   if (!res.ok) {
     const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
     throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
@@ -121,14 +121,14 @@ const fresh = (g: Grant | undefined) => (g?.access && (g.expiresAt ?? 0) > Date.
  */
 async function accessToken(id: string): Promise<string> {
   const kept = grants()[id];
-  if (!kept) throw new Usage(`This machine isn't connected to ${id}. Run: appos session connect ${id}`);
+  if (!kept) throw new Usage(`This machine isn't connected to ${id}. Run: alto session connect ${id}`);
   return fresh(kept) ?? withGrants(() => refresh(id));
 }
 
 async function refresh(id: string): Promise<string> {
   const all = grants();
   const g = all[id];
-  if (!g) throw new Usage(`This machine isn't connected to ${id}. Run: appos session connect ${id}`);
+  if (!g) throw new Usage(`This machine isn't connected to ${id}. Run: alto session connect ${id}`);
   const access = fresh(g);
   if (access) return access;
   const origin = new URL(g.url).origin;
@@ -143,7 +143,7 @@ async function refresh(id: string): Promise<string> {
     if (out?.error === "invalid_grant") {
       delete all[id];
       writeJson(grantsFile(), all);
-      throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: appos session connect ${id}`);
+      throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: alto session connect ${id}`);
     }
     throw new Refused(out?.error ?? `http-${res.status}`, out?.error_description ?? `${origin} answered ${res.status}.`);
   }
@@ -161,24 +161,24 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
   switch (sub) {
     case "ls": {
       const { sessions } = (await call(host, "")) as { sessions: View[] };
-      io.out(json ? JSON.stringify({ sessions }) : sessions.length ? sessions.map(line).join("\n") : "No agent sessions. Start one: appos session new [name]");
+      io.out(json ? JSON.stringify({ sessions }) : sessions.length ? sessions.map(line).join("\n") : "No agent sessions. Start one: alto session new [name]");
       return 0;
     }
     case "new": {
       const { session } = (await call(host, "", "POST", pos[0] ? { name: pos.join(" ") } : {})) as { session: View };
-      io.out(json ? JSON.stringify({ session }) : `${line(session)}\nOpen files in it: appos session open ${session.id} <address> [--as <alias>]`);
+      io.out(json ? JSON.stringify({ session }) : `${line(session)}\nOpen files in it: alto session open ${session.id} <address> [--as <alias>]`);
       return 0;
     }
     case "open": {
       const id = idOf(pos[0]);
-      if (!pos[1]) throw new Usage("Usage: appos session open <id> <address> [--as <alias>] [--view]");
+      if (!pos[1]) throw new Usage("Usage: alto session open <id> <address> [--as <alias>] [--view]");
       const { session } = (await call(host, `/${id}/files`, "POST", { path: pos[1], ...(flag(args, "as") ? { alias: flag(args, "as") } : {}), ...(has(args, "view") ? { role: "viewer" } : {}) })) as { session: View };
       io.out(json ? JSON.stringify({ session }) : session.files.map((f) => `${f.alias}  ${f.name}  ${f.role}  ${f.tools.length} tools, ${f.events.length} events`).join("\n"));
       return 0;
     }
     case "close": {
       const id = idOf(pos[0]);
-      if (!pos[1]) throw new Usage("Usage: appos session close <id> <alias>");
+      if (!pos[1]) throw new Usage("Usage: alto session close <id> <alias>");
       await call(host, `/${id}/files/${encodeURIComponent(pos[1])}`, "DELETE");
       io.out(`Closed ${pos[1]}.`);
       return 0;
@@ -198,7 +198,7 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
         all[id] = { url: made.url, refresh: made.refresh_token };
         writeJson(grantsFile(), all);
       });
-      io.out(`Connected this machine to ${made.url}.\nharness-launcher: "headersCommand": "appos session headers ${id}"`);
+      io.out(`Connected this machine to ${made.url}.\nharness-launcher: "headersCommand": "alto session headers ${id}"`);
       return 0;
     }
     case "headers": {
@@ -207,6 +207,6 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
       return 0;
     }
     default:
-      throw new Usage("appos session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id> | connect <url|id> | headers <id>");
+      throw new Usage("alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id> | connect <url|id> | headers <id>");
   }
 }

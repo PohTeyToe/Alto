@@ -93,7 +93,7 @@ async function pack() {
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
     importsResolve(dir);
     // The whole CLI as one file, as appOS's dev server serves it at /__appos/cli.mjs: the install's developer commands run
-    // from it (src/dev-tool.ts), and git credential helpers that appos git-setup set up before name it.
+    // from it (src/dev-tool.ts), and git credential helpers that alto git-setup set up before name it.
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
     // Imported here, not at the top: it loads vite, and --sign (which holds the release key) must load only node's own
     // modules and src/release.ts.

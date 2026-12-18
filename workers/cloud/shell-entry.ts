@@ -1174,7 +1174,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
     const as = new URL(request.url).searchParams.get("as");
     if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);
-    // Agent sessions (agent-session.ts): the Agents page's, or appos session on the CLI's device login.
+    // Agent sessions (agent-session.ts): the Agents page's, or alto session on the CLI's device login.
     if (path === "/agents" || path.startsWith("/agents/") || path === "/cli/agents" || path.startsWith("/cli/agents/")) {
       return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports });
     }

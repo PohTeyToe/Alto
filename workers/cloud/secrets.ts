@@ -1,6 +1,6 @@
 // An app's server secrets: the environment its alto.server module gets in
 // the cloud (worker.ts), never part of the bundle. The publisher sets them
-// with `appos secrets <dir> --key <keyfile>`, which signs them with the key
+// with `alto secrets <dir> --key <keyfile>`, which signs them with the key
 // that signs the app's bundles, or without --key by Mint, with the key it holds for the app (mint.ts mintSignSecrets):
 //
 //   POST /api/cloud/secrets/<did>   { payload, sig, values }   (base64url)

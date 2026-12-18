@@ -136,7 +136,7 @@ async function cloud(path: string, init: RequestInit): Promise<any> {
 const call = (op: string, input: Record<string, unknown> = {}) =>
   cloud("call", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, input }) });
 
-/** The files under `dir` a pack takes, as packFiles takes them: packWalk's, so .env and other dot files stay out, as with appos pack. */
+/** The files under `dir` a pack takes, as packFiles takes them: packWalk's, so .env and other dot files stay out, as with alto pack. */
 function filesIn(dir: string, built: boolean) {
   return packWalk(dir, built).map((p) => ({ path: packPath(dir, p), body: readFileSync(p) }));
 }

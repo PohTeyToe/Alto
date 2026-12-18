@@ -40,7 +40,7 @@ The app's feed is the `updates.json` that lists its builds. For a `did:web` or `
 ```
 
 - The DID document is the publisher's say now: Alto reads it again with every identity check (every 10 minutes while the app runs), so moving the feed there moves every copy. When it differs from `alto.update`, the DID's wins.
-- `alto.update` in the manifest is the feed for a `did:key` app, which has no DID document, and the fallback when the document names none. The URL is inside the signed bundle, so nobody else can change it. `appos publish` warns when the two differ.
+- `alto.update` in the manifest is the feed for a `did:key` app, which has no DID document, and the fallback when the document names none. The URL is inside the signed bundle, so nobody else can change it. `alto publish` warns when the two differ.
 - Either way it must be `https` on port 443, on a public host: no IP addresses, `localhost`, `.local` or other special-use names. A custom feed or channel picked in App info still comes first, and every build a feed lists is checked against the DID's keys.
 
 ## Where an app came from
@@ -76,7 +76,7 @@ The manifest's `alto.minimumBuild` is a different thing: `{ "build": 50, "minimu
 - **What the person sees.** Alto moves the app to a build at or above the floor from its feed, its file's host or the cloud. If none has one yet, the app says this version is too old to open and stays installed with its data; Update asks again. Alto never tells the person to remove it.
 - **What it doesn't add.** The DID document already decides whether a copy runs: one that stops listing the signing key stops every copy ([Signing](02-signing.md#what-the-sandbox-checks)). The floor is the narrower tool, which stops old builds and keeps the app.
 
-Put the floor in the document only after the build that reaches it is published. `appos publish` refuses a build below the document's floor, and so do `appos push` and `appos dev` when they sign it. Neither `appos sign` nor a push of a bundle signed already checks it.
+Put the floor in the document only after the build that reaches it is published. `alto publish` refuses a build below the document's floor, and so do `alto push` and `alto dev` when they sign it. Neither `alto sign` nor a push of a bundle signed already checks it.
 
 ## Move to another DID
 
@@ -140,13 +140,13 @@ A channel is another feed. List them in `alto.channels`:
 ## Publish a build
 
 ```sh
-pnpm appos publish ./my-app --key todo.key --out site/apps/todo
+pnpm alto publish ./my-app --key todo.key --out site/apps/todo
 # → site/apps/todo/todo-2.3.1-42.wbn, listed in site/apps/todo/updates.json
-pnpm appos publish ./my-app --key todo.key --out site/apps/todo --channel beta
+pnpm alto publish ./my-app --key todo.key --out site/apps/todo --channel beta
 # → listed in site/apps/todo/updates-beta.json
 ```
 
-`appos publish` signs the folder like `appos sign` and adds the build to the channel's feed in `--out`. It refuses a build number that isn't above the feed's highest, or that another feed there already lists. Raise `alto.build` first. Upload the folder so the manifest's URLs point at its feeds.
+`alto publish` signs the folder like `alto sign` and adds the build to the channel's feed in `--out`. It refuses a build number that isn't above the feed's highest, or that another feed there already lists. Raise `alto.build` first. Upload the folder so the manifest's URLs point at its feeds.
 
 ## Promote a build
 

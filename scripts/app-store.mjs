@@ -67,7 +67,7 @@ export async function changedSinceNewest(did, app, title, buildAs) {
 }
 
 /**
- * The hash of the build `appos publish <app> --no-build` would sign from the app's dist/ (`appos pack` packs it the same
+ * The hash of the build `alto publish <app> --no-build` would sign from the app's dist/ (`alto pack` packs it the same
  * way): what the cloud knows a build by, so an app built as its newest build is found there by it: its build hash,
  * which signing doesn't change.
  */

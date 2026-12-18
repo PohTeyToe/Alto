@@ -1,9 +1,9 @@
 /**
- * The appOS CLI keeps itself current from the appOS site. The site serves
+ * The Alto CLI keeps itself current from the appOS site. The site serves
  * the package at `/appos-cli.tgz` and which release it is at `/appos-cli.json`: `{ name, version, stamp?, build,
  * sha256, signature }` (scripts/site.mjs writes both as the deploy builds the site). So a deploy is all
  * it takes to ship a CLI change:
- *   - At most once an hour, and when `appos agent` starts, a command starts `appos update --background` beside itself
+ *   - At most once an hour, and when `alto agent` starts, a command starts `alto update --background` beside itself
  *     (detached: the command never waits for it). That asks the site which CLI it serves and installs it when it is
  *     newer than the CLI on disk: by version, then by build stamp (scripts/stamp.mjs: the time of the commit that first
  *     packed this package; a deploy that packs the same package serves the live release again, scripts/site.mjs).
@@ -11,9 +11,9 @@
  *   - It installs the way npm's global install was made: `npm install --global --prefix <prefix> <package>`. A
  *     checkout's CLI updates with git pull and a build, and one from anywhere else (npx) with npm: neither updates
  *     itself (update.ts installOf).
- *   - Quiet: the next command says it in one line on stderr, "appos updated to 0.1.1 (built Nov 27, 2:05 PM)", and nothing
+ *   - Quiet: the next command says it in one line on stderr, "alto updated to 0.1.1 (built Nov 27, 2:05 PM)", and nothing
  *     is said otherwise. An install that fails is said once for that CLI, and tried again a day later.
- *   - `appos update` does it now and says what it did. APPOS_AUTO_UPDATE=0 turns the background one off.
+ *   - `alto update` does it now and says what it did. APPOS_AUTO_UPDATE=0 turns the background one off.
  *   - Safety: only a signed release (release.ts), with no way around it. The site says the release's build number and
  *     signature, and the signature must verify, by a key pinned in release.ts, over the exact bytes npm is then given
  *     and the name, version, stamp and build the site said: so neither the site nor its host can put code of its own
@@ -34,7 +34,7 @@ import { gunzipSync } from "node:zlib";
 import { isLoopback } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
-import { refreshPlugin } from "./setup.ts";
+import { refreshPlugin, refreshShim } from "./setup.ts";
 import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
 /** An appOS CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
@@ -45,7 +45,7 @@ const PACKAGE = "appos-cli";
 /** The appOS site this CLI updates from (APPOS_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
 export const siteOf = () => (process.env.APPOS_SITE || DEFAULT_SITE).replace(/\/+$/, "");
-/** How often a command starts a check at most; one that `appos agent` or a refusal forces, at most once a minute. */
+/** How often a command starts a check at most; one that `alto agent` or a refusal forces, at most once a minute. */
 const CHECK_EVERY_MS = 3600_000;
 const FORCED_EVERY_MS = 60_000;
 /** A failed install of one CLI is tried again (in the background) after a day. */
@@ -220,14 +220,17 @@ const detached = (command: string, args: string[]) => {
 };
 
 /**
- * Starts `appos update --background` beside this command when a check is due: an hour since the last (`force`, at
- * `appos agent` start or when a board refused this CLI as too old: a minute). Only a CLI that updates itself. Never
+ * Starts `alto update --background` beside this command when a check is due: an hour since the last (`force`, at
+ * `alto agent` start or when a board refused this CLI as too old: a minute). Only a CLI that updates itself. Never
  * waits, never throws; true when it started one.
  */
 export function autoUpdate(options: { force?: boolean } = {}): boolean {
   // The Claude Code plugin this package ships, once it differs from the copy Claude Code runs (setup.ts refreshPlugin).
   try {
-    if (installOf(CLI_DIR).kind === "npm") refreshPlugin();
+    if (installOf(CLI_DIR).kind === "npm") {
+      refreshPlugin();
+      refreshShim();
+    }
   } catch {
     // Never in a command's way.
   }
@@ -252,9 +255,9 @@ export function newsLine(): string | undefined {
   }
   const news = readJson<{ updated?: Cli; failed?: Cli & { why?: string }; refused?: Cli & { why?: string } }>(mine, {});
   rmSync(mine, { force: true });
-  if (news.updated?.version) return `appos updated to ${cliName(news.updated)}`;
-  if (news.refused?.version) return `appos: the newer appOS CLI ${cliName(news.refused)} isn't installed${news.refused.why ? `: ${news.refused.why}` : ""}. This CLI stays as it is.`;
-  if (news.failed?.version) return `appos: installing the newer appOS CLI ${cliName(news.failed)} failed${news.failed.why ? `: ${news.failed.why}` : ""}. Try it again: appos update`;
+  if (news.updated?.version) return `alto updated to ${cliName(news.updated)}`;
+  if (news.refused?.version) return `alto: the newer appOS CLI ${cliName(news.refused)} isn't installed${news.refused.why ? `: ${news.refused.why}` : ""}. This CLI stays as it is.`;
+  if (news.failed?.version) return `alto: installing the newer appOS CLI ${cliName(news.failed)} failed${news.failed.why ? `: ${news.failed.why}` : ""}. Try it again: alto update`;
   return undefined;
 }
 
@@ -288,7 +291,7 @@ class Refused extends Error {}
 type Verified = { bytes: Uint8Array; to: Cli; build: number; sha256: string };
 
 /**
- * `appos update`: installs the CLI the site serves when it is newer than the one on disk and a release signed by one
+ * `alto update`: installs the CLI the site serves when it is newer than the one on disk and a release signed by one
  * of RELEASE_KEYS (release.ts). In the background (`background`) it says nothing itself: it leaves
  * the news for the next command (newsLine), and a CLI that failed to install, or was refused, waits a day before it is
  * tried again.

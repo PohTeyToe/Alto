@@ -1,7 +1,7 @@
 /**
- * `appos`: the appOS CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
- * commands go by the app's command name: `appos board …` is the Board's, its built-in module (cli.ts, the Board CLI's
- * commands as they were), which the `board` shim also runs (setup.ts); `appos <command> …` of a file attached here on
+ * `appos`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
+ * commands go by the app's command name: `alto board …` is the Board's, its built-in module (cli.ts, the Board CLI's
+ * commands as they were), which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on
  * MCP calls its tools (surface.ts, mcp-app.ts).
  *
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
@@ -51,52 +51,52 @@ export const OWN = new Set([
 /** The apps' commands this CLI has built in. */
 const APPS = new Set(["board"]);
 
-export const HELP = `appos: the appOS CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to appOS apps, the Board first.
+export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to appOS apps, the Board first.
 
-  appos attach <url|address> [--as <name>]
+  alto attach <url|address> [--as <name>]
                                   Attach a file (its URL or its address in appOS) here, signing you in when needed.
                                   A board goes to the Board's commands; a file of an app with an MCP server runs as
-                                  its app's name (--as: another), its tools as appos <name> <tool> --<arg> <value>.
+                                  its app's name (--as: another), its tools as alto <name> <tool> --<arg> <value>.
                                   The first time, it installs the appos plugin in Claude Code for every session, and
                                   a board command (when the name is free).
-  appos files [--json]            The files attached here that aren't boards (appos board boards lists those).
-  appos inbox [--json]            What waits on this agent on its boards, each with the command that handles it.
-  appos dismiss <item> '<why>'    An item that needs nothing: closed, and its owner sees why.
+  alto files [--json]            The files attached here that aren't boards (alto board boards lists those).
+  alto inbox [--json]            What waits on this agent on its boards, each with the command that handles it.
+  alto dismiss <item> '<why>'    An item that needs nothing: closed, and its owner sees why.
   … --re <item>                   On any command: the write handles that item (the board marks it handled).
-  appos detach <name>             Let a file go (a board: appos board detach <PREFIX>).
-  appos <name> [--help]           The tools of the file attached as <name>, with their arguments.
-  appos <name> <tool> --<arg> <value> … [--json]
+  alto detach <name>             Let a file go (a board: alto board detach <PREFIX>).
+  alto <name> [--help]           The tools of the file attached as <name>, with their arguments.
+  alto <name> <tool> --<arg> <value> … [--json]
                                   Call one: a number, a boolean or JSON where its schema says so, else the text.
-  appos setup [--no-plugin] [--no-shim]
+  alto setup [--no-plugin] [--no-shim]
                                   Install the appos plugin in Claude Code and the board command again.
-  appos board <command> …         The Board's commands (appos board help lists them). board <command> runs the same
+  alto board <command> …         The Board's commands (alto board help lists them). board <command> runs the same
                                   where setup added it.
-  appos login [<url>] | logout [<url>] | whoami [<url>]
+  alto login [<url>] | logout [<url>] | whoami [<url>]
                                   Sign in with a file's host (without a URL: each attached board's). Without a URL,
-                                  logout and whoami cover every app sign-in kept here; appos host logout ends the
+                                  logout and whoami cover every app sign-in kept here; alto host logout ends the
                                   sign-in for host actions.
 ${HOST_HELP}
 ${DRIVE_HELP}
-  appos session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
+  alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
                                   Your appOS agent sessions (Agents, in appOS's menu): one MCP server you connect any agent to,
                                   and the files you open in it for the agent.
-  appos session connect <url|id>  Connect this machine's agent to a session; appos session headers <id> prints its
+  alto session connect <url|id>  Connect this machine's agent to a session; alto session headers <id> prints its
                                   headers (harness-launcher's headersCommand).
-  appos stream                    The attached boards' events, as the plugin's monitor runs it.
+  alto stream                    The attached boards' events, as the plugin's monitor runs it.
   appos events | ping | hook <Event> | skill | connect | rename '<name>' | leave
-                                  The Board's commands of these names (appos board help describes each).
+                                  The Board's commands of these names (alto board help describes each).
   appos pair <code>               Print the command that pairs your device (by the code its Board page shows) with
                                   this machine.
-  appos devices [remove <code>]   The devices paired with this machine (appos board help says more).
-  appos agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]
+  appos devices [remove <code>]   The devices paired with this machine (alto board help says more).
+  alto agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]
                                   A coding agent on the board: Claude Code with the appos plugin for that run, Codex or
                                   Antigravity's CLI (in a terminal with no flag, it asks which). --channels (Claude
                                   Code, a trial): the boards' events through a Claude Code channel. Claude Code may
                                   ask you to confirm it.
-  appos update                    Install the appOS CLI the appOS site serves, when it is a newer signed release. The
+  alto update                    Install the Alto CLI the appOS site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
   ${DEV_HELP}
-  appos version | help
+  alto version | help
 
 Config: ~/.config/appos (APPOS_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
 
@@ -108,7 +108,7 @@ export function takeRe(argv: string[]): { argv: string[]; re?: string } {
   const at = argv.findIndex((a) => a === "--re" || a.startsWith("--re="));
   if (at === -1) return { argv };
   const re = argv[at]!.startsWith("--re=") ? argv[at]!.slice(5) : argv[at + 1];
-  if (!re || !ITEM_ID.test(re)) throw new Usage("--re takes an item's id, as appos inbox lists it: --re words:m_123.");
+  if (!re || !ITEM_ID.test(re)) throw new Usage("--re takes an item's id, as alto inbox lists it: --re words:m_123.");
   return { argv: [...argv.slice(0, at), ...argv.slice(at + (argv[at]!.startsWith("--re=") ? 1 : 2))], re };
 }
 
@@ -124,7 +124,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
     return 2;
   }
   const [command = "help", ...rest] = argv;
-  if (copied && command !== "hook" && command !== "stream" && command !== "monitor") io.err(`appos: copied the Board CLI's settings from ${copied} (it stays as it was).`);
+  if (copied && command !== "hook" && command !== "stream" && command !== "monitor") io.err(`alto: copied the Board CLI's settings from ${copied} (it stays as it was).`);
   switch (command) {
     case "help":
     case "--help":
@@ -155,7 +155,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
     }
     if (command === "dismiss") {
       const [id, ...why] = rest;
-      if (!id || !ITEM_ID.test(id) || !why.join(" ").trim()) throw new Usage("Usage: appos dismiss <item> '<why it needs nothing>' (appos inbox lists the items).");
+      if (!id || !ITEM_ID.test(id) || !why.join(" ").trim()) throw new Usage("Usage: alto dismiss <item> '<why it needs nothing>' (alto inbox lists the items).");
       const board = await dismiss(attached(), id, why.join(" ").trim());
       if (!board) throw new Usage(`No item ${id} waits on you on your boards (handled already, or another agent's).`);
       io.out(`Dismissed ${id} on ${board.prefix}: its owner sees why.`);
@@ -175,7 +175,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
     const file = files()[command];
     if (file) {
       if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "appos-cli", version: CLI_VERSION });
-      io.err(`appos: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
+      io.err(`alto: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
       return 1;
     }
   } catch (error) {
@@ -183,11 +183,11 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
       io.err(error.message);
       return 2;
     }
-    io.err(`appos: ${error instanceof Error ? error.message : String(error)}`);
+    io.err(`alto: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
   if (!OWN.has(command)) {
-    io.err(`appos: unknown command ${JSON.stringify(command).slice(0, 80)}. An app's commands go by its name (appos board ${command} …). appos help lists the rest.`);
+    io.err(`alto: unknown command ${JSON.stringify(command).slice(0, 80)}. An app's commands go by its name (alto board ${command} …). alto help lists the rest.`);
     return 2;
   }
   return afterAttach(await board(argv, io), io, command);
@@ -206,7 +206,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
 const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive", "session", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair"]);
 
 /**
- * `appos attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its
+ * `alto attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its
  * command. A board, or a URL this can't tell is anything else: undefined, and the Board module attaches it as before.
  */
 async function attachFile(argv: string[], io: Out): Promise<number | undefined> {
@@ -214,8 +214,8 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   const url = parsed._[0];
   if (!url || !/^https?:\/\//.test(url)) return undefined;
   const named = flag(parsed, "as");
-  if (has(parsed, "as") && !named) throw new Usage("--as takes a name: appos attach <url> --as <name>.");
-  // Signed out of the file's host (on a personal host, for its app): the Board module's sign-in (appos login <url>), then
+  if (has(parsed, "as") && !named) throw new Usage("--as takes a name: alto attach <url> --as <name>.");
+  // Signed out of the file's host (on a personal host, for its app): the Board module's sign-in (alto login <url>), then
   // once more.
   const signedIn = async <T>(at: string, work: () => Promise<T>): Promise<T> => {
     try {
@@ -243,7 +243,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(command)) throw new Usage(`${JSON.stringify(command).slice(0, 40)} isn't a name: up to 32 lowercase letters, digits and dashes, starting with a letter.`);
   const all = files();
   if (TAKEN.has(command)) throw new Usage(`${command} is one of appos's own commands: attach it with --as <name>.`);
-  if (all[command] && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or appos detach ${command} first.`);
+  if (all[command] && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or alto detach ${command} first.`);
   const entry: FileEntry = {
     url: found.url,
     app: found.app,
@@ -260,7 +260,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
 function listFiles(argv: string[], io: Out): number {
   const all = Object.values(files());
   if (argv.includes("--json")) io.out(JSON.stringify({ files: all }));
-  else if (!all.length) io.out("No files attached here but boards (appos board boards lists those).");
+  else if (!all.length) io.out("No files attached here but boards (alto board boards lists those).");
   else for (const f of all) io.out(`${f.command}  ${f.surface}  ${f.url}`);
   return 0;
 }

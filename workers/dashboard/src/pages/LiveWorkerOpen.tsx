@@ -10,7 +10,7 @@ import type { HostFile } from "../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { addHost, loadHosts } from "../lib/live-workers/saved-hosts";
 
-// A file's link by its LiveWorker id: /apps/<host>-<Class>-<key>[/<page>], as `appos host new` prints it and as an
+// A file's link by its LiveWorker id: /apps/<host>-<Class>-<key>[/<page>], as `alto host new` prints it and as an
 // agent or another device knows a file. /apps/ otherwise names this device's live file (src/lib/app-url.ts), which a
 // LiveWorker id never is, so the link opens here as Home and the Files app open a host's file: this device's live file
 // for it (made the first time, its app got from what the host names when it isn't here), then its tab, on the link's

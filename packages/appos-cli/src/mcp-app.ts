@@ -1,6 +1,6 @@
 /**
- * `appos <command> <tool> --<arg> <value>`: a tool of an attached file's MCP server, with
- * MCP's own client over streamable HTTP and this CLI's sign-in. `appos <command>` or `--help` lists the tools, each
+ * `alto <command> <tool> --<arg> <value>`: a tool of an attached file's MCP server, with
+ * MCP's own client over streamable HTTP and this CLI's sign-in. `alto <command>` or `--help` lists the tools, each
  * with its arguments. A value is read as its argument's schema types it: a number, a boolean, or JSON for an object or
  * a list; any other is the text as typed.
  */
@@ -82,7 +82,7 @@ function argumentsOf(argv: readonly string[], tool: Tool): Record<string, unknow
   return out;
 }
 
-/** The tools, as `appos <command> --help` lists them. */
+/** The tools, as `alto <command> --help` lists them. */
 function toolsText(command: string, tools: readonly Tool[]): string {
   if (!tools.length) return `${command} has no tools.`;
   const lines = [`appos ${command} <tool> --<argument> <value>`, ""];
@@ -96,7 +96,7 @@ function toolsText(command: string, tools: readonly Tool[]): string {
   return lines.join("\n");
 }
 
-/** Runs `appos <command> …` on the file's MCP server; its exit code. */
+/** Runs `alto <command> …` on the file's MCP server; its exit code. */
 export async function runMcp(file: FileEntry, argv: readonly string[], io: Out, caller: McpCaller): Promise<number> {
   const json = argv.includes("--json");
   const rest = argv.filter((a) => a !== "--json");

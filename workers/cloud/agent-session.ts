@@ -440,7 +440,7 @@ export class AgentSession extends DurableObject<Env> {
   }
 
   /**
-   * appOS's own CLI on its person's device login (`appos session connect`): a grant for client appos-cli, redeemed at
+   * appOS's own CLI on its person's device login (`alto session connect`): a grant for client appos-cli, redeemed at
    * once, and its first refresh token. The device login is the person already, so no page asks.
    */
   async cliGrant(user: string, device: string | undefined): Promise<{ grant: string; refresh: string } | null> {

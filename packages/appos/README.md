@@ -147,7 +147,7 @@ go to its server in the appOS cloud, and only there: signed out they answer
 and with the cloud unreachable 503 `{ "error": "cloud-unavailable" }`. Only
 with no appOS shell (the page in a tab of its own, or embedded in a site with
 appos-host) does the same module run in the app's page. Like every
-file of a bundle, the server's code is public: secrets go in `appos secrets`,
+file of a bundle, the server's code is public: secrets go in `alto secrets`,
 which its LiveWorkers get as `env` too (a Next app's `.env` files, else the
 app's `.env` or `--env <file>`).
 
@@ -195,7 +195,7 @@ in `appos()`: the build then fails when no page links a manifest. `next dev` is
 untouched. Nothing else to install: the adapter bundles route handlers with
 `esbuild-wasm`, a dependency with no install script.
 
-A build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`
+A build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `alto pack`
 does, or a site that embeds the app and builds it for appOS) is only for appOS:
 it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,
 so the two can run at the same time. It checks its own types with

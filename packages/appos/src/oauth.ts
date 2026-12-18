@@ -5,7 +5,7 @@
 /**
  * Experimental. A provider an app signs in to, described once and passed by the page (liveWorker.oauth(client)) and the
  * backend (env.alto.oauth(client).token()) alike. No id or secret in it: clientId and clientSecret NAME config values
- * (the publisher's secrets, `appos secrets`, else the client the file's owner gives this host).
+ * (the publisher's secrets, `alto secrets`, else the client the file's owner gives this host).
  */
 export interface OAuthClient {
   /** The provider's authorization URL (https). */

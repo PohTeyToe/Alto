@@ -29,7 +29,7 @@ export interface InstalledApp {
   /** The did:key of the key in this device's key store that signs it. */
   signedHere?: string;
   /**
-   * did:key apps: "created" here (dev apps, appos push) or "imported" as an
+   * did:key apps: "created" here (dev apps, alto push) or "imported" as an
    * unsigned .wbn that this device signed. Missing on older installs.
    */
   provenance?: Provenance;
@@ -196,7 +196,7 @@ interface SandboxState {
 /**
  * Where the app came from and how it behaves under updates (src/lib/app-source.ts): "did", its DID for an app
  * got from a URL, the store or an upload with a feed to follow; a dropped or picked file with none (browsers expose
- * only its name), an `appos push` slot, a promoted dev app's name, or "Fork of <name>" for a fork made here
+ * only its name), an `alto push` slot, a promoted dev app's name, or "Fork of <name>" for a fork made here
  * (src/lib/fork.ts); or "url", an app from a URL (a server's, no DID). Installs before AUI-964 may store a signed app's
  * URL or file name: read as its DID (stored()).
  */
@@ -225,7 +225,7 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
   return app.source?.value || app.name;
 }
 
-/** A build made on this machine: an `appos push` or `appos dev` slot, or a Dev page app. Its tab says "dev". */
+/** A build made on this machine: an `alto push` or `alto dev` slot, or a Dev page app. Its tab says "dev". */
 export function isDevBuild(app: Pick<InstalledApp, "source">): boolean {
   return app.source?.kind === "push" || app.source?.kind === "dev";
 }
@@ -311,7 +311,7 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
         `This app's manifest says it is ${declared} (alto.did). Install the bundle its publisher signed, or remove alto.did to install it as your own app.`,
       );
     }
-    // Each bundle signed here is the next build of its key (signBuild), as `appos dev` does.
+    // Each bundle signed here is the next build of its key (signBuild), as `alto dev` does.
     signedHere = reuseKey ?? (await createSigningKey());
     bundle = await signBuild(bytes, signedHere);
   }
@@ -503,7 +503,7 @@ export async function replaceBundle(
 
 /**
  * Installs a bundle, or updates the app with the same id, else the one from
- * the same source (same `appos push` slot). Returns whether it updated.
+ * the same source (same `alto push` slot). Returns whether it updated.
  */
 export async function installOrUpdate(
   bundle: ArrayBuffer,

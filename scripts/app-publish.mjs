@@ -119,7 +119,7 @@ try {
     by = "this machine's key";
     await local();
   } else {
-    // The same .wbn `appos publish` would sign (and --if-changed compares): packed here, signed by Mint.
+    // The same .wbn `alto publish` would sign (and --if-changed compares): packed here, signed by Mint.
     node([join(repo, "scripts/appos.mjs"), "pack", app, "--no-build", "--out", join(out, "app.wbn")]);
     let signed;
     try {

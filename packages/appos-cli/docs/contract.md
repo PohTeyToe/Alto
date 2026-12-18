@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 7189da5e0098546fa2c56546db74bb1dcdf2bee8: change it there, then pnpm -C packages/appos-cli sync:board. -->
 # What the `board` CLI needs from a board actor
 
 It is the one contract for both CLIs that run this code: the Board CLI, and the appOS CLI's Board module (`alto board …`), a copy of `src/` that assistant-ui/appOS takes with its `pnpm sync:board` (`src/edition.ts` says where the two differ). The board app (`apps/board`, its routes listed in `src/actor/handler.ts`) serves this; `board dev-server` runs that same engine on this machine, and the CLI's tests run against it. The shapes are the `board` protocol's (`packages/board-engine/src/nomos/packages/domain/src/protocol/board.ts`, the one copy; the Docs app's build writes its page, `apps/docs/scripts/protocol-page.mjs`): `DocumentResponse`, `BoardDocument`, `Task`, `LogEntry`, `Command`, `CommandResult`, `Refusal`, `Event`, `Presence`, `Conversation`.

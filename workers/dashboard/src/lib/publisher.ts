@@ -23,7 +23,7 @@ interface PublisherInfo {
 /**
  * Who an app is by: "by simonfarshid.com ✓" (did:web) or "by did:plc:… ✓"
  * once its sandbox verified the DID, "Made on this device" for did:key apps
- * whose key is here (or came from `appos push` here), else "Unverified
+ * whose key is here (or came from `alto push` here), else "Unverified
  * publisher".
  */
 export function publisherLabel(app: PublisherOf, mintHost: string = globalThis.location?.host ?? ""): PublisherInfo {

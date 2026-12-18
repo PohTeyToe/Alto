@@ -1352,7 +1352,7 @@ export class AppRunner extends DurableObject<Env> {
           }
         }
       } else {
-        // The publisher set new secrets (`appos secrets`): a new facet, with them, within a minute.
+        // The publisher set new secrets (`alto secrets`): a new facet, with them, within a minute.
         const rev: number = await store.secretsRev().catch(() => this.#secretsRev);
         if (rev !== this.#secretsRev && this.#attached) {
           log("facet-restarted", { app: meta.app, why: "secrets" });
@@ -1367,7 +1367,7 @@ export class AppRunner extends DurableObject<Env> {
       this.#attached = false;
       // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
       // (another owner's, too).
-      // The app's server secrets (`appos secrets`, workers/cloud/secrets.ts), as its server gets them: what a service
+      // The app's server secrets (`alto secrets`, workers/cloud/secrets.ts), as its server gets them: what a service
       // app's LiveWorker needs to refresh a token, say. A facet keeps the ones it started with; the next one (after an
       // upgrade, a restart, an eviction) gets newer ones. Their revision is in the loader id, so a warm isolate loaded
       // with older ones is not reused.

@@ -108,7 +108,7 @@ const LiveWorkerOpen = lazy(() => import("./LiveWorkerOpen").then((m) => ({ defa
 
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
  * live file id; an app's first live file has the app's id, so links from before
- * live files still open. A LiveWorker id (a host's file, as `appos host new` prints its link) opens that file
+ * live files still open. A LiveWorker id (a host's file, as `alto host new` prints its link) opens that file
  * (LiveWorkerOpen). The app itself runs in AppHost, outside the routes. */
 export function AppRoute({ tab }: { tab?: string } = {}) {
   const params = useParams();
@@ -701,7 +701,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
 /**
  * An installed app that can no longer open (error-filing.ts noLongerOpens): this copy can't be verified anymore. The
  * person can remove it, or fork it (the build that is here becomes their own app, without the publisher's sign-ins:
- * ForkButton); the check's words (a re-sign hint) show only for an app from `appos dev`.
+ * ForkButton); the check's words (a re-sign hint) show only for an app from `alto dev`.
  */
 function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
   const dev = app.id.startsWith("dev-");

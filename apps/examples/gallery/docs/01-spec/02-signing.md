@@ -16,7 +16,7 @@ A signature only counts if its key is one the DID lists. A key that merely sits 
 ## DIDs
 
 - **`did:key:z6Mk…`**: an Ed25519 key. Only that key can sign the app, ever: the key is the identity. Needs no network. Apps you make here, push from a folder or install unsigned are `did:key` apps. Choose it when you want the key fixed for good.
-- **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of Alto's learns which app runs. Without the header the app doesn't install. `appos publish` refuses a document served without it, and so do `appos push` and `appos dev` when they sign; all three only warn when nothing is served there yet.
+- **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of Alto's learns which app runs. Without the header the app doesn't install. `alto publish` refuses a document served without it, and so do `alto push` and `alto dev` when they sign; all three only warn when nothing is served there yet.
 - **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for Alto named `appos` ([below](#a-plc-key)).
 
 Only canonical DIDs are accepted, checked before anything is hashed: a lowercase public host, no port, no `localhost`, `.local` or other special-use names, no IP addresses, `%XX` escapes in uppercase and only where needed, no query or fragment.
@@ -27,7 +27,7 @@ The keys allowed to sign a `did:web` are the Ed25519 keys in the document's `ass
 
 plc.directory writes no `assertionMethod`. A `did:plc` app's key is the one Ed25519 key whose id is `<did>#appos` in `verificationMethod`, with the DID as its `controller`; every other key in the document is skipped. Only the account's rotation keys can change `verificationMethod`, so `#appos` carries the same authority `assertionMethod` would.
 
-To add it, submit a PLC operation that sets `verificationMethods.appos` to the signing key's `did:key` (the `did:key:` line `appos keygen` prints) and keeps every other entry as it is:
+To add it, submit a PLC operation that sets `verificationMethods.appos` to the signing key's `did:key` (the `did:key:` line `alto keygen` prints) and keeps every other entry as it is:
 
 ```json
 "verificationMethods": {
@@ -78,7 +78,7 @@ The sandbox checks the label against the page's origin either way, so every page
 }
 ```
 
-- `alto.did` names the app: a signed bundle is the app its manifest names. Signing one that names none writes it in. `appos sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
+- `alto.did` names the app: a signed bundle is the app its manifest names. Signing one that names none writes it in. `alto sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
 - `alto.build` (a whole number that goes up with every build) stops rollbacks. Each origin keeps a floor that only rises: every build it runs raises it to that build, or to the build's `alto.minimumBuild` when the publisher set one to allow a rollback. It refuses any build below the floor. `version` is only shown to people. See [Updates](03-updates.md#version-and-build).
 - Apps without a build are ordered by `version`, which must then be one to four dot-separated numbers. No version counts as 0, so such an app can always be replaced and gets no rollback protection.
 
@@ -110,9 +110,9 @@ A person can [pin](03-updates.md#pin-to-a-key) their copy of a `did:web` or `did
 ## Publish an app
 
 ```sh
-pnpm appos keygen todo.key --did did:web:simonfarshid.com:apps:todo
+pnpm alto keygen todo.key --did did:web:simonfarshid.com:apps:todo
 # serve the printed did.json at https://simonfarshid.com/apps/todo/did.json
-pnpm appos sign ./my-app --key todo.key --did did:web:simonfarshid.com:apps:todo
+pnpm alto sign ./my-app --key todo.key --did did:web:simonfarshid.com:apps:todo
 # → my-app.wbn, signed, ready to host or drop on appOS
 ```
 
@@ -132,7 +132,7 @@ The did.json lists the public key:
 }
 ```
 
-Keys are written with mode 600. `appos sign` takes a folder (built first if it has a build script) or a `.wbn`, and signs it with Alto's own signer, which also signs the bundle's file list so it loads from any static host that answers Range requests. To ship new versions to installed copies, see [Updates](03-updates.md).
+Keys are written with mode 600. `alto sign` takes a folder (built first if it has a build script) or a `.wbn`, and signs it with Alto's own signer, which also signs the bundle's file list so it loads from any static host that answers Range requests. To ship new versions to installed copies, see [Updates](03-updates.md).
 
 ## Apps of your own
 
@@ -140,7 +140,7 @@ When you install an unsigned `.wbn` or make a dev app, Alto makes a new Ed25519 
 
 The key lives only in this browser's storage. Clearing site data for Alto loses it, and with it the app's origin: the app can be installed again, but as a new app with empty data. There is no key backup yet.
 
-`appos push` does the same from the command line. It keeps one key per folder in `~/.config/appos/keys/`.
+`alto push` does the same from the command line. It keeps one key per folder in `~/.config/appos/keys/`.
 
 ## Forks
 
@@ -154,7 +154,7 @@ Alto also offers Fork, after one confirm, when an app won't open: its DID no lon
 - `alto.heritage` is added (below).
 - `alto.build` is the next one after the original's, as for any bundle signed on a device.
 
-Only a bundle packed by Alto's packer (`appos sign`, `appos push`, `@assistant-ui/appos/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
+Only a bundle packed by Alto's packer (`alto sign`, `alto push`, `@assistant-ui/appos/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
 
 **What a fork doesn't get.** Everything an app has is kept under its DID, so a new DID starts with none of it:
 
@@ -191,7 +191,7 @@ A file belongs to its app, so a fork starts with none. The original's files stay
 
 - `did:web`: "by simonfarshid.com ✓" once its origin verified it.
 - `did:plc`: "by did:plc:… ✓".
-- `did:key`, made here (a dev app, `appos push`, or a [fork](#forks)): "Made on this device". A fork also says "Forked from Mail by example.com", with no check mark.
+- `did:key`, made here (a dev app, `alto push`, or a [fork](#forks)): "Made on this device". A fork also says "Forked from Mail by example.com", with no check mark.
 - `did:key`, installed from an unsigned `.wbn`: "Unsigned". It has no publisher signature; Alto signed it on this device so it can run in its own sandbox.
 - `did:key`, a bundle signed by someone else's key: "Unverified publisher".
 

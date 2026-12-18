@@ -1,6 +1,6 @@
 # Build with agents
 
-Agents can write Alto apps three ways: with tools on the Alto page (WebMCP), with the same tools over MCP, or by pushing a finished folder. A hosted Alto, such as the public demo, has only WebMCP. The MCP server and `appos push` need the dev server: run `pnpm dev` in the Alto repo.
+Agents can write Alto apps three ways: with tools on the Alto page (WebMCP), with the same tools over MCP, or by pushing a finished folder. A hosted Alto, such as the public demo, has only WebMCP. The MCP server and `alto push` need the dev server: run `pnpm dev` in the Alto repo.
 
 ## ChatGPT desktop (WebMCP)
 
@@ -45,7 +45,7 @@ claude mcp add --transport http friction "<file address>/mcp"   # https://appos.
 ## Push a folder or bundle
 
 ```sh
-pnpm appos push ./my-app               # in the appOS repo
+pnpm alto push ./my-app               # in the appOS repo
 node /tmp/appos.mjs push ./my-app      # anywhere, after the curl below
 ```
 
@@ -54,10 +54,10 @@ Folders with a `build` script are built first, then `dist/` is packed and signed
 ## Watch a folder while it changes
 
 ```sh
-pnpm appos dev ./my-app
+pnpm alto dev ./my-app
 ```
 
-`appos dev` builds and pushes the folder the way `push` does, to a dev slot of its own (`<folder>-dev`, or `--name`, signed with a separate dev key, so it has its own origin and data), and opens it in a tab of the open dashboard (or opens the dashboard in your browser). Then it watches the folder, ignoring `dist/`, `node_modules/` and dot-folders, and rebuilds and pushes after each burst of changes. Every dashboard tab with the app open reloads it. A failed build prints its error and Alto keeps the last good version. There is no hot module reloading: each change is a full rebuild and reload. `--no-open` skips opening it.
+`alto dev` builds and pushes the folder the way `push` does, to a dev slot of its own (`<folder>-dev`, or `--name`, signed with a separate dev key, so it has its own origin and data), and opens it in a tab of the open dashboard (or opens the dashboard in your browser). Then it watches the folder, ignoring `dist/`, `node_modules/` and dot-folders, and rebuilds and pushes after each burst of changes. Every dashboard tab with the app open reloads it. A failed build prints its error and Alto keeps the last good version. There is no hot module reloading: each change is a full rebuild and reload. `--no-open` skips opening it.
 
 ## Instructions for Codex or Claude Code
 
@@ -88,7 +88,7 @@ To install or update an app from a folder:
 Pushing the same folder again updates the app in place: push signs it with
 a key kept for that folder in ~/.config/appos/keys/, so it keeps its
 did:key, origin and data. On the machine with the appOS repo,
-`pnpm --dir <appOS repo> appos push ./my-app` works too. To publish an
+`pnpm --dir <appOS repo> alto push ./my-app` works too. To publish an
 app under a domain, see the Signing and identity page of the appOS docs.
 
 To iterate live instead, use the appOS MCP server ($APPOS_URL/__appos/mcp,

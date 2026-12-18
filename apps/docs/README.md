@@ -14,7 +14,7 @@ code, a table or a divider.
 - **The file** (`backend/`): the document in the LiveWorker's SQLite, a row per block. Every change is an edit that
   names blocks by id (`backend/src/doc.ts`): `put` whole blocks, `place` them after another, `remove` them. The page
   sends one as the person types and shows it before the file answers. Agents use its MCP tools: `read`, `edit` (the
-  same edit), and `wait_for_events` for `changed`, raised once a second at most. `appos attach <the file's link>`, then
+  same edit), and `wait_for_events` for `changed`, raised once a second at most. `alto attach <the file's link>`, then
   `appos docs <tool>`.
 
 Limits: two people's edits to different blocks both stay; on one block the last one wins, whole. The editor is Base's

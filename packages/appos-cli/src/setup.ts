@@ -1,12 +1,12 @@
 /**
- * `appos setup`, which `appos attach` runs the first time: the appos plugin in
+ * `alto setup`, which `alto attach` runs the first time: the appos plugin in
  * Claude Code for every session, and the `board` shim.
  *   - The plugin: this package is its own marketplace (`.claude-plugin/marketplace.json`, the plugin in `plugin/`), so
  *     `claude plugin marketplace add <this package>` then `claude plugin install appos@appos --scope user`. The
  *     marketplace is this package's folder, so Claude Code loads the plugin in place from <package>/plugin: a package
- *     update reaches it at the next session start or /reload-plugins. The plugin is only shims that run `appos hook`
- *     and `appos stream`.
- *   - The shim: a `board` command beside `appos` that runs `appos board …`, so `board …` and the Board's texts keep
+ *     update reaches it at the next session start or /reload-plugins. The plugin is only shims that run `alto hook`
+ *     and `alto stream`.
+ *   - The shim: a `board` command beside `appos` that runs `alto board …`, so `board …` and the Board's texts keep
  *     working. Only when no `board` is on the PATH (the Board CLI installed, say): a taken name is never replaced.
  *   - The board plugin (board@agentbase), once `board` is this shim: its hooks
  *     run `board hook`, which would then be appos a second time in every session, so setup takes it out of Claude Code.
@@ -105,34 +105,36 @@ export function refreshPlugin(now = Date.now()): void {
   spawn("/bin/sh", ["-c", script, claude], { detached: true, stdio: "ignore" }).unref();
 }
 
-/** The shim's text: runs `appos board …`, and says so when appos is gone (npm doesn't remove a file it didn't install). */
+/** The shim's text: runs `alto board …`, and says so when appos is gone (npm doesn't remove a file it didn't install). */
 const SHIM = `#!/bin/sh
-# The board command of the appOS CLI (appos setup): the Board's commands, as appos board runs them.
-command -v appos >/dev/null 2>&1 || { echo "board: the appOS CLI isn't installed any more (this is its board shim). Remove $0, or install it again." >&2; exit 127; }
-exec appos board "$@"
+# The board command of the Alto CLI (alto setup): the Board's commands, as alto board runs them.
+command -v alto >/dev/null 2>&1 || { echo "board: the Alto CLI isn't installed any more (this is its board shim). Remove $0, or install it again." >&2; exit 127; }
+exec alto board "$@"
 `;
+/** The marker line of the shim before the CLI was alto (AUI-1052): such a shim is this CLI's too, and is rewritten. */
+const OLD_SHIM_MARK = "# The board command of the appOS CLI (" + "appos setup): the Board's commands, as " + "appos board runs them.";
 
 /** Whether a file is a board shim appos wrote: this text, or an older one with the same header line. */
 function isShim(file: string): boolean {
   try {
-    return readFileSync(file, "utf8").split("\n")[1] === SHIM.split("\n")[1];
+    const mark = readFileSync(file, "utf8").split("\n")[1];
+    return mark === SHIM.split("\n")[1] || mark === OLD_SHIM_MARK;
   } catch {
     return false;
   }
 }
 
 /**
- * Where the shim goes: the folder the `appos` being run is in (npm's global bin), when that folder is on the PATH and
- * writable. Undefined otherwise.
+ * Where the shim goes: the folder of the `alto` the PATH finds, when that is this CLI (npm's link, or a script that
+ * runs it) and the folder is writable. Undefined otherwise.
  */
 function shimDir(): string | undefined {
   const argv1 = process.argv[1];
-  const appos = onPath("appos");
-  if (!appos) return undefined;
-  const dir = dirname(appos);
+  const alto = onPath("alto");
+  if (!alto) return undefined;
+  const dir = dirname(alto);
   try {
-    // The appos found is this CLI (or a link to it), not another one earlier on the PATH.
-    if (argv1 && realpathSync(appos) !== realpathSync(argv1) && !realpathSync(appos).startsWith(CLI_DIR)) return undefined;
+    if (argv1 && realpathSync(alto) !== realpathSync(argv1) && !realpathSync(alto).startsWith(CLI_DIR) && !wraps(alto, argv1)) return undefined;
     accessSync(dir, constants.W_OK);
   } catch {
     return undefined;
@@ -140,24 +142,38 @@ function shimDir(): string | undefined {
   return dir;
 }
 
+
 /** Writes the board shim when `board` is free; says what it did, or why not. */
 function installShim(): { shim?: string; note: string } {
   const taken = onPath("board");
   if (taken && isShim(taken)) {
-    // appos's own shim from an earlier setup: brought up to this text.
+    // This CLI's own shim from an earlier setup (an appos one included): brought up to this text.
     if (readFileSync(taken, "utf8") !== SHIM) writeFileSync(taken, SHIM, { mode: 0o755 });
-    return { shim: taken, note: `The board command (${taken}) is appos's: it runs appos board.` };
+    return { shim: taken, note: `The board command (${taken}) is alto's: it runs alto board.` };
   }
-  if (taken) return { note: `board is taken here (${taken}), so appos adds no board command: use appos board <command>.` };
+  if (taken) return { note: `board is taken here (${taken}), so alto adds no board command: use alto board <command>.` };
   const dir = shimDir();
-  if (!dir) return { note: "No folder for a board command beside appos on the PATH: use appos board <command>." };
+  if (!dir) return { note: "No folder for a board command beside appos on the PATH: use alto board <command>." };
   const file = join(dir, "board");
-  if (existsSync(file)) return { note: `${file} exists and isn't a command: left as it is. Use appos board <command>.` };
+  if (existsSync(file)) return { note: `${file} exists and isn't a command: left as it is. Use alto board <command>.` };
   writeFileSync(file, SHIM, { mode: 0o755 });
-  return { shim: file, note: `Added the board command (${file}): it runs appos board.` };
+  return { shim: file, note: `Added the board command (${file}): it runs alto board.` };
 }
 
-/** The Board CLI's plugin, which appos's takes the place of. */
+/**
+ * A board shim of this CLI's that still runs appos (written before AUI-1052, which dropped that command): rewritten to
+ * run alto. Called with every command, as refreshPlugin is; never throws.
+ */
+export function refreshShim(): void {
+  try {
+    const board = onPath("board");
+    if (board && isShim(board) && readFileSync(board, "utf8") !== SHIM) writeFileSync(board, SHIM, { mode: 0o755 });
+  } catch {
+    // Left as it is: alto setup rewrites it.
+  }
+}
+
+/** The Board CLI's plugin, which alto's takes the place of. */
 const BOARD_PLUGIN_ID = "board@agentbase";
 
 /** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run appos then. */
@@ -177,7 +193,7 @@ async function removeBoardPlugin(): Promise<string | undefined> {
 /** Puts the appos plugin in Claude Code for every session (user scope). */
 async function installPlugin(): Promise<{ ok: boolean; note: string }> {
     const claude = process.env.BOARD_CLAUDE || onPath("claude");
-  if (!claude) return { ok: false, note: `Claude Code isn't on the PATH, so its plugin isn't installed. After installing Claude Code, run: appos setup` };
+  if (!claude) return { ok: false, note: `Claude Code isn't on the PATH, so its plugin isn't installed. After installing Claude Code, run: alto setup` };
   const added = await run(claude, ["plugin", "marketplace", "add", CLI_DIR]);
   // Added already (a reinstall, an update): read it again from this package.
   if (added.code !== 0) await run(claude, ["plugin", "marketplace", "update", MARKETPLACE]);
@@ -190,22 +206,24 @@ async function installPlugin(): Promise<{ ok: boolean; note: string }> {
 }
 
 /**
- * The command the plugin's hooks and monitor run, as the PATH finds it: `alto`, else `appos` (its name before AUI-1052,
- * which they fall back to). A note when it isn't this CLI (another one first on the PATH: appOS's developer script,
- * scripts/appos.mjs, linked by hand, or an older install), or when only appos is there, else undefined.
+ * The command the plugin's hooks and monitor run, `alto`, as the PATH finds it: a note when there is none, or when it
+ * isn't this CLI (another one first on the PATH: an older install, a checkout's script linked by hand); else undefined.
  */
-function otherAppos(): string | undefined {
+function otherAlto(): string | undefined {
   const argv1 = process.argv[1];
-  const alto = onPath("alto");
-  const found = alto ?? onPath("appos");
-  if (!found || !argv1) return found ? undefined : "alto isn't on the PATH, so the plugin's hooks and monitor won't find it: put npm's global bin folder on it.";
+  const found = onPath("alto");
+  if (!found) {
+    if (argv1 && basename(argv1) === "alto") return `alto isn't on the PATH, so the plugin's hooks and monitor won't find it. This CLI runs as ${argv1}: put ${dirname(argv1)} on the PATH, or a script on it named alto that runs ${argv1}.`;
+    return "alto isn't on the PATH, so the plugin's hooks and monitor won't find it: put the folder npm installs global commands in on the PATH.";
+  }
+  if (!argv1) return undefined;
   try {
     const self = realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR) || wraps(found, argv1);
-    if (!self) return `Another ${alto ? "alto" : "appos"} comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
+    if (!self) return `Another alto comes first on your PATH (${found}), so the plugin's hooks and monitor would run it, not this CLI (${argv1}). Remove it, or put ${dirname(argv1)} before it.`;
   } catch {
     return undefined;
   }
-  return alto ? undefined : onlyAppos(found, argv1);
+  return undefined;
 }
 
 /**
@@ -227,25 +245,10 @@ function wraps(file: string, argv1: string): boolean {
   }
 }
 
-/**
- * The note when the PATH has appos (`found`, which runs this CLI) and no alto: what is where, and the fix for that case.
- * Started through npm's link, `argv1` is that link (its folder is npm's bin folder, where npm puts alto beside appos);
- * anything else (a checkout's script) has no alto of its own.
- */
-function onlyAppos(found: string, argv1: string): string {
-  const later = "The plugin's hooks run appos until alto is on the PATH, and appos goes away in a later release.";
-  const name = basename(argv1);
-  if (name !== "appos" && name !== "alto") return `alto isn't on your PATH; appos (${found}) runs this CLI from ${argv1}. ${later}`;
-  const bin = dirname(argv1);
-  const npmAlto = join(bin, "alto");
-  if (!existsSync(npmAlto)) return `This install has no alto yet: ${bin} has appos only. Run appos update. ${later}`;
-  return `appos on your PATH is ${found}, which runs npm's ${argv1}; npm put alto beside that, in ${bin}, which isn't on your PATH. ${later} Fix: an alto beside ${found} that runs ${npmAlto} the same way, or ${bin} on your PATH.`;
-}
-
-/** `appos setup`: the plugin and the shim; notes each. */
+/** `alto setup`: the plugin and the shim; notes each. */
 export async function setup(options: { plugin?: boolean; shim?: boolean } = {}): Promise<{ notes: string[] }> {
   const notes: string[] = [];
-  const other = options.plugin === false ? undefined : otherAppos();
+  const other = options.plugin === false ? undefined : otherAlto();
   if (other) notes.push(other);
   const plugin = options.plugin === false ? undefined : await installPlugin();
   if (plugin) notes.push(plugin.note);

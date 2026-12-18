@@ -1,21 +1,21 @@
 /**
- * `appos host …`: an agent's host actions on a personal host (the host serves
+ * `alto host …`: an agent's host actions on a personal host (the host serves
  * /api/cloud/cli/host/*; no server for it is in this repo). The person approves one sign-in for this machine's agent, in person on the host's own page, for exactly the
  * actions below and no app's files; it is listed with their sign-ins (the host's page and the Accounts page, from the avatar's menu in the header: Manage accounts),
  * where they end it, and the host records each action it takes.
  *
- *   appos host login <host>     the device grant with `scope` naming the actions: prints the link and code, then waits
- *   appos host apps <host>      the apps the host keeps a build of (apps:list)
- *   appos host new <host> <app> [--class <Class>]
+ *   alto host login <host>     the device grant with `scope` naming the actions: prints the link and code, then waits
+ *   alto host apps <host>      the apps the host keeps a build of (apps:list)
+ *   alto host new <host> <app> [--class <Class>]
  *                               a new file of the app (files:create): an app the host keeps, by its DID or name, or an
  *                               app's signed bundle (a .wbn URL, an install link, or a file), which goes to the host
  *                               first, so a file can be made of an app the host has never run
- *   appos host push <host> <bundle>
+ *   alto host push <host> <bundle>
  *                               a newer build of an app (files:create, the same POST bundles `new` sends first): a signed
  *                               bundle the host checks as the shell's upload and keeps, making no file; the app's files
  *                               there move to it when appOS opens them
- *   appos host logout <host>    ends the sign-in on the host and forgets it here
- *   appos hosts                 the hosts this machine has a host sign-in for
+ *   alto host logout <host>    ends the sign-in on the host and forgets it here
+ *   alto hosts                 the hosts this machine has a host sign-in for
  *
  * The sign-in is kept as every login of this CLI is (aui-auth/cli, ~/.config/aui/credentials, 0600), in its own file
  * per host, beside any app sign-in on the same host. Nothing here prints a token.
@@ -28,7 +28,7 @@ import { SignedOut, discoverIssuer, hostIssuer, isLoopback, signInFetch } from "
 import { configDir, readJson } from "./config.ts";
 import { siteOf } from "./self-update.ts";
 
-/** The actions a host sign-in asks for: what `appos host` does, and nothing else. */
+/** The actions a host sign-in asks for: what `alto host` does, and nothing else. */
 const HOST_SCOPES = ["apps:list", "files:create"] as const;
 const SCOPE = ["openid", "profile", "offline_access", ...HOST_SCOPES].join(" ");
 const ACTIONS = "/api/cloud/cli/host";
@@ -39,7 +39,7 @@ export type Out = { out: (text: string) => void; err: (text: string) => void };
 
 /** A host's origin from what was typed: `home.example.com` or its URL; https, or http on this machine only. */
 export function hostOrigin(raw: string | undefined): string {
-  if (!raw) throw new Usage("Name the host: appos host <command> <host> (home.example.com).");
+  if (!raw) throw new Usage("Name the host: alto host <command> <host> (home.example.com).");
   let url: URL;
   try {
     url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
@@ -71,10 +71,10 @@ async function call(host: string, method: string, path: string, body: BodyInit |
   const to = `${host}${ACTIONS}${path}`;
   // DPoP and a proof for this very request (a login from before keys: Bearer).
   const auth = await (await hostLogin(host)).headers(method, to);
-  if (!auth) throw new SignedOut(host, `Not signed in to ${host} for host actions. Run: appos host login ${host}`);
+  if (!auth) throw new SignedOut(host, `Not signed in to ${host} for host actions. Run: alto host login ${host}`);
   const res = await fetch(to, { method, headers: { ...auth, ...headers }, ...(body !== undefined && { body }) });
   const answer = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} no longer takes this sign-in (${answer?.message ?? "signed out"}). Run: appos host login ${host}`);
+  if (res.status === 401) throw new SignedOut(host, `${host} no longer takes this sign-in (${answer?.message ?? "signed out"}). Run: alto host login ${host}`);
   if (!res.ok) throw new Refused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`);
   return answer;
 }
@@ -98,7 +98,7 @@ async function hostApps(host: string): Promise<HostApp[]> {
   return Array.isArray(answer.apps) ? answer.apps.filter((a) => typeof a?.did === "string" && Array.isArray(a.classes)) : [];
 }
 
-/** What `appos host new` was given: an app's bundle to send (a URL or a file), or an app the host keeps. */
+/** What `alto host new` was given: an app's bundle to send (a URL or a file), or an app the host keeps. */
 export function bundleSource(app: string): { url: string } | { file: string } | undefined {
   if (/^https?:\/\//i.test(app)) {
     const url = new URL(app);
@@ -140,7 +140,7 @@ async function newFile(host: string, app: string, options: { className?: string 
     if (matches.length !== 1)
       throw new Usage(
         matches.length
-          ? `Several apps on ${host} are called ${app}: name it by its DID (appos host apps ${host}).`
+          ? `Several apps on ${host} are called ${app}: name it by its DID (alto host apps ${host}).`
           : `${host} keeps no app called ${app}. Give its bundle instead (a .wbn URL, an install link or a file), and the host gets it first.`,
       );
     did = matches[0]!.did;
@@ -155,24 +155,24 @@ async function newFile(host: string, app: string, options: { className?: string 
   return { ...made, link: `${siteOf().replace(/\/+$/, "")}/apps/${made.id}` };
 }
 
-export const HOST_HELP = `  appos host login <host>         Sign this machine's agent in to a personal host so it can list apps, make files and
+export const HOST_HELP = `  alto host login <host>         Sign this machine's agent in to a personal host so it can list apps, make files and
                                   send builds: prints the host's approve link and code, then waits for the person to approve it there.
-  appos host apps <host> [--json] The apps the host keeps a build of.
-  appos host new <host> <app> [--class <Class>] [--json]
+  alto host apps <host> [--json] The apps the host keeps a build of.
+  alto host new <host> <app> [--class <Class>] [--json]
                                   A new file of the app on the host, and its link in appOS. <app> is one the host keeps
                                   (its DID or name), or the app's signed bundle (a .wbn URL, an install link or a
                                   file), which goes to the host first.
-  appos host push <host> <bundle> [--json]
+  alto host push <host> <bundle> [--json]
                                   Send a newer build of an app to the host (a .wbn URL, an install link or a file),
                                   making no file: its files there move to it when appOS opens them.
-  appos host logout <host>        End the host sign-in there and forget it here.
-  appos hosts                     The hosts this machine has a host sign-in for.`;
+  alto host logout <host>        End the host sign-in there and forget it here.
+  alto hosts                     The hosts this machine has a host sign-in for.`;
 
-/** `appos host <command> …` and `appos hosts`. */
+/** `alto host <command> …` and `alto hosts`. */
 export async function hostCommand(command: "host" | "hosts", argv: string[], io: Out): Promise<number> {
   if (command === "hosts") {
     const hosts = signedInHosts();
-    io.out(hosts.length ? hosts.join("\n") : "No host sign-ins here. Sign in to one: appos host login <host>.");
+    io.out(hosts.length ? hosts.join("\n") : "No host sign-ins here. Sign in to one: alto host login <host>.");
     return 0;
   }
   const parsed = parseArgs(argv, ["json"]);
@@ -205,7 +205,7 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     }
     case "new": {
       const host = hostOrigin(args[0]);
-      if (!args[1]) throw new Usage("Usage: appos host new <host> <app> [--class <Class>]: the app by its DID or name, or its bundle (a .wbn URL, an install link or a file).");
+      if (!args[1]) throw new Usage("Usage: alto host new <host> <app> [--class <Class>]: the app by its DID or name, or its bundle (a .wbn URL, an install link or a file).");
       if (has(parsed, "class") && !flag(parsed, "class")) throw new Usage("--class takes a value.");
       const className = flag(parsed, "class");
       const made = await newFile(host, args[1], { ...(className && { className }) });
@@ -215,14 +215,14 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     case "push": {
       const host = hostOrigin(args[0]);
       const source = args[1] ? bundleSource(args[1]) : undefined;
-      if (!source) throw new Usage("Usage: appos host push <host> <bundle>: the app's signed bundle (a .wbn URL, an install link or a file).");
+      if (!source) throw new Usage("Usage: alto host push <host> <bundle>: the app's signed bundle (a .wbn URL, an install link or a file).");
       const kept = (await call(host, "POST", "/bundles", (await readBundle(source)) as BodyInit, { "content-type": "application/webbundle" })) as { did: string; hash: string };
       io.out(json ? JSON.stringify(kept) : `${host} keeps ${kept.did}'s build ${kept.hash.slice(0, 12)}.`);
       return 0;
     }
     default: {
       const known = sub === undefined || sub === "help" || sub === "--help";
-      if (!known) io.err(`appos host: no command ${JSON.stringify(sub)}.`);
+      if (!known) io.err(`alto host: no command ${JSON.stringify(sub)}.`);
       io.out(HOST_HELP);
       return known ? 0 : 2;
     }

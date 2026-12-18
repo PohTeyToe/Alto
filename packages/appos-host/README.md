@@ -65,11 +65,11 @@ it, never from the page, and refuses a page whose broker is elsewhere.
 
 `src` takes either:
 
-- **A signed bundle** (`appos sign`: a `.wbn` signed in its own sections), from
+- **A signed bundle** (`alto sign`: a `.wbn` signed in its own sections), from
   any URL or as bytes. A file of any size is hashed whole and read whole. The
   app's identity is its DID; its keys decide what runs on its origin, wherever
   the bundle is served from.
-- **An unsigned `.wbn`** (`appos pack`, or `pack()` below) at a URL on your
+- **An unsigned `.wbn`** (`alto pack`, or `pack()` below) at a URL on your
   own site, https (or http on localhost, *.localhost or 127.0.0.1). Its identity is that URL (without
   query or fragment): the origin is `{hash of the URL}.apps.auiusercontent.com`,
   as appOS does for apps opened from a URL. Trust is your HTTPS: **whoever

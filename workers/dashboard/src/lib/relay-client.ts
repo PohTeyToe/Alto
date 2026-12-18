@@ -2,7 +2,7 @@ import { installOrUpdate, notifyAppsChanged } from "./apps";
 import { callTool, type ToolImpl } from "./tools";
 
 // Connects the open dashboard to the dev relay on the appOS dev server, so
-// `appos push` uploads get installed here and MCP clients (Codex, the
+// `alto push` uploads get installed here and MCP clients (Codex, the
 // ChatGPT desktop app) can call the same tools the page offers over WebMCP.
 // The relay exists only on the dev server; a production build never connects.
 
@@ -69,7 +69,7 @@ export function connectRelay(
     source = new EventSource(`${BASE}/events?token=${encodeURIComponent(token)}&browser=${encodeURIComponent(browserId())}`);
     source.addEventListener("push", (e) => void onPush(e as MessageEvent));
     source.addEventListener("call", (e) => void onCall(e as MessageEvent));
-    // `appos dev` pushed a new build (installed by the newest tab): open
+    // `alto dev` pushed a new build (installed by the newest tab): open
     // views of that app in this tab reload.
     source.addEventListener("changed", () => notifyAppsChanged());
   })();
@@ -81,7 +81,7 @@ export function connectRelay(
 }
 
 /**
- * This browser's name for the relay, kept across reloads and tabs: the relay replays an `appos dev` build only to a
+ * This browser's name for the relay, kept across reloads and tabs: the relay replays an `alto dev` build only to a
  * browser it hasn't reached, so a dev app removed here stays removed until the next push. Without storage, each load
  * is a new one.
  */

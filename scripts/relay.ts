@@ -1,7 +1,7 @@
 // The appOS dev relay: a few endpoints on the dashboard's Vite dev server.
 //
-//   POST /__appos/push          `appos push` uploads an app (token required);
-//                               ?dev=1 (`appos dev`) also tells every open
+//   POST /__appos/push          `alto push` uploads an app (token required);
+//                               ?dev=1 (`alto dev`) also tells every open
 //                               dashboard, so open views of it reload, and a
 //                               dashboard opened later in another browser gets
 //                               the slot's latest build (once: a reload or a
@@ -14,7 +14,7 @@
 //   POST /__appos/relay/reply   the dashboard's answers to pushes and tool calls
 //   GET  /__appos/relay/bundles/<id>  uploaded bundles, fetched by the dashboard
 //   GET  /__appos/relay/repo-apps         the apps of the repository's apps/ folder that Developer's sidebar lists
-//   POST /__appos/relay/repo-apps/<dir>   runs one from its source (`appos dev apps/<dir>`, which builds it again on
+//   POST /__appos/relay/repo-apps/<dir>   runs one from its source (`alto dev apps/<dir>`, which builds it again on
 //                                         every change) and answers its build, once the first is in
 //
 // Apps live in the browser's IndexedDB, so the relay holds nothing itself: it
@@ -139,11 +139,11 @@ function createRelay(
   /** Pushes that arrived with no dashboard open; delivered on connect. */
   const queued: StoredPush[] = [];
   /**
-   * Each `appos dev` slot's latest build, for a dashboard that connects after it: apps live in the browser, so another
+   * Each `alto dev` slot's latest build, for a dashboard that connects after it: apps live in the browser, so another
    * browser has none of what the newest tab of the first installed.
    */
   const devSlots = new Map<string, StoredPush>();
-  /** The repository apps running from source (`appos dev`), by folder: the process, and what it last said. */
+  /** The repository apps running from source (`alto dev`), by folder: the process, and what it last said. */
   const repoRuns = new Map<string, { child: ChildProcess; said: string; exited: boolean }>();
   /** Who waits for a dev slot's first build. */
   const slotWaiters = new Map<string, Set<() => void>>();
@@ -232,7 +232,7 @@ function createRelay(
   }
 
   /**
-   * Runs apps/<dir> from its source: `appos dev` on it, once, which builds it, pushes it to its dev slot (<dir>-dev)
+   * Runs apps/<dir> from its source: `alto dev` on it, once, which builds it, pushes it to its dev slot (<dir>-dev)
    * and does so again on every change to the folder. Answers the slot's build once the first one is in, for the
    * dashboard that asked to add itself (the push went to the newest one).
    */
@@ -244,7 +244,7 @@ function createRelay(
       const child = spawn(process.execPath, ["scripts/appos.mjs", "dev", `apps/${dir}`, "--no-open", "--url", origin, "--token", token], {
         cwd: REPO,
         stdio: ["ignore", "pipe", "pipe"],
-        // The app's own build, as `pnpm appos dev` in a shell makes it: not this dev server's NODE_ENV, under which
+        // The app's own build, as `pnpm alto dev` in a shell makes it: not this dev server's NODE_ENV, under which
         // its React is the development one and the page fails on the shell's shared React.
         env: { ...process.env, NODE_ENV: "production" },
       });
@@ -477,7 +477,7 @@ export function apposRelay(): Plugin {
       server.httpServer?.once("listening", () => {
         server.config.logger.info(
           `\n  appOS relay token: ${token}  (saved in .appos-token)\n` +
-            `  push:  pnpm appos push <dir|file.wbn>\n` +
+            `  push:  pnpm alto push <dir|file.wbn>\n` +
             `  MCP:   POST /__appos/mcp  with  Authorization: Bearer <token>\n`,
         );
       });

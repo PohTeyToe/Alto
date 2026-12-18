@@ -1,6 +1,6 @@
 // Signing a build through Mint from the machine that has it (workers/cloud/mint.ts mintSign, mintSignParts): `mint sign`
 // (cli/mint.ts) and `pnpm app publish` (scripts/app-publish.mjs). And a server secrets upload's payload (mintSignSecrets):
-// `appos secrets` without --key (packages/appos-cli/dev/commands.mjs). A build up to WHOLE_MAX goes in one request and comes
+// `alto secrets` without --key (packages/appos-cli/dev/commands.mjs). A build up to WHOLE_MAX goes in one request and comes
 // back signed. A bigger one goes in parts, unsigned, 16 MB at a time; Mint checks every file against its hash, signs
 // the build hash and answers the signature, which goes in the bundle here (sections.ts withSignatures). Either way the answer carries the App Store upload's proof for it (5 minutes).
 //

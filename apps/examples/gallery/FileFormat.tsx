@@ -134,7 +134,7 @@ export default function FileFormat() {
         <li>Sign the build hash with each key, and write the signature section before the responses.</li>
       </ol>
       <p>
-        <code>appos pack</code> writes an unsigned bundle and <code>appos sign</code> a signed one; Mint signs one with
+        <code>alto pack</code> writes an unsigned bundle and <code>alto sign</code> a signed one; Mint signs one with
         a key it holds for the app. Adding or removing a signature rewrites the head only.
       </p>
     </article>

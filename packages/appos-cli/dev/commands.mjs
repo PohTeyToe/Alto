@@ -1,5 +1,5 @@
-// The appOS CLI's developer commands (`appos push`, `appos dev`, `appos publish` and the rest: usage() below,
-// `appos push --help`, the one list of them and their flags): sign apps and send them to a running appOS. The CLI runs
+// The Alto CLI's developer commands (`alto push`, `alto dev`, `alto publish` and the rest: usage() below,
+// `alto push --help`, the one list of them and their flags): sign apps and send them to a running appOS. The CLI runs
 // them through src/dev-tool.ts, which says whose copy runs: in an appOS checkout this file from source, with the app's
 // own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
 // code built in and no dependencies (scripts/cli-bundle.ts):
@@ -63,31 +63,31 @@ const CLI_VERSION = "0.0.1";
 
 const USAGE =
   "usage:\n" +
-  "  appos push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
+  "  alto push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
   "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
-  "  appos dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
+  "  alto dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
   "             push, open it in appOS, then rebuild and push again on every change; a manifest's did:web or\n" +
   "             did:plc runs there as the dev key's did:key\n" +
-  "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
+  "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
   "             --build: the build, for a manifest with no alto.build and no update feed\n" +
-  "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
+  "  alto pack <dir> [--out <file.wbn>] [--no-build]\n" +
   "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
-  "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
+  "  alto publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
   "                [--keep <n>] [--no-build]\n" +
   "             a manifest without alto.build gets 1 + the highest build its feeds list\n" +
   "  appos prune <dir|feed.json> --keep <n>\n" +
   "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
   "             unless another .json feed in the folder lists them\n" +
   "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
-  "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
+  "  alto keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
   "  appos origin <did> --parent <origin> [--sandbox <origin template>]\n" +
   "             the app's origin in the page at <origin> that embeds it. A page that adds a salt (appOS does)\n" +
   "             runs it on an origin only it knows: in appOS, App info shows it\n" +
-  "  appos secrets <dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file>] [--cloud <appOS origin>]\n" +
+  "  alto secrets <dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file>] [--cloud <appOS origin>]\n" +
   "             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the appOS\n" +
   "             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest\n" +
-  "             with the key it holds for the app (appos login): the appOS cloud's, or --mint's for another host\n" +
-  "  appos git-setup [<appOS origin>]\n" +
+  "             with the key it holds for the app (alto login): the appOS cloud's, or --mint's for another host\n" +
+  "  alto git-setup [<appOS origin>]\n" +
   "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through appos git-credential\n" +
   "  appos git-credential --origin <appOS origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
@@ -117,12 +117,12 @@ function misuse(why, cmd) {
     own = [lines[at]];
     for (let i = at + 1; i < lines.length && /^ {5,}/.test(lines[i]); i++) own.push(lines[i]);
   }
-  console.error(`appos: ${why}`);
+  console.error(`alto: ${why}`);
   console.error(own.length ? `usage:\n${own.join("\n")}` : USAGE);
   process.exit(1);
 }
 
-/** Set by `appos dev`: errors throw (and the watch goes on) instead of exiting. */
+/** Set by `alto dev`: errors throw (and the watch goes on) instead of exiting. */
 let keepAlive = false;
 
 function die(message) {
@@ -304,7 +304,7 @@ function rawPublicKey(privateKey) {
 }
 
 function readKey(file) {
-  if (!existsSync(file)) die(`No key file at ${file}. Make one with: appos keygen ${file}`);
+  if (!existsSync(file)) die(`No key file at ${file}. Make one with: alto keygen ${file}`);
   const key = crypto.createPrivateKey(readFileSync(file));
   if (key.asymmetricKeyType !== "ed25519") die(`${file} is not an Ed25519 private key.`);
   return key;
@@ -350,8 +350,8 @@ function keysDir() {
 
 /**
  * The stable dev key for a folder or file: ~/.config/appos/keys/<name>-<hash>.pem.
- * `appos dev` uses its own (<name>-dev-<hash>.pem), so the dev slot is a
- * separate app, with its own origin and data, from what `appos push` installs.
+ * `alto dev` uses its own (<name>-dev-<hash>.pem), so the dev slot is a
+ * separate app, with its own origin and data, from what `alto push` installs.
  */
 function devKeyFile(path, variant = "") {
   const dir = keysDir();
@@ -510,7 +510,7 @@ async function load(target, opts) {
 }
 
 async function sign(target, opts) {
-  if (!opts.key) die("appos sign needs --key <keyfile> (make one with appos keygen).");
+  if (!opts.key) die("alto sign needs --key <keyfile> (make one with alto keygen).");
   let { path, bytes, declared, manifest } = await load(target, opts);
   if (isSigned(bytes)) die(`${target} is already signed.`);
   const key = readKey(pathArg(opts.key));
@@ -588,11 +588,11 @@ function feedsIn(dir) {
  * pruned to its newest n builds (pruneFeeds).
  */
 async function publish(target, opts) {
-  if (!opts.key) die("appos publish needs --key <keyfile> (make one with appos keygen).");
-  if (!opts.out) die("appos publish needs --out <dir> (where the signed bundles and updates.json live).");
+  if (!opts.key) die("alto publish needs --key <keyfile> (make one with alto keygen).");
+  if (!opts.out) die("alto publish needs --out <dir> (where the signed bundles and updates.json live).");
   const keep = opts.keep === undefined ? undefined : keepCount(opts.keep);
   if (!existsSync(pathArg(target)) || !statSync(pathArg(target)).isDirectory()) {
-    die("appos publish takes an app folder.");
+    die("alto publish takes an app folder.");
   }
   let { bytes, declared, manifest, slot } = await load(target, opts);
   if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
@@ -844,7 +844,7 @@ function keygen(target, opts) {
       2,
     ),
   );
-  console.log(`\nThen: appos sign <dir> --key ${relative(typedIn, file) || file} --did ${did}`);
+  console.log(`\nThen: alto sign <dir> --key ${relative(typedIn, file) || file} --did ${did}`);
 }
 
 /**
@@ -944,7 +944,7 @@ async function signFor(path, bytes, declared, opts, variant) {
   }
   return signBundle(bytes, key, did);
 }
-/** DIDs whose document's host checkDidCors found readable (appos dev signs on every change), with their floors and feeds. */
+/** DIDs whose document's host checkDidCors found readable (alto dev signs on every change), with their floors and feeds. */
 const corsChecked = new Map();
 
 async function push(target, opts) {
@@ -961,7 +961,7 @@ async function push(target, opts) {
   }
 }
 
-// --- appos dev: push, open, then rebuild and push again on every change
+// --- alto dev: push, open, then rebuild and push again on every change
 
 /** Folders and files a change in which is not a source change. */
 const OUTPUT = new Set(["node_modules", "dist", "build", "out", ".git"]);
@@ -1030,7 +1030,7 @@ function openInBrowser(link) {
 
 async function dev(target, opts) {
   const dir = pathArg(target);
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) die("appos dev takes an app folder.");
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) die("alto dev takes an app folder.");
   const url = appUrl(opts);
   findToken(opts.token);
   const slot = opts.name ?? `${basename(dir)}-dev`;
@@ -1148,7 +1148,7 @@ function serverEnv(dir, file) {
  * single or double quotes as written (double quotes read \n as a newline), # comments and blank lines skipped.
  */
 function dotenv(file) {
-  if (!existsSync(file)) die(`No such file: ${file}. appos secrets reads the app's .env, or the file --env names.`);
+  if (!existsSync(file)) die(`No such file: ${file}. alto secrets reads the app's .env, or the file --env names.`);
   const values = {};
   for (const [i, raw] of readFileSync(file, "utf8").split(/\r?\n/).entries()) {
     const line = raw.trim();
@@ -1167,17 +1167,17 @@ function dotenv(file) {
 /**
  * Uploads the app server's env (workers/cloud/secrets.ts): their JSON, and a payload naming its SHA-256 signed with the
  * app's key: --key's, else the one Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
- * publish` (appos login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the appOS cloud;
+ * publish` (alto login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the appOS cloud;
  * for any other host (a personal one) name it. The cloud replaces what it had.
  */
 async function secrets(target, opts) {
   const dir = pathArg(target);
   const values = serverEnv(dir, opts.env && resolve(dir, opts.env));
   const key = opts.key && readKey(pathArg(opts.key));
-  if (key && opts.mint) die("appos secrets signs with --key or through --mint, not both.");
+  if (key && opts.mint) die("alto secrets signs with --key or through --mint, not both.");
   // The secrets are for the app's DID, its manifest's: never the key's by default when there is no build to read it from.
   const built = findBuilt(dir);
-  if (!built && !(opts.did)) die(`appos secrets found no build of ${dir} to read the app's DID from its manifest: build it (appos pack ${target}), or name the DID with --did.`);
+  if (!built && !(opts.did)) die(`alto secrets found no build of ${dir} to read the app's DID from its manifest: build it (alto pack ${target}), or name the DID with --did.`);
   const declared = built ? declaredDid(wbnManifest(pack(built, true))) : undefined;
   if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's alto.did is ${declared} but --did is ${opts.did}.`);
   const did = key ? resolveDid(opts.did, key, declared) : (opts.did ?? declared);
@@ -1210,7 +1210,7 @@ function mintFor(flag, cloud) {
     return u.origin;
   }
   if (URL.parse(cloud)?.origin === new URL(DEFAULT_CLOUD).origin) return new URL(DEFAULT_CLOUD).origin;
-  die(`appos secrets without --key: name the Mint that holds the app's key with --mint <origin> (the appOS cloud's is ${DEFAULT_CLOUD}).`);
+  die(`alto secrets without --key: name the Mint that holds the app's key with --mint <origin> (the appOS cloud's is ${DEFAULT_CLOUD}).`);
 }
 
 /** The secrets' signature from the Mint at `mint`, with the key it holds for the app (apps/mint/cli/sign-client.ts). */
@@ -1218,7 +1218,7 @@ async function mintSecretsSig(payload, mint) {
   try {
     return await signSecretsWithMint(payload, mint);
   } catch (e) {
-    if (e instanceof SignedOut) die(`appos secrets without --key signs through Mint at ${mint}: sign in there first (appos login), or pass --key.`);
+    if (e instanceof SignedOut) die(`alto secrets without --key signs through Mint at ${mint}: sign in there first (alto login), or pass --key.`);
     if (e instanceof MintRefused && e.code === "not-held") die(`${e.message} Pass --key <keyfile> to sign with your own.`);
     die(`Mint at ${mint} didn't sign the secrets: ${e.message}`);
   }
@@ -1232,7 +1232,7 @@ async function mintSecretsSig(payload, mint) {
 // ~/.config/appos/git/ (0600), refreshes them before they run out, and hands git the access token as the password
 // (git sends Basic; appOS reads a file token there). It never prints a token or puts one in a URL. It is pinned to
 // one appOS (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
-// it sign in or ask for consent anywhere else. `appos git-setup` points git at it for that origin.
+// it sign in or ask for consent anywhere else. `alto git-setup` points git at it for that origin.
 
 const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
 /** appOS's site: APPOS_SITE when set and not empty, as the CLI reads it (packages/appos-cli/src/self-update.ts siteOf). */
@@ -1303,7 +1303,7 @@ function pinnedOrigin(raw) {
  * The repository git asks about, as appOS names the resource: the origin and the file's path plus `.git`, each
  * segment encoded as the cloud encodes it. Undefined for any origin but the pinned one: the helper never fetches
  * or opens a page anywhere else. git decodes the path before it sends it; it sends one only with
- * credential.useHttpPath, which `appos git-setup` sets.
+ * credential.useHttpPath, which `alto git-setup` sets.
  */
 function gitTarget(cred, pinned) {
   const { protocol, host, path } = cred;
@@ -1317,7 +1317,7 @@ function gitTarget(cred, pinned) {
     return undefined;
   }
   if (origin !== pinned) return undefined;
-  if (!path) throw new GitError(`git didn't say which repository on ${host} it wants. Run appos git-setup ${origin}, which sets credential.useHttpPath.`);
+  if (!path) throw new GitError(`git didn't say which repository on ${host} it wants. Run alto git-setup ${origin}, which sets credential.useHttpPath.`);
   const segments = path.split("/").filter(Boolean);
   if (segments.length < 2 || segments.some((s) => s === "." || s === "..")) return undefined;
   const resource = `${origin}/${segments.map(encodeURIComponent).join("/")}`;
@@ -1827,13 +1827,13 @@ function gitSetup(target) {
   for (const h of after) {
     console.error(`\nWarning: git also runs the credential helper "${h.value}" (${h.scope} config) for ${u.origin}, after appOS's.`);
     console.error("It gets git's store, with appOS's token, and may keep it. Set it for the hosts it's for (credential.<url>.helper),");
-    console.error(`or remove it there; for the global config, running appos git-setup again puts appOS's section last.`);
+    console.error(`or remove it there; for the global config, running alto git-setup again puts appOS's section last.`);
   }
 }
 
 /**
- * One developer command, as `appos <command> …` runs it: argv is the command and its arguments. A command that fails
- * exits the process (die, usage); `appos dev` keeps it running.
+ * One developer command, as `alto <command> …` runs it: argv is the command and its arguments. A command that fails
+ * exits the process (die, usage); `alto dev` keeps it running.
  */
 export async function devCommand(argv) {
   const [cmd, ...rest] = argv;

@@ -65,7 +65,7 @@ export interface AppOSPluginOptions {
    * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's alto.server, and puts a
    * small script in the page. Inside appOS, the app's requests to those paths then go to its server in the appOS
    * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.
-   * Every file of a bundle is public, the server's too: secrets go in `appos secrets`, never in its code.
+   * Every file of a bundle is public, the server's too: secrets go in `alto secrets`, never in its code.
    */
   server?: { main: string; routes: string[] };
 }

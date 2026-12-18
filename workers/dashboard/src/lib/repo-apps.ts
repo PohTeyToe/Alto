@@ -14,7 +14,7 @@ export interface RepoApp {
   icon?: string;
 }
 
-/** The dev slot `appos dev` pushes apps/<dir> to: the copy here is the app whose source is that push. */
+/** The dev slot `alto dev` pushes apps/<dir> to: the copy here is the app whose source is that push. */
 export const repoSlot = (dir: string) => `${dir}-dev`;
 
 let token: Promise<string> | undefined;

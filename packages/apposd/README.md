@@ -117,7 +117,7 @@ Restore the missing parts to their original folder and restart apposd. The next 
   appOS's spec doesn't open live sockets to other hosts yet either.
 - **No `schedule()`, alarms or notifications**, which appOS's spec also lists as not yet on other hosts.
 - **One person.** Every file is yours, and there is no sharing.
-- **No agent sign-ins** (`appos host login`), no MCP at a file's `/mcp`, and no open web.
+- **No agent sign-ins** (`alto host login`), no MCP at a file's `/mcp`, and no open web.
 
 ## Run it on Linux (a VM, a server, or a machine at home)
 

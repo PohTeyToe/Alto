@@ -37,7 +37,7 @@ export function isDisplayVersion(v: unknown): v is string {
 
 /**
  * Why a bundle's release is not acceptable, or undefined. Its version is display text. A bundle without alto.build
- * (signed before builds) still opens and orders as build 0; publishing stamps one (appos publish, Mint, the Store).
+ * (signed before builds) still opens and orders as build 0; publishing stamps one (alto publish, Mint, the Store).
  */
 export function releaseError(r: Release): string | undefined {
   if (r.build !== undefined && parseBuild(r.build) === undefined) return `alto.build must be a whole number from 1 to ${MAX_BUILD}.`;

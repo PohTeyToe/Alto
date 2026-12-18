@@ -39,7 +39,7 @@ Optional on both sides: an app or a shell that leaves them out works as before.
 
 ## Development
 
-- **Dashboard**: `:10031` (`pnpm dev`), with the dev relay for `appos push` and MCP.
+- **Dashboard**: `:10031` (`pnpm dev`), with the dev relay for `alto push` and MCP.
 - **Sandbox**: `:10032` (`pnpm sandbox`). On localhost each app gets `<key>.localhost:10032`; on the tailnet all apps share `:10032`.
 - **Other ports**: `VITE_APPOS_SANDBOX_PORT` for the dashboard.
 - **Local app servers and update feeds**: a dev dashboard and the local sandbox also take apps, bundles and updates from the origins in `VITE_APPOS_DEV_UPDATE_ORIGINS` (comma-separated, http allowed, any port; none when unset). A feed there must send `Access-Control-Allow-Origin: *` like any feed. A production build ignores it, and the deployed sandbox takes only public https hosts. The sandbox fetches no feeds.

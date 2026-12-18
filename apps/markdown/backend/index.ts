@@ -5,7 +5,7 @@
 //     whole, over the revision it read: a write over an older one isn't kept, and gets the text there is now, for the
 //     page to lay its typing over.
 //   Agents: the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands to onMcp()
-//     (apps/shared/mcp.ts). `appos attach <link>`, then `appos markdown <tool>`.
+//     (apps/shared/mcp.ts). `alto attach <link>`, then `appos markdown <tool>`.
 //
 //   Tools   read {}             anyone on the file: { text, rev }
 //           write { text, rev } owner, editor: the whole text, only over the revision read answered (else a conflict:

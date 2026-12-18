@@ -28,7 +28,7 @@ There is no install step. An app is code; its data is in files. Home shows your 
   - "Installed" means it's in your apps, remembered with its URL and its own origin.
   - Updates are what its URL or feed serves, checked the same way, never older than a build that ran.
   - Offline, it opens once it has run on this device, with the files it read then. A file it never read says you're offline.
-  - Only a bundle with no URL (dragged, `appos push`, `alto.install`) is stored whole. Such an app moves to its URL, giving up the stored copy and keeping its data, as soon as it's installed or updated from one.
+  - Only a bundle with no URL (dragged, `alto push`, `alto.install`) is stored whole. Such an app moves to its URL, giving up the stored copy and keeping its data, as soon as it's installed or updated from one.
   - Saving apps whole for offline use is for desktop shells, later.
 - **Drag** a `.wbn` onto Alto to get the app. An unsigned one works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
 - **From another app**: `await alto.install(bundle)` hands Alto a signed bundle's bytes, an `ArrayBuffer` of up to 32 MB that the call takes over. Alto asks in its own prompt, "Install <name> from <app>?". Install and open installs it and opens it in a tab, and the call answers `{ name, did }`; Cancel rejects with CloudError `declined`. Unsigned bundles are refused (`unsigned`). The new app is like any other: its own sandbox, its own data. Bakeoff's Play installs an app an agent built this way.

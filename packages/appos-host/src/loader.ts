@@ -202,7 +202,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
     if (!url) throw new EmbedError("unsigned", "An unsigned bundle (.wbn) needs an https URL (or http on localhost, *.localhost or 127.0.0.1).");
     const id = copyId(url);
     if (new URL(id).origin !== location.origin) {
-      throw new EmbedError("unsigned", `An unsigned bundle must come from this site (${location.origin}). Sign it (appos sign) to embed it from ${new URL(id).origin}.`);
+      throw new EmbedError("unsigned", `An unsigned bundle must come from this site (${location.origin}). Sign it (alto sign) to embed it from ${new URL(id).origin}.`);
     }
     return { bytes, hash, build: await sha512Hex(view), id, signed: false, ...nameOf(view) };
   }

@@ -16,7 +16,7 @@ import { createHash, createPublicKey, sign, verify, type KeyObject } from "node:
  * The release keys this CLI trusts: Ed25519 public keys, base64 of their SPKI DER (`openssl pkey -pubout -outform DER
  * | base64`). Each one's fingerprint, the SHA-256 of those bytes, is beside it.
  *
- * A CLI from before a key was pinned here trusts none, so it never updates itself (`appos update` says why): it is
+ * A CLI from before a key was pinned here trusts none, so it never updates itself (`alto update` says why): it is
  * installed again with the site's install line.
  */
 export const RELEASE_KEYS: readonly string[] = [

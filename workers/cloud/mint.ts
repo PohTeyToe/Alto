@@ -308,7 +308,7 @@ export async function mintSignParts(exports: any, user: string, did: unknown, st
 
 /**
  * Signs a server secrets upload's payload (secrets.ts) with the key Mint holds for its app, for whoever may sign its
- * builds: `appos secrets` without --key. Only a fresh payload for that DID (secrets.ts readPayload): the key signs
+ * builds: `alto secrets` without --key. Only a fresh payload for that DID (secrets.ts readPayload): the key signs
  * nothing else this way, and Mint sees the values' digest, never a value. It answers only a signature the
  * DID document lists the key for now.
  */
@@ -736,7 +736,7 @@ export class MintStore extends DurableObject<MintEnv> {
           break;
         } catch (e) {
           const need = e instanceof FormatError && e.truncated ? Math.min(Math.max(headBytes.length * 4, e.need ?? 0), MAX_HEAD) : 0;
-          if (need <= headBytes.length || headBytes.length >= size) throw new MintError("not-a-bundle", "Send the build as an unsigned Alto bundle (appos pack writes one).");
+          if (need <= headBytes.length || headBytes.length >= size) throw new MintError("not-a-bundle", "Send the build as an unsigned Alto bundle (alto pack writes one).");
           headBytes = await staged(0, need);
         }
       }

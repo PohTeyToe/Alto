@@ -1,4 +1,4 @@
-// The appOS CLI as one file, all of it (bin/appos.js's CLI, the developer commands built in): scripts/cli-bundle.ts
+// The Alto CLI as one file, all of it (bin/appos.js's CLI, the developer commands built in): scripts/cli-bundle.ts
 // builds it from this file, with what it imports, for machines without the CLI installed (the dev server's
 // /__appos/cli.mjs) and for an install's developer commands (dev-tool/appos.mjs, src/dev-tool.ts).
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .

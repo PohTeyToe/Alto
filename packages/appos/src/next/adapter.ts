@@ -28,7 +28,7 @@
 //   files hold, but NEXT_PUBLIC_*, read with Next's own loader) is never
 //   inlined in the server module: not under its own name, and not as a
 //   next.config env value equal to one of its values, whatever that key's
-//   name. The build lists it, for `appos secrets`. Every file of the app is
+//   name. The build lists it, for `alto secrets`. Every file of the app is
 //   public: the build names each next.config env key, each value
 //   compiler.define, compiler.defineServer or webpack()'s EnvironmentPlugin
 //   writes into code, and each webpack() DefinePlugin key and NEXT_PUBLIC_*
@@ -389,7 +389,7 @@ async function writeApp(
   // Server env (.env's names) and what next.config's env holds. A next.config
   // env key that .env lists, or whose value is a .env value under any name, is
   // server env too: the server module reads it at request time, and the cloud
-  // supplies it (`appos secrets`). A NEXT_PUBLIC_* name never is: Next makes
+  // supplies it (`alto secrets`). A NEXT_PUBLIC_* name never is: Next makes
   // it public.
   const server = serverEnv(envFiles(projectDir));
   /** The .env names holding `value`. */
@@ -407,14 +407,14 @@ async function writeApp(
     const names = [...server.keys()];
     if (names.length) {
       const it = names.length === 1 ? "it" : "them";
-      warnings.push(`server env ${names.join(", ")}: route handlers read ${it} at request time. Set ${it} for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without ${it}.`);
+      warnings.push(`server env ${names.join(", ")}: route handlers read ${it} at request time. Set ${it} for the app's cloud server with \`alto secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without ${it}.`);
     }
     const copies = configEnv.filter(([k]) => withheld.includes(k) && !server.has(k));
     if (copies.length) {
       const one = copies.length === 1;
       const it = one ? "it" : "them";
       const which = copies.map(([k, v]) => `${k} (the value of .env's ${listed(holders(v))})`).join(", ");
-      warnings.push(`next.config env ${which} ${one ? "holds a value from .env, so it is" : "hold values from .env, so they are"} server env too: route handlers read ${it} at request time. Add ${it} to .env for \`appos secrets\` to set ${it}, or give ${one ? "it" : "each"} a value of its own.`);
+      warnings.push(`next.config env ${which} ${one ? "holds a value from .env, so it is" : "hold values from .env, so they are"} server env too: route handlers read ${it} at request time. Add ${it} to .env for \`alto secrets\` to set ${it}, or give ${one ? "it" : "each"} a value of its own.`);
     }
     for (const what of skippedTransforms(ctx.config, projectDir)) {
       warnings.push(`next.config's ${what} doesn't apply to route handlers: appOS bundles them from source with esbuild. A route that relies on it may fail or behave differently than in \`next build\`.`);
@@ -648,7 +648,7 @@ const adapter = {
     // No image optimizer runs in appOS: next/image serves the files as they are.
     if (phase !== "phase-production-build") return config;
     const built = { ...config, images: { ...config.images, unoptimized: true } };
-    // A build only for appOS (NEXT_ADAPTER_PATH: `appos pack`, a site that embeds the app) writes its own distDir, so
+    // A build only for appOS (NEXT_ADAPTER_PATH: `alto pack`, a site that embeds the app) writes its own distDir, so
     // the app's own `next build` can run beside it: in the app's distDir's cache/, which that build keeps when it empties
     // the rest, and which every app already ignores. Its tsconfig is ours, so the app's tsconfig.json stays as it is: in
     // node_modules/.appos/, as Turbopack reads no tsconfig in `.next`.
@@ -667,7 +667,7 @@ const adapter = {
     for (const w of warnings) console.warn(`appOS: ${w}`);
     const where = (path: string) => relative(process.cwd(), path) || path;
     console.log(`appOS: wrote ${where(out)}${routes.length ? ` with route handlers ${routes.join(", ")}` : ""}`);
-    // Where the app is, for the appos CLI (`appos pack|sign|push|dev`), which can't tell the distDir Next used.
+    // Where the app is, for the appos CLI (`alto pack|sign|push|dev`), which can't tell the distDir Next used.
     mkdirSync(join(ctx.projectDir, "node_modules/.appos"), { recursive: true });
     writeFileSync(join(ctx.projectDir, NEXT_BUILT), `${JSON.stringify({ app: relative(ctx.projectDir, out).split(sep).join("/") })}\n`);
     const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.APPOS_OUT || appOut || "dist/app.wbn") });

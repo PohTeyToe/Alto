@@ -29,7 +29,7 @@ Agents read a recording through the file's MCP server, at its address +
 number of lines) and `get_transcript { from?, to? }` (lines from `from` up
 to `to`, a page at a time). It has no write tools: a write would move the
 revision under an open page, whose next save is then refused. The app's DID
-is a did:key, so the CLI needs a name for it: `appos attach <the file's link>
+is a did:key, so the CLI needs a name for it: `alto attach <the file's link>
 --as riff`, then `appos riff get_map`.
 
 Riff opened at `/embed` (the boot's `path`) shows one finished conversation,

@@ -20,7 +20,7 @@ const VERSION = "1.148.0";
 const COMMIT = "661626d0e72f97806550790a98fb87116c9db825";
 
 /**
- * What `appos push` takes (scripts/relay.ts, 128 MiB), less the 43 MiB the app adds (its page, extensions, Linux kernel
+ * What `alto push` takes (scripts/relay.ts, 128 MiB), less the 43 MiB the app adds (its page, extensions, Linux kernel
  * and distro image); the build warns past it.
  */
 const RELAY_CAP = 85 * 2 ** 20;
@@ -69,4 +69,4 @@ const size = (dir: string) => {
 size(out);
 const mib = (n: number) => `${(n / 2 ** 20).toFixed(1)} MiB`;
 console.log(`\nCode-OSS ${VERSION} → ${relative(process.cwd(), out)}: ${mib(bytes)}`);
-if (bytes > RELAY_CAP) console.warn(`That's past the ${mib(RELAY_CAP)} \`appos push\` takes; trim more (workbench/trim.ts).`);
+if (bytes > RELAY_CAP) console.warn(`That's past the ${mib(RELAY_CAP)} \`alto push\` takes; trim more (workbench/trim.ts).`);

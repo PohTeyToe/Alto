@@ -625,7 +625,7 @@ const HOST_DOWNLOAD_MS = 120_000;
 /**
  * An app with no update feed, opened on a host's file: the build that host names for its files now (GET /files
  * `app.bundle`, the newest it keeps), installed first when it is newer than this one, as any update (signed as this
- * app by a key its DID lists now, a higher build, read by range). A publisher's own copy on its own host (`appos host
+ * app by a key its DID lists now, a higher build, read by range). A publisher's own copy on its own host (`alto host
  * push`) updates only this way: without it, a device keeps the build it first opened, and so does the host's file,
  * which moves only to the build a device opens it with. Only before a launch with no copy running; any failure
  * launches the build here.

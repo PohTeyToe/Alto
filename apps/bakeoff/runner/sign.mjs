@@ -66,7 +66,7 @@ const key = join(tmp, "key.pem");
 let did;
 try {
   did = /did:key:z[1-9A-HJ-NP-Za-km-z]+/.exec(cli(["keygen", key]))?.[0];
-  if (!did) fail("appos keygen made no did:key.");
+  if (!did) fail("alto keygen made no did:key.");
   cli(["sign", app, "--key", key, "--out", join(tmp, "app.wbn"), "--no-build", "--build", "1"]);
 } catch (e) {
   fail(`appos couldn't sign the app: ${(e.stderr || e.message || String(e)).toString().trim().split("\n").slice(-5).join(" ")}`);

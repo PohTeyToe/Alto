@@ -1,4 +1,4 @@
-// The files of a folder that a pack takes: `appos pack` (packages/appos-cli/dev/commands.mjs) and @assistant-ui/appos's pack() and
+// The files of a folder that a pack takes: `alto pack` (packages/appos-cli/dev/commands.mjs) and @assistant-ui/appos's pack() and
 // `alto-sdk pack` (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
 // Node only. Imports carry .ts so Node can run this file with type stripping.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -14,7 +14,7 @@ export function packPath(root: string, file: string): string {
 
 /**
  * Whether `root`, packed for a folder someone named (`named`), is a build's output, as packWalk's `built` takes it: a
- * folder found inside the named one (its dist/ or the like), or one with no package.json at its top (`appos sign
+ * folder found inside the named one (its dist/ or the like), or one with no package.json at its top (`alto sign
  * app/dist`). A package.json there makes it a project folder.
  */
 export function isBuildOutput(root: string, named: string = root): boolean {
