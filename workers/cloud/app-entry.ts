@@ -24,7 +24,7 @@ import { ROOT, baseName, fileAt } from "./drive";
 import { parseGitAddress } from "../dashboard/src/lib/address";
 import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./signed-url";
 import { withoutCookies } from "./cookies";
-import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
+import { FILE_TOKEN_TYPES, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
 import { NO_STORE, fail, json } from "./answers";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
@@ -81,7 +81,7 @@ function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind
   if (auth === null) return undefined;
   const one = /^([A-Za-z]+) ([^\s,]+)$/.exec(auth);
   const scheme = one?.[1]!.toLowerCase();
-  const signIn = (token: string) => (peekTokenType(token) === FILE_TOKEN_TYPE ? ({ kind: "alto", token } as const) : undefined);
+  const signIn = (token: string) => (FILE_TOKEN_TYPES.includes(peekTokenType(token) ?? "") ? ({ kind: "alto", token } as const) : undefined);
   if (one && scheme === "bearer") {
     const value = one[2]!;
     const known = signIn(value);
@@ -394,7 +394,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (!id || !origin || h.get("origin") !== null || h.get("sec-fetch-site") !== null || h.get("cookie") !== null || url.search) return challenge(false);
     const auth = h.get("authorization");
     const token = auth && /^Bearer [^\s,]+$/.test(auth) ? auth.slice(7) : undefined;
-    if (!token || peekTokenType(token) !== FILE_TOKEN_TYPE) return challenge(auth !== null);
+    if (!token || !FILE_TOKEN_TYPES.includes(peekTokenType(token) ?? "")) return challenge(auth !== null);
     let claims;
     try {
       claims = await verifyFileToken(token, (await platformKeys(this.ctx.exports)).verifying);

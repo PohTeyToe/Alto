@@ -165,6 +165,12 @@ export async function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<
 export const FILE_TOKEN_TYPE = "appos-file+jwt";
 /** An authorization request the consent page holds while its person decides (workers/cloud/oauth-routes.ts). */
 export const AUTHZ_REQUEST_TYPE = "appos-authz+jwt";
+/**
+ * Each type with its Alto name, which verifiers take too while the signers move to it (a Worker on the previous
+ * version may verify for minutes after a deploy).
+ */
+export const FILE_TOKEN_TYPES: readonly string[] = [FILE_TOKEN_TYPE, "alto-file+jwt"];
+export const AUTHZ_REQUEST_TYPES: readonly string[] = [AUTHZ_REQUEST_TYPE, "alto-authz+jwt"];
 
 interface FileTokenClaims {
   /** The issuer: the dashboard's origin. */
@@ -226,14 +232,14 @@ export function peekTokenType(token: string): string | undefined {
 export async function verifyPlatformJwt(
   token: string,
   keys: VerifyingKey[],
-  typ: string,
+  typ: string | readonly string[],
   maxLifetimeS: number,
   now = Date.now(),
 ): Promise<Record<string, unknown> & { iat: number; exp: number }> {
   const parts = token.split(".");
   if (parts.length !== 3 || token.length > 4096) throw new TokenError("malformed token");
   const header = parseJson(parts[0]) as { alg?: unknown; typ?: unknown; kid?: unknown } | undefined;
-  if (!header || header.alg !== "EdDSA" || header.typ !== typ) throw new TokenError("wrong token type");
+  if (!header || header.alg !== "EdDSA" || typeof header.typ !== "string" || !(typeof typ === "string" ? [typ] : typ).includes(header.typ)) throw new TokenError("wrong token type");
   const key = keys.find((k) => k.kid === header.kid);
   if (!key) throw new TokenError("unknown signing key");
   let sig: Uint8Array;
@@ -256,7 +262,7 @@ export async function verifyPlatformJwt(
 
 /** A file token's claims, verified (an access token's lifetime at most), every field the right shape; throws TokenError otherwise. */
 export async function verifyFileToken(token: string, key: VerifyingKey): Promise<FileTokenClaims> {
-  const c = await verifyPlatformJwt(token, [key], FILE_TOKEN_TYPE, OAUTH.accessS);
+  const c = await verifyPlatformJwt(token, [key], FILE_TOKEN_TYPES, OAUTH.accessS);
   const str = (k: string) => typeof c[k] === "string" && (c[k] as string).length > 0;
   if (!["iss", "sub", "aud", "client_id", "app", "lw", "gid", "jti"].every(str)) throw new TokenError("missing claims");
   if (c.role !== "owner" && c.role !== "editor" && c.role !== "viewer") throw new TokenError("unknown role");
@@ -297,7 +303,7 @@ function jwtsIn(text: string): string[] {
 }
 
 /**
- * Whether `jwt` is one of Alto's tokens or an accounts one, unverified: its header's type starts with "appos-"
+ * Whether `jwt` is one of Alto's tokens or an accounts one, unverified: its header's type starts with "appos-" or "alto-"
  * (app, file and authorization tokens, and the workspace tokens it once signed, which are refused like any), or its payload's issuer is one of `issuers` or under one that is a
  * URL (accounts' own `at+jwt` access tokens, which a device-login CLI holds, name `<accounts>/api/auth`; anything this
  * deployment signs). An app's own JWTs pass.
@@ -307,7 +313,7 @@ function isPlatformJwt(jwt: string, issuers: ReadonlySet<string>): boolean {
   if (parts.length !== 3) return false;
   const header = parseJson(parts[0]!) as { typ?: unknown } | undefined;
   if (!header || typeof header !== "object") return false;
-  if (typeof header.typ === "string" && header.typ.toLowerCase().startsWith("appos-")) return true;
+  if (typeof header.typ === "string" && /^(appos|alto)-/.test(header.typ.toLowerCase())) return true;
   const payload = parseJson(parts[1]!) as { iss?: unknown } | undefined;
   if (typeof payload?.iss !== "string") return false;
   const iss = payload.iss.replace(/\/+$/, "");
