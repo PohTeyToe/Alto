@@ -8,8 +8,12 @@ import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 // inside it, the open-web grant it was signed under and the expiry, so a signature fits that path of that file alone,
 // at any address the file has, while that grant stands: closing the file to the web ends it for good.
 
-/** The query parameter: `appos-sig=<expiry, epoch seconds>.<the grant's at, epoch ms>.<HMAC-SHA256, base64url>`. */
-export const SIG_PARAM = "appos-sig"; // "appos" from before the Alto rename: signed URLs given out carry it
+/** The query parameter: `alto-sig=<expiry, epoch seconds>.<the grant's at, epoch ms>.<HMAC-SHA256, base64url>`. */
+export const SIG_PARAM = "alto-sig";
+/** Its name before the Alto rename, which URLs signed until then carry (an hour at most): read, never written. */
+export const OLD_SIG_PARAM = "appos-sig";
+/** The signature parameter a URL's query has, under either name; undefined for none. */
+export const sigParamOf = (url: URL): string | undefined => [SIG_PARAM, OLD_SIG_PARAM].find((p) => url.searchParams.has(p));
 /** A URL's lifetime when the app names none, and the most it may ask for. */
 const SIGNED_URL_DEFAULT_S = 15 * 60;
 const SIGNED_URL_MAX_S = 60 * 60;
@@ -75,7 +79,7 @@ interface SignedTarget {
 }
 
 /**
- * The `appos-sig` value for one path of one file, good until `exp` (epoch seconds) while the file's open-web grant is
+ * The `alto-sig` value for one path of one file, good until `exp` (epoch seconds) while the file's open-web grant is
  * the one made at `grant` (its `at`, epoch ms): the runner refuses it under any other.
  */
 export async function signPath(key: CryptoKey, t: SignedTarget, grant: number, exp: number): Promise<string> {
