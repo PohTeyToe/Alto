@@ -192,9 +192,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.40
-        version: 0.0.40(vite@8.4.3)
+      '@alto-os/sdk':
+        specifier: 0.0.1
+        version: 0.0.1(vite@8.4.3)
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -213,8 +213,8 @@ importers:
 
 packages:
 
-  '@assistant-ui/appos@0.0.40':
-    resolution: {integrity: sha512-OsmUvpcPckkm/OGaZHC90tjxEvsm+1lgWmFQayTKX7JOeVwAOJe8tPCaMiawznFzymRWQFS6g6YIw3pT7l0KsQ==}
+  '@alto-os/sdk@0.0.1':
+    resolution: {integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==}
     hasBin: true
     peerDependencies:
       statewire: ^0.38.0
@@ -476,14 +476,6 @@ packages:
       oxc-transform-react:
         optional: true
 
-  cborg@1.10.2:
-    resolution: {integrity: sha512-b3tFPA9pUr2zCUiCfRd2+wok2/LBSNUMKOuRRok+WlvvAgEt/PlbgPTsZUcwCOs53IJvLgTp0eotwtosE6njug==}
-    hasBin: true
-
-  commander@4.1.1:
-    resolution: {integrity: sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA==}
-    engines: {node: '>= 6'}
-
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
@@ -584,11 +576,6 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  mime@2.6.0:
-    resolution: {integrity: sha512-USPkMeET31rOMiarsBNIHZKLGgvKc/LrjofAnBlOttf5ajRvqiRA8QsenbcooctK6d6Ts6aqZXBA+XbkKthiQg==}
-    engines: {node: '>=4.0.0'}
-    hasBin: true
-
   nanoid@3.3.20:
     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
@@ -684,17 +671,11 @@ packages:
       yaml:
         optional: true
 
-  wbn@0.0.10:
-    resolution: {integrity: sha512-CveWTUFIIm2DRTPt2Q2XSUcBL+v/tYKdzfLDhPQtwE/vH8jqQCa9CvEwHsfFELks5Nurni2rN2DmR/fp3GccRg==}
-    engines: {node: '>= 20.0.0'}
-    hasBin: true
-
 snapshots:
 
-  '@assistant-ui/appos@0.0.40(vite@8.4.3)':
+  '@alto-os/sdk@0.0.1(vite@8.4.3)':
     dependencies:
       esbuild-wasm: 0.28.2
-      wbn: 0.0.10
     optionalDependencies:
       vite: 8.4.3
 
@@ -825,10 +806,6 @@ snapshots:
       '@rolldown/pluginutils': 1.1.2
       vite: 8.4.3
 
-  cborg@1.10.2: {}
-
-  commander@4.1.1: {}
-
   csstype@3.2.4: {}
 
   detect-libc@2.1.2: {}
@@ -890,8 +867,6 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
-
-  mime@2.6.0: {}
 
   nanoid@3.3.20: {}
 
@@ -979,9 +954,3 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
-
-  wbn@0.0.10:
-    dependencies:
-      cborg: 1.10.2
-      commander: 4.1.1
-      mime: 2.6.0

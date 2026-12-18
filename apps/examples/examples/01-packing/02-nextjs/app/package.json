@@ -9,12 +9,12 @@
     "build": "next build"
   },
   "dependencies": {
+    "@alto-os/sdk": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@alto-os/sdk": "workspace:*",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

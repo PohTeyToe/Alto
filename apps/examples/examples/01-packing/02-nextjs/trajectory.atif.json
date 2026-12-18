@@ -4,7 +4,7 @@
     "document_type": "trajectories",
     "extensions": {
       "com.assistant-ui.tracelake": {
-        "converter": "claude-code@1",
+        "converter": "claude-code@2",
         "atif_rfc": {
           "rfc": "0004",
           "url": "https://github.com/harbor-framework/harbor/pull/4134",
@@ -16,8 +16,8 @@
   "trajectories": [
     {
       "type": "trajectory",
-      "session_id": "5f97e16f-ad4f-41b3-a653-303b84ca1beb",
-      "trajectory_id": "5f97e16f-ad4f-41b3-a653-303b84ca1beb",
+      "session_id": "8b1dd3ad-4082-41d4-bcd3-8f0e9a45fd3d",
+      "trajectory_id": "8b1dd3ad-4082-41d4-bcd3-8f0e9a45fd3d",
       "trajectory": {
         "agent": {
           "name": "claude-code",
@@ -39,20 +39,20 @@
         ],
         "extensions": {
           "com.assistant-ui.tracelake": {
-            "raw": "-work/5f97e16f-ad4f-41b3-a653-303b84ca1beb.jsonl"
+            "raw": "-work/8b1dd3ad-4082-41d4-bcd3-8f0e9a45fd3d.jsonl"
           }
         },
-        "start_time": "2026-12-17T05:13:12.050Z",
-        "end_time": "2026-12-17T05:13:30.750Z",
+        "start_time": "2026-12-18T14:12:34.113Z",
+        "end_time": "2026-12-18T14:13:00.701Z",
         "final_metrics": {
-          "total_steps": 8,
-          "total_input_tokens": 157573,
-          "total_output_tokens": 1402,
-          "total_cache_read_tokens": 144702,
-          "total_cache_write_tokens": 12857,
-          "total_reasoning_tokens": 175,
-          "total_duration_ms": 18700,
-          "total_cost_usd": 0.15989240000000005,
+          "total_steps": 10,
+          "total_input_tokens": 221062,
+          "total_output_tokens": 1777,
+          "total_cache_read_tokens": 205022,
+          "total_cache_write_tokens": 16022,
+          "total_reasoning_tokens": 259,
+          "total_duration_ms": 26588,
+          "total_cost_usd": 0.20479239999999999,
           "cost_source": "reported"
         },
         "status": "completed"
@@ -61,12 +61,12 @@
         {
           "step_id": 1,
           "source": "user",
-          "start_time": "2026-12-17T05:13:12.050Z",
-          "end_time": "2026-12-17T05:13:12.050Z",
+          "start_time": "2026-12-18T14:12:34.113Z",
+          "end_time": "2026-12-18T14:12:34.113Z",
           "content": [
             {
               "type": "text",
-              "text": "Add appOS to this Next.js app: pack it into a .wbn with withAppOS from @assistant-ui/appos/next"
+              "text": "Add Alto to this Next.js app: pack it into a .wbn with withAppOS from @alto-os/sdk/next"
             }
           ],
           "extensions": {
@@ -81,20 +81,25 @@
         {
           "step_id": 2,
           "source": "agent",
-          "start_time": "2026-12-17T05:13:12.079Z",
+          "start_time": "2026-12-18T14:12:34.145Z",
           "content": [
             {
               "type": "reasoning",
               "reasoning": {
-                "text": "I'm going to start by looking through the project to get oriented.\n\n",
-                "signature": "CAQSrgUKEAgkGAI4AUIIdGhpbmtpbmcSDDVKXWJKyM6qxFhFLRoMp6y74GLjV004RfxFIjBeVZU+5+IKZ0q5e0rTcgAK8iH8ZC7rwrnmiVrvRr8hL4uMIDQFdgxh6+tbeOdvb6gqywQPogoPMUykzHAcpJSQ6Jk2yOHzKdTPcCgxgVvpD/Ve4NCGG5E4zk8xxbQJBM2mQ9S0AZ2LsNISqbMk3BAEfNDDntsB5/qY0OgbtcIc19y+6m06oV7DkESUy1VH/O46zinbcreo8RXYQWOAQqed5pkfqV44jRI2y2RNVHavi5SJQbN2U7H6hyUj8FnNB5yZRf/H9xi/YmYkjTNq5q2e0d3SsIBO0N6niW4QohGxDeSKNZUwBaQMxEeSyBvMHqUYtkf5f1DQn0gtPRBMbTfGWTOG+DJrvdHdNlYGIDn2twIaKcNe+ewxe9wk/3/zxXnSOwD9YaBfA6bkCLUirTJjXOmzDHYh7sFa7hv3geqHC//6yQiMJw4KcLi89yndiLdmmlfNe7z7HPC5rihLhlLmiWjGkEl+Z0j0nBdfc6pyfHIAxknY5YDnZRLjNMWvcHDGnCNXfd3sybYLuLdQ3xkKJAZfXoglbktCOhbdAQcBXenIWfhiOQPx09PVJMvc1ud6QsFOwcdru4Jb4QIEx5oy3umkKdItfH9LcO1ZrF6S2qh/Q2paVFKy7X3WHvxu1dMoSKf3hgl+y23ELXmbK+/f0022oI2Pl/LB4VUEFsq8Z4lJ6bi1L3Ke7H+mLOyUQ1ohBDGP6HM44rk1ISfOoXDOr4m2ol6G705f/EEqH5J4UAB7VIS+ftjRr3XjJSRQ73JBMwFrW4f4IYQh1S+w3ZXnZZtmslJzeLyar8L+K7IoCWZDubEscOKpkg2E092HIE0cV2XhO69k2tOps031yBgB"
+                "text": "I'm starting by looking over the project to get oriented.\n\n",
+                "signature": "CAQSrgUKEAgkGAI4AUIIdGhpbmtpbmcSDCc3PHEgC1ibhUQrWxoMZLm4hKlJ+9l37GcCIjBWkjSOSlkkHv894iHfcC3ssz26wisVLVbGD6Fa64U6iRzisP9Lwr5fMuAo+rGd4oMqywQRRj0uiX+MUgwPOhbLEb+78fR4BjlpvmK4KMKGxlfqljc8Q6ISYzYD+6N5zdXScLxhAXPnzQZEWxQ4BaC/yZNBjTZEhyPBrmJGJj662AzcxV4ZVd4+fIBrD0QEwKaqXAiJJMP2B7mbYwiqxaO8AE0WFool/zBrg/G3r8CY50YBcd8rGe0ev4xDXSfzw/fH4PGX26EaqZxkpQwUQLROQi8YycNq1PdaZUvMemFYj8IufqDSNjeInQp3UGVaYa1K3ytnI9B5LA3eZ4LYw9sMnc5faEi0q1GC6kduc62aAOU5rxeIdpEv7DYZV4+JUs7KZsmIkEkxJEIPPlsE4erypnE0spXdu8aczPQf+Im9WWvl9PIL1V3+Nub2TR4umJq+XOW7rvx1aYretMa1nfoEIEjhprXYARsVkpdhbyaUqLWbbHEB+3DpmUZJboU3y2RzfPZYCUmVlSY6QIfC6V18L0eYSPBGf+ZD7jRW2o3i2RweKG5txXpdL32/DVzK6DbB7TzRmpfRF2H+lkdZmMcGJIaJJ/i4H/0bOssc59srExlJSQ4BeY0BTGNI4x+TId5rGamHQPEsMARfl0J3gGLSEt1aBfJLQ53pXAACmWGEZGUC5N6s3RWuPkjdGxA0KW4d23AjLNMvq71pDR/qhmPM9VHGfm/jIYeRTcavXKcnCoy5l/XW4wU8mRLLlMmWAN6xY5z9kkRLVKGZ3X86GkWgjcRNUYyw8B6FjvcWFnTopbCKtAUm1ITZZFcJwon8++v6MjUubsR8DaKBCE1OKxgB"
               }
             },
             {
               "type": "action",
-              "action_id": "toolu_017RP3cfz7T8FkmSJv4qAfYh"
+              "action_id": "toolu_01Uwj2ywmaqqVCAED82sDVP3"
             }
           ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
@@ -103,88 +108,98 @@
               ]
             }
           },
-          "end_time": "2026-12-17T05:13:13.711Z",
+          "end_time": "2026-12-18T14:12:35.667Z",
           "metrics": {
-            "input_tokens": 17939,
-            "output_tokens": 120,
+            "input_tokens": 17937,
+            "output_tokens": 134,
             "cache_read_tokens": 13668,
-            "cache_write_tokens": 4269,
-            "response_id": "msg_011Ci6j3tBW6w3fR5YceZbXo",
+            "cache_write_tokens": 4267,
+            "response_id": "msg_011Ci9KzM5V1LstLsnnnATeU",
             "reasoning_tokens": 10,
-            "duration_ms": 1590
+            "duration_ms": 1448
           },
           "stop_reason": "tools",
           "actions": [
             {
-              "action_id": "toolu_017RP3cfz7T8FkmSJv4qAfYh",
+              "action_id": "toolu_01Uwj2ywmaqqVCAED82sDVP3",
               "type": "tool",
               "executor": "environment",
               "name": "Bash",
               "arguments": {
-                "command": "ls -a && cat package.json && ls next.config.* 2>/dev/null && cat next.config.* ; ls node_modules/@assistant-ui 2>/dev/null"
+                "command": "ls -la && cat package.json && ls next.config.* 2>/dev/null && cat next.config.* 2>/dev/null; ls node_modules/@alto-os 2>/dev/null; git log --oneline | head"
               },
-              "start_time": "2026-12-17T05:13:13.669Z",
+              "start_time": "2026-12-18T14:12:35.593Z",
               "canonical": {
                 "type": "shell_command",
                 "shell_command": {
-                  "command": "ls -a && cat package.json && ls next.config.* 2>/dev/null && cat next.config.* ; ls node_modules/@assistant-ui 2>/dev/null",
+                  "command": "ls -la && cat package.json && ls next.config.* 2>/dev/null && cat next.config.* 2>/dev/null; ls node_modules/@alto-os 2>/dev/null; git log --oneline | head",
                   "cwd": "/work"
                 }
               },
               "output": [
                 {
                   "type": "text",
-                  "text": "Exit code 2\n.\n..\n.git\n.gitignore\nnext.config.ts\nnode_modules\npackage.json\npnpm-lock.yaml\nsrc\ntsconfig.json\n{\n  \"name\": \"next-app\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"packageManager\": \"pnpm@12.29.0\",\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"^16.4.6\",\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.12\",\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"typescript\": \"^7.0.2\"\n  }\n}\nnext.config.ts\nimport type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;"
+                  "text": "total 52\ndrwxr-xr-x 1 node node   288 Dec 18 14:12 .\ndrwxr-xr-x 1 root root    36 Dec 18 14:12 ..\ndrwxr-xr-x 1 node node   448 Dec 18 14:12 .git\n-rw-r--r-- 1 node node    51 Dec 18 14:12 .gitignore\n-rw-r--r-- 1 node node   104 Dec 18 14:12 next.config.ts\n-rw-r--r-- 1 node node   442 Dec 18 14:12 package.json\n-rw-r--r-- 1 node node 36595 Dec 18 14:12 pnpm-lock.yaml\ndrwxr-xr-x 1 node node    96 Dec 18 14:12 src\n-rw-r--r-- 1 node node   516 Dec 18 14:12 tsconfig.json\n{\n  \"name\": \"next-app\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"packageManager\": \"pnpm@12.29.0\",\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"^16.4.6\",\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.12\",\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"typescript\": \"^7.0.2\"\n  }\n}\nnext.config.ts\nimport type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n6d10ab6 Run 56's output"
                 }
               ],
-              "errored": true,
-              "error": {
-                "message": "Exit code 2\n.\n..\n.git\n.gitignore\nnext.config.ts\nnode_modules\npackage.json\npnpm-lock.yaml\nsrc\ntsconfig.json\n{\n  \"name\": \"next-app\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"packageManager\": \"pnpm@12.29.0\",\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"^16.4.6\",\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.12\",\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"typescript\": \"^7.0.2\"\n  }\n}\nnext.config.ts\nimport type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;"
-              },
-              "end_time": "2026-12-17T05:13:13.711Z",
+              "end_time": "2026-12-18T14:12:35.667Z",
               "extensions": {
                 "com.assistant-ui.bakeoff": {
                   "commands": [
                     {
-                      "text": "ls -a",
-                      "start_time": "2026-12-17T05:13:13.703Z",
-                      "end_time": "2026-12-17T05:13:13.704Z",
+                      "text": "ls -la",
+                      "start_time": "2026-12-18T14:12:35.652Z",
+                      "end_time": "2026-12-18T14:12:35.657Z",
                       "exit_code": 0,
-                      "output": ".\n..\n.git\n.gitignore\nnext.config.ts\nnode_modules\npackage.json\npnpm-lock.yaml\nsrc\ntsconfig.json\n",
-                      "stdout": ".\n..\n.git\n.gitignore\nnext.config.ts\nnode_modules\npackage.json\npnpm-lock.yaml\nsrc\ntsconfig.json\n"
+                      "output": "total 52\ndrwxr-xr-x 1 node node   288 Dec 18 14:12 .\ndrwxr-xr-x 1 root root    36 Dec 18 14:12 ..\ndrwxr-xr-x 1 node node   448 Dec 18 14:12 .git\n-rw-r--r-- 1 node node    51 Dec 18 14:12 .gitignore\n-rw-r--r-- 1 node node   104 Dec 18 14:12 next.config.ts\n-rw-r--r-- 1 node node   442 Dec 18 14:12 package.json\n-rw-r--r-- 1 node node 36595 Dec 18 14:12 pnpm-lock.yaml\ndrwxr-xr-x 1 node node    96 Dec 18 14:12 src\n-rw-r--r-- 1 node node   516 Dec 18 14:12 tsconfig.json\n",
+                      "stdout": "total 52\ndrwxr-xr-x 1 node node   288 Dec 18 14:12 .\ndrwxr-xr-x 1 root root    36 Dec 18 14:12 ..\ndrwxr-xr-x 1 node node   448 Dec 18 14:12 .git\n-rw-r--r-- 1 node node    51 Dec 18 14:12 .gitignore\n-rw-r--r-- 1 node node   104 Dec 18 14:12 next.config.ts\n-rw-r--r-- 1 node node   442 Dec 18 14:12 package.json\n-rw-r--r-- 1 node node 36595 Dec 18 14:12 pnpm-lock.yaml\ndrwxr-xr-x 1 node node    96 Dec 18 14:12 src\n-rw-r--r-- 1 node node   516 Dec 18 14:12 tsconfig.json\n"
                     },
                     {
                       "text": "cat package.json",
-                      "start_time": "2026-12-17T05:13:13.704Z",
-                      "end_time": "2026-12-17T05:13:13.705Z",
+                      "start_time": "2026-12-18T14:12:35.657Z",
+                      "end_time": "2026-12-18T14:12:35.658Z",
                       "exit_code": 0,
                       "output": "{\n  \"name\": \"next-app\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"packageManager\": \"pnpm@12.29.0\",\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"^16.4.6\",\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.12\",\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"typescript\": \"^7.0.2\"\n  }\n}\n",
                       "stdout": "{\n  \"name\": \"next-app\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"packageManager\": \"pnpm@12.29.0\",\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"^16.4.6\",\n    \"react\": \"^19.3.1\",\n    \"react-dom\": \"^19.3.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.12\",\n    \"@types/react\": \"^19.3.3\",\n    \"@types/react-dom\": \"^19.3.0\",\n    \"typescript\": \"^7.0.2\"\n  }\n}\n"
                     },
                     {
                       "text": "ls next.config.* 2> /dev/null",
-                      "start_time": "2026-12-17T05:13:13.705Z",
-                      "end_time": "2026-12-17T05:13:13.706Z",
+                      "start_time": "2026-12-18T14:12:35.658Z",
+                      "end_time": "2026-12-18T14:12:35.659Z",
                       "exit_code": 0,
                       "output": "next.config.ts\n",
                       "stdout": "next.config.ts\n"
                     },
                     {
-                      "text": "cat next.config.*",
-                      "start_time": "2026-12-17T05:13:13.706Z",
-                      "end_time": "2026-12-17T05:13:13.707Z",
+                      "text": "cat next.config.* 2> /dev/null",
+                      "start_time": "2026-12-18T14:12:35.659Z",
+                      "end_time": "2026-12-18T14:12:35.659Z",
                       "exit_code": 0,
                       "output": "import type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n",
                       "stdout": "import type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n"
                     },
                     {
-                      "text": "ls node_modules/@assistant-ui 2> /dev/null",
-                      "start_time": "2026-12-17T05:13:13.707Z",
-                      "end_time": "2026-12-17T05:13:13.708Z",
+                      "text": "ls node_modules/@alto-os 2> /dev/null",
+                      "start_time": "2026-12-18T14:12:35.659Z",
+                      "end_time": "2026-12-18T14:12:35.660Z",
                       "exit_code": 2,
                       "discarded": {
-                        "stderr": "ls: cannot access 'node_modules/@assistant-ui': No such file or directory\n"
+                        "stderr": "ls: cannot access 'node_modules/@alto-os': No such file or directory\n"
                       }
+                    },
+                    {
+                      "text": "git log --oneline",
+                      "start_time": "2026-12-18T14:12:35.660Z",
+                      "end_time": "2026-12-18T14:12:35.662Z",
+                      "exit_code": 0
+                    },
+                    {
+                      "text": "head",
+                      "start_time": "2026-12-18T14:12:35.661Z",
+                      "end_time": "2026-12-18T14:12:35.662Z",
+                      "exit_code": 0,
+                      "output": "6d10ab6 Run 56's output\n",
+                      "stdout": "6d10ab6 Run 56's output\n"
                     }
                   ]
                 }
@@ -195,20 +210,25 @@
         {
           "step_id": 3,
           "source": "agent",
-          "start_time": "2026-12-17T05:13:13.735Z",
+          "start_time": "2026-12-18T14:12:35.693Z",
           "content": [
             {
               "type": "reasoning",
               "reasoning": {
-                "text": "I need to confirm the package is missing, so I'm checking whether it exists in the registry.\n\n",
-                "signature": "CAQSygUKEAgkGAI4AUIIdGhpbmtpbmcSDF78BZQ6eD4ZprkYfhoMGkNCT4MjR8m83NqAIjBUr+h+KqcqaLKvp+z+3L707MuruUSIcTfFdGelvPuXXkwYlRlOgTo9pNIur9eKnY8q5wROFP2MFZ1cWdKAMMNwl7w8Tqmf/hfdibEBh+XQFRHjWKW6Vfqf9SL0q5/EoZKJngTG4y9+ZuzA5wEK99qCQxUYKrTxGjVTTZa3TOx1XB993+lpAelfxxpCBQ9FlKEg2/bIgxIzzedNQK8LFHgQqmdP25r6Bm65SF4GE6Wf1NlpSr+2S2Y1HGTqS9jTC5+mdjf2XseCYZHiIe/qHLtsOX/LzzWzanVkih48jLDLhxoDzdkaLX0IjQrJkeDCC1Rx1fvnGPOstXv3bZ3FtphDRirIKkyahzsf259aXMsZ6oWrzkMcGm4rOyDvLXvQNot9Y9uaG9o9ZsqwudTwiCXmRb65Bxaus+mKZMGBMcyUkawjs+SO8eYlzB/MVmkbd61lp9jdp0tPkT6Xv4/F8D9uKd/ozvco1PkXNdB3EsWcJcT3apRjK9lFqXzZfZ8mVHoRoj79Bjx0vhxwN6LH1d8N7ahQNhKm0kWX2QPDKZ2TFx/eONewBT4E/M/eFvPCvfsfBiBEQMA9N7RRV2njIF6qs1XAKFsz4uUSsOPuEdw8bGjp/b4yF1kKdu3eJ9xrESTmb4QMqCxne7uhcTQSpiVyQLw+JL2CPONdFpAFU5mSHjFTkOyuWvk9MnaSA3IvHmfh42DymiFlU0Q7DbjckBfG6Fg/r3cRpUiNpAfDy3waNbkHh74EmJ0e03Ghi4DGBOc0KI7hXF3ARA2gTyoYKXE2/jzQ6Vw3lyf3VcnmyyW7WTcSB6dkaMIOlSuY7z5wF17x7A8cfqwHG+RyGTw9+RKSkgw1HQg96wwjfaRd3X/2I+KPQ327A29PVKoYAQ=="
+                "text": "There's no node_modules folder, and I don't recognize the @alto-os/sdk package. I'll check whether the npm registry has it.\n\n",
+                "signature": "CAQS1QUKEAgkGAI4AUIIdGhpbmtpbmcSDL937A2Wq02UpzzXMxoM7UiheVKIb1vfYkAEIjA2OEDOedBGYDJ6SXsAe+Y0YVBPI3eIoJm15qHZf0oOAOoml7qDGaiht5sg79p78ywq8gQYYdwO9skeEipzLLya0rH8V5YPCX1363t/RWf4dnHSNijI5+xNRfe4F3JEyh8EuClJvDX4n48ebXQfJhsfj5bgob6zIreqFERtg2kOHiModgkrsy6eZ2xyF1Wj6R+A7DZd5KpJq4GJmxrXOD48HB8WSHEMRBYvob1yWtk83zZT6ovZ3JN1I6BF7/ok+f4O2prLM2a4xkwJY1QyJhXKmUS2/5cR7ER7YCm/bs7rNnEWNk0DG+nMnhwIZZ1vHI7caK8GfDSwygXC8fbsSmXWhnoVcn+bJQTpNXwTcGtBxUJQypjh0JpVIYTNq/DxVD4HL4aN+17N+Vbo9Wce872PJdmAq1Vdiw8Pg9yQlbuZ2F5Z/VVCYFaweGrgGi/IYCoNhXa8a4KN85MI2jjppmq650mBNR7aTQiTQLok9i/MRtHpN4+aRtaIWz/J0eE+qEOXybs4Yw6jb0sIPXoPVrE9sKMeNfeLp+Hwyoz+h9MEAXYKGgWtKTL/Jm/PdHk0wEJdd0AVOe1N8xnCKQGpT883P+opwlgW33gB5XrIEdrmooECVrc8aNXdhfNFeS+yFqifMy/jm26dDONN6y4ZZVnmRkuqD8Ewm8STy75zl9Kg2v37p0CBPr0oTfDY/Wb6YP9OKm9tIel3wLXoFIHcQLerUfDjL4wRALd9jCwossFP7deQ0rR+LZe2Klwa5rz+uYvujHJdFhhs0fzZV6NbnEUdFk3qeS4rzkR1ik0ciFg3+hS5PxhCm9Sqg2Nv2RG4ZtBmqPDJx+GhdN1BQ2a3ZwT6Hq/7hUGDWbk47W57ai6OkG1d9/7Dyw04qp76aVdV/KFzzykdBRgB"
               }
             },
             {
               "type": "action",
-              "action_id": "toolu_013K5vqVYTgrE23Akwd6kHqA"
+              "action_id": "toolu_014JMbJTyugDxMAH4WWz6uMV"
             }
           ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
@@ -217,71 +237,79 @@
               ]
             }
           },
-          "end_time": "2026-12-17T05:13:15.715Z",
+          "end_time": "2026-12-18T14:12:37.554Z",
           "metrics": {
-            "input_tokens": 18398,
-            "output_tokens": 109,
-            "cache_read_tokens": 17937,
-            "cache_write_tokens": 459,
-            "response_id": "msg_011Ci6j41Ah5eHowdqDEkNGw",
-            "reasoning_tokens": 22,
-            "duration_ms": 1757
+            "input_tokens": 18655,
+            "output_tokens": 126,
+            "cache_read_tokens": 17935,
+            "cache_write_tokens": 718,
+            "response_id": "msg_011Ci9KzTdt38KfSnACj8xHb",
+            "reasoning_tokens": 34,
+            "duration_ms": 1646
           },
           "stop_reason": "tools",
           "actions": [
             {
-              "action_id": "toolu_013K5vqVYTgrE23Akwd6kHqA",
+              "action_id": "toolu_014JMbJTyugDxMAH4WWz6uMV",
               "type": "tool",
               "executor": "environment",
               "name": "Bash",
               "arguments": {
-                "command": "find src -type f | head -50; pnpm view @assistant-ui/appos 2>&1 | head -40"
+                "command": "find src -type f | head -50; cat .gitignore; npm view @alto-os/sdk 2>&1 | head -40"
               },
-              "start_time": "2026-12-17T05:13:15.492Z",
+              "start_time": "2026-12-18T14:12:37.339Z",
               "canonical": {
                 "type": "shell_command",
                 "shell_command": {
-                  "command": "find src -type f | head -50; pnpm view @assistant-ui/appos 2>&1 | head -40",
+                  "command": "find src -type f | head -50; cat .gitignore; npm view @alto-os/sdk 2>&1 | head -40",
                   "cwd": "/work"
                 }
               },
               "output": [
                 {
                   "type": "text",
-                  "text": "src/app/layout.tsx\nsrc/app/page.tsx\n@assistant-ui/appos@0.0.40 | MIT | deps: 2 | versions: 41\nThe appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewir\nhttps://github.com/assistant-ui/appOS#readme\n\nbin: appos-pack\n\ndist\n.tarball: https://registry.npmjs.org/@assistant-ui/appos/-/appos-0.0.40.tgz\n.shasum: 513eb8866be426b6bc88e5728b9b1715c0205a6b\n.integrity: sha512-OsmUvpcPckkm/OGaZHC90tjxEvsm+1lgWmFQayTKX7JOeVwAOJe8tPCaMiawznFzymRWQFS6g6YIw3pT7l0KsQ==\n.unpackedSize: 324.62 kB\n\ndependencies:\nwbn: 0.0.10, esbuild-wasm: 0.28.2\n\nmaintainers:\n- yonom <<email>>\n- okisdev <<email>>\n- agentbase-bot <<email>>\n\ndist-tags:\nlatest: 0.0.40\n\npublished 1 day ago by GitHub Actions <<email>>\n\nregistry: https://registry.npmjs.org/"
+                  "text": "src/app/layout.tsx\nsrc/app/page.tsx\nnode_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\n\n@alto-os/sdk@0.0.1 | MIT | deps: 1 | versions: 3\nThe Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire)\nhttps://github.com/assistant-ui/alto#readme\n\nbin: alto-sdk\n\ndist\n.tarball: https://registry.npmjs.org/@alto-os/sdk/-/sdk-0.0.1.tgz\n.shasum: 623dc5c1cc01c04d2f8637fb885bfc9ff2c63c27\n.integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==\n.unpackedSize: 349.8 kB\n\ndependencies:\nesbuild-wasm: 0.28.2\n\nmaintainers:\n- agentbase-bot <<email>>\n- yonom <<email>>\n\ndist-tags:\nlatest: 0.0.1\n\npublished 8 hours ago by GitHub Actions <<email>>\nnpm notice\nnpm notice New major version of npm available! 11.21.3 -> 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice"
                 }
               ],
-              "end_time": "2026-12-17T05:13:15.715Z",
+              "end_time": "2026-12-18T14:12:37.554Z",
               "extensions": {
                 "com.assistant-ui.bakeoff": {
                   "commands": [
                     {
                       "text": "find src -type f",
-                      "start_time": "2026-12-17T05:13:15.545Z",
-                      "end_time": "2026-12-17T05:13:15.550Z",
+                      "start_time": "2026-12-18T14:12:37.386Z",
+                      "end_time": "2026-12-18T14:12:37.390Z",
                       "exit_code": 0
                     },
                     {
                       "text": "head -50",
-                      "start_time": "2026-12-17T05:13:15.546Z",
-                      "end_time": "2026-12-17T05:13:15.550Z",
+                      "start_time": "2026-12-18T14:12:37.386Z",
+                      "end_time": "2026-12-18T14:12:37.390Z",
                       "exit_code": 0,
                       "output": "src/app/layout.tsx\nsrc/app/page.tsx\n",
                       "stdout": "src/app/layout.tsx\nsrc/app/page.tsx\n"
                     },
                     {
-                      "text": "pnpm view @assistant-ui/appos 2>&1",
-                      "start_time": "2026-12-17T05:13:15.550Z",
-                      "end_time": "2026-12-17T05:13:15.699Z",
+                      "text": "cat .gitignore",
+                      "start_time": "2026-12-18T14:12:37.390Z",
+                      "end_time": "2026-12-18T14:12:37.391Z",
+                      "exit_code": 0,
+                      "output": "node_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\n",
+                      "stdout": "node_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\n"
+                    },
+                    {
+                      "text": "npm view @alto-os/sdk 2>&1",
+                      "start_time": "2026-12-18T14:12:37.391Z",
+                      "end_time": "2026-12-18T14:12:37.550Z",
                       "exit_code": 0
                     },
                     {
                       "text": "head -40",
-                      "start_time": "2026-12-17T05:13:15.550Z",
-                      "end_time": "2026-12-17T05:13:15.699Z",
+                      "start_time": "2026-12-18T14:12:37.392Z",
+                      "end_time": "2026-12-18T14:12:37.550Z",
                       "exit_code": 0,
-                      "output": "@assistant-ui/appos@0.0.40 | MIT | deps: 2 | versions: 41\nThe appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewir\nhttps://github.com/assistant-ui/appOS#readme\n\nbin: appos-pack\n\ndist\n.tarball: https://registry.npmjs.org/@assistant-ui/appos/-/appos-0.0.40.tgz\n.shasum: 513eb8866be426b6bc88e5728b9b1715c0205a6b\n.integrity: sha512-OsmUvpcPckkm/OGaZHC90tjxEvsm+1lgWmFQayTKX7JOeVwAOJe8tPCaMiawznFzymRWQFS6g6YIw3pT7l0KsQ==\n.unpackedSize: 324.62 kB\n\ndependencies:\nwbn: 0.0.10, esbuild-wasm: 0.28.2\n\nmaintainers:\n- yonom <<email>>\n- okisdev <<email>>\n- agentbase-bot <<email>>\n\ndist-tags:\nlatest: 0.0.40\n\npublished 1 day ago by GitHub Actions <<email>>\n\nregistry: https://registry.npmjs.org/\n",
-                      "stdout": "@assistant-ui/appos@0.0.40 | MIT | deps: 2 | versions: 41\nThe appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewir\nhttps://github.com/assistant-ui/appOS#readme\n\nbin: appos-pack\n\ndist\n.tarball: https://registry.npmjs.org/@assistant-ui/appos/-/appos-0.0.40.tgz\n.shasum: 513eb8866be426b6bc88e5728b9b1715c0205a6b\n.integrity: sha512-OsmUvpcPckkm/OGaZHC90tjxEvsm+1lgWmFQayTKX7JOeVwAOJe8tPCaMiawznFzymRWQFS6g6YIw3pT7l0KsQ==\n.unpackedSize: 324.62 kB\n\ndependencies:\nwbn: 0.0.10, esbuild-wasm: 0.28.2\n\nmaintainers:\n- yonom <<email>>\n- okisdev <<email>>\n- agentbase-bot <<email>>\n\ndist-tags:\nlatest: 0.0.40\n\npublished 1 day ago by GitHub Actions <<email>>\n\nregistry: https://registry.npmjs.org/\n"
+                      "output": "\n@alto-os/sdk@0.0.1 | MIT | deps: 1 | versions: 3\nThe Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire)\nhttps://github.com/assistant-ui/alto#readme\n\nbin: alto-sdk\n\ndist\n.tarball: https://registry.npmjs.org/@alto-os/sdk/-/sdk-0.0.1.tgz\n.shasum: 623dc5c1cc01c04d2f8637fb885bfc9ff2c63c27\n.integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==\n.unpackedSize: 349.8 kB\n\ndependencies:\nesbuild-wasm: 0.28.2\n\nmaintainers:\n- agentbase-bot <<email>>\n- yonom <<email>>\n\ndist-tags:\nlatest: 0.0.1\n\npublished 8 hours ago by GitHub Actions <<email>>\nnpm notice\nnpm notice New major version of npm available! 11.21.3 -> 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice\n",
+                      "stdout": "\n@alto-os/sdk@0.0.1 | MIT | deps: 1 | versions: 3\nThe Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire)\nhttps://github.com/assistant-ui/alto#readme\n\nbin: alto-sdk\n\ndist\n.tarball: https://registry.npmjs.org/@alto-os/sdk/-/sdk-0.0.1.tgz\n.shasum: 623dc5c1cc01c04d2f8637fb885bfc9ff2c63c27\n.integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==\n.unpackedSize: 349.8 kB\n\ndependencies:\nesbuild-wasm: 0.28.2\n\nmaintainers:\n- agentbase-bot <<email>>\n- yonom <<email>>\n\ndist-tags:\nlatest: 0.0.1\n\npublished 8 hours ago by GitHub Actions <<email>>\nnpm notice\nnpm notice New major version of npm available! 11.21.3 -> 12.2.3\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice\n"
                     }
                   ]
                 }
@@ -292,209 +320,127 @@
         {
           "step_id": 4,
           "source": "agent",
-          "start_time": "2026-12-17T05:13:15.737Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "toolu_01QajZCgvs5mnRTdoi5KJPvH"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                44,
-                45
-              ]
-            }
-          },
-          "end_time": "2026-12-17T05:13:18.216Z",
-          "actions": [
-            {
-              "action_id": "toolu_01QajZCgvs5mnRTdoi5KJPvH",
-              "type": "tool",
-              "executor": "environment",
-              "name": "Bash",
-              "arguments": {
-                "command": "pnpm add -D @assistant-ui/appos 2>&1 | tail -5 && ls node_modules/@assistant-ui/appos && cat node_modules/@assistant-ui/appos/package.json | head -60 && ls node_modules/@assistant-ui/appos/dist; cat node_modules/@assistant-ui/appos/README.md 2>/dev/null | head -200"
-              },
-              "start_time": "2026-12-17T05:13:17.310Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "pnpm add -D @assistant-ui/appos 2>&1 | tail -5 && ls node_modules/@assistant-ui/appos && cat node_modules/@assistant-ui/appos/package.json | head -60 && ls node_modules/@assistant-ui/appos/dist; cat node_modules/@assistant-ui/appos/README.md 2>/dev/null | head -200",
-                  "cwd": "/work"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": "+ @assistant-ui/appos 0.0.40\n\n✓ Lockfile passes supply-chain policies\n\nDone in 828ms using pnpm v12.29.0\nCHANGELOG.md\nLICENSE\nREADME.md\ndist\nnode_modules\npackage.json\n{\n  \"name\": \"@assistant-ui/appos\",\n  \"version\": \"0.0.40\",\n  \"description\": \"The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewire)\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/appOS.git\",\n    \"directory\": \"packages/appos\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"appos-pack\": \"./dist/appos-pack.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/appos/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/appos/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/appos/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/appos/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/appos/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\",\n    \"wbn\": \"0.0.10\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}appos-pack.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js\n# @assistant-ui/appos\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).\n\n```ts\nimport { appos } from \"@assistant-ui/appos\";\n\nconst model = await appos.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`appos.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = appos.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`appos.actors`; open the\nfile's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.appos.sealKey()`.\n\n## Shared state with Statewire\n\n`@assistant-ui/appos/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@assistant-ui/appos/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@assistant-ui/appos/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });\n```\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@assistant-ui/appos/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with the package's `appos-pack` bin (a hand-written page, or\nanother bundler's output; `--out` defaults to `dist/app.wbn`, and must be\noutside the folder it packs):\n\n```sh\nappos-pack site --out dist/app.wbn\n# appos: packed site into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { appos } from \"@assistant-ui/appos/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), appos({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"appos\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `appos.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `appos secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `appos.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"appos\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `appos.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `appos.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `appos.network`\n(what its server and LiveWorkers may fetch), `appos.actors` (LiveWorkers, and\nsharing their files), `appos.server`, `appos.connections`, `appos.storage`,\n`appos.openWeb`, `appos.mcp`, and `appos.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `appos.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @assistant-ui/appos\n```\n\nUntil 0.0.5, `@assistant-ui/appos` was the host side, now\n`@assistant-ui/appos-host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A version bump of\nits package.json on main publishes it (`.github/workflows/npm-publish.yml`).\n`pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it)."
-                }
-              ],
-              "end_time": "2026-12-17T05:13:18.216Z",
-              "extensions": {
-                "com.assistant-ui.bakeoff": {
-                  "commands": [
-                    {
-                      "text": "pnpm add -D @assistant-ui/appos 2>&1",
-                      "start_time": "2026-12-17T05:13:17.364Z",
-                      "end_time": "2026-12-17T05:13:18.205Z",
-                      "exit_code": 0
-                    },
-                    {
-                      "text": "tail -5",
-                      "start_time": "2026-12-17T05:13:17.365Z",
-                      "end_time": "2026-12-17T05:13:18.205Z",
-                      "exit_code": 0,
-                      "output": "+ @assistant-ui/appos 0.0.40\n\n✓ Lockfile passes supply-chain policies\n\nDone in 828ms using pnpm v12.29.0\n",
-                      "stdout": "+ @assistant-ui/appos 0.0.40\n\n✓ Lockfile passes supply-chain policies\n\nDone in 828ms using pnpm v12.29.0\n"
-                    },
-                    {
-                      "text": "ls node_modules/@assistant-ui/appos",
-                      "start_time": "2026-12-17T05:13:18.205Z",
-                      "end_time": "2026-12-17T05:13:18.206Z",
-                      "exit_code": 0,
-                      "output": "CHANGELOG.md\nLICENSE\nREADME.md\ndist\nnode_modules\npackage.json\n",
-                      "stdout": "CHANGELOG.md\nLICENSE\nREADME.md\ndist\nnode_modules\npackage.json\n"
-                    },
-                    {
-                      "text": "cat node_modules/@assistant-ui/appos/package.json",
-                      "start_time": "2026-12-17T05:13:18.206Z",
-                      "end_time": "2026-12-17T05:13:18.207Z",
-                      "exit_code": 0
-                    },
-                    {
-                      "text": "head -60",
-                      "start_time": "2026-12-17T05:13:18.206Z",
-                      "end_time": "2026-12-17T05:13:18.207Z",
-                      "exit_code": 0,
-                      "output": "{\n  \"name\": \"@assistant-ui/appos\",\n  \"version\": \"0.0.40\",\n  \"description\": \"The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewire)\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/appOS.git\",\n    \"directory\": \"packages/appos\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"appos-pack\": \"./dist/appos-pack.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/appos/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/appos/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/appos/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/appos/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/appos/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\",\n    \"wbn\": \"0.0.10\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}",
-                      "stdout": "{\n  \"name\": \"@assistant-ui/appos\",\n  \"version\": \"0.0.40\",\n  \"description\": \"The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewire)\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/appOS.git\",\n    \"directory\": \"packages/appos\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"appos-pack\": \"./dist/appos-pack.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/appos/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/appos/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/appos/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/appos/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/appos/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\",\n    \"wbn\": \"0.0.10\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}"
-                    },
-                    {
-                      "text": "ls node_modules/@assistant-ui/appos/dist",
-                      "start_time": "2026-12-17T05:13:18.207Z",
-                      "end_time": "2026-12-17T05:13:18.208Z",
-                      "exit_code": 0,
-                      "output": "appos-pack.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js\n",
-                      "stdout": "appos-pack.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js\n"
-                    },
-                    {
-                      "text": "cat node_modules/@assistant-ui/appos/README.md 2> /dev/null",
-                      "start_time": "2026-12-17T05:13:18.208Z",
-                      "end_time": "2026-12-17T05:13:18.209Z",
-                      "exit_code": 0
-                    },
-                    {
-                      "text": "head -200",
-                      "start_time": "2026-12-17T05:13:18.208Z",
-                      "end_time": "2026-12-17T05:13:18.209Z",
-                      "exit_code": 0,
-                      "output": "# @assistant-ui/appos\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).\n\n```ts\nimport { appos } from \"@assistant-ui/appos\";\n\nconst model = await appos.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`appos.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = appos.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`appos.actors`; open the\nfile's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.appos.sealKey()`.\n\n## Shared state with Statewire\n\n`@assistant-ui/appos/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@assistant-ui/appos/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@assistant-ui/appos/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });\n```\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@assistant-ui/appos/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with the package's `appos-pack` bin (a hand-written page, or\nanother bundler's output; `--out` defaults to `dist/app.wbn`, and must be\noutside the folder it packs):\n\n```sh\nappos-pack site --out dist/app.wbn\n# appos: packed site into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { appos } from \"@assistant-ui/appos/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), appos({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"appos\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `appos.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `appos secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `appos.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"appos\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `appos.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `appos.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `appos.network`\n(what its server and LiveWorkers may fetch), `appos.actors` (LiveWorkers, and\nsharing their files), `appos.server`, `appos.connections`, `appos.storage`,\n`appos.openWeb`, `appos.mcp`, and `appos.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `appos.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @assistant-ui/appos\n```\n\nUntil 0.0.5, `@assistant-ui/appos` was the host side, now\n`@assistant-ui/appos-host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A version bump of\nits package.json on main publishes it (`.github/workflows/npm-publish.yml`).\n`pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it).\n",
-                      "stdout": "# @assistant-ui/appos\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).\n\n```ts\nimport { appos } from \"@assistant-ui/appos\";\n\nconst model = await appos.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`appos.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = appos.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`appos.actors`; open the\nfile's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.appos.sealKey()`.\n\n## Shared state with Statewire\n\n`@assistant-ui/appos/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@assistant-ui/appos/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@assistant-ui/appos/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });\n```\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@assistant-ui/appos/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with the package's `appos-pack` bin (a hand-written page, or\nanother bundler's output; `--out` defaults to `dist/app.wbn`, and must be\noutside the folder it packs):\n\n```sh\nappos-pack site --out dist/app.wbn\n# appos: packed site into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { appos } from \"@assistant-ui/appos/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), appos({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"appos\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `appos.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `appos secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `appos.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"appos\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `appos.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `appos.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `appos.network`\n(what its server and LiveWorkers may fetch), `appos.actors` (LiveWorkers, and\nsharing their files), `appos.server`, `appos.connections`, `appos.storage`,\n`appos.openWeb`, `appos.mcp`, and `appos.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `appos.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @assistant-ui/appos\n```\n\nUntil 0.0.5, `@assistant-ui/appos` was the host side, now\n`@assistant-ui/appos-host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A version bump of\nits package.json on main publishes it (`.github/workflows/npm-publish.yml`).\n`pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it).\n"
-                    }
-                  ]
-                }
-              }
-            }
-          ],
-          "metrics": {
-            "input_tokens": 19044,
-            "output_tokens": 180,
-            "cache_read_tokens": 18396,
-            "cache_write_tokens": 646,
-            "response_id": "msg_011Ci6j49jPbzXQH9FqwvNnC",
-            "reasoning_tokens": 0,
-            "duration_ms": 1573
-          },
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 5,
-          "source": "agent",
-          "start_time": "2026-12-17T05:13:18.226Z",
+          "start_time": "2026-12-18T14:12:37.568Z",
           "content": [
             {
               "type": "reasoning",
               "reasoning": {
-                "text": "The package went in as a devDependency, which makes sense since it's only used by the Next.js config. The SDK is also present, but using it in config is still fine as a dev dependency. Next I'll update next.config, check the type definitions for the available options, and maybe add dist/ to .gitignore.\n\n",
-                "signature": "CAQS+AYKEAgkGAI4AUIIdGhpbmtpbmcSDPFc0LXEwU8PnB2gGBoMEz9ADU/CicxZV+FlIjCpXKH6elN54LVVj4NYy2LO+ZTzPh1bbaX4jDLFsFiVw2Gfq96l+JW7UaO2h6BwDAQqlQY/PhTFoIp6XhIMpJ/SDE8hNMw3DfgCtqi/Reu60zidL0ukTKMb2djb141VWP4m74sK91QG1zfTPls/ekMbqzvvTsD+UMOChaCPkX7JmZ4K6t41102khiX9fHFw0inJJzU2kwErcTVTip9fMLZ2T/xPYDhJiQylh+1IWqeGtvARNVNdg/s55wcz30zRF3v2MfzO+yaM1i8MAM1QNleI/OuA9chqY60lcazL70ourS1mgHbzy/w66FKzmRA8xVcmy3Hu8j+UkKNCjAQWNJ4lfEgtu3S9RmGu+r4z5GhTWn5nFNwvqqjBScaMuExThqO4zBlkzYptn+feZw8+OROoQBGfhXyUnIxIjI70TO/T1QMK7aprPDdyreoxtSa0icb0d26+orgHAD35fCC7DFGxNvPhJzweeV8KczjUzf4rUiVsfE8+vYJ73MAE7BwNUlKCboM+64emFBIZY4wYD0JdHKC8vdhatRMCgZGCv7fQSXnTOJ2Unx6WSFO4W0W7U6MPrG7/tNMVQKMtlxVUAeHqXZO8EeazsYXLTq9THAd0IAD3iQqQfe3Ry1C9vc1bqj3lebHR9RJx9QwU6i2nym6N8WkveruHIkxfUBqFuB0CRH1FrWZJoaC6otn1eKKxwBB1QVdFNBylODo9hywq6kiOgWTj8lDPCui6XH0THpy1kqa+cmfgjSZJfwsEoqWgLZpdQq6rU3bnwptHR38veOXBABhudyV6nkF8cWxpdUrLznaX7S5JdZkXxl6SEiSNwZFsEKk2YsiHUMjONLYX4E4XNNNRWOLZqLJAy+dENmCo8Zg8d5J6THhniT0ik1eIxGESVHP1seJMPy9LBgFC5mlvNrM3AaUa65m5rtDKVQdC/q2GdDZlrHLlIWnC3pGYBAtpk3D4nS87Rr1f3zIvWRxy+9uoOehfn04pCmWdGLTIBkzPw7SLfBB7ysfU+cf+J8SEUFO1Wn7ZKG+OVvmhv+w0azDyz6VWkGukwLIqOrP2Plzvi8BRWHNGm0eUEyaK5V86EP3PKlSC7weK0KD1VefGiSt5ghGtV0MYAQ=="
+                "text": "I've just seen that the package was published 8 hours ago at version 0.0.1. Next I'll install it and go through its docs, starting by pulling the tarball into a separate directory so I can read through it.\n\n",
+                "signature": "CAQSgwYKEAgkGAI4AUIIdGhpbmtpbmcSDP2IbRxep1V0J16xQBoMHAnZNMI+Jj5f0LyWIjBR1ohrXfFkt/VRLgrvjVZSiXXlL/V3uriKQleDRbjRMoDfYuv/9PROoAapTug+AhEqoAUMSfPtsBnB+rG0LA36HQcPlN3pGXdySVBi29qF1pofbDFEVeSlOaarHzLXph7oIJeCsZvkBwKeapiupXDNXO+xLRdq6RSwnduty6+lNsQSYiJkqfUBGmUJ1yxoPxsX+sssmNI19eS8DdplTgVTHuy/tiYg9BkM1FG2RmchydHmxifxhB5fdfTQa6nISWH+QOqnltQPfsk4IlFhnMZ9xojhNY9inr0ZCsAhVUSc+JCs9ofLLjI39Hx0fJMwqa+8erzxo9Hu7xBFrKElRc5eCTAJF0yh9+Hvma4idMTtdPCAPcq0w3OIzvJtLAXDbHh8piHGkqoDGyDHGFHZc0BiCygEyo+NtEJ43ypZS+Bck4Y9e/wMOHW7l9ldnlxspooT9RmJDAoMqdDULhUAMeJ0O81e4lmhfRDTsvmoRyC/yWUkmur0r4TFgTUbDdx4FKVRmPVCp66Lz6KkQfhj8KuAIhu/AKbyGqwpEOrkpLN4XF+yETsXNOVRvl4RXZ7GwuU60V42NFp87x4F867BdkWBlr9LRWCt2UQvNaZkQG3TDLgdomIK3WV68fWJPTSl/er13KxpDShqFV3Cd+n+P3JCGfEf1CzUUgIyfA8lDzfcVSwgA/0jpqxSKQ8UgtbJmDitdC+sohQw+/Pf0GTjNw2m9TtNaHpIH8vUC2XO5legShX8cpWfhOR4OX8Dzz1igQgmfxNNHynV1BeasejY6v2a5kvp5RGsYXcWB7hX7avv6S0q/vWFpz5Ee7kut3ciTY6PJKUklhkugkWaLCyPMKMX1UBDSiZttcog0IpuJUY4l7v9av62COgKmxes6NY1iC0iJnEpLMGKlJO4IGHIFoLwGMBMgLZ8HgF93lBoS/UXAVUGm3L5GUEqPIvpdzk7EbDbum0YAQ=="
               }
             },
             {
               "type": "action",
-              "action_id": "toolu_01Lo5ogDSnCEkK8KYRR3pUvK"
+              "action_id": "toolu_01C4D1uHKooETVVyVVevzEPv"
             }
           ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
-                53,
-                55
+                44,
+                46
               ]
             }
           },
-          "end_time": "2026-12-17T05:13:20.951Z",
+          "end_time": "2026-12-18T14:12:39.859Z",
           "metrics": {
-            "input_tokens": 24114,
-            "output_tokens": 194,
-            "cache_read_tokens": 19042,
-            "cache_write_tokens": 5070,
-            "response_id": "msg_011Ci6j4LSZcARY4dNpS45b8",
-            "reasoning_tokens": 80,
-            "duration_ms": 2689
+            "input_tokens": 19407,
+            "output_tokens": 200,
+            "cache_read_tokens": 18653,
+            "cache_write_tokens": 752,
+            "response_id": "msg_011Ci9KzbfpfPpByV3k11RAn",
+            "reasoning_tokens": 46,
+            "duration_ms": 1992
           },
           "stop_reason": "tools",
           "actions": [
             {
-              "action_id": "toolu_01Lo5ogDSnCEkK8KYRR3pUvK",
+              "action_id": "toolu_01C4D1uHKooETVVyVVevzEPv",
               "type": "tool",
               "executor": "environment",
               "name": "Bash",
               "arguments": {
-                "command": "cat node_modules/@assistant-ui/appos/dist/types/packages/appos/src/next/adapter.d.ts; cat .gitignore; cat src/app/layout.tsx"
+                "command": "mkdir -p /tmp/altopkg && cd /tmp/altopkg && npm pack @alto-os/sdk@0.0.1 >/dev/null 2>&1 && tar xzf *.tgz && ls package package/dist; cat package/package.json; cat package/README.md 2>/dev/null | head -200"
               },
-              "start_time": "2026-12-17T05:13:20.915Z",
+              "start_time": "2026-12-18T14:12:39.560Z",
               "canonical": {
                 "type": "shell_command",
                 "shell_command": {
-                  "command": "cat node_modules/@assistant-ui/appos/dist/types/packages/appos/src/next/adapter.d.ts; cat .gitignore; cat src/app/layout.tsx",
+                  "command": "mkdir -p /tmp/altopkg && cd /tmp/altopkg && npm pack @alto-os/sdk@0.0.1 >/dev/null 2>&1 && tar xzf *.tgz && ls package package/dist; cat package/package.json; cat package/README.md 2>/dev/null | head -200",
                   "cwd": "/work"
                 }
               },
               "output": [
                 {
                   "type": "text",
-                  "text": "import { type NextConfig } from \"./config.ts\";\ninterface Output {\n    id: string;\n    pathname: string;\n    filePath?: string;\n    sourcePage?: string;\n    parentOutputId?: string;\n    /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */\n    parentFallbackMode?: unknown;\n    fallback?: {\n        filePath?: string;\n        initialStatus?: number;\n    };\n}\ninterface BuildContext {\n    outputs: {\n        pages: Output[];\n        pagesApi: Output[];\n        appPages: Output[];\n        appRoutes: Output[];\n        prerenders: Output[];\n        staticFiles: Output[];\n        middleware?: Output;\n    };\n    projectDir: string;\n    distDir: string;\n    config: NextConfig;\n}\n/** withAppOS's options. */\nexport interface AppOSNextOptions {\n    /** Where `next build` packs the app, relative to the app's folder (\"[hash]\" works as in pack()). Default dist/app.wbn. */\n    out?: string;\n    /**\n     * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or\n     * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the\n     * build fails when no manifest is linked: appOS requires one.\n     */\n    manifest?: boolean;\n}\n/**\n * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`\n * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own\n * adapter, still wins.\n */\nexport declare function withAppOS<C extends object>(nextConfig: C, appOS?: AppOSNextOptions): C & {\n    adapterPath?: string;\n};\ndeclare const adapter: {\n    name: string;\n    modifyConfig<C extends {\n        images?: object;\n        distDir?: string;\n        typescript?: {\n            tsconfigPath?: string;\n        };\n    }>(config: C, { phase, projectDir }: {\n        phase: string;\n        projectDir: string;\n    }): C;\n    onBuildComplete(ctx: BuildContext): Promise<void>;\n};\nexport default adapter;\nnode_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\nimport type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Hello\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body style={{ margin: 0, display: \"grid\", placeItems: \"center\", minHeight: \"100vh\", fontFamily: \"system-ui, sans-serif\", colorScheme: \"light dark\" }}>\n        {children}\n      </body>\n    </html>\n  );\n}"
+                  "text": "package:\nCHANGELOG.md\nLICENSE\nREADME.md\ndist\npackage.json\n\npackage/dist:\nalto-sdk.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js\n{\n  \"name\": \"@alto-os/sdk\",\n  \"version\": \"0.0.1\",\n  \"description\": \"The Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire). Formerly @assistant-ui/appos.\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/alto.git\",\n    \"directory\": \"packages/sdk\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"alto-sdk\": \"./dist/alto-sdk.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/sdk/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/sdk/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/sdk/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/sdk/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/sdk/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}# @alto-os/sdk\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host).\n\n```ts\nimport { alto } from \"@alto-os/sdk\";\n\nconst model = await alto.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`alto.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = alto.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`alto.actors`; open the\nfile's with `alto.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.alto.sealKey()`.\n\n## Shared state with Statewire\n\n`@alto-os/sdk/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@alto-os/sdk/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@alto-os/sdk/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });\n```\n\nA manifest with `\"mcp\": true` can add `\"mcpListing\": \"mcp.json\"`: a file in the\nbundle with the server's tools and events as `tools/list` and `events/list`\nanswer them (`{ \"tools\": [...], \"events\": [...] }`), so App info shows them\nfor an app with no file yet; with a file, App info asks that file's server.\n`pack()`, `appos()`, `withAppOS` and `alto-sdk pack` refuse a listing that is\nmissing or malformed, and say what is wrong, but never compare it with the\nserver: write it from the server's answers in your build, not by hand.\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@alto-os/sdk/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with `alto-sdk pack`, the package's command (a hand-written page, or\nanother bundler's output). A site with no bundler packs its own folder, in\npackage.json:\n\n```json\n{ \"scripts\": { \"build\": \"alto-sdk pack . --out dist/app.wbn\" } }\n```\n\n`alto-sdk pack <dir> [--out <file>]` packs every file in `<dir>` at its path,\n`<dir>/index.html` being the page; `--out` defaults to `dist/app.wbn`.\nWhat stays out:\n\n- always: dot files and folders (`.git`, `.env`), files that hold secrets by\n  their name (`*.pem`, `*.key`, `credentials.json`, `wrangler.toml`…), a\n  top-level `node_modules`, and the bundle `--out` names (any `[hash]` of it);\n- in a project folder, one with a package.json (`.`): also `package.json`,\n  lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`,\n  `bun.lockb`), every `node_modules`, and what its `.gitignore` files ignore\n  (a nested one for its own folder, as git reads them). A built file the\n  `.gitignore` names stays out too: pack the build's own folder instead.\n\nappOS requires a web app manifest: the one `index.html` links, else\n`manifest.webmanifest` or `manifest.json`. A folder with none gets a default\n`manifest.webmanifest` in the bundle (not on disk), and `alto-sdk pack` says so:\nnamed for the page's `<title>`, else package.json's `name`, with its\n`description`, `start_url` `/`, and `icon*`/`logo*` PNG, SVG or WebP files at\nthe top or in `icons/` as its icons. A manifest of the app's own is never\nchanged. `pack()` does the same, and returns the manifest it wrote as\n`manifest`.\n\n```sh\nalto-sdk pack . --out dist/app.wbn\n# alto: . has no web app manifest; wrote a default manifest.webmanifest (\"Hello\") into the bundle\n# alto: packed . into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { alto } from \"@alto-os/sdk/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), alto({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"alto\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `alto.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `alto secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `alto.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"alto\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `alto.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `alto.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `alto.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `alto.network`\n(what its server and LiveWorkers may fetch), `alto.actors` (LiveWorkers, and\nsharing their files), `alto.server`, `alto.connections`, `alto.storage`,\n`alto.openWeb`, `alto.mcp`, and `alto.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `alto.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `alto pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nShell cwd was reset to /work"
                 }
               ],
-              "end_time": "2026-12-17T05:13:20.951Z",
+              "end_time": "2026-12-18T14:12:39.859Z",
               "extensions": {
                 "com.assistant-ui.bakeoff": {
                   "commands": [
                     {
-                      "text": "cat node_modules/@assistant-ui/appos/dist/types/packages/appos/src/next/adapter.d.ts",
-                      "start_time": "2026-12-17T05:13:20.941Z",
-                      "end_time": "2026-12-17T05:13:20.944Z",
-                      "exit_code": 0,
-                      "output": "import { type NextConfig } from \"./config.ts\";\ninterface Output {\n    id: string;\n    pathname: string;\n    filePath?: string;\n    sourcePage?: string;\n    parentOutputId?: string;\n    /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */\n    parentFallbackMode?: unknown;\n    fallback?: {\n        filePath?: string;\n        initialStatus?: number;\n    };\n}\ninterface BuildContext {\n    outputs: {\n        pages: Output[];\n        pagesApi: Output[];\n        appPages: Output[];\n        appRoutes: Output[];\n        prerenders: Output[];\n        staticFiles: Output[];\n        middleware?: Output;\n    };\n    projectDir: string;\n    distDir: string;\n    config: NextConfig;\n}\n/** withAppOS's options. */\nexport interface AppOSNextOptions {\n    /** Where `next build` packs the app, relative to the app's folder (\"[hash]\" works as in pack()). Default dist/app.wbn. */\n    out?: string;\n    /**\n     * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or\n     * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the\n     * build fails when no manifest is linked: appOS requires one.\n     */\n    manifest?: boolean;\n}\n/**\n * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`\n * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own\n * adapter, still wins.\n */\nexport declare function withAppOS<C extends object>(nextConfig: C, appOS?: AppOSNextOptions): C & {\n    adapterPath?: string;\n};\ndeclare const adapter: {\n    name: string;\n    modifyConfig<C extends {\n        images?: object;\n        distDir?: string;\n        typescript?: {\n            tsconfigPath?: string;\n        };\n    }>(config: C, { phase, projectDir }: {\n        phase: string;\n        projectDir: string;\n    }): C;\n    onBuildComplete(ctx: BuildContext): Promise<void>;\n};\nexport default adapter;\n",
-                      "stdout": "import { type NextConfig } from \"./config.ts\";\ninterface Output {\n    id: string;\n    pathname: string;\n    filePath?: string;\n    sourcePage?: string;\n    parentOutputId?: string;\n    /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */\n    parentFallbackMode?: unknown;\n    fallback?: {\n        filePath?: string;\n        initialStatus?: number;\n    };\n}\ninterface BuildContext {\n    outputs: {\n        pages: Output[];\n        pagesApi: Output[];\n        appPages: Output[];\n        appRoutes: Output[];\n        prerenders: Output[];\n        staticFiles: Output[];\n        middleware?: Output;\n    };\n    projectDir: string;\n    distDir: string;\n    config: NextConfig;\n}\n/** withAppOS's options. */\nexport interface AppOSNextOptions {\n    /** Where `next build` packs the app, relative to the app's folder (\"[hash]\" works as in pack()). Default dist/app.wbn. */\n    out?: string;\n    /**\n     * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or\n     * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the\n     * build fails when no manifest is linked: appOS requires one.\n     */\n    manifest?: boolean;\n}\n/**\n * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`\n * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own\n * adapter, still wins.\n */\nexport declare function withAppOS<C extends object>(nextConfig: C, appOS?: AppOSNextOptions): C & {\n    adapterPath?: string;\n};\ndeclare const adapter: {\n    name: string;\n    modifyConfig<C extends {\n        images?: object;\n        distDir?: string;\n        typescript?: {\n            tsconfigPath?: string;\n        };\n    }>(config: C, { phase, projectDir }: {\n        phase: string;\n        projectDir: string;\n    }): C;\n    onBuildComplete(ctx: BuildContext): Promise<void>;\n};\nexport default adapter;\n"
+                      "text": "mkdir -p /tmp/altopkg",
+                      "start_time": "2026-12-18T14:12:39.619Z",
+                      "end_time": "2026-12-18T14:12:39.620Z",
+                      "exit_code": 0
                     },
                     {
-                      "text": "cat .gitignore",
-                      "start_time": "2026-12-17T05:13:20.944Z",
-                      "end_time": "2026-12-17T05:13:20.945Z",
-                      "exit_code": 0,
-                      "output": "node_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\n",
-                      "stdout": "node_modules\n.next\nout\nnext-env.d.ts\n*.tsbuildinfo\n"
+                      "text": "cd /tmp/altopkg",
+                      "start_time": "2026-12-18T14:12:39.620Z",
+                      "end_time": "2026-12-18T14:12:39.620Z",
+                      "exit_code": 0
                     },
                     {
-                      "text": "cat src/app/layout.tsx",
-                      "start_time": "2026-12-17T05:13:20.945Z",
-                      "end_time": "2026-12-17T05:13:20.946Z",
+                      "text": "npm pack @alto-os/sdk@0.0.1 > /dev/null 2>&1",
+                      "start_time": "2026-12-18T14:12:39.620Z",
+                      "end_time": "2026-12-18T14:12:39.850Z",
                       "exit_code": 0,
-                      "output": "import type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Hello\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body style={{ margin: 0, display: \"grid\", placeItems: \"center\", minHeight: \"100vh\", fontFamily: \"system-ui, sans-serif\", colorScheme: \"light dark\" }}>\n        {children}\n      </body>\n    </html>\n  );\n}\n",
-                      "stdout": "import type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Hello\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body style={{ margin: 0, display: \"grid\", placeItems: \"center\", minHeight: \"100vh\", fontFamily: \"system-ui, sans-serif\", colorScheme: \"light dark\" }}>\n        {children}\n      </body>\n    </html>\n  );\n}\n"
+                      "discarded": {
+                        "stdout": "npm notice\nnpm notice package: @alto-os/sdk@0.0.1\nnpm notice Tarball Contents\nnpm notice 40.2kB CHANGELOG.md\nnpm notice 1.1kB LICENSE\nnpm notice 12.1kB README.md\nnpm notice 3.2kB dist/alto-sdk.js\nnpm notice 620B dist/chunks/ai-gateway.js\nnpm notice 8.7kB dist/chunks/apis.js\nnpm notice 38.7kB dist/chunks/pack.js\nnpm notice 1.4kB dist/chunks/server.js\nnpm notice 107.4kB dist/chunks/src.js\nnpm notice 169B dist/index.js\nnpm notice 7.8kB dist/next-page.js\nnpm notice 4.2kB dist/next-runtime.js\nnpm notice 86B dist/next-server.js\nnpm notice 34.0kB dist/next.js\nnpm notice 46B dist/pack.js\nnpm notice 9.1kB dist/statewire.js\nnpm notice 46.9kB dist/types/packages/sdk/src/index.d.ts\nnpm notice 6.2kB dist/types/packages/sdk/src/language-model.d.ts\nnpm notice 2.1kB dist/types/packages/sdk/src/next/adapter.d.ts\nnpm notice 1.8kB dist/types/packages/sdk/src/next/config.d.ts\nnpm notice 2.9kB dist/types/packages/sdk/src/oauth.d.ts\nnpm notice 1.2kB dist/types/packages/sdk/src/pack.d.ts\nnpm notice 3.7kB dist/types/packages/sdk/src/statewire.d.ts\nnpm notice 2.3kB dist/types/packages/sdk/src/vite.d.ts\nnpm notice 12.2kB dist/vite.js\nnpm notice 1.6kB package.json\nnpm notice Tarball Details\nnpm notice name: @alto-os/sdk\nnpm notice version: 0.0.1\nnpm notice filename: alto-os-sdk-0.0.1.tgz\nnpm notice package size: 116.7 kB\nnpm notice unpacked size: 349.8 kB\nnpm notice shasum: 623dc5c1cc01c04d2f8637fb885bfc9ff2c63c27\nnpm notice integrity: sha512-Uf7T4YprubWHX[...]3AMMgn8wwkRlQ==\nnpm notice total files: 26\nnpm notice\nalto-os-sdk-0.0.1.tgz\n"
+                      }
+                    },
+                    {
+                      "text": "tar xzf *.tgz",
+                      "start_time": "2026-12-18T14:12:39.850Z",
+                      "end_time": "2026-12-18T14:12:39.853Z",
+                      "exit_code": 0
+                    },
+                    {
+                      "text": "ls package package/dist",
+                      "start_time": "2026-12-18T14:12:39.853Z",
+                      "end_time": "2026-12-18T14:12:39.853Z",
+                      "exit_code": 0,
+                      "output": "package:\nCHANGELOG.md\nLICENSE\nREADME.md\ndist\npackage.json\n\npackage/dist:\nalto-sdk.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js\n",
+                      "stdout": "package:\nCHANGELOG.md\nLICENSE\nREADME.md\ndist\npackage.json\n\npackage/dist:\nalto-sdk.js\nchunks\nindex.js\nnext-page.js\nnext-runtime.js\nnext-server.js\nnext.js\npack.js\nstatewire.js\ntypes\nvite.js\n"
+                    },
+                    {
+                      "text": "cat package/package.json",
+                      "start_time": "2026-12-18T14:12:39.853Z",
+                      "end_time": "2026-12-18T14:12:39.854Z",
+                      "exit_code": 0,
+                      "output": "{\n  \"name\": \"@alto-os/sdk\",\n  \"version\": \"0.0.1\",\n  \"description\": \"The Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire). Formerly @assistant-ui/appos.\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/alto.git\",\n    \"directory\": \"packages/sdk\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"alto-sdk\": \"./dist/alto-sdk.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/sdk/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/sdk/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/sdk/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/sdk/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/sdk/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}",
+                      "stdout": "{\n  \"name\": \"@alto-os/sdk\",\n  \"version\": \"0.0.1\",\n  \"description\": \"The Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire). Formerly @assistant-ui/appos.\",\n  \"license\": \"MIT\",\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git+https://github.com/assistant-ui/alto.git\",\n    \"directory\": \"packages/sdk\"\n  },\n  \"type\": \"module\",\n  \"bin\": {\n    \"alto-sdk\": \"./dist/alto-sdk.js\"\n  },\n  \"files\": [\n    \"dist\",\n    \"CHANGELOG.md\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/types/packages/sdk/src/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./vite\": {\n      \"types\": \"./dist/types/packages/sdk/src/vite.d.ts\",\n      \"default\": \"./dist/vite.js\"\n    },\n    \"./next\": {\n      \"types\": \"./dist/types/packages/sdk/src/next/adapter.d.ts\",\n      \"default\": \"./dist/next.js\"\n    },\n    \"./pack\": {\n      \"types\": \"./dist/types/packages/sdk/src/pack.d.ts\",\n      \"default\": \"./dist/pack.js\"\n    },\n    \"./statewire\": {\n      \"types\": \"./dist/types/packages/sdk/src/statewire.d.ts\",\n      \"default\": \"./dist/statewire.js\"\n    }\n  },\n  \"dependencies\": {\n    \"esbuild-wasm\": \"0.28.2\"\n  },\n  \"peerDependencies\": {\n    \"vite\": \"^8.0.0\",\n    \"statewire\": \"^0.38.0\"\n  },\n  \"peerDependenciesMeta\": {\n    \"vite\": {\n      \"optional\": true\n    },\n    \"statewire\": {\n      \"optional\": true\n    }\n  },\n  \"devDependencies\": {\n    \"statewire\": \"0.38.0\"\n  }\n}"
+                    },
+                    {
+                      "text": "cat package/README.md 2> /dev/null",
+                      "start_time": "2026-12-18T14:12:39.854Z",
+                      "end_time": "2026-12-18T14:12:39.855Z",
+                      "exit_code": 0
+                    },
+                    {
+                      "text": "head -200",
+                      "start_time": "2026-12-18T14:12:39.854Z",
+                      "end_time": "2026-12-18T14:12:39.855Z",
+                      "exit_code": 0,
+                      "output": "# @alto-os/sdk\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host).\n\n```ts\nimport { alto } from \"@alto-os/sdk\";\n\nconst model = await alto.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`alto.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = alto.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`alto.actors`; open the\nfile's with `alto.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.alto.sealKey()`.\n\n## Shared state with Statewire\n\n`@alto-os/sdk/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@alto-os/sdk/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@alto-os/sdk/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });\n```\n\nA manifest with `\"mcp\": true` can add `\"mcpListing\": \"mcp.json\"`: a file in the\nbundle with the server's tools and events as `tools/list` and `events/list`\nanswer them (`{ \"tools\": [...], \"events\": [...] }`), so App info shows them\nfor an app with no file yet; with a file, App info asks that file's server.\n`pack()`, `appos()`, `withAppOS` and `alto-sdk pack` refuse a listing that is\nmissing or malformed, and say what is wrong, but never compare it with the\nserver: write it from the server's answers in your build, not by hand.\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@alto-os/sdk/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with `alto-sdk pack`, the package's command (a hand-written page, or\nanother bundler's output). A site with no bundler packs its own folder, in\npackage.json:\n\n```json\n{ \"scripts\": { \"build\": \"alto-sdk pack . --out dist/app.wbn\" } }\n```\n\n`alto-sdk pack <dir> [--out <file>]` packs every file in `<dir>` at its path,\n`<dir>/index.html` being the page; `--out` defaults to `dist/app.wbn`.\nWhat stays out:\n\n- always: dot files and folders (`.git`, `.env`), files that hold secrets by\n  their name (`*.pem`, `*.key`, `credentials.json`, `wrangler.toml`…), a\n  top-level `node_modules`, and the bundle `--out` names (any `[hash]` of it);\n- in a project folder, one with a package.json (`.`): also `package.json`,\n  lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`,\n  `bun.lockb`), every `node_modules`, and what its `.gitignore` files ignore\n  (a nested one for its own folder, as git reads them). A built file the\n  `.gitignore` names stays out too: pack the build's own folder instead.\n\nappOS requires a web app manifest: the one `index.html` links, else\n`manifest.webmanifest` or `manifest.json`. A folder with none gets a default\n`manifest.webmanifest` in the bundle (not on disk), and `alto-sdk pack` says so:\nnamed for the page's `<title>`, else package.json's `name`, with its\n`description`, `start_url` `/`, and `icon*`/`logo*` PNG, SVG or WebP files at\nthe top or in `icons/` as its icons. A manifest of the app's own is never\nchanged. `pack()` does the same, and returns the manifest it wrote as\n`manifest`.\n\n```sh\nalto-sdk pack . --out dist/app.wbn\n# alto: . has no web app manifest; wrote a default manifest.webmanifest (\"Hello\") into the bundle\n# alto: packed . into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { alto } from \"@alto-os/sdk/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), alto({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"alto\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `alto.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `alto secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `alto.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"alto\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `alto.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `alto.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `alto.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `alto.network`\n(what its server and LiveWorkers may fetch), `alto.actors` (LiveWorkers, and\nsharing their files), `alto.server`, `alto.connections`, `alto.storage`,\n`alto.openWeb`, `alto.mcp`, and `alto.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `alto.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `alto pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\n",
+                      "stdout": "# @alto-os/sdk\n\nThe app side of appOS: the SDK an app's page imports, and the build tools\nthat make the app a bundle. A website that runs apps imports the host side,\n[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host).\n\n```ts\nimport { alto } from \"@alto-os/sdk\";\n\nconst model = await alto.LanguageModel.create();\nconsole.log(await model.prompt(\"Hello\"));\n```\n\n`alto.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).\n\nappOS shows an app once its page has first painted. An app that paints before\nit looks ready holds it off: `const show = alto.delayShow()` as it starts,\nthen `show()` once it's ready (appOS waits a few seconds at most).\n\n## Keeping data\n\nAn app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an\nephemeral cache. Safari and the iPhone app wipe it every time they quit, and\nevery browser keeps it apart for each site the app is embedded in. Real data\ngoes in files or the app's backend: a LiveWorker (`alto.actors`; open the\nfile's with `alto.liveWorkers.open(file.actor)`), on the host appOS picks for\nthe person. Keep only what can be rebuilt from there (a view setting, a copy\nfor speed) in the frame. A secret a person gives the app goes to its backend,\nsealed with `env.alto.sealKey()`.\n\n## Shared state with Statewire\n\n`@alto-os/sdk/statewire` serves a file's state from its LiveWorker\nwith [Statewire](https://www.npmjs.com/package/statewire), live to the page\nand as an MCP server to agents. Install `statewire` (0.38) beside it; an app\nthat doesn't use Statewire needs neither.\n\n```ts\n// the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite\nimport { fileEvents, statewireFile } from \"@alto-os/sdk/statewire\";\n#serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }\nfetch(request) { return this.#serve(request); } // the page, at /sw\nonMcp(request) { return this.#serve(request); } // agents\n\n// the page\nimport { cloudTransport } from \"@alto-os/sdk/statewire\";\nconst { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });\n```\n\nA manifest with `\"mcp\": true` can add `\"mcpListing\": \"mcp.json\"`: a file in the\nbundle with the server's tools and events as `tools/list` and `events/list`\nanswer them (`{ \"tools\": [...], \"events\": [...] }`), so App info shows them\nfor an app with no file yet; with a file, App info asks that file's server.\n`pack()`, `appos()`, `withAppOS` and `alto-sdk pack` refuse a listing that is\nmissing or malformed, and say what is wrong, but never compare it with the\nserver: write it from the server's answers in your build, not by hand.\n\nCallers are the people appOS verified (`this.caller.auth`, their roles in\n`this.caller.claims`; `canWrite(this)` for an owner or editor), and a page\nattaches only from appOS's own pages.\n\n## Making the bundle\n\nPack a built app (an unsigned `.wbn`, which a site embeds from its own URL):\n\n```ts\nimport { pack } from \"@alto-os/sdk/pack\";\n\nconst { out, hash } = await pack({ dir: \"assistant/dist\", out: \"public/apps/assistant.wbn\" });\n// \"[hash]\" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn\n```\n\nor from a shell, with `alto-sdk pack`, the package's command (a hand-written page, or\nanother bundler's output). A site with no bundler packs its own folder, in\npackage.json:\n\n```json\n{ \"scripts\": { \"build\": \"alto-sdk pack . --out dist/app.wbn\" } }\n```\n\n`alto-sdk pack <dir> [--out <file>]` packs every file in `<dir>` at its path,\n`<dir>/index.html` being the page; `--out` defaults to `dist/app.wbn`.\nWhat stays out:\n\n- always: dot files and folders (`.git`, `.env`), files that hold secrets by\n  their name (`*.pem`, `*.key`, `credentials.json`, `wrangler.toml`…), a\n  top-level `node_modules`, and the bundle `--out` names (any `[hash]` of it);\n- in a project folder, one with a package.json (`.`): also `package.json`,\n  lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`,\n  `bun.lockb`), every `node_modules`, and what its `.gitignore` files ignore\n  (a nested one for its own folder, as git reads them). A built file the\n  `.gitignore` names stays out too: pack the build's own folder instead.\n\nappOS requires a web app manifest: the one `index.html` links, else\n`manifest.webmanifest` or `manifest.json`. A folder with none gets a default\n`manifest.webmanifest` in the bundle (not on disk), and `alto-sdk pack` says so:\nnamed for the page's `<title>`, else package.json's `name`, with its\n`description`, `start_url` `/`, and `icon*`/`logo*` PNG, SVG or WebP files at\nthe top or in `icons/` as its icons. A manifest of the app's own is never\nchanged. `pack()` does the same, and returns the manifest it wrote as\n`manifest`.\n\n```sh\nalto-sdk pack . --out dist/app.wbn\n# alto: . has no web app manifest; wrote a default manifest.webmanifest (\"Hello\") into the bundle\n# alto: packed . into dist/app.wbn (3 files, 2 KB)\n```\n\nA content-hashed name gives the app a new identity, and new\nstorage, on every change; use a stable name if the app keeps data.\n\nA Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`\nhas `vite build` write the app into `node_modules/.appos/dist/` and packs it\ninto `out`, relative to the app's Vite root (default `dist/app.wbn`, in\n`build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web\napp manifest, which it finds as the web does, by `index.html`'s\n`<link rel=\"manifest\">`. When the page links none, `appos()` adds the link: to\n`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to\na `manifest.webmanifest` named for the page's `<title>`, else\n`package.json`'s `name` (without its scope), with `start_url` `/`, which the\nbuild writes and `vite` dev serves. With no icon in it, appOS uses the page's\n`<link rel=\"icon\">` or `/favicon.*`. The page's own link always wins;\n`appos({ manifest: false })` adds nothing.\n\n```ts\n// assistant/vite.config.ts\nimport react from \"@vitejs/plugin-react\";\nimport { alto } from \"@alto-os/sdk/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({ plugins: [react(), alto({ out: \"../../public/apps/assistant.wbn\" })] });\n```\n\nAn app with a LiveWorker names its source in the manifest, and the build bundles it\ninto the app (one ES module, `backend/<Class>.js`) and names that instead:\n`\"alto\": { \"actors\": { \"Game\": { \"main\": \"backend/index.ts\" } } }`.\n\nAn app with a server names it, as `withAppOS` finds a Next app's route handlers:\n`appos({ server: { main: \"server.ts\", routes: [\"/api/chat\", \"/api/items/[id]\"] } })`.\n`main`, relative to the Vite root, is a module whose default export is\n`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);\n`routes` are the paths it answers, Next-style. `vite build` bundles it into\n`_appos/server.js`, declares it as the manifest's `alto.server`, and puts a\nsmall script first in the page. In appOS the app's requests to those paths\ngo to its server in the appOS cloud, and only there: signed out they answer\n401 `{ \"error\": \"sign-in-required\" }` (appOS shows \"Sign in to use this app\"),\nand with the cloud unreachable 503 `{ \"error\": \"cloud-unavailable\" }`. Only\nwith no appOS shell (the page in a tab of its own, or embedded in a site with\nappos-host) does the same module run in the app's page. Like every\nfile of a bundle, the server's code is public: secrets go in `alto secrets`,\nwhich its LiveWorkers get as `env` too (a Next app's `.env` files, else the\napp's `.env` or `--env <file>`).\n\n## The APIs an app uses\n\nAn app's manifest lists the appOS APIs it may use in `alto.apis`. The list is\na ceiling, not a grant: a call to an API it doesn't list fails at once with a\n`CloudError` of code `\"not-declared\"`, whose message names the entry to add,\nand appOS asks the person nothing.\n\n```json\n{ \"name\": \"Riff\", \"alto\": { \"apis\": [\"ai\", \"microphone\", \"files\"] } }\n```\n\n| Entry | What it covers | The person is asked |\n| --- | --- | --- |\n| `\"ai\"` | `alto.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |\n| `\"microphone\"` | `alto.voice.transcribe` | the first time it listens |\n| `\"notifications\"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |\n| `\"files\"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |\n| `\"install\"` | `alto.install` | appOS's install prompt, as before |\n| `\"sign-in\"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |\n\nWhat has a field of its own is declared there, as before: `alto.network`\n(what its server and LiveWorkers may fetch), `alto.actors` (LiveWorkers, and\nsharing their files), `alto.server`, `alto.connections`, `alto.storage`,\n`alto.openWeb`, `alto.mcp`, and `alto.permissions` (`clipboard-read`,\n`local-network`). What every app has needs no entry: the file it runs\n(`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,\n`openSettings`, `openExternal`, `embed` and `embedFile`.\n\nA manifest without `alto.apis` is from before it: appOS leaves every API open\nto it except `\"notifications\"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add\neach API the app's code calls (`appos()` reads every module the build reads,\n`withAppOS` the app's own source files), keep what it lists, and say what they\nadded. A manifest without the field gets one, so every build declares its\nAPIs. A call the build can't see (through a package `withAppOS` doesn't read,\nsay) fails with `\"not-declared\"`: add the entry it names.\n\nA Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:\nwrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in\n`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path\n`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as\nin `appos()`: the build then fails when no page links a manifest. `next dev` is\nuntouched. Nothing else to install: the adapter bundles route handlers with\n`esbuild-wasm`, a dependency with no install script.\n\nA build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `alto pack`\ndoes, or a site that embeds the app and builds it for appOS) is only for appOS:\nit writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\n"
                     }
                   ]
                 }
@@ -503,70 +449,259 @@
           ]
         },
         {
-          "step_id": 6,
+          "step_id": 5,
           "source": "agent",
-          "start_time": "2026-12-17T05:13:20.970Z",
+          "start_time": "2026-12-18T14:12:39.872Z",
           "content": [
             {
               "type": "action",
-              "action_id": "toolu_01Y75QvxPGjUfxMmvMsZtM98"
+              "action_id": "toolu_01CoKMUELSTZyd2sBcsnH6bh"
             }
           ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
-                60,
-                61
+                52,
+                53
               ]
             }
           },
-          "end_time": "2026-12-17T05:13:24.449Z",
+          "end_time": "2026-12-18T14:12:40.908Z",
           "actions": [
             {
-              "action_id": "toolu_01Y75QvxPGjUfxMmvMsZtM98",
+              "action_id": "toolu_01CoKMUELSTZyd2sBcsnH6bh",
               "type": "tool",
               "executor": "environment",
               "name": "Bash",
               "arguments": {
-                "command": "cat > next.config.ts <<'EOF'\nimport type { NextConfig } from \"next\";\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nconst nextConfig: NextConfig = {};\n\n// `next build` also writes the app as an appOS app and packs it into dist/app.wbn.\nexport default withAppOS(nextConfig);\nEOF\necho dist >> .gitignore\npnpm build 2>&1 | tail -30; ls -la dist"
+                "command": "cd /tmp/altopkg/package && sed -n 200,400p README.md; cat dist/types/packages/sdk/src/next/adapter.d.ts"
               },
-              "start_time": "2026-12-17T05:13:22.815Z",
+              "start_time": "2026-12-18T14:12:40.887Z",
               "canonical": {
                 "type": "shell_command",
                 "shell_command": {
-                  "command": "cat > next.config.ts <<'EOF'\nimport type { NextConfig } from \"next\";\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nconst nextConfig: NextConfig = {};\n\n// `next build` also writes the app as an appOS app and packs it into dist/app.wbn.\nexport default withAppOS(nextConfig);\nEOF\necho dist >> .gitignore\npnpm build 2>&1 | tail -30; ls -la dist",
+                  "command": "cd /tmp/altopkg/package && sed -n 200,400p README.md; cat dist/types/packages/sdk/src/next/adapter.d.ts",
                   "cwd": "/work"
                 }
               },
               "output": [
                 {
                   "type": "text",
-                  "text": "$ next build\n▲ Next.js 16.5.1 (Turbopack)\n  Applying modifyConfig from appOS\n✓ Running next.config.ts took 54ms\nAttention: Next.js now collects completely anonymous telemetry regarding usage.\nThis information is used to shape Next.js' roadmap and prioritize features.\nYou can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:\nhttps://nextjs.org/telemetry\n\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 585ms\n  Running TypeScript ...\n  Finished TypeScript in 162ms ...\n  Collecting page data using 3 workers ...\n  Generating static pages using 3 workers (0/3) ...\n✓ Generating static pages using 3 workers (3/3) in 37ms\n  Finalizing page optimization ...\n  Running onBuildComplete from appOS\nappOS: the manifest has no appos.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappOS: wrote .next/appos\nappOS: packed .next/appos into dist/app.wbn (17 files, 634 KB)\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\ntotal 636\ndrwxr-xr-x 1 node node     96 Dec 17 05:13 .\ndrwxr-xr-x 1 node node    448 Dec 17 05:13 ..\n-rw-r--r-- 1 node node 648973 Dec 17 05:13 app.wbn"
+                  "text": "it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@alto-os/sdk/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @alto-os/sdk\n```\n\nUntil 0.0.5, `@alto-os/sdk` was the host side, now\n`@alto-os/host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A 0.0.x patch bump\nof its package.json on main publishes it; any other version needs a manual run\nof `.github/workflows/npm-publish.yml` with dry_run unticked.\n`pnpm alto pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it).\nimport { type NextConfig } from \"./config.ts\";\ninterface Output {\n    id: string;\n    pathname: string;\n    filePath?: string;\n    sourcePage?: string;\n    parentOutputId?: string;\n    /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */\n    parentFallbackMode?: unknown;\n    fallback?: {\n        filePath?: string;\n        initialStatus?: number;\n    };\n}\ninterface BuildContext {\n    outputs: {\n        pages: Output[];\n        pagesApi: Output[];\n        appPages: Output[];\n        appRoutes: Output[];\n        prerenders: Output[];\n        staticFiles: Output[];\n        middleware?: Output;\n    };\n    projectDir: string;\n    distDir: string;\n    config: NextConfig;\n}\n/** withAppOS's options. */\nexport interface AppOSNextOptions {\n    /** Where `next build` packs the app, relative to the app's folder (\"[hash]\" works as in pack()). Default dist/app.wbn. */\n    out?: string;\n    /**\n     * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or\n     * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the\n     * build fails when no manifest is linked: appOS requires one.\n     */\n    manifest?: boolean;\n}\n/**\n * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`\n * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own\n * adapter, still wins.\n */\nexport declare function withAppOS<C extends object>(nextConfig: C, appOS?: AppOSNextOptions): C & {\n    adapterPath?: string;\n};\ndeclare const adapter: {\n    name: string;\n    modifyConfig<C extends {\n        images?: object;\n        distDir?: string;\n        typescript?: {\n            tsconfigPath?: string;\n        };\n    }>(config: C, { phase, projectDir }: {\n        phase: string;\n        projectDir: string;\n    }): C;\n    onBuildComplete(ctx: BuildContext): Promise<void>;\n};\nexport default adapter;\nShell cwd was reset to /work"
                 }
               ],
-              "end_time": "2026-12-17T05:13:24.449Z",
+              "end_time": "2026-12-18T14:12:40.908Z",
               "extensions": {
                 "com.assistant-ui.bakeoff": {
                   "commands": [
                     {
-                      "text": "cat > next.config.ts <<'EOF'\nimport type { NextConfig } from \"next\";\nimport { withAppOS } from \"@assistant-ui/appos/next\";\n\nconst nextConfig: NextConfig = {};\n\n// `next build` also writes the app as an appOS app and packs it into dist/app.wbn.\nexport default withAppOS(nextConfig);\nEOF\n",
-                      "start_time": "2026-12-17T05:13:22.862Z",
-                      "end_time": "2026-12-17T05:13:22.864Z",
+                      "text": "cd /tmp/altopkg/package",
+                      "start_time": "2026-12-18T14:12:40.904Z",
+                      "end_time": "2026-12-18T14:12:40.905Z",
+                      "exit_code": 0
+                    },
+                    {
+                      "text": "sed -n 200,400p README.md",
+                      "start_time": "2026-12-18T14:12:40.905Z",
+                      "end_time": "2026-12-18T14:12:40.905Z",
+                      "exit_code": 0,
+                      "output": "it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@alto-os/sdk/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @alto-os/sdk\n```\n\nUntil 0.0.5, `@alto-os/sdk` was the host side, now\n`@alto-os/host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A 0.0.x patch bump\nof its package.json on main publishes it; any other version needs a manual run\nof `.github/workflows/npm-publish.yml` with dry_run unticked.\n`pnpm alto pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it).\n",
+                      "stdout": "it writes to `<distDir>/cache/appos/` (`.next/cache/appos/` by default), which the app's own `next build` leaves alone,\nso the two can run at the same time. It checks its own types with\n`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it\nas it is.\n\n```ts\n// next.config.ts\nimport { withAppOS } from \"@alto-os/sdk/next\";\n\nexport default withAppOS({ reactStrictMode: true }, { out: \"../public/apps/nextjs.wbn\" });\n```\n\n## Install\n\n```sh\npnpm add @alto-os/sdk\n```\n\nUntil 0.0.5, `@alto-os/sdk` was the host side, now\n`@alto-os/host`.\n\n## Developing it\n\nIn the appOS repo, apps import this package's source (`exports`); npm gets\n`dist/` (`publishConfig.exports`, which `pnpm pack` puts in their place).\n`pnpm client:build` writes it, and nothing in git holds it. A 0.0.x patch bump\nof its package.json on main publishes it; any other version needs a manual run\nof `.github/workflows/npm-publish.yml` with dry_run unticked.\n`pnpm alto pack ./assistant --out public/apps/assistant.wbn` packs an app\nthere, after running the folder's `build` script (`--no-build` skips it).\n"
+                    },
+                    {
+                      "text": "cat dist/types/packages/sdk/src/next/adapter.d.ts",
+                      "start_time": "2026-12-18T14:12:40.905Z",
+                      "end_time": "2026-12-18T14:12:40.906Z",
+                      "exit_code": 0,
+                      "output": "import { type NextConfig } from \"./config.ts\";\ninterface Output {\n    id: string;\n    pathname: string;\n    filePath?: string;\n    sourcePage?: string;\n    parentOutputId?: string;\n    /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */\n    parentFallbackMode?: unknown;\n    fallback?: {\n        filePath?: string;\n        initialStatus?: number;\n    };\n}\ninterface BuildContext {\n    outputs: {\n        pages: Output[];\n        pagesApi: Output[];\n        appPages: Output[];\n        appRoutes: Output[];\n        prerenders: Output[];\n        staticFiles: Output[];\n        middleware?: Output;\n    };\n    projectDir: string;\n    distDir: string;\n    config: NextConfig;\n}\n/** withAppOS's options. */\nexport interface AppOSNextOptions {\n    /** Where `next build` packs the app, relative to the app's folder (\"[hash]\" works as in pack()). Default dist/app.wbn. */\n    out?: string;\n    /**\n     * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or\n     * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the\n     * build fails when no manifest is linked: appOS requires one.\n     */\n    manifest?: boolean;\n}\n/**\n * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`\n * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own\n * adapter, still wins.\n */\nexport declare function withAppOS<C extends object>(nextConfig: C, appOS?: AppOSNextOptions): C & {\n    adapterPath?: string;\n};\ndeclare const adapter: {\n    name: string;\n    modifyConfig<C extends {\n        images?: object;\n        distDir?: string;\n        typescript?: {\n            tsconfigPath?: string;\n        };\n    }>(config: C, { phase, projectDir }: {\n        phase: string;\n        projectDir: string;\n    }): C;\n    onBuildComplete(ctx: BuildContext): Promise<void>;\n};\nexport default adapter;\n",
+                      "stdout": "import { type NextConfig } from \"./config.ts\";\ninterface Output {\n    id: string;\n    pathname: string;\n    filePath?: string;\n    sourcePage?: string;\n    parentOutputId?: string;\n    /** A prerender's: false when Next builds no other params for its route (dynamicParams = false). */\n    parentFallbackMode?: unknown;\n    fallback?: {\n        filePath?: string;\n        initialStatus?: number;\n    };\n}\ninterface BuildContext {\n    outputs: {\n        pages: Output[];\n        pagesApi: Output[];\n        appPages: Output[];\n        appRoutes: Output[];\n        prerenders: Output[];\n        staticFiles: Output[];\n        middleware?: Output;\n    };\n    projectDir: string;\n    distDir: string;\n    config: NextConfig;\n}\n/** withAppOS's options. */\nexport interface AppOSNextOptions {\n    /** Where `next build` packs the app, relative to the app's folder (\"[hash]\" works as in pack()). Default dist/app.wbn. */\n    out?: string;\n    /**\n     * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or\n     * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the\n     * build fails when no manifest is linked: appOS requires one.\n     */\n    manifest?: boolean;\n}\n/**\n * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`\n * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own\n * adapter, still wins.\n */\nexport declare function withAppOS<C extends object>(nextConfig: C, appOS?: AppOSNextOptions): C & {\n    adapterPath?: string;\n};\ndeclare const adapter: {\n    name: string;\n    modifyConfig<C extends {\n        images?: object;\n        distDir?: string;\n        typescript?: {\n            tsconfigPath?: string;\n        };\n    }>(config: C, { phase, projectDir }: {\n        phase: string;\n        projectDir: string;\n    }): C;\n    onBuildComplete(ctx: BuildContext): Promise<void>;\n};\nexport default adapter;\n"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "metrics": {
+            "input_tokens": 24870,
+            "output_tokens": 99,
+            "cache_read_tokens": 19405,
+            "cache_write_tokens": 5463,
+            "response_id": "msg_011Ci9KzmZ9GkXZpd73GQfCH",
+            "reasoning_tokens": 0,
+            "duration_ms": 1015
+          },
+          "stop_reason": "tools"
+        },
+        {
+          "step_id": 6,
+          "source": "agent",
+          "start_time": "2026-12-18T14:12:40.917Z",
+          "content": [
+            {
+              "type": "reasoning",
+              "reasoning": {
+                "text": "This package turns out to be only eight hours old at version 0.0.1, and the README mentions that @alto-os/sdk was host-side until 0.0.5, which is a bit strange, but the user named it, so I'll go with it. Next I'll install it, adjust the config, add dist to gitignore, and build.\n\n",
+                "signature": "CAQS1wYKEAgkGAI4AUIIdGhpbmtpbmcSDPUYqDiUsJ4ZHYul4RoMA/Vm6rd1W0V5Gdb6IjDQnv/d32cnUZxWnOTL8+/qCD8wE8/9q07sXSNMi2D3ycdv40g9gSpJzwUEdy48nGkq9AWMZKb2MSqOSx6qec2HmMTNrRiZfKH94LrhfmOClXNZCs0QqYwg/xhC53ZQXvtNlur5FDqnz+eIzGXrQzd/cwWa+1UysCP+KRtnwnsrDcLqHk/utD8hcNh8BcIlyHppk3mgnTpVSyTQK0AtEtAW7CDwbp9QGbAqHMrH/pHtZZ2xdGdc8BwPL921HL9iXs9jkRWSsPKg98iLaZ37do4xiXziwe8YSdVXY+y47xHoBz9vt5+a9pF/pEDv3qUOZLk9kCKiT/5XHuh7qIwnewj7U/TEpkSDE3bCAUzQCsCmpEIFfNYyfhETgtrxsKx3zyTGMNAFP+7wdkKrlb08RwxFdWQrnSUCRK8vMXHQDTcVU9L6vnpfrtZUxSu73vOzcihTIttApqvXWL4ZJV+yHvSvMh8EgQwESDwFJvr+++1hGDzCWW5CGbOjx2BrGVXesYnbKFoAunsnAxgD5ltrF5XXduNn4xoz3W4kBvwlisFHh2eWdXb8c8/t0uyzJ8Xxk9WvLVUDXV+dID18OqPDhKmuATUrf8Hc8oin/Ur3gf8yNO3/b8HB/Il/BjWx83gaD6o6gHxZ+olZiPeEIS9Q+tkopzqPP1PHulrbJGzLUo/wufxU9wKIBwZ3IRVdT6/v9VDgYij01S54boR0La6I6EFRkZd9aXRWUxzX14Z2oSkF/5Ic/JbielOoJJJ9TkO8LHILzvLqeZZEGADhSoORkcQJEyHCOpG5a8x4ZdPGma4Zgdf9onY1Bg9xnR+a6pWyR4JWlNT0ysmunk83TQTmOxkPoTYzaHOKLkCMiZJUm50nQL4vd0v76hdE0HXqn5utdsDHfuJTT2QafP4AUtu4EGPV0GD88BYQZR1TrY/nsGeKZzC/mz8jLvg+37AXxmirD7DOY9gl9qNWnBQTCLs2yS5rwy2v4HjU1orxf2IndmBCJvN+qP/g5wN1JPgibESDuwNhwbnR/AKaGWaPyPzYVL16PRFBDMA4cikf02eK/sKh25aG7F5rQVgYAQ=="
+              }
+            },
+            {
+              "type": "action",
+              "action_id": "toolu_012UdVMWh2xYVje8HPvLkaBn"
+            }
+          ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                56,
+                58
+              ]
+            }
+          },
+          "end_time": "2026-12-18T14:12:47.440Z",
+          "metrics": {
+            "input_tokens": 26239,
+            "output_tokens": 174,
+            "cache_read_tokens": 24868,
+            "cache_write_tokens": 1369,
+            "response_id": "msg_011Ci9KzqzHqqTVHUN2C7fEL",
+            "reasoning_tokens": 84,
+            "duration_ms": 2679
+          },
+          "stop_reason": "tools",
+          "actions": [
+            {
+              "action_id": "toolu_012UdVMWh2xYVje8HPvLkaBn",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "cat src/app/layout.tsx && pnpm add @alto-os/sdk 2>&1 | tail -15"
+              },
+              "start_time": "2026-12-18T14:12:43.596Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "cat src/app/layout.tsx && pnpm add @alto-os/sdk 2>&1 | tail -15",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "import type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Hello\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body style={{ margin: 0, display: \"grid\", placeItems: \"center\", minHeight: \"100vh\", fontFamily: \"system-ui, sans-serif\", colorScheme: \"light dark\" }}>\n        {children}\n      </body>\n    </html>\n  );\n}\nDownloading @typescript/typescript-linux-arm64@7.0.2: 8.90 MB/8.90 MB, done\nDownloading @next/swc-linux-arm64-gnu@16.5.1: 34.71 MB/34.71 MB, done\nDownloading next@16.5.1: 45.51 MB/45.51 MB, done\nProgress: resolved 32, reused 0, downloaded 32, added 32\nProgress: resolved 32, reused 0, downloaded 32, added 32, done\nPackages: +32 (100% downloaded)\n↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓\n\ndependencies:\n+ @alto-os/sdk 0.0.1\n\n✓ Lockfile passes supply-chain policies\n· 1 dependency has a newer version: next (see \"pnpm outdated\")\n\nDone in 3.8s using pnpm v12.29.0"
+                }
+              ],
+              "end_time": "2026-12-18T14:12:47.440Z",
+              "extensions": {
+                "com.assistant-ui.bakeoff": {
+                  "commands": [
+                    {
+                      "text": "cat src/app/layout.tsx",
+                      "start_time": "2026-12-18T14:12:43.626Z",
+                      "end_time": "2026-12-18T14:12:43.628Z",
+                      "exit_code": 0,
+                      "output": "import type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Hello\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body style={{ margin: 0, display: \"grid\", placeItems: \"center\", minHeight: \"100vh\", fontFamily: \"system-ui, sans-serif\", colorScheme: \"light dark\" }}>\n        {children}\n      </body>\n    </html>\n  );\n}\n",
+                      "stdout": "import type { ReactNode } from \"react\";\n\nexport const metadata = { title: \"Hello\" };\n\nexport default function RootLayout({ children }: { children: ReactNode }) {\n  return (\n    <html lang=\"en\">\n      <body style={{ margin: 0, display: \"grid\", placeItems: \"center\", minHeight: \"100vh\", fontFamily: \"system-ui, sans-serif\", colorScheme: \"light dark\" }}>\n        {children}\n      </body>\n    </html>\n  );\n}\n"
+                    },
+                    {
+                      "text": "pnpm add @alto-os/sdk 2>&1",
+                      "start_time": "2026-12-18T14:12:43.628Z",
+                      "end_time": "2026-12-18T14:12:47.433Z",
+                      "exit_code": 0
+                    },
+                    {
+                      "text": "tail -15",
+                      "start_time": "2026-12-18T14:12:43.629Z",
+                      "end_time": "2026-12-18T14:12:47.433Z",
+                      "exit_code": 0,
+                      "output": "Downloading @typescript/typescript-linux-arm64@7.0.2: 8.90 MB/8.90 MB, done\nDownloading @next/swc-linux-arm64-gnu@16.5.1: 34.71 MB/34.71 MB, done\nDownloading next@16.5.1: 45.51 MB/45.51 MB, done\nProgress: resolved 32, reused 0, downloaded 32, added 32\nProgress: resolved 32, reused 0, downloaded 32, added 32, done\nPackages: +32 (100% downloaded)\n↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓\n\ndependencies:\n+ @alto-os/sdk 0.0.1\n\n✓ Lockfile passes supply-chain policies\n· 1 dependency has a newer version: next (see \"pnpm outdated\")\n\nDone in 3.8s using pnpm v12.29.0\n",
+                      "stdout": "Downloading @typescript/typescript-linux-arm64@7.0.2: 8.90 MB/8.90 MB, done\nDownloading @next/swc-linux-arm64-gnu@16.5.1: 34.71 MB/34.71 MB, done\nDownloading next@16.5.1: 45.51 MB/45.51 MB, done\nProgress: resolved 32, reused 0, downloaded 32, added 32\nProgress: resolved 32, reused 0, downloaded 32, added 32, done\nPackages: +32 (100% downloaded)\n↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓\n\ndependencies:\n+ @alto-os/sdk 0.0.1\n\n✓ Lockfile passes supply-chain policies\n· 1 dependency has a newer version: next (see \"pnpm outdated\")\n\nDone in 3.8s using pnpm v12.29.0\n"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step_id": 7,
+          "source": "agent",
+          "start_time": "2026-12-18T14:12:47.450Z",
+          "content": [
+            {
+              "type": "action",
+              "action_id": "toolu_01WCa2yq7VwGYCa7vWaX4aXr"
+            }
+          ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                65,
+                66
+              ]
+            }
+          },
+          "end_time": "2026-12-18T14:12:51.549Z",
+          "actions": [
+            {
+              "action_id": "toolu_01WCa2yq7VwGYCa7vWaX4aXr",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "cat > next.config.ts <<'EOF'\nimport type { NextConfig } from \"next\";\nimport { withAppOS } from \"@alto-os/sdk/next\";\n\nconst nextConfig: NextConfig = {};\n\n// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.\nexport default withAppOS(nextConfig);\nEOF\necho dist >> .gitignore\npnpm build 2>&1 | tail -30; ls -la dist"
+              },
+              "start_time": "2026-12-18T14:12:49.168Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "cat > next.config.ts <<'EOF'\nimport type { NextConfig } from \"next\";\nimport { withAppOS } from \"@alto-os/sdk/next\";\n\nconst nextConfig: NextConfig = {};\n\n// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.\nexport default withAppOS(nextConfig);\nEOF\necho dist >> .gitignore\npnpm build 2>&1 | tail -30; ls -la dist",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "$ next build\n▲ Next.js 16.5.1 (Turbopack)\n  Applying modifyConfig from appOS\n✓ Running next.config.ts took 54ms\nAttention: Next.js now collects completely anonymous telemetry regarding usage.\nThis information is used to shape Next.js' roadmap and prioritize features.\nYou can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:\nhttps://nextjs.org/telemetry\n\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 614ms\n  Running TypeScript ...\n  Finished TypeScript in 205ms ...\n  Collecting page data using 3 workers ...\n  Generating static pages using 3 workers (0/3) ...\n✓ Generating static pages using 3 workers (3/3) in 37ms\n  Finalizing page optimization ...\n  Running onBuildComplete from appOS\nappOS: the manifest has no alto.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappOS: wrote .next/appos\nappOS: packed .next/appos into dist/app.wbn (17 files, 634 KB)\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\ntotal 636\ndrwxr-xr-x 1 node node     96 Dec 18 14:12 .\ndrwxr-xr-x 1 node node    480 Dec 18 14:12 ..\n-rw-r--r-- 1 node node 648938 Dec 18 14:12 app.wbn"
+                }
+              ],
+              "end_time": "2026-12-18T14:12:51.549Z",
+              "extensions": {
+                "com.assistant-ui.bakeoff": {
+                  "commands": [
+                    {
+                      "text": "cat > next.config.ts <<'EOF'\nimport type { NextConfig } from \"next\";\nimport { withAppOS } from \"@alto-os/sdk/next\";\n\nconst nextConfig: NextConfig = {};\n\n// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.\nexport default withAppOS(nextConfig);\nEOF\n",
+                      "start_time": "2026-12-18T14:12:49.200Z",
+                      "end_time": "2026-12-18T14:12:49.201Z",
                       "exit_code": 0,
                       "redirects": [
                         {
                           "path": "next.config.ts",
                           "mode": "write",
                           "fd": "stdout",
-                          "bytes": 253,
-                          "before": "import type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n"
+                          "bytes": 245
                         }
                       ]
                     },
                     {
                       "text": "echo dist >> .gitignore",
-                      "start_time": "2026-12-17T05:13:22.864Z",
-                      "end_time": "2026-12-17T05:13:22.864Z",
+                      "start_time": "2026-12-18T14:12:49.201Z",
+                      "end_time": "2026-12-18T14:12:49.201Z",
                       "exit_code": 0,
                       "redirects": [
                         {
@@ -579,25 +714,25 @@
                     },
                     {
                       "text": "pnpm build 2>&1",
-                      "start_time": "2026-12-17T05:13:22.864Z",
-                      "end_time": "2026-12-17T05:13:24.443Z",
+                      "start_time": "2026-12-18T14:12:49.201Z",
+                      "end_time": "2026-12-18T14:12:51.542Z",
                       "exit_code": 0
                     },
                     {
                       "text": "tail -30",
-                      "start_time": "2026-12-17T05:13:22.865Z",
-                      "end_time": "2026-12-17T05:13:24.443Z",
+                      "start_time": "2026-12-18T14:12:49.202Z",
+                      "end_time": "2026-12-18T14:12:51.542Z",
                       "exit_code": 0,
-                      "output": "$ next build\n▲ Next.js 16.5.1 (Turbopack)\n  Applying modifyConfig from appOS\n✓ Running next.config.ts took 54ms\nAttention: Next.js now collects completely anonymous telemetry regarding usage.\nThis information is used to shape Next.js' roadmap and prioritize features.\nYou can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:\nhttps://nextjs.org/telemetry\n\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 585ms\n  Running TypeScript ...\n  Finished TypeScript in 162ms ...\n  Collecting page data using 3 workers ...\n  Generating static pages using 3 workers (0/3) ...\n✓ Generating static pages using 3 workers (3/3) in 37ms\n  Finalizing page optimization ...\n  Running onBuildComplete from appOS\nappOS: the manifest has no appos.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappOS: wrote .next/appos\nappOS: packed .next/appos into dist/app.wbn (17 files, 634 KB)\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\n",
-                      "stdout": "$ next build\n▲ Next.js 16.5.1 (Turbopack)\n  Applying modifyConfig from appOS\n✓ Running next.config.ts took 54ms\nAttention: Next.js now collects completely anonymous telemetry regarding usage.\nThis information is used to shape Next.js' roadmap and prioritize features.\nYou can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:\nhttps://nextjs.org/telemetry\n\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 585ms\n  Running TypeScript ...\n  Finished TypeScript in 162ms ...\n  Collecting page data using 3 workers ...\n  Generating static pages using 3 workers (0/3) ...\n✓ Generating static pages using 3 workers (3/3) in 37ms\n  Finalizing page optimization ...\n  Running onBuildComplete from appOS\nappOS: the manifest has no appos.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappOS: wrote .next/appos\nappOS: packed .next/appos into dist/app.wbn (17 files, 634 KB)\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\n"
+                      "output": "$ next build\n▲ Next.js 16.5.1 (Turbopack)\n  Applying modifyConfig from appOS\n✓ Running next.config.ts took 54ms\nAttention: Next.js now collects completely anonymous telemetry regarding usage.\nThis information is used to shape Next.js' roadmap and prioritize features.\nYou can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:\nhttps://nextjs.org/telemetry\n\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 614ms\n  Running TypeScript ...\n  Finished TypeScript in 205ms ...\n  Collecting page data using 3 workers ...\n  Generating static pages using 3 workers (0/3) ...\n✓ Generating static pages using 3 workers (3/3) in 37ms\n  Finalizing page optimization ...\n  Running onBuildComplete from appOS\nappOS: the manifest has no alto.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappOS: wrote .next/appos\nappOS: packed .next/appos into dist/app.wbn (17 files, 634 KB)\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\n",
+                      "stdout": "$ next build\n▲ Next.js 16.5.1 (Turbopack)\n  Applying modifyConfig from appOS\n✓ Running next.config.ts took 54ms\nAttention: Next.js now collects completely anonymous telemetry regarding usage.\nThis information is used to shape Next.js' roadmap and prioritize features.\nYou can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:\nhttps://nextjs.org/telemetry\n\n\n  Creating an optimized production build ...\n✓ Compiled successfully in 614ms\n  Running TypeScript ...\n  Finished TypeScript in 205ms ...\n  Collecting page data using 3 workers ...\n  Generating static pages using 3 workers (0/3) ...\n✓ Generating static pages using 3 workers (3/3) in 37ms\n  Finalizing page optimization ...\n  Running onBuildComplete from appOS\nappOS: the manifest has no alto.apis, so the build lists [] (the code calls none of them). Put it in the manifest to keep it there. A call to an API it doesn't list fails in appOS with \"not-declared\", naming the entry to add.\nappOS: wrote .next/appos\nappOS: packed .next/appos into dist/app.wbn (17 files, 634 KB)\n\nRoute (app)\n┌ ○ /\n└ ○ /_not-found\n\n\n○  (Static)  prerendered as static content\n\n"
                     },
                     {
                       "text": "ls -la dist",
-                      "start_time": "2026-12-17T05:13:24.443Z",
-                      "end_time": "2026-12-17T05:13:24.444Z",
+                      "start_time": "2026-12-18T14:12:51.542Z",
+                      "end_time": "2026-12-18T14:12:51.543Z",
                       "exit_code": 0,
-                      "output": "total 636\ndrwxr-xr-x 1 node node     96 Dec 17 05:13 .\ndrwxr-xr-x 1 node node    448 Dec 17 05:13 ..\n-rw-r--r-- 1 node node 648973 Dec 17 05:13 app.wbn\n",
-                      "stdout": "total 636\ndrwxr-xr-x 1 node node     96 Dec 17 05:13 .\ndrwxr-xr-x 1 node node    448 Dec 17 05:13 ..\n-rw-r--r-- 1 node node 648973 Dec 17 05:13 app.wbn\n"
+                      "output": "total 636\ndrwxr-xr-x 1 node node     96 Dec 18 14:12 .\ndrwxr-xr-x 1 node node    480 Dec 18 14:12 ..\n-rw-r--r-- 1 node node 648938 Dec 18 14:12 app.wbn\n",
+                      "stdout": "total 636\ndrwxr-xr-x 1 node node     96 Dec 18 14:12 .\ndrwxr-xr-x 1 node node    480 Dec 18 14:12 ..\n-rw-r--r-- 1 node node 648938 Dec 18 14:12 app.wbn\n"
                     }
                   ]
                 }
@@ -605,128 +740,220 @@
             }
           ],
           "metrics": {
-            "input_tokens": 25296,
-            "output_tokens": 207,
-            "cache_read_tokens": 24112,
-            "cache_write_tokens": 1182,
-            "response_id": "msg_011Ci6j4YBWAP2yJLX5yWkHA",
+            "input_tokens": 26945,
+            "output_tokens": 206,
+            "cache_read_tokens": 26237,
+            "cache_write_tokens": 706,
+            "response_id": "msg_011Ci9L1Ky3CunrgbdPpTyWQ",
             "reasoning_tokens": 0,
-            "duration_ms": 1845
-          },
-          "stop_reason": "tools"
-        },
-        {
-          "step_id": 7,
-          "source": "agent",
-          "start_time": "2026-12-17T05:13:24.467Z",
-          "content": [
-            {
-              "type": "action",
-              "action_id": "toolu_01MFEu9CNfrE7p8dQHAP5X5D"
-            }
-          ],
-          "extensions": {
-            "com.assistant-ui.tracelake": {
-              "lines": [
-                71,
-                72
-              ]
-            }
-          },
-          "end_time": "2026-12-17T05:13:25.508Z",
-          "actions": [
-            {
-              "action_id": "toolu_01MFEu9CNfrE7p8dQHAP5X5D",
-              "type": "tool",
-              "executor": "environment",
-              "name": "Bash",
-              "arguments": {
-                "command": "git status --short && git diff package.json"
-              },
-              "start_time": "2026-12-17T05:13:25.469Z",
-              "canonical": {
-                "type": "shell_command",
-                "shell_command": {
-                  "command": "git status --short && git diff package.json",
-                  "cwd": "/work"
-                }
-              },
-              "output": [
-                {
-                  "type": "text",
-                  "text": " M .gitignore\n M next.config.ts\n M package.json\n M pnpm-lock.yaml\ndiff --git a/package.json b/package.json\nindex 5191e54..e1b8a6b 100644\n--- a/package.json\n+++ b/package.json\n@@ -14,6 +14,7 @@\n     \"react-dom\": \"^19.3.1\"\n   },\n   \"devDependencies\": {\n+    \"@assistant-ui/appos\": \"^0.0.40\",\n     \"@types/node\": \"^26.6.12\",\n     \"@types/react\": \"^19.3.3\",\n     \"@types/react-dom\": \"^19.3.0\","
-                }
-              ],
-              "end_time": "2026-12-17T05:13:25.508Z",
-              "extensions": {
-                "com.assistant-ui.bakeoff": {
-                  "commands": [
-                    {
-                      "text": "git status --short",
-                      "start_time": "2026-12-17T05:13:25.498Z",
-                      "end_time": "2026-12-17T05:13:25.502Z",
-                      "exit_code": 0,
-                      "output": " M .gitignore\n M next.config.ts\n M package.json\n M pnpm-lock.yaml\n",
-                      "stdout": " M .gitignore\n M next.config.ts\n M package.json\n M pnpm-lock.yaml\n"
-                    },
-                    {
-                      "text": "git diff package.json",
-                      "start_time": "2026-12-17T05:13:25.502Z",
-                      "end_time": "2026-12-17T05:13:25.504Z",
-                      "exit_code": 0,
-                      "output": "diff --git a/package.json b/package.json\nindex 5191e54..e1b8a6b 100644\n--- a/package.json\n+++ b/package.json\n@@ -14,6 +14,7 @@\n     \"react-dom\": \"^19.3.1\"\n   },\n   \"devDependencies\": {\n+    \"@assistant-ui/appos\": \"^0.0.40\",\n     \"@types/node\": \"^26.6.12\",\n     \"@types/react\": \"^19.3.3\",\n     \"@types/react-dom\": \"^19.3.0\",\n",
-                      "stdout": "diff --git a/package.json b/package.json\nindex 5191e54..e1b8a6b 100644\n--- a/package.json\n+++ b/package.json\n@@ -14,6 +14,7 @@\n     \"react-dom\": \"^19.3.1\"\n   },\n   \"devDependencies\": {\n+    \"@assistant-ui/appos\": \"^0.0.40\",\n     \"@types/node\": \"^26.6.12\",\n     \"@types/react\": \"^19.3.3\",\n     \"@types/react-dom\": \"^19.3.0\",\n"
-                    }
-                  ]
-                }
-              }
-            }
-          ],
-          "metrics": {
-            "input_tokens": 26255,
-            "output_tokens": 62,
-            "cache_read_tokens": 25294,
-            "cache_write_tokens": 959,
-            "response_id": "msg_011Ci6j4oAQqBwQe9su3Q79s",
-            "reasoning_tokens": 0,
-            "duration_ms": 1002
+            "duration_ms": 1718
           },
           "stop_reason": "tools"
         },
         {
           "step_id": 8,
           "source": "agent",
-          "start_time": "2026-12-17T05:13:25.524Z",
+          "start_time": "2026-12-18T14:12:51.558Z",
           "content": [
             {
               "type": "reasoning",
               "reasoning": {
-                "text": "Wrapping up: the SDK is listed as a devDependency, though it would still be bundled if pages import it at runtime. I'll mention that the manifest was generated from the \"Hello\" title, and that it hasn't been committed.\n\n",
-                "signature": "CAQSrwYKEAgkGAI4AUIIdGhpbmtpbmcSDCIArsFlTrcUbinwUhoM//5mA8OhCheErvfPIjAOkdFLZfLP/pmL99/HHDeZVT62olopP3vtqcS6o1YWZt/J1ib/pr8VZxdsNcePSIUqzAV3vG2lQmTXvPVzo2vxrkqPAJrbKyPqx45qK6Afo/idTt0JJjVH6a2EuKVrfpCgK0xesm+T6x0NoHN7FnVUx/Ob+isinIEHyetKBBWmizkjawx8MYnKRrqt+RCo/Th3BV7HocSzaAYiMBha8tvCUdNCagHStSlZX4tctWxBeJR4NLtwMj4RUEc1E/DYD1ywxWlXu9UijcxcpgeQchK+5Rni5xW00X49KmfmBqqFJUlGyQN2gZA8Vgi2A57vXpAiExhmgqzPhVH9meyvmk4ta55GKdngKWzHHgt84vjUrhrjmKYSoFrc9OESEF5HTnpOKufURwk+NrEznq5h9ubsMvhOCJu375W5Azlx8sdZnXMs6j9YrODYtbVrBBJC10+2D5uCuho4tdGFtJeddZmez5VRtVgzqSfV/NIg9UqgcxXv7SjTJQh9HKTOaKhl/vOO1CAABizH9dBwLYlmBhkGhLbeOIHxDr1oCaxuMs3eIpf0EUyHwc00E/RLvWW80Xx73RPmvTrVt0x0P47GLfxTp0aDI0+kyawgsQG8uboP0hfowxJiKCsMf2omTzTrnBiFKQLrqKJLAtSAMzUSvqh3Qg+ydNClF4nG9XCt0z2H94ZFtDCtZFXyIbWIn7IkvvIjhpH129V0eQkkkFCje9y0sIzd4nmCDkEcBOWxNlsYtuBPJinudKln1azZfJ12eVB7JsNnMSxs8mXv191ammACpGF0hCUIY9+Bx0dUXaRV0jtuRG9JjGe962hVFgj60nELvTgMUIrlWG2r5AJ3ELM8MmJE1R276lp7li5WdCRLCFrs2QDgQi275apKRLL/xGfR08aaxBdClgG/YHHDABOxnLlGp0edKUConIZ23tutla5fb1wreVrhHMtoD7pp2EDGSWQVujYpggQiU7ooEtupt7NYxVo2dIvuh6joVsdO30IcZLllXZb/GV7ZZk++7hgB"
+                "text": "Next I'm checking git status for leftover files like next-env.d.ts. I won't commit anything unless the user asks.\n\n",
+                "signature": "CAQSzgUKEAgkGAI4AUIIdGhpbmtpbmcSDNVjkqPe88fjm8PYLBoMwBV8E7TpDrOIYTegIjDdJ50TmLRDm2GonWFprGbs1r8Q2y05NoojL5rDPkvaTVhUPIRCeNI22Ygn4nGjysYq6wRVAPIXtLyeEw0SWfoubsnLrug47psPq5uj81DC5Onzo1/uKDqSkARjYmi9t0wwzL2m8HHzWjs3CpVwfoHCBcwrgAVzQRWnFnn1NzC+GVx2F0J+Pj11q4OI8ffzJx406Rfwn/LXYooca/3BbIZpzoNQHAl7VWCBA9LGuWOplLc7jsa3QuWBPT8mRjJ32KNLpKp90PoAf3d/uACxGSwVKujeUvwsEZLr9bUaVyea919HINwzlV+DQ5zcAT//9VDjLj9Scu542BT773gfKG3jwTZzMOSrpHmPzvXymjCYie5CS42R3hre7ERYQv8dHzgWBV/8bunXeSisjivXWteaHzNTrytsRW0jdIABn7OxEFbM3FGWTz8/pffAeJPUbs0UPs0PoiTKXW5Nzlw/jG54k/EnYq/EynrNE0V1nX9om4G/sMwpfirP6ytbjxfmDsi7Y3lSjrm2rWYvN8XXaOFZS1/Ud0IYUfh1NL85Loz4T3YR0orXyarxj8epcoCJlYXvuwanGEqBcpqNSi/Q/3BDDh0U4xDdrTEVBM5uEPBE5trL0Eh2EVYu0ArELdgz0KsJMDmL75pxdTp8yb2vcCNAz8fDPNp+OF9tRmqpKmPlBOJaiM+I3tyQum3sxVH6Gq/ic6b856KZ5qTammxmOvY+L14tyDhWBUbKMRLNekIOGPnVAVOLaAqptl+mjYGVrjJ+9tJQ7ckzSNgB+UM8sAZD7066XMZYBp5lCQvKGc4xVjmQXeZ2RN72dRctJVo0gIuTRmlc94f3MtnRFdwF+5x9fXnCBXsSj2QjY5cuc6s1PQGfFO9ZM/RiwjxUvkCTGAE="
+              }
+            },
+            {
+              "type": "action",
+              "action_id": "toolu_01J9KvBC4YADXjq1GwVJDoo6"
+            }
+          ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                74,
+                76
+              ]
+            }
+          },
+          "end_time": "2026-12-18T14:12:53.269Z",
+          "metrics": {
+            "input_tokens": 27729,
+            "output_tokens": 91,
+            "cache_read_tokens": 26943,
+            "cache_write_tokens": 784,
+            "response_id": "msg_011Ci9L1dp5wjCfSP78bzAFd",
+            "reasoning_tokens": 31,
+            "duration_ms": 1694
+          },
+          "stop_reason": "tools",
+          "actions": [
+            {
+              "action_id": "toolu_01J9KvBC4YADXjq1GwVJDoo6",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "git status --short && git diff"
+              },
+              "start_time": "2026-12-18T14:12:53.252Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "git status --short && git diff",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": " M .gitignore\n M next.config.ts\n M package.json\n M pnpm-lock.yaml\n?? pnpm-workspace.yaml\ndiff --git a/.gitignore b/.gitignore\nindex 79a8d3c..2d9ec92 100644\n--- a/.gitignore\n+++ b/.gitignore\n@@ -3,3 +3,4 @@ node_modules\n out\n next-env.d.ts\n *.tsbuildinfo\n+dist\ndiff --git a/next.config.ts b/next.config.ts\nindex cb651cd..2971c4c 100644\n--- a/next.config.ts\n+++ b/next.config.ts\n@@ -1,5 +1,7 @@\n import type { NextConfig } from \"next\";\n+import { withAppOS } from \"@alto-os/sdk/next\";\n \n const nextConfig: NextConfig = {};\n \n-export default nextConfig;\n+// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.\n+export default withAppOS(nextConfig);\ndiff --git a/package.json b/package.json\nindex 5191e54..f02cdc5 100644\n--- a/package.json\n+++ b/package.json\n@@ -9,6 +9,7 @@\n     \"build\": \"next build\"\n   },\n   \"dependencies\": {\n+    \"@alto-os/sdk\": \"^0.0.1\",\n     \"next\": \"^16.4.6\",\n     \"react\": \"^19.3.1\",\n     \"react-dom\": \"^19.3.1\"\ndiff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\nindex d66feb7..8e1dba1 100644\n--- a/pnpm-lock.yaml\n+++ b/pnpm-lock.yaml\n@@ -185,6 +185,9 @@ importers:\n \n   .:\n     dependencies:\n+      '@alto-os/sdk':\n+        specifier: ^0.0.1\n+        version: 0.0.1\n       next:\n         specifier: ^16.4.6\n         version: 16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)\n@@ -210,6 +213,18 @@ importers:\n \n packages:\n \n+  '@alto-os/sdk@0.0.1':\n+    resolution: {integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==}\n+    hasBin: true\n+    peerDependencies:\n+      statewire: ^0.38.0\n+      vite: ^8.0.0\n+    peerDependenciesMeta:\n+      statewire:\n+        optional: true\n+      vite:\n+        optional: true\n+\n   '@emnapi/runtime@1.11.3':\n     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}\n \n@@ -649,6 +664,11 @@ packages:\n     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}\n     engines: {node: '>=8'}\n \n+  esbuild-wasm@0.28.2:\n+    resolution: {integrity: sha512-GccVwhv3mmOUVQHCQm2Ox/rby8n/EqUwvZxE6Pjfikrq/lWw9g9WX/u9EykWnpot3Ko6j426DgQdea2xWKIAQA==}\n+    engines: {node: '>=18'}\n+    hasBin: true\n+\n   nanoid@3.3.20:\n     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}\n     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}\n@@ -738,6 +758,10 @@ packages:\n \n snapshots:\n \n+  '@alto-os/sdk@0.0.1':\n+    dependencies:\n+      esbuild-wasm: 0.28.2\n+\n   '@emnapi/runtime@1.11.3':\n     dependencies:\n       tslib: 2.9.1\n@@ -1008,6 +1032,8 @@ snapshots:\n   detect-libc@2.1.2:\n     optional: true\n \n+  esbuild-wasm@0.28.2: {}\n+\n   nanoid@3.3.20: {}\n \n   next@16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):"
+                }
+              ],
+              "end_time": "2026-12-18T14:12:53.269Z",
+              "extensions": {
+                "com.assistant-ui.bakeoff": {
+                  "commands": [
+                    {
+                      "text": "git status --short",
+                      "start_time": "2026-12-18T14:12:53.260Z",
+                      "end_time": "2026-12-18T14:12:53.263Z",
+                      "exit_code": 0,
+                      "output": " M .gitignore\n M next.config.ts\n M package.json\n M pnpm-lock.yaml\n?? pnpm-workspace.yaml\n",
+                      "stdout": " M .gitignore\n M next.config.ts\n M package.json\n M pnpm-lock.yaml\n?? pnpm-workspace.yaml\n"
+                    },
+                    {
+                      "text": "git diff",
+                      "start_time": "2026-12-18T14:12:53.263Z",
+                      "end_time": "2026-12-18T14:12:53.266Z",
+                      "exit_code": 0,
+                      "output": "diff --git a/.gitignore b/.gitignore\nindex 79a8d3c..2d9ec92 100644\n--- a/.gitignore\n+++ b/.gitignore\n@@ -3,3 +3,4 @@ node_modules\n out\n next-env.d.ts\n *.tsbuildinfo\n+dist\ndiff --git a/next.config.ts b/next.config.ts\nindex cb651cd..2971c4c 100644\n--- a/next.config.ts\n+++ b/next.config.ts\n@@ -1,5 +1,7 @@\n import type { NextConfig } from \"next\";\n+import { withAppOS } from \"@alto-os/sdk/next\";\n \n const nextConfig: NextConfig = {};\n \n-export default nextConfig;\n+// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.\n+export default withAppOS(nextConfig);\ndiff --git a/package.json b/package.json\nindex 5191e54..f02cdc5 100644\n--- a/package.json\n+++ b/package.json\n@@ -9,6 +9,7 @@\n     \"build\": \"next build\"\n   },\n   \"dependencies\": {\n+    \"@alto-os/sdk\": \"^0.0.1\",\n     \"next\": \"^16.4.6\",\n     \"react\": \"^19.3.1\",\n     \"react-dom\": \"^19.3.1\"\ndiff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\nindex d66feb7..8e1dba1 100644\n--- a/pnpm-lock.yaml\n+++ b/pnpm-lock.yaml\n@@ -185,6 +185,9 @@ importers:\n \n   .:\n     dependencies:\n+      '@alto-os/sdk':\n+        specifier: ^0.0.1\n+        version: 0.0.1\n       next:\n         specifier: ^16.4.6\n         version: 16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)\n@@ -210,6 +213,18 @@ importers:\n \n packages:\n \n+  '@alto-os/sdk@0.0.1':\n+    resolution: {integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==}\n+    hasBin: true\n+    peerDependencies:\n+      statewire: ^0.38.0\n+      vite: ^8.0.0\n+    peerDependenciesMeta:\n+      statewire:\n+        optional: true\n+      vite:\n+        optional: true\n+\n   '@emnapi/runtime@1.11.3':\n     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}\n \n@@ -649,6 +664,11 @@ packages:\n     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}\n     engines: {node: '>=8'}\n \n+  esbuild-wasm@0.28.2:\n+    resolution: {integrity: sha512-GccVwhv3mmOUVQHCQm2Ox/rby8n/EqUwvZxE6Pjfikrq/lWw9g9WX/u9EykWnpot3Ko6j426DgQdea2xWKIAQA==}\n+    engines: {node: '>=18'}\n+    hasBin: true\n+\n   nanoid@3.3.20:\n     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}\n     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}\n@@ -738,6 +758,10 @@ packages:\n \n snapshots:\n \n+  '@alto-os/sdk@0.0.1':\n+    dependencies:\n+      esbuild-wasm: 0.28.2\n+\n   '@emnapi/runtime@1.11.3':\n     dependencies:\n       tslib: 2.9.1\n@@ -1008,6 +1032,8 @@ snapshots:\n   detect-libc@2.1.2:\n     optional: true\n \n+  esbuild-wasm@0.28.2: {}\n+\n   nanoid@3.3.20: {}\n \n   next@16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):\n",
+                      "stdout": "diff --git a/.gitignore b/.gitignore\nindex 79a8d3c..2d9ec92 100644\n--- a/.gitignore\n+++ b/.gitignore\n@@ -3,3 +3,4 @@ node_modules\n out\n next-env.d.ts\n *.tsbuildinfo\n+dist\ndiff --git a/next.config.ts b/next.config.ts\nindex cb651cd..2971c4c 100644\n--- a/next.config.ts\n+++ b/next.config.ts\n@@ -1,5 +1,7 @@\n import type { NextConfig } from \"next\";\n+import { withAppOS } from \"@alto-os/sdk/next\";\n \n const nextConfig: NextConfig = {};\n \n-export default nextConfig;\n+// `next build` also writes the app as an Alto app and packs it into dist/app.wbn.\n+export default withAppOS(nextConfig);\ndiff --git a/package.json b/package.json\nindex 5191e54..f02cdc5 100644\n--- a/package.json\n+++ b/package.json\n@@ -9,6 +9,7 @@\n     \"build\": \"next build\"\n   },\n   \"dependencies\": {\n+    \"@alto-os/sdk\": \"^0.0.1\",\n     \"next\": \"^16.4.6\",\n     \"react\": \"^19.3.1\",\n     \"react-dom\": \"^19.3.1\"\ndiff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\nindex d66feb7..8e1dba1 100644\n--- a/pnpm-lock.yaml\n+++ b/pnpm-lock.yaml\n@@ -185,6 +185,9 @@ importers:\n \n   .:\n     dependencies:\n+      '@alto-os/sdk':\n+        specifier: ^0.0.1\n+        version: 0.0.1\n       next:\n         specifier: ^16.4.6\n         version: 16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)\n@@ -210,6 +213,18 @@ importers:\n \n packages:\n \n+  '@alto-os/sdk@0.0.1':\n+    resolution: {integrity: sha512-Uf7T4YprubWHXM0MYHME8gIddKXZxhFZYfMwePGV6G1YBCcu/ZPzKJFsRLvN5DQwCUjdjuPAd3AMMgn8wwkRlQ==}\n+    hasBin: true\n+    peerDependencies:\n+      statewire: ^0.38.0\n+      vite: ^8.0.0\n+    peerDependenciesMeta:\n+      statewire:\n+        optional: true\n+      vite:\n+        optional: true\n+\n   '@emnapi/runtime@1.11.3':\n     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}\n \n@@ -649,6 +664,11 @@ packages:\n     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}\n     engines: {node: '>=8'}\n \n+  esbuild-wasm@0.28.2:\n+    resolution: {integrity: sha512-GccVwhv3mmOUVQHCQm2Ox/rby8n/EqUwvZxE6Pjfikrq/lWw9g9WX/u9EykWnpot3Ko6j426DgQdea2xWKIAQA==}\n+    engines: {node: '>=18'}\n+    hasBin: true\n+\n   nanoid@3.3.20:\n     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}\n     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}\n@@ -738,6 +758,10 @@ packages:\n \n snapshots:\n \n+  '@alto-os/sdk@0.0.1':\n+    dependencies:\n+      esbuild-wasm: 0.28.2\n+\n   '@emnapi/runtime@1.11.3':\n     dependencies:\n       tslib: 2.9.1\n@@ -1008,6 +1032,8 @@ snapshots:\n   detect-libc@2.1.2:\n     optional: true\n \n+  esbuild-wasm@0.28.2: {}\n+\n   nanoid@3.3.20: {}\n \n   next@16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):\n"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "step_id": 9,
+          "source": "agent",
+          "start_time": "2026-12-18T14:12:53.280Z",
+          "content": [
+            {
+              "type": "action",
+              "action_id": "toolu_01VFSoqZ8rcZPGgYwjoqFJK1"
+            }
+          ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
+          "extensions": {
+            "com.assistant-ui.tracelake": {
+              "lines": [
+                81,
+                82
+              ]
+            }
+          },
+          "end_time": "2026-12-18T14:12:54.287Z",
+          "actions": [
+            {
+              "action_id": "toolu_01VFSoqZ8rcZPGgYwjoqFJK1",
+              "type": "tool",
+              "executor": "environment",
+              "name": "Bash",
+              "arguments": {
+                "command": "cat pnpm-workspace.yaml"
+              },
+              "start_time": "2026-12-18T14:12:54.261Z",
+              "canonical": {
+                "type": "shell_command",
+                "shell_command": {
+                  "command": "cat pnpm-workspace.yaml",
+                  "cwd": "/work"
+                }
+              },
+              "output": [
+                {
+                  "type": "text",
+                  "text": "minimumReleaseAgeExclude:\n  - '@alto-os/sdk@0.0.1'"
+                }
+              ],
+              "end_time": "2026-12-18T14:12:54.287Z",
+              "extensions": {
+                "com.assistant-ui.bakeoff": {
+                  "commands": [
+                    {
+                      "text": "cat pnpm-workspace.yaml",
+                      "start_time": "2026-12-18T14:12:54.281Z",
+                      "end_time": "2026-12-18T14:12:54.282Z",
+                      "exit_code": 0,
+                      "output": "minimumReleaseAgeExclude:\n  - '@alto-os/sdk@0.0.1'\n",
+                      "stdout": "minimumReleaseAgeExclude:\n  - '@alto-os/sdk@0.0.1'\n"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "metrics": {
+            "input_tokens": 29588,
+            "output_tokens": 65,
+            "cache_read_tokens": 27727,
+            "cache_write_tokens": 1859,
+            "response_id": "msg_011Ci9L1ksjrCtshqALfqJFK",
+            "reasoning_tokens": 0,
+            "duration_ms": 981
+          },
+          "stop_reason": "tools"
+        },
+        {
+          "step_id": 10,
+          "source": "agent",
+          "start_time": "2026-12-18T14:12:54.305Z",
+          "content": [
+            {
+              "type": "reasoning",
+              "reasoning": {
+                "text": "The package was published only 8 hours ago, which falls inside the minimum release age policy, so that's worth flagging. I'll keep it since the install depends on it, and mention it in my answer.\n\n",
+                "signature": "CAQSqwYKEAgkGAI4AUIIdGhpbmtpbmcSDJTbIYFWL03NU77zixoMAv+V0sIB9ciDUANmIjAyaZi7+g5gbveQkd0rnFukwmLWBEIzT7bHBgYVLdoz9MTDSYeml7XwXxTZJPFkzGgqyAVC3dJ4K0QJJYhWGDfBcoCSI5bGaNH9obCRXPMV1mVInItMjIHEtmEk0SAmUFfjUQZ9vOtUSghMpZPLvVYhtPgGSpABban8r8qI1YDQflIgMFDIg+/OP0PxS2PqfyifVfDy5y4gI1eCleSUJBBRuF9iXFofyM9nhrlYCH+uTnVzCDvg5IbpXa633eGdqiLy8pWeXFL+43Xqcxzk4mWiMEwWvwcKb67RrS0qMaxUk20miKOOuvYyAC7oytLpaVkuWESFSScU0iOS+78/D+EuTM3sMOf0n0iln2NokivUMR4Ql53X5ZkN/ItbnJStd5oGYoamvsnHy7068lXUoR9VdC3WYa0SyR3IW/A1IV+DDrfyEByu5gZgShY3fedWIgZQyti31iv0NXdEKdp6XVZTW4TTbRB/WCLYELxHUEjTu31G75Zrg5+p4O+iwAD8ZX7O0tuVSWFC8a5qeI+4BVD9+5OXJcVrMnzEqrilyL/AdivlGyGSscel9Aa+53UuxlaSUprrth5P0Ot6Rib2fxr2kM7oZD3m/ulWTM4Pg0tCLG0nFAcJuvX4/8QZ+tkMBqkedx/W0H7fVOB+h4tlIuxSGIGKKjIAN4RrK6IvwaUPyQxxhqaX/ZdWqpJR+jTYpi6TaUp7UBZTr3PKB1MahM5g5dNU0FMx2DahvX5l/+KkV36TGyZmpfJz1WQlaYn9yZgh8hCWj+WFueXhlzdMrAA8HKCkL49dCNdu7klPNzKVl+y1H16uW305gdNwiNSDC36U6waSJEdVrBfkF0+5AFlj9pSQQovwC9Bm4AmXLIC2sG2x7/2WLEXBxqLsuubFyvO7P8Hlc25PoHZqQwIgslKCgA+Wh7qYg20fCaXE3bam0hm05pkCq/8CdHHBHurWa7eM0yKdq9dqlEZWDTG4IRjriUKmYfhcoW33AChEHgnezVZ3uexTU1WGeNQJGAE="
               }
             },
             {
               "type": "text",
-              "text": "The app is set up for appOS: `pnpm build` now also packs it into `dist/app.wbn` (17 files, 634 KB). I ran the build and it finished cleanly.\n\n**Changes:**\n- **`package.json` / `pnpm-lock.yaml`:** added `@assistant-ui/appos@^0.0.40` as a dev dependency. It's only used in the build config.\n- **`next.config.ts`:** the config is now wrapped in `withAppOS(nextConfig)`. `next dev` works the same as before.\n- **`.gitignore`:** added `dist` so the built bundle isn't committed.\n\n**Notes:**\n- **Manifest:** the app doesn't link a web app manifest, so the build made one named after the page's `<title>` (\"Hello\"). To control the name or icons, add `public/manifest.webmanifest`.\n- **APIs:** the build declared an empty `appos.apis` list because the code calls no appOS APIs yet. If you later use something like `appos.LanguageModel`, the next build adds `\"ai\"` automatically. If you write your own manifest, list the APIs there.\n- **Output path:** to write the bundle somewhere else, pass `withAppOS(nextConfig, { out: \"public/apps/hello.wbn\" })`. Keep the name stable rather than using `[hash]` if the app stores data, because a new name gives the app new storage.\n\nI haven't committed anything."
+              "text": "Alto is set up: `pnpm build` now builds the Next app and packs it into `dist/app.wbn` (17 files, 634 KB). I ran the build and it succeeded.\n\n**Changes:**\n- **`next.config.ts`** now wraps the config in `withAppOS` from `@alto-os/sdk/next`. `next build` writes the Alto app to `.next/appos/` and packs it into `dist/app.wbn`. `next dev` is unchanged.\n- **`package.json` and `pnpm-lock.yaml`** add `@alto-os/sdk@^0.0.1`. Its only dependency is `esbuild-wasm`, which has no install script.\n- **`.gitignore`** now ignores `dist`.\n- **`pnpm-workspace.yaml`** is a new file that pnpm created. It exempts `@alto-os/sdk@0.0.1` from your minimum-release-age rule, because that version was published only about 8 hours ago. Review it before committing: if you'd rather keep the rule strict, delete the file and install again once the release is older.\n\n**From the build output:**\n- The app had no web app manifest, so the adapter created a default one inside the bundle, named from the page's `<title>` (\"Hello\"). To control the name and icons, add `public/manifest.webmanifest`.\n- The build listed `alto.apis` as `[]` because the code doesn't call any Alto APIs yet. If you later call something like `alto.LanguageModel`, the build adds `\"ai\"` itself as long as the call is in your own source files.\n- The bundle name is fixed, not hashed. This matters if the app stores data: a `[hash]` in `out` would give the app a new identity and new storage on every change. To write the bundle somewhere else, use `withAppOS(nextConfig, { out: \"public/apps/app.wbn\" })`.\n\nNothing is committed. Tell me if you want me to commit it."
             }
           ],
+          "model": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic",
+            "reasoning_effort": "medium"
+          },
           "extensions": {
             "com.assistant-ui.tracelake": {
               "lines": [
-                80,
-                81
+                87,
+                88
               ]
             }
           },
-          "end_time": "2026-12-17T05:13:30.750Z",
+          "end_time": "2026-12-18T14:13:00.701Z",
           "metrics": {
-            "input_tokens": 26527,
-            "output_tokens": 530,
-            "cache_read_tokens": 26253,
-            "cache_write_tokens": 272,
-            "response_id": "msg_011Ci6j4sgGkSf3kZ2WqRaAu",
-            "reasoning_tokens": 63,
-            "duration_ms": 5226
+            "input_tokens": 29692,
+            "output_tokens": 682,
+            "cache_read_tokens": 29586,
+            "cache_write_tokens": 104,
+            "response_id": "msg_011Ci9L1qTKtdTZz55RkUiZS",
+            "reasoning_tokens": 54,
+            "duration_ms": 6396
           },
           "stop_reason": "completed"
         }
@@ -736,19 +963,19 @@
   "sessions": [
     {
       "type": "session",
-      "session_id": "5f97e16f-ad4f-41b3-a653-303b84ca1beb",
+      "session_id": "8b1dd3ad-4082-41d4-bcd3-8f0e9a45fd3d",
       "session": {
-        "start_time": "2026-12-17T05:13:12.050Z",
-        "end_time": "2026-12-17T05:13:30.750Z",
+        "start_time": "2026-12-18T14:12:34.113Z",
+        "end_time": "2026-12-18T14:13:00.701Z",
         "final_metrics": {
-          "total_input_tokens": 157573,
-          "total_output_tokens": 1402,
-          "total_cache_read_tokens": 144702,
-          "total_cache_write_tokens": 12857,
-          "total_reasoning_tokens": 175,
-          "total_steps": 8,
-          "total_duration_ms": 18700,
-          "total_cost_usd": 0.15989240000000005,
+          "total_input_tokens": 221062,
+          "total_output_tokens": 1777,
+          "total_cache_read_tokens": 205022,
+          "total_cache_write_tokens": 16022,
+          "total_reasoning_tokens": 259,
+          "total_steps": 10,
+          "total_duration_ms": 26588,
+          "total_cost_usd": 0.20479239999999999,
           "cost_source": "reported"
         }
       }
