@@ -40,9 +40,9 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
 
 class Usage extends Error {}
 
-function alreadyOwned(name: string) {
+function alreadyOwned(name: string, data: string | undefined) {
   return new Usage(
-    `This host already has an owner (${name}). To change the password: apposd passwd`,
+    `This host already has an owner (${name}). To change the password: ${apposdCommand("passwd", data)}`,
   );
 }
 
@@ -131,7 +131,7 @@ async function main(argv: string[]): Promise<number> {
     const store = openStore(db, command === "init" ? undefined : noOwner);
     try {
       const existing = store.owner();
-      if (command === "init" && existing) throw alreadyOwned(existing.name);
+      if (command === "init" && existing) throw alreadyOwned(existing.name, values.data);
       if (command === "passwd" && !existing) throw noOwner;
       const fromStdin = values["password-stdin"] === true;
       const suppliedName = values.name?.trim();
@@ -148,7 +148,7 @@ async function main(argv: string[]): Promise<number> {
           name: name.slice(0, 100),
           password: hash,
         });
-        if (!created) throw alreadyOwned(store.owner()!.name);
+        if (!created) throw alreadyOwned(store.owner()!.name, values.data);
         console.log(
           `apposd: ${name} owns this host. Start it with: ${apposdCommand("start", values.data)}`,
         );
