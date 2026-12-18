@@ -4,9 +4,9 @@ import type { PromptQueue, Queued } from "./prompt-queue";
  * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
  * SHELL_ACTIONS_MAX of them in any SHELL_ACTION_WINDOW_MS, across all its frames; more are refused ("rate-limited"),
  * so an app can't bury the person in them. appos:open-settings, appos:connections' add and appos:open-external
- * (sandbox-frame.ts) count too; reads, quiet requests and the Files app's own (files-open-in, files-do) don't.
+ * (sandbox-frame.ts) count too; reads, quiet requests and the Files app's files-open-in don't.
  */
-export const SHELL_ACTIONS = new Set([
+const SHELL_ACTIONS = new Set([
   "appos:new-grain",
   "appos:open-grain",
   "appos:files-open",
@@ -18,6 +18,12 @@ export const SHELL_ACTIONS = new Set([
   "appos:share-sheet",
   "appos:sign-in",
 ]);
+/** What alto.files' changes (appos:files-do) put before the person: Alto's delete and fork questions, the Share sheet, the New dialog. Rename, move, folders and Trash are quiet. */
+const FILES_DO_ACTIONS = new Set(["delete", "fork", "share", "new"]);
+
+/** Whether a frame's request is a shell action: one of SHELL_ACTIONS, or a files-do that shows something. */
+export const isShellAction = (msg: { type?: unknown; op?: unknown }): boolean =>
+  SHELL_ACTIONS.has(String(msg.type)) || (msg.type === "appos:files-do" && FILES_DO_ACTIONS.has(String(msg.op)));
 const SHELL_ACTIONS_MAX = 5;
 const SHELL_ACTION_WINDOW_MS = 10_000;
 const shellActionTimes = new Map<string, number[]>();

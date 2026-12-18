@@ -37,7 +37,7 @@ import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, mayAsk, PROVIDERS, refreshAccountGrants, requestPermission, type Capability } from "./permissions";
 import { declares, notDeclared, type Api } from "./swbn/manifest";
 import { CapabilityError } from "./capabilities/errors";
-import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, SHELL_ACTIONS } from "./shell-actions";
+import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "./shell-actions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
 import { serveAi } from "./capabilities/ai";
 import { identitySummary } from "./swbn/verify";
@@ -151,7 +151,7 @@ async function cloudRequest(
   loadCurrent?: () => Promise<InstalledApp>,
   open: (id: string) => void = (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
 ): Promise<Record<string, unknown>> {
-  if (SHELL_ACTIONS.has(String(msg.type)) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
+  if (isShellAction(msg) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
   if (embed?.role === "viewer" && !READ_ONLY_ASKS.has(String(msg.type))) {
@@ -597,7 +597,7 @@ interface LaunchOptions {
   /**
    * Settles once the person sees the frame: a frame that loads behind what shows (a hover or a press warming it up,
    * src/lib/opening.ts, or a tab launched in the background) puts no question to them till then (permission prompts,
-   * and SHELL_ACTIONS: tabs, pickers, dialogs, sign-in), so pointing at an app never asks anything. Such a call waits;
+   * and shell actions, shell-actions.ts: tabs, pickers, dialogs, sign-in, Alto's delete and fork questions), so pointing at an app never asks anything. Such a call waits;
    * one a grant already answers doesn't. A frame stopped unseen ends the waits: each is refused ("closed"), so its
    * awake hold goes too. Default: seen.
    */
@@ -1099,7 +1099,7 @@ export function launch(
         return;
       }
       const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
-      void (SHELL_ACTIONS.has(String(msg.type)) ? seen : Promise.resolve())
+      void (isShellAction(msg) ? seen : Promise.resolve())
         .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile))
         .then(reply, (e: unknown) =>
           reply({
