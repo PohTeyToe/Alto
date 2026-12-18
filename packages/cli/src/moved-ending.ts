@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/moved-ending.ts at 75046398d8b94232ef1a5f15690a8f8824196c66: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/moved-ending.ts at 0578b77173c69b788e39738710c94fa64c2554cf: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A move to another board ends as Same as the new card (wiki finish-outcomes-review-2026-11-29, the owner approved
  * Nov 30): in the week it reviewed, 24 cards an agent filed again on another board and ended here went in as No longer

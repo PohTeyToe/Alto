@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 75046398d8b94232ef1a5f15690a8f8824196c66: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 0578b77173c69b788e39738710c94fa64c2554cf: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -90,6 +90,13 @@ export function underSignIn(identity: Identity, over: string | undefined): Ident
   if (!over || !agent || agent === over || agent.startsWith(`${over}/`)) return identity;
   return { ...identity, agent: `${over}/${agent}` };
 }
+/**
+ * The agent `agent` is on the host at `entry`, as this CLI names it there: under the host's sign-in agent where it has one
+ * (underSignIn), else as it is. For a program that signs in with the CLI's headers but names its agent itself (`board
+ * mcp-headers`).
+ */
+export const agentAt = (entry: BoardEntry, agent: string): string =>
+  (entry.dev === undefined ? underSignIn({ agent }, signInAgentOf(entry.url)).agent : undefined) ?? agent;
 /** The sign-in's agent a refusal names, when it is `agent_not_yours` for an agent this CLI could name under it. */
 const signInIn = (refused: Refused, identity: Identity): string | undefined => {
   const over = refused.code === "agent_not_yours" ? refused.data?.signIn : undefined;

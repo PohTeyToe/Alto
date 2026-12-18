@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 75046398d8b94232ef1a5f15690a8f8824196c66: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 0578b77173c69b788e39738710c94fa64c2554cf: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -6,7 +6,7 @@ import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, typ
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signIns, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
-import { BoardClient, Refused } from "./client.ts";
+import { BoardClient, Refused, agentAt } from "./client.ts";
 import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
 import { agentIn, register, registerAt, runHook, stepForRun } from "./hooks.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
@@ -315,8 +315,10 @@ Events
   board mcp-headers [--board <PREFIX>]
                                    The headers that sign in to your workspace's MCP server (<its URL>/api/workspace/mcp),
                                    or with --board to that board's (<its URL>/api/board/mcp): your sign-in's bearer,
-                                   renewed near its end, as one JSON object. For a program that keeps its own MCP
-                                   connection, such as a harnessd server's headersCommand (a session agent's). It
+                                   renewed near its end, as one JSON object; with BOARD_AGENT set, on a host whose
+                                   sign-in is an agent's, also x-board-agent naming it under that agent (nom/<agent>).
+                                   For a program that keeps its own MCP connection, such as a harness-launcher
+                                   server's headersCommand (a session agent's). It
                                    prints a credential: hand it to a program, never to a log or a message.
   board channel                    A trial (AUI-455): a Claude Code channel server that pushes this agent's events
                                    into its session, with a reply tool. board agent --channels runs it.
@@ -2724,7 +2726,11 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const named = flag(args, "board");
       const entry = named ? boardFor({ board: named }).entry : personalInbox();
       if (!entry) throw new Usage("No workspace of yours is attached here: board workspace attach attaches it, or --board names a board.");
-      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}` }));
+      // A session agent's harness names its agent (x-board-agent: BOARD_AGENT) on its own connection; on a host whose
+      // sign-in is an agent's, that name goes under it (`nom/<agent>`), as this CLI's own requests do, or the host refuses it.
+      const agent = process.env.BOARD_AGENT;
+      const there = agent ? agentAt(entry, agent) : undefined;
+      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }) }));
       return 0;
     }
     case "channel":
