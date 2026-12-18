@@ -101,6 +101,7 @@ import { CLOUD, HOST_RE, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, 
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { bundleHash } from "../swbn/verify";
 import type { ErrorReport } from "../error-reports";
+import { isPlatformHeader } from "../cloud-headers";
 import { withKeepalive } from "../keepalive";
 
 export const HOST_API = "/alto-host/v1";
@@ -640,7 +641,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   /** A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app sent overrides. */
   #headers(app: HostedApp | undefined, proof: string, from?: HeadersInit): Headers {
     const headers = new Headers(from);
-    for (const k of [...headers.keys()]) if (k === "authorization" || k === "dpop" || /^x-(?:alto|appos)-/.test(k)) headers.delete(k);
+    for (const k of [...headers.keys()]) if (k === "authorization" || k === "dpop" || isPlatformHeader(k)) headers.delete(k);
     headers.set("authorization", `DPoP ${this.#token}`);
     headers.set("dpop", proof);
     if (app) headers.set(APP_HEADER, app.did);

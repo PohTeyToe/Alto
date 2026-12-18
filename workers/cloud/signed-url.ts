@@ -1,4 +1,5 @@
 import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
+import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 // Signed URLs: an app's LiveWorker asks for a URL of one path under its own file's
 // address (env.alto.signUrl), and the edge lets GET and HEAD of exactly that path through until it expires, with no
 // sign-in: for a program that can't sign in, such as `npm i '<signed URL of <address>/pkg.tgz>'`.
@@ -128,7 +129,7 @@ export function signedAnswer(res: Response): Response {
   const out = new Response(res.body, res);
   for (const k of [...out.headers.keys()]) {
     const name = k.toLowerCase();
-    if (SIGNED_DROPPED.has(name) || /^x-(?:alto|appos)-/.test(name) || name.startsWith("access-control-")) out.headers.delete(k);
+    if (SIGNED_DROPPED.has(name) || isPlatformHeader(name) || name.startsWith("access-control-")) out.headers.delete(k);
   }
   return sealAnswer(out, true);
 }

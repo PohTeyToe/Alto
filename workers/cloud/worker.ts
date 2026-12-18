@@ -31,6 +31,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
+import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { isStorePath } from "../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";
@@ -936,7 +937,7 @@ export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}
   const headers = new Headers();
   for (const [k, v] of from) {
     const name = k.toLowerCase();
-    if (name === "cookie" || /^x-(?:alto|appos)-/.test(name) || (name === "authorization" && !keep.authorization)) continue;
+    if (name === "cookie" || isPlatformHeader(name) || (name === "authorization" && !keep.authorization)) continue;
     headers.set(k, v);
   }
   return headers;
@@ -948,7 +949,7 @@ export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}
  */
 export function withoutPlatformHeaders(res: Response): Response {
   const out = new Response(res.body, res);
-  for (const k of [...out.headers.keys()]) if (/^x-(?:alto|appos)-/i.test(k)) out.headers.delete(k);
+  for (const k of [...out.headers.keys()]) if (isPlatformHeader(k)) out.headers.delete(k);
   return out;
 }
 

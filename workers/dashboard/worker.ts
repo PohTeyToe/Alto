@@ -27,7 +27,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDocument, oldDocument } from "./app-moves";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
-import { CLIENT_IP_HEADER } from "./src/lib/cloud-headers";
+import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving } from "../cloud/bodies";
@@ -703,7 +703,7 @@ async function hook(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   for (const [k, v] of request.headers) {
     const name = k.toLowerCase();
-    if (name === "cookie" || name === "authorization" || /^x-(?:alto|appos)-/.test(name) || name.startsWith("cf-") || name === "host") continue;
+    if (name === "cookie" || name === "authorization" || isPlatformHeader(name) || name.startsWith("cf-") || name === "host") continue;
     headers.set(k, v);
   }
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
@@ -816,7 +816,7 @@ async function address(request: Request, env: Env): Promise<Response> {
   }
   const url = new URL(request.url);
   const headers = new Headers();
-  for (const [k, v] of request.headers) if (!/^x-(?:alto|appos)-/i.test(k)) headers.set(k, v);
+  for (const [k, v] of request.headers) if (!isPlatformHeader(k)) headers.set(k, v);
   const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
@@ -832,7 +832,7 @@ async function sessionMcp(request: Request, env: Env): Promise<Response> {
   }
   const url = new URL(request.url);
   const headers = new Headers();
-  for (const [k, v] of request.headers) if (!/^x-(?:alto|appos)-/i.test(k)) headers.set(k, v);
+  for (const [k, v] of request.headers) if (!isPlatformHeader(k)) headers.set(k, v);
   const target = new URL(`/v1${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }

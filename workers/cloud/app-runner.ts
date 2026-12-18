@@ -8,7 +8,7 @@ import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, upda
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "./deploy";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
-import { ROLE_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
 import { instanceName } from "./routing";
@@ -157,10 +157,10 @@ function isMcpPath(path: string): boolean {
  * WebSocket's 101 keeps its socket.
  */
 function appAnswer(res: Response): Response {
-  if (![...res.headers.keys()].some((k) => /^x-(?:alto|appos)-/i.test(k))) return res;
+  if (![...res.headers.keys()].some((k) => isPlatformHeader(k))) return res;
   if (res.status !== 101) return withoutPlatformHeaders(res);
   const headers = new Headers(res.headers);
-  for (const k of [...headers.keys()]) if (/^x-(?:alto|appos)-/i.test(k)) headers.delete(k);
+  for (const k of [...headers.keys()]) if (isPlatformHeader(k)) headers.delete(k);
   return new Response(null, { status: 101, headers, webSocket: res.webSocket });
 }
 

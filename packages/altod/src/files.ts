@@ -17,6 +17,7 @@ import { codePath, keptBuild } from "./bundles.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed } from "./kit.ts";
 import type { FileRow, Store } from "./store.ts";
+import { isPlatformHeader } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 export interface BoxLimits {
   /** Wall time for one call into the box, and for starting it. */
@@ -409,7 +410,7 @@ export function fileObject(o: FilesOptions) {
       const url = new URL(c.req.url);
       const path = url.pathname.slice("/app".length) || "/";
       const headers = new Headers(c.req.raw.headers);
-      for (const k of Array.from(headers.keys())) if (/^x-(?:alto|appos)-/.test(k)) headers.delete(k);
+      for (const k of Array.from(headers.keys())) if (isPlatformHeader(k)) headers.delete(k);
       headers.set("x-alto-user", caller.user);
       headers.set("x-alto-roles", caller.roles.join(","));
       const method = c.req.method;
@@ -444,7 +445,7 @@ function appAnswer(res: Response): Response {
   const headers = new Headers(res.headers);
   let changed = false;
   for (const k of Array.from(headers.keys())) {
-    if (/^x-(?:alto|appos)-/.test(k) || k === REFUSAL_HEADER) {
+    if (isPlatformHeader(k) || k === REFUSAL_HEADER) {
       headers.delete(k);
       changed = true;
     }

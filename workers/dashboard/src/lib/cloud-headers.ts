@@ -22,3 +22,9 @@ export const SHELL_CALL_HEADER = "x-alto-shell";
  */
 export const ROLE_CAP_HEADER = "x-alto-role-cap";
 export const ROLE_CAP_PARAM = "alto_cap";
+
+/**
+ * A header only the platform sets: x-alto-*, and x-appos-*, which builds from before the rename (Dec 2026) still read
+ * their caller from. Every host and the cloud drop any a client or an app sent; this is the one rule they share.
+ */
+export const isPlatformHeader = (name: string): boolean => /^x-(?:alto|appos)-/i.test(name);

@@ -19,7 +19,7 @@ import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
-import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER } from "./cloud-headers";
+import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
 import { readManifest } from "./swbn/manifest";
@@ -47,7 +47,7 @@ const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
-const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-alto-.*|x-appos-.*|sec-.*|proxy-.*)$/i;
+const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|sec-.*|proxy-.*)$/i;
 
 /**
  * The URL a backend path goes to, or undefined if it leaves the app's
@@ -713,7 +713,7 @@ export function serveBackend(
         const app = await current();
         const headers = new Headers();
         for (const [k, v] of Array.isArray(m.headers) ? m.headers : []) {
-          if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k)) headers.set(k, v);
+          if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k) && !isPlatformHeader(k)) headers.set(k, v);
         }
         const body = method === "GET" || method === "HEAD" ? undefined : m.body;
         const targetActor = method !== "GET" && method !== "HEAD" ? liveWorkerOf(path) : undefined;

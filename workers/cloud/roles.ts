@@ -14,6 +14,7 @@
 import { appRunner, appStore, storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
+import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { type Call, log } from "./worker";
 import { AI_GATEWAY_PATH, isRole, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -60,7 +61,7 @@ export async function toHome(
   if (!home) return undefined;
   const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: opts.serving };
   const headers = new Headers();
-  for (const [k, v] of opts.headers) if (!/^x-(?:alto|appos)-/i.test(k)) headers.set(k, v);
+  for (const [k, v] of opts.headers) if (!isPlatformHeader(k)) headers.set(k, v);
   headers.set("x-alto-call", JSON.stringify(call));
   const res: Response = await appRunner(exports, holder, home).fetch(
     new Request(`https://cloud.invalid${opts.path}`, { method: "POST", headers, body: opts.body, signal: opts.signal }),

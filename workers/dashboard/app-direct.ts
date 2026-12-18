@@ -10,6 +10,7 @@
 import { DBAT_TOKEN_TYPE } from "../cloud/dbat-record";
 import { bearerOf } from "../cloud/routing";
 import { peekTokenType } from "../cloud/token";
+import { isPlatformHeader } from "./src/lib/cloud-headers";
 
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Header names a preflight may ask for: tokens, comma separated. */
@@ -66,7 +67,7 @@ export function withAppCors(res: Response, origin: string): Response {
   if (res.status === 101) return res;
   const out = new Response(res.body, res);
   const h = out.headers;
-  for (const k of [...h.keys()]) if (/^x-(?:alto|appos)-/i.test(k) && !FOR_THE_SHELL.has(k.toLowerCase())) h.delete(k);
+  for (const k of [...h.keys()]) if (isPlatformHeader(k) && !FOR_THE_SHELL.has(k.toLowerCase())) h.delete(k);
   const exposed = [...h.keys()].filter((k) => k.toLowerCase() !== "set-cookie");
   h.set("access-control-allow-origin", origin);
   if (exposed.length) h.set("access-control-expose-headers", exposed.join(", "));
