@@ -1222,12 +1222,12 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   background: var(--ink-secondary);
 }
 
-/* Files, the App Store, Developer, Settings and Trash are their drawings alone, in the dock or among the apps: no tile behind them and no
+/* Files, the App Store, Developer, Settings, Trash and Agents are their drawings alone, in the dock or among the apps: no tile behind them and no
    edge around them. Files with no icon keeps its monogram's tile. */
-.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile:not(.monogram) {
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"], [data-id="agents"]) .icon-tile:not(.monogram) {
   border-radius: 0;
 }
-.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile img {
+.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"], [data-id="agents"]) .icon-tile img {
   object-fit: contain;
 }
 
