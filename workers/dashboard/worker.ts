@@ -1086,7 +1086,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`));
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-    h.set("Cache-Control", "no-cache");
+    // no-transform: no proxy rewrites the page, Cloudflare's own included (it put its analytics beacon into alto-os.com's
+    // pages, which the CSP refuses: the page is the one its startup script's hash was made for).
+    h.set("Cache-Control", "no-cache, no-transform");
     if ((out.status === 200 || out.status === 304) && !h.has("Link")) {
       const linkHeader = (cachedShell ?? (await loadShellHtml(env, request.url)))?.linkHeader;
       if (linkHeader) h.set("Link", linkHeader);
