@@ -1,5 +1,10 @@
 # @assistant-ui/appos
 
+## 0.0.44
+
+- A manifest file that is JSON but not an object (an array, a string) packs as it is again, as before 0.0.41, where
+  0.0.43 refused it as "isn't valid JSON". Only a manifest that doesn't parse fails the pack.
+
 ## 0.0.43
 
 - `alto-sdk pack` and `pack()` fail with "manifest.webmanifest isn't valid JSON: <why>" when the app's manifest

@@ -55,20 +55,18 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   };
   let manifest: Record<string, unknown> | undefined;
   const html = text("/index.html");
-  if (html !== undefined && !findManifestAt(text, "/")) {
-    // A manifest that is there but doesn't read is the app's to fix: a default never replaces it.
-    for (const path of manifestPaths(html, "/")) {
-      const json = text(path);
-      if (json === undefined) continue;
-      let error = "not a JSON object";
-      try {
-        JSON.parse(json);
-      } catch (e) {
-        error = (e as Error).message;
-      }
-      throw new Error(`${path.slice(1)} isn't valid JSON: ${error}`);
+  // A default manifest only for a folder with no file at a manifest's paths: one that is there is the app's. One that
+  // doesn't parse fails the pack; one that parses to something else (an array, a string) is packed as it is, as before.
+  const present = html === undefined ? [] : manifestPaths(html, "/").filter((path) => text(path) !== undefined);
+  for (const path of findManifestAt(text, "/") ? [] : present) {
+    try {
+      JSON.parse(text(path)!);
+    } catch (e) {
+      throw new Error(`${path.slice(1)} isn't valid JSON: ${(e as Error).message}`);
     }
-    manifest = packManifest(root, text("/index.html")!, files.map((f) => f.path));
+  }
+  if (html !== undefined && !present.length) {
+    manifest = packManifest(root, html, files.map((f) => f.path));
     files.push({ path: "/manifest.webmanifest", body: new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`) });
   }
   const wbn = packFiles(files);
