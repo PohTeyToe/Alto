@@ -788,7 +788,7 @@ export class SessionCore {
       return;
     }
     this.#keep();
-    await this.#place.alarm.set(this.#nextKeep(files));
+    await this.#place.alarm.set(this.#nextKeep(this.#files()));
   }
 
   /** One upstream events/stream for one event of an open file, from the cursor kept here; its occurrences go in the lane. */
