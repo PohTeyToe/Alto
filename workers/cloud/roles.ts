@@ -16,7 +16,7 @@ import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { type Call, log } from "./worker";
-import { AI_GATEWAY_PATH, isRole, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
+import { AI_GATEWAY_PATH, OLD_AI_GATEWAY_PATH, isRole, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { Deployed } from "./deploy";
@@ -116,7 +116,12 @@ export async function aiByRole(
   if (!body) return refusal({ status: 413, type: "invalid_request_error", code: "too-large", message: "The AI request is over 4 MB." });
   const headers = new Headers({ "content-type": "application/json", "ai-language-model-streaming": String(call.streaming) });
   if (call.modelId) headers.set("ai-language-model-id", call.modelId);
-  const res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_GATEWAY_PATH, headers, body, signal: call.signal });
+  let res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_GATEWAY_PATH, headers, body, signal: call.signal });
+  // A holder on a build from before the Alto rename serves only the old path, and answers 404 at the new one.
+  if (res.status === 404) {
+    await res.body?.cancel().catch(() => {});
+    res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: OLD_AI_GATEWAY_PATH, headers, body, signal: call.signal });
+  }
   log("ai", { app: parseDid(caller) ? caller : "url-app", status: res.status, model: call.modelId, via: "role", holder });
   return res;
 }

@@ -2,7 +2,7 @@
 // that serves every other app's AI calls once the person makes it their AI gateway (Alto Settings, Roles; the
 // manifest's alto.roles: ["ai-gateway"]).
 //
-//   The host's calls (POST /appos/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
+//   The host's calls (POST /alto/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
 //   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served with the key of the provider the model names,
 //   or the first provider with a key.
@@ -23,8 +23,8 @@ import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
 import { PROVIDERS, type Provider } from "./providers";
 
-/** The path the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH; its "appos" stays, as installed builds serve it). */
-const ROLE_PATH = "/appos/ai-gateway/v1/language-model";
+/** The paths the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
+const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gateway/v1/language-model"]);
 
 const ORDER = Object.keys(PROVIDERS) as Provider[];
 const isProvider = (v: unknown): v is Provider => typeof v === "string" && Object.hasOwn(PROVIDERS, v);
@@ -147,7 +147,7 @@ export class Gateway extends DurableObject {
   // --- The host's calls for the role
 
   async fetch(request: Request): Promise<Response> {
-    if (new URL(request.url).pathname !== ROLE_PATH) return new Response("Not found", { status: 404 });
+    if (!ROLE_PATHS.has(new URL(request.url).pathname)) return new Response("Not found", { status: 404 });
     const caller = this.#caller();
     // Only the host's own call for the role carries serving, and only to its owner's home file.
     if (caller?.serving?.role !== "ai-gateway" || caller.role !== "owner") return gatewayError(403, "invalid_request_error", "Only Alto sends AI calls here.");

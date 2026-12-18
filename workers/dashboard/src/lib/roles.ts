@@ -64,6 +64,7 @@ export interface RolesState {
  * The protocol a role holder serves. "ai-gateway": POST <path> in the AI SDK gateway's wire protocol
  * (workers/cloud/ai.ts), language models only. The path is versioned so the protocol can grow (a trustedAI call's
  * destination rule, such as "only Anthropic, zero retention", is the next step: reserved, not sent yet).
- * Its "appos" is the name from before the Alto rename: installed holders (signed builds) serve this path, so it stays.
  */
-export const AI_GATEWAY_PATH = "/appos/ai-gateway/v1/language-model";
+export const AI_GATEWAY_PATH = "/alto/ai-gateway/v1/language-model";
+/** Its path before the Alto rename, the only one a holder built before it serves: the host's call falls back to it. */
+export const OLD_AI_GATEWAY_PATH = "/appos/ai-gateway/v1/language-model";

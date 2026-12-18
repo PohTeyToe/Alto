@@ -41,7 +41,7 @@ A call goes from the calling app to the host, and from the host to the holder's 
 The holder serves every app's AI calls: `alto.LanguageModel` on a page, and the AI SDK in an app's server ([AI](07-ai-and-voice.md#ai)). Apps keep calling as they did; nothing changes for them.
 
 - The host asks first whether the person allowed the calling app AI (the `ai` permission), as it always has. A refusal never reaches the holder.
-- The holder gets `POST /appos/ai-gateway/v1/language-model`, in the AI SDK gateway's wire protocol: `ai-language-model-id` (`provider/model`, like `anthropic/claude-haiku-5-5`, or none), `ai-language-model-streaming` (`true` or `false`), and the call's options as JSON. It answers a stream of `data: <part>` lines, or the result as JSON, or `{ "error": { "message", "type", "code" } }`.
+- The holder gets `POST /alto/ai-gateway/v1/language-model` (`/appos/…` from a host before the Alto rename, which a holder serves too), in the AI SDK gateway's wire protocol: `ai-language-model-id` (`provider/model`, like `anthropic/claude-haiku-5-5`, or none), `ai-language-model-streaming` (`true` or `false`), and the call's options as JSON. It answers a stream of `data: <part>` lines, or the result as JSON, or `{ "error": { "message", "type", "code" } }`.
 - The holder keeps its own keys and its own limits. Alto's spend limits are its own gateway's.
 - With no holder, Alto's own gateway serves the call with the key in Settings, as before.
 - Coming next: a `trustedAI` call, where the caller sets a destination rule, like "only Anthropic, with zero retention". The holder must keep to it or refuse. The `/v1/` path leaves room for it.
