@@ -116,8 +116,6 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(root, "index.html"),
-        // Alto's auth proxy, served on its own origin only (worker.ts, src/config.ts AUTH_LABEL).
-        auth: resolve(root, "__alto/auth.html"),
         // A copy's old origin handing its data to the new one (src/move.ts, src/config.ts MOVE_PATH).
         move: resolve(root, "__alto/move.html"),
         // A copy on an app's old DID's origin handing its data to the new DID's copy (src/carry.ts, src/config.ts CARRY_PATH).
