@@ -47,7 +47,7 @@ const started = Date.now();
 const time = execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" }).trim();
 // node_modules/.bin first, as a pnpm script has it: deploy-worker.mjs runs wrangler, and is run by node itself.
 // The live site's CLI release: a CLI that packs the same keeps it (site.mjs), so the dashboard's files stay as they were.
-const ALTO_CLI_LIVE_URL = "https://alto-os.com/appos-cli.json";
+const ALTO_CLI_LIVE_URL = "https://alto-os.com/alto-cli.json";
 const env = { ...process.env, PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, ALTO_CLI_BUILD: time, ALTO_DEPLOY_TIME: time, ALTO_CLI_LIVE_URL };
 
 /** Each running part's process group: killed at the deadline, and when this is told to stop (the runner's limit). */

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// What the Alto site serves of the CLI (src/self-update.ts reads it): the package, `appos-cli.tgz`,
-// and which release it is, `appos-cli.json` ({ name, version, stamp?, build?, sha256, signature? }), for the site's
+// What the Alto site serves of the CLI (src/self-update.ts reads it): the package, `alto-cli.tgz`,
+// and which release it is, `alto-cli.json` ({ name, version, stamp?, build?, sha256, signature? }), for the site's
 // install line and for installed CLIs to update from (src/self-update.ts). The deploy (scripts/deploy.mjs) writes both into a
 // folder of its own while the site builds, and copies them into the built site: first the package (no secret near the
 // build), then the signature, in a step of its own that runs no installed package (only this file and src/release.ts,
@@ -11,7 +11,7 @@
 // release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
 //
-// A release is new only when the CLI is: with ALTO_CLI_LIVE_URL (the live site's appos-cli.json), a package that
+// A release is new only when the CLI is: with ALTO_CLI_LIVE_URL (the live site's alto-cli.json), a package that
 // packed with the live release's stamp is byte for byte the live one keeps that release whole (its stamp, build and
 // signature), so installed CLIs see nothing to update and the site's files don't change. Otherwise, or when the live
 // release can't be read, it's a new release: stamp and build are the commit's time.
@@ -86,7 +86,7 @@ function importsResolve(dir) {
 
 /** The package's bytes and which CLI it is: built in a folder of its own, its package.json without scripts or devDependencies. */
 async function pack() {
-  const work = mkdtempSync(join(tmpdir(), "appos-cli-pack-"));
+  const work = mkdtempSync(join(tmpdir(), "alto-cli-pack-"));
   try {
     const dir = join(work, "package");
     execFileSync(join(cli, "node_modules/.bin/tsc"), ["-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
@@ -114,7 +114,7 @@ async function pack() {
   }
 }
 
-/** The live site's release (appos-cli.json), or undefined when there's none to read. */
+/** The live site's release (alto-cli.json), or undefined when there's none to read. */
 async function liveRelease() {
   const url = process.env.ALTO_CLI_LIVE_URL;
   if (!url) return undefined;
@@ -133,10 +133,10 @@ const buildOf = (env) => {
 
 /** Signs the release in `out` with the key's PEM, checking the signature before it is written. */
 function sign(out, pem) {
-  const file = join(out, "appos-cli.json");
+  const file = join(out, "alto-cli.json");
   const release = JSON.parse(readFileSync(file, "utf8"));
-  const bytes = readFileSync(join(out, "appos-cli.tgz"));
-  if (sha256Of(bytes) !== release.sha256) throw new Error("appos-cli.tgz isn't the package appos-cli.json names.");
+  const bytes = readFileSync(join(out, "alto-cli.tgz"));
+  if (sha256Of(bytes) !== release.sha256) throw new Error("alto-cli.tgz isn't the package alto-cli.json names.");
   if (release.build === undefined) throw new Error("No release build (ALTO_CLI_BUILD) to sign.");
   const key = createPrivateKey(pem);
   const said = { name: release.name, version: release.version, ...(release.stamp !== undefined && { stamp: release.stamp }), build: release.build };
@@ -160,19 +160,19 @@ if (signOnly) {
     process.exit(0);
   }
   const key = sign(out, pem);
-  console.log(`Signed ${out}/appos-cli.json with the release key ${key} (fingerprint ${fingerprint(key)}).`);
+  console.log(`Signed ${out}/alto-cli.json with the release key ${key} (fingerprint ${fingerprint(key)}).`);
   // A key the CLIs don't pin signs a release none of them takes: said on the run, which still deploys.
   if (!RELEASE_KEYS.includes(key)) console.log(`::warning::The release key ${key} isn't pinned in packages/cli/src/release.ts: installed CLIs won't update to this release.`);
 } else {
   const { bytes, release, same } = await pack();
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "appos-cli.tgz"), bytes);
+  writeFileSync(join(out, "alto-cli.tgz"), bytes);
   if (same) {
-    writeFileSync(join(out, "appos-cli.json"), `${JSON.stringify(release, null, 2)}\n`);
+    writeFileSync(join(out, "alto-cli.json"), `${JSON.stringify(release, null, 2)}\n`);
     console.log(`appos-cli ${release.version} is unchanged: the live release (stamp ${release.stamp}, build ${release.build}) stays, into ${out}.`);
   } else {
     const build = buildOf(process.env);
-    writeFileSync(join(out, "appos-cli.json"), `${JSON.stringify({ ...release, ...(build !== undefined && { build }), sha256: sha256Of(bytes) }, null, 2)}\n`);
+    writeFileSync(join(out, "alto-cli.json"), `${JSON.stringify({ ...release, ...(build !== undefined && { build }), sha256: sha256Of(bytes) }, null, 2)}\n`);
     console.log(`Packed appos-cli ${release.version}${release.stamp ? ` (stamp ${release.stamp})` : ""}${build ? `, release build ${build}` : ""} into ${out}.`);
   }
 }
