@@ -1,6 +1,8 @@
 // Removing an installed app as the person asked, from Home's Remove or an app that can no longer open: one path for
 // both. Each remove's time goes to the shell's perf reports, whole ("remove app") and step by step ("remove app: load"),
-// in fixed words and times only; a slow one (5 s or more) is filed as remove-slow, a failed one as remove-failed.
+// in fixed words and times only; a failed one is filed as remove-failed. A slow one (5 s or more) is filed as
+// remove-slow only where the person waits for it (an app that can no longer open): Home's Remove hides the app at the
+// tap and erases behind it, so a slow erase there is the perf reports' to show, not an error anyone saw.
 //
 // Home's Remove answers at the tap and erases after (removeApps), so that work outlives the page that asked: which
 // apps are being removed, and a failure not shown yet, live here, below any page, and Home reads them as it mounts
@@ -113,6 +115,6 @@ export async function removeAppTimed(appId: string, local: string[] | undefined,
     marks.forEach(([step, at], i) => fileShellTiming(`remove app: ${step}`, (marks[i + 1]?.[1] ?? ended) - at));
     fileShellTiming(failed ? "remove app (failed)" : "remove app", ended - started);
     const seconds = Math.round((ended - started) / 1000);
-    if (!failed && seconds >= 5) fileShellError("remove-slow", `Removing ${what} took ${seconds} s`);
+    if (!failed && seconds >= 5 && what !== "an app from Home") fileShellError("remove-slow", `Removing ${what} took ${seconds} s`);
   }
 }
