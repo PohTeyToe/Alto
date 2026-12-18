@@ -159,8 +159,8 @@ body {
 
 /* The header has no ground or line of its own: its bars float over the page, Home and then the open apps' tabs at its
    start, New app, Search and the account at its end. Home and Developer scroll under them (.main's padding keeps their start clear),
-   and an app's pane starts below (.app-host). The bars are 32px with 8px around them. --header-h is the header's
-   height, with the status bar's inset. */
+   and an app's pane starts below (.app-host). The bars are 32px with 8px around them; in an app, the active tab is
+   42px and runs down into the app window's frame. --header-h is the header's height, with the status bar's inset. */
 .shell {
   --header-h: calc(48px + var(--safe-top));
   --chrome-border: color-mix(in srgb, var(--border) 60%, var(--bg));
@@ -2632,6 +2632,22 @@ p.info-row {
   border-radius: calc(var(--radius-lg) - 2px);
   overflow: hidden;
   background: var(--bg);
+}
+
+/* A phone's, or a narrow window's: no frame. The app runs to the edges and the bottom, behind the home indicator, so
+   its own background fills that strip (the store and start pages pad it themselves). */
+@media (max-width: 760px) {
+  .app-host {
+    inset: calc(var(--header-h) - 1px) 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .app-host-inner {
+    inset: 0;
+    border: 0;
+    border-radius: 0;
+  }
 }
 
 .app-host.active {
