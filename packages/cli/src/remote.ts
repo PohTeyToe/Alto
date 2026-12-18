@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/remote.ts at 471cba792e868d54ec65bbab7c5d96262107b6f1: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/remote.ts at 21e45041713b7652695b1e9a7cc8b7c9ddd7a17b: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A command this CLI doesn't have, run by the board it is for (AUI-437): the board's own commands
  * (apps/board/src/actor/cli.ts) through `POST <board url>/cli { command, args, cwd }`, with this CLI's sign-in for that
@@ -175,7 +175,7 @@ const objectOf = (text: string): Record<string, unknown> | undefined => {
  * (<PREFIX>): not read. <why>") and the others still print. With --json, the boards' JSON objects are one (their arrays
  * joined) and a board not read is in its `unread`. A board whose answer says `x-board-across: lines` has its lines
  * printed one after another instead, its --json objects each on its line (a board not read: `{"board", "error"}` in its
- * place). Exits 0 when any board's command did, else 1; a usage mistake, the same on every board, is said once.
+ * place). Exits 0 when any board's command did, else 1, or 2 when every board refused it; a usage mistake, the same on every board, is said once.
  * Undefined when no board has it.
  */
 export async function runAcross(boards: AcrossBoard[], command: string, args: string[], io: Out, options: { json?: boolean; cwd?: string } = {}): Promise<number | undefined> {

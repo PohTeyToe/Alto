@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 471cba792e868d54ec65bbab7c5d96262107b6f1: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 21e45041713b7652695b1e9a7cc8b7c9ddd7a17b: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -14,13 +14,22 @@ export class Refused extends Error {
   code: string;
   status: number;
   data?: Record<string, unknown>;
-  constructor(refusal: Refusal) {
+  /**
+   * Not a refusal the board coded: an answer with no `code` (a platform's `{ error }`, a proxy's page, a bare status).
+   * Such an answer may be no mistake of the caller's, so it exits 1 (cli.ts callersMistake).
+   */
+  uncoded?: true;
+  constructor(refusal: Refusal, uncoded?: boolean) {
     super(refusal.message);
     this.code = refusal.code;
     this.status = refusal.status;
     this.data = refusal.data;
+    if (uncoded) this.uncoded = true;
   }
 }
+
+/** Whether a refusal is the caller's to act on (exit 2, not logged): the board coded it, a 4xx but too many requests. */
+export const callersMistake = (error: Refused) => !error.uncoded && error.status < 500 && error.status !== 429;
 
 /** How long a write whose outcome is unknown is tried again: a board's or its host's restart, with room. */
 export const WRITE_RETRY_MS = 120_000;
@@ -64,8 +73,8 @@ const parseJson = (text: string): unknown => {
 function refusedOf(status: number, parsed: unknown, text: string): Refused {
   const refusal = parsed as (Partial<Refusal> & { error?: unknown }) | undefined;
   if (refusal && typeof refusal.code === "string") return new Refused({ code: refusal.code, status, message: refusal.message ?? refusal.code, data: refusal.data });
-  if (refusal && typeof refusal.error === "string") return new Refused({ code: refusal.error, status, message: refusal.message ?? `The cloud answered ${status} (${refusal.error}).` });
-  return new Refused({ code: `http_${status}`, status, message: `The board answered ${status}: ${text.slice(0, 200)}` });
+  if (refusal && typeof refusal.error === "string") return new Refused({ code: refusal.error, status, message: refusal.message ?? `The cloud answered ${status} (${refusal.error}).` }, true);
+  return new Refused({ code: `http_${status}`, status, message: `The board answered ${status}: ${text.slice(0, 200)}` }, true);
 }
 
 export type Identity = { agent?: string; session?: string };
@@ -491,7 +500,7 @@ export class BoardClient {
       try {
         refusal = JSON.parse(text) as Partial<Refusal>;
       } catch {}
-      const refused = new Refused({ code: refusal?.code ?? refusal?.error ?? `http_${response.status}`, status: response.status, message: refusal?.message ?? `The events lane answered ${response.status}.`, ...(refusal?.data && { data: refusal.data }) });
+      const refused = new Refused({ code: refusal?.code ?? refusal?.error ?? `http_${response.status}`, status: response.status, message: refusal?.message ?? `The events lane answered ${response.status}.`, ...(refusal?.data && { data: refusal.data }) }, typeof refusal?.code !== "string");
       // Once: as the sign-in's sub-agent, or the moved workspace's lane at its new place (its seqs are the same there).
       if (!retried && this.again(refused)) return this.#follow(from, handlers, signal, open, copy, true);
       throw refused;
