@@ -205,23 +205,37 @@ body {
   padding: var(--safe-top) 10px 0 max(12px, var(--safe-left));
 }
 
-/* One of the header's bars: agentbase's floating page bar, with its glass and shadow and less
-   padding. What's in it is 28px, 1px in from its line. */
+/* One of the header's bars: the app kit's pill (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), with its
+   values. A solid surface under one soft shadow whose first ring is its edge: no border, no glass. What's in it is 28px,
+   2px in, 2px apart, its icons 16px in the kit's icon ink; under the pointer a control takes the kit's hover ground, and
+   its press ground when pressed. The bars are 6px apart (.header). */
+.shell {
+  --bar-surface: #ffffff;
+  --bar-shadow: 0 0 0 1px #0000000d, 0 4px 16px #0000000d;
+  --bar-icon: #4f4f4f;
+  --bar-hover: #f3f3f3;
+  --bar-press: #ebebeb;
+}
+:root[data-theme="dark"] .shell {
+  --bar-surface: #262626;
+  --bar-shadow: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
+  --bar-icon: #c4c4c4;
+  --bar-hover: #ffffff14;
+  --bar-press: #ffffff21;
+}
 .float-bar {
   flex: none;
   height: 32px;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 1px;
-  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  padding: 0 2px;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+  background: var(--bar-surface);
+  box-shadow: var(--bar-shadow);
 }
-/* New app (components/NewApp.tsx), the first at the header's end. */
+/* Search (components/HeaderMenus.tsx), the first at the header's end: what is before it says where you are and what you
+   add, what is from it on is how you look and who you are, as the kit's bar has its two sides. */
 .float-end {
   margin-left: auto;
 }
@@ -229,14 +243,19 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  color: var(--ink-secondary);
+  color: var(--bar-icon);
+  transition: background-color 80ms ease-out;
 }
 .float-bar button.icon-button svg {
   width: 16px;
   height: 16px;
 }
-.float-bar button.icon-button:hover {
-  color: var(--ink);
+.float-bar button.icon-button:is(:hover, [aria-expanded="true"]):not(:disabled) {
+  background: var(--bar-hover);
+  color: var(--bar-icon);
+}
+.float-bar button.icon-button:active:not(:disabled) {
+  background: var(--bar-press);
 }
 /* Back and Forward (components/HistoryButtons.tsx): faint where there is no step to take. */
 .float-bar button.icon-button:disabled {
@@ -251,7 +270,7 @@ body {
   transition: background-color 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 :is(.home-tab, .app-tab):hover {
-  background: var(--hover);
+  background: var(--bar-hover);
 }
 :is(.home-tab, .app-tab).active {
   background: var(--selected);
