@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at 725835dd67adbac69c9d043013d32003d1eda0c9: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at a7ade85bce5e9d3d2d19dfd4195c265209243d86: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -27,7 +27,7 @@ export const STREAM_FOR = "29m";
 export const MONITOR_TIMEOUT_MS = 1_800_000;
 
 /**
- * The Board CLI is now the appOS CLI's Board module (assistant-ui/appOS packages/appos-cli): `alto board <command>`,
+ * The Board CLI is now the Alto CLI's Board module (assistant-ui/alto packages/cli): `alto board <command>`,
  * and `board <command>` through the board command it adds. The appOS site serves it, and this is its install line, which
  * the Board's Connect dialog shows too. npm's @agentbase/board is only the notice that it moved (moved/). This CLI stays
  * for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents come to appos (appOS
