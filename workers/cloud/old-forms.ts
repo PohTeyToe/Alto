@@ -11,7 +11,7 @@ import { log, type Env } from "./worker";
 export const OLD_FORMS_CRON = "*/10 * * * *";
 
 /** false: only count. */
-const CONVERT = false;
+const CONVERT = true;
 
 /** The objects that held an old form when production was swept (their Durable Object ids). */
 const INBOXES: string[] = [
