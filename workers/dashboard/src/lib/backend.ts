@@ -14,7 +14,7 @@
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's appos:dbat-build).
 import type { InstalledApp } from "./apps";
-import { CloudError, dropCloudTreeCache, liveWorkerLink, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
@@ -47,7 +47,7 @@ const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
-const DROPPED = /^(authorization|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-appos-.*|sec-.*|proxy-.*)$/i;
+const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-appos-.*|sec-.*|proxy-.*)$/i;
 
 /**
  * The URL a backend path goes to, or undefined if it leaves the app's
@@ -92,6 +92,13 @@ async function token(did: string, fresh = false) {
   return (await appToken(did, fresh)).token;
 }
 
+/** The app's token and its key's proof for one request, `method` to `url`: a proof is good once, so each try signs its own. */
+async function signed(did: string, method: string, url: URL, fresh = false) {
+  await checkSignedIn();
+  const t = await appToken(did, fresh);
+  return { bearer: t.token, proof: await appProof(t, method, url) };
+}
+
 const jsonError = (status: number, error: string, message: string) =>
   new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
 
@@ -105,8 +112,10 @@ async function clientHeaders(app: BackendApp, h: Headers) {
 async function sendToCloud(app: BackendApp, url: URL, method: string, headers: Headers, body: ArrayBuffer | undefined, signal: AbortSignal) {
   const h = new Headers(headers);
   await clientHeaders(app, h);
-  const go = async (bearer: string) => {
+  const go = async (fresh = false) => {
+    const { bearer, proof } = await signed(app.did, method, url, fresh);
     h.set("authorization", `Bearer ${bearer}`);
+    h.set("dpop", proof);
     return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
   };
   try {
@@ -114,19 +123,19 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     await checkSignedIn();
     const needsUpload =
       !(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnlyCall(url.pathname.slice(BASE.length), method);
-    const [bearer, hash] = await Promise.all([
+    const [, hash] = await Promise.all([
       token(app.did, false),
       needsUpload ? ensureUploaded(app.did, uploadOf(app)) : Promise.resolve(""),
     ]);
-    let res = await go(bearer);
+    let res = await go();
     // The cloud lost the bundle since it was checked (the memo in ensureUploaded): send it again, once.
     if (res.status === 409 && hash && (await res.clone().json().catch(() => null))?.error === "bundle-unknown") {
       forgetUploaded(app.did, hash);
       await ensureUploaded(app.did, uploadOf(app));
-      res = await go(bearer);
+      res = await go();
     }
     // An expired or rotated token: once more with a new one.
-    return res.status === 401 ? await go(await token(app.did, true)) : res;
+    return res.status === 401 ? await go(true) : res;
   } catch (e) {
     if (signal.aborted) throw e;
     return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "cloud-unavailable", String(e));
@@ -528,18 +537,20 @@ export async function callByDid(did: string, id: string, call: "_purge" | "_open
   dropWarmedInfo(id);
   const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
-  const go = async (bearer: string) =>
-    fetch(url, {
+  const go = async (fresh = false) => {
+    const { bearer, proof } = await signed(did, "POST", url, fresh);
+    return fetch(url, {
       method: "POST",
-      headers: { authorization: `Bearer ${bearer}`, [SHELL_CALL_HEADER]: "1", "content-type": "application/json" },
+      headers: { authorization: `Bearer ${bearer}`, dpop: proof, [SHELL_CALL_HEADER]: "1", "content-type": "application/json" },
       body: JSON.stringify(body),
       credentials: "omit",
       cache: "no-store",
       redirect: "manual",
     });
-  let res = await go(await token(did));
+  };
+  let res = await go();
   // An expired or rotated token: once more with a new one.
-  if (res.status === 401) res = await go(await token(did, true));
+  if (res.status === 401) res = await go(true);
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
   dropLiveWorkersCache(did);
 }
@@ -773,8 +784,8 @@ export function serveBackend(
       }
       const app = await current();
       await checkSignedIn();
-      const [bearer, hash] = await Promise.all([
-        token(app.did),
+      const [{ bearer, proof }, hash] = await Promise.all([
+        signed(app.did, "GET", url),
         hashOf(app),
         ensureUploaded(app.did, uploadOf(app)),
       ]);
@@ -787,7 +798,7 @@ export function serveBackend(
         (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
       );
       if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
-      const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, ...own]);
+      const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, `appos.dpop.${proof}`, ...own]);
       ws.binaryType = "arraybuffer";
       sockets.set(m.id, ws);
       ws.onopen = () => {

@@ -12,7 +12,8 @@ import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
 import { hostsText } from "../dashboard/src/lib/swbn/network";
-import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, type InstanceTarget } from "./routing";
+import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
+import { proofKey } from "./auth";
 import { liveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { parseResource, parseResourcePath, resourceMetadataUrl, underResource } from "./oauth";
 import { COMPATIBILITY_DATE, configVersion } from "./runtime";
@@ -126,12 +127,13 @@ function platformIssuers(env: Env): ReadonlySet<string> {
   return new Set([TOKEN_ISSUER, ...shellOrigins(env), ...(env.AUI_ISSUER ? [env.AUI_ISSUER] : [])].map((i) => i.replace(/\/+$/, "")));
 }
 
-/** Headers from the frame that reach app code: appHeaders, without the bearer subprotocol. */
+/** Headers from the frame that reach app code: appHeaders, without the token's proof or the subprotocols that carry either. */
 function forwardedHeaders(request: Request): Headers {
   const headers = appHeaders(request.headers);
+  headers.delete("dpop");
   const protocol = headers.get("sec-websocket-protocol");
   if (protocol !== null) {
-    const kept = protocol.split(",").map((s) => s.trim()).filter((p) => !p.startsWith(BEARER_PROTOCOL));
+    const kept = protocol.split(",").map((s) => s.trim()).filter((p) => !p.startsWith(BEARER_PROTOCOL) && !p.startsWith(DPOP_PROTOCOL));
     if (kept.length) headers.set("sec-websocket-protocol", kept.join(", "));
     else headers.delete("sec-websocket-protocol");
   }
@@ -158,7 +160,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // An app's own DBAT token (workers/cloud/dbat.ts), from the app's origin: its call never passed through the shell.
     // Else the app token the shell adds to what an app sends through it, from the shell's origin (or a CLI's).
     const direct = peekTokenType(token) === DBAT_TOKEN_TYPE;
-    let claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli" };
+    let claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; cnf?: { jkt: string } };
     if (direct) {
       try {
         const c = await verifyDbatToken(token, [await dbatVerifyingKey(this.ctx.exports)], shellOrigins(this.env));
@@ -177,8 +179,17 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       } catch (e) {
         return fail("bad-token", e instanceof TokenError ? e.message : "bad token", 401);
       }
+      // The shell's token is bound to its page's key: a proof from that key for this method and URL (as the shell
+      // reaches it, on its own origin), naming this token, each good once. 401, so a shell whose clock moved asks again.
+      let proofJkt: string | null = null;
+      if (claims.cnf) {
+        const proof = proofOf(request);
+        const at = shellOrigins(this.env).map((o) => `${o}/api/cloud/app${url.pathname}`);
+        if (proof) proofJkt = await proofKey(proof, request.method, at, Date.now(), { accessToken: token, jkt: claims.cnf.jkt });
+        if (!proofJkt) return fail("bad-proof", "This token is bound to the Alto page it was made for.", 401);
+      }
       try {
-        await checkShell(request, claims, shellOrigins(this.env));
+        await checkShell(request, claims, shellOrigins(this.env), proofJkt);
       } catch (e) {
         return fail("wrong-origin", e instanceof OriginError ? e.message : "wrong origin", 403);
       }

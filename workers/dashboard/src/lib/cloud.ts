@@ -14,6 +14,7 @@ import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { bundleUrl } from "./bundle-url";
 import type { AppRef, HostFile } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
+import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
@@ -343,7 +344,22 @@ interface AppToken {
   token: string;
   exp: number;
   user: string;
+  /** How far the cloud's clock was ahead of this device's when it was minted (ms): proofs are dated by the cloud's. */
+  ahead: number;
 }
+/**
+ * This page's key for its app tokens (DPoP, RFC 9449): each token is bound to it, and the cloud takes one only with a
+ * proof this key signed for that request. Its private half can't leave WebCrypto, and it lives as long as the page,
+ * as the tokens do: a token copied out of the page is no use anywhere else.
+ */
+let tokenKey: Promise<{ key: CryptoKeyPair; jkt: string }> | undefined;
+const keyOfTokens = () => (tokenKey ??= newDpopKey().then(async (key) => ({ key, jkt: await dpopThumbprint(key) })));
+
+/** The proof that goes with `t` on one request, `method` to `url` (each is good once). */
+export async function appProof(t: AppToken, method: string, url: URL): Promise<string> {
+  return dpopProof((await keyOfTokens()).key, method, url.href, t.token, Date.now() + t.ahead);
+}
+
 const tokens = new Map<string, AppToken>();
 const pendingTokens = new Map<string, Promise<AppToken>>();
 /** Bumped as tokens are forgotten: a token minted across a bump is not kept. */
@@ -371,12 +387,14 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
       // Goes with the sign-in, which it may renew; bounded like the sign-in read, since every backend call waits on it.
       const res = await signedInFetch(
         "/api/cloud/token",
-        { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did }) },
+        { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did, jkt: (await keyOfTokens()).jkt }) },
         SESSION_ANSWER_MS,
       ).catch(() => {
         throw new CloudError("unreachable", "Alto can't reach the cloud right now.");
       });
-      const t = await cloudAnswer<AppToken>(res);
+      const minted = await cloudAnswer<Omit<AppToken, "ahead"> & { lifetime?: number }>(res);
+      // The cloud's clock, from the token it just dated: a device whose own is off still dates its proofs right.
+      const t: AppToken = { ...minted, ahead: minted.lifetime ? (minted.exp - minted.lifetime) * 1000 - Date.now() : 0 };
       // Kept only while it is the signed-in person's (forgetTokens may have run while it was minted).
       if (epoch !== tokenEpoch || signingOut) throw new CloudError("signed-out", "The sign-in changed while this app's token was made.");
       if (account.status !== "signed-in" || account.user.id === t.user) tokens.set(did, t);

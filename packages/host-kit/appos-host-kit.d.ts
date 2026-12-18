@@ -357,7 +357,7 @@ export declare function authorizeUrl(
 ): string;
 export declare function hostAccount(raw: unknown): HostAccount | undefined;
 export declare function newDpopKey(): Promise<CryptoKeyPair>;
-export declare function dpopProof(key: CryptoKeyPair, method: string, url: string, accessToken?: string): Promise<string>;
+export declare function dpopProof(key: CryptoKeyPair, method: string, url: string, accessToken?: string, now?: number): Promise<string>;
 export declare function redeemCode(
   host: string,
   p: { code: string; verifier: string; clientId: string; redirectUri: string; key: CryptoKeyPair },
@@ -519,6 +519,8 @@ export interface AppTokenClaims {
   img?: string;
   via?: "cli";
   sid?: string;
+  /** The key (RFC 7638 thumbprint) the token is bound to: it stands only with that key's DPoP proof (checkShell). */
+  cnf?: { jkt: string };
 }
 export interface SigningKey {
   kid: string;
@@ -542,12 +544,18 @@ export declare function importSigningKey(kid: string, jwk: JsonWebKey): Promise<
 export declare function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<VerifyingKey>;
 export declare function mintAppToken(
   key: SigningKey,
-  claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; sid?: string },
+  claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; sid?: string; jkt?: string },
   now?: number,
 ): Promise<{ token: string; claims: AppTokenClaims }>;
 export declare function verifyAppToken(token: string, keys: VerifyingKey[], now?: number): Promise<AppTokenClaims>;
 export declare function bearerOf(request: Request): string | undefined;
-export declare function checkShell(request: Request, claims: { aud: string; lbl: string; via?: string }, shellOrigins: readonly string[]): Promise<string>;
+/** `proofJkt`: the key a DPoP proof for this request was signed with, as the caller checked it; a token bound to a key (`cnf`) is refused without its own. */
+export declare function checkShell(
+  request: Request,
+  claims: { aud: string; lbl: string; via?: string; cnf?: { jkt: string } },
+  shellOrigins: readonly string[],
+  proofJkt?: string | null,
+): Promise<string>;
 /** The app DID in an actor's CLI URL, <host>/api/cloud/cli/app/<DID>/actor/<id>[/…]. */
 export declare function cliUrlApp(raw: string): string | undefined;
 

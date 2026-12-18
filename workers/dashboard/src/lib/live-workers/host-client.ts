@@ -170,15 +170,24 @@ export function newDpopKey(): Promise<CryptoKeyPair> {
   return crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]) as Promise<CryptoKeyPair>;
 }
 
-/** A DPoP proof (RFC 9449) for one request: its method and URL (no query), and `ath` with an access token. */
-export async function dpopProof(key: CryptoKeyPair, method: string, url: string, accessToken?: string): Promise<string> {
+/** A key's thumbprint (RFC 7638 `jkt`): what a token bound to it names. */
+export async function dpopThumbprint(key: CryptoKeyPair): Promise<string> {
+  const { x, y } = (await crypto.subtle.exportKey("jwk", key.publicKey)) as JsonWebKey;
+  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(JSON.stringify({ crv: "P-256", kty: "EC", x, y })))));
+}
+
+/**
+ * A DPoP proof (RFC 9449) for one request: its method and URL (no query), and `ath` with an access token. `now`: the
+ * time it is dated, for a caller that knows the server's clock better than this device's.
+ */
+export async function dpopProof(key: CryptoKeyPair, method: string, url: string, accessToken?: string, now = Date.now()): Promise<string> {
   const { kty, crv, x, y } = (await crypto.subtle.exportKey("jwk", key.publicKey)) as JsonWebKey;
   const u = new URL(url);
   const payload: Record<string, unknown> = {
     jti: b64url(crypto.getRandomValues(new Uint8Array(16))),
     htm: method.toUpperCase(),
     htu: u.origin + u.pathname,
-    iat: Math.floor(Date.now() / 1000),
+    iat: Math.floor(now / 1000),
   };
   if (accessToken) payload.ath = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(accessToken))));
   const input = `${b64json({ typ: "dpop+jwt", alg: "ES256", jwk: { kty, crv, x, y } })}.${b64json(payload)}`;

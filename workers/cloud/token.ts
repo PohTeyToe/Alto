@@ -11,11 +11,16 @@
 //   payload { iss: "appos-cloud", sub: <user id>, aud: <app DID>,
 //             lbl: <origin label of the app DID>, iat, exp (iat + 1 h),
 //             name?, img? (the person's profile, for env.alto.profiles()),
-//             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts) }
+//             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts),
+//             cnf? ({ jkt }: the shell's key it is bound to, RFC 9449) }
+//
+// The shell's token is bound to a key its page made, whose private half can't
+// leave WebCrypto: it stands only with a proof signed by that key for each
+// request (DPoP), so a token that leaks is no use without the page.
 //
 // The cloud checks that lbl is the label of the app the token names (aud),
-// and that a browser's request comes from a shell origin, a CLI's from no
-// browser at all (routing.ts checkShell).
+// that a bound token comes with its key's proof, and that a browser's request
+// comes from a shell origin, a CLI's from no browser at all (routing.ts checkShell).
 import { cleanText } from "../dashboard/src/lib/shown-name.ts";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
 import { OAUTH } from "./oauth.ts";
@@ -40,7 +45,12 @@ export interface AppTokenClaims {
   via?: "cli";
   /** The device login it was minted for, on a host whose CLIs sign in as an agent (workers/cloud/auth.ts Login.id). */
   sid?: string;
+  /** The key (its RFC 7638 thumbprint) the token is bound to: it stands only with that key's proof for each request. */
+  cnf?: { jkt: string };
 }
+
+/** A P-256 key's thumbprint (RFC 7638): 32 bytes, base64url. */
+export const isJkt = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
 
 /** A display name as the cloud keeps it: control characters out, spaces collapsed, at most 100 characters; undefined when empty. */
 export const cleanName = (v: unknown): string | undefined => cleanText(v, 100);
@@ -87,7 +97,7 @@ function parseJson(segment: string): unknown {
 
 export async function mintAppToken(
   key: SigningKey,
-  claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; sid?: string },
+  claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; sid?: string; jkt?: string },
   now = Date.now(),
 ): Promise<{ token: string; claims: AppTokenClaims }> {
   const payload = {
@@ -99,6 +109,7 @@ export async function mintAppToken(
     ...(cleanImage(claims.img) ? { img: cleanImage(claims.img) } : {}),
     ...(claims.via === "cli" ? { via: "cli" as const } : {}),
     ...(typeof claims.sid === "string" ? { sid: claims.sid } : {}),
+    ...(isJkt(claims.jkt) ? { cnf: { jkt: claims.jkt } } : {}),
   };
   return signWithPlatformKey(key, TOKEN_TYPE, payload, TOKEN_LIFETIME_S, now);
 }
@@ -110,8 +121,8 @@ export class TokenError extends Error {
 /**
  * Verifies an app token's signature, type, issuer and lifetime.
  * Says nothing about where it may be used from: the caller checks that `lbl`
- * is `aud`'s label, and that the request comes from a shell origin or no
- * browser (routing.ts checkShell). `lbl` is the app's sandbox label, which
+ * is `aud`'s label, that a token bound to a key (`cnf`) comes with its proof,
+ * and that the request comes from a shell origin or no browser (routing.ts checkShell). `lbl` is the app's sandbox label, which
  * #server builds the server's host from.
  */
 export async function verifyAppToken(
@@ -126,6 +137,7 @@ export async function verifyAppToken(
   }
   if (c.via !== undefined && c.via !== "cli") throw new TokenError("unknown token kind");
   if (c.sid !== undefined && typeof c.sid !== "string") throw new TokenError("malformed login");
+  if (c.cnf !== undefined && !isJkt((c.cnf as { jkt?: unknown } | null)?.jkt)) throw new TokenError("malformed key binding");
   return { ...(c as AppTokenClaims), name: cleanName(c.name), img: cleanImage(c.img) };
 }
 

@@ -84,7 +84,7 @@ const dpopReplay = createMemoryReplayStore();
  * The key (`jkt`) a DPoP proof is signed with, when it is for `method` to one of `urls` (aui-auth's dpopProofKey, each
  * proof good once); with `token`, naming that access token and from the key it is bound to. Null for anything else.
  */
-async function proofKey(proof: string, method: string, urls: string[], now: number, token?: { accessToken: string; jkt: string }): Promise<string | null> {
+export async function proofKey(proof: string, method: string, urls: string[], now: number, token?: { accessToken: string; jkt: string }): Promise<string | null> {
   if (proof.length > 4096) return null;
   for (const url of urls) {
     const jkt = await dpopProofKey({ proof, method, url, now, replay: dpopReplay, ...token });

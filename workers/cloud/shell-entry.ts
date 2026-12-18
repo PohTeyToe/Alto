@@ -37,7 +37,7 @@ import { cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath } from "../dashboard/src/lib/address";
 import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
-import { TOKEN_LIFETIME_S, importSigningKey, mintAppToken, type SigningKey } from "./token";
+import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import { fail, json } from "./answers";
 import { agentsRoute } from "./agent-sessions-routes";
@@ -1092,12 +1092,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
-    // /token: the shell's, per app. /cli/token: the same for a CLI signed in by
+    // /token: the shell's, per app, bound to the key its page names (`jkt`), so it stands only with that key's proof
+    // for each request (routing.ts checkShell). /cli/token: the same for a CLI signed in by
     // device login (the dashboard worker sends it here only without an Origin);
     // its token says via: "cli", which AppEntry refuses from any browser.
+    // A shell page loaded before Dec 18, 2026 names no key and gets a bearer. Remove that on Jan 14, 2027: refuse
+    // /token without a key, and a shell's token without one in checkShell.
     if ((path === "/token" || path === "/cli/token") && request.method === "POST") {
-      const body = (await jsonBody(request)) as { app?: unknown; url?: unknown } | null;
+      const body = (await jsonBody(request)) as { app?: unknown; url?: unknown; jkt?: unknown } | null;
       const cli = path === "/cli/token";
+      const jkt = body?.jkt;
       // A CLI may name the app by a LiveWorker's CLI URL (…/api/cloud/cli/app/<DID>/actor/<id>), which carries the DID.
       const app = typeof body?.app === "string" ? body.app : cli && typeof body?.url === "string" ? (cliUrlApp(body.url) ?? "") : "";
       if (!parseDid(app)) return fail("bad-did", cli ? "Name the app by its DID ({ app }) or a live file's CLI URL ({ url })." : "Name the app by its DID.", 400);
@@ -1108,7 +1112,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         lbl: await labelForId(app),
         name: person!.name,
         img: person!.image,
-        ...(cli ? { via: "cli" as const } : {}),
+        ...(cli ? { via: "cli" as const } : isJkt(jkt) ? { jkt } : {}),
       });
       // What appOS last saw of this person, for LiveWorkers they are a member of but never opened.
       if (person!.name || person!.image) {

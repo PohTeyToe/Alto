@@ -29,6 +29,8 @@ export const API_PREFIX = "/v1/";
 const PLATFORM_CALLS = new Set(["_members", "_profiles", "_people", "_links", "_invite", "_join", "_rpc", "_info", "_upgrade", "_delete", "_restore", "_purge", "_openweb", "_agents", "_storage", "_oauth", "_fork"]);
 /** The WebSocket subprotocol prefix that carries the token (browsers can't set headers on WebSockets). */
 export const BEARER_PROTOCOL = "appos.bearer.";
+/** The same for the DPoP proof that goes with a token bound to a key. */
+export const DPOP_PROTOCOL = "appos.dpop.";
 export const APP_PROTOCOL = "appos";
 
 /** One LiveWorker: a Durable Object per class and key. */
@@ -92,6 +94,16 @@ export function bearerOf(request: Request): string | undefined {
   return undefined;
 }
 
+/** The DPoP proof a request carries: its `DPoP` header, or the WebSocket subprotocol. */
+export function proofOf(request: Request): string | undefined {
+  const proof = request.headers.get("dpop");
+  if (proof) return proof;
+  for (const p of (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim())) {
+    if (p.startsWith(DPOP_PROTOCOL)) return p.slice(DPOP_PROTOCOL.length);
+  }
+  return undefined;
+}
+
 export class OriginError extends Error {
   code = "origin";
 }
@@ -102,15 +114,20 @@ export class OriginError extends Error {
  * WebSocket request) is one of the shell origins, never an app's.
  * Sec-Fetch-Site, when sent, must be same-origin (the shell's own page).
  * A request with no Origin is not a browser's: that is how a CLI signed in
- * by device login sends its app token.
+ * by device login sends its app token. Neither header proves a browser, since
+ * any other program writes its own: a token bound to a key (`cnf.jkt`, the
+ * shell's) stands only with `proofJkt`, the key the caller found a DPoP proof
+ * for this very request signed with.
  */
 export async function checkShell(
   request: Request,
-  claims: { aud: string; lbl: string; via?: string },
+  claims: { aud: string; lbl: string; via?: string; cnf?: { jkt: string } },
   shellOrigins: readonly string[],
+  proofJkt?: string | null,
 ): Promise<string> {
   const expected = await labelForId(claims.aud).catch(() => "");
   if (!expected || expected !== claims.lbl) throw new OriginError("This token's app does not run on its origin.");
+  if (claims.cnf && claims.cnf.jkt !== proofJkt) throw new OriginError("This token is bound to a key: send that key's proof for this request.");
   const origin = request.headers.get("origin");
   // A CLI's token (via: "cli") is never a browser's: any Origin or fetch metadata refuses it.
   if (claims.via === "cli") {
