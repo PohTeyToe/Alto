@@ -21,6 +21,8 @@
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
 // alto.cliLine's one line fetches it.
 //
+//   pnpm app publish <app> --did <did>
+//                                   as another DID whose document lists the app's keys (its new DID while it moves)
 //   pnpm app publish <app> --local-key
 //                                   signs on this machine instead, with ~/.config/appos/keys/<owner>-<app>.pem, named
 //                                   for the DID (below), or --key <file>. Also what happens, with a warning, when Mint
@@ -29,7 +31,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { changedSinceNewest, releasedBuild, upload } from "./app-store.mjs";
+import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
 import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../packages/appos-cli/src/auth.ts";
 
@@ -58,23 +60,25 @@ if (!Array.isArray(clis) || clis.some((c) => typeof c !== "string" || !/^[a-z][a
   console.error(`app publish ${name}: alto.cli lists commands by name (["${name}"]).`);
   process.exit(1);
 }
-const did = manifest.alto?.did;
-
 const flag = (flagName) => {
   const i = args.indexOf(flagName);
   return i >= 0 ? args[i + 1] : undefined;
 };
+// --did: built and published as another DID whose document lists the same keys: the app's new DID while it moves
+// (AUI-1063, scripts/app-moves.mjs). Its first build goes above the manifest DID's newest.
+const asDid = flag("--did");
+const did = asDid ?? manifest.alto?.did;
 // A key is named for whose DID it signs as: appos-<app> for did:web:appos.assistant-ui.workers.dev:apps:<app> (and a
 // did:key), simonfarshid-<app> for did:web:simonfarshid.com:apps:<app>; its nomOS secret is APPOS_<APP>_KEY or
 // APPOS_SIMONFARSHID_<APP>_KEY.
-const owner = /^did:web:([a-z0-9-]+)\./.exec(did ?? "")?.[1] ?? "appos";
+const owner = /^did:web:([a-z0-9-]+)\./.exec(manifest.alto?.did ?? "")?.[1] ?? "appos";
 const key = resolve(flag("--key") ?? join(homedir(), `.config/appos/keys/${owner}-${name}.pem`));
 const keySecret = owner === "appos" ? `${ENV}_KEY` : `APPOS_${owner.toUpperCase()}_${name.toUpperCase()}_KEY`;
 const noKey = `app publish ${name}: no key at ${key} (the nomOS secret ${keySecret} holds it).`;
 
 /** Builds the app into its dist/ as `version` and `build`; returns a runner of node with the env it built with. */
 function buildAs(version, build) {
-  const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build) };
+  const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build), ...(asDid ? { [`${ENV}_DID`]: asDid } : {}) };
   const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
   node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"]);
   // The app's CLI, in the build: the dashboard serves the newest build's beside the DID document.
@@ -100,7 +104,7 @@ if (localKey && !existsSync(key)) {
   process.exit(1);
 }
 
-const build = (await releasedBuild(did, args.includes("--first"))).build + 1;
+const build = (asDid ? ((await newestBuild(did)) ?? (await releasedBuild(manifest.alto?.did))) : await releasedBuild(did, args.includes("--first"))).build + 1;
 const version = `0.0.${build}`;
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
 let by = "Mint";

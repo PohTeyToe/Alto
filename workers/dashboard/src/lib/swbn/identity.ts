@@ -566,6 +566,13 @@ function servicesOf(doc: unknown, did: string, type: string): ServiceEntry[] {
 
 const PROOF_RE = /^[A-Za-z0-9_-]{86}$/;
 
+/**
+ * Whether an AltoMovedTo entry must carry its proof to count: an entry without one is then no move at all. Off: the
+ * two documents pointing at each other are enough, and a proof, when there, must still verify (checkMove). Simon's
+ * call (AUI-1063, step 4); first-party apps' entries carry one either way (workers/dashboard/app-moves.ts).
+ */
+export const MOVE_PROOF_REQUIRED = false;
+
 /** Where `did`'s document says the app moved, with its proof when it carries one; undefined for none, or for two or more. */
 export function movedToFromDidDocument(doc: unknown, did: string): { to: string; proof?: string } | undefined {
   if (!canMoveFrom(did)) return undefined;
@@ -573,7 +580,9 @@ export function movedToFromDidDocument(doc: unknown, did: string): { to: string;
   if (entries.length !== 1) return undefined;
   const { serviceEndpoint: to, proof } = entries[0];
   if (typeof to !== "string" || to === did || !canMoveTo(to)) return undefined;
-  return { to, ...(typeof proof === "string" && PROOF_RE.test(proof) ? { proof } : {}) };
+  const proven = typeof proof === "string" && PROOF_RE.test(proof);
+  if (MOVE_PROOF_REQUIRED && !proven) return undefined;
+  return { to, ...(proven ? { proof } : {}) };
 }
 
 /** The DIDs `did`'s document says the app moved from. */

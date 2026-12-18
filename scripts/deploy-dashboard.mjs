@@ -21,6 +21,7 @@ import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 import { newestBuild } from "./app-store.mjs";
 import { buildFloorFromDidDocument } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { newDocument } from "../workers/dashboard/app-moves.ts";
 
 const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);
 if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
@@ -126,5 +127,11 @@ async function checkDidFloors() {
     if (floor === undefined) continue;
     const newest = (await newestBuild(doc.id))?.build ?? 0;
     if (floor > newest) throw new Error(`deploy-dashboard: ${file} sets minimumBuild ${floor}, above ${app}'s newest published build (${newest}). Publish build ${floor} first.`);
+    // The same floor on the app's alto-os.com DID (app-moves.ts), once it has builds: none, and nothing runs it yet.
+    const moved = newDocument(doc)?.id;
+    const newestMoved = moved && (await newestBuild(moved))?.build;
+    if (newestMoved !== undefined && floor > newestMoved) {
+      throw new Error(`deploy-dashboard: ${file} sets minimumBuild ${floor}, above ${moved}'s newest published build (${newestMoved}). Publish build ${floor} of it first (pnpm app publish ${app} --did ${moved}).`);
+    }
   }
 }

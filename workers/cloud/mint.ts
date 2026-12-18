@@ -51,7 +51,7 @@ import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { formatKey, fromBase64, toBase64Url, toMultikey } from "../dashboard/src/lib/swbn/keys";
-import { allowedKeys, parseDid } from "../dashboard/src/lib/swbn/identity";
+import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 
@@ -205,7 +205,8 @@ function heldDid(v: unknown): string {
 }
 
 /**
- * key-add { did, key } (PKCS#8, base64url), key-challenge { did } then key-create { did, challenge, sig } (the challenge
+ * key-add { did, key } (PKCS#8, base64url), key-carry { from, did } (the old DID's key, for the DID it moves to),
+ * key-sign-move { did, to } (the old DID's move proof), key-challenge { did } then key-create { did, challenge, sig } (the challenge
  * signed by a key the DID lists now, base64url), key-remove { did }, key-share / key-unshare { did, member: "@handle" }. */
 async function heldCall(exports: any, user: string, op: string, i: Record<string, unknown>): Promise<unknown> {
   const did = heldDid(i.did);
@@ -234,6 +235,16 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       }
       return unwrap(held.heldCreate(user, did, i.challenge, sig));
     }
+    case "key-carry": {
+      // The key Mint holds for the app's old DID, held for its new one too (AUI-1063): its owner asks, and the new
+      // DID's document names the old one as moved from and lists the key (heldAdd checks that).
+      const from = heldDid(i.from);
+      const { key } = unwrap(await exports.MintStore.getByName(heldName(from)).heldCarry(user, from, did)) as { key: string };
+      return unwrap(held.heldAdd(user, did, fromBase64(key)));
+    }
+    case "key-sign-move":
+      // The old DID's proof for its move (identity.ts moveStatement), signed with the key Mint holds for it.
+      return unwrap(held.heldSignMove(user, did, heldDid(i.to)));
     case "key-remove":
       return unwrap(held.heldRemove(user, did));
     case "key-share":
@@ -620,6 +631,41 @@ export class MintStore extends DurableObject<MintEnv> {
     if (replacing) console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-replaced", did, reason: "unlisted", how }));
     else console.log(JSON.stringify({ src: "appos-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
     return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
+  }
+
+  /**
+   * key-carry's first half, in the old DID's object: its owner's key (PKCS#8, base64url) for `to`, when `to`'s live
+   * document names this DID in AltoMovedFrom. The new DID's object then adds it as it adds any key (heldAdd).
+   */
+  heldCarry(user: string, did: string, to: string): Promise<Answer<{ key: string }>> {
+    return answer(async () => {
+      const h = await this.#movingTo(user, did, to);
+      const pkcs8 = await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed);
+      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-carried", did, to }));
+      return { key: pkcs8 };
+    });
+  }
+
+  /** key-sign-move: the proof of `did`'s move to `to` (identity.ts moveStatement), for its key's owner, base64url. */
+  heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string }>> {
+    return answer(async () => {
+      const h = await this.#movingTo(user, did, to);
+      const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
+      const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
+      const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, moveStatement(did, to) as BufferSource));
+      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-move-signed", did, to }));
+      return { did, to, proof: toBase64Url(sig) };
+    });
+  }
+
+  /** The key `user` owns for `did`, when `to`'s live document names `did` as moved from: Mint helps only a move `to` takes. */
+  async #movingTo(user: string, did: string, to: string): Promise<Held> {
+    const h = this.#owned(user, did);
+    const next = await readDidDocument(to, this.#didFetcher());
+    if (next.doc === undefined || !movedFromDidDocument(next.doc, to).includes(did)) {
+      throw new MintError("not-moved", `${to}'s DID document doesn't name ${did} as moved from (AltoMovedFrom), or can't be read.`, 403);
+    }
+    return h;
   }
 
   heldRemove(user: string, did: string): Promise<Answer<unknown>> {

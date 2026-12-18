@@ -813,8 +813,13 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /** The App Store's uploaded builds of this app, newest first (workers/dashboard/store-uploads.ts). */
-  published(): Upload[] {
-    return this.ctx.storage.kv.get<Upload[]>("store-feed") ?? [];
+  /**
+   * The App Store's feed of this store's builds, newest first. With `did`, only the builds signed as it: after a move
+   * (did-alias.ts) one store holds builds of both DIDs, and each DID's feed lists its own.
+   */
+  published(did?: string): Upload[] {
+    const feed = this.ctx.storage.kv.get<Upload[]>("store-feed") ?? [];
+    return did === undefined ? feed : feed.filter((u) => (this.get(u.hash)?.did ?? did) === did);
   }
 
   // Only the catalog instance uses these. A cold index asks each listed store once. A publish/removal invalidates
@@ -833,7 +838,7 @@ export class AppStore extends DurableObject<Env> {
       }
       let read = this.#readingHeads.get(did);
       if (!read) {
-        const feed: Promise<Upload[]> = storageDid(this.ctx.exports, did).then((kept) => appStore(this.ctx.exports, kept).published());
+        const feed: Promise<Upload[]> = storageDid(this.ctx.exports, did).then((kept) => appStore(this.ctx.exports, kept).published(did));
         read = feed.then((feed) => {
           if (this.#readingHeads.get(did) === read) kv.put(key, { at: Date.now(), head: feed[0] });
         }).finally(() => {

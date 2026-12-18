@@ -6,6 +6,7 @@
 import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
 import { bundleUrl } from "./src/lib/bundle-url";
+import { NEW_HOST, newApp, newDid, newFeedPath } from "./app-moves";
 
 /** An uploaded build, as the cloud lists them: newest first. */
 export interface Upload {
@@ -42,9 +43,14 @@ for (const app of LISTED) {
   dirs.set(`/apps/${app.feed}`.toLowerCase().replace(/\/[^/]*$/, ""), app.id);
 }
 
-/** The published app whose file is at this path, if any. */
-export function appFileAt(pathname: string): AppFile | undefined {
+/**
+ * The published app whose file is at this path on `host`, if any. On alto-os.com, <app>/feed.json is the feed of the
+ * app's new DID there (app-moves.ts); every other file is the same on both hosts.
+ */
+export function appFileAt(pathname: string, host?: string): AppFile | undefined {
   const p = normalize(pathname);
+  const moved = host === NEW_HOST ? /^\/apps\/([a-z0-9][a-z0-9-]{0,62})\/feed\.json$/.exec(p)?.[1] : undefined;
+  if (moved) return { did: newDid(moved), kind: "feed", own: moved };
   // A listed app's bundle at .swbn too: the address before appOS bundles (AUI-846), in links and installs from before.
   // Remove on Jan 12, 2027, with the build-number route (worker.ts buildHashes).
   const listed = files.get(p) ?? (p.endsWith(".swbn") ? files.get(`${p.slice(0, -".swbn".length)}.wbn`) : undefined);
@@ -74,7 +80,9 @@ export function feedPath(did: string): string | undefined {
   const app = LISTED.find((a) => a.id === did);
   if (app) return `/apps/${app.feed}`;
   const own = OWN_APP.exec(did)?.[1];
-  return own && `/apps/${own}/updates.json`;
+  if (own) return `/apps/${own}/updates.json`;
+  const moved = newApp(did);
+  return moved && newFeedPath(moved);
 }
 
 

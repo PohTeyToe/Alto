@@ -567,7 +567,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */
   async storeFeed(did: string): Promise<Upload[]> {
-    return (await this.#storeOf(did)).published();
+    return (await this.#storeOf(did)).published(did);
   }
 
   /** `did`'s app's store, under the DID its data is kept by (did-alias.ts). */

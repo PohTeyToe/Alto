@@ -27,6 +27,10 @@
 //                                      signs once the app's DID document lists the public half it prints. --key is a key
 //                                      the DID lists now (the Mac's): it signs Mint's challenge here, to prove control,
 //                                      and never leaves this machine
+//   mint key carry <old did> <new did>  the key Mint holds for an app's old DID, held for the DID it moves to as well: the
+//                                      new DID's document names the old one (AltoMovedFrom) and lists the key
+//   mint key sign-move <old did> <new did>
+//                                      the old DID's proof for its move (scripts/did-move-proof.mjs signs one with a key file)
 //   mint key remove <did>               Mint forgets it
 //   mint key share|unshare <did> <@handle>
 //                                      who else may sign with it (not manage it)
@@ -70,6 +74,8 @@ const USAGE = `usage:
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
   mint key create <did> --key <file.pem> Mint makes the app a key (--key, one the DID lists, proves control
                                          here and stays here); list it in the DID document
+  mint key carry <old did> <new did>    the old DID's key, for the DID it moves to
+  mint key sign-move <old did> <new did> the old DID's move proof, signed with the key Mint holds
   mint key remove <did>
   mint key share|unshare <did> <@handle> who else may sign with it
 add --json for the cloud's answer as it is`;
@@ -306,6 +312,18 @@ async function main() {
           say(`It signs once ${did}'s DID document lists it, in verificationMethod and assertionMethod:`);
           say(JSON.stringify({ id: `${did}#mint`, type: "Multikey", controller: did, publicKeyMultibase: answer.key }, null, 2));
         });
+      }
+      if (sub === "carry") {
+        // mint key carry <old DID> <new DID>: `did` is the old one here, `member` the new.
+        if (!member) die(USAGE, 2);
+        const answer = await call("key-carry", { from: did, did: member });
+        return out(answer, () => say(`Mint holds the key it held for ${did} for ${member} too (${answer.key}).`));
+      }
+      if (sub === "sign-move") {
+        // mint key sign-move <old DID> <new DID>: the old DID's proof for its AltoMovedTo entry.
+        if (!member) die(USAGE, 2);
+        const answer = await call("key-sign-move", { did, to: member });
+        return out(answer, () => say(answer.proof));
       }
       if (sub === "remove") {
         const answer = await call("key-remove", { did });

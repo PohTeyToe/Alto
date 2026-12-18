@@ -26,6 +26,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
+import { NEW_HOST, newDocument, oldDocument } from "./app-moves";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER } from "./src/lib/cloud-headers";
@@ -72,6 +73,8 @@ interface Env {
   AUI_ORIGIN_CLIENT_KEY_ALTO?: string;
   /** Set (https://alto-os.com): the shell moved there, and its page loads on any other origin redirect (movedTo). */
   ALTO_MOVED_TO?: string;
+  /** "1": first-party apps' old DID documents say AltoMovedTo their alto-os.com DIDs (app-moves.ts). Simon's to set. */
+  ALTO_APPS_MOVED?: string;
   /** More emails that see the App Store once verified, comma separated (a secret; workers/dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
@@ -414,7 +417,10 @@ async function appFile(request: Request, env: Env): Promise<Response> {
     const shell = await loadShellHtml(env, request.url);
     if (shell) return cachedResponse(shell, request);
   }
-  const file = request.method === "GET" || request.method === "HEAD" ? appFileAt(pathname) : undefined;
+  const read = request.method === "GET" || request.method === "HEAD";
+  const didDoc = read ? /^\/apps\/([a-z0-9][a-z0-9-]{0,62})\/did\.json$/.exec(normalize(pathname))?.[1] : undefined;
+  if (didDoc) return appDidDocument(request, env, didDoc);
+  const file = read ? appFileAt(pathname, new URL(request.url).hostname) : undefined;
   if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
   if (!env.CLOUD) return NOT_FOUND();
   let hash: string | undefined;
@@ -438,6 +444,19 @@ async function appFile(request: Request, env: Env): Promise<Response> {
     }
   }
   return toBundle(file.did, hash, false);
+}
+
+/**
+ * A first-party app's DID document (app-moves.ts): on alto-os.com its new DID's, made from the old one's; on any other
+ * host the old DID's, with AltoMovedTo once ALTO_APPS_MOVED is "1". Another app's document there is served as it is.
+ */
+async function appDidDocument(request: Request, env: Env, app: string): Promise<Response> {
+  const asset = await env.ASSETS.fetch(new Request(new URL(`/apps/${app}/did.json`, request.url)));
+  if (!asset.ok || (asset.headers.get("Content-Type") ?? "").startsWith("text/html")) return NOT_FOUND();
+  const old: unknown = await asset.json().catch(() => undefined);
+  const doc = new URL(request.url).hostname === NEW_HOST ? newDocument(old) : oldDocument(old, env.ALTO_APPS_MOVED === "1");
+  if (!doc) return NOT_FOUND();
+  return new Response(request.method === "HEAD" ? null : `${JSON.stringify(doc, null, 2)}\n`, { headers: { "Content-Type": "application/did+json" } });
 }
 
 /** Whether public/ has this file: a missing one falls back to the SPA's index.html. */
