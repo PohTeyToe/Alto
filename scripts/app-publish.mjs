@@ -158,5 +158,5 @@ if (skipped) {
   console.log(skipped);
   process.exit(0);
 }
-console.log(`\n${title} ${version} is live in the App Store, signed by ${by}.\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`);
+console.log(`\n${title} ${version} is live in the App Store as ${did}, signed by ${by}.${asDid ? "" : `\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`}`);
 for (const command of clis) console.log(`CLI: https://appos.assistant-ui.workers.dev/apps/${name}/${command}.mjs`);

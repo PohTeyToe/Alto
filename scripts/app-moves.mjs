@@ -17,7 +17,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
-import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, moveStatement, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
@@ -45,7 +45,7 @@ if (command === "prove") {
     const from = oldDid(app);
     const pem = keyPem(app);
     let proof;
-    if (pem) proof = sign(null, Buffer.from(`alto-did-move\n${from}\n${newDid(app)}`), createPrivateKey(pem)).toString("base64url");
+    if (pem) proof = sign(null, moveStatement(from, newDid(app)), createPrivateKey(pem)).toString("base64url");
     else proof = await mintProof(from, newDid(app)).catch((e) => console.error(`${app}: no key here, and Mint: ${e.message}`));
     // The proof counts only if a key the old document lists signed it.
     if (!proof || !(await verifyMoveProof(from, newDid(app), proof, keysFromDidDocument(doc, from)))) {
