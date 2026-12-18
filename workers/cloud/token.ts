@@ -218,14 +218,14 @@ export function peekTokenType(token: string): string | undefined {
 export async function verifyPlatformJwt(
   token: string,
   keys: VerifyingKey[],
-  typ: string | readonly string[],
+  typ: string,
   maxLifetimeS: number,
   now = Date.now(),
 ): Promise<Record<string, unknown> & { iat: number; exp: number }> {
   const parts = token.split(".");
   if (parts.length !== 3 || token.length > 4096) throw new TokenError("malformed token");
   const header = parseJson(parts[0]) as { alg?: unknown; typ?: unknown; kid?: unknown } | undefined;
-  if (!header || header.alg !== "EdDSA" || typeof header.typ !== "string" || !(typeof typ === "string" ? [typ] : typ).includes(header.typ)) throw new TokenError("wrong token type");
+  if (!header || header.alg !== "EdDSA" || header.typ !== typ) throw new TokenError("wrong token type");
   const key = keys.find((k) => k.kid === header.kid);
   if (!key) throw new TokenError("unknown signing key");
   let sig: Uint8Array;
