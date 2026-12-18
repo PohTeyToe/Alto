@@ -7,4 +7,4 @@
 export const edition: { cli: "board" | "alto" } = { cli: "alto" };
 
 /** The Alto CLI runs this code. */
-export const appos = () => edition.cli === "alto";
+export const alto = () => edition.cli === "alto";

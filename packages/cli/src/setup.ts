@@ -36,12 +36,12 @@ const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "upda
 /**
  * The first alto command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own: the
  * boards attached, the sign-in's app tokens, the sessions. The old
- * folder stays as it was. Only for the default folder (APPOS_CONFIG_DIR unset), and only while appos has none of its
+ * folder stays as it was. Only for the default folder (ALTO_CONFIG_DIR unset), and only while appos has none of its
  * own yet; never again after. Undefined when nothing was copied, else the folder copied from. It stays while people
  * switch from the Board CLI installed with npm (README.md, Install): it has no end date.
  */
 export function migrateConfig(): string | undefined {
-  if (process.env.APPOS_CONFIG_DIR) return undefined;
+  if (process.env.ALTO_CONFIG_DIR) return undefined;
   const to = join(configHome(), "appos");
   const from = join(configHome(), "board");
   // keys/ is Alto's developer keys (dev/commands.mjs), there before this CLI: its folder counts as new without boards.json.

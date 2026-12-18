@@ -63,7 +63,7 @@ login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `
 
 `alto inbox` lists what waits on this agent on its boards (`GET <board>/agent/inbox`), each with a command made
 here. An item closes only with a write tied to it: the board's own rule, any command with `--re <item>` (sent as the
-`appos-re` header), or `alto dismiss <item> '<why>'`. The Stop hook holds the stop while items wait, up to three times
+`alto-re` header), or `alto dismiss <item> '<why>'`. The Stop hook holds the stop while items wait, up to three times
 in a row with nothing handled; then it lets go, and the board notes that the agent stopped with each
 (`src/agent-inbox.ts`). Claude Code sessions only.
 

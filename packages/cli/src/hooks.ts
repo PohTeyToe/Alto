@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -64,7 +64,7 @@ import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, sessionState, updateSessionState, type SessionState } from "./config.ts";
 import { connectStart, joinListening, joinReminder, skillOf } from "./connect.ts";
 import { autoJoin, dropPlugin, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin, startedIn } from "./join.ts";
-import { appos } from "./edition.ts";
+import { alto } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
 import { TASK_KEYS_IN_TEXT, type Agent, type DocumentResponse, type Harness, type Task } from "./protocol.ts";
@@ -118,7 +118,7 @@ export type HookFields = {
   boards?: string[];
   /** What the hooks say, as its boards served it (at its start, or when a hook first needed it): kept for the session. */
   prompts?: HookTexts;
-  /** The Stop hook's holds in a row with nothing handled (the appOS CLI's, agent-inbox.ts), and the items they held for. */
+  /** The Stop hook's holds in a row with nothing handled (the Alto CLI's, agent-inbox.ts), and the items they held for. */
   holds?: { n: number; ids: string[] };
 };
 
@@ -300,8 +300,8 @@ export async function hook(event: string, input: HookInput, options: HookOptions
 
   switch (event) {
     case "SessionStart": {
-      // The appOS CLI's sessions all join by themselves (join.ts autoJoin), most with no board in mind: nothing to say.
-      if (!boards.length) return !appos() && (input.source === "startup" || !input.source) ? { code: 0, stdout: context(harness, NO_BOARD) } : { code: 0 };
+      // The Alto CLI's sessions all join by themselves (join.ts autoJoin), most with no board in mind: nothing to say.
+      if (!boards.length) return !alto() && (input.source === "startup" || !input.source) ? { code: 0, stdout: context(harness, NO_BOARD) } : { code: 0 };
       // No board answering: the CLI's own copy of the guide, so the session never starts blank (it registers at a later
       // prompt or tool use, once one answers, and that prompt brings the board's own start).
       const start = await register(session, state, boards, cwd, harness, options);
@@ -432,11 +432,11 @@ export async function hook(event: string, input: HookInput, options: HookOptions
     case "Stop": {
       if (!state) return { code: 0 };
       await Promise.allSettled(boards.map((b) => b.client.command("agent.idle", { agent })));
-      // The appOS CLI's agent inbox (agent-inbox.ts): the stop waits while items do, up to HOLDS times in a row with
+      // The Alto CLI's agent inbox (agent-inbox.ts): the stop waits while items do, up to HOLDS times in a row with
       // nothing handled (a stop after a hold is one in a row; one with something handled since starts again at 1). Past
       // that it lets go, and each board hears the agent stopped with what waits. Items it stopped with before don't hold
       // it. Claude Code's sessions only, since only Claude Code has the plugin's hook; a Codex one's Stop hands it news.
-      const inbox = appos() && state.harness === "claude-code" ? await inboxOf(boards).catch(() => undefined) : undefined;
+      const inbox = alto() && state.harness === "claude-code" ? await inboxOf(boards).catch(() => undefined) : undefined;
       const holding = (inbox?.found ?? []).filter((f) => !f.item.stopped);
       const ids = holding.map((f) => f.item.id);
       const before = input.stop_hook_active ? state.holds : undefined;

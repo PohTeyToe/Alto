@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -275,7 +275,7 @@ export async function stream(
      */
     copy?: boolean;
     /**
-     * The session whose own stream this is, for its restarts (the appOS CLI's, replay.ts, appOS docs/appos-cli.md
+     * The session whose own stream this is, for its restarts (the Alto CLI's, replay.ts, assistant-ui/alto packages/cli
      * section 7): it keeps the lines it prints; one that starts again after another ran in the session prints the old
      * one's last lines first ([replay]), then what came while it was down (missed, or a recap past MISSED_MAX), then
      * what waits, every start.
@@ -350,7 +350,7 @@ export async function stream(
     };
     // What already waits on the agent, asked until a read starts: once a session (none named: each stream).
     const { agent, session } = board.client.identity;
-    // A session's own stream that keeps its restarts (replay) hands over what waits at every start (appOS docs/appos-cli.md).
+    // A session's own stream that keeps its restarts (replay) hands over what waits at every start (assistant-ui/alto packages/cli).
     let ask = !!options.open && !options.json && !!agent && (!!options.reopen || !!replaying || !(session && openedIn(board.prefix, key, session)));
     // A restart: what came after the position while the stream was down is read first, before anything else.
     let catchUp = !!restarted && typeof from === "number" && !inbox;

@@ -1,8 +1,8 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
- * The agent inbox (appOS docs/appos-cli.md, "Handled"; the appOS CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
+ * The agent inbox (assistant-ui/alto packages/cli, "Handled"; the Alto CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
- * command that names it (`--re <item>`: the `appos-re` header, client.ts), or `alto dismiss <item> '<why>'`.
+ * command that names it (`--re <item>`: the `alto-re` header, client.ts), or `alto dismiss <item> '<why>'`.
  *   - `alto inbox`: what waits, any time.
  *   - The Stop hook (hooks.ts) holds the stop while items wait, showing each one's command; after three holds in a row
  *     with nothing handled it lets go, and tells the board the agent stopped with each (its owner sees that).

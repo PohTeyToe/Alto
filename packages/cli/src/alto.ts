@@ -97,15 +97,15 @@ ${DRIVE_HELP}
                                   Code, a trial): the boards' events through a Claude Code channel. Claude Code may
                                   ask you to confirm it.
   alto update                     Install the Alto CLI the Alto site serves, when it is a newer signed release. The
-                                  CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
+                                  CLI does this itself at most once an hour; ALTO_AUTO_UPDATE=0 turns that off.
   ${DEV_HELP}
   alto version | help
 
-Config: ~/.config/appos (APPOS_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
+Config: ~/.config/appos (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
 
 /**
  * `--re <item>` on any command: the agent inbox's item the command handles, sent as the
- * `appos-re` header on its writes (client.ts). Taken out here, so no command sees it as its own flag.
+ * `alto-re` header on its writes (client.ts). Taken out here, so no command sees it as its own flag.
  */
 export function takeRe(argv: string[]): { argv: string[]; re?: string } {
   const at = argv.findIndex((a) => a === "--re" || a.startsWith("--re="));
@@ -121,7 +121,7 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   try {
     const taken = takeRe(given);
     argv = taken.argv;
-    if (taken.re) process.env.APPOS_RE = taken.re;
+    if (taken.re) process.env.ALTO_RE = taken.re;
   } catch (error) {
     io.err((error as Error).message);
     return 2;

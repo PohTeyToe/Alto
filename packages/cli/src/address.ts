@@ -1,13 +1,13 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
- * A board by its file's address (AUI-432). appOS gives every file one: its owner's handle, its folders and its name on
- * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; appOS
+ * A board by its file's address (AUI-432). Alto gives every file one: its owner's handle, its folders and its name on
+ * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; Alto
  * docs/backend.md, "File paths"). The CLI talks to a board at its CLI URL (`<origin>/api/cloud/cli/app/<DID>/actor/<id>`),
  * so `board attach` resolves an address to that first: `GET <origin>/api/cloud/cli/path?p=<path>` with the device
  * login's access token answers `{ app, id, role }` to the file's owner and members, and 404 to anyone else.
  *
  * The CLI URL is the board's permalink (AUI-453): it names the board by its id, which a rename, a move or a new handle
- * never changes, while the address then names nothing (appOS has no redirects). So boards.json keeps the CLI URL, never
+ * never changes, while the address then names nothing (Alto has no redirects). So boards.json keeps the CLI URL, never
  * the address, and the CLI prints a board by its prefix and name.
  */
 import { Usage } from "./args.ts";
@@ -29,11 +29,11 @@ export function addressOf(url: URL): string | undefined {
   return url.pathname.split("/").filter(Boolean).length >= 2 ? url.pathname : undefined;
 }
 
-/** The app's DID and the LiveWorker's id in the address bar of a file appOS opened: `/a/<DID>/<id>`. */
+/** The app's DID and the LiveWorker's id in the address bar of a file Alto opened: `/a/<DID>/<id>`. */
 const pageOf = (url: URL) => /^\/a\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname);
 
 /**
- * The board's CLI URL from its page's URL (AUI-459): appOS opens a file at `<origin>/a/<DID>/<id>` (an invite
+ * The board's CLI URL from its page's URL (AUI-459): Alto opens a file at `<origin>/a/<DID>/<id>` (an invite
  * link adds `?h=…#k=…`), which is `<origin>/api/cloud/cli/app/<DID>/actor/<id>` for the CLI, with no lookup. Not that
  * form: undefined. That form of anything but a board (the person's workspace, another app's file): NO_BOARD_THERE.
  */
@@ -53,7 +53,7 @@ export function pageCliUrl(url: URL): string | undefined {
 }
 
 /**
- * The board's CLI URL from its address. Not a board, or not one shared with the person: NO_BOARD_THERE, as appOS
+ * The board's CLI URL from its address. Not a board, or not one shared with the person: NO_BOARD_THERE, as Alto
  * answers the same for a path that names nothing. A host that refuses the sign-in: SignedOut, which signs in again.
  */
 export async function resolveAddress(url: URL): Promise<string> {

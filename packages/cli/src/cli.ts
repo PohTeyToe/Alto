@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -38,7 +38,7 @@ import { newEvents, stream } from "./stream.ts";
 import { stoppedBy } from "./wake.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
 import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
-import { appos, edition } from "./edition.ts";
+import { alto, edition } from "./edition.ts";
 import { joinedOf, markJoined, pluginOf, saveNamed } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
 import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
@@ -52,9 +52,9 @@ import { normalCode, sha256 } from "./signing.ts";
 /** The package's version (package.json), as `board version` and `board mcp` give it. */
 const VERSION: string = CLI_VERSION;
 
-/** `board update` in the help: the Board CLI's, from its boards; the appOS CLI's, from the appOS site (edition.ts). */
-const UPDATE_HELP = appos()
-  ? `  board update                     The same as alto update: install the appOS CLI the appOS site serves, when it is
+/** `board update` in the help: the Board CLI's, from its boards; the Alto CLI's, from the Alto site (edition.ts). */
+const UPDATE_HELP = alto()
+  ? `  board update                     The same as alto update: install the Alto CLI the Alto site serves, when it is
                                    newer than this one and a signed release; never an older one.`
   : `  board update                     Install the newest board CLI an attached board serves (each Board build serves its
                                    own), when it is newer than this one; never an older one. The CLI does this itself,
@@ -63,12 +63,12 @@ const UPDATE_HELP = appos()
                                    that off. Only npm's global install updates itself; a checkout's CLI updates with
                                    git pull and packages/cli/scripts/install.sh.`;
 
-/** How a session joins, in the help: with the board plugin, by board connect; with the appOS CLI's, from its start (join.ts autoJoin). */
-const JOIN_STREAM_HELP = appos()
-  ? "With the appos plugin every session's monitor follows the board from the session's start."
+/** How a session joins, in the help: with the board plugin, by board connect; with the Alto CLI's, from its start (join.ts autoJoin). */
+const JOIN_STREAM_HELP = alto()
+  ? "With the alto plugin every session's monitor follows the board from the session's start."
   : "In a session that hasn't joined (board connect) the plugin's\n                                   monitor waits quietly, and follows the board once it joins.";
-const JOIN_HELP = appos()
-  ? `                                   With the appos plugin every session is on the board from its start, without this:
+const JOIN_HELP = alto()
+  ? `                                   With the alto plugin every session is on the board from its start, without this:
                                    its hooks act for it until board leave, and in Claude Code the plugin's monitor
                                    brings the events.`
   : `                                   With the board plugin in the session (on for every session, and quiet until one
@@ -88,7 +88,7 @@ Sign-in and boards
                                    host alone. whoami: who you are on each.
   board attach <url> [--name <name> --prefix <PREFIX>] [--routing-template personal|assistant-ui] [--pair <code>]
                                    Attach a board (the URL is in its "Connect an agent" dialog), or by its file's
-                                   address in appOS (https://<host>/<handle>/<folders>/<name>), or its page's URL
+                                   address in Alto (https://<host>/<handle>/<folders>/<name>), or its page's URL
                                    from the address bar (https://<host>/a/<app>/<id>). A new board is set up
                                    with --name and --prefix. Signs you in first when needed. Your own workspace (its
                                    Inbox and sessions) comes too, where the host lists one and none is attached here.
@@ -149,7 +149,7 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    its info and export and names the new one, which the Board page, this CLI and nomOS
                                    follow; --clear takes the mark off. Every id, position and the lane's seqs stay.
   board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links [--json]
-                                   Projects on different boards of your workspace as one (LIFE:appOS AUI:appOS; a
+                                   Projects on different boards of your workspace as one (LIFE:Alto AUI:Alto; a
                                    project by its name or path, Customers/Athena): the Board page over those boards
                                    shows one project with both boards' tasks, each task still on its own board. The link
                                    is your workspace's: each board keeps its projects, and nobody else sees it. unlink:
@@ -586,8 +586,8 @@ function hostsFor(args: Args): string[] {
   return [...new Set([...entries.map(([, entry]) => signInAt(entry.url)), ...(wanted ? [] : signIns())])];
 }
 
-const AFTER_ATTACH = appos()
-  ? `Next: start Claude Code. With the appos plugin (alto setup puts it in Claude Code; the first attach here
+const AFTER_ATTACH = alto()
+  ? `Next: start Claude Code. With the alto plugin (alto setup puts it in Claude Code; the first attach here
 does that), every session follows this board from its start. Any other agent: tell it to run "alto skill" and follow
 what it prints.`
   : `Next:
@@ -888,13 +888,13 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
     const read = new Map<string, DocumentResponse | undefined>();
     for (const b of new Set(links.flat().map((r) => r.board))) read.set(b, await docOf(b).catch(() => undefined));
     const lines = links.map((l) => l.map((r) => named(r, read.get(r.board))));
-    print(io, args, { projectLinks: links }, () => (lines.length ? [`Linked projects (${lines.length}):`, ...lines.map((l) => `  ${l.join(" = ")}`)].join("\n") : "No projects are linked across your boards (board project link LIFE:appOS AUI:appOS links two)."));
+    print(io, args, { projectLinks: links }, () => (lines.length ? [`Linked projects (${lines.length}):`, ...lines.map((l) => `  ${l.join(" = ")}`)].join("\n") : "No projects are linked across your boards (board project link LIFE:Alto AUI:Alto links two)."));
     return 0;
   }
   const refs = await Promise.all(
     rest.map(async (raw) => {
       const m = /^([A-Za-z][A-Za-z0-9]{0,15}):(.+)$/.exec(raw);
-      if (!m) throw new Usage(`"${raw}": name a project as <BOARD>:<project>, as LIFE:appOS or AUI:Customers/Athena.\n${usage}`);
+      if (!m) throw new Usage(`"${raw}": name a project as <BOARD>:<project>, as LIFE:Alto or AUI:Customers/Athena.\n${usage}`);
       const board = m[1]!.toUpperCase();
       const doc = await docOf(board);
       return { ref: { board, project: resolveProject(doc, m[2]!) }, doc };
@@ -2311,7 +2311,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const hosts = hostsFor(args);
       for (const host of hosts) {
         await (await auth(host)).logout();
-        // Every app token cached on this host goes: the boards', the workspace's and its Inbox's, and the appOS CLI's
+        // Every app token cached on this host goes: the boards', the workspace's and its Inbox's, and the Alto CLI's
         // attached files' (all in tokens.json, by URL). Each is an hour's token with no tie to the sign-in; on a
         // personal host another app's is traded again from its own sign-in.
         for (const url of Object.keys(readJson<Record<string, unknown>>(join(configDir(), "tokens.json"), {}))) if (hostOf(url) === hostOf(host)) saveToken(url, undefined);
@@ -2651,8 +2651,8 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
           // The board plugin's monitor: marked as the plugin's, so board connect knows it runs (listening.ts pluginKey),
           // and it follows the board while the session is on it (AUI-767: a join by itself lasts as long as its reason).
           ...(session && { plugin: true, joined: () => !!joinedOf(session, process.env, process.cwd()) }),
-          // The appOS CLI's keeps its lines for a restart in the session (replay.ts): APPOS_REPLAY=0 turns that off.
-          ...(session && appos() && process.env.APPOS_REPLAY !== "0" && { replay: session }),
+          // The Alto CLI's keeps its lines for a restart in the session (replay.ts): ALTO_REPLAY=0 turns that off.
+          ...(session && alto() && process.env.ALTO_REPLAY !== "0" && { replay: session }),
           // A record of the lane, not the agent hearing it (BOARD_HEARS=off: nomOS's feed while nom has the board's channel).
           ...(process.env.BOARD_HEARS === "off" && { copy: true }),
         });
@@ -2787,8 +2787,8 @@ async function onBoardOrUnknown(command: string, argv: string[], args: Args, io:
 
 /** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts); `board install antigravity` (antigravity.ts). */
 async function installCommand(io: Out, args: Args): Promise<number> {
-  // The appOS CLI ships neither plugin (the Antigravity plugin's folder, the Codex marketplace of a Board checkout).
-  if (appos()) throw new Usage("The appOS CLI sets up Claude Code only (alto setup). board install codex and antigravity run from a checkout of assistant-ui/board.");
+  // The Alto CLI ships neither plugin (the Antigravity plugin's folder, the Codex marketplace of a Board checkout).
+  if (alto()) throw new Usage("The Alto CLI sets up Claude Code only (alto setup). board install codex and antigravity run from a checkout of assistant-ui/board.");
   const [harness, ...rest] = args._;
   if (harness === "antigravity" && !rest.length) {
     try {
@@ -2830,8 +2830,8 @@ async function installCommand(io: Out, args: Args): Promise<number> {
 }
 
 /**
- * `board update` (self-update.ts): the newest CLI an attached board serves, now (the appOS CLI's `alto update`: the one
- * the appOS site serves, its own self-update.ts). --background says nothing.
+ * `board update` (self-update.ts): the newest CLI an attached board serves, now (the Alto CLI's `alto update`: the one
+ * the Alto site serves, its own self-update.ts). --background says nothing.
  */
 async function updateCli(io: Out, args: Args): Promise<number> {
   const background = has(args, "background");
@@ -2847,7 +2847,7 @@ async function updateCli(io: Out, args: Args): Promise<number> {
   const me = edition.cli;
   for (const note of result.notes) io.err(`${me}: ${note}`);
   if (result.done === "updated") io.out(`${me} updated to ${cliName(result.to)}, from ${result.source}; it was ${cliName(result.from)}.`);
-  else if (result.done === "current") io.out(`${me} is up to date: ${cliName(result.cli)}. ${appos() ? "The appOS site serves no newer one." : "No attached board serves a newer one."}`);
+  else if (result.done === "current") io.out(`${me} is up to date: ${cliName(result.cli)}. ${alto() ? "The Alto site serves no newer one." : "No attached board serves a newer one."}`);
   else if (result.done === "skipped") io.err(`${me}: ${result.why}`);
   else io.err(`${me}: the update${result.to ? ` to ${cliName(result.to)}` : ""} failed: ${result.why}`);
   return ok ? 0 : 1;
@@ -3008,7 +3008,7 @@ export async function main(given: string[], io: Out = std): Promise<number> {
   // At most once an hour, a newer CLI from an attached board, installed beside this command (self-update.ts).
   if (command !== "update") autoUpdate();
   // A board that answered said a newer CLI is out: one quiet line on stderr, at most once a day (update.ts). Or this
-  // CLI updated itself: one line says so, once. And an npm install says, once a day, that the CLI moved to appOS.
+  // CLI updated itself: one line says so, once. And an npm install says, once a day, that the CLI moved to Alto.
   forgetHeard();
   const nudge = () => {
     const line = nudgeLine();

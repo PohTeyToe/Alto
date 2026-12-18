@@ -1,9 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/dev/server.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dev/server.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board dev-server`: a board on this machine. It is the board app's own engine and HTTP handler (apps/board, loaded
  * as `board-app/node`), served on loopback, in memory or in a SQLite file. Only the caller differs from the cloud:
  * `Authorization: Bearer dev:<member id>` names the person, where the cloud verifies a sign-in. The first caller is
- * the board's owner; every later one is an editor at once (who is on a board is appOS's, and a dev board has no appOS).
+ * the board's owner; every later one is an editor at once (who is on a board is Alto's, and a dev board has no Alto).
  *
  * Beside the board, its owner's workspace with their Inbox (apps/board/src/actor/workspace.ts, inbox.ts) at
  * `<url>/inbox`: in the cloud each person's workspace is an actor of its own; here the board's owner has one, and anyone
@@ -111,7 +111,7 @@ export async function startDevServer(options: DevServerOptions = {}): Promise<De
   try {
     app = (await import(BOARD_APP)) as BoardApp;
   } catch (error) {
-    throw new Error(`The board app is not here to run (${error instanceof Error ? error.message.split("\n")[0] : String(error)}). A local board needs the Board's checkout (assistant-ui/board, pnpm install there; the appOS CLI's copy of this has no board app beside it) and Node 22.18 or later.`);
+    throw new Error(`The board app is not here to run (${error instanceof Error ? error.message.split("\n")[0] : String(error)}). A local board needs the Board's checkout (assistant-ui/board, pnpm install there; the Alto CLI's copy of this has no board app beside it) and Node 22.18 or later.`);
   }
   const people = new Map<string, Profile>();
   let alarm: NodeJS.Timeout | undefined;
@@ -138,13 +138,13 @@ export async function startDevServer(options: DevServerOptions = {}): Promise<De
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
       // The caller comes from the bearer alone, never from headers a client sends.
-      if (typeof value === "string" && name !== "authorization" && !name.startsWith("x-appos-")) headers.set(name, value);
+      if (typeof value === "string" && name !== "authorization" && !name.startsWith("x-alto-")) headers.set(name, value);
     }
     const member = /^Bearer dev:(.+)$/.exec(request.headers.authorization ?? "")?.[1];
     if (member) {
       if (!people.has(member)) people.set(member, { id: member, role: people.size ? "editor" : "owner", name: member });
-      headers.set("x-appos-user", member);
-      headers.set("x-appos-roles", people.get(member)!.role);
+      headers.set("x-alto-user", member);
+      headers.set("x-alto-roles", people.get(member)!.role);
     }
     const hasBody = request.method !== "GET" && request.method !== "HEAD";
     return new Request(`http://localhost${request.url ?? "/"}`, {

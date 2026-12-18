@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -28,12 +28,12 @@ export const MONITOR_TIMEOUT_MS = 1_800_000;
 
 /**
  * The Board CLI is now the Alto CLI's Board module (assistant-ui/alto packages/cli): `alto board <command>`,
- * and `board <command>` through the board command it adds. The appOS site serves it, and this is its install line, which
+ * and `board <command>` through the board command it adds. The Alto site serves it, and this is its install line, which
  * the Board's Connect dialog shows too. npm's @agentbase/board is only the notice that it moved (moved/). This CLI stays
- * for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents come to appos (appOS
- * docs/appos-cli.md, section 4).
+ * for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents come to alto (Alto
+ * assistant-ui/alto packages/cli, section 4).
  */
-export const APPOS_INSTALL = "npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'";
+export const ALTO_INSTALL = "npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'";
 
 /** A shell word: the string in single quotes, each of its own quotes closed, escaped and reopened (as the Board's connect.ts). */
 const shellWord = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;

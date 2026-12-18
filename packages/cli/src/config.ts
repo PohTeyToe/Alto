@@ -1,7 +1,7 @@
-// A copy of assistant-ui/board packages/cli/src/config.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/config.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
- * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the appOS CLI's under
- * `~/.config/appos` (`APPOS_CONFIG_DIR`, edition.ts), which its first command copies from `~/.config/board`:
+ * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the Alto CLI's under
+ * `~/.config/appos` (`ALTO_CONFIG_DIR`, edition.ts), which its first command copies from `~/.config/board`:
  * - `boards.json`: the boards attached here, prefix → actor URL (its CLI URL, by its id: a rename or a move of its file
  *   doesn't change it; never its address, address.ts). The client's own list; no board stores another's address.
  * - `positions/`: how far each agent has read each board's events lane, a file each. The client owns its position.
@@ -11,7 +11,7 @@
  *   the board plugin's hooks (join.ts, AUI-489: a session with the plugin is dormant until it joins).
  * - `tokens.json`: cached app tokens (0600, auth.ts).
  * - `hosts.json`: the issuer each host named at its last sign-in (auth.ts).
- * - `update-nudge.json`: when this machine last said a newer board CLI is out, and that the CLI moved to appOS (update.ts).
+ * - `update-nudge.json`: when this machine last said a newer board CLI is out, and that the CLI moved to Alto (update.ts).
  * - `update-check.json`, `update-news.json`, `update.lock`: when this CLI last checked its boards for a newer one, what
  *   the background update left to say, and the lock that keeps it to one at a time (self-update.ts).
  * - `devices.json`, `nonces/`, `delivered/`, `signed-files.json`: the devices paired here before AUI-738 (only whether
@@ -20,17 +20,17 @@
  * - `coding-agent.json`: the coding agent last picked in `board agent`'s picker, its default next time (AUI-488).
  * - `cwd-sessions.json` (below), `inbox.json` (inbox.ts), `named.json` (join.ts), `posted/` (trust.ts), `streams/`
  *   (listening.ts) and `replay/` (replay.ts): each described where it is read.
- * The appOS CLI keeps its own beside these: `files.json`, `files/` and `setup.json` (its surface.ts, setup.ts).
+ * The Alto CLI keeps its own beside these: `files.json`, `files/` and `setup.json` (its surface.ts, setup.ts).
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { appos } from "./edition.ts";
+import { alto } from "./edition.ts";
 import type { HookFields } from "./hooks.ts";
 import type { Harness } from "./protocol.ts";
 
 export const configDir = () =>
-  (appos() ? process.env.APPOS_CONFIG_DIR : process.env.BOARD_CONFIG_DIR) ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), appos() ? "appos" : "board");
+  (alto() ? process.env.ALTO_CONFIG_DIR : process.env.BOARD_CONFIG_DIR) ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), alto() ? "appos" : "board");
 
 export function readJson<T>(file: string, fallback: T): T {
   try {

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -31,15 +31,15 @@
  * plugin's files again: they may be a newer copy by then (AUI-498). `board connect` reads it to say how the session
  * hears the board: the plugin's monitor, started by the skill, instead of a Monitor of its own.
  *
- * The appOS CLI (edition.ts; appOS docs/appos-cli.md) has no dormant sessions: with the appos plugin, every session
- * follows the boards attached from its start (autoJoin says "appos"), but one the Board CLI runs (boardCliSession). The
+ * The Alto CLI (edition.ts; assistant-ui/alto packages/cli) has no dormant sessions: with the alto plugin, every session
+ * follows the boards attached from its start (autoJoin says "alto"), but one the Board CLI runs (boardCliSession). The
  * marks above still count there: a session that said goodbye is quiet until it registers again.
  */
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { configDir, readJson, sessionState, writeJson } from "./config.ts";
 import { skillOf } from "./connect.ts";
-import { appos } from "./edition.ts";
+import { alto } from "./edition.ts";
 
 /** Named agents by working directory: a new session started there attaches as that agent. */
 type NamedFile = Record<string, { id: string; name: string; bosun?: true }>;
@@ -71,20 +71,20 @@ const joinedFile = (session: string) => join(configDir(), "joined", `${safe(sess
 const pluginFile = (session: string) => join(configDir(), "plugins", `${safe(session)}.json`);
 
 /**
- * A session the Board CLI runs, which the appOS CLI leaves alone so no session registers twice or runs two streams: a
+ * A session the Board CLI runs, which the Alto CLI leaves alone so no session registers twice or runs two streams: a
  * named agent's (BOARD_AGENT or BOARD_JOIN=on, or a folder a standing agent registered in), which stays on the Board CLI until named
- * agents come to appos (appOS docs/appos-cli.md, section 4), and one the Board CLI's `board agent` started (BOARD_LAUNCH
- * without APPOS_LAUNCH, which `alto agent` sets beside it, agent.ts).
+ * agents come to alto (assistant-ui/alto packages/cli, section 4), and one the Board CLI's `board agent` started (BOARD_LAUNCH
+ * without ALTO_LAUNCH, which `alto agent` sets beside it, agent.ts).
  */
-export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.APPOS_LAUNCH !== "1") || !!namedFor(cwd);
+export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.ALTO_LAUNCH !== "1") || !!namedFor(cwd);
 
 /**
  * Why a session joins by itself, with no `board connect`: `board agent` started it, its environment says to (BOARD_JOIN=on,
- * as nom's always-on session; BOARD_AGENT alone names whose it is and doesn't), or its folder's standing agent. The appOS
- * CLI's: every session ("appos"), but a Board CLI session's.
+ * as nom's always-on session; BOARD_AGENT alone names whose it is and doesn't), or its folder's standing agent. The Alto
+ * CLI's: every session ("alto"), but a Board CLI session's.
  */
-export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "appos" | "launch" | "env" | "folder" | undefined {
-  if (appos()) return boardCliSession(env, cwd) ? undefined : "appos";
+export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "alto" | "launch" | "env" | "folder" | undefined {
+  if (alto()) return boardCliSession(env, cwd) ? undefined : "alto";
   if (env.BOARD_LAUNCH) return "launch";
   if (env.BOARD_JOIN === "on") return "env";
   if (namedFor(cwd)) return "folder";
@@ -107,14 +107,14 @@ export const dropJoined = (session: string) => rmSync(joinedFile(session), { for
  * asked at each hook), or it joined before marks said why and BOARD_AGENT couldn't have been the reason. `here`: where
  * the session is now; its folder is the one it started in (startedIn).
  *
- * What it reads, each time it is asked: the environment (BOARD_LAUNCH, BOARD_JOIN, BOARD_AGENT, APPOS_LAUNCH: the
+ * What it reads, each time it is asked: the environment (BOARD_LAUNCH, BOARD_JOIN, BOARD_AGENT, ALTO_LAUNCH: the
  * harness's, fixed for the session), `joined/<session>.json` (`board connect`, a registration, `board leave`),
  * `plugins/<session>.json` (the folder it started in, noted at each start), `named.json` (a standing agent's folder,
  * added or removed at any time) and, for a session from before marks, `sessions/<session>.json`.
  */
-export function joinedOf(session: string, env: NodeJS.ProcessEnv, here: string): "joined" | "appos" | "launch" | "env" | "folder" | "registered" | undefined {
+export function joinedOf(session: string, env: NodeJS.ProcessEnv, here: string): "joined" | "alto" | "launch" | "env" | "folder" | "registered" | undefined {
   const cwd = startedIn(session, here);
-  if (appos() && boardCliSession(env, cwd)) return undefined;
+  if (alto() && boardCliSession(env, cwd)) return undefined;
   const mark = readJson<Mark | undefined>(joinedFile(session), undefined);
   if (mark?.by === "choice") return "joined";
   const auto = autoJoin(env, cwd);
@@ -143,8 +143,8 @@ export const dropPlugin = (session: string) => rmSync(pluginFile(session), { for
  */
 export const startedIn = (session: string, here: string): string => pluginOf(session)?.cwd ?? here;
 
-/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the appos plugin's: `appos-events`). */
-export const monitorName = () => (appos() ? "appos-events" : "board-events");
+/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the alto plugin's: `appos-events`). */
+export const monitorName = () => (alto() ? "appos-events" : "board-events");
 
 /**
  * When the plugin at `root` starts its monitor: "always" (at the session's start, as an older copy of the plugin, or

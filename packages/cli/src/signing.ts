@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/signing.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/signing.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Signed owner words (AUI-465, AUI-738): what a device signs and how a signature is read. Pure WebCrypto, no Node: the
  * board's page signs with it (apps/board/src/ui/device-key.ts) and this CLI checks with it (trust.ts), so both read the
@@ -14,7 +14,7 @@
  * `signature` the device's over the JCS bytes of `{ alg, kid, aud, event, to, iat, nonce, data }`, ES384:
  *
  * - `aud`: the MCP server the words go out on, the file's own (wordsAudience): `<its URL>/api/board/mcp`, or
- *   `<its URL>/api/workspace/mcp` for a session's. Every file of an appOS host shares its origin, so a signature names
+ *   `<its URL>/api/workspace/mcp` for a session's. Every file of an Alto host shares its origin, so a signature names
  *   the file (AUI-596): a host can't move the words to another board. `event`: `owner.words`. `to`: where the words
  *   went: `{ board, task }` (a task's
  *   conversation), `{ board, task, step }` (an answer on a step), `{ board: "workspace", session }` (a session's thread),

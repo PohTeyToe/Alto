@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -71,7 +71,7 @@ export function inboxText(found: { board: string; message: Message; doc: Pick<Do
 }
 
 const PHASE_NAMES: Record<string, string> = { backlog: "Backlog", in_progress: "In progress", final_review: "Final review", completed: "Completed" };
-/** A project's path from the top, its names joined by "/" ("appOS/store"), as the board's document has them. */
+/** A project's path from the top, its names joined by "/" ("Alto/store"), as the board's document has them. */
 export const projectPath = (doc: Pick<DocumentResponse, "projects">, id: string): string => {
   const names: string[] = [];
   for (let at = doc.projects.find((p) => p.id === id); at && names.length < 20; at = at.parent ? doc.projects.find((p) => p.id === at!.parent) : undefined) names.unshift(at.name);
@@ -88,7 +88,7 @@ export const endingKind = (kind: string) => (kind === "cancelled" ? "dropped" : 
 /** How a task can end, as the board's hints name them in `--reason` (`same-as` and the rest, dashes or not). */
 export const ENDING_WORDS = new Set(["done", "no_longer_actionable", "dropped", "cancelled", "untracked", "same_as"]);
 
-/** A project by its id, its path from the top ("appOS/store") or its own name when only one has it. */
+/** A project by its id, its path from the top ("Alto/store") or its own name when only one has it. */
 export const resolveProject = (doc: Pick<DocumentResponse, "projects">, name: string): string => {
   const wanted = name.replace(/^\/+|\/+$/g, "").toLowerCase();
   const byPath = doc.projects.filter((p) => p.id === name || projectPath(doc, p.id).toLowerCase() === wanted);
@@ -126,7 +126,7 @@ export const NEXT: Record<string, string> = {
   reason_required: "Say why in a few words: --note '…' on a finish, --why '…' on a move or a start, --result '…' on a step.",
   agent_not_yours: "Use one of the claimant's agents: board agent list",
   capability_off: "This board doesn't have that. board capabilities lists what it has.",
-  pending_approval: "This board's owner hasn't let you in yet: they open the board once in appOS, then share it with you from appOS's Share sheet.",
+  pending_approval: "This board's owner hasn't let you in yet: they open the board once in Alto, then share it with you from Alto's Share sheet.",
   step_state: "Look at the step's state: board show KEY",
   phase: "Look at what is still open: board show KEY",
   forbidden: "The reason above says who may do it, or what to do instead.",

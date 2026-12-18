@@ -12,7 +12,7 @@
  * ones Alto's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
  * Alto: the cloud refuses it from a CLI.
  *
- * All take `--host <host>`: the Alto site this CLI updates from by default (self-update.ts siteOf, APPOS_SITE: another).
+ * All take `--host <host>`: the Alto site this CLI updates from by default (self-update.ts siteOf, ALTO_SITE: another).
  * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in Alto; the file's address changes.
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
@@ -38,7 +38,7 @@ async function answerOf(host: string, res: Response): Promise<unknown> {
   return answer;
 }
 
-/** The cloud host: --host, else the Alto site (APPOS_SITE, else Alto's own). */
+/** The cloud host: --host, else the Alto site (ALTO_SITE, else Alto's own). */
 const cloudHost = (given: string | undefined) => hostOrigin(given ?? siteOf());
 
 async function call(host: string, init: RequestInit): Promise<unknown> {
@@ -151,7 +151,7 @@ export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
   alto drive rm <file>            Move one of your files to Trash; it is deleted for good after 30 days. To delete it
                                   now, use Delete forever in Alto's Trash.
   alto drive restore <file>       Take one of your files back out of Trash (alto drive ls --all lists them).
-  Every drive command takes --host <host> (default: APPOS_SITE, else ${DEFAULT_SITE}) and uses your
+  Every drive command takes --host <host> (default: ALTO_SITE, else ${DEFAULT_SITE}) and uses your
   sign-in there (alto login <host>).`;
 
 /** `alto drive …`. */

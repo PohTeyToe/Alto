@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -71,7 +71,7 @@ function refusedOf(status: number, parsed: unknown, text: string): Refused {
 export type Identity = { agent?: string; session?: string };
 
 /**
- * The agent each host's sign-in is, where a host signs every CLI in as one of its owner's agents (a personal appOS host,
+ * The agent each host's sign-in is, where a host signs every CLI in as one of its owner's agents (a personal Alto host,
  * such as nomOS's: `nom`), learned from its refusal (`agent_not_yours` with `data.signIn`) and kept in
  * `sign-in-agents.json`. On such a host this CLI's agent is that agent's sub-agent (AUI-1092): `nom/antigravity`,
  * `nom/<session>`, which the Board takes as the sign-in's own; elsewhere it is as it was.
@@ -180,9 +180,9 @@ export class BoardClient {
       "x-board-cli-contract": String(CLI_CONTRACT),
       ...(this.identity.agent && { "x-board-agent": this.identity.agent }),
       ...(this.identity.session && { "x-board-session": this.identity.session }),
-      // The agent inbox's item this command handles (the appOS CLI's `alto … --re <item>`, agent-inbox.ts): the board
+      // The agent inbox's item this command handles (the Alto CLI's `alto … --re <item>`, agent-inbox.ts): the board
       // marks it handled by the write (apps/board/src/engine/agent-inbox.ts).
-      ...(process.env.APPOS_RE && { "appos-re": process.env.APPOS_RE }),
+      ...(process.env.ALTO_RE && { "alto-re": process.env.ALTO_RE }),
       ...extra,
     };
   }

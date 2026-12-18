@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -64,7 +64,7 @@ export class WorkspaceClient extends BoardClient {
 }
 
 /**
- * A board's appOS actor id with its host, from the URL `board attach` takes (`<origin>/api/cloud/cli/app/<did>/actor/<id>`):
+ * A board's Alto actor id with its host, from the URL `board attach` takes (`<origin>/api/cloud/cli/app/<did>/actor/<id>`):
  * the cloud's ids name their host already ("cloud-Board-…"); a host's own ids don't ("Board-…"), so its name goes first.
  * None for a URL of another form (a board on this machine).
  */
@@ -82,12 +82,12 @@ export function actorOfUrl(url: string): string | undefined {
   return /^[A-Z][A-Za-z0-9_]*-[A-Za-z0-9_-]+$/.test(raw) ? `${parsed.host.toLowerCase()}-${raw}` : undefined;
 }
 
-/** A workspace's class in the board app (its manifest's appos.actors); the first builds named it Inbox. */
+/** A workspace's class in the board app (its manifest's alto.actors); the first builds named it Inbox. */
 const WORKSPACE_CLASSES = ["Workspace", "Inbox"];
 
 /**
  * The person's own workspace beside a board, as its CLI URL, from the board's (`<host>/api/cloud/cli/app/<DID>/actor/<id>`):
- * the host lists the person's live workers of the app (appOS's `GET …/cli/app/<DID>/actors`, the list the Board page
+ * the host lists the person's live workers of the app (Alto's `GET …/cli/app/<DID>/actors`, the list the Board page
  * finds it in), and theirs of class Workspace is it (an older one of class Inbox is the same; a Workspace first). None:
  * a URL of another form (a board on this machine), a host that lists nothing there, or no workspace of theirs yet.
  */

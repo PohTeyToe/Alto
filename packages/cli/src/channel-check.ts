@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at cfa3b9a2d3271d2608e539d9f478148a177625c4: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -31,8 +31,8 @@ export const DELIVERY_WAIT_MS = 10_000;
 const PROBE_MS = 15_000;
 
 /**
- * The CLI the channel plugin's `<cli> channel` runs (channel-plugin/.claude-plugin/plugin.json: `board`, or `appos` in
- * the appOS CLI's): the first on the PATH claude gets.
+ * The CLI the channel plugin's `<cli> channel` runs (channel-plugin/.claude-plugin/plugin.json: `board`, or `alto` in
+ * the Alto CLI's): the first on the PATH claude gets.
  */
 export function cliOnPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
   return onPath(edition.cli, env);
