@@ -157,8 +157,8 @@ body {
   background: var(--bg);
 }
 
-/* The header has no ground or line of its own: its bars float over the page, Home, the open apps' tabs and New app at its
-   start, Search and the account at its end. Home and Developer scroll under them (.main's padding keeps their start clear),
+/* The header has no ground or line of its own: its bars float over the page, Home and then the open apps' tabs at its
+   start, New app, Search and the account at its end. Home and Developer scroll under them (.main's padding keeps their start clear),
    and an app's pane starts below (.app-host). The bars are 32px with 8px around them; in an app on a desktop, the active tab is
    42px and runs down into the app window's frame. --header-h is the header's height, with the status bar's inset. */
 .shell {
