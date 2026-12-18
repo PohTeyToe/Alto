@@ -14,6 +14,7 @@ import {
   type Step,
 } from "atif-ui/atif";
 import { attachBefore, piecesOf, writtenText, type Piece as HeredocPiece } from "atif-ui/heredoc";
+import { statementRole, statementsOf, statementState, type Role, type Statement } from "atif-ui/statements";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { File, MultiFileDiff } from "@pierre/diffs/react";
 import * as Popover from "@radix-ui/react-popover";
@@ -555,141 +556,6 @@ function useGuides(ref: RefObject<HTMLSpanElement | null>, parts: Piece[]): Guid
   }, [ref, parts.length]);
   return guides;
 }
-
-/**
- * A shell command's text as a line of the folded command holds it, to compare with what bash ran (the commands Bakeoff
- * recorded): no `if`/`then`/`do` around it, no `&&` or `;` after it, bash's `1>&2` as `>&2`, and no spaces.
- */
-function bare(text: string): string {
-  let t = text.split("\n", 1)[0]!.trim();
-  for (let was = ""; was !== t; ) {
-    was = t;
-    t = t
-      .replace(/^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/, "")
-      .replace(/\s*(?:&&|\|\||\|&|\||;|&)$/, "")
-      .replace(/;\s*(?:then|do)$/, "")
-      .trim();
-  }
-  return t.replace(/(^|\s)1>&/g, "$1>&").replace(/\s+/g, "");
-}
-
-/** Whether a shell command changes state ("edit"), only inspects ("read"), or runs something else ("neutral"). */
-type Role = "edit" | "read" | "neutral";
-
-const EDIT_VERBS = new Set(["tee", "rm", "mv", "cp", "mkdir", "rmdir", "touch", "chmod", "chown", "ln", "install", "patch", "truncate", "dd"]);
-const READ_VERBS = new Set([
-  "ls", "ll", "la", "dir", "cat", "head", "tail", "less", "more", "bat", "nl", "od", "xxd", "hexdump", "strings",
-  "wc", "file", "stat", "readlink", "realpath", "dirname", "basename", "pwd", "cd", "pushd", "popd", "echo", "printf",
-  "true", "false", "test", "[", "[[", "which", "whereis", "type", "hash", "env", "printenv", "uname", "whoami", "id",
-  "hostname", "date", "find", "fd", "locate", "rg", "grep", "egrep", "fgrep", "ag", "ack", "tree", "du", "df", "diff",
-  "cmp", "comm", "sort", "uniq", "cut", "tr", "paste", "column", "awk", "jq", "yq",
-]);
-const PKG_EDIT = new Set(["add", "install", "i", "remove", "rm", "uninstall", "up", "update", "upgrade", "init", "create", "link", "unlink", "patch"]);
-const PKG_READ = new Set(["view", "info", "show", "list", "ls", "why", "outdated", "search", "whoami", "root", "bin", "prefix"]);
-const GIT_EDIT = new Set(["add", "commit", "checkout", "switch", "restore", "reset", "revert", "apply", "rm", "mv", "init", "clone", "merge", "rebase", "cherry-pick", "stash", "tag", "push", "pull", "fetch", "clean"]);
-const GIT_READ = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "ls-tree", "describe", "remote", "blame", "shortlog", "reflog", "cat-file", "check-ignore", "for-each-ref"]);
-
-function statementRole(text: string, ran?: BakeoffCommand | "skipped"): Role {
-  if (ran && ran !== "skipped" && ran.redirects?.some((r) => r.fd === "stdout")) return "edit";
-  const first = text.split("\n", 1)[0]!.trim();
-  // Strip redirections to /dev/null and fd duplications (`2>&1`, `>&2`) before checking for file writes (`>`, `>>`, `>|`).
-  const stripped = first.replace(/(?:[0-9]*&?>>?\|?\s*\/dev\/null|[0-9]*>&[0-9-]+)/g, "");
-  if (/(?:^|[\s'"])(?:1?>>?\|?)(?!&)/.test(stripped)) return "edit";
-  let rest = first;
-  for (let was = ""; was !== rest; ) {
-    was = rest;
-    rest = rest
-      .replace(/^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/, "")
-      .replace(/^(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S*)\s+)+/, "")
-      .replace(/^(?:sudo|command|builtin|exec|time|env)\s+(?:-\S+\s+)*/, "")
-      .trim();
-  }
-  const tokens = rest.split(/\s+/).filter(Boolean);
-  const cmd = tokens[0]?.split("/").pop();
-  if (!cmd) return "neutral";
-  if (EDIT_VERBS.has(cmd)) return "edit";
-  if (cmd === "sed" || cmd === "perl") return tokens.some((t) => /^-[a-zA-Z]*i/.test(t) || t === "--in-place") ? "edit" : "read";
-  const sub = tokens.slice(1).find((t) => !t.startsWith("-"));
-  if (cmd === "git") return sub && GIT_EDIT.has(sub) ? "edit" : sub && GIT_READ.has(sub) ? "read" : "neutral";
-  if (cmd === "pnpm" || cmd === "npm" || cmd === "yarn" || cmd === "bun") {
-    return sub && PKG_EDIT.has(sub) ? "edit" : sub && PKG_READ.has(sub) ? "read" : "neutral";
-  }
-  if (cmd === "pip" || cmd === "pip3" || cmd === "uv" || cmd === "cargo" || cmd === "brew" || cmd === "apt" || cmd === "apt-get") {
-    return sub && PKG_EDIT.has(sub) ? "edit" : "neutral";
-  }
-  if (READ_VERBS.has(cmd)) return "read";
-  return "neutral";
-}
-
-/** A command of the folded command: where its text is (lines and columns), its role, and what Bakeoff recorded of its run. */
-interface Statement {
-  line: number;
-  start: number;
-  endLine: number;
-  end: number;
-  role: Role;
-  /** The next command in the pipeline when this statement's stdout is piped into it (`pnpm build | tail -30`). */
-  pipedTo?: string;
-  /** The last time it ran (a loop's body runs more than once), or "skipped": it never did. */
-  ran: BakeoffCommand | "skipped";
-}
-
-/**
- * The commands of the folded command, when Bakeoff recorded the call's (packages/atif's bakeoff.ts): one a line, as
- * cmdfold lays them out, its text without its indentation, an `if`/`do` around it or the `&&` or `;` after it; a
- * heredoc's command reaches to its closing word. Recorded commands are matched to lines in order, a line after the one
- * before or, when a loop goes round again, from the top; a command line no record matches never ran.
- */
-function statementsOf(lines: string[], parts: HeredocPiece[], recorded: BakeoffCommand[]): Statement[] {
-  const keys = lines.map((l) => bare(l));
-  const commandLine = lines.map((l) => /^(?!(?:done|fi|esac|\}|\)|else|then|do)\W*$)/.test(l.trim()));
-  /** A heredoc's opening line: the line of its closing word. */
-  const closes = new Map<number, number>();
-  for (const [i, p] of parts.entries()) {
-    if (p.body || p.closes) for (let j = p.from; j < p.from + p.text.split("\n").length; j++) commandLine[j] = false;
-    if (p.opens) closes.set(p.from + p.text.split("\n").length - 1, parts.slice(i + 1).find((q) => q.closes)?.from ?? -1);
-  }
-  const ran = new Map<number, BakeoffCommand>();
-  const paren = new Set<number>();
-  let at = 0;
-  for (const c of recorded) {
-    const key = bare(c.text);
-    const match = (i: number) => commandLine[i] && (keys[i] === key || (keys[i]!.replace(/\)+$/, "") === key && paren.add(i) !== undefined));
-    let i = keys.findIndex((_, j) => j >= at && match(j));
-    if (i < 0) i = keys.findIndex((_, j) => match(j));
-    if (i < 0) continue;
-    ran.set(i, c);
-    at = i + 1;
-  }
-  const out: Statement[] = [];
-  lines.forEach((l, i) => {
-    if (!commandLine[i] || !l.trim()) return;
-    let start = l.length - l.trimStart().length;
-    let end = l.trimEnd().length;
-    for (let was = -1; was !== start + end * 1e4; ) {
-      was = start + end * 1e4;
-      const head = /^(?:[({!]|(?:if|elif|while|until|then|do|else)\s)\s*/.exec(l.slice(start, end));
-      if (head) start += head[0].length;
-      const tail = /\s*(?:(?:&&|\|\||\|&|\||;|&)|;\s*(?:then|do))$/.exec(l.slice(start, end));
-      if (tail) end -= tail[0].length;
-      if (paren.has(i) && l[end - 1] === ")" && ran.has(i)) end--;
-    }
-    const close = closes.get(i);
-    const last = close !== undefined && close >= 0 ? close : i;
-    const hit = ran.get(i) ?? "skipped";
-    const pipes = /(?:^|[^|])\|&?$/.test(lines[i]!.trimEnd()) || (last !== i && /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd()));
-    out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, role: statementRole(l.slice(start, end), hit), ran: hit, ...(pipes && { pipedTo: "" }) });
-  });
-  for (let i = 0; i < out.length; i++) {
-    if (out[i]!.pipedTo === "") {
-      const next = out[i + 1];
-      out[i]!.pipedTo = next ? lines[next.line]!.slice(next.start, next.endLine === next.line ? next.end : undefined).trim() : undefined;
-    }
-  }
-  return out;
-}
-
-const statementState = (s: Statement) => (s.ran === "skipped" ? "skipped" : s.ran.exit_code === undefined ? "unknown" : s.ran.exit_code === 0 ? "done" : "failed");
 
 /** A statement's boxes, in the command's box: one a line it takes, from its first character to its last. */
 type Boxes = { left: number; top: number; width: number; height: number }[];
