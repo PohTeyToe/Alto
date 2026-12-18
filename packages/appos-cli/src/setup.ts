@@ -208,12 +208,20 @@ function otherAppos(): string | undefined {
   return alto ? undefined : onlyAppos(found, argv1);
 }
 
-/** Whether `file` is a small script that runs this CLI: it names its path (`argv1`'s, or the package's), $HOME spelled out. */
+/**
+ * Whether `file` is a small script that runs this CLI: its `exec` names a path ($HOME spelled out) that resolves to
+ * this CLI's own file, as `argv1` does. Naming a folder isn't enough: another program can live in npm's bin folder.
+ */
 function wraps(file: string, argv1: string): boolean {
   try {
     if (statSync(file).size > 4096) return false;
-    const text = readFileSync(file, "utf8").replaceAll("${HOME}", homedir()).replaceAll("$HOME", homedir());
-    return text.includes(argv1) || text.includes(CLI_DIR) || text.includes(dirname(argv1));
+    const text = readFileSync(file, "utf8");
+    const self = realpathSync(argv1);
+    for (const m of text.matchAll(/\bexec\s+(?:"([^"]+)"|(\S+))/g)) {
+      const target = (m[1] ?? m[2]!).replaceAll("${HOME}", homedir()).replaceAll("$HOME", homedir()).replace(/^~(?=\/)/, homedir());
+      if (existsSync(target) && realpathSync(target) === self) return true;
+    }
+    return false;
   } catch {
     return false;
   }
