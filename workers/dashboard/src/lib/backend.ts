@@ -408,12 +408,12 @@ async function joinedByShell(app: BackendApp, path: string, method: string, body
  * A JSON call the shell makes to one LiveWorker (`/actor/<id>/<call>`), on the host its id names. `accept`: what the
  * answer may be, for a call whose answer isn't plain JSON (a file's MCP server's).
  */
-async function actorCall(app: BackendApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal, accept?: string): Promise<Response> {
+async function actorCall(app: BackendApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal, accept?: string, more?: Record<string, string>): Promise<Response> {
   const path = `/actor/${id}/${call}`;
   const req = {
     method,
     path,
-    headers: new Headers({ [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(accept && { accept }) }),
+    headers: new Headers({ [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(accept && { accept }), ...more }),
     ...(body === undefined ? {} : { body: new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer }),
     ...(signal && { signal }),
   };
@@ -449,6 +449,60 @@ export async function mcpListing(app: BackendApp, id: string): Promise<McpListin
     mcpList<{ events?: McpEvent[] }>(app, id, "events/list", signal).catch(() => ({ events: [] })),
   ]);
   return { tools: tools.tools ?? [], events: events.events ?? [] };
+}
+
+/** The MCP revision whose subscriptions/listen tells a client its server's tools changed. */
+const LISTEN_REVISION = "2026-07-28";
+
+/**
+ * Calls `changed` each time a file's MCP server says its tools changed (subscriptions/listen, notifications/tools/
+ * list_changed), until `signal` aborts or the server ends the stream (a restart, a new build). Throws when it won't
+ * listen: a server from before the 2026-07-28 revision, or a host that refuses.
+ */
+export async function mcpToolsChanged(app: BackendApp, id: string, changed: () => void, signal: AbortSignal): Promise<void> {
+  const res = await actorCall(
+    app,
+    id,
+    "mcp",
+    "POST",
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "subscriptions/listen",
+      params: {
+        notifications: { toolsListChanged: true },
+        _meta: { "io.modelcontextprotocol/protocolVersion": LISTEN_REVISION, "io.modelcontextprotocol/clientCapabilities": {} },
+      },
+    },
+    signal,
+    "application/json, text/event-stream",
+    { "mcp-method": "subscriptions/listen", "mcp-protocol-version": LISTEN_REVISION },
+  );
+  if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("text/event-stream")) {
+    await res.body?.cancel().catch(() => {});
+    throw new CloudError("mcp", `The file's server won't say when its tools change (${res.status}).`);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buffer += value;
+      const messages = buffer.split(/\r?\n\r?\n/);
+      buffer = messages.pop() ?? "";
+      for (const message of messages) {
+        const data = message.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n");
+        try {
+          if ((JSON.parse(data) as { method?: unknown }).method === "notifications/tools/list_changed") changed();
+        } catch {
+          // A keepalive, or not JSON: nothing changed.
+        }
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
 }
 
 /** A host's refusal, as a CloudError: its JSON error, else its status. */

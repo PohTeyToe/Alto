@@ -11,6 +11,7 @@ import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
+import { TabTools } from "./components/TabTools";
 import { SidebarToggle, WithSidebar, useSidebar } from "./components/Sidebar";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
@@ -370,6 +371,7 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         <span className="app-tab-name">{name}</span>
         {info?.dev && <span className="dev-tag">dev</span>}
       </NavLink>
+      <TabTools id={id} name={name} />
       <button
         className="app-tab-close"
         aria-label={`Close ${name}`}

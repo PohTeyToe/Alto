@@ -2,11 +2,15 @@ import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode
 
 type PopoverProps = Omit<ComponentPropsWithoutRef<"button">, "content"> & {
   content: ReactNode;
+  /** The panel's own class, beside "popover". */
+  panelClassName?: string;
+  /** Told as the panel shows and hides. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 /** An informative popover on a button. Hover or keyboard focus previews it. Pressing the
  * button also shows it on touch screens, without taking over the button's own action. */
-export function Popover({ content, children, onClick, ...button }: PopoverProps) {
+export function Popover({ content, panelClassName, onOpenChange, children, onClick, ...button }: PopoverProps) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -51,7 +55,16 @@ export function Popover({ content, children, onClick, ...button }: PopoverProps)
       >
         {children}
       </button>
-      <div id={id} ref={panel} className="popover" role="tooltip" popover="auto" onPointerEnter={stay} onPointerLeave={leave}>
+      <div
+        id={id}
+        ref={panel}
+        className={panelClassName ? `popover ${panelClassName}` : "popover"}
+        role="tooltip"
+        popover="auto"
+        onPointerEnter={stay}
+        onPointerLeave={leave}
+        onToggle={(e) => onOpenChange?.(e.newState === "open")}
+      >
         {content}
       </div>
     </>

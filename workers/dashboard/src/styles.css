@@ -528,6 +528,11 @@ body {
     right: 5px;
   }
 
+  .shell.in-app .app-tab:not(.active) .app-tab-tools {
+    top: 5px;
+    right: 27px;
+  }
+
   .shell.in-app .app-tab.active {
     z-index: 2;
     height: 42px;
@@ -550,6 +555,11 @@ body {
   .shell.in-app .app-tab.active .app-tab-close {
     top: 5px;
     right: 5px;
+  }
+
+  .shell.in-app .app-tab.active .app-tab-tools {
+    top: 5px;
+    right: 27px;
   }
 
   .shell.in-app .app-tab.active .app-tab-flare {
@@ -591,7 +601,8 @@ body {
 
 /* Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused
    from the keyboard, and the name fades out under it. A touch screen has no hover: there the tab that is shown has it. */
-.app-tab-close {
+.app-tab-close,
+.app-tab-tools {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -615,34 +626,53 @@ body {
     color 150ms cubic-bezier(0.215, 0.61, 0.355, 1),
     opacity 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
 }
+/* TabTools.tsx: the tools a tab's file serves agents, on a button as quiet as Close, just before it. A tab with it
+   keeps some of its name while both show. */
+.app-tab-tools {
+  right: 26px;
+}
+.app-tab:has(.app-tab-tools) {
+  min-width: 120px;
+}
 @media (hover: hover) {
-  .app-tab:hover .app-tab-close {
+  .app-tab:hover :is(.app-tab-close, .app-tab-tools) {
     opacity: 1;
     pointer-events: auto;
   }
   .app-tab:hover .app-tab-link {
     mask-image: linear-gradient(to left, transparent 24px, #000 40px);
   }
+  .app-tab:has(.app-tab-tools):hover .app-tab-link {
+    mask-image: linear-gradient(to left, transparent 46px, #000 62px);
+  }
 }
-.app-tab-close:focus-visible {
+:is(.app-tab-close, .app-tab-tools):focus-visible,
+.app-tab-tools.open {
   opacity: 1;
   pointer-events: auto;
 }
 .app-tab:has(.app-tab-close:focus-visible) .app-tab-link {
   mask-image: linear-gradient(to left, transparent 24px, #000 40px);
 }
+.app-tab:has(.app-tab-tools:is(:focus-visible, .open)) .app-tab-link {
+  mask-image: linear-gradient(to left, transparent 46px, #000 62px);
+}
 @media (hover: none) {
-  .app-tab.active .app-tab-close {
+  .app-tab.active :is(.app-tab-close, .app-tab-tools) {
     opacity: 1;
     pointer-events: auto;
   }
   .app-tab.active .app-tab-link {
     padding-right: 28px;
   }
+  .app-tab.active:has(.app-tab-tools) .app-tab-link {
+    padding-right: 50px;
+  }
 }
 
 /* A little more to hit than it shows. */
-.app-tab-close::after {
+.app-tab-close::after,
+.app-tab-tools::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -652,9 +682,57 @@ body {
   translate: -50% -50%;
 }
 
-.app-tab-close:hover {
+.app-tab-close:hover,
+.app-tab-tools:is(:hover, .open) {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* The list: under the tab, each tool's name and the first line of what it does. */
+.popover.tab-tools {
+  position-area: bottom span-right;
+  margin: 8px 0 0;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+}
+.popover.tab-tools .tab-tools-head {
+  margin: 0;
+  padding: 6px 8px 4px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.popover.tab-tools p {
+  margin: 0;
+  padding: 6px 8px;
+}
+.popover.tab-tools p.error {
+  margin: 4px;
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.popover.tab-tools ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.popover.tab-tools li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: calc(var(--radius-lg) - 4px);
+}
+.popover.tab-tools li code {
+  color: var(--ink);
+}
+.popover.tab-tools li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
 }
 
 
