@@ -4,15 +4,15 @@
 //   node scripts/deploy.mjs build <dir>    packs the CLI into <dir>/cli and builds the dashboard and sandbox, side by
 //                                          side, and loads the app backends' runtime
 //                                          modules in workerd (check-runtime.mjs). No secret.
-//   node scripts/deploy.mjs sign <dir>     signs the CLI's release: APPOS_CLI_RELEASE_KEY. Runs only site.mjs --sign,
+//   node scripts/deploy.mjs sign <dir>     signs the CLI's release: ALTO_CLI_RELEASE_KEY. Runs only site.mjs --sign,
 //                                          no installed package.
 //   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN: uploads new versions of cloud, sandbox (each only
 //                                          when it changed: deploy-worker.mjs) and the dashboard, none live yet; then
 //                                          puts cloud and sandbox live, then the dashboard, since it calls them.
-// APPOS_DEPLOY_SHA is the commit (each Worker version's message, which nomOS's prod watcher reads).
+// ALTO_DEPLOY_SHA is the commit (each Worker version's message, which nomOS's prod watcher reads).
 //
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
-// and again right before the dashboard's promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
+// and again right before the dashboard's promote, deploy looks at the live dashboard's tag and at main's head (ALTO_DEPLOY_MAIN_URL,
 // below). When main moved on, or a newer commit is live (a deploy by hand beside the runner, or a late one, say), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
 // one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs).
 //
@@ -24,6 +24,11 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
+
+// A runner from before the Alto rename hands these under their APPOS_ names.
+for (const name of ["DEPLOY_SHA", "DEPLOY_MAIN_URL", "DEPLOY_MAIN_TOKEN", "CLI_RELEASE_KEY"]) {
+  if (process.env[`ALTO_${name}`] === undefined && process.env[`APPOS_${name}`] !== undefined) process.env[`ALTO_${name}`] = process.env[`APPOS_${name}`];
+}
 
 const [step, dirArg] = process.argv.slice(2);
 if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
@@ -42,7 +47,7 @@ const started = Date.now();
 const time = execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" }).trim();
 // node_modules/.bin first, as a pnpm script has it: deploy-worker.mjs runs wrangler, and is run by node itself.
 // The live site's CLI release: a CLI that packs the same keeps it (site.mjs), so the dashboard's files stay as they were.
-const ALTO_CLI_LIVE_URL = "https://appos.assistant-ui.workers.dev/appos-cli.json";
+const ALTO_CLI_LIVE_URL = "https://alto-os.com/appos-cli.json";
 const env = { ...process.env, PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, ALTO_CLI_BUILD: time, ALTO_DEPLOY_TIME: time, ALTO_CLI_LIVE_URL };
 
 /** Each running part's process group: killed at the deadline, and when this is told to stop (the runner's limit). */
@@ -122,18 +127,18 @@ async function newerLive() {
 }
 
 /**
- * main's head on GitHub, when the caller says where to ask (APPOS_DEPLOY_MAIN_URL, answering with the sha, with
- * APPOS_DEPLOY_MAIN_TOKEN as its bearer): the runner's own /main, or GitHub's API for a deploy by hand.
+ * main's head on GitHub, when the caller says where to ask (ALTO_DEPLOY_MAIN_URL, answering with the sha, with
+ * ALTO_DEPLOY_MAIN_TOKEN as its bearer): the runner's own /main, or GitHub's API for a deploy by hand.
  */
 async function mainMoved() {
-  const url = process.env.APPOS_DEPLOY_MAIN_URL;
+  const url = process.env.ALTO_DEPLOY_MAIN_URL;
   if (!url) return undefined;
   try {
-    const token = process.env.APPOS_DEPLOY_MAIN_TOKEN;
+    const token = process.env.ALTO_DEPLOY_MAIN_TOKEN;
     const res = await fetch(url, { headers: { accept: "application/vnd.github.sha", ...(token && { authorization: `Bearer ${token}` }) }, signal: AbortSignal.timeout(10_000) });
     const head = (await res.text()).trim();
     if (!res.ok || !/^[0-9a-f]{40}$/.test(head)) throw new Error(`${res.status} ${head.slice(0, 100)}`);
-    return head !== process.env.APPOS_DEPLOY_SHA ? head : undefined;
+    return head !== process.env.ALTO_DEPLOY_SHA ? head : undefined;
   } catch (e) {
     console.log(`${gh ? "::warning::" : ""}Couldn't read main's head (${e.message}): deploying without that check.`);
   }

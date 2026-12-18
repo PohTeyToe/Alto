@@ -47,7 +47,9 @@ export type {
   Usage as LanguageModelUsage,
 } from "./language-model.ts";
 
-const VERSION_KEY = "appos:version";
+const VERSION_KEY = "alto:version";
+/** Its name before the Alto rename: read when the new one isn't there yet. */
+const OLD_VERSION_KEY = "appos:version";
 /** Request bodies through the handle, like the cloud's own cap. */
 const MAX_BODY = 1024 * 1024;
 
@@ -683,7 +685,7 @@ async function readVersion() {
   const label = labelOf(h);
   let stored: string | null = null;
   try {
-    stored = localStorage.getItem(VERSION_KEY);
+    stored = localStorage.getItem(VERSION_KEY) ?? localStorage.getItem(OLD_VERSION_KEY);
     localStorage.setItem(VERSION_KEY, label);
   } catch {
     /* storage blocked: every launch looks like a first one */

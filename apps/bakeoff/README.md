@@ -115,5 +115,5 @@ What's left: the containers share the host's kernel, so a run can still press on
 host (its memory, its tables, its locks) past the limits above. Before Alto Cloud runs crafts for anyone, run each
 runner in a microVM (Firecracker or Kata Containers, say), with a kernel of its own.
 
-In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/appos/keys/appos-bakeoff.pem`) uploads it.
+In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/alto/keys/appos-bakeoff.pem`) uploads it.
 Install: `https://appos.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.wbn`.

@@ -16,7 +16,7 @@
 //      meanwhile: fetch, rebase and push again, up to 5 times, checking again only what came in touches, and whatever
 //      wasn't checked before
 // A land that fails at a step (fetch, rebase, install, the check, push) leaves a line in the machine's failure log,
-// ~/.local/state/appos/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
+// ~/.local/state/alto/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
 // first line. It never stashes, force-pushes or skips the pre-push hook.
 //
 // land({ name, checks }) — `name` says whose land it is in the failure log ("Alto", "Board"); `checks` (optional):
@@ -61,7 +61,7 @@ function appendFailure(line) {
   if (process.env.NOMOS_NO_REPORT || process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === "test" || process.env.VITEST) return;
   try {
     const home = process.env.HOME || homedir();
-    const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "appos");
+    const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "alto");
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, "land-failures.log"), `${new Date().toISOString()} ${home && home !== "/" ? line.split(home).join("~") : line}\n`);
   } catch {}

@@ -140,7 +140,7 @@ When you install an unsigned `.wbn` or make a dev app, Alto makes a new Ed25519 
 
 The key lives only in this browser's storage. Clearing site data for Alto loses it, and with it the app's origin: the app can be installed again, but as a new app with empty data. There is no key backup yet.
 
-`alto push` does the same from the command line. It keeps one key per folder in `~/.config/appos/keys/`.
+`alto push` does the same from the command line. It keeps one key per folder in `~/.config/alto/keys/`.
 
 ## Forks
 

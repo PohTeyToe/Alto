@@ -15,11 +15,11 @@ the Board is the one app with events and hooks here (`src/edition.ts` says which
 Needs Node 22.18 or later.
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz'
 alto attach '<board URL or address>'
 ```
 
-The Alto site serves the package (`/appos-cli.tgz`) and which release it is (`/appos-cli.json`); there is no npm
+The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`; `/appos-cli.*` too, for CLIs from before the Alto rename); there is no npm
 package. The first `alto attach` installs the Alto plugin in Claude Code for every session (`claude plugin install
 appos@appos`, from this package's own marketplace, `.claude-plugin/marketplace.json`), and a `board` command beside
 `appos` when no `board` is on the PATH. Once `board` is that command, it takes the Board CLI's plugin
@@ -29,10 +29,10 @@ Switching from the Board CLI installed with npm is one line, which the Board CLI
 `@agentbase/board` offers to run:
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && alto setup
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz' && npm rm -g @agentbase/board && alto setup
 ```
 
-The first appos command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/appos` (the boards
+The first alto command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/alto` (the boards
 attached, app tokens, sessions) and leaves the old folder as it was (`src/setup.ts` migrateConfig).
 
 ## Every session
@@ -72,7 +72,7 @@ in a row with nothing handled; then it lets go, and the board notes that the age
 A session's own stream (the plugin's monitor) keeps the lines it prints, timed, in `replay/<session>.json`. When a
 stream restarts in a session it prints, in order: up to 10 lines the old stream printed in its last 30 s, marked
 `[replay]`; the events it missed, marked `"missed": true`; then what still waits. Past 20 missed events it prints one
-line and writes a recap file to `~/.cache/appos/recaps/` instead, and moves on to the newest event (`src/replay.ts`).
+line and writes a recap file to `~/.cache/alto/recaps/` instead, and moves on to the newest event (`src/replay.ts`).
 `ALTO_REPLAY=0` turns it off.
 
 ## Updates
@@ -81,7 +81,7 @@ At most once an hour, and when `alto agent` starts, a command checks the site in
 signed release where this CLI is (`src/self-update.ts`); the next command says so in one line. `alto update` does it
 now; `ALTO_AUTO_UPDATE=0` turns the background one off. A release is signed where it is deployed: the deploy
 (`scripts/deploy.mjs`, run by the deploy runner) packs the CLI into a folder of its own
-(`scripts/site.mjs`), signs it in a step of its own with the `APPOS_CLI_RELEASE_KEY` secret (an Ed25519 private key, PEM), and copies it
+(`scripts/site.mjs`), signs it in a step of its own with the `ALTO_CLI_RELEASE_KEY` secret (an Ed25519 private key, PEM), and copies it
 into the built site. The CLI installs only a release one of the public keys
 pinned in `src/release.ts` signed, over the package's exact bytes, its name, version, stamp and release build (its
 commit's time), never an older one. A CLI from before the key was pinned there doesn't update itself: install
@@ -94,7 +94,7 @@ The Board module is a copy of the Board CLI's code (assistant-ui/board `packages
 how this CLI updates), three of its docs (`docs/contract.md`, what it needs from a board, plus the Codex and Antigravity
 integration notes) and its README
 (`docs/board-cli.md`, which says what the module does: where it says `board`, read `alto board`). That manual is the
-Board CLI's, so in the Alto edition read it with these changes: the config folder is `~/.config/appos`
+Board CLI's, so in the Alto edition read it with these changes: the config folder is `~/.config/alto`
 (`ALTO_CONFIG_DIR`), updates come from the Alto site (above, Install; not npm), a session follows the attached boards
 from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each file names the
 Board commit it was copied at, and `board.json` has the commit and each file's SHA-256. Where the two CLIs differ (the

@@ -22,5 +22,5 @@ light stand-in, so marks are on a whole block, and there are no links, nested li
 holds 2000 blocks of 20,000 characters, and 2,000,000 characters in all; the page puts back an edit past a limit and
 says why.
 
-Not in the App Store yet. Release: `pnpm app publish docs` (key `~/.config/appos/keys/appos-docs.pem`), then add it to
+Not in the App Store yet. Release: `pnpm app publish docs` (key `~/.config/alto/keys/appos-docs.pem`), then add it to
 `workers/dashboard/public/apps/catalog.json`. See it with no shell: `pnpm app:stub docs`.

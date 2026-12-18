@@ -10,7 +10,7 @@
 // or the folder itself) is packed into a .wbn and signed in its own sections (swbn/integrity.ts signBundle).
 // An app's identity is a DID: the key's own did:key by default, or a
 // did:web / did:plc whose DID document lists the key. `push` signs with a
-// key kept per folder in ~/.config/appos/keys/, so the app keeps its
+// key kept per folder in ~/.config/alto/keys/, so the app keeps its
 // did:key, origin and data across pushes.
 //
 // Every bundle signed here has a build (alto.build; workers/dashboard/src/lib/swbn/release.ts): a copy runs no build
@@ -42,7 +42,7 @@ import { SignedOut } from "../src/auth.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
- * The Alto repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/alto.mjs's
+ * The Alto repo these commands look in for .alto-token, its Vite and its Next adapter, as scripts/alto.mjs's
  * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout, or the bakeoff kit that has the
  * repo's layout), this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
  * one-file CLI (the dev server's /__alto/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
@@ -64,8 +64,8 @@ const CLI_VERSION = "0.0.1";
 const USAGE =
   "usage:\n" +
   "  alto push <dir|file.wbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
-  "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
-  "  alto dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
+  "             [--url <alto-url>] [--token <token>] [--no-build]\n" +
+  "  alto dev <dir> [--name <slot>] [--url <alto-url>] [--token <token>] [--no-build] [--no-open]\n" +
   "             push, open it in Alto, then rebuild and push again on every change; a manifest's did:web or\n" +
   "             did:plc runs there as the dev key's did:key\n" +
   "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
@@ -92,7 +92,7 @@ const USAGE =
   "  alto git-credential --origin <Alto origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
   "  alto --version\n" +
-  "  token: --token, $ALTO_TOKEN, or a .appos-token file in the Alto repo or this folder\n" +
+  "  token: --token, $ALTO_TOKEN, or a .alto-token file in the Alto repo or this folder\n" +
   "  url:   --url, $ALTO_URL, default http://localhost:10031\n" +
   "  cloud: secrets' --cloud or git-setup's origin, else $ALTO_SITE, else https://appos.assistant-ui.workers.dev\n" +
   "  ALTO_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
@@ -156,11 +156,14 @@ function parseArgs(argv, cmd) {
 function findToken(flag) {
   if (flag) return flag;
   if (process.env.ALTO_TOKEN) return process.env.ALTO_TOKEN.trim();
+  // .appos-token: its name before the Alto rename.
   for (const dir of [repo, process.cwd()]) {
-    const f = join(dir, ".appos-token");
-    if (existsSync(f)) return readFileSync(f, "utf8").trim();
+    for (const name of [".alto-token", ".appos-token"]) {
+      const f = join(dir, name);
+      if (existsSync(f)) return readFileSync(f, "utf8").trim();
+    }
   }
-  die("No token. Pass --token, set ALTO_TOKEN, or put it in .appos-token in this folder (Alto's dev server writes one at its repo's root).");
+  die("No token. Pass --token, set ALTO_TOKEN, or put it in .alto-token in this folder (Alto's dev server writes one at its repo's root).");
 }
 
 function run(cmd, args, cwd, env) {
@@ -343,13 +346,19 @@ function resolveDid(flag, privateKey, declared) {
   return did;
 }
 
-/** Where push and dev keep the keys they make, and their build counters: ~/.config/appos/keys. */
+/** The Alto CLI's config folder, ~/.config/alto: ~/.config/appos while that is there and this isn't (before the Alto rename). */
+function configFolder() {
+  const home = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
+  return existsSync(join(home, "alto")) || !existsSync(join(home, "appos")) ? join(home, "alto") : join(home, "appos");
+}
+
+/** Where push and dev keep the keys they make, and their build counters: ~/.config/alto/keys. */
 function keysDir() {
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "appos", "keys");
+  return join(configFolder(), "keys");
 }
 
 /**
- * The stable dev key for a folder or file: ~/.config/appos/keys/<name>-<hash>.pem.
+ * The stable dev key for a folder or file: ~/.config/alto/keys/<name>-<hash>.pem.
  * `alto dev` uses its own (<name>-dev-<hash>.pem), so the dev slot is a
  * separate app, with its own origin and data, from what `alto push` installs.
  */
@@ -1229,7 +1238,7 @@ async function mintSecretsSig(payload, mint) {
 // `git clone <Alto>/<handle>/<folders>/<name>.git` for a file shared with you: Alto answers 401, git asks this
 // helper, and the helper signs in to that one file through Alto's OAuth server: the person allows it on Alto's own
 // page (a browser), PKCE S256, a loopback redirect, `alto_via: "git"`. It keeps each file's tokens in
-// ~/.config/appos/git/ (0600), refreshes them before they run out, and hands git the access token as the password
+// ~/.config/alto/git/ (0600), refreshes them before they run out, and hands git the access token as the password
 // (git sends Basic; Alto reads a file token there). It never prints a token or puts one in a URL. It is pinned to
 // one Alto (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
 // it sign in or ask for consent anywhere else. `alto git-setup` points git at it for that origin.
@@ -1264,7 +1273,7 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 class GitError extends Error {}
 
-const gitDir = () => join(homedir(), ".config", "appos", "git");
+const gitDir = () => join(configFolder(), "git");
 const b64url = (bytes) => Buffer.from(bytes).toString("base64url");
 const sha256Hex = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
@@ -1819,7 +1828,7 @@ function gitSetup(target) {
   git("--add", `${key}.helper`, helper);
   git(`${key}.useHttpPath`, "true");
   console.log(`git signs in to ${u.origin} through Alto now: the first clone, fetch or push of a file's repository`);
-  console.log("opens Alto to allow it, once per file. Tokens are kept in ~/.config/appos/git/.");
+  console.log("opens Alto to allow it, once per file. Tokens are kept in ~/.config/alto/git/.");
   const list = helpersFor(u.origin);
   const mine = list.findIndex((h) => h.value === helper);
   const after = mine < 0 ? list : list.slice(mine + 1);

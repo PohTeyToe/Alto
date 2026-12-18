@@ -4,7 +4,7 @@
 // did:web:alto-os.com:apps:<app>, which the same Worker serves on alto-os.com with the same keys and AltoMovedFrom.
 //
 //   node scripts/app-moves.mjs prove     signs each move's proof with the app's key on this machine
-//                                        (~/.config/appos/keys/appos-<app>.pem, the nomOS secret APPOS_<APP>_KEY), else
+//                                        (~/.config/alto/keys/appos-<app>.pem, the nomOS secret APPOS_<APP>_KEY), else
 //                                        the one Mint holds (once the new document is live), into
 //                                        workers/dashboard/app-moves.json, checked against the old document's keys
 //   node scripts/app-moves.mjs dry-run   what `flip` changes, read live: per app, the entry its old document gains,
@@ -14,8 +14,8 @@
 //                                        start for each app. Simon's to approve; nothing here lands it.
 import { createPrivateKey, sign } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { configDir } from "./config-dir.mjs";
 import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, oldApp, oldDid, oldDocument, OLD_HOST } from "../workers/dashboard/app-moves.ts";
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, moveStatement, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
@@ -107,7 +107,7 @@ async function mintProof(from, to) {
 
 /** The app's key on this machine, PEM: its key file, else its nomOS secret. Never printed. */
 function keyPem(app) {
-  const file = join(homedir(), `.config/appos/keys/appos-${app}.pem`);
+  const file = join(configDir(), `keys/appos-${app}.pem`);
   if (existsSync(file)) return readFileSync(file);
   const secret = process.env[`APPOS_${app.toUpperCase().replaceAll("-", "_")}_KEY`];
   return secret?.includes("PRIVATE KEY") ? secret : undefined;

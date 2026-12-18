@@ -16,7 +16,7 @@ export function runCli(alto, root) {
   const argv = process.argv.slice(2);
   let crashed = false;
   process.once("exit", (code) => {
-    if (code === 1 && !crashed) logFailure("appos", argv, "exit 1");
+    if (code === 1 && !crashed) logFailure("alto", argv, "exit 1");
   });
   alto(argv).then(
     (code) => {
@@ -24,7 +24,7 @@ export function runCli(alto, root) {
     },
     (error) => {
       crashed = true;
-      logFailure("appos", argv, crashText(error, root));
+      logFailure("alto", argv, crashText(error, root));
       throw error;
     },
   );

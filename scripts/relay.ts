@@ -19,7 +19,7 @@
 //
 // Apps live in the browser's IndexedDB, so the relay holds nothing itself: it
 // hands uploads and tool calls to the newest open dashboard tab and waits for
-// its answer. The token is random, kept in .appos-token (gitignored) and
+// its answer. The token is random, kept in .alto-token (gitignored; .appos-token before the Alto rename) and
 // printed when the dev server starts.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -62,10 +62,14 @@ function repoApps() {
 const KEEP_BUNDLES = 20;
 const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-function loadToken(file: string): string {
-  if (existsSync(file)) {
-    const existing = readFileSync(file, "utf8").trim();
-    if (existing.length >= 32) return existing;
+/** The token in `file`; else the one in `old` (its name before the Alto rename, left as it is), else a new one. */
+function loadToken(file: string, old: string): string {
+  for (const f of [file, old]) {
+    if (!existsSync(f)) continue;
+    const existing = readFileSync(f, "utf8").trim();
+    if (existing.length < 32) continue;
+    if (f === old) writeFileSync(file, existing + "\n", { mode: 0o600 });
+    return existing;
   }
   const token = randomBytes(24).toString("base64url");
   writeFileSync(file, token + "\n", { mode: 0o600 });
@@ -469,14 +473,14 @@ export function altoRelay(): Plugin {
     apply: "serve",
     configureServer(server) {
       // At the repo's root, where `pnpm alto` looks for it, whichever folder the dev server serves.
-      const token = loadToken(join(import.meta.dirname, "../.appos-token"));
+      const token = loadToken(join(import.meta.dirname, "../.alto-token"), join(import.meta.dirname, "../.appos-token"));
       const relay = createRelay(token, { cli: bundleCli });
       server.middlewares.use((req, res, next) => void relay.handle(req, res, next));
       server.httpServer?.once("close", relay.stop);
       process.once("exit", relay.stop);
       server.httpServer?.once("listening", () => {
         server.config.logger.info(
-          `\n  Alto relay token: ${token}  (saved in .appos-token)\n` +
+          `\n  Alto relay token: ${token}  (saved in .alto-token)\n` +
             `  push:  pnpm alto push <dir|file.wbn>\n` +
             `  MCP:   POST /__alto/mcp  with  Authorization: Bearer <token>\n`,
         );

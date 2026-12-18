@@ -17,7 +17,7 @@ RUN apt-get update \
 # node fetches from root's mirror of the repo and from the Mac's clone (runner.mjs), neither its own: a local fetch
 # passes no -c, so it's the system config.
 RUN git config --system --add safe.directory /data/mirror.git \
-  && git config --system --add safe.directory /host/appos.git
+  && git config --system --add safe.directory /host/alto.git
 COPY known_hosts /app/known_hosts
 COPY runner.mjs mirror-logs.mjs /app/
 

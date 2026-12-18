@@ -43,6 +43,6 @@ a session is read, so a better converter needs no re-import.
   - `GET /api/session?machine&agent&session`: a session's files (`key`, `path`, `size`, `stored`), and `redacted` for a viewer. Anyone on the file.
   - `GET /api/raw/<key>`: one file's blob, as zstd frames; for a viewer, its redacted text (`text/plain`), and 403 for an agent's database (`.db`, `.db-wal`: binary, so it can't be redacted). Anyone on the file.
 
-Release: `pnpm app publish tracelake` (key `~/.config/appos/keys/appos-tracelake.pem`), which puts the CLI in the build and
+Release: `pnpm app publish tracelake` (key `~/.config/alto/keys/appos-tracelake.pem`), which puts the CLI in the build and
 uploads it to the App Store.
 Install: `https://appos.assistant-ui.workers.dev/?install=/apps/tracelake/tracelake.wbn`.

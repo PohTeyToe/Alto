@@ -111,7 +111,7 @@ export async function surfaceOf(file: string, retried = false): Promise<Surface 
 }
 
 /** The hosts whose apps are Alto's own: only theirs take a bare name (`harvest`), so no other app can take one of them. */
-const FIRST_PARTY = ["appos.assistant-ui.workers.dev", "assistant-ui.com"];
+const FIRST_PARTY = ["appos.assistant-ui.workers.dev", "alto-os.com", "assistant-ui.com"];
 
 /**
  * The command a file of `app` runs as, by default. One of Alto's own apps (`did:web:<FIRST_PARTY>:apps:harvest`): the

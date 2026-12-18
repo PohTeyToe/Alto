@@ -123,7 +123,9 @@ export interface TrustStore {
   set(copy: string, record: string): void | Promise<void>;
 }
 
-const TRUST_KEY = "appos-host:trust:";
+const TRUST_KEY = "alto-host:trust:";
+/** Its prefix before the Alto rename: a record there is read when the new key has none. */
+const OLD_TRUST_KEY = "appos-host:trust:";
 
 // One per page, shared by every store object: stageApp and each embed see the same records.
 const trustMemory = new Map<string, string>();
@@ -134,7 +136,7 @@ export function browserTrustStore(): TrustStore {
   return {
     get(copy) {
       try {
-        return localStorage.getItem(TRUST_KEY + copy) ?? memory.get(copy);
+        return localStorage.getItem(TRUST_KEY + copy) ?? memory.get(copy) ?? localStorage.getItem(OLD_TRUST_KEY + copy);
       } catch {
         return memory.get(copy);
       }

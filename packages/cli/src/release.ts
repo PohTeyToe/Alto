@@ -1,8 +1,8 @@
 /**
- * Signed CLI releases. The Alto site serves the CLI (`/appos-cli.tgz`) and
- * which release it is (`/appos-cli.json`), and an installed CLI updates itself from there (self-update.ts). The site
+ * Signed CLI releases. The Alto site serves the CLI (`/alto-cli.tgz`, and `/appos-cli.tgz` for CLIs from before the
+ * Alto rename) and which release it is (`/alto-cli.json`, `/appos-cli.json`), and an installed CLI updates itself from there (self-update.ts). The site
  * can serve the CLI but not change it: a release is signed where it is built, by the deploy (scripts/deploy.mjs's
- * sign step, with the APPOS_CLI_RELEASE_KEY secret), and a CLI installs only a package one of the
+ * sign step, with the ALTO_CLI_RELEASE_KEY secret), and a CLI installs only a package one of the
  * keys below signed.
  *   - What is signed: one line of JSON, `["appos-cli-release/1", name, version, stamp, build, sha256]`: the package's
  *     name, version and build stamp (null when it has none), the release's build number (its commit's time, as the deploy
@@ -20,7 +20,7 @@ import { createHash, createPublicKey, sign, verify, type KeyObject } from "node:
  * installed again with the site's install line.
  */
 export const RELEASE_KEYS: readonly string[] = [
-  // APPOS_CLI_RELEASE_KEY, made Nov 28, 2026.
+  // ALTO_CLI_RELEASE_KEY, made Nov 28, 2026.
   // Fingerprint e231d773a7da9e4741dace4793c4fb4ac7c4474891e6d36040b41df806df09a3.
   "MCowBQYDK2VwAyEAukeRa/6cE7UwdLIupxwQHpZsg6okn9Pu2NbcqYKDscM=",
 ];

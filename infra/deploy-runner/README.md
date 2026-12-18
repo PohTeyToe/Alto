@@ -17,39 +17,44 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 - The pre-push path, for a push from this Mac: Alto's pre-push hook (`scripts/pre-push.sh`, shared by every
   worktree of the clone) POSTs the commit to `/prepush` as the push starts. Nothing of it is fetched until GitHub's main is
   that commit (its push event, or an ls-remote every 300 ms): then the runner fetches it from the Mac's clone (mounted
-  read-only at `/host/appos.git`) and deploys it as for any push, without waiting for the event. Refused, or
+  read-only at `/host/alto.git`) and deploys it as for any push, without waiting for the event. Refused, or
   main moving elsewhere, and it's dropped within 20 s. A commit not in that clone, or a push from elsewhere, takes the
   webhook path.
-- `relay/`: `appos-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
+- `relay/`: `alto-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
   the WebSocket the runner keeps open to it, so the runner needs no public address. It refuses a delivery that isn't
   signed with the webhook's secret, which the runner hands it on each connect; the runner checks it again. Deployed by hand (`relay/wrangler.jsonc` says how).
-- `Dockerfile`, `compose.yaml`: the container. Its volumes: `appos-deploy-runner-data` (the checkout, node_modules,
-  pnpm's store), `appos-deploy-runner-secrets` and `appos-deploy-runner-logs`; the Mac's Alto clone's `.git` (`~/code/appos/.git`, or
-  `APPOS_GIT`), read-only at `/host/appos.git`. A second container, `appos-deploy-logs`, copies the logs to a folder on the host.
+- `Dockerfile`, `compose.yaml`: the container. Its volumes: `alto-deploy-runner-data` (the checkout, node_modules,
+  pnpm's store), `alto-deploy-runner-secrets` and `alto-deploy-runner-logs`; the Mac's Alto clone's `.git` (`~/code/appos/.git`, or
+  `ALTO_GIT`), read-only at `/host/alto.git`. A second container, `alto-deploy-logs`, copies the logs to a folder on the host.
 - `install.sh`: on Simon's Mac mini, builds and (re)starts it with its secrets from nomOS's store, and installs the
-  launchd job `com.yonom.appos-deploy-runner`, which starts OrbStack and the container at login.
+  launchd job `com.yonom.alto-deploy-runner`, which starts OrbStack and the container at login.
 
 ## Secrets (files in `/run/secrets`, root's alone)
 
 | file                    | nomOS secret                         | what                                               |
 | ----------------------- | ------------------------------------ | -------------------------------------------------- |
-| `deploy_key`            | `APPOS_DEPLOY_RUNNER_DEPLOY_KEY`     | read-only SSH deploy key of assistant-ui/alto     |
-| `webhook_secret`        | `APPOS_DEPLOY_RUNNER_WEBHOOK_SECRET` | the push webhook's secret                          |
-| `cloudflare_api_token`  | `APPOS_DEPLOY_CLOUDFLARE_TOKEN`      | deploys Alto's Workers                            |
-| `appos_cli_release_key` | `APPOS_CLI_RELEASE_KEY`              | signs the CLI's release                            |
+| `deploy_key`            | `ALTO_DEPLOY_RUNNER_DEPLOY_KEY`      | read-only SSH deploy key of assistant-ui/alto     |
+| `webhook_secret`        | `ALTO_DEPLOY_RUNNER_WEBHOOK_SECRET`  | the push webhook's secret                          |
+| `cloudflare_api_token`  | `ALTO_DEPLOY_CLOUDFLARE_TOKEN`       | deploys Alto's Workers                            |
+| `alto_cli_release_key`  | `ALTO_CLI_RELEASE_KEY`               | signs the CLI's release                            |
 | `github_app_id`         | `HARVEST_APP_ID`                     | the assistant-ui-harvest GitHub App's id           |
 | `github_app_key`        | `HARVEST_APP_PRIVATE_KEY`            | its private key: posts each deploy's check run     |
 
 Elsewhere: put the six files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
-pre-push path needs the pushing clone's `.git` mounted at `/host/appos.git`; without it, every push takes the webhook.
+pre-push path needs the pushing clone's `.git` mounted at `/host/alto.git`; without it, every push takes the webhook.
+
+install.sh takes each nomOS secret under its name before the Alto rename (`APPOS_…`) when the `ALTO_` one is
+missing, and the runner reads `appos_cli_release_key` when `alto_cli_release_key` is missing. The first install after the rename
+moved `~/.appos-deploy-runner` here (a link stays at the old path) and copied the `appos-deploy-runner-*` volumes, which
+stay as they were.
 
 ## Running it
 
 - State, the running deploy and the last runs: `curl -s localhost:47870`
 - Deploy main now (a commit that failed is tried again only this way or by its push): `curl -X POST -H 'x-alto-prepush: 1' localhost:47870/kick`
-- Logs are written in the `appos-deploy-runner-logs` volume (builder can't write them) and copied each second to
-  `~/.appos-deploy-runner/logs/runner` by the `appos-deploy-logs` container (`mirror-logs.mjs`). The watchdog's are
-  `~/.appos-deploy-runner/logs/watch.log`.
-- Each run: `~/.appos-deploy-runner/logs/runner/runs.jsonl` (phase times, push to live), `runner.log` (a line each; a failure
+- Logs are written in the `alto-deploy-runner-logs` volume (builder can't write them) and copied each second to
+  `~/.alto-deploy-runner/logs/runner` by the `alto-deploy-logs` container (`mirror-logs.mjs`). The watchdog's are
+  `~/.alto-deploy-runner/logs/watch.log`.
+- Each run: `~/.alto-deploy-runner/logs/runner/runs.jsonl` (phase times, push to live), `runner.log` (a line each; a failure
   says `deploy failed`), `runs/<sha>.log` (all its output).
-- Restart: `docker restart appos-deploy-runner`. After changing the runner or a secret: `sh infra/deploy-runner/install.sh`.
+- Restart: `docker restart alto-deploy-runner`. After changing the runner or a secret: `sh infra/deploy-runner/install.sh`.

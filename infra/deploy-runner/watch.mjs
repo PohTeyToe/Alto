@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The deploy runner's watchdog, on the Mac beside the container, every 2 minutes (launchd; install.sh copies it to
-// ~/.appos-deploy-runner). With no workflow behind the runner, a runner that's down posts nothing, so this says so:
+// ~/.alto-deploy-runner). With no workflow behind the runner, a runner that's down posts nothing, so this says so:
 // the runner not answering, or main's head not live 5 minutes after the watchdog first saw it (and nothing deploying),
 // is a "deploy failed" line on its output, logs/watch.log (install.sh), which nomOS's error sources turn into an error
 // case. Each problem is said once.
@@ -8,9 +8,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const dir = join(homedir(), ".appos-deploy-runner");
+const dir = join(homedir(), ".alto-deploy-runner");
 const STATE = join(dir, "watch.json");
-const RUNNER = process.env.APPOS_DEPLOY_RUNNER_URL ?? "http://127.0.0.1:47870";
+const RUNNER = process.env.ALTO_DEPLOY_RUNNER_URL ?? "http://127.0.0.1:47870";
 const LATE_MS = 5 * 60_000;
 
 let state = {};

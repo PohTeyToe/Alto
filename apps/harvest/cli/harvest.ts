@@ -11,7 +11,7 @@
 //   harvest login <link>              the file to post to (its link from Share in Alto, or its address), signed in
 //
 // The sign-in is the Alto CLI's (packages/cli/src/auth.ts, the Board CLI's too): a device login with the
-// file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in ~/.config/appos/tokens.json.
+// file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in ~/.config/alto/tokens.json.
 // In Alto cloud one sign-in serves every app, so a machine whose Board CLI is signed in is signed in here; on a
 // personal host the sign-in is for Harvest alone (AUI-522). Only `harvest login` starts a device login, and only at a
 // terminal: an agent's shell is told what its owner runs. The file is in ~/.config/harvest/config.json ({ file }, its

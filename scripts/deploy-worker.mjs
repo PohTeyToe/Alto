@@ -50,7 +50,7 @@ const wranglerAsync = (args) =>
 const rawConfig = readJsonc(readFileSync(configPath, "utf8"), configPath);
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? rawConfig.account_id;
-const sha = process.env.APPOS_DEPLOY_SHA;
+const sha = process.env.ALTO_DEPLOY_SHA;
 
 async function api(path, init = {}, query = "") {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${rawConfig.name}/${path}${query}`, {

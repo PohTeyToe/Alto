@@ -33,4 +33,4 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
   Alto person who uploaded it. Its pages don't match tracehub.aui.dev's.
 - Install: `https://appos.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.wbn`, or Get in the App Store.
   Release: `pnpm app publish tracehub` signs the next build, with the CLI in it, with
-  `~/.config/appos/keys/appos-tracehub.pem` and uploads it to the App Store.
+  `~/.config/alto/keys/appos-tracehub.pem` and uploads it to the App Store.

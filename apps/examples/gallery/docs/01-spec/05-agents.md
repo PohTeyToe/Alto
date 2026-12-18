@@ -13,7 +13,7 @@ Chrome also exposes these tools with `chrome://flags/#enable-webmcp-testing`.
 
 ## MCP server (Codex, Claude Code, ChatGPT desktop)
 
-The dev server offers the same tools at `$ALTO_URL/__alto/mcp` (streamable HTTP, bearer token). `ALTO_URL` is your dev dashboard, such as `http://localhost:10031`. Calls run in the newest open Alto tab, so keep one open. The token is in `.appos-token` in the repo and is printed when the dev server starts.
+The dev server offers the same tools at `$ALTO_URL/__alto/mcp` (streamable HTTP, bearer token). `ALTO_URL` is your dev dashboard, such as `http://localhost:10031`. Calls run in the newest open Alto tab, so keep one open. The token is in `.alto-token` in the repo and is printed when the dev server starts.
 
 Codex, in `~/.codex/config.toml`:
 
@@ -49,7 +49,7 @@ pnpm alto push ./my-app               # in the Alto repo
 node /tmp/alto.mjs push ./my-app      # anywhere, after the curl below
 ```
 
-Folders with a `build` script are built first, then `dist/` is packed and signed with a key kept for that folder in `~/.config/appos/keys/`. The app's DID is that key's `did:key`, so pushing again updates the same app and keeps its data. The open dashboard installs it; with no dashboard open, the upload waits for the next one. To sign as your own domain, see [Signing and identity](02-signing.md).
+Folders with a `build` script are built first, then `dist/` is packed and signed with a key kept for that folder in `~/.config/alto/keys/`. The app's DID is that key's `did:key`, so pushing again updates the same app and keeps its data. The open dashboard installs it; with no dashboard open, the upload waits for the next one. To sign as your own domain, see [Signing and identity](02-signing.md).
 
 ## Watch a folder while it changes
 
@@ -81,12 +81,12 @@ Import alto-ui/styles.css from the app's CSS.
 To install or update an app from a folder:
 
   export ALTO_URL=<your Alto URL>
-  export ALTO_TOKEN=<token from .appos-token in the Alto repo>
+  export ALTO_TOKEN=<token from .alto-token in the Alto repo>
   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o /tmp/alto.mjs
   node /tmp/alto.mjs push ./my-app        # or a .wbn file
 
 Pushing the same folder again updates the app in place: push signs it with
-a key kept for that folder in ~/.config/appos/keys/, so it keeps its
+a key kept for that folder in ~/.config/alto/keys/, so it keeps its
 did:key, origin and data. On the machine with the Alto repo,
 `pnpm --dir <Alto repo> alto push ./my-app` works too. To publish an
 app under a domain, see the Signing and identity page of the Alto docs.

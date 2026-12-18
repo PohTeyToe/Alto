@@ -16,9 +16,10 @@
  * `setup.json` in the config folder says it ran, so attach runs it once.
  *
  * Before any of it, the first alto command on a machine that ran the Board CLI copies its config folder (migrateConfig).
+ * The first after the Alto rename moves its folder from ~/.config/appos to ~/.config/alto, a link staying at the old path.
  */
 import { execFile, spawn } from "node:child_process";
-import { accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { onPath } from "./proc.ts";
@@ -42,7 +43,8 @@ const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "upda
  */
 export function migrateConfig(): string | undefined {
   if (process.env.ALTO_CONFIG_DIR) return undefined;
-  const to = join(configHome(), "appos");
+  moveConfig();
+  const to = configDir();
   const from = join(configHome(), "board");
   // keys/ is Alto's developer keys (dev/commands.mjs), there before this CLI: its folder counts as new without boards.json.
   if (existsSync(join(to, "boards.json")) || existsSync(join(to, "migrated.json")) || !existsSync(join(from, "boards.json"))) return undefined;
@@ -53,6 +55,35 @@ export function migrateConfig(): string | undefined {
     return from;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * The folder was ~/.config/appos before the Alto rename: moved to ~/.config/alto, and a link to it put at the old path,
+ * which a CLI from before the rename, and its plugin's hooks, still use. Two renames back to back, so a CLI reading the
+ * old path between them is unlikely to find nothing; one that fails leaves the old folder in use (config.ts configDir).
+ */
+function moveConfig(): void {
+  const from = join(configHome(), "appos");
+  const to = join(configHome(), "alto");
+  try {
+    if (existsSync(to) || !lstatSync(from).isDirectory()) return;
+  } catch {
+    return;
+  }
+  const link = join(configHome(), `.appos-link-${process.pid}`);
+  try {
+    symlinkSync("alto", link);
+    renameSync(from, to);
+    renameSync(link, from);
+  } catch {
+    rmSync(link, { force: true });
+    // The folder moved but no link took its place: put it back, so older CLIs keep finding it.
+    if (existsSync(to) && !existsSync(from)) {
+      try {
+        renameSync(to, from);
+      } catch {}
+    }
   }
 }
 

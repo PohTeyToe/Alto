@@ -1,7 +1,7 @@
 /**
  * Puts an uploaded Worker version live at 100% over Cloudflare's API, and syncs the config's non-versioned settings, as
  * `wrangler versions deploy` does, in two calls (~0.5 s where wrangler's takes ~2 s). deploy-dashboard.mjs and
- * deploy-worker.mjs promote with it. CLOUDFLARE_API_TOKEN; the deployment's message is APPOS_DEPLOY_SHA when set.
+ * deploy-worker.mjs promote with it. CLOUDFLARE_API_TOKEN; the deployment's message is ALTO_DEPLOY_SHA when set.
  */
 import { readFileSync } from "node:fs";
 import { readJsonc } from "./jsonc.mjs";
@@ -20,7 +20,7 @@ export function uploadedVersion(file) {
 export async function promote(configPath, versionId, { token = process.env.CLOUDFLARE_API_TOKEN, settings: sync = true } = {}) {
   const config = readJsonc(readFileSync(configPath, "utf8"), configPath);
   const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? config.account_id;
-  const sha = process.env.APPOS_DEPLOY_SHA;
+  const sha = process.env.ALTO_DEPLOY_SHA;
   const api = async (path, method, body) => {
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${config.name}/${path}`, {
       method,

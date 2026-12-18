@@ -110,7 +110,9 @@ export interface SpendStore {
   set(value: string): void;
 }
 
-const SPEND_KEY = "appos-host:ai-spend";
+const SPEND_KEY = "alto-host:ai-spend";
+/** Its name before the Alto rename: read when the new one isn't there yet. */
+const OLD_SPEND_KEY = "appos-host:ai-spend";
 
 // One per page, shared by every store object: an embed that mounts again keeps today's spend.
 let spendMemory: string | null = null;
@@ -120,7 +122,7 @@ export function browserSpendStore(): SpendStore {
   return {
     get() {
       try {
-        return localStorage.getItem(SPEND_KEY);
+        return localStorage.getItem(SPEND_KEY) ?? localStorage.getItem(OLD_SPEND_KEY);
       } catch {
         return spendMemory;
       }

@@ -1,6 +1,7 @@
 /**
  * The Alto CLI keeps itself current from the Alto site. The site serves
- * the package at `/appos-cli.tgz` and which release it is at `/appos-cli.json`: `{ name, version, stamp?, build,
+ * the package at `/alto-cli.tgz` and which release it is at `/alto-cli.json` (`/appos-cli.*` before the Alto rename, still
+ * served for the CLIs that ask there, and asked here of a site that has no alto-cli.json): `{ name, version, stamp?, build,
  * sha256, signature }` (scripts/site.mjs writes both as the deploy builds the site). So a deploy is all
  * it takes to ship a CLI change:
  *   - At most once an hour, and when `alto agent` starts, a command starts `alto update --background` beside itself
@@ -129,13 +130,18 @@ type Offer = { from: string; url: string; cli: Cli; build?: number; signature?: 
 const timed = (ms: number): typeof fetch => (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
 
 /**
- * What the site serves (`<site>/appos-cli.json`, its package at `<site>/appos-cli.tgz`), or why it isn't asked (a site
+ * What the site serves (`<site>/alto-cli.json`, its package at `<site>/alto-cli.tgz`; else its appos-cli.*), or why it isn't asked (a site
  * that isn't https, or http on this machine); undefined when it serves none.
  */
 async function offerOf(site: string, fetcher: typeof fetch): Promise<Offer | string | undefined> {
   const url = URL.canParse(site) ? new URL(site) : undefined;
   if (!url || url.username || url.password || !(url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.href)))) return `${site} isn't an https site (or http on this machine): no CLI is taken from it.`;
-  const response = await fetcher(`${site}/appos-cli.json`, { redirect: "error", headers: { accept: "application/json" } });
+  let name = "alto-cli";
+  let response = await fetcher(`${site}/${name}.json`, { redirect: "error", headers: { accept: "application/json" } });
+  if (!response.ok) {
+    name = "appos-cli";
+    response = await fetcher(`${site}/${name}.json`, { redirect: "error", headers: { accept: "application/json" } });
+  }
   if (!response.ok) return undefined;
   const answer = (await response.json().catch(() => undefined)) as { name?: unknown; version?: unknown; stamp?: unknown; build?: unknown; signature?: unknown } | undefined;
   if (answer?.name !== PACKAGE || typeof answer.version !== "string" || !/^\d+\.\d+\.\d+/.test(answer.version)) return undefined;
@@ -145,7 +151,7 @@ async function offerOf(site: string, fetcher: typeof fetch): Promise<Offer | str
   const signature = typeof answer.signature === "string" && answer.signature ? answer.signature.slice(0, 200) : undefined;
   return {
     from: site,
-    url: `${site}/appos-cli.tgz`,
+    url: `${site}/${name}.tgz`,
     cli: { version: answer.version.slice(0, 40), ...(stamp !== undefined && { stamp }) },
     ...(build !== undefined && { build }),
     ...(signature && { signature }),
@@ -387,7 +393,7 @@ async function download(offer: Offer, mine: Cli, mark: number, fetcher: typeof f
 async function install_(bytes: Uint8Array, to: Cli, prefix: string, cliDir: string): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "alto-update-"));
   try {
-    const file = join(dir, "appos-cli.tgz");
+    const file = join(dir, "alto-cli.tgz");
     writeFileSync(file, bytes);
     // A local file, never the URL (npm 11 refuses a URL unless --allow-remote): --allow-file in case its default goes the same way.
     await runNpm(["install", "--global", "--prefix", prefix, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file]);

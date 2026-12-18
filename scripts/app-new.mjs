@@ -7,7 +7,7 @@
 //     and a dev port of its own. Where Baseline is code (its LiveWorker class, alto.actors, a files kind) it becomes
 //     the title as a class name instead: Kit Check is KitCheck, Café & Co is CafeCo, 3D viewer is App3DViewer. Its manifest's description is --description, or empty: the baseline's is about the
 //     baseline, and the App Store shows it.
-//   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `alto keygen`, and its
+//   - Makes its signing key, ~/.config/alto/keys/appos-<name>.pem (or --key <file>), with `alto keygen`, and its
 //     identity, workers/dashboard/public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
 //     straight there. The copy drops the baseline's alto.extension, which makes an app file-based, opening on a
@@ -21,8 +21,8 @@
 // extension, its DID's last part and its feed's folder.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { configDir } from "./config-dir.mjs";
 
 const NAME = /^[a-z][a-z0-9]{0,15}$/;
 // Letters in any script, digits, spaces and punctuation that is plain text in every file the title lands in (JSON and
@@ -47,7 +47,7 @@ function className(title, name, backend) {
 function newApp({ repo, name, title, key, single = false, description = "" }) {
   if (!NAME.test(name ?? "")) throw new Error(`app:new: a name is 1 to 16 lowercase letters or digits, starting with a letter (notes, todo2), not ${JSON.stringify(name)}.`);
   title ??= name[0].toUpperCase() + name.slice(1);
-  key ??= join(homedir(), `.config/appos/keys/appos-${name}.pem`);
+  key ??= join(configDir(), `keys/appos-${name}.pem`);
   if (!TITLE.test(title)) throw new Error(`app:new: a title is up to 40 letters, digits, spaces or plain punctuation (& ' . , ! ? + : ( ) # @ / -), starting with a letter or digit (Notes, Kit Check, Café & Co), not ${JSON.stringify(title)}.`);
   const app = join(repo, "apps", name);
   const feed = join(repo, "workers/dashboard/public/apps", name);

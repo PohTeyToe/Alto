@@ -101,7 +101,7 @@ ${DRIVE_HELP}
   ${DEV_HELP}
   alto version | help
 
-Config: ~/.config/appos (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
+Config: ~/.config/alto (ALTO_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
 
 /**
  * `--re <item>` on any command: the agent inbox's item the command handles, sent as the

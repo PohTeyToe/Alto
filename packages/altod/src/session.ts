@@ -6,7 +6,9 @@ import { randomBytes } from "node:crypto";
 import { b64url, sha256 } from "./dpop.ts";
 import type { Store } from "./store.ts";
 
-export const SESSION_COOKIE = "__Host-apposd_session";
+export const SESSION_COOKIE = "__Host-altod_session";
+/** Its name before the Alto rename: a browser signed in then still sends it, read when the new one is absent. */
+const OLD_SESSION_COOKIE = "__Host-apposd_session";
 const SESSION_MS = 30 * 24 * 60 * 60_000;
 
 export function cookieOf(request: Request, name: string): string | undefined {
@@ -23,7 +25,7 @@ export function createSessions(o: { store: Store; now: () => number }) {
   return {
     /** The sign-in the request's cookie names, while it lasts. */
     async current(request: Request): Promise<{ sid: string } | undefined> {
-      const [id, secret, extra] = (cookieOf(request, SESSION_COOKIE) ?? "").split(".");
+      const [id, secret, extra] = (cookieOf(request, SESSION_COOKIE) ?? cookieOf(request, OLD_SESSION_COOKIE) ?? "").split(".");
       if (!id || !secret || extra !== undefined || id.length > 64 || secret.length > 64) return undefined;
       const row = o.store.session(id);
       if (!row || row.expires <= o.now() || row.secret !== (await sha256(secret))) return undefined;

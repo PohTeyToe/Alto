@@ -6,7 +6,7 @@
 // build), then the signature, in a step of its own that runs no installed package (only this file and src/release.ts,
 // on node's own crypto).
 //   node scripts/site.mjs <out dir>          packs
-//   node scripts/site.mjs --sign <out dir>   signs what is there: APPOS_CLI_RELEASE_KEY (the key's PEM)
+//   node scripts/site.mjs --sign <out dir>   signs what is there: ALTO_CLI_RELEASE_KEY (the key's PEM)
 // The release build is ALTO_CLI_BUILD (the commit's time, as scripts/deploy.mjs sets it: one per
 // release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
@@ -153,10 +153,10 @@ if (!(signOnly ? args[1] : args[0])) {
   console.error("Usage: node scripts/site.mjs [--sign] <out dir>");
   process.exit(2);
 }
-const pem = process.env.APPOS_CLI_RELEASE_KEY?.trim();
+const pem = process.env.ALTO_CLI_RELEASE_KEY?.trim();
 if (signOnly) {
   if (!pem) {
-    console.log("APPOS_CLI_RELEASE_KEY isn't set: the release stays unsigned.");
+    console.log("ALTO_CLI_RELEASE_KEY isn't set: the release stays unsigned.");
     process.exit(0);
   }
   const key = sign(out, pem);

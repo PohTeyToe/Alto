@@ -5,7 +5,7 @@ document `workers/dashboard/public/apps/code/did.json`) is Code-OSS, the MIT cor
 built from source: Microsoft's own web build is licensed for development
 devices only. `node apps/code/workbench/build.ts`
 clones the pinned tag (1.148.0, pinned there) into
-`~/.cache/appos/vscode-<version>` (or uses `VSCODE_SRC`), applies
+`~/.cache/alto/vscode-<version>` (or uses `VSCODE_SRC`), applies
 `apps/code/workbench/patches/`, runs `gulp vscode-web-min` with the Node in
 its `.nvmrc` (through fnm) and copies the build, trimmed
 (`apps/code/workbench/trim.ts`), into `apps/code/public/vscode/`
@@ -127,7 +127,7 @@ origin's OPFS. One window holds it at a time; another boots without it and
 says so in its terminal.
 
 In the App Store, as "Code". Release: `pnpm app publish code`, signed with
-`~/.config/appos/keys/appos-code.pem` (nomOS secret `APPOS_CODE_KEY`).
+`~/.config/alto/keys/appos-code.pem` (nomOS secret `APPOS_CODE_KEY`).
 At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 `workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
 downloaded whole the first time the guest reads it, then kept on the device. Build the
@@ -263,9 +263,9 @@ Try it locally: `node apps/code/workbench/build.ts`, then build for a local sand
 resolves only once deployed:
 
 ```sh
-node scripts/alto.mjs keygen ~/.config/appos/keys/code-local.pem   # prints its did:key
+node scripts/alto.mjs keygen ~/.config/alto/keys/code-local.pem   # prints its did:key
 ALTO_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
-node scripts/alto.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
+node scripts/alto.mjs sign apps/code --key ~/.config/alto/keys/code-local.pem --no-build
 ```
 
 and drop `apps/code.wbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`). A bundle installed whole like this

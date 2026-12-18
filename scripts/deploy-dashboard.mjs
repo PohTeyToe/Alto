@@ -4,6 +4,8 @@
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version, not live, its id in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
 //                                                       (appos-cli.tgz and .json, from site.mjs) into it instead
+// The site serves the release at /alto-cli.tgz and .json too, the same bytes: installed CLIs from before the Alto rename
+// ask for appos-cli.*, newer ones for alto-cli.*.
 //   node scripts/deploy-dashboard.mjs promote <dir>   puts the version upload wrote in <dir> live: with
 //                                                       CLOUDFLARE_API_TOKEN, two API calls (the deployment and the
 //                                                       non-versioned settings, as wrangler versions deploy does), in
@@ -12,7 +14,7 @@
 // both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
 // packs one), so the install line and installed CLIs keep finding it.
-// Each version's message is APPOS_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
+// Each version's message is ALTO_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
 // An upload carries the last day's builds' hashed files over (keepAssets), the shell's and each page's: a version serves only its own static assets, and a page
 // loaded before a deploy still asks for its lazy chunks by their old names.
 import { spawnSync } from "node:child_process";
@@ -29,9 +31,9 @@ if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !di
   process.exit(2);
 }
 /** The live site, whose CLI release a plain deploy keeps. */
-const LIVE = "https://appos.assistant-ui.workers.dev";
+const LIVE = "https://alto-os.com";
 const versionFile = dirArg && join(resolve(dirArg), "appos.json");
-const sha = process.env.APPOS_DEPLOY_SHA;
+const sha = process.env.ALTO_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
 // The version's tag is its commit's time (ALTO_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
 // never put an older commit over a newer one.
@@ -59,6 +61,10 @@ if (mode === "promote") {
         writeFileSync(join("workers/dashboard/dist", f), new Uint8Array(await res.arrayBuffer()));
       }
     }
+  }
+  for (const ext of ["tgz", "json"]) {
+    const from = join("workers/dashboard/dist", `appos-cli.${ext}`);
+    if (existsSync(from)) copyFileSync(from, join("workers/dashboard/dist", `alto-cli.${ext}`));
   }
   if (mode === "deploy") wrangler(["deploy", ...message, ...tag]);
   else {

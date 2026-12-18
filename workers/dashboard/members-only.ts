@@ -16,7 +16,7 @@ import { isStoreMember, normalize } from "./store";
  */
 export function isProgramFile(pathname: string): boolean {
   const p = normalize(pathname);
-  return p.startsWith("/apps/") || p === "/appos-cli.tgz" || p === "/appos-cli.json" || p === "/manifest.webmanifest" || p.startsWith("/icons/");
+  return p.startsWith("/apps/") || /^\/(alto|appos)-cli\.(tgz|json)$/.test(p) || p === "/manifest.webmanifest" || p.startsWith("/icons/");
 }
 
 /**

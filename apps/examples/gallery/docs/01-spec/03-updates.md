@@ -198,7 +198,7 @@ alto.onUpgrade((from, to) => migrate(from, to));
 - `alto.ready()` asks Alto which build this frame runs and answers `{ version, build?, previousVersion? }`. Outside Alto it rejects with CloudError `no-shell`.
 - `alto.version` and `alto.build` are the same, undefined until `ready()` resolved.
 - `alto.previousVersion` is what this origin ran before, only on the first launch after an update: the version, or `version (build)` for an app with builds, so a new build with the same version counts. Undefined on every other launch.
-- The SDK keeps the last one in the app origin's `localStorage` (`appos:version`). Where that is blocked or was cleared (Safari clears an app's localStorage every time it quits), the launch sees no previous version, and `onUpgrade` doesn't run.
+- The SDK keeps the last one in the app origin's `localStorage` (`alto:version`; `appos:version` before the Alto rename). Where that is blocked or was cleared (Safari clears an app's localStorage every time it quits), the launch sees no previous version, and `onUpgrade` doesn't run.
 - `alto.onUpgrade(fn)` runs once with `from` and `to`, on that first launch: migrate local data there ([Cloud backends](04-cloud.md#versions)).
 
 ## Settings

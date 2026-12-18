@@ -5,6 +5,7 @@ dist
 .wrangler
 # wrangler dev's secrets (scripts/vapid-key.mjs --dev writes the cloud's).
 .dev.vars
+.alto-token
 .appos-token
 dist-host
 # The Code app's workbench, built from Code-OSS by `node apps/code/workbench/build.ts`.

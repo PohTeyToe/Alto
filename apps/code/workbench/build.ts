@@ -2,7 +2,7 @@
 // the pinned tag, with our patches (patches/), trimmed (trim.ts) and copied into public/vscode/, which `vite build`
 // puts in the bundle. Code-OSS is MIT; Microsoft's own web build is licensed for development devices only.
 //
-//   node apps/code/workbench/build.ts                     clones the tag into ~/.cache/appos/vscode-<version> (or reuses it)
+//   node apps/code/workbench/build.ts                     clones the tag into ~/.cache/alto/vscode-<version> (or reuses it)
 //   VSCODE_SRC=<dir> node apps/code/workbench/build.ts    an existing checkout of the tag
 //
 // The checkout is this build's own: each run puts its tracked files back as the tag has them and applies the patches
@@ -27,7 +27,7 @@ const RELAY_CAP = 85 * 2 ** 20;
 
 const app = dirname(import.meta.dirname);
 const out = join(app, "public/vscode");
-const src = process.env.VSCODE_SRC ?? join(homedir(), ".cache/appos", `vscode-${VERSION}`);
+const src = process.env.VSCODE_SRC ?? join(homedir(), ".cache/alto", `vscode-${VERSION}`);
 
 const run = (cmd: string, args: string[], options: ExecFileSyncOptions = {}) =>
   execFileSync(cmd, args, { cwd: src, stdio: "inherit", ...options });

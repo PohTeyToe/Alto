@@ -56,7 +56,7 @@ export default defineConfig({
     // The deployed commit, for error reports (src/lib/error-filing.ts): in index.html, so no hashed chunk changes with it.
     {
       name: "alto-build",
-      transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.APPOS_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
+      transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.ALTO_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
     },
   ],
   server: {
@@ -67,7 +67,7 @@ export default defineConfig({
     proxy: devBackendProxy,
     fs: {
       // Vite's defaults, plus the relay token.
-      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", ".appos-token", "**/.appos-token"],
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", ".alto-token", "**/.alto-token", ".appos-token", "**/.appos-token"],
     },
   },
 });

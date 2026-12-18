@@ -24,13 +24,14 @@
 //   pnpm app publish <app> --did <did>
 //                                   as another DID whose document lists the app's keys (its new DID while it moves)
 //   pnpm app publish <app> --local-key
-//                                   signs on this machine instead, with ~/.config/appos/keys/<owner>-<app>.pem, named
+//                                   signs on this machine instead, with ~/.config/alto/keys/<owner>-<app>.pem, named
 //                                   for the DID (below), or --key <file>. Also what happens, with a warning, when Mint
 //                                   can't be reached; a refusal from Mint (not signed in: mint login) stops the publish.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { configDir } from "./config-dir.mjs";
 import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
 import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../packages/cli/src/auth.ts";
@@ -72,7 +73,7 @@ const did = asDid ?? manifest.alto?.did;
 // did:key), simonfarshid-<app> for did:web:simonfarshid.com:apps:<app>; its nomOS secret is APPOS_<APP>_KEY or
 // APPOS_SIMONFARSHID_<APP>_KEY.
 const owner = /^did:web:([a-z0-9-]+)\./.exec(manifest.alto?.did ?? "")?.[1] ?? "appos";
-const key = resolve(flag("--key") ?? join(homedir(), `.config/appos/keys/${owner}-${name}.pem`));
+const key = resolve(flag("--key") ?? join(configDir(), `keys/${owner}-${name}.pem`));
 const keySecret = owner === "appos" ? `${ENV}_KEY` : `APPOS_${owner.toUpperCase()}_${name.toUpperCase()}_KEY`;
 const noKey = `app publish ${name}: no key at ${key} (the nomOS secret ${keySecret} holds it).`;
 

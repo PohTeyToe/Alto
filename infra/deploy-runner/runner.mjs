@@ -13,7 +13,7 @@
 // A push from this Mac starts sooner: Alto's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
 // starts sending it. Nothing of it is fetched until GitHub says main is that commit, by its push event or an ls-remote
 // every 300 ms, whichever comes first: then it's fetched from the Mac's Alto clone (its .git mounted read-only at
-// /host/appos.git: builder worktrees share its objects), checked out, installed, built, signed and deployed as any
+// /host/alto.git: builder worktrees share its objects), checked out, installed, built, signed and deployed as any
 // push is, without the push event's ~1.5 s or a fetch from GitHub. A push GitHub refused, or main moving to another
 // commit, drops it within 20 s, none of it having run. A commit that isn't in that clone waits for its push event.
 //
@@ -24,8 +24,9 @@
 //   deploy_key             read-only SSH deploy key of assistant-ui/alto
 //   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
 //                          keeps it in its storage and checks it too)
-//   cloudflare_api_token   deploys appos, appos-cloud and appos-sandbox
-//   appos_cli_release_key  signs the CLI's release (only the sign step has it)
+//   cloudflare_api_token   deploys Alto's Workers (appos, appos-cloud and appos-sandbox: Worker names kept)
+//   alto_cli_release_key   signs the CLI's release (only the sign step has it; appos_cli_release_key, its name before
+//                          the Alto rename, is read when it's absent)
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
@@ -65,7 +66,7 @@ const ARTIFACTS = ["workers/dashboard/dist", "workers/sandbox/dist"];
 // Left by the runner before it had two users: the one tree both shared, removed at start.
 const OLD = ["appos", "pnpm-store", "work", "cache"].map((d) => join(DATA, d));
 const STATE_FILE = join(DATA, "state.json");
-const HOST_GIT = process.env.HOST_GIT ?? "/host/appos.git"; // the Mac's clone, read-only (compose.yaml)
+const HOST_GIT = process.env.HOST_GIT ?? "/host/alto.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
 
@@ -462,7 +463,8 @@ async function deploy(reasons) {
     // key alone) and deploy (the Cloudflare token alone) as deployer, from deployer's checkout, with the build's output
     // (ARTIFACTS and the CLI's release) copied in by root. The build's code can change its own tree, node_modules and
     // pnpm store, never deployer's: what runs with a secret is the commit's files and the lockfile's packages.
-    const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
+    // Each ALTO_ variable also goes under its name before the Alto rename, which a commit from before it reads.
+    const base = { ALTO_DEPLOY_SHA: sha, APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
     const step = async (name, as, env) => {
       current.phase = name;
       // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
@@ -500,12 +502,13 @@ async function deploy(reasons) {
     await stopBuilder();
     await copyArtifacts(out);
     lap("copy");
-    const releaseKey = secret("appos_cli_release_key");
-    if (releaseKey) await step("sign", "deployer", { APPOS_CLI_RELEASE_KEY: releaseKey });
+    const releaseKey = secret("alto_cli_release_key") ?? secret("appos_cli_release_key");
+    if (releaseKey) await step("sign", "deployer", { ALTO_CLI_RELEASE_KEY: releaseKey, APPOS_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
-    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
+    const main = `http://127.0.0.1:${PORT}/main`;
+    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, ALTO_DEPLOY_MAIN_URL: main, APPOS_DEPLOY_MAIN_URL: main });
     if (deployed.olderUnder) {
       log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
       record.superseded = deployed.live ?? deployed.main;
@@ -560,7 +563,7 @@ const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 // github_app_key in /run/secrets; the App needs Checks: write on Alto), with a token of checks: write alone.
 // By GitHub's id, which a rename (appOS to alto) keeps: the token, the installation and the checks never name the repo.
 const GITHUB_REPO_ID = 1459748389;
-const LIVE_URL = "https://appos.assistant-ui.workers.dev";
+const LIVE_URL = "https://alto-os.com";
 const appId = secret("github_app_id");
 const appKey = secret("github_app_key");
 let appToken; // { token, until }
@@ -568,7 +571,7 @@ let appToken; // { token, until }
 async function github(path, { method = "GET", body, token } = {}) {
   const res = await fetch(`https://api.github.com${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "appos-deploy-runner", ...(body && { "content-type": "application/json" }) },
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "alto-deploy-runner", ...(body && { "content-type": "application/json" }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
@@ -616,7 +619,7 @@ async function report(record, reasons) {
     const end = Date.parse(record.liveAt);
     await post(record.sha, "success", `Live in ${secs(end - at(record.sha))}`, `${short} is live on ${LIVE_URL}.\n\n${phases}`, end);
   } else if (record.superseded) await post(record.sha, "success", "Skipped: nothing to deploy", `A newer commit (${String(record.superseded).slice(0, 8)}) deploys in its place.`);
-  else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.appos-deploy-runner/logs/runner/runs/${record.sha}.log on the Mac mini.\n\n${phases}`);
+  else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.alto-deploy-runner/logs/runner/runs/${record.sha}.log on the Mac mini.\n\n${phases}`);
   // A push deployed already (its pre-push did, say) has its check.
   const others = new Set(reasons.map((r) => r.after).filter((x) => x && x !== record.sha && x !== state.deployed && !recent.some((r) => r.sha === x && r.ok)));
   const instead = record.ok ? `${short}, newer, deployed in its place.` : `${short}, newer, took its place: its Deploy check has the result.`;
@@ -653,6 +656,7 @@ function connectRelay() {
   if (!RELAY || !webhookSecret) return;
   // The relay lets in a runner whose key hashes to the SHA-256 in its config: this HMAC of the webhook's secret, so
   // there's no second secret to keep (relay/wrangler.jsonc says how to get the hash).
+  // "appos-deploy-runner", not Alto: the relay holds this key's hash (RUNNER_KEY_SHA256), so the string stays.
   const key = createHmac("sha256", webhookSecret).update("appos-deploy-runner").digest("hex");
   let alive = Date.now();
   let pinger;

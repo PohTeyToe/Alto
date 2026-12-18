@@ -22,7 +22,7 @@
 // and workers/cloud/oauth.ts): `tracelake login <address>` asks for the file's /api, prints the link and the
 // code to approve, and waits; the person approves on Alto's page from any device. Nothing else of theirs is reached:
 // no other file, and in this one only its /api. So an agent can sign in for its owner with no terminal and no browser.
-// It is kept in ~/.config/appos/files/, and the file is in ~/.config/tracelake/config.json ({ file, grant: "file" }:
+// It is kept in ~/.config/alto/files/, and the file is in ~/.config/tracelake/config.json ({ file, grant: "file" }:
 // the resource, `<address>/api`). On another host (a personal one), it is the Alto CLI's sign-in
 // (packages/cli/src/auth.ts): a device login with the host for this app, and an app token for the file at its
 // CLI URL ({ file }). Either way only `tracelake login` starts a sign-in; `tracelake import` never waits on a person.
