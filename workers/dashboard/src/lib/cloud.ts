@@ -355,7 +355,10 @@ interface AppToken {
 let tokenKey: Promise<{ key: CryptoKeyPair; jkt: string }> | undefined;
 const keyOfTokens = () => (tokenKey ??= newDpopKey().then(async (key) => ({ key, jkt: await dpopThumbprint(key) })));
 
-/** The proof that goes with `t` on one request, `method` to `url` (each is good once). */
+/**
+ * The proof that goes with `t` on one request, `method` to `url`. Each is good once and lives a minute: sign it right
+ * before the request that carries it, after anything slow (an upload).
+ */
 export async function appProof(t: AppToken, method: string, url: URL): Promise<string> {
   return dpopProof((await keyOfTokens()).key, method, url.href, t.token, Date.now() + t.ahead);
 }

@@ -784,11 +784,13 @@ export function serveBackend(
       }
       const app = await current();
       await checkSignedIn();
-      const [{ bearer, proof }, hash] = await Promise.all([
-        signed(app.did, "GET", url),
+      const [, hash] = await Promise.all([
+        token(app.did),
         hashOf(app),
         ensureUploaded(app.did, uploadOf(app)),
       ]);
+      // The proof names the dial as an https request (its htu), so it is signed for the URL as it is here.
+      const dialed = new URL(url);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       url.searchParams.set("appos_v", encodeURIComponent(app.version ?? "0"));
       if (app.build !== undefined) url.searchParams.set("appos_b", String(app.build));
@@ -797,6 +799,8 @@ export function serveBackend(
       const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
         (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
       );
+      // Signed last, after the upload: a proof lives a minute, and a big bundle on a slow link takes longer.
+      const { bearer, proof } = await signed(app.did, "GET", dialed);
       if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
       const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, `appos.dpop.${proof}`, ...own]);
       ws.binaryType = "arraybuffer";
