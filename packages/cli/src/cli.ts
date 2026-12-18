@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 73bfa75fa630a37ff84a2f303f15aff87e889faa: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at a0879156d4fa836e728116f343de559577b61f97: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -929,8 +929,6 @@ async function renameProject(io: Out, args: Args, rest: string[], usage: string)
   const m = raw ? /^([A-Za-z][A-Za-z0-9]{0,15}):(.+)$/.exec(raw) : null;
   const name = words.join(" ").replace(/\s+/g, " ").trim();
   if (!m || !name) throw new Usage(`Name the project as <BOARD>:<project> and its new name: board project rename AUI:appOS Alto.\n${usage}`);
-  if (name.includes("/")) throw new Usage(`A project's name can't hold "/" (it separates a path: Alto/store).`);
-  if (name.length > 60) throw new Usage("A project's name is at most 60 characters.");
   const board = m[1]!.toUpperCase();
   const { client } = boardFor({ board });
   const doc = await client.document();
