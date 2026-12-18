@@ -1,7 +1,7 @@
 #!/bin/sh
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
-# whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify), or where two
+# whose appOS CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify), or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
 # a build, record or request to a storage DID (keptDid). No
@@ -42,7 +42,7 @@ while read -r _ local_sha remote_ref _; do
   # The checks run side by side.
   node scripts/check-exports.mjs "$local_sha" &
   exports=$!
-  node packages/appos-cli/scripts/sync-board.mjs --verify "$local_sha" &
+  node packages/cli/scripts/sync-board.mjs --verify "$local_sha" &
   board=$!
   # The working tree's (land pushes what it checked out): the examples against the packages' public-exports.json.
   node apps/examples/scripts/coverage.ts >/dev/null &

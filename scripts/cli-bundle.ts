@@ -1,13 +1,13 @@
-// The appOS CLI as one file for machines without it installed: packages/appos-cli (dev/one-file.mjs, its whole CLI with
+// The appOS CLI as one file for machines without it installed: packages/cli (dev/one-file.mjs, its whole CLI with
 // the developer commands built in), with its dependencies and what the commands import from workers/dashboard/src (the
 // signing code, lib/swbn) built in, on Node 20 and later with nothing installed. The dev server serves it at
 // /__appos/cli.mjs (scripts/relay.ts), and each deploy ships it in the CLI's package as dev-tool/appos.mjs
-// (packages/appos-cli/scripts/site.mjs), where an install runs its developer commands from it (src/dev-tool.ts).
+// (packages/cli/scripts/site.mjs), where an install runs its developer commands from it (src/dev-tool.ts).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
 
-const CLI = join(import.meta.dirname, "../packages/appos-cli");
+const CLI = join(import.meta.dirname, "../packages/cli");
 
 /**
  * The CLI reads its version from its package.json beside its files (src/update.ts, a copy of the Board CLI's), which a
@@ -19,7 +19,7 @@ function version(): Plugin {
     name: "appos-cli-version",
     enforce: "pre",
     transform(code, id) {
-      if (!id.endsWith("/packages/appos-cli/src/update.ts")) return;
+      if (!id.endsWith("/packages/cli/src/update.ts")) return;
       if (!code.includes(read)) throw new Error("src/update.ts no longer reads its version as cli-bundle.ts expects.");
       const { version } = JSON.parse(readFileSync(join(CLI, "package.json"), "utf8")) as { version: string };
       return code.replace(read, JSON.stringify(version));

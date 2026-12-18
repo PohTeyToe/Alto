@@ -1,6 +1,6 @@
 # The design system
 
-The look of appOS apps, as a kit: `packages/appos-ui/src/kit`. The Kit app shows every piece live, and `apps/kit/src/examples/` is
+The look of appOS apps, as a kit: `packages/ui/src/kit`. The Kit app shows every piece live, and `apps/kit/src/examples/` is
 their code to start from. **The content is the page. The controls float over it** as white
 pills and panels on a near-white ground, in black ink, with navy for what is selected. Nothing is decorated, nothing
 shouts, and nothing on screen is there without a job.

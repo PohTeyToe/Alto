@@ -213,7 +213,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   // @assistant-ui/appos's ask(), the one way a page asks appOS's shell, offers each ask to the stub client's stand-ins first
   // (window.apposStub.ask): appOS's connections, whichever of the client's calls asks (alto.github.fetch, say).
   // Vite's ids are forward-slashed on every OS.
-  const clientIndex = normalizePath(join(repo, "packages/appos/src/index.ts"));
+  const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));
   const shellAsks = {
     name: "app-stub-asks",
     enforce: "pre",

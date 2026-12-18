@@ -10,7 +10,7 @@
 //   harvest mark <id> <status> [--note "<why>"] [--link <url|KEY>]... [--until <when>]
 //   harvest login <link>              the file to post to (its link from Share in appOS, or its address), signed in
 //
-// The sign-in is the appOS CLI's (packages/appos-cli/src/auth.ts, the Board CLI's too): a device login with the
+// The sign-in is the appOS CLI's (packages/cli/src/auth.ts, the Board CLI's too): a device login with the
 // file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in ~/.config/appos/tokens.json.
 // In appOS cloud one sign-in serves every app, so a machine whose Board CLI is signed in is signed in here; on a
 // personal host the sign-in is for Harvest alone (AUI-522). Only `harvest login` starts a device login, and only at a
@@ -31,10 +31,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Client } from "@modelcontextprotocol/client";
-import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
-import { connect, type McpFile } from "../../../packages/appos-cli/src/mcp-app.ts";
+import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../packages/cli/src/auth.ts";
+import { connect, type McpFile } from "../../../packages/cli/src/mcp-app.ts";
 import pkg from "./package.json" with { type: "json" };
-import { commandOf, lookupFile } from "../../../packages/appos-cli/src/surface.ts";
+import { commandOf, lookupFile } from "../../../packages/cli/src/surface.ts";
 import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/items.ts";
 
 /** Who calls Harvest's MCP server: this CLI, its version put in at its build (vite inlines package.json). */

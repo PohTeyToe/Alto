@@ -8,12 +8,12 @@
 // alto.github) are the stub's platform.connections (app-stub.mjs), the LiveWorker's too: with none given, none is
 // connected. What the shell gives the Files app (alto.files.all() and the rest) is app-stub-files.ts's small index.
 // Anything else that asks the shell fails as it does outside appOS.
-import { alto, backend, CloudError, LiveWorker, type Connection, type LiveFile, type Selection } from "../packages/appos/src/index.ts";
-import { controlCall } from "../packages/appos/src/dbat.ts";
+import { alto, backend, CloudError, LiveWorker, type Connection, type LiveFile, type Selection } from "../packages/sdk/src/index.ts";
+import { controlCall } from "../packages/sdk/src/dbat.ts";
 import "./app-stub-files.ts";
 
-export * from "../packages/appos/src/index.ts";
-export { default } from "../packages/appos/src/index.ts";
+export * from "../packages/sdk/src/index.ts";
+export { default } from "../packages/sdk/src/index.ts";
 
 /**
  * Whether the app has a LiveWorker (app-stub.mjs defines it): its file is then the stub's LiveWorker, else a local one.

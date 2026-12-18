@@ -1,5 +1,5 @@
 // The tokens as kit.css has them, light and dark, and the sizes design.md sets.
-import css from "../../../packages/appos-ui/src/kit/kit.css?raw";
+import css from "../../../packages/ui/src/kit/kit.css?raw";
 import { CopyButton } from "appos-ui/kit/code";
 
 const tokens = (block: string) => new Map([...block.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map((m) => [m[1]!, m[2]!]));

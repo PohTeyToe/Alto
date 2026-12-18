@@ -24,7 +24,7 @@
 // no other file, and in this one only its /api. So an agent can sign in for its owner with no terminal and no browser.
 // It is kept in ~/.config/appos/files/, and the file is in ~/.config/tracelake/config.json ({ file, grant: "file" }:
 // the resource, `<address>/api`). On another host (a personal one), it is the appOS CLI's sign-in
-// (packages/appos-cli/src/auth.ts): a device login with the host for this app, and an app token for the file at its
+// (packages/cli/src/auth.ts): a device login with the host for this app, and an app token for the file at its
 // CLI URL ({ file }). Either way only `tracelake login` starts a sign-in; `tracelake import` never waits on a person.
 // The routes are the LiveWorker's (backend/src/index.ts).
 //
@@ -37,9 +37,9 @@ import { homedir, hostname } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { constants, zstdCompressSync } from "node:zlib";
 import { agentFiles, type AgentFiles } from "../../../packages/atif/src/index.ts";
-import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
+import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/cli/src/auth.ts";
 import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from "./file-grant.ts";
-import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
+import { lookupFile } from "../../../packages/cli/src/surface.ts";
 
 const USAGE = `usage:
   tracelake login <address>   sign in to a Tracelake file (Tracelake's page shows the command)

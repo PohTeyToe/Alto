@@ -17,9 +17,9 @@ import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { ApiUses } from "../packages/appos/src/apis.ts";
-import { bundleBackend, reactShim } from "../packages/appos/src/backend-build.ts";
-import { startupAssets } from "../packages/appos/src/startup.ts";
+import { ApiUses } from "../packages/sdk/src/apis.ts";
+import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
+import { startupAssets } from "../packages/sdk/src/startup.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 import { mcpListingPath } from "../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 

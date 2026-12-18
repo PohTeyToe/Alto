@@ -3,7 +3,7 @@
 // `bakeoff-runner --kind cloud <link>` runs its craft runs for Alto Cloud (cloud.ts), `bakeoff-runner copy <from> <to>`
 // copies one file's ended runs into another. Apart from runner.ts, so a test can import that without starting it.
 import { hostname } from "node:os";
-import { SignedOut, bearer, signIn, signInAt } from "../../../packages/appos-cli/src/auth.ts";
+import { SignedOut, bearer, signIn, signInAt } from "../../../packages/cli/src/auth.ts";
 import { cloudSettings, runCloud, startClean } from "./cloud.ts";
 import { CLAUDE_MODELS, runCraft } from "./craft.ts";
 import { startKeyProxy } from "./keyproxy.ts";

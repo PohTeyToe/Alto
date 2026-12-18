@@ -105,7 +105,7 @@ function inlineBootPage(): Plugin {
 
 export default defineConfig({
   root,
-  // appos-ui's fonts at /__appos/fonts/ on every app's origin (packages/appos-ui/vite.js).
+  // appos-ui's fonts at /__appos/fonts/ on every app's origin (packages/ui/vite.js).
   plugins: [sandboxApi(), apposUiFonts(), inlineBootPage()],
   // Unknown paths get index.html, the "no app here" page, which tells
   // appOS to boot the app when the service worker has nothing to serve.

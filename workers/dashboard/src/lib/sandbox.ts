@@ -52,7 +52,7 @@ import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
-import { onShellHost } from "../../../../packages/appos/src/dbat";
+import { onShellHost } from "../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
 
 /**
@@ -1087,7 +1087,7 @@ export function launch(
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     if (SDK_REQUESTS.has(type)) {
-      // The @assistant-ui/appos SDK in the frame (packages/appos). Answers go
+      // The @assistant-ui/appos SDK in the frame (packages/sdk). Answers go
       // to this app's own origin only.
       const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
       const reply = (body: Record<string, unknown>) =>

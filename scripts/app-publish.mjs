@@ -33,7 +33,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { changedSinceNewest, newestBuild, releasedBuild, upload } from "./app-store.mjs";
 import { MintRefused, MintUnreachable, signWithMint } from "../apps/mint/cli/sign-client.ts";
-import { SignedOut } from "../packages/appos-cli/src/auth.ts";
+import { SignedOut } from "../packages/cli/src/auth.ts";
 
 const repo = resolve(import.meta.dirname, "..");
 /** The apps it publishes: each folder in apps/ whose Vite config is staticApp's. */

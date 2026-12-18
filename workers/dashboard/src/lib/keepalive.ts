@@ -2,7 +2,7 @@
 // when the bodies of the page's keepalive requests in flight would pass 64 KiB with it (Fetch Standard, 4.6
 // "HTTP-network-or-cache fetch", step 10). Chromium and WebKit both do. The
 // budget is the whole page's: a site that embeds apps (@assistant-ui/appos-host) spends it with its own sendBeacon and keepalive
-// fetches, which this count can't see, so the embed resends a refused one itself (packages/appos-host/src/embed.ts).
+// fetches, which this count can't see, so the embed resends a refused one itself (packages/host/src/embed.ts).
 
 /** The page's keepalive budget: body bytes in flight together. */
 const KEEPALIVE_BYTES = 64 * 1024;

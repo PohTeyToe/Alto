@@ -3,7 +3,7 @@
 // and body. Deployed by hand: `pnpm exec wrangler deploy -c workers/app-os/wrangler.jsonc`.
 //
 // The appOS CLI's release files are the exception: a CLI built Dec 2-11 updates from here and fetches them with
-// redirect: "error" (packages/appos-cli/src/self-update.ts), so they are answered with appos's own bytes and status.
+// redirect: "error" (packages/cli/src/self-update.ts), so they are answered with appos's own bytes and status.
 // The installed release then updates from appos. This goes once no CLI names app-os.
 const TO = "https://appos.assistant-ui.workers.dev";
 const CLI_RELEASE = new Set(["/appos-cli.json", "/appos-cli.tgz"]);

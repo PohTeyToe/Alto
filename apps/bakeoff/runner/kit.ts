@@ -13,19 +13,19 @@ import { dirname, join, resolve, sep } from "node:path";
  */
 export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 
-/** The kit's sources, keyed by their paths in the repository ("./packages/appos/README.md"). */
+/** The kit's sources, keyed by their paths in the repository ("./packages/sdk/README.md"). */
 const KIT_FILES = import.meta.glob(
   [
-    "./packages/appos/README.md",
-    "./packages/appos/package.json",
+    "./packages/sdk/README.md",
+    "./packages/sdk/package.json",
     // The SDK as npm has it, built (vite.config.ts builds it first): its source imports appOS's workers/dashboard/src/lib
     // by paths out of the package, which break once an agent copies it into its repository. The page's entry, its
     // Statewire and the chunk they share (src.js), and their types only: the build tools stay out, and the kit's CLI
     // packs and signs instead.
-    "./packages/appos/dist/{index,statewire}.js",
-    "./packages/appos/dist/chunks/src.js",
-    "./packages/appos/dist/types/packages/appos/src/*.d.ts",
-    "!./packages/appos/dist/types/packages/appos/src/{vite,pack}.d.ts",
+    "./packages/sdk/dist/{index,statewire}.js",
+    "./packages/sdk/dist/chunks/src.js",
+    "./packages/sdk/dist/types/packages/sdk/src/*.d.ts",
+    "!./packages/sdk/dist/types/packages/sdk/src/{vite,pack}.d.ts",
     "./apps/baseline/**/*",
     "./apps/draw/**/*",
     "!**/node_modules/**",
@@ -48,7 +48,7 @@ const CLI_FILES: Record<string, string> = kitCliFiles;
  */
 const KIT_CLI = `#!/usr/bin/env node
 // appOS's CLI in this kit: its developer commands (pack, sign, keygen and the rest; --help lists them).
-import { devCommand } from "../packages/appos-cli/dev/commands.mjs";
+import { devCommand } from "../packages/cli/dev/commands.mjs";
 await devCommand(process.argv.slice(2));
 `;
 /** Each kit file at its path in the kit. */
@@ -63,7 +63,7 @@ function kitFiles(): Record<string, string> {
   const rewrites: Record<string, (text: string) => string> = {
     // The built SDK's page entry and its Statewire, as npm exports them (publishConfig), without the build tools'
     // dependencies.
-    "packages/appos/package.json": (text) => {
+    "packages/sdk/package.json": (text) => {
       const { name, version, type, publishConfig } = JSON.parse(text) as { name: string; version: string; type: string; publishConfig: { exports: Record<string, unknown> } };
       const exports = { ".": publishConfig.exports["."], "./statewire": publishConfig.exports["./statewire"] };
       return `${JSON.stringify({ name, version, type, exports }, null, 2)}\n`;

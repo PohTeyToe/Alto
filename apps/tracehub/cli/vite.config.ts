@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { defineConfig } from "vite";
-import { cliUrl } from "../../../packages/appos/src/cli-line.ts";
+import { cliUrl } from "../../../packages/sdk/src/cli-line.ts";
 
 const app = resolve(import.meta.dirname, "..");
 const pinned = /^\/\/ A copy of assistant-ui\/tracehub \S+ at ([0-9a-f]{40}):/.exec(readFileSync(join(app, "upstream/src/protocol/trace.ts"), "utf8"));
@@ -44,7 +44,7 @@ export default defineConfig({
   logLevel: "warn",
   define: { TRACEHUB_BUNDLE: JSON.stringify({ version, url: cliUrl(did, "tracehub") }) },
   // Its one dependency, from the appOS CLI's (the same @clack/prompts 1.x).
-  resolve: { alias: { "@clack/prompts": resolve(app, "../../packages/appos-cli/node_modules/@clack/prompts") } },
+  resolve: { alias: { "@clack/prompts": resolve(app, "../../packages/cli/node_modules/@clack/prompts") } },
   ssr: { noExternal: true, target: "node" },
   build: {
     ssr: "src/cli.ts",

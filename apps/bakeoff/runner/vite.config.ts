@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 /** Where the kit's CLI starts: appOS's CLI's developer commands (kit.ts, KIT_CLI). */
-const CLI_ENTRY = "packages/appos-cli/dev/commands.mjs";
+const CLI_ENTRY = "packages/cli/dev/commands.mjs";
 /** A relative specifier in an import, an export from, or a dynamic import with a plain string. */
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g;
 
@@ -49,7 +49,7 @@ export default defineConfig({
   plugins: [
     kitCli(),
     {
-      // kit.ts ships appOS's SDK built (packages/appos/dist), so it's built fresh before kit.ts reads it.
+      // kit.ts ships appOS's SDK built (packages/sdk/dist), so it's built fresh before kit.ts reads it.
       name: "appos-build",
       buildStart: () => void execFileSync("pnpm", ["client:build"], { cwd: `${import.meta.dirname}/../../..` }),
     },

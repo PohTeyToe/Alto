@@ -3,7 +3,7 @@
 // registers one per account the user adds on a host (Manage accounts → Add
 // account → Custom), each with its own token and DPoP key.
 //
-// packages/apposd serves this wire from this repo, so a change to what a host must answer moves apposd in the same
+// packages/altod serves this wire from this repo, so a change to what a host must answer moves apposd in the same
 // change: pnpm typecheck checks apposd's types against the kit, not what it answers.
 //
 // A host is its own OAuth authorization server, and any shell is a public

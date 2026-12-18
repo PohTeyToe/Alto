@@ -18,14 +18,14 @@
  * two imports at once renew once.
  *
  * Tracelake's CLI is its one user, so it lives beside it (the appOS CLI doesn't ship it). The git credential helper in
- * appos git-credential (packages/appos-cli/dev/commands.mjs) keeps its own tokens the same way, for git.
+ * appos git-credential (packages/cli/dev/commands.mjs) keeps its own tokens the same way, for git.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, closeSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { unstoppable } from "../../../packages/appos-cli/src/auth.ts";
-import { configDir, readJson, writeJson } from "../../../packages/appos-cli/src/config.ts";
+import { unstoppable } from "../../../packages/cli/src/auth.ts";
+import { configDir, readJson, writeJson } from "../../../packages/cli/src/config.ts";
 
 /** appOS's own client for CLIs (workers/cloud/oauth.ts APPOS_CLIENTS). */
 const CLI_CLIENT = "appos-cli";

@@ -9,7 +9,7 @@
 //   bakeoff-runner copy <from link> <to link>        copies one file's ended runs into another (copyRuns), to move
 //                                                    a file to another host
 //
-// It is an agent on the file like any other: signed in as the appOS CLI is on this machine (packages/appos-cli's
+// It is an agent on the file like any other: signed in as the appOS CLI is on this machine (packages/cli's
 // sign-in, the owner's), it calls the file's MCP tools (backend/src/host.ts). It waits for `queued` on the file's event
 // stream (statewire's events/stream), claims the oldest queued run, and for each run:
 //
@@ -65,8 +65,8 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statfsSync, writ
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Client } from "@modelcontextprotocol/client";
-import { SignedOut } from "../../../packages/appos-cli/src/auth.ts";
-import { connect } from "../../../packages/appos-cli/src/mcp-app.ts";
+import { SignedOut } from "../../../packages/cli/src/auth.ts";
+import { connect } from "../../../packages/cli/src/mcp-app.ts";
 import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type SetupRan, type TracePart } from "../backend/src/store.ts";
 import dockerfile from "./Dockerfile?raw";
 import firewall from "./firewall.sh?raw";

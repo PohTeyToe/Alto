@@ -8,8 +8,8 @@
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, createElement } from "react";
 import { useAccount } from "./cloud";
-import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/appos-host/src/dbat";
-import { fileHost, onShellHost } from "../../../../packages/appos/src/dbat";
+import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/host/src/dbat";
+import { fileHost, onShellHost } from "../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../client-metadata";
 import { REMOTE_BROKER_PATH } from "./broker-path";
 import { promptQueue } from "./prompt-queue";

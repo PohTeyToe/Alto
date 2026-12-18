@@ -32,7 +32,7 @@ const stores = defaultStores();
 const { projects } = stores;
 const here = dirname(new URL(import.meta.url).pathname);
 const viewer = resolve(here, "../viewer/dist");
-const fonts = resolve(here, "../../appos-ui/fonts");
+const fonts = resolve(here, "../../ui/fonts");
 
 /** A session by its id, or its log by its path in one of the agents' stores. */
 function sessionOf(arg: string): Found {

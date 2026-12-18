@@ -14,7 +14,7 @@ import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { DEVICE, deleteFile, deleteKind, fileIndex, liveFileForLiveWorker, loadAllFiles, loadFileTree, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
-import type { FileIndex, TrashedFile } from "../../../../packages/appos/src/index.ts";
+import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";

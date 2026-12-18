@@ -1,4 +1,4 @@
-// The shell's end of an app's port (packages/appos). An app's own data never comes here: backend.fetch's data
+// The shell's end of an app's port (packages/sdk). An app's own data never comes here: backend.fetch's data
 // calls and backend.connect go straight from the app's origin to the host they reach, with the app's own token
 // (DBAT: @assistant-ui/appos's ownCall, and workers/dashboard/app-direct.ts on the cloud's side). What the port carries:
 //

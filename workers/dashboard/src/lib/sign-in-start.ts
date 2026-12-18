@@ -1,5 +1,5 @@
 // Where an app's sign-in may send the tab (sandbox.ts, appos:sign-in-redirect): the start of host-owned sign-in.
-import { fileHost } from "../../../../packages/appos/src/dbat.ts";
+import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
 
 /**
  * A shell origin whose cloud signs apps in at another of its origins: alto-os.com's cloud is the workers.dev one's, and

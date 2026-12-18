@@ -4,7 +4,7 @@
 // over. It holds this device, the appOS cloud with two folders and a file in Trash, a file shared with the person as
 // editor, and one of theirs whose app isn't here (install). Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside appOS.
-import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../packages/appos/src/index.ts";
+import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../packages/sdk/src/index.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

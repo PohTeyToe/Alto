@@ -47,7 +47,7 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 - With Statewire: the LiveWorker serves a Statewire host with `statewireFile` from `@assistant-ui/appos/statewire`, and
   the page connects with `useStatewire` from `statewire` over `cloudTransport` from `@assistant-ui/appos/statewire`.
   `examples/baseline/` is a whole app this way: `backend/src/index.ts` and `host.ts`, and `src/main.tsx`.
-- The page talks to appOS with `appos` from `@assistant-ui/appos`; `packages/appos/README.md` is its guide.
+- The page talks to appOS with `appos` from `@assistant-ui/appos`; `packages/sdk/README.md` is its guide.
 
 ## What else is here
 
@@ -55,4 +55,4 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 |---|---|
 | `docs/` | appOS's docs for app authors: `01-spec/` (app files, cloud backends, LiveWorkers in `08-live-workers.md`, AI, connections, agents) |
 | `examples/baseline/`, `examples/draw/` | two appOS apps from appOS's own repository (their builds and `workspace:` dependencies are that repository's: read them, don't copy them) |
-| `packages/appos/` | the SDK's guide and types, for reading: install `@assistant-ui/appos` from npm |
+| `packages/sdk/` | the SDK's guide and types, for reading: install `@assistant-ui/appos` from npm |

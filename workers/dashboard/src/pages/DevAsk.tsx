@@ -19,7 +19,7 @@ import { someIdeas } from "../lib/dev-ideas";
 import { chatModel, DEFAULT_CHAT_MODEL } from "../lib/dev-models";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
 import { useKept } from "../lib/use-kept";
-import { NOT_RUN } from "../../../../packages/appos/src/tool-loop.ts";
+import { NOT_RUN } from "../../../../packages/sdk/src/tool-loop.ts";
 
 /**
  * A tool call in words, as the design system's ToolCall says one: what it does while it is on its way, once it ran

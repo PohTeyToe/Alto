@@ -14,7 +14,7 @@
 // (tsconfig.build.json's rootDir and outDir), and that source's export statements are read, `export *` followed.
 //
 //   node scripts/check-exports.mjs [<commit>]              every difference fails (pre-push)
-//   node scripts/check-exports.mjs [<commit>] --publish=packages/appos-host   that package's pending names fail too
+//   node scripts/check-exports.mjs [<commit>] --publish=packages/host   that package's pending names fail too
 //                                                          (npm-publish.yml, per package)
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";

@@ -11,8 +11,8 @@
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
 import type { ComponentType } from "react";
-import { version as appVersion } from "../../../packages/appos/package.json";
-import { version as hostVersion } from "../../../packages/appos-host/package.json";
+import { version as appVersion } from "../../../packages/sdk/package.json";
+import { version as hostVersion } from "../../../packages/host/package.json";
 import type { Base } from "../scripts/base.ts";
 import { exampleFolders } from "../scripts/examples.ts";
 import { ESSENTIALS, changedLines, essentialLines } from "./essentials.ts";

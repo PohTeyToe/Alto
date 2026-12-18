@@ -1,4 +1,4 @@
-/* CodeStorage's look is appOS's (packages/appos-ui): nomOS's and the Board's tokens, type, components and prose. Below,
+/* CodeStorage's look is appOS's (packages/ui): nomOS's and the Board's tokens, type, components and prose. Below,
    only what a code host shows that no other app does: a README's own HTML. Code in color is appos-ui's highlight.css. */
 @import "appos-ui/styles.css";
 @import "appos-ui/highlight.css";

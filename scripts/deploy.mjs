@@ -148,7 +148,7 @@ if (step === "build") {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const r = await parts([
-    ["cli pack", "node", ["packages/appos-cli/scripts/site.mjs", cli]],
+    ["cli pack", "node", ["packages/cli/scripts/site.mjs", cli]],
     ["dashboard build", "pnpm", ["dashboard:build"]],
     ["sandbox build", "pnpm", ["sandbox:build"]],
     // The app backends' modules, which live in strings no build reads, load in workerd (check-runtime.mjs).
@@ -158,7 +158,7 @@ if (step === "build") {
 }
 
 if (step === "sign") {
-  const r = await parts([["cli sign", "node", ["packages/appos-cli/scripts/site.mjs", "--sign", cli]]]);
+  const r = await parts([["cli sign", "node", ["packages/cli/scripts/site.mjs", "--sign", cli]]]);
   finish({ parts: r.parts, errors: r.errors }, r.ok ? 0 : 1);
 }
 

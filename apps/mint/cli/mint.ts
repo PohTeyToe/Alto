@@ -37,7 +37,7 @@
 //
 // Add --json to any of them for the cloud's answer as it is.
 //
-// The sign-in is the appOS CLI's (packages/appos-cli/src/auth.ts): a device login with appOS, kept in
+// The sign-in is the appOS CLI's (packages/cli/src/auth.ts): a device login with appOS, kept in
 // ~/.config/aui/credentials, so a machine whose Board CLI is signed in is signed in here too. Mint never hands out a
 // signing key: it holds each app's and signs every build itself. MINT_HOST points it at another appOS (a dev server's); MINT_TOKEN, an accounts access token for it,
 // stands in for the sign-in (a CI job's).
@@ -48,14 +48,14 @@ import { createPrivateKey, sign as cryptoSign } from "node:crypto";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename, join, relative, resolve } from "node:path";
-import { signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
+import { signIn, SignedOut } from "../../../packages/cli/src/auth.ts";
 import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigned } from "./sign-client.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
-import { isBuildOutput, packPath, packWalk } from "../../../packages/appos/src/pack-walk.ts";
+import { isBuildOutput, packPath, packWalk } from "../../../packages/sdk/src/pack-walk.ts";
 // @ts-expect-error: plain JS, no types
-import { crashText, logFailure } from "../../../packages/appos-cli/bin/failure-log.js";
+import { crashText, logFailure } from "../../../packages/cli/bin/failure-log.js";
 
 const HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 const USAGE = `usage:

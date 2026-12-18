@@ -68,7 +68,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
 
 **Where an app runs.** It is a sandboxed frame: no full screen, print, `alert`, `confirm`, `prompt` or reading the
 clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, on the person's own key
-(`apps/code/src/language-model.ts`). `alto.openExternal` opens `https` links only. The SDK is `packages/appos/README.md`.
+(`apps/code/src/language-model.ts`). `alto.openExternal` opens `https` links only. The SDK is `packages/sdk/README.md`.
 
 **Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in
 `apps/baseline`. No tests in the repo: write checks in a temporary folder.
