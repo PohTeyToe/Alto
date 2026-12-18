@@ -133,7 +133,9 @@ async function readDoc(did) {
   return res.ok ? res.json() : undefined;
 }
 
-const sameSet = (a, b) => a.length === b.length && a.every((k) => b.includes(k));
+function sameSet(a, b) {
+  return a.length === b.length && a.every((k) => b.includes(k));
+}
 
 /** The newest build the new DID's feed lists, checked as signed by the new DID; or why not. */
 async function newestOnFeed(app, did) {
