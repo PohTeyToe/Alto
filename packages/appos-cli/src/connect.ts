@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at 7189da5e0098546fa2c56546db74bb1dcdf2bee8: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at 72c2baa3be6c4386e71feebef6c92ab90df16248: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner

@@ -3,10 +3,10 @@
  * own sign-in (`alto login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
- *   appos drive [ls] [--all] [--json]           their folders and the files they own, each file by its path and id
- *   appos drive rename <file> <new name>         renames one of their files: <file> is its id, its path or its name
- *   appos drive rm <file>                        moves one of their files to Trash (30 days, then gone for good)
- *   appos drive restore <file>                   takes one back out of Trash
+ *   alto drive [ls] [--all] [--json]           their folders and the files they own, each file by its path and id
+ *   alto drive rename <file> <new name>         renames one of their files: <file> is its id, its path or its name
+ *   alto drive rm <file>                        moves one of their files to Trash (30 days, then gone for good)
+ *   alto drive restore <file>                   takes one back out of Trash
  *
  * Trash and restore are the file's own calls (`_delete`, `_restore` at its CLI URL, on an app token for its app), the
  * ones appOS's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
@@ -91,8 +91,8 @@ function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
   if (byName.length > 1) throw new Usage(`${byName.length} of your files are called ${JSON.stringify(which)}: name one by its path or id (${byName.map((f) => f.id).join(", ")}).`);
   throw new Usage(
     inTrash
-      ? `None of your files in Trash is ${JSON.stringify(which).slice(0, 120)} (appos drive ls --all lists them).`
-      : `None of your files is ${JSON.stringify(which).slice(0, 120)} (appos drive ls lists them, each by its path and id).`,
+      ? `None of your files in Trash is ${JSON.stringify(which).slice(0, 120)} (alto drive ls --all lists them).`
+      : `None of your files is ${JSON.stringify(which).slice(0, 120)} (alto drive ls lists them, each by its path and id).`,
   );
 }
 
@@ -129,12 +129,12 @@ async function restoreFile(host: string, which: string): Promise<{ file: DriveFi
 }
 
 async function renameFile(host: string, which: string, name: string): Promise<{ from: DriveFile; to: DriveFile }> {
-  if (!name.trim()) throw new Usage("Give the new name: appos drive rename <file> <new name>.");
+  if (!name.trim()) throw new Usage("Give the new name: alto drive rename <file> <new name>.");
   const from = findFile(await readDrive(host), which);
   try {
     // The cloud answers { file } (workers/cloud/worker.ts Drive.change).
     const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) })) as { file?: DriveFile } | null;
-    if (!answer?.file || typeof answer.file.name !== "string") throw new Refused("bad-answer", `${host} renamed it but didn't say to what: appos drive ls shows it.`);
+    if (!answer?.file || typeof answer.file.name !== "string") throw new Refused("bad-answer", `${host} renamed it but didn't say to what: alto drive ls shows it.`);
     return { from, to: answer.file };
   } catch (error) {
     if (error instanceof Refused && (error.code === "name-taken" || error.code === "bad-name")) throw new Usage(error.message);
@@ -142,15 +142,15 @@ async function renameFile(host: string, which: string, name: string): Promise<{ 
   }
 }
 
-export const DRIVE_HELP = `  appos drive [ls] [--all] [--json]
+export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
                                   Your folders and the files you own in the appOS cloud, each file by its path and
                                   id (--all: those in Trash too).
-  appos drive rename <file> <new name>
+  alto drive rename <file> <new name>
                                   Rename one of your files: <file> is its id, its path or its name. Refused when the
                                   name is taken in its folder.
-  appos drive rm <file>           Move one of your files to Trash; it is deleted for good after 30 days. To delete it
+  alto drive rm <file>            Move one of your files to Trash; it is deleted for good after 30 days. To delete it
                                   now, use Delete forever in appOS's Trash.
-  appos drive restore <file>      Take one of your files back out of Trash (appos drive ls --all lists them).
+  alto drive restore <file>       Take one of your files back out of Trash (alto drive ls --all lists them).
   Every drive command takes --host <host> (default: APPOS_SITE, else ${DEFAULT_SITE}) and uses your
   sign-in there (alto login <host>).`;
 
@@ -186,21 +186,21 @@ export async function driveCommand(given: string[], io: Out): Promise<number> {
     }
     case "rename": {
       const [which, ...words] = rest;
-      if (!which || !words.length) throw new Usage("Usage: appos drive rename <file> <new name> (<file>: its id, its path or its name; appos drive ls lists them).");
+      if (!which || !words.length) throw new Usage("Usage: alto drive rename <file> <new name> (<file>: its id, its path or its name; alto drive ls lists them).");
       const { from, to } = await renameFile(host, which, words.join(" "));
       io.out(json ? JSON.stringify(to) : to.name === from.name ? `${to.id} is called ${JSON.stringify(to.name)} already.` : `Renamed ${JSON.stringify(from.name)} to ${JSON.stringify(to.name)} (${to.id}).`);
       return 0;
     }
     case "rm": {
       const which = rest.join(" ");
-      if (!which.trim()) throw new Usage("Usage: appos drive rm <file> (<file>: its id, its path or its name; appos drive ls lists them).");
+      if (!which.trim()) throw new Usage("Usage: alto drive rm <file> (<file>: its id, its path or its name; alto drive ls lists them).");
       const file = await trashFile(host, which);
-      io.out(json ? JSON.stringify({ ...file, trashed: true }) : `Moved ${JSON.stringify(file.name)} to Trash (${file.id}): appos drive restore ${file.id} brings it back within 30 days.`);
+      io.out(json ? JSON.stringify({ ...file, trashed: true }) : `Moved ${JSON.stringify(file.name)} to Trash (${file.id}): alto drive restore ${file.id} brings it back within 30 days.`);
       return 0;
     }
     case "restore": {
       const which = rest.join(" ");
-      if (!which.trim()) throw new Usage("Usage: appos drive restore <file> (<file>: its id, its path or its name; appos drive ls --all lists those in Trash).");
+      if (!which.trim()) throw new Usage("Usage: alto drive restore <file> (<file>: its id, its path or its name; alto drive ls --all lists those in Trash).");
       const { file, name } = await restoreFile(host, which);
       const { trashed: _, ...back } = file;
       io.out(json ? JSON.stringify({ ...back, name }) : `Restored ${JSON.stringify(name)} (${file.id}).`);

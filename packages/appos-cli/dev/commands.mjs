@@ -75,12 +75,12 @@ const USAGE =
   "  alto publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
   "                [--keep <n>] [--no-build]\n" +
   "             a manifest without alto.build gets 1 + the highest build its feeds list\n" +
-  "  appos prune <dir|feed.json> --keep <n>\n" +
+  "  alto prune <dir|feed.json> --keep <n>\n" +
   "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
   "             unless another .json feed in the folder lists them\n" +
-  "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
+  "  alto promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
   "  alto keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
-  "  appos origin <did> --parent <origin> [--sandbox <origin template>]\n" +
+  "  alto origin <did> --parent <origin> [--sandbox <origin template>]\n" +
   "             the app's origin in the page at <origin> that embeds it. A page that adds a salt (appOS does)\n" +
   "             runs it on an origin only it knows: in appOS, App info shows it\n" +
   "  alto secrets <dir> [--key <keyfile> | --mint <origin>] [--did <did>] [--env <file>] [--cloud <appOS origin>]\n" +
@@ -88,10 +88,10 @@ const USAGE =
   "             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest\n" +
   "             with the key it holds for the app (alto login): the appOS cloud's, or --mint's for another host\n" +
   "  alto git-setup [<appOS origin>]\n" +
-  "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through appos git-credential\n" +
-  "  appos git-credential --origin <appOS origin> <get|store|erase>\n" +
+  "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through alto git-credential\n" +
+  "  alto git-credential --origin <appOS origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
-  "  appos --version\n" +
+  "  alto --version\n" +
   "  token: --token, $APPOS_TOKEN, or a .appos-token file in the appOS repo or this folder\n" +
   "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
   "  cloud: secrets' --cloud or git-setup's origin, else $APPOS_SITE, else https://appos.assistant-ui.workers.dev\n" +
@@ -111,7 +111,7 @@ const VALUE_FLAGS = new Set([...USAGE.matchAll(/--([a-z]+) </g)].map((m) => m[1]
 /** A command used wrong: says why in one line, then the command's own lines of USAGE (all of it for an unknown command). */
 function misuse(why, cmd) {
   const lines = USAGE.split("\n");
-  const at = lines.findIndex((l) => l.startsWith(`  appos ${cmd} `));
+  const at = lines.findIndex((l) => l.startsWith(`  alto ${cmd} `));
   let own = [];
   if (at >= 0) {
     own = [lines[at]];
@@ -235,13 +235,13 @@ function build(dir) {
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
-/** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the appos() Vite plugin's stage, and the usual folders. */
+/** Where a build writes the app but Next's (whose distDir varies, so its build names its folder): the alto() Vite plugin's stage, and the usual folders. */
 const BUILT = ["node_modules/.appos/dist", "dist", "build", "out"];
 
 /**
  * The built app in `dir`, or undefined: for a Next app, only the folder its last build for appOS named
  * (node_modules/.appos/next.json); else, of BUILT's folders with an index.html, the one with the file written last, the
- * last build's (an app that dropped the appos() plugin, or took it up, leaves the other behind). The one place a command
+ * last build's (an app that dropped the alto() plugin, or took it up, leaves the other behind). The one place a command
  * finds a build (appRoot, secrets).
  */
 function findBuilt(dir) {
@@ -400,11 +400,11 @@ function checkBuilds(json, where) {
   if (problem) die(`${where}: ${problem}`);
 }
 
-/** The .wbn `wbn` with its manifest's alto.build set to `build` (pack.ts withBuild); dies for one appos didn't pack. */
+/** The .wbn `wbn` with its manifest's alto.build set to `build` (pack.ts withBuild); dies for one alto didn't pack. */
 function stamped(wbn, build) {
   if (!wbnManifest(wbn)) die("The app has no web app manifest (the file its index.html links), so it can't take a build.");
   const out = withBuild(wbn, build);
-  if (!out) die("This .wbn wasn't packed by appos, so its manifest can't be given a build here. Put alto.build in its manifest, or sign its folder.");
+  if (!out) die("This .wbn wasn't packed by alto, so its manifest can't be given a build here. Put alto.build in its manifest, or sign its folder.");
   const found = wbnManifest(out);
   checkBuilds(found.json, found.path);
   return Buffer.from(out);
@@ -650,7 +650,7 @@ async function publish(target, opts) {
   for (const feed of feedsIn(outDir)) {
     if (feed.file === listFile) continue;
     const other = feed.list.versions.find((v) => v?.build === build);
-    if (other) die(`${basename(feed.file)} already has build ${build}. Use a new build, or appos promote to list that one here.`);
+    if (other) die(`${basename(feed.file)} already has build ${build}. Use a new build, or alto promote to list that one here.`);
   }
   const safe = String(version).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "v";
   const signed = await signBundle(bytes, key, did);
@@ -831,7 +831,7 @@ function keygen(target, opts) {
   console.log(`\nSigned as its did:key (the default), the app needs nothing published.`);
   console.log(`To publish it as ${did}, serve this at ${web.url}`);
   console.log(`(HTTPS, no redirects to other hosts):\n`);
-  const vm = `${did}#appos`;
+  const vm = `${did}#alto`;
   console.log(
     JSON.stringify(
       {
@@ -1854,6 +1854,6 @@ export async function devCommand(argv) {
   else if (cmd === "secrets" && opts._.length === 1) await secrets(opts._[0], opts);
   else if (cmd === "git-credential" && opts._.length === 1) await gitCredential(opts._[0], opts);
   else if (cmd === "git-setup" && opts._.length <= 1) gitSetup(opts._[0]);
-  else if (!USAGE.includes(`  appos ${cmd} `)) usage();
+  else if (!USAGE.includes(`  alto ${cmd} `)) usage();
   else misuse(`${cmd} takes ${cmd === "keygen" || cmd === "git-setup" ? "at most one argument" : "one argument"}, not ${opts._.length}.`, cmd);
 }

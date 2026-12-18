@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/shell.ts at 7189da5e0098546fa2c56546db74bb1dcdf2bee8: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/shell.ts at 72c2baa3be6c4386e71feebef6c92ab90df16248: change it there, then pnpm -C packages/appos-cli sync:board.
 /** Shell words, as a POSIX shell reads them back. No Node imports: a page's code may use it too. */
 
 /** A word bare when it is plain, else single-quoted. */

@@ -4,10 +4,10 @@
   "version": "0.0.1",
   "type": "module",
   "bin": {
-    "appos": "scripts/appos.mjs"
+    "alto": "scripts/appos.mjs"
   },
   "scripts": {
-    "appos": "node scripts/appos.mjs",
+    "alto": "node scripts/appos.mjs",
     "land": "node scripts/land.mjs",
     "prepare": "sh scripts/pre-push.sh install",
     "dev": "vite -c workers/dashboard/vite.config.ts",

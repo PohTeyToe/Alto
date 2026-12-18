@@ -305,7 +305,7 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
   if (install.kind === "checkout") return { done: "skipped", why: `This appOS CLI runs from a checkout (${install.root}), which doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
   if (install.kind === "other") return { done: "skipped", why: `This appOS CLI isn't npm's global install (it runs from ${cliDir}), so it doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
   const release = takeLock(now);
-  if (!release) return { done: "skipped", why: "Another appos command is updating this CLI now. Try again in a minute.", notes };
+  if (!release) return { done: "skipped", why: "Another alto command is updating this CLI now. Try again in a minute.", notes };
   try {
     const mine = onDisk(cliDir);
     if (!mine) return { done: "failed", why: `The CLI in ${cliDir} can't be read now (being installed?).`, notes };

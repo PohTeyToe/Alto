@@ -1,5 +1,5 @@
 /**
- * `alto setup`, which `alto attach` runs the first time: the appos plugin in
+ * `alto setup`, which `alto attach` runs the first time: the Alto plugin in
  * Claude Code for every session, and the `board` shim.
  *   - The plugin: this package is its own marketplace (`.claude-plugin/marketplace.json`, the plugin in `plugin/`), so
  *     `claude plugin marketplace add <this package>` then `claude plugin install appos@appos --scope user`. The
@@ -9,13 +9,13 @@
  *   - The shim: a `board` command beside `appos` that runs `alto board …`, so `board …` and the Board's texts keep
  *     working. Only when no `board` is on the PATH (the Board CLI installed, say): a taken name is never replaced.
  *   - The board plugin (board@agentbase), once `board` is this shim: its hooks
- *     run `board hook`, which would then be appos a second time in every session, so setup takes it out of Claude Code.
+ *     run `board hook`, which would then be alto a second time in every session, so setup takes it out of Claude Code.
  *     While the Board CLI is the `board` on the PATH (a named agent's, a checkout's) the plugin is that CLI's and stays:
- *     it is dormant in a session that hasn't joined it, and a session it runs is one appos leaves alone (join.ts
+ *     it is dormant in a session that hasn't joined it, and a session it runs is one alto leaves alone (join.ts
  *     boardCliSession), so no session runs two streams.
  * `setup.json` in the config folder says it ran, so attach runs it once.
  *
- * Before any of it, the first appos command on a machine that ran the Board CLI copies its config folder (migrateConfig).
+ * Before any of it, the first alto command on a machine that ran the Board CLI copies its config folder (migrateConfig).
  */
 import { execFile, spawn } from "node:child_process";
 import { accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -34,7 +34,7 @@ const configHome = () => process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config
 const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "update-news.json", "update-nudge.json"]);
 
 /**
- * The first appos command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own: the
+ * The first alto command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own: the
  * boards attached, the sign-in's app tokens, the sessions. The old
  * folder stays as it was. Only for the default folder (APPOS_CONFIG_DIR unset), and only while appos has none of its
  * own yet; never again after. Undefined when nothing was copied, else the folder copied from. It stays while people
@@ -74,7 +74,7 @@ export const setupDone = (): boolean => readJson<object | undefined>(setupFile()
 /** The plugin version this package ships (plugin/.claude-plugin/plugin.json). */
 const shippedPlugin = (): string | undefined => readJson<{ version?: string }>(join(CLI_DIR, "plugin", ".claude-plugin", "plugin.json"), {}).version;
 
-/** The version of the appos plugin Claude Code installed for the user: its cached copy, which its hooks run from. */
+/** The version of the Alto plugin Claude Code installed for the user: its cached copy, which its hooks run from. */
 function installedPlugin(): string | undefined {
   const file = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins", "installed_plugins.json");
   const all = readJson<{ plugins?: Record<string, { scope?: string; version?: string }[]> }>(file, {});
@@ -105,7 +105,7 @@ export function refreshPlugin(now = Date.now()): void {
   spawn("/bin/sh", ["-c", script, claude], { detached: true, stdio: "ignore" }).unref();
 }
 
-/** The shim's text: runs `alto board …`, and says so when appos is gone (npm doesn't remove a file it didn't install). */
+/** The shim's text: runs `alto board …`, and says so when alto is gone (npm doesn't remove a file it didn't install). */
 const SHIM = `#!/bin/sh
 # The board command of the Alto CLI (alto setup): the Board's commands, as alto board runs them.
 command -v alto >/dev/null 2>&1 || { echo "board: the Alto CLI isn't installed any more (this is its board shim). Remove $0, or install it again." >&2; exit 127; }
@@ -114,7 +114,7 @@ exec alto board "$@"
 /** The marker line of the shim before the CLI was alto (AUI-1052): such a shim is this CLI's too, and is rewritten. */
 const OLD_SHIM_MARK = "# The board command of the appOS CLI (" + "appos setup): the Board's commands, as " + "appos board runs them.";
 
-/** Whether a file is a board shim appos wrote: this text, or an older one with the same header line. */
+/** Whether a file is a board shim alto wrote: this text, or an older one with the same header line. */
 function isShim(file: string): boolean {
   try {
     const mark = readFileSync(file, "utf8").split("\n")[1];
@@ -153,7 +153,7 @@ function installShim(): { shim?: string; note: string } {
   }
   if (taken) return { note: `board is taken here (${taken}), so alto adds no board command: use alto board <command>.` };
   const dir = shimDir();
-  if (!dir) return { note: "No folder for a board command beside appos on the PATH: use alto board <command>." };
+  if (!dir) return { note: "No folder for a board command beside alto on the PATH: use alto board <command>." };
   const file = join(dir, "board");
   if (existsSync(file)) return { note: `${file} exists and isn't a command: left as it is. Use alto board <command>.` };
   writeFileSync(file, SHIM, { mode: 0o755 });
@@ -176,7 +176,7 @@ export function refreshShim(): void {
 /** The Board CLI's plugin, which alto's takes the place of. */
 const BOARD_PLUGIN_ID = "board@agentbase";
 
-/** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run appos then. */
+/** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run alto then. */
 function boardIsAppos(): boolean {
   const board = onPath("board");
   return !board || isShim(board);
@@ -187,10 +187,10 @@ async function removeBoardPlugin(): Promise<string | undefined> {
   const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return undefined;
   const removed = await run(claude, ["plugin", "uninstall", BOARD_PLUGIN_ID, "--scope", "user"]);
-  return removed.code === 0 ? `Took the board plugin out of Claude Code: the appos plugin does its work, and board is appos's command now.` : undefined;
+  return removed.code === 0 ? `Took the board plugin out of Claude Code: the Alto plugin does its work, and board is appos's command now.` : undefined;
 }
 
-/** Puts the appos plugin in Claude Code for every session (user scope). */
+/** Puts the Alto plugin in Claude Code for every session (user scope). */
 async function installPlugin(): Promise<{ ok: boolean; note: string }> {
     const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return { ok: false, note: `Claude Code isn't on the PATH, so its plugin isn't installed. After installing Claude Code, run: alto setup` };
@@ -200,9 +200,9 @@ async function installPlugin(): Promise<{ ok: boolean; note: string }> {
   const installed = await run(claude, ["plugin", "install", PLUGIN_ID, "--scope", "user"]);
   if (installed.code !== 0) {
     const why = (installed.err || installed.out).split("\n").find((l) => l.trim())?.trim() ?? `exit ${installed.code}`;
-    return { ok: false, note: `Installing the appos plugin in Claude Code failed: ${why.slice(0, 200)}. Try: claude plugin install ${PLUGIN_ID}` };
+    return { ok: false, note: `Installing the Alto plugin in Claude Code failed: ${why.slice(0, 200)}. Try: claude plugin install ${PLUGIN_ID}` };
   }
-  return { ok: true, note: "The appos plugin is in Claude Code for every session: sessions you start from now on follow your attached boards. In a session already running, /reload-plugins loads its hooks." };
+  return { ok: true, note: "The Alto plugin is in Claude Code for every session: sessions you start from now on follow your attached boards. In a session already running, /reload-plugins loads its hooks." };
 }
 
 /**

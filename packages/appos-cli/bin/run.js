@@ -4,7 +4,7 @@ import { crashText, logFailure } from "./failure-log.js";
  * Runs the CLI with this process's arguments, as bin/appos.js and the one-file CLI (dev/one-file.mjs) do. `root` is the
  * CLI's own folder or file, for a crash's line (failure-log.js).
  */
-export function runCli(appos, root) {
+export function runCli(alto, root) {
   // A reader that stops early (`alto board tasks | head`) is not an error.
   process.stdout.on("error", (error) => {
     if (error.code === "EPIPE") process.exit(0);
@@ -18,7 +18,7 @@ export function runCli(appos, root) {
   process.once("exit", (code) => {
     if (code === 1 && !crashed) logFailure("appos", argv, "exit 1");
   });
-  appos(argv).then(
+  alto(argv).then(
     (code) => {
       process.exitCode = code;
     },

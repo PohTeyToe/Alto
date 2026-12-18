@@ -1,4 +1,4 @@
-# appos (CLI)
+# alto (CLI)
 
 The Alto CLI (`appos`, package `appos-cli`) attaches a coding agent to appOS apps, starting with the Board. It runs
 Claude Code, Codex and Antigravity's CLI (`alto agent [--claude | --codex | --antigravity]`, `alto board codex`,
@@ -20,10 +20,10 @@ alto attach '<board URL or address>'
 ```
 
 The appOS site serves the package (`/appos-cli.tgz`) and which release it is (`/appos-cli.json`); there is no npm
-package. The first `alto attach` installs the appos plugin in Claude Code for every session (`claude plugin install
+package. The first `alto attach` installs the Alto plugin in Claude Code for every session (`claude plugin install
 appos@appos`, from this package's own marketplace, `.claude-plugin/marketplace.json`), and a `board` command beside
 `appos` when no `board` is on the PATH. Once `board` is that command, it takes the Board CLI's plugin
-(`board@agentbase`) out of Claude Code: its hooks would run appos a second time. `alto setup` does all of it again.
+(`board@agentbase`) out of Claude Code: its hooks would run alto a second time. `alto setup` does all of it again.
 
 Switching from the Board CLI installed with npm is one line, which the Board CLI says once a day and npm's last
 `@agentbase/board` offers to run:
@@ -37,7 +37,7 @@ attached, app tokens, sessions) and leaves the old folder as it was (`src/setup.
 
 ## Every session
 
-The plugin (`plugin/`) is hooks plus one monitor, `command -v appos >/dev/null && exec alto stream || exit 0`, on for
+The plugin (`plugin/`) is hooks plus one monitor, `command -v alto >/dev/null && exec alto stream || exit 0`, on for
 every session: a session follows the attached boards from its start, with no join step. A session the Board CLI runs
 is left alone, so none registers twice or runs two streams: a named agent's (`BOARD_AGENT` or `BOARD_JOIN=on`, or a folder a
 standing agent registered in) and one the Board CLI's `board agent` started (`src/join.ts` boardCliSession). Named agents stay

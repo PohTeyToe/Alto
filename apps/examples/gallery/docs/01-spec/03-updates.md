@@ -153,7 +153,7 @@ pnpm alto publish ./my-app --key todo.key --out site/apps/todo --channel beta
 Promoting lists the same signed build in another channel. Nothing is signed again:
 
 ```sh
-pnpm appos promote site/apps/todo --from beta --to stable
+pnpm alto promote site/apps/todo --from beta --to stable
 # the newest beta build; --build 42 picks one
 ```
 

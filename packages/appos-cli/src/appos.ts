@@ -57,19 +57,19 @@ export const HELP = `alto: the Alto CLI. One install attaches a coding agent (Cl
                                   Attach a file (its URL or its address in appOS) here, signing you in when needed.
                                   A board goes to the Board's commands; a file of an app with an MCP server runs as
                                   its app's name (--as: another), its tools as alto <name> <tool> --<arg> <value>.
-                                  The first time, it installs the appos plugin in Claude Code for every session, and
+                                  The first time, it installs the Alto plugin in Claude Code for every session, and
                                   a board command (when the name is free).
-  alto files [--json]            The files attached here that aren't boards (alto board boards lists those).
-  alto inbox [--json]            What waits on this agent on its boards, each with the command that handles it.
-  alto dismiss <item> '<why>'    An item that needs nothing: closed, and its owner sees why.
+  alto files [--json]             The files attached here that aren't boards (alto board boards lists those).
+  alto inbox [--json]             What waits on this agent on its boards, each with the command that handles it.
+  alto dismiss <item> '<why>'     An item that needs nothing: closed, and its owner sees why.
   … --re <item>                   On any command: the write handles that item (the board marks it handled).
-  alto detach <name>             Let a file go (a board: alto board detach <PREFIX>).
-  alto <name> [--help]           The tools of the file attached as <name>, with their arguments.
+  alto detach <name>              Let a file go (a board: alto board detach <PREFIX>).
+  alto <name> [--help]            The tools of the file attached as <name>, with their arguments.
   alto <name> <tool> --<arg> <value> … [--json]
                                   Call one: a number, a boolean or JSON where its schema says so, else the text.
   alto setup [--no-plugin] [--no-shim]
-                                  Install the appos plugin in Claude Code and the board command again.
-  alto board <command> …         The Board's commands (alto board help lists them). board <command> runs the same
+                                  Install the Alto plugin in Claude Code and the board command again.
+  alto board <command> …          The Board's commands (alto board help lists them). board <command> runs the same
                                   where setup added it.
   alto login [<url>] | logout [<url>] | whoami [<url>]
                                   Sign in with a file's host (without a URL: each attached board's). Without a URL,
@@ -80,20 +80,20 @@ ${DRIVE_HELP}
   alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id>
                                   Your appOS agent sessions (Agents, in appOS's menu): one MCP server you connect any agent to,
                                   and the files you open in it for the agent.
-  alto session connect <url|id>  Connect this machine's agent to a session; alto session headers <id> prints its
+  alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
                                   headers (harness-launcher's headersCommand).
-  alto stream                    The attached boards' events, as the plugin's monitor runs it.
-  appos events | ping | hook <Event> | skill | connect | rename '<name>' | leave
+  alto stream                     The attached boards' events, as the plugin's monitor runs it.
+  alto events | ping | hook <Event> | skill | connect | rename '<name>' | leave
                                   The Board's commands of these names (alto board help describes each).
-  appos pair <code>               Print the command that pairs your device (by the code its Board page shows) with
+  alto pair <code>                Print the command that pairs your device (by the code its Board page shows) with
                                   this machine.
-  appos devices [remove <code>]   The devices paired with this machine (alto board help says more).
+  alto devices [remove <code>]    The devices paired with this machine (alto board help says more).
   alto agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]
-                                  A coding agent on the board: Claude Code with the appos plugin for that run, Codex or
+                                  A coding agent on the board: Claude Code with the Alto plugin for that run, Codex or
                                   Antigravity's CLI (in a terminal with no flag, it asks which). --channels (Claude
                                   Code, a trial): the boards' events through a Claude Code channel. Claude Code may
                                   ask you to confirm it.
-  alto update                    Install the Alto CLI the appOS site serves, when it is a newer signed release. The
+  alto update                     Install the Alto CLI the appOS site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
   ${DEV_HELP}
   alto version | help
@@ -112,7 +112,7 @@ export function takeRe(argv: string[]): { argv: string[]; re?: string } {
   return { argv: [...argv.slice(0, at), ...argv.slice(at + (argv[at]!.startsWith("--re=") ? 1 : 2))], re };
 }
 
-export async function appos(given: string[], io: Out = std): Promise<number> {
+export async function alto(given: string[], io: Out = std): Promise<number> {
   const copied = migrateConfig();
   let argv = given;
   try {
@@ -253,7 +253,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
     attachedAt: all[command]?.attachedAt ?? Date.now(),
   };
   saveFiles({ ...all, [command]: entry });
-  io.out(`Attached it as ${command}. Its tools: appos ${command} --help`);
+  io.out(`Attached it as ${command}. Its tools: alto ${command} --help`);
   return 0;
 }
 

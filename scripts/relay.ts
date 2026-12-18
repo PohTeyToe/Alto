@@ -468,7 +468,7 @@ export function apposRelay(): Plugin {
     name: "appos-relay",
     apply: "serve",
     configureServer(server) {
-      // At the repo's root, where `pnpm appos` looks for it, whichever folder the dev server serves.
+      // At the repo's root, where `pnpm alto` looks for it, whichever folder the dev server serves.
       const token = loadToken(join(import.meta.dirname, "../.appos-token"));
       const relay = createRelay(token, { cli: bundleCli });
       server.middlewares.use((req, res, next) => void relay.handle(req, res, next));
