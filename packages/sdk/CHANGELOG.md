@@ -3,7 +3,8 @@
 ## 0.0.2
 
 - Speaks Alto's wire names: `alto:` messages, `x-alto-*` headers and `/__alto/` paths, replacing `appos:`,
-  `x-appos-*` and `/__appos/`. Hosts and builds on 0.0.1 no longer talk to current Alto; move to 0.0.2. Salted app
+  `x-appos-*` and `/__appos/`. Every app built before this (on 0.0.1 or on `@assistant-ui/appos`) and every host on 0.0.1 stops talking to
+  current Alto; rebuild on 0.0.2. This supersedes 0.0.1's note that older builds still load. Salted app
   origins (and the browser storage on them) are unchanged.
 
 ## 0.0.1
