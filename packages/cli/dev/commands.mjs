@@ -21,7 +21,6 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
