@@ -1,7 +1,7 @@
 [
   {
     "name": "appos-events",
-    "command": "command -v appos >/dev/null && exec appos stream || exit 0",
+    "command": "if command -v alto >/dev/null; then exec alto stream; elif command -v appos >/dev/null; then exec appos stream; fi; exit 0",
     "description": "Events from the boards this session follows, one JSON array per line."
   }
 ]

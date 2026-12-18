@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
+    "alto": "./bin/appos.js",
     "appos": "./bin/appos.js"
   },
   "scripts": {

@@ -34,6 +34,7 @@ import { gunzipSync } from "node:zlib";
 import { isLoopback } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
+import { refreshPlugin } from "./setup.ts";
 import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
 /** An appOS CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
@@ -224,6 +225,12 @@ const detached = (command: string, args: string[]) => {
  * waits, never throws; true when it started one.
  */
 export function autoUpdate(options: { force?: boolean } = {}): boolean {
+  // The Claude Code plugin this package ships, once it differs from the copy Claude Code runs (setup.ts refreshPlugin).
+  try {
+    if (installOf(CLI_DIR).kind === "npm") refreshPlugin();
+  } catch {
+    // Never in a command's way.
+  }
   try {
     if (autoUpdateOff() || installOf(CLI_DIR).kind !== "npm") return false;
     if (!claimCheck(options.force ? FORCED_EVERY_MS : CHECK_EVERY_MS)) return false;

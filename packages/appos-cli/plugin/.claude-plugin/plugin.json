@@ -1,6 +1,6 @@
 {
   "name": "appos",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Every session follows the boards you attached with appos attach: it registers on them, reports its sub-agents and gets their events.",
   "author": { "name": "appOS" },
   "repository": "https://github.com/assistant-ui/alto"

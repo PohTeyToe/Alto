@@ -17,7 +17,7 @@
  *
  * Before any of it, the first appos command on a machine that ran the Board CLI copies its config folder (migrateConfig).
  */
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -70,6 +70,40 @@ const PLUGIN_ID = "appos@appos";
 const setupFile = () => join(configDir(), "setup.json");
 /** Whether setup ran here (setup.json: a marker). */
 export const setupDone = (): boolean => readJson<object | undefined>(setupFile(), undefined) !== undefined;
+
+/** The plugin version this package ships (plugin/.claude-plugin/plugin.json). */
+const shippedPlugin = (): string | undefined => readJson<{ version?: string }>(join(CLI_DIR, "plugin", ".claude-plugin", "plugin.json"), {}).version;
+
+/** The version of the appos plugin Claude Code installed for the user: its cached copy, which its hooks run from. */
+function installedPlugin(): string | undefined {
+  const file = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "plugins", "installed_plugins.json");
+  const all = readJson<{ plugins?: Record<string, { scope?: string; version?: string }[]> }>(file, {});
+  const entries = all.plugins?.[PLUGIN_ID];
+  return Array.isArray(entries) ? entries.find((e) => e.scope === "user")?.version : undefined;
+}
+
+const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Claude Code runs the plugin from a cached copy of the version it installed, which a package update doesn't change.
+ * When this package ships another version, the next command (a hook's included) has Claude Code read the marketplace
+ * again and update the plugin, in the background, at most once a day for that version. So a CLI that renames a command
+ * (appos to alto, AUI-1052) updates the hooks that call it; sessions pick the new copy up when they start.
+ */
+export function refreshPlugin(now = Date.now()): void {
+  if (!setupDone()) return;
+  const shipped = shippedPlugin();
+  const installed = installedPlugin();
+  if (!shipped || !installed || shipped === installed) return;
+  const mark = join(configDir(), "plugin-refresh.json");
+  const last = readJson<{ version?: string; at?: number }>(mark, {});
+  if (last.version === shipped && now - (last.at ?? 0) < REFRESH_EVERY_MS) return;
+  const claude = process.env.BOARD_CLAUDE || onPath("claude");
+  if (!claude) return;
+  writeJson(mark, { version: shipped, at: now });
+  const script = `"$0" plugin marketplace update ${MARKETPLACE}; "$0" plugin update ${PLUGIN_ID} --scope user`;
+  spawn("/bin/sh", ["-c", script, claude], { detached: true, stdio: "ignore" }).unref();
+}
 
 /** The shim's text: runs `appos board …`, and says so when appos is gone (npm doesn't remove a file it didn't install). */
 const SHIM = `#!/bin/sh
