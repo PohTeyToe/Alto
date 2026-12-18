@@ -25,7 +25,7 @@ import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
 import { parseDid } from "../dashboard/src/lib/swbn/identity.ts";
 import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token.ts";
 
-export const DBAT_TOKEN_TYPE = "appos-dbat+jwt";
+export const DBAT_TOKEN_TYPE = "appos-dbat+jwt"; // its "appos" (and sidTag's) from before the Alto rename: tokens and cookies carry it
 /** A token's lifetime: at most 10 minutes (the spec's cap). */
 export const DBAT_TOKEN_S = 600;
 /** A broker cookie's lifetime, as the sign-in's own refresh cookie's (workers/dashboard/renewal.ts). */

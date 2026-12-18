@@ -1,5 +1,5 @@
 // Builds dist/ (`pnpm client:build`) for @alto-os/sdk: the SDK an app imports (and its ./statewire), and the build tools that make it
-// a bundle (appos() for Vite, the Next.js adapter, pack()), which import Alto's own workers/dashboard/src/lib (packing, the manifest), so
+// a bundle (alto() for Vite, the Next.js adapter, pack()), which import Alto's own workers/dashboard/src/lib (packing, the manifest), so
 // the published package carries a bundle of it. In this repo apps import the source (package.json `exports`); the
 // published exports are publishConfig's. dist/ is a build output: npm Publish builds it before it packs, and the Alto
 // CLI builds it before a Next.js build.

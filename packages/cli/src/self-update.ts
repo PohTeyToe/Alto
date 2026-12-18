@@ -41,7 +41,7 @@ import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampO
 /** An Alto CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
 type Cli = { version: string; stamp?: number; contract?: number };
 
-/** The package name this installs, and nothing else. */
+/** The package name this installs, and nothing else ("appos-cli" from before the Alto rename: installed CLIs refuse any other in their update). */
 const PACKAGE = "appos-cli";
 /** The Alto site this CLI updates from (ALTO_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";

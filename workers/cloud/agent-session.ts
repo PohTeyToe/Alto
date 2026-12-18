@@ -150,7 +150,7 @@ function upstream(exports: any, f: OpenFile, message: unknown, session: { id: st
     // The file's app as fileToOpen mapped it (did-alias.ts) when the session opened it.
     () => appRunner(exports, keptDid(f.app), target),
     () =>
-      new Request(`https://appos-cloud.internal/v1/actor/${f.lw}/mcp`, {
+      new Request(`https://alto-cloud.internal/v1/actor/${f.lw}/mcp`, {
         method: "POST",
         headers: { "x-alto-call": JSON.stringify(call), "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
         body,

@@ -4,7 +4,7 @@
 //
 //   - PARTS and every file they import, as they are in Base's src/components.
 //   - Icon.tsx with only the glyphs those files and Docs' own (src/*.tsx) name, so the bundle carries no others.
-//   - base.css: Base's Alto tokens (the --os-* and --font-os-* of its tokens.css) and the rules of its appos.css whose
+//   - base.css: Base's Alto tokens (the --os-* and --font-os-* of its tokens.css) and the rules of its appos.css (its name in Base) whose
 //     classes those files use. Docs' src/styles.css loads it after UI SDK's layer.css, as Base's main.tsx does.
 //
 // Run it again when Base changes or Docs needs another part (add it to PARTS). src/base is never edited by hand.

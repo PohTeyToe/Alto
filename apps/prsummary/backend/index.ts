@@ -35,7 +35,7 @@ const isSaved = (s: unknown): s is Saved => {
 };
 
 export class Summaries extends DurableObject<Env> {
-  #vault = Vault.kept(() => Vault.forApp(undefined, this.env.alto, this.env.alto.instance.name, "appos-prsummary-vault-v1"));
+  #vault = Vault.kept(() => Vault.forApp(undefined, this.env.alto, this.env.alto.instance.name, "appos-prsummary-vault-v1" /* a salt from before the Alto rename: it stays */));
 
   #order(): string[] {
     return this.ctx.storage.kv.get<string[]>(ORDER) ?? [];

@@ -210,7 +210,7 @@ function whenIdle() {
 // back would wait behind it: it only takes it whole if no one holds it now (ifAvailable), checks it still agrees, and
 // then posts SKIP_WAITING; else it tries again in a second. Each agreeing tab then reloads into the new version.
 // Without Web Locks, a tab agrees for itself alone.
-const SHELL_LOCK = "appos-shell";
+const SHELL_LOCK = "appos-shell"; // cross-tab: tabs on the previous build hold it, so its "appos" stays
 let shellHeld = false;
 let releaseShell = () => {};
 /** Resolves once this tab's shared hold has gone. */
@@ -378,7 +378,7 @@ export function isIosSafari(): boolean {
   return isIos() && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
 }
 
-const IOS_HINT_KEY = "appos:ios-install-hint";
+const IOS_HINT_KEY = "appos:ios-install-hint"; // stored under its name from before the Alto rename, so it stays
 
 /** The iOS Add to Home Screen hint shows once, in Safari, when not installed. */
 export function shouldShowIosHint(): boolean {

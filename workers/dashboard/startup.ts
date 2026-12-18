@@ -9,9 +9,9 @@ declare global {
 export const SESSION_ANSWER_MS = 3_000;
 
 /** Where the shell keeps its Light / Dark choice (src/lib/theme.ts); none is System. */
-export const THEME_KEY = "appos:theme";
+export const THEME_KEY = "appos:theme"; // stored under its name from before the Alto rename, so it stays
 /** Where the shell keeps Home's background (src/lib/theme.ts); none is its default. */
-export const BACKGROUND_KEY = "appos:background";
+export const BACKGROUND_KEY = "appos:background"; // stored under its name from before the Alto rename, so it stays
 
 // The build inlines this before the modules.
 // First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. csp.ts
@@ -52,7 +52,7 @@ if (location.pathname === "/" && !("altoDesktop" in window)) {
 if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
   if (window.altoStarted && performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
   async function repair() {
-    const link = document.querySelector('link[rel="modulepreload"][integrity][href^="/assets/appos-react-"]');
+    const link = document.querySelector('link[rel="modulepreload"][integrity][href^="/assets/alto-react-"]');
     if (!link) return;
     const { href, integrity } = link;
     let damaged = false;

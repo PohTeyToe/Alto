@@ -4,7 +4,7 @@ import { PRODUCT_NAME } from "../name";
 import { Icon } from "./Icon";
 
 /** Shows the iOS hint again (the Install Alto menu item, src/components/HeaderMenus.tsx). */
-export const SHOW_IOS_HINT = "appos:show-ios-hint";
+export const SHOW_IOS_HINT = "appos:show-ios-hint"; // stored under its name from before the Alto rename, so it stays
 
 /** "Update available" when a new version is waiting, and the one-time iOS
  * Add to Home Screen hint. */

@@ -17,7 +17,7 @@ export interface RelaySql {
 /** A put-aside delivery's last try comes this long before keepMs runs out. */
 const LAST_MS = 60_000;
 
-const log = (event: string, count: number) => console.log(JSON.stringify({ src: "appos-cloud", event, count }));
+const log = (event: string, count: number) => console.log(JSON.stringify({ src: "alto-cloud", event, count }));
 
 export class RelayQueue {
   private readonly sql: RelaySql;

@@ -1,5 +1,5 @@
 // Bundles an app's code that runs in the cloud (a LiveWorker, or an alto.server) into one ES module: the one way
-// Alto builds a backend, for appos() (vite.ts) and Alto's own apps (apps/static-app.vite.ts). Only cloudflare:* and
+// Alto builds a backend, for alto() (vite.ts) and Alto's own apps (apps/static-app.vite.ts). Only cloudflare:* and
 // node:* stay imports. Node only.
 import type { AliasOptions, Plugin } from "vite";
 

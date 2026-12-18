@@ -504,7 +504,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async #dbatPerson(accessToken: string, members?: string): Promise<string | undefined> {
     const headers = new Headers({ Authorization: `Bearer ${accessToken}` });
     if (members !== undefined) headers.set(MEMBERS_ONLY, members);
-    return (await this.#person(new Request("https://appos-cloud.internal/api/cloud/dbat", { headers })))?.sub;
+    return (await this.#person(new Request("https://alto-cloud.internal/api/cloud/dbat", { headers })))?.sub;
   }
 
   /** The key DBAT tokens are signed with, as a JWK Set: the host's jwks_uri. */

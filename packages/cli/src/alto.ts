@@ -1,5 +1,5 @@
 /**
- * `appos`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
+ * `alto`: the Alto CLI's front door (README.md). The commands every app shares are the CLI's own; an app's
  * commands go by the app's command name: `alto board …` is the Board's, its built-in module (cli.ts, the Board CLI's
  * commands as they were), which the `board` shim also runs (setup.ts); `alto <command> …` of a file attached here on
  * MCP calls its tools (surface.ts, mcp-app.ts).
@@ -245,7 +245,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
   if (!command) throw new Usage(`That file's app has no name to run it by here: attach it with --as <name>.`);
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(command)) throw new Usage(`${JSON.stringify(command).slice(0, 40)} isn't a name: up to 32 lowercase letters, digits and dashes, starting with a letter.`);
   const all = files();
-  if (TAKEN.has(command)) throw new Usage(`${command} is one of appos's own commands: attach it with --as <name>.`);
+  if (TAKEN.has(command)) throw new Usage(`${command} is one of alto's own commands: attach it with --as <name>.`);
   if (all[command] && all[command]!.url !== found.url) throw new Usage(`${command} is attached already, to another file: attach this one with --as <name>, or alto detach ${command} first.`);
   const entry: FileEntry = {
     url: found.url,

@@ -137,7 +137,7 @@ const connecting = new Map<string, Promise<boolean>>();
 const CONNECT_WAIT_MS = 20_000;
 
 /** The page to come back to after a host's sign-in (connectHost), kept for this tab while it is away. */
-const RETURN_KEY = "appos:connect-return";
+const RETURN_KEY = "appos:connect-return"; // stored under its name from before the Alto rename, so it stays
 
 /** How long Continue waits for this page to leave for the host's sign-in before it counts as not gone. */
 const LEAVE_MS = 10_000;

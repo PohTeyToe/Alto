@@ -3,6 +3,7 @@
 // and ShellEntry (CLOUD); routing.ts says which requests go where.
 // Deploy before the dashboard: pnpm cloud:deploy.
 {
+  // The Worker keeps its name from before the Alto rename: its Durable Objects, data and workers.dev host are under it.
   "name": "appos-cloud",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
@@ -31,7 +32,7 @@
   "worker_loaders": [{ "binding": "LOADER" }],
   // Blob storage for actors (env.alto.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.
   // Signed bundles by DID and hash (BUNDLES): public at https://bundles.cdn.auiusercontent.com/<DID>/<hash>, its custom domain. Never
-  // BLOBS, which is private.
+  // BLOBS, which is private. The buckets, like the Workers, keep their names from before the Alto rename: they hold the data.
   // Accounts sign-in for the cloud's own client (ACCOUNTS_CLIENT_ID): a fresh token per token request.
   "oidc_tokens": [{ "binding": "ACCOUNTS_OIDC", "audience": "https://accounts.assistant-ui.com" }],
   "r2_buckets": [
@@ -43,7 +44,8 @@
     // The dashboard's origin clients, one per shell origin: their tokens name their origin as audience.
     "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev https://alto-os.com",
     // The cloud's own client at accounts (accounts-membership.ts): it proves itself with this Worker's OIDC token
-    // (oidc_tokens above), which accounts trusts for this client by the Worker's id. No key to rotate.
+    // (oidc_tokens above), which accounts trusts for this client by the Worker's id. No key to rotate. Its id is registered
+    // at accounts from before the Alto rename, so it stays.
     "ACCOUNTS_CLIENT_ID": "appos-cloud-oidc",
     // The page that relays app backend requests (an app's handle) with an app token, and the issuer of DBAT tokens.
     // An app origin reaches AppEntry only with its own DBAT token (workers/dashboard/app-direct.ts).

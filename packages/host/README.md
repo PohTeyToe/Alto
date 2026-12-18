@@ -126,7 +126,7 @@ send **`Access-Control-Allow-Origin: *`** on every file (the readers are the app
 opens it). Redirects must stay on your server. Without the header the app doesn't load.
 
 Make the bundle with the app side's build tools, `@alto-os/sdk`:
-`appos()` for Vite, its Next.js adapter, or `pack()` ([its README](https://www.npmjs.com/package/@alto-os/sdk)).
+`alto()` for Vite, its Next.js adapter, or `pack()` ([its README](https://www.npmjs.com/package/@alto-os/sdk)).
 
 ## Install
 

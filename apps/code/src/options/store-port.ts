@@ -8,7 +8,7 @@ import { inFolder, serveStore, type StoreChange } from "../store-bridge";
 import { serveTerminals } from "../terminal";
 
 /** The built-in extension (extensions/workspace-fs/package.json), lowercase: how the workbench keys its message ports, and the extension that owns the language model (language-model.ts). */
-export const EXTENSION_ID = "appos.workspace-fs";
+export const EXTENSION_ID = "appos.workspace-fs"; // a VS Code id: its publisher stays "appos" from before the Alto rename
 
 /** Where this app's windows on this device tell each other what they changed in the store. */
 const CHANGES_CHANNEL = "code-store-changes";

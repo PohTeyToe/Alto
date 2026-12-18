@@ -209,13 +209,13 @@ export const addWithKey = (target: AddTarget, key?: string, host?: string) => po
 export const probeConnection = (target: AddTarget, host?: string) => post<{ oauth: boolean; signIn?: string }>("/custom/probe", target, host);
 
 /** The channel a sign-in's own window tells the dialog's on: { state, id } or { state, error }. */
-const SIGN_IN_CHANNEL = "appos-connection-sign-in";
+const SIGN_IN_CHANNEL = "appos-connection-sign-in"; // cross-tab: tabs on the previous build use it, so its "appos" stays
 const SIGN_IN_MS = 10 * 60_000;
 /**
  * Which host started a sign-in, by its state (localStorage: the sign-in's window opens on this origin), so its return
  * finishes there. Absent: Alto's own.
  */
-const SIGN_IN_HOST = "appos-connection-sign-in-host:";
+const SIGN_IN_HOST = "appos-connection-sign-in-host:"; // stored under its name from before the Alto rename, so it stays
 
 /**
  * The dialog's Sign in: `popup` (opened by the click itself, still blank) goes to the server's sign-in page, which

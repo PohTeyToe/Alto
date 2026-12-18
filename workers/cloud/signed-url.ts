@@ -9,7 +9,7 @@ import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 // at any address the file has, while that grant stands: closing the file to the web ends it for good.
 
 /** The query parameter: `appos-sig=<expiry, epoch seconds>.<the grant's at, epoch ms>.<HMAC-SHA256, base64url>`. */
-export const SIG_PARAM = "appos-sig";
+export const SIG_PARAM = "appos-sig"; // "appos" from before the Alto rename: signed URLs given out carry it
 /** A URL's lifetime when the app names none, and the most it may ask for. */
 const SIGNED_URL_DEFAULT_S = 15 * 60;
 const SIGNED_URL_MAX_S = 60 * 60;

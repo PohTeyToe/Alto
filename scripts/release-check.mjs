@@ -30,7 +30,7 @@ if (!appId || !appKey) die("no HARVEST_APP_ID and HARVEST_APP_PRIVATE_KEY in the
 async function github(path, { method = "GET", body, token }) {
   const res = await fetch(`https://api.github.com${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "appos-release-job", ...(body && { "content-type": "application/json" }) },
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "alto-release-job", ...(body && { "content-type": "application/json" }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });

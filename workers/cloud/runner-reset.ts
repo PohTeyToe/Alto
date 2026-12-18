@@ -80,7 +80,7 @@ export async function toRunner(stub: () => { fetch(request: Request): Promise<Re
       res = resetAnswer();
     }
     if (res.headers.get(RUNNER_RESET) === null) return res;
-    console.log(JSON.stringify({ src: "appos-cloud", event: "runner-reset", method: request.method, attempt }));
+    console.log(JSON.stringify({ src: "alto-cloud", event: "runner-reset", method: request.method, attempt }));
     if (attempt === 0 && READS.has(request.method)) {
       await res.body?.cancel().catch(() => {});
       continue;

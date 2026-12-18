@@ -640,7 +640,7 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
 
 // The boot page (self-contained: its script and style are inline) and alto-ui's fonts are served cache-first, then
 // the page is refreshed in the background, so opening an app never waits on the network for them.
-const BOOT_CACHE = "appos-boot";
+const BOOT_CACHE = "appos-boot"; // stored under its name from before the Alto rename, so it stays
 
 /** Fetches boot.html and drops anything else the cache holds but the fonts. */
 async function refreshBoot(): Promise<void> {
@@ -890,7 +890,7 @@ async function companionBundle(url: URL): Promise<Response> {
   }
 }
 
-const COMPANION_CACHE = "appos-companion";
+const COMPANION_CACHE = "appos-companion"; // stored under its name from before the Alto rename, so it stays
 /** The sandbox's page (the server's "no app here" page, which runs companion.ts on a companion origin). */
 const COMPANION_PAGE = "/index.html";
 

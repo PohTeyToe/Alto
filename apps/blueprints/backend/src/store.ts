@@ -601,7 +601,7 @@ export class Store {
     const reason = reasonOf(o.reason);
     const title = titleOf(text) ?? refuse(400, "no-title", 'A blueprint starts with its title, a "# " line.');
     const id = typeof o.blueprint === "string" && o.blueprint.trim() ? o.blueprint.trim().toLowerCase() : idOf(title);
-    if (!ID.test(id)) refuse(400, "bad-id", "A blueprint's id is lowercase letters, digits and dashes, up to 40 (harvest, appos-cloud).");
+    if (!ID.test(id)) refuse(400, "bad-id", "A blueprint's id is lowercase letters, digits and dashes, up to 40 (harvest, alto-cloud).");
     const bp = this.get(id);
     // An id made from a new title that another blueprint has (long titles cut at 40, punctuation dropped): never an edit of it.
     if (bp && !(typeof o.blueprint === "string" && o.blueprint.trim()) && (titleOf(bp.text) ?? bp.title) !== title) refuse(409, "id-taken", `${id} is "${bp.title}", another blueprint. To edit it, name it (blueprint: ${id}); for a new one, give it an id of its own.`);

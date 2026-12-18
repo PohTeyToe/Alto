@@ -70,10 +70,10 @@ A host other than the cloud is its own OAuth authorization server. Any shell con
 
   ```json
   {
-    "client_id": "https://appos.example/oauth-client.json",
+    "client_id": "https://alto.example/oauth-client.json",
     "client_name": "Alto",
-    "client_uri": "https://appos.example",
-    "redirect_uris": ["https://appos.example/accounts"],
+    "client_uri": "https://alto.example",
+    "redirect_uris": ["https://alto.example/accounts"],
     "token_endpoint_auth_method": "none",
     "dpop_bound_access_tokens": true
   }
@@ -100,7 +100,7 @@ A host other than the cloud is its own OAuth authorization server. Any shell con
 - **Adding a host.** Adding one again replaces its token. An authorization code flow with PKCE (S256, required):
   - `GET <authorization_endpoint>?response_type=code&client_id&redirect_uri&code_challenge&code_challenge_method=S256&state[&login_hint]`.
   - The host fetches the document (https, no redirects, small and quick, cached briefly). `redirect_uri` must be in `redirect_uris` and on the `client_id`'s origin.
-  - The host signs its user in and asks: "Alto (appos.example) wants to run apps on this machine." It sends the browser back with a short-lived, single-use `code`, the `state` and `iss` (required when its metadata says `authorization_response_iss_parameter_supported`), or `error=access_denied`.
+  - The host signs its user in and asks: "Alto (alto.example) wants to run apps on this machine." It sends the browser back with a short-lived, single-use `code`, the `state` and `iss` (required when its metadata says `authorization_response_iss_parameter_supported`), or `error=access_denied`.
   - `POST <host>/alto-host/v1/token`, form `grant_type=authorization_code&code&code_verifier&client_id&redirect_uri`, with a DPoP proof. The answer is `{ access_token, token_type: "DPoP", account? }`: an opaque host token, bound to the proof's key, and who signed in, `{ name?, email?, picture? }` (an https picture), which Manage accounts shows.
 - **DPoP.** The shell makes an ES256 key whose private half can't leave WebCrypto, and keeps it with the token. A token that leaks is no use without the key.
 - **Home files.** `GET /actors` marks the app's home file with `home: true`. `POST /actors/<Class>?home` answers it, made the first time (201) and the same one after (200). Only the shell sends `?home`; an app's own create never does.
@@ -233,7 +233,7 @@ export class Notes extends DurableObject {
 - Alto does the rest: the agent signs in to that one file (the 401 and the metadata MCP clients read), the token is checked for that file, bodies are capped at 1 MB, and `onMcp` runs with the person in `env.alto.caller()`. The app never sees a token.
 - `/mcp` reaches `onMcp`, never `fetch()`, and only with someone signed in. A build without `mcp` has no `/mcp`. The platform keeps that segment in every spelling (`/MCP`, `/mcp/x`): `fetch()` never sees it, and an agent's token for `…/mcp` reaches `/mcp` alone.
 - `"mcpListing": "mcp.json"`, beside `"mcp": true`, names a file in the bundle that lists the server's tools and events, as its `tools/list` and `events/list` answer them: `{ "tools": [{ "name", "description", "inputSchema", "annotations" }], "events": [{ "name", "description", "inputSchema", "payloadSchema" }] }` (`"events"` may be left out). App info asks one of the app's files on a host whenever there is one, since the server is the truth, and shows the listing only when there is none, or the file can't answer: an app nobody has made a file of yet shows what it offers without starting one. Alto checks the listing's shape, never that it matches the server, so write it from the server: save its `tools/list` and `events/list` answers as part of your build (Alto's own apps do: `scripts/mcp-listing.mjs` runs the app's LiveWorker and writes it). In a Vite app it is a file in the build's output, `mcp.json` at its root.
-- Packing refuses a listing that is missing, isn't JSON, or has a tool or event without a `name`, a name twice, or a schema that isn't an object (`alto-sdk pack`, `pack()`, `appos()`, `withAlto`, `alto pack` and `mint sign`).
+- Packing refuses a listing that is missing, isn't JSON, or has a tool or event without a `name`, a name twice, or a schema that isn't an object (`alto-sdk pack`, `pack()`, `alto()`, `withAlto`, `alto pack` and `mint sign`).
 - `GET <file>/agent`, with a token for the file, answers `{ "surface": "mcp", "mcp": "<file address>/mcp" }`, without `mcp` when the file has no address.
 
 ## From a CLI

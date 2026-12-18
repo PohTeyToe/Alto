@@ -177,7 +177,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // An app this page embeds (@alto-os/host's embedApp, <AltoApp>) that failed to load: its boot page, on an app origin
   // beside this one, says alto:error to this page. Filed as "embed-load-failed" with the boot page's own code (a fixed
   // word: "wrong-origin", "not-yours"...), never its message, which names URLs; each failure counts, 50 at most a page.
-  // Here, not in appos-host, so a page built with any version of it reports. The page's onError still shows it.
+  // Here, not in @alto-os/host, so a page built with any version of it reports. The page's onError still shows it.
   let embedFailures = 0;
   const appHost = location.hostname.slice(location.hostname.indexOf(".") + 1);
   window.addEventListener("message", (e) => {

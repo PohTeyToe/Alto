@@ -32,7 +32,7 @@ import {
 } from "./host-client";
 import { CLOUD, parseLiveWorkerId } from "./model";
 
-const PENDING = "appos-host-pending";
+const PENDING = "appos-host-pending"; // stored under its name from before the Alto rename, so it stays
 const listeners = new Set<() => void>();
 const unregister = new Map<string, () => void>();
 /** Each saved host's sign-in metadata read at registration, by id. */

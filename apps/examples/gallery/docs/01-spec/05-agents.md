@@ -18,7 +18,7 @@ The dev server offers the same tools at `$ALTO_URL/__alto/mcp` (streamable HTTP,
 Codex, in `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.appos]
+[mcp_servers.alto]
 url = "http://localhost:10031/__alto/mcp"
 bearer_token_env_var = "ALTO_TOKEN"
 ```
@@ -26,7 +26,7 @@ bearer_token_env_var = "ALTO_TOKEN"
 Claude Code:
 
 ```sh
-claude mcp add --transport http appos "$ALTO_URL/__alto/mcp" \
+claude mcp add --transport http alto "$ALTO_URL/__alto/mcp" \
   --header "Authorization: Bearer $ALTO_TOKEN"
 ```
 

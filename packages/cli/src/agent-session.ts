@@ -258,7 +258,7 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
     }
     case "connect": {
       const id = idOf(pos[0]);
-      const made = (await call(at, `/${id}/grant`, "POST", { device: `appos CLI on ${hostname()}` })) as { refresh_token: string; url: string; token_endpoint?: string };
+      const made = (await call(at, `/${id}/grant`, "POST", { device: `Alto CLI on ${hostname()}` })) as { refresh_token: string; url: string; token_endpoint?: string };
       // A personal host's token endpoint: only one on that host.
       const tokenEndpoint = at.personal && typeof made.token_endpoint === "string" && new URL(made.token_endpoint).origin === at.host ? made.token_endpoint : undefined;
       if (at.personal && !tokenEndpoint) throw new Refused("bad-grant", `${at.host} sent no token endpoint of its own with the grant.`);

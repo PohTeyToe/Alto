@@ -12,7 +12,7 @@ const modules = new Map([
   ["react/jsx-runtime", "JSX"],
   ["react-dom/client", "Client"],
 ]);
-const prefix = "\0appos-react:";
+const prefix = "\0alto-react:";
 
 async function bundleReact(root: string) {
   const contents = [...modules].map(([id, name]) => `export { default as ${name} } from "${id}";`).join("\n");
@@ -50,7 +50,7 @@ export function reactRuntime(): Plugin {
       const digest = createHash("sha256").update(bytes).digest();
       const sha256 = digest.toString("hex");
       integrity = `sha256-${digest.toString("base64")}`;
-      path = `/assets/appos-react-${sha256}.js`;
+      path = `/assets/alto-react-${sha256}.js`;
       return { define: { "import.meta.env.ALTO_REACT": JSON.stringify({ path, sha256, length: bytes.length }) } };
     },
     resolveId(id) {

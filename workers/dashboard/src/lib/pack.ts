@@ -92,7 +92,7 @@ function startupOrder(index: PackFile, hint?: PackFile) {
       if (resolved.origin !== "https://bundle.invalid") continue;
       // Put the dashboard's reusable React file last in the startup group.
       // A hit can stop the GET here. A miss keeps reading the same stream.
-      order.set(resolved.pathname, /^\/assets\/appos-react-[0-9a-f]{64}\.js$/.test(resolved.pathname) ? 4 : 2);
+      order.set(resolved.pathname, /^\/assets\/alto-react-[0-9a-f]{64}\.js$/.test(resolved.pathname) ? 4 : 2);
     } catch { /* An invalid URL has no effect on packing. */ }
   }
   if (hint) {

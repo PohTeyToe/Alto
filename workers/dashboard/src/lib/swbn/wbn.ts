@@ -1,5 +1,5 @@
 // Zero-dependency Web Bundle (version b2) reader on top of cbor.ts.
-// Shared by the sandbox (boot page, service worker), dashboard, appos-host, and Node.
+// Shared by the sandbox (boot page, service worker), dashboard, @alto-os/host, and Node.
 import { decodeCbor, readCbor, type CborItem } from "./cbor.ts";
 
 /**

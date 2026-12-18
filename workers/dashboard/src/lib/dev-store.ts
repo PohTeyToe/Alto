@@ -69,7 +69,7 @@ export function promotedApp(dev: Pick<DevApp, "promotedAppId">, installed: { has
   return dev.promotedAppId && installed.has(dev.promotedAppId) ? dev.promotedAppId : undefined;
 }
 
-const DB_NAME = "appos-dev";
+const DB_NAME = "appos-dev"; // stored under its name from before the Alto rename, so it stays
 const STORE = "apps";
 let dbPromise: Promise<IDBDatabase> | undefined;
 function db(): Promise<IDBDatabase> {
@@ -90,7 +90,7 @@ export async function store(mode: IDBTransactionMode) {
 // BroadcastChannel, so Home and Developer follow writes from other tabs.
 const events = new EventTarget();
 const channel =
-  typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("appos-dev");
+  typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("appos-dev"); // cross-tab, as DB_NAME: its "appos" stays
 channel?.addEventListener("message", (e: MessageEvent) =>
   events.dispatchEvent(new CustomEvent("change", { detail: e.data })),
 );

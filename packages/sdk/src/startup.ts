@@ -22,8 +22,11 @@ export function startupInput(bundle: Rolldown.OutputBundle, extra: string[] = []
   if (!files.size) return;
   // The default Alto UI face. Other scripts, weights and monospace load on demand.
   for (const path of Object.keys(bundle)) if (/(^|\/)geist-latin-wght-normal-[^/]+\.woff2$/.test(path)) files.add(path);
-  return { type: "asset" as const, fileName: ".vite/appos-startup.json", source: JSON.stringify([...files].sort()) };
+  return { type: "asset" as const, fileName: STARTUP_FILE, source: JSON.stringify([...files].sort()) };
 }
+
+/** Its "appos" is from before the Alto rename: packers read it from builds made with the published SDK, so it stays. */
+export const STARTUP_FILE = ".vite/appos-startup.json";
 
 export function startupAssets(extra: string[] = []): Plugin {
   return {

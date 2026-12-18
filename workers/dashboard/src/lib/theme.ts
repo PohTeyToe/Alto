@@ -2,7 +2,7 @@
 // per browser and picked in Settings' Appearance. startup.ts applies the kept theme before the first paint as
 // <html data-theme="light|dark">, which styles.css keys its dark set on; this keeps it current when a choice changes
 // (here or in another tab) and, on System, when the system's does. Home's wallpaper is components/Wallpaper.tsx. The
-// shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing appos-host
+// shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
 // ships may import it.
 import { BACKGROUND_KEY, THEME_KEY } from "../../startup";
 import type { IconName } from "../components/Icon";
@@ -42,7 +42,7 @@ export type Background = (typeof BACKGROUNDS)[number]["value"];
 const DEFAULT_BACKGROUND: Background = "graphite";
 
 /** Where the shell keeps that Home's background holds still; none is that it moves. */
-const MOTION_KEY = "appos:background-motion";
+const MOTION_KEY = "appos:background-motion"; // stored under its name from before the Alto rename, so it stays
 
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();

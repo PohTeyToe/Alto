@@ -22,8 +22,8 @@ const fail = (why) => {
   process.exit(1);
 };
 const { craft, work = "/work", kit = "/appos", max } = JSON.parse(process.argv[1] ?? "{}");
-// A convert run's app is in dist/, or, built with @alto-os/sdk/vite's appos() (which leaves only app.wbn in dist/),
-// in the unpacked build appos() keeps beside it.
+// A convert run's app is in dist/, or, built with @alto-os/sdk/vite's alto() (which leaves only app.wbn in dist/),
+// in the unpacked build alto() keeps beside it.
 const dist = (craft === undefined ? ["dist", "node_modules/.alto/dist"] : ["dist", "build", "out", "."]).map((d) => join(work, d)).find((d) => existsSync(join(d, "index.html")));
 if (!dist) fail(`There's no built app: ${craft === undefined ? "dist/index.html is missing" : "app/ has no index.html, in dist/, build/, out/ or itself"}.`);
 const app = join(tmp, "app");
@@ -49,16 +49,16 @@ try {
   fail(`The manifest isn't JSON: ${e.message}`);
 }
 if (Object.hasOwn(manifest, "appos")) fail('Rename the manifest key "appos" to "alto": Alto reads only "alto" in a new build.');
-const appos = { ...(manifest.alto ?? {}) };
+const fields = { ...(manifest.alto ?? {}) };
 // An older manifest's "none" lists no host, as no alto.network does.
-if (appos.network !== undefined && appos.network !== "none") fail(`The manifest asks for alto.network ${JSON.stringify(appos.network)}; Bakeoff signs only apps whose backend lists no host (no alto.network).`);
-delete appos.did;
-delete appos.update;
-delete appos.channels;
-delete appos.build;
-delete appos.minimumBuild;
-delete appos.network;
-manifest.alto = appos;
+if (fields.network !== undefined && fields.network !== "none") fail(`The manifest asks for alto.network ${JSON.stringify(fields.network)}; Bakeoff signs only apps whose backend lists no host (no alto.network).`);
+delete fields.did;
+delete fields.update;
+delete fields.channels;
+delete fields.build;
+delete fields.minimumBuild;
+delete fields.network;
+manifest.alto = fields;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
 const cli = (args) => execFileSync(process.execPath, [join(kit, "scripts/alto.mjs"), ...args], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

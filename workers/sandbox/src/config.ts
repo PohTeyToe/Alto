@@ -60,7 +60,7 @@ export const PROOF_PATH = `${RESERVED_PREFIX}proof`;
 export const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 
 /** The sessionStorage key of this origin's frame token (boot.ts markFrame, inject.ts). */
-export const FRAME_TOKEN_KEY = "appos:frame-token";
+export const FRAME_TOKEN_KEY = "appos:frame-token"; // stored under its name from before the Alto rename, so it stays
 
 /** Answered with Clear-Site-Data, for a page of the same origin only (api.ts): erasing an origin whole (erase.ts). */
 export const CLEAR_PATH = `${RESERVED_PREFIX}clear`;
@@ -77,7 +77,7 @@ export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
  * The label of the origin where an Alto install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
  * labels are 52 base32 characters, with no hyphen.
  */
-export const KEEP_LABEL = "appos-keep";
+export const KEEP_LABEL = "appos-keep"; // a host name from before the Alto rename: it stays, as the others do
 
 /** Whether a label is an app's: 52 base32 characters (identity.ts labelIn), never the keep or a companion origin's. */
 export const isAppLabel = (label: string | undefined) => !!label && /^[a-z2-7]{52}$/.test(label);
@@ -164,7 +164,7 @@ export const companionApp = (origin: string) => companionPair(origin, APP_HOST_S
  * Alto's auth proxy (src/auth-proxy.ts): the page an app frames to sign in to its developer's own service, on one
  * fixed origin a developer's sign-in page trusts, `appos-auth.<suffix>`. The hyphen keeps it from ever being an app's.
  */
-export const AUTH_LABEL = "appos-auth";
+export const AUTH_LABEL = "appos-auth"; // from before the Alto rename: developers' sign-in pages trust this origin, so it stays
 export const AUTH_PATH = `${RESERVED_PREFIX}auth.html`;
 /** The auth proxy's page as apps frame it: hosted, and on the local sandbox (`pnpm sandbox`). */
 export const AUTH_PROXY_URL = `https://${AUTH_LABEL}.apps.auiusercontent.com${AUTH_PATH}`;

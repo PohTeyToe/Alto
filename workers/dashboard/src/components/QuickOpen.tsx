@@ -19,7 +19,7 @@ import { PRODUCT_NAME } from "../name";
 /** The most it lists: enough to pick from; more of the name finds the rest. */
 const SHOWN = 50;
 
-const SHELL_ICON = { name: PRODUCT_NAME, icon: "/icons/icon.svg", appKey: "appos" };
+const SHELL_ICON = { name: PRODUCT_NAME, icon: "/icons/icon.svg", appKey: "appos" }; // appKey as HomeTab's: "appos" from before the Alto rename, kept as the shell icon's hue comes from it
 
 /** Alto's own places, as its menus reach them: Settings at each of its panes (components/Settings.tsx), and Dev. */
 const PLACES: ({ name: string; meta: string } & Where)[] = [

@@ -85,7 +85,7 @@ function argumentsOf(argv: readonly string[], tool: Tool): Record<string, unknow
 /** The tools, as `alto <command> --help` lists them. */
 function toolsText(command: string, tools: readonly Tool[]): string {
   if (!tools.length) return `${command} has no tools.`;
-  const lines = [`appos ${command} <tool> --<argument> <value>`, ""];
+  const lines = [`alto ${command} <tool> --<argument> <value>`, ""];
   for (const tool of tools) {
     const properties = tool.inputSchema?.properties ?? {};
     const required = new Set(tool.inputSchema?.required ?? []);

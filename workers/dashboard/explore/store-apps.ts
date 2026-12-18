@@ -28,8 +28,8 @@ const SOON: Record<string, string> = { baseline: "create" };
 /** Such an app, from its manifest: its publisher is its did:web DID's host. */
 function soon([folder, category]: [string, string]) {
   const file = join(dashboard, "../../apps", folder, "manifest.json");
-  const { name, description, alto: appos } = JSON.parse(readFileSync(file, "utf8")) as { name: string; description: string; alto: { did: string; apis?: string[] } };
-  return { name, category, description, publisher: appos.did.split(":")[2]!, apis: appos.apis, icon: `${folder}/icon.svg`, soon: true };
+  const { name, description, alto: fields } = JSON.parse(readFileSync(file, "utf8")) as { name: string; description: string; alto: { did: string; apis?: string[] } };
+  return { name, category, description, publisher: fields.did.split(":")[2]!, apis: fields.apis, icon: `${folder}/icon.svg`, soon: true };
 }
 
 /**

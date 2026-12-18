@@ -6,7 +6,7 @@
 // offers the reload. A chunk that answers is a real error, filed as one; a request that fails is the network, and
 // nothing is filed or reloaded. A reload done in the last 10 minutes refuses another, so it can't loop.
 
-const KEY = "appos:stale-chunk-reload";
+const KEY = "appos:stale-chunk-reload"; // stored under its name from before the Alto rename, so it stays
 const WINDOW_MS = 10 * 60_000;
 
 /**

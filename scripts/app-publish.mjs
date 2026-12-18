@@ -51,7 +51,7 @@ if (!APPS.includes(name ?? "")) {
   console.error(`app-publish: name the app (${APPS.join(", ")}).`);
   process.exit(1);
 }
-const ENV = `APPOS_${name.toUpperCase()}`;
+const ENV = `ALTO_${name.toUpperCase()}`;
 
 const app = join(repo, "apps", name);
 const manifest = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8"));
@@ -71,10 +71,10 @@ const asDid = flag("--did");
 const did = asDid ?? manifest.alto?.did;
 // A key is named for whose DID it signs as: appos-<app> for did:web:appos.assistant-ui.workers.dev:apps:<app> (and a
 // did:key), simonfarshid-<app> for did:web:simonfarshid.com:apps:<app>; its nomOS secret is APPOS_<APP>_KEY or
-// APPOS_SIMONFARSHID_<APP>_KEY.
+// APPOS_SIMONFARSHID_<APP>_KEY. Their "appos" comes from the DIDs' host, so the names move with the DIDs (AUI-1063).
 const owner = /^did:web:([a-z0-9-]+)\./.exec(manifest.alto?.did ?? "")?.[1] ?? "appos";
 const key = resolve(flag("--key") ?? join(configDir(), `keys/${owner}-${name}.pem`));
-const keySecret = owner === "appos" ? `${ENV}_KEY` : `APPOS_${owner.toUpperCase()}_${name.toUpperCase()}_KEY`;
+const keySecret = owner === "appos" ? `APPOS_${name.toUpperCase()}_KEY` : `APPOS_${owner.toUpperCase()}_${name.toUpperCase()}_KEY`;
 const noKey = `app publish ${name}: no key at ${key} (the nomOS secret ${keySecret} holds it).`;
 
 /** Builds the app into its dist/ as `version` and `build`; returns a runner of node with the env it built with. */

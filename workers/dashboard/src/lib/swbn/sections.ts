@@ -23,7 +23,7 @@ import { sha256Sync } from "./sha256.ts";
 const WBN_MAGIC = [0xf0, 0x9f, 0x8c, 0x90, 0xf0, 0x9f, 0x93, 0xa6];
 const HEADER = Uint8Array.from([0x85, 0x48, ...WBN_MAGIC, 0x44, 0x62, 0x32, 0x00, 0x00]);
 /** What a signature signs, before the build hash. */
-const SIGNED_LINE = "appos-bundle-integrity\n";
+const SIGNED_LINE = "appos-bundle-integrity\n"; // signed into every bundle, so its "appos" stays
 const MAX_SIGNATURES = 8;
 /** The Web Bundle spec's cap on the section table. */
 const MAX_TABLE = 8192;

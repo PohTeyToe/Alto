@@ -6,7 +6,7 @@
 //   v5  liveFiles  v4's `grains`, renamed (the LiveFile rename): its records move over; in meta,
 //       "grains-removed:<app>" keys become "live-files-removed:<app>" and "actor-hosts" becomes "hosts"
 
-const DB_NAME = "appos";
+const DB_NAME = "appos"; // stored under its name from before the Alto rename, so it stays
 export const APPS = "apps";
 export const META = "meta";
 export const KEYS = "keys";

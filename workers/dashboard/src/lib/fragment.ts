@@ -12,7 +12,7 @@
 // browser (AUI-844, step 6).
 
 import { fromBase64, toBase64Url } from "./swbn/keys.ts";
-const FRAGMENT_KEY = "appos";
+const FRAGMENT_KEY = "appos"; // boot pages browsers already hold read it, so it stays from before the Alto rename
 const FRAGMENT_VERSION = 1;
 /** The most of a fragment the boot page reads. */
 const FRAGMENT_MAX = 32 * 1024;

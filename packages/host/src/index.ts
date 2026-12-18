@@ -4,8 +4,8 @@
 //
 //   embedApp(iframe, { src: "/apps/assistant.wbn", services: { ai: aiGateway({ url: "/api/ai" }) }, permissions: { ai: "granted" } });
 //
-// No React here: <AltoApp> is appos-host/react. The backend end of aiGateway
-// is appos-host/server. README.md has the design and the security model.
+// No React here: <AltoApp> is @alto-os/host/react. The backend end of aiGateway
+// is @alto-os/host/server. README.md has the design and the security model.
 export {
   DEFAULT_SANDBOX,
   EmbedError,

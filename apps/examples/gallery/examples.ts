@@ -118,7 +118,7 @@ const PREFIX = "../examples/";
  * ("workspace:*"), so the gallery runs main's; a copy takes them from npm, at main's versions.
  */
 const published = (text: string) =>
-  text.replace(/"(@assistant-ui\/appos(-host)?)": "workspace:\*"/g, (_, name: string, host?: string) => `"${name}": "^${host ? hostVersion : appVersion}"`);
+  text.replace(/"(@alto-os\/(sdk|host))": "workspace:\*"/g, (_, name: string, which: string) => `"${name}": "^${which === "host" ? hostVersion : appVersion}"`);
 
 /** The order of the phone's file picker: the code that embeds or is the app first, then the rest. */
 function rank(path: string): number {

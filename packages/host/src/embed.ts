@@ -239,7 +239,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
    */
   const askUp = (request: boolean) =>
     new Promise<string>((resolve) => {
-      const upId = `appos-host-${crypto.randomUUID()}`;
+      const upId = `alto-host-${crypto.randomUUID()}`;
       const done = (state: string) => {
         window.removeEventListener("message", onReply);
         abort.signal.removeEventListener("abort", stop);

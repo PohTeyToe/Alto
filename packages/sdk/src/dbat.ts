@@ -241,7 +241,7 @@ export async function directSocket(b: DirectBackend, path: string, protocols: re
   const url = backendUrlAt(b.host, path);
   if (!url) throw new TypeError(`backend.connect takes a path like "/actor/<id>/x", not ${JSON.stringify(path)}.`);
   const own = protocols.filter((p) => typeof p === "string" && OWN_PROTOCOL.test(p) && !p.startsWith(APP_PROTOCOL));
-  if (own.length !== protocols.length) throw new TypeError("backend.connect: subprotocols are tokens, and appos… is the platform's.");
+  if (own.length !== protocols.length) throw new TypeError("backend.connect: subprotocols are tokens, and alto… is the platform's.");
   const [token, hash] = await Promise.all([b.token(false), b.build(false).catch(() => undefined)]);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.searchParams.set("alto_v", encodeURIComponent(b.version));

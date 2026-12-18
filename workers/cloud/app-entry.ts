@@ -77,11 +77,11 @@ function clientBuild(raw: string): number | undefined {
  * since the rest (undefined: an app's own Basic login, CodeStorage's git tokens) reaches an app its owner opened to
  * the web as it came. `issuers`: whose JWTs are the platform's (isPlatformJwt).
  */
-function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind: "appos"; token: string } | { kind: "refused" } | undefined {
+function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind: "alto"; token: string } | { kind: "refused" } | undefined {
   if (auth === null) return undefined;
   const one = /^([A-Za-z]+) ([^\s,]+)$/.exec(auth);
   const scheme = one?.[1]!.toLowerCase();
-  const signIn = (token: string) => (peekTokenType(token) === FILE_TOKEN_TYPE ? ({ kind: "appos", token } as const) : undefined);
+  const signIn = (token: string) => (peekTokenType(token) === FILE_TOKEN_TYPE ? ({ kind: "alto", token } as const) : undefined);
   if (one && scheme === "bearer") {
     const value = one[2]!;
     const known = signIn(value);
@@ -347,7 +347,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // A signed URL: GET or HEAD of the one path it names, nothing else with it.
     if (url.searchParams.has(SIG_PARAM)) return this.#signed(request, url, pathname, origin);
     const credential = credentialOf(h.get("authorization"), issuers);
-    if (credential?.kind === "appos") return this.#asAgent(request, url, pathname, credential.token, origin);
+    if (credential?.kind === "alto") return this.#asAgent(request, url, pathname, credential.token, origin);
     if (credential?.kind === "refused" || h.get("upgrade") !== null) return nothing(credential?.kind === "refused");
     const address = parseGitAddress(pathname);
     if (!address || address.segments.length === 0) return nothing();
@@ -417,7 +417,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       if (v !== null) headers.set(k, v);
     }
     headers.set("x-alto-session-call", JSON.stringify({ user: claims.sub, grant: claims.gid, client: claims.client_id, exp: claims.exp }));
-    const res: Response = await this.ctx.exports.AgentSession.getByName(id).fetch(new Request(`https://appos-cloud.internal${asked}`, { method: request.method, headers, body }));
+    const res: Response = await this.ctx.exports.AgentSession.getByName(id).fetch(new Request(`https://alto-cloud.internal${asked}`, { method: request.method, headers, body }));
     if (res.headers.get(AGENT_REFUSED) !== null) {
       await res.body?.cancel().catch(() => {});
       return challenge(true);

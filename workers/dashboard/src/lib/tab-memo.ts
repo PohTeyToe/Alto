@@ -1,10 +1,10 @@
 /**
  * A list read once and kept in memory until a write. People run the shell in several tabs, so a write clears it in
- * every tab over a BroadcastChannel (`appos-<name>`). `notify` also fires `appos:<name>-changed` in each tab, which
- * onChange listens for.
+ * every tab over a BroadcastChannel (`appos-<name>`: its name from before the Alto rename, which tabs on the previous
+ * build still use). `notify` also fires `alto:<name>-changed` in each tab, which onChange listens for.
  */
 export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
-  const event = `appos:${name}-changed`;
+  const event = `alto:${name}-changed`;
   let cached: Promise<T[]> | undefined;
   // A read still running when a write lands may hold old records: it answers its callers but is no longer kept.
   const drop = () => {

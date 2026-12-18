@@ -171,7 +171,7 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/appos/. */
+/** A Next.js app: its build runs with Alto's adapter, which writes <distDir>/cache/alto/. */
 function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
@@ -821,7 +821,7 @@ function innerHash(signed) {
 }
 
 function keygen(target, opts) {
-  const file = pathArg(target ?? "appos-signing.key");
+  const file = pathArg(target ?? "alto-signing.key");
   if (existsSync(file)) die(`${file} exists; not overwriting it.`);
   const did = opts.did ?? "did:web:example.com";
   const web = parseDid(did);
@@ -1241,7 +1241,7 @@ const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
 /** Alto's site: ALTO_SITE when set and not empty, as the CLI reads it (packages/cli/src/self-update.ts siteOf). */
 const siteOf = () => process.env.ALTO_SITE || DEFAULT_CLOUD;
 /** The user name git sends with the token; Alto reads only the password. */
-const GIT_USERNAME = "appos";
+const GIT_USERNAME = "alto";
 /** A token with less than this left is refreshed first, so a clone or push that starts on it finishes on it. */
 const GIT_MARGIN_MS = 5 * 60_000;
 /** How long the helper waits for the person on Alto's consent page. */

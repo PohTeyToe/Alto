@@ -8,7 +8,7 @@ import { DBCR_CALLBACK } from "../../client-metadata";
 import { promptQueue } from "./prompt-queue";
 import { shownName } from "./shown-name";
 
-const KEY = "appos:dbcr:";
+const KEY = "appos:dbcr:"; // stored under its name from before the Alto rename, so it stays
 /** As long as the host keeps a sign-in in progress. */
 const KEEP_MS = 10 * 60_000;
 

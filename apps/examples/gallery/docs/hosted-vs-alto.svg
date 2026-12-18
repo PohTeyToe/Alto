@@ -51,7 +51,7 @@
   <rect class="item" x="620" y="256" width="90" height="84" rx="10" />
   <text class="l" x="665" y="281" text-anchor="middle" font-weight="600">Your agents</text>
   <text class="s" x="665" y="302" text-anchor="middle">MCP</text>
-  <text class="s" x="665" y="320" text-anchor="middle">appos CLI</text>
+  <text class="s" x="665" y="320" text-anchor="middle">alto CLI</text>
   <path class="arrow" d="M618 298 H594" />
   <text class="s" x="550" y="368" text-anchor="middle">Apps are files. Your data lives where you choose.</text>
 </svg>

@@ -23,7 +23,7 @@ import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
 import { PROVIDERS, type Provider } from "./providers";
 
-/** The path the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH). */
+/** The path the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH; its "appos" stays, as installed builds serve it). */
 const ROLE_PATH = "/appos/ai-gateway/v1/language-model";
 
 const ORDER = Object.keys(PROVIDERS) as Provider[];
@@ -51,7 +51,7 @@ export interface Usage {
 }
 
 type Caller = { user?: string; role?: string; serving?: { role: string; app: string } };
-type Appos = { caller(): Caller | undefined };
+type AltoHost = { caller(): Caller | undefined };
 
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
@@ -75,7 +75,7 @@ export class Gateway extends DurableObject {
   })();
 
   #caller(): Caller | undefined {
-    return (this.env as { alto?: Appos }).alto?.caller();
+    return (this.env as { alto?: AltoHost }).alto?.caller();
   }
 
   #owner() {

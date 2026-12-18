@@ -25,6 +25,7 @@ import { cleanText } from "../dashboard/src/lib/shown-name.ts";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
 import { OAUTH } from "./oauth.ts";
 
+// The issuer and the JWT types keep "appos" from before the Alto rename: tokens already out there carry them.
 export const TOKEN_ISSUER = "appos-cloud";
 const TOKEN_TYPE = "appos-app+jwt";
 export const TOKEN_LIFETIME_S = 60 * 60;

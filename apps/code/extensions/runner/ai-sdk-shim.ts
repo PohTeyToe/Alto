@@ -5,7 +5,7 @@
 import type { LanguageModelV4, LanguageModelV4Prompt, LanguageModelV4StreamPart, LanguageModelV4Usage, SharedV4Warning } from "@ai-sdk/provider";
 import * as vscode from "vscode";
 
-const VENDOR = "appos";
+const VENDOR = "appos"; // a VS Code id from before the Alto rename, as language-model.ts keeps it
 
 /** VS Code's response has no token counts. */
 const USAGE: LanguageModelV4Usage = {

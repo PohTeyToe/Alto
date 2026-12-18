@@ -1,6 +1,6 @@
 # alto (CLI)
 
-The Alto CLI (`appos`, package `appos-cli`) attaches a coding agent to Alto apps, starting with the Board. It runs
+The Alto CLI (`alto`; its package keeps its name from before the Alto rename, `appos-cli`, as installed CLIs update only to it) attaches a coding agent to Alto apps, starting with the Board. It runs
 Claude Code, Codex and Antigravity's CLI (`alto agent [--claude | --codex | --antigravity]`, `alto board codex`,
 `alto board antigravity`). Only Claude Code gets the plugin, so only it gets permission prompts on the Board and the
 inbox check before a session stops.
@@ -22,7 +22,7 @@ alto attach '<board URL or address>'
 The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`; `/appos-cli.*` too, for CLIs from before the Alto rename); there is no npm
 package. The first `alto attach` installs the Alto plugin in Claude Code for every session (`claude plugin install
 appos@appos`, from this package's own marketplace, `.claude-plugin/marketplace.json`), and a `board` command beside
-`appos` when no `board` is on the PATH. Once `board` is that command, it takes the Board CLI's plugin
+`alto` when no `board` is on the PATH. Once `board` is that command, it takes the Board CLI's plugin
 (`board@agentbase`) out of Claude Code: its hooks would run alto a second time. `alto setup` does all of it again.
 
 Switching from the Board CLI installed with npm is one line, which the Board CLI says once a day and npm's last
@@ -41,7 +41,7 @@ The plugin (`plugin/`) is hooks plus one monitor, `command -v alto >/dev/null &&
 every session: a session follows the attached boards from its start, with no join step. A session the Board CLI runs
 is left alone, so none registers twice or runs two streams: a named agent's (`BOARD_AGENT` or `BOARD_JOIN=on`, or a folder a
 standing agent registered in) and one the Board CLI's `board agent` started (`src/join.ts` boardCliSession). Named agents stay
-on the Board CLI until they come to appos.
+on the Board CLI until they come to alto.
 
 ## Other apps
 
@@ -55,7 +55,7 @@ MCP runs as its app's name (`--as` picks another): `alto harvest --help` lists i
 in Trash too; `--json`). `alto drive rename <file> <new name>` renames one, named by its id, its path (`Work/Q4
 plan`) or its name; a name taken in its folder is refused, as in Alto. `alto drive rm <file>` moves one to Trash,
 where it is deleted for good after 30 days, and `alto drive restore <file>` takes it back (`alto drive ls --all`
-lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`appos
+lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`alto
 login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `ALTO_SITE` names another
 (`src/drive.ts`).
 
@@ -90,7 +90,7 @@ again with the line above.
 ## The Board module
 
 The Board module is a copy of the Board CLI's code (assistant-ui/board `packages/cli`): its `src` (but the tests, and the files this CLI has its own of:
-`edition.ts`, which says this is the Alto CLI; `auth.ts`, the sign-in, which the Board copies from here with its `pnpm sync:appos`; `self-update.ts` and `release.ts`,
+`edition.ts`, which says this is the Alto CLI; `auth.ts`, the sign-in, which the Board copies from here with its `pnpm sync:alto`; `self-update.ts` and `release.ts`,
 how this CLI updates), three of its docs (`docs/contract.md`, what it needs from a board, plus the Codex and Antigravity
 integration notes) and its README
 (`docs/board-cli.md`, which says what the module does: where it says `board`, read `alto board`). That manual is the
@@ -102,7 +102,7 @@ config folder, updates, every session following the boards, the agent inbox's St
 `src/edition.ts`.
 
 Change that code in the Board (its tests run there, against the Board's engine, the Alto CLI's ways too:
-`src/appos-edition.test.ts`), then copy it here at the Board's main:
+`src/alto-edition.test.ts`), then copy it here at the Board's main:
 
 ```sh
 pnpm -C packages/cli sync:board     # BOARD_REPO: a Board checkout, default ~/code/board; or name a Board commit

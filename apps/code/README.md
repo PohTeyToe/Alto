@@ -264,7 +264,7 @@ resolves only once deployed:
 
 ```sh
 node scripts/alto.mjs keygen ~/.config/alto/keys/code-local.pem   # prints its did:key
-ALTO_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
+ALTO_CODE_LOCAL=1 ALTO_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
 node scripts/alto.mjs sign apps/code --key ~/.config/alto/keys/code-local.pem --no-build
 ```
 

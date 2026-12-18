@@ -102,7 +102,8 @@ export function Dev() {
   const appFile = useAppFilePicker();
   const assistant = useDevAssistant(inChat);
   useChatAddress(assistant.runtime, inChat, inChat ? thread : undefined);
-  /** The Chat page's right panel has a Code toggle in its header (kept on this device), and whether it is pressed. */
+  /** The Chat page's right panel has a Code toggle in its header (kept on this device), and whether it is pressed. Its key, as
+   * every "appos:dev-…" here, is stored under its name from before the Alto rename, so it stays. */
   const [chatCode, setChatCode] = useKept("appos:dev-chat-code", false);
   const [codeShown, setCodeShown] = useState(false);
   const showCode = chatCode && codeShown;
@@ -783,7 +784,7 @@ function DevSide({ apps, id, addAnchor, onAdd, menuOpen, onMenu, installed, home
 
 /** Developer's cards as a grid or as list rows: kept on this device, as Home keeps its own. */
 type View = "grid" | "list";
-const VIEW_KEY = "appos:dev-view";
+const VIEW_KEY = "appos:dev-view"; // stored under its name from before the Alto rename, so it stays
 function useView(): [View, (view: View) => void] {
   const [view, setView] = useState<View>(() => {
     try {

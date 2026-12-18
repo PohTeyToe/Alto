@@ -51,7 +51,7 @@ A manifest with `"mcp": true` can add `"mcpListing": "mcp.json"`: a file in the
 bundle with the server's tools and events as `tools/list` and `events/list`
 answer them (`{ "tools": [...], "events": [...] }`), so App info shows them
 for an app with no file yet; with a file, App info asks that file's server.
-`pack()`, `appos()`, `withAlto` and `alto-sdk pack` refuse a listing that is
+`pack()`, `alto()`, `withAlto` and `alto-sdk pack` refuse a listing that is
 missing or malformed, and say what is wrong, but never compare it with the
 server: write it from the server's answers in your build, not by hand.
 
@@ -109,18 +109,18 @@ alto-sdk pack . --out dist/app.wbn
 A content-hashed name gives the app a new identity, and new
 storage, on every change; use a stable name if the app keeps data.
 
-A Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`
+A Vite app can pack itself instead: `alto()` from `@alto-os/sdk/vite`
 has `vite build` write the app into `node_modules/.alto/dist/` and packs it
 into `out`, relative to the app's Vite root (default `dist/app.wbn`, in
 `build.outDir`, `[hash]` as above): `dist/` holds only the bundle. Alto requires a web
 app manifest, which it finds as the web does, by `index.html`'s
-`<link rel="manifest">`. When the page links none, `appos()` adds the link: to
+`<link rel="manifest">`. When the page links none, `alto()` adds the link: to
 `public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to
 a `manifest.webmanifest` named for the page's `<title>`, else
 `package.json`'s `name` (without its scope), with `start_url` `/`, which the
 build writes and `vite` dev serves. With no icon in it, Alto uses the page's
 `<link rel="icon">` or `/favicon.*`. The page's own link always wins;
-`appos({ manifest: false })` adds nothing.
+`alto({ manifest: false })` adds nothing.
 
 ```ts
 // assistant/vite.config.ts
@@ -136,7 +136,7 @@ into the app (one ES module, `backend/<Class>.js`) and names that instead:
 `"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`.
 
 An app with a server names it, as `withAlto` finds a Next app's route handlers:
-`appos({ server: { main: "server.ts", routes: ["/api/chat", "/api/items/[id]"] } })`.
+`alto({ server: { main: "server.ts", routes: ["/api/chat", "/api/items/[id]"] } })`.
 `main`, relative to the Vite root, is a module whose default export is
 `{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);
 `routes` are the paths it answers, Next-style. `vite build` bundles it into
@@ -146,7 +146,7 @@ go to its server in the Alto cloud, and only there: signed out they answer
 401 `{ "error": "sign-in-required" }` (Alto shows "Sign in to use this app"),
 and with the cloud unreachable 503 `{ "error": "cloud-unavailable" }`. Only
 with no Alto shell (the page in a tab of its own, or embedded in a site with
-appos-host) does the same module run in the app's page. Like every
+@alto-os/host) does the same module run in the app's page. Like every
 file of a bundle, the server's code is public: secrets go in `alto secrets`,
 which its LiveWorkers get as `env` too (a Next app's `.env` files, else the
 app's `.env` or `--env <file>`).
@@ -180,8 +180,8 @@ sharing their files), `alto.server`, `alto.connections`, `alto.storage`,
 `openSettings`, `openExternal`, `embed` and `embedFile`.
 
 A manifest without `alto.apis` is from before it: Alto leaves every API open
-to it except `"notifications"`, which an app gets only by listing it. `appos()` and `withAlto` fill the list in the built manifest: they add
-each API the app's code calls (`appos()` reads every module the build reads,
+to it except `"notifications"`, which an app gets only by listing it. `alto()` and `withAlto` fill the list in the built manifest: they add
+each API the app's code calls (`alto()` reads every module the build reads,
 `withAlto` the app's own source files), keep what it lists, and say what they
 added. A manifest without the field gets one, so every build declares its
 APIs. A call the build can't see (through a package `withAlto` doesn't read,
@@ -191,7 +191,7 @@ A Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:
 wrap next.config in `withAlto`, and `next build` writes the app as an Alto app in
 `.next/alto/` and packs it into `dist/app.wbn` in the app's folder, or the path
 `out` names (relative to that folder, `[hash]` as above). `manifest: false` works as
-in `appos()`: the build then fails when no page links a manifest. `next dev` is
+in `alto()`: the build then fails when no page links a manifest. `next dev` is
 untouched. Nothing else to install: the adapter bundles route handlers with
 `esbuild-wasm`, a dependency with no install script.
 

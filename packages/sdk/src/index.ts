@@ -1281,7 +1281,7 @@ const liveWorkers = {
   /**
    * Owner only: takes `user`'s role in LiveWorker `id` away (a pending invite of theirs is withdrawn). A share link
    * doesn't let them back in. Works from the app's page and its server alike: taking access away is the app's to do;
-   * adding someone is the person's, in Alto's Share sheet (`appos.share(id)`).
+   * adding someone is the person's, in Alto's Share sheet (`alto.share(id)`).
    */
   async revoke(id: string, user: string): Promise<void> {
     await liveWorkerJson(`${new LiveWorker(id).path}/_members`, { method: "DELETE", json: { user } });
@@ -1808,7 +1808,7 @@ export const alto = {
     return current?.previousVersion;
   },
   /**
-   * This app's command-line tool (manifest `appos.cli`): the line a person pastes into a terminal to install it and run
+   * This app's command-line tool (manifest `alto.cli`): the line a person pastes into a terminal to install it and run
    * `command args…` (cliInstallLine), or undefined when the app's DID isn't did:web or `command` isn't a command name
    * (a-z, 0-9 and -, up to 32). Show it where people get the CLI.
    */

@@ -14,7 +14,7 @@
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { signedByDid } from "./deploy";
 
-const SECRETS_TYPE = "appos-secrets";
+const SECRETS_TYPE = "appos-secrets"; // signed by the CLI, so its "appos" stays from before the Alto rename
 const MAX_SECRETS = 64;
 const MAX_SECRET_BYTES = 8 * 1024;
 /** The values' cap: what an upload may hold. */
@@ -82,7 +82,7 @@ export function readPayload(payload: Uint8Array, did: string): { text: string; i
   }
   if (p?.type !== SECRETS_TYPE || p.did !== did) throw new SecretsError(`This upload is not for ${did}'s secrets.`);
   if (typeof p.iat !== "number" || Math.abs(Date.now() - p.iat) > SKEW_MS) throw new SecretsError("The upload is too old or from the future; check the clock.");
-  if (typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(p.sha256)) throw new SecretsError("The payload names the values by their SHA-256, hex (sha256): update the appos CLI.");
+  if (typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(p.sha256)) throw new SecretsError("The payload names the values by their SHA-256, hex (sha256): update the Alto CLI.");
   return { text, iat: p.iat, sha256: p.sha256 };
 }
 

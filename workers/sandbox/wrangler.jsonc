@@ -1,6 +1,7 @@
 // The sandbox origin: every app runs on its own <app-key>.apps.auiusercontent.com.
 // Build first (pnpm sandbox:build), or use pnpm sandbox:deploy.
 {
+  // The Worker keeps its name from before the Alto rename: its Durable Objects, data and workers.dev host are under it.
   "name": "appos-sandbox",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",

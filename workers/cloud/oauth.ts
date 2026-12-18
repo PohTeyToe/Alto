@@ -180,7 +180,8 @@ export function capRole(cap: Role, now: Role): Role {
 
 /**
  * Where Alto knows a client from: "cimd", a Client ID Metadata Document on the client_id URL's own host; "dcr", it
- * registered itself here; "appos", Alto's own (ALTO_CLIENTS).
+ * registered itself here; "appos", Alto's own (ALTO_CLIENTS): its name from before the Alto rename, which grants and the
+ * host kit keep, so the value stays. The client ids appos-git and appos-cli stay with it: grants and installed CLIs name them.
  */
 export type ClientKind = "cimd" | "dcr" | "appos";
 

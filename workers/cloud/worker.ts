@@ -189,7 +189,7 @@ export const signedOut = () => fail("signed-out", "Sign in to Alto to use this a
 
 
 export function log(event: string, fields: Record<string, unknown>) {
-  console.log(JSON.stringify({ src: "appos-cloud", event, ...fields }));
+  console.log(JSON.stringify({ src: "alto-cloud", event, ...fields }));
 }
 
 /**

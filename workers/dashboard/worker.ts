@@ -396,7 +396,7 @@ const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
  */
 async function appFile(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const clean = new URL(normalize(pathname), "https://appos.local").pathname;
+  const clean = new URL(normalize(pathname), "https://alto.local").pathname;
   if (
     (request.method === "GET" || request.method === "HEAD") &&
     (clean === "/" ||
@@ -600,7 +600,7 @@ async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request):
     return await app.fetch(request);
   } catch (e) {
     if (!isDropped(e)) throw e;
-    console.log(JSON.stringify({ src: "appos", event: "cloud-app-cut", method: request.method }));
+    console.log(JSON.stringify({ src: "alto", event: "cloud-app-cut", method: request.method }));
     return cutAnswer();
   }
 }
@@ -629,7 +629,7 @@ async function appBackend(request: Request, env: Env, direct: string | undefined
   }
   const headers = new Headers(request.headers);
   headers.delete("cookie");
-  const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://appos-cloud.internal");
+  const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://alto-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
 
@@ -762,7 +762,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   if (app) {
     if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
     if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the app token as a bearer." }, { status: 401, headers: noStore });
-    const target = new URL(`/v1/${app[2]}${url.search}`, "https://appos-cloud.internal");
+    const target = new URL(`/v1/${app[2]}${url.search}`, "https://alto-cloud.internal");
     return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers: new Headers(h), body: write ? request.body : undefined, redirect: "manual" }));
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
@@ -817,7 +817,7 @@ async function address(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const headers = new Headers();
   for (const [k, v] of request.headers) if (!isPlatformHeader(k)) headers.set(k, v);
-  const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://appos-cloud.internal");
+  const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://alto-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
 
@@ -833,7 +833,7 @@ async function sessionMcp(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const headers = new Headers();
   for (const [k, v] of request.headers) if (!isPlatformHeader(k)) headers.set(k, v);
-  const target = new URL(`/v1${url.pathname}${url.search}`, "https://appos-cloud.internal");
+  const target = new URL(`/v1${url.pathname}${url.search}`, "https://alto-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
 

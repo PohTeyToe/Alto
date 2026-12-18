@@ -3,6 +3,7 @@
 // workspaces before the workbench starts, and options/secrets.ts keeps the workbench's secrets here. A path is the path of
 // an `appos-device:` URI: "/" is the root, each folder in it a workspace ("/Workspace/src/index.ts").
 
+/** Its "appos" is from before the Alto rename: workspaces and recent folders keep these URIs, so it stays. */
 export const SCHEME = "appos-device";
 /** The command the workspace's extension registers once its file system is (extension.ts). */
 export const READY_COMMAND = "workspaceFs.ready";

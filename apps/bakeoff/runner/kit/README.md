@@ -25,7 +25,7 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [react(), alto()] });
 ```
 
-`public/manifest.json`, with each LiveWorker's source (leave out `appos` for an app with no backend):
+`public/manifest.json`, with each LiveWorker's source (leave out `alto` for an app with no backend):
 
 ```json
 {
@@ -47,7 +47,7 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 - With Statewire: the LiveWorker serves a Statewire host with `statewireFile` from `@alto-os/sdk/statewire`, and
   the page connects with `useStatewire` from `statewire` over `cloudTransport` from `@alto-os/sdk/statewire`.
   `examples/baseline/` is a whole app this way: `backend/src/index.ts` and `host.ts`, and `src/main.tsx`.
-- The page talks to Alto with `appos` from `@alto-os/sdk`; `packages/sdk/README.md` is its guide.
+- The page talks to Alto with `alto` from `@alto-os/sdk`; `packages/sdk/README.md` is its guide.
 
 ## What else is here
 

@@ -6,7 +6,7 @@
  *     marketplace is this package's folder, so Claude Code loads the plugin in place from <package>/plugin: a package
  *     update reaches it at the next session start or /reload-plugins. The plugin is only shims that run `alto hook`
  *     and `alto stream`.
- *   - The shim: a `board` command beside `appos` that runs `alto board …`, so `board …` and the Board's texts keep
+ *   - The shim: a `board` command beside `alto` that runs `alto board …`, so `board …` and the Board's texts keep
  *     working. Only when no `board` is on the PATH (the Board CLI installed, say): a taken name is never replaced.
  *   - The board plugin (board@agentbase), once `board` is this shim: its hooks
  *     run `board hook`, which would then be alto a second time in every session, so setup takes it out of Claude Code.
@@ -37,7 +37,7 @@ const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "upda
 /**
  * The first alto command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own: the
  * boards attached, the sign-in's app tokens, the sessions. The old
- * folder stays as it was. Only for the default folder (ALTO_CONFIG_DIR unset), and only while appos has none of its
+ * folder stays as it was. Only for the default folder (ALTO_CONFIG_DIR unset), and only while alto has none of its
  * own yet; never again after. Undefined when nothing was copied, else the folder copied from. It stays while people
  * switch from the Board CLI installed with npm (README.md, Install): it has no end date.
  */
@@ -71,7 +71,7 @@ function moveConfig(): void {
   } catch {
     return;
   }
-  const link = join(configHome(), `.appos-link-${process.pid}`);
+  const link = join(configHome(), `.alto-link-${process.pid}`);
   try {
     symlinkSync("alto", link);
     renameSync(from, to);
@@ -95,6 +95,7 @@ const run = (bin: string, args: string[]): Promise<{ code: number; out: string; 
   });
 
 /** The marketplace and plugin names (the package's .claude-plugin/marketplace.json). */
+// The plugin's ids keep "appos" from before the Alto rename: Claude Code knows installs by them.
 const MARKETPLACE = "appos";
 const PLUGIN_ID = "appos@appos";
 
@@ -218,7 +219,7 @@ async function removeBoardPlugin(): Promise<string | undefined> {
   const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return undefined;
   const removed = await run(claude, ["plugin", "uninstall", BOARD_PLUGIN_ID, "--scope", "user"]);
-  return removed.code === 0 ? `Took the board plugin out of Claude Code: the Alto plugin does its work, and board is appos's command now.` : undefined;
+  return removed.code === 0 ? `Took the board plugin out of Claude Code: the Alto plugin does its work, and board is alto's command now.` : undefined;
 }
 
 /** Puts the Alto plugin in Claude Code for every session (user scope). */

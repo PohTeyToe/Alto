@@ -15,7 +15,7 @@ const MAX_AWAKE_APPS = 3;
 /** Background idle time after which an unpinned, unheld app frame hibernates. */
 const IDLE_HIBERNATE_MS = 10 * 60 * 1000;
 
-const KEY = "appos:tabs";
+const KEY = "appos:tabs"; // stored under its name from before the Alto rename, so it stays
 
 interface TabsState {
   /** App/file ids, in tab order. */

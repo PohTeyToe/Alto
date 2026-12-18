@@ -3,7 +3,7 @@
 // change (and at once as the page goes away), until the app drops it: once sent, or discarded. One left behind (its
 // page never opened again) goes after KEEP_DAYS.
 
-const PREFIX = "appos-kept:";
+const PREFIX = "appos-kept:"; // stored under its name from before the Alto rename, so it stays
 const WAIT_MS = 300;
 const KEEP_DAYS = 30;
 

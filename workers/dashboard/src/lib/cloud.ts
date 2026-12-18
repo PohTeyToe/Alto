@@ -79,7 +79,7 @@ const userOf = (a: Account) => (a.status === "signed-in" ? a.user.id : a.status 
  * page, once the logout cleared the cookies), the others mint no app token, since the old sign-in still works.
  */
 const accountChannel = globalThis.window?.altoHome?.changes ??
-  (typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined);
+  (typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined); // cross-tab: its "appos" stays for tabs on the previous build
 /** A sign-out under way in some tab: no app token is minted meanwhile (or for SIGN_OUT_MS at most). */
 let signingOut: ReturnType<typeof setTimeout> | undefined;
 const SIGN_OUT_MS = 60_000;

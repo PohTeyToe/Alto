@@ -18,29 +18,29 @@ import { GOOGLE_CALENDAR, getEvent, listEvents, type CalendarEvent } from "./goo
 export type { CalendarEvent } from "./google";
 
 type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
-type Appos = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
+type AltoHost = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
 
 export class Calendar extends DurableObject {
   /** The vault the sign-in Calendar kept itself was sealed in, to revoke and delete it once (shared/google/legacy.ts). */
   #openVault = Vault.kept(() => {
-    const i = this.#appos?.instance;
+    const i = this.#alto?.instance;
     const file = i?.name ? `${i.className ?? "Calendar"}:${i.name}:${i.owner ?? ""}` : String(this.ctx.id ?? "");
-    return Vault.forApp((this.env as Record<string, unknown>).CALENDAR_VAULT_KEY, this.#appos, file, "appos-calendar-vault-v1");
+    return Vault.forApp((this.env as Record<string, unknown>).CALENDAR_VAULT_KEY, this.#alto, file, "appos-calendar-vault-v1" /* a salt: sealed vaults derive from it, so it stays */);
   });
   #retired = false;
 
-  get #appos(): Appos | undefined {
-    return (this.env as { alto?: Appos }).alto;
+  get #alto(): AltoHost | undefined {
+    return (this.env as { alto?: AltoHost }).alto;
   }
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */
   #person() {
-    const c = this.#appos?.caller();
+    const c = this.#alto?.caller();
     if (c?.role !== "owner" || c.via || c.web || c.signed) throw new GoogleError("forbidden", "Only this file's owner reads its calendar, in the Calendar app.");
   }
 
   #google() {
-    return new GoogleAccount(GOOGLE_CALENDAR, this.#appos);
+    return new GoogleAccount(GOOGLE_CALENDAR, this.#alto);
   }
 
   /** Who is signed in, when someone is. */

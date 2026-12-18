@@ -2,6 +2,7 @@
 // it with vscode.lm.selectChatModels({ vendor: "appos" }). The workbench serves it from this page
 // (patches/embedder-language-model.patch, `languageModelProvider` in options/language-model.ts) and asks before each
 // extension's first request. Nothing of it enters the extension host, where every extension shares one realm.
+// "appos" in these VS Code ids is the name from before the Alto rename: extensions select the vendor by it, so it stays.
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { aiCall } from "@alto-os/sdk";
 import { MAX_OUTPUT_TOKENS } from "../../../workers/dashboard/src/lib/ai-spend";

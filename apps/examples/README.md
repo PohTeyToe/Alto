@@ -4,7 +4,7 @@ Small Alto apps, each showing one idea of the API, in a gallery that runs every 
 Its Docs pages say what Alto is, why apps are files, how to embed one in a site and how a bundle is laid out, and
 hold the spec for app authors and the essays.
 The examples use two packages. An app imports [`@alto-os/sdk`](https://www.npmjs.com/package/@alto-os/sdk):
-its SDK and the build tools (`appos()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
+its SDK and the build tools (`alto()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
 [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host): `<AltoApp>`, `embedApp` and
 `./server`.
 The gallery lives in Alto's repo (`apps/examples`), and every example, the gallery and its tests take both packages
@@ -35,7 +35,7 @@ gallery needs the network.
 The gallery is also an Alto app: `pnpm build:app` packs it, every example's bundle inside, into
 `dist-app/gallery.wbn`. Open that in Alto and each example runs as an app inside the gallery app, on an origin of its
 own for that place, with storage of its own. Two things differ there. The examples' `/api/<route>` files are the app's
-server (`gallery/app-server.ts`, `appos({ server })`), which Alto runs in its cloud or, without one, in the gallery's
+server (`gallery/app-server.ts`, `alto({ server })`), which Alto runs in its cloud or, without one, in the gallery's
 page; Error reports works as on the site. And inside an app, an
 embedded app's AI calls and permission asks go up to Alto, which asks you and counts the spend: the host page's own
 `services`, `permissions`, `onPermissionRequest` and `spendLimit` answer none of them, so the AI, Permissions and spend
@@ -75,7 +75,7 @@ examples/
         package.json   its dependencies (Alto's packages from the workspace, "workspace:*"; its Code tab
                        shows them at main's published versions), and its scripts: dev, build, typecheck
                        (Without a bundler has only build)
-        vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
+        vite.config.ts alto() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
                        alone, and gives the page a manifest named for its <title> (a Next.js app instead
                        has a next.config.ts that sets Alto's adapter, which packs dist/app.wbn on next build)
         index.html     the page, and Tailwind (`@import "tailwindcss"`), which styles the app
@@ -162,7 +162,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 2. Decide its kind: an app alone when the lesson is all in the app, a host and an app when it is in the page that
    embeds it.
 3. Copy the example nearest to it into its feature area, `examples/<nn>-<area>/<nn>-<slug>/` (a new area is a folder
-   with a README.md), and rename its packages (`appos-example-<slug>-app`, and `appos-example-<slug>-host` with the
+   with a README.md), and rename its packages (`alto-example-<slug>-app`, and `alto-example-<slug>-host` with the
    bundle's name, `/apps/<slug>.wbn`, in `host/package.json`'s `build:app` and `host/src/host.tsx`). Change its `README.md`, `app/` and `host/`. Copy what it needs from other examples, such as an
    app or `echo-model.ts`, rather than importing across folders.
 4. Write it as you'd want people to copy it: no workarounds, no comments that restate the code. If the API makes

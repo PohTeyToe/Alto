@@ -225,16 +225,17 @@ export const LIMITS = {
   runs: 100,
 } as const;
 
-/** What a convert run's agent is told. The runner gives it the run's files as its repository and Alto's kit at /appos. */
+/** What a convert run's agent is told. The runner gives it the run's files as its repository and Alto's kit at /appos
+ * (the path the deployed runner mounts it at: it moves only with the runner and this app released together). */
 export const convertPrompt = (from: Run) => `This repository holds what a coding agent built in Bakeoff run ${from.id}, from this prompt:
 
 ${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
 
-Make it an Alto app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`appos()\` from \`@alto-os/sdk/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm; don't copy Alto's code into the repository.
+Make it an Alto app that someone can install and use, with nothing else to set up. /appos/README.md says how, in two steps: a web app manifest, then \`npx vite build\` with \`alto()\` from \`@alto-os/sdk/vite\` (the SDK, on npm), which builds the page and the LiveWorker and packs them. Install what it names from npm; don't copy Alto's code into the repository.
 
 1. The page stays a static site.
-2. What has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker: name its source in the manifest's appos.actors. A Statewire host moves onto statewireFile from @alto-os/sdk/statewire, as /appos/examples/baseline does.
-3. Leave appos.network, appos.did and appos.update out of the manifest: Bakeoff signs the app with a key of its own.
+2. What has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker: name its source in the manifest's alto.actors. A Statewire host moves onto statewireFile from @alto-os/sdk/statewire, as /appos/examples/baseline does.
+3. Leave alto.network, alto.did and alto.update out of the manifest: Bakeoff signs the app with a key of its own.
 4. Build it with \`npx vite build\`.
 
 Don't sign or publish it: when you end, Bakeoff takes the build, signs it with a key made for this run alone and keeps it with the run, where it can be played. The npm registry is reachable; Alto isn't. Commit your work.`;

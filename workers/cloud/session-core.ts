@@ -509,7 +509,7 @@ export class SessionCore {
     const made = await agents.consent({
       user,
       client: "appos-cli",
-      name: "appos CLI",
+      name: "Alto CLI",
       kind: "appos",
       via: "cli",
       role: "owner",
@@ -739,7 +739,7 @@ export class SessionCore {
           for (const e of r.events ?? []) {
             const own = e._meta && typeof e._meta === "object" ? { ...e._meta } : {};
             delete own[SUBSCRIPTION_ID];
-            this.#publish("file.event", { file: f.alias, event, data: e.data ?? {} }, { alias: f.alias, event, meta: { ...own, "appos/source": { file: f.alias, event, aud: f.aud } } });
+            this.#publish("file.event", { file: f.alias, event, data: e.data ?? {} }, { alias: f.alias, event, meta: { ...own, "alto/source": { file: f.alias, event, aud: f.aud } } });
           }
         if (typeof r.cursor !== "string" || r.cursor === cursor) break;
         this.#kv.put(`cursor:${key}`, r.cursor);
@@ -830,7 +830,7 @@ export class SessionCore {
           } else if (msg.method === "notifications/events/event" && stillOpen()) {
             const own = (p._meta && typeof p._meta === "object" ? { ...(p._meta as Record<string, unknown>) } : {}) as Record<string, unknown>;
             delete own[SUBSCRIPTION_ID];
-            const meta = { ...own, "appos/source": { file: f.alias, event, aud: f.aud } };
+            const meta = { ...own, "alto/source": { file: f.alias, event, aud: f.aud } };
             this.#publish("file.event", { file: f.alias, event, data: p.data ?? {} }, { alias: f.alias, event, meta });
             if (typeof p.cursor === "string") this.#kv.put(`cursor:${key}`, p.cursor);
           }

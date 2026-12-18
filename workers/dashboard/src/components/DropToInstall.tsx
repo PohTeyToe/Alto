@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
 
-const INSTALL_FILES = "appos:install-files";
+const INSTALL_FILES = "appos:install-files"; // stored under its name from before the Alto rename, so it stays
 
 /** Installs files the same way a drop does (useAppFilePicker). */
 function installFiles(files: File[]) {

@@ -29,7 +29,7 @@ export interface ErrorDest {
   version?: string;
 }
 
-export const SHELL_APP = "appos-shell";
+export const SHELL_APP = "appos-shell"; // from before the Alto rename: nomOS's error feed and filed reports know the shell by it
 
 /**
  * What a report names an app from a URL by (src/lib/remote.ts), which has no DID: its URL's origin and its origin

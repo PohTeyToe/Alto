@@ -6,7 +6,7 @@
 const COMMAND = /^[a-z][a-z0-9-]{0,31}$/;
 
 /**
- * Where an app's command-line tool is published (manifest `appos.cli`): beside the
+ * Where an app's command-line tool is published (manifest `alto.cli`): beside the
  * app's DID document, `<did:web base>/<command>.mjs`, one file that runs on Node with nothing installed. Undefined for
  * an app whose DID isn't did:web.
  */

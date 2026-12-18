@@ -1387,7 +1387,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#secretsRetryWait = SECRETS_RECHECK_MS;
         this.#secretsRetryAt = 0;
       }
-      const worker = this.env.LOADER.get(`appos:${build}:${secrets.rev}:${this.ctx.id.toString()}`, async () => {
+      const worker = this.env.LOADER.get(`alto:${build}:${secrets.rev}:${this.ctx.id.toString()}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(this.#meta()!.app).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
@@ -2174,7 +2174,7 @@ export class AppRunner extends DurableObject<Env> {
       objects: r2Objects(bucket, prefix),
       most: LIMITS.blobRoomBytes,
       atomic: (fn) => this.ctx.storage.transactionSync(fn),
-      log: (event, fields) => console.error(JSON.stringify({ src: "appos-cloud", event, ...fields })),
+      log: (event, fields) => console.error(JSON.stringify({ src: "alto-cloud", event, ...fields })),
     });
     return this.#blobStore;
   }

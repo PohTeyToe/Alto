@@ -9,7 +9,7 @@
 // A host is its own OAuth authorization server, and any shell is a public
 // client with no registration: its client_id is the URL of its client
 // metadata document (OAuth Client ID Metadata Document, as ATProto does it),
-// e.g. https://appos.example/oauth-client.json:
+// e.g. https://alto.example/oauth-client.json:
 //
 //   { client_id, client_name, client_uri, redirect_uris: [...],
 //     dpop_bound_access_tokens: true, token_endpoint_auth_method: "none" }

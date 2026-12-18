@@ -27,13 +27,13 @@ export class Vault {
 
   /**
    * The vault for this file: sealed with `publisherKey` (the app's own secret, e.g. env.MAIL_VAULT_KEY) when set, else
-   * with the host's sealing key (`appos`: env.alto); undefined when there is neither. `salt` is the app's own
-   * ("appos-mail-vault-v1").
+   * with the host's sealing key (`alto`: env.alto); undefined when there is neither. `salt` is the app's own
+   * ("appos-mail-vault-v1", the name from before the Alto rename: a salt, so it stays).
    */
-  static async forApp(publisherKey: unknown, appos: Host | undefined, fileId: string, salt: string): Promise<Vault | undefined> {
+  static async forApp(publisherKey: unknown, alto: Host | undefined, fileId: string, salt: string): Promise<Vault | undefined> {
     // Only a host with no sealKey, or one that answers none, gives no host key: a call that fails is an error, never
     // "no vault" (which would read every sealed value as missing).
-    const hostKey = typeof appos?.sealKey === "function" ? await appos.sealKey() : undefined;
+    const hostKey = typeof alto?.sealKey === "function" ? await alto.sealKey() : undefined;
     return Vault.open([publisherKey, hostKey], fileId, salt);
   }
 

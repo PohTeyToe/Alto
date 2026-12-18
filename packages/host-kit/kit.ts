@@ -1,7 +1,7 @@
 // The Alto host kit: what a host (apps/examples/gallery/docs/01-spec/08-live-workers.md,
 // "Hosts") needs from Alto, as one self-contained ES module for Node.
 // `pnpm host:kit` builds it into dist-host/; a host vendors that file (nomOS
-// keeps it in apps/web/server/appos-host/kit.js), so the checks run as the
+// keeps it in apps/web/server/alto-host/kit.js), so the checks run as the
 // cloud runs them, from one source:
 //
 //   - bundles: verify a signed bundle and read its LiveWorker module out of it,

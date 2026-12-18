@@ -10,6 +10,7 @@ import { APP_HOST_SUFFIXES, companionPair } from "../../../workers/sandbox/src/c
 /** Where the page is in the bundle. */
 export const EXTENSION_HOST_PAGE = "vscode/out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html";
 
+/** Written by patches/extension-host-own-origin.patch into the built workbench, so its "appos" stays with it. */
 const PLACEHOLDER = "undefined/*appos:companion-app*/";
 const LOCAL_SOURCE = "http://*.localhost:*";
 

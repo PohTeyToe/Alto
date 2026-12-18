@@ -3,7 +3,7 @@ import { IconButton } from "./Button";
 import { PanelBody, PanelHeader, PanelSheet, Split, useIsMobile } from "./Panels";
 import { PRODUCT_NAME } from "../name";
 
-const KEY = "appos:sidebar";
+const KEY = "appos:sidebar"; // stored under its name from before the Alto rename, so it stays
 /** As wide as the design system's sidebar when it opens, and a panel's smallest and largest. */
 const SIZE = ["16rem", "12rem", "24rem"] as const;
 

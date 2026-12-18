@@ -12,7 +12,7 @@ import * as wm from "./wm";
 // returns to the app that asked. The side window's stack is kept in
 // localStorage; the URL names its screen (?side=<id>).
 
-const KEY = "appos:windows";
+const KEY = "appos:windows"; // stored under its name from before the Alto rename, so it stays
 /** From this width (px) a screen holds two windows. */
 const WIDE = 1024;
 export const isWide = () => window.innerWidth >= WIDE;

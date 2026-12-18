@@ -1,6 +1,7 @@
 // Alto's dashboard Worker: Alto's page and everything programs fetch, at appos.<subdomain>.workers.dev.
 // Build with the deployed sandbox origin, then deploy: node scripts/deploy-dashboard.mjs (Deploy runs its upload and promote).
 {
+  // The Worker keeps its name from before the Alto rename: its Durable Objects, data and workers.dev host are under it.
   "name": "appos",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",

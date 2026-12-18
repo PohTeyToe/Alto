@@ -18,7 +18,7 @@ interface ParsedBundle {
 }
 
 /** The sandbox's own records on an app's origin, beside the app's databases. */
-export const DB_NAME = "appos-sandbox";
+export const DB_NAME = "appos-sandbox"; // stored under its name from before the Alto rename, so it stays
 const RESPONSES = "responses";
 const META = "meta";
 /** Stored unsigned .wbn bytes keyed by their SHA-512. */
@@ -249,7 +249,7 @@ export async function openStore(): Promise<IDBDatabase> {
  * parent names): the copy changes no check. An unsigned bundle's record stays out, as its files are only in IndexedDB.
  * Erasing the origin takes it with the rest (erase.ts).
  */
-const META_COPY = "appos-meta";
+const META_COPY = "appos-meta"; // stored under its name from before the Alto rename, so it stays
 const metaCopyUrl = () => `${location.origin}/__alto/meta-copy`;
 
 const BYTES = "$bytes";

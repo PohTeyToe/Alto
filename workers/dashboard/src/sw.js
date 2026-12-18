@@ -22,7 +22,7 @@
 const VERSION = self.__ALTO_VERSION__;
 const PRECACHE = self.__ALTO_PRECACHE__;
 const LAZY = self.__ALTO_LAZY__;
-const CACHE = `appos-shell-${VERSION}`;
+const CACHE = `appos-shell-${VERSION}`; // stored under its name from before the Alto rename, so it stays
 // Home's page: the shell. Not "/index.html": Workers static assets redirect it.
 const INDEX = "/";
 

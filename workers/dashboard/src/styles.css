@@ -7171,7 +7171,7 @@ input.picker-folder-name:focus-visible {
   color: var(--muted);
 }
 
-/* appos.placement "server" on a device: a calm note, with its own way past it. */
+/* alto.placement "server" on a device: a calm note, with its own way past it. */
 .picker-warning {
   display: flex;
   align-items: flex-start;

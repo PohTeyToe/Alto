@@ -187,6 +187,7 @@ const heldName = (did: string) => `k:${did}`;
 /** The sealed key's associated data: it opens only as this DID's. */
 const heldSeal = (did: string) => `mint-key:${did}`;
 /** What a key signs on key-add, to show Mint the DID's document lists it. */
+// The challenges keep "appos" from before the Alto rename: keys sign them.
 const addChallenge = (did: string, at: number) => `appos-mint-key:${did}:${at}`;
 /**
  * What key-create's proof signs: a challenge Mint issued (key-challenge) for this DID and account, once, until `expires`.
@@ -482,7 +483,7 @@ export class MintStore extends DurableObject<MintEnv> {
     if (known) sql.exec(`UPDATE apps SET name = ?, description = ? WHERE slug = ?`, stamped.name, stamped.description ?? null, slug);
     const d: Deployment = { id: newDeploymentId(), app: slug, build, version: stamped.version, hash, created: now, by: user, ...(text ? { note: text } : {}) };
     this.#insert(d, stamped);
-    console.log(JSON.stringify({ src: "appos-cloud", event: "mint-deployed", store: store.slug, app: slug, build }));
+    console.log(JSON.stringify({ src: "alto-cloud", event: "mint-deployed", store: store.slug, app: slug, build }));
     return { deployment: { ...d, links: this.#links(slug, d.hash) }, did: urls.did, ...(stamped.replacedDid ? { replacedDid: stamped.replacedDid } : {}) };
   }
 
@@ -628,8 +629,8 @@ export class MintStore extends DurableObject<MintEnv> {
       publicRaw: toBase64Url(raw),
       created: how === "created" || replacing ? at : (had?.created ?? at),
     } satisfies Held);
-    if (replacing) console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-replaced", did, reason: "unlisted", how }));
-    else console.log(JSON.stringify({ src: "appos-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
+    if (replacing) console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-replaced", did, reason: "unlisted", how }));
+    else console.log(JSON.stringify({ src: "alto-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
     return { did, key: toMultikey({ type: "ed25519", raw }), ...(had ? { replaced: true } : {}) };
   }
 
@@ -641,7 +642,7 @@ export class MintStore extends DurableObject<MintEnv> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
       const pkcs8 = await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed);
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-carried", did, to }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-carried", did, to }));
       return { key: pkcs8 };
     });
   }
@@ -653,7 +654,7 @@ export class MintStore extends DurableObject<MintEnv> {
       const pkcs8 = fromBase64(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), heldSeal(did), h.sealed));
       const key = await crypto.subtle.importKey("pkcs8", pkcs8 as Uint8Array<ArrayBuffer>, { name: "Ed25519" }, false, ["sign"]);
       const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, moveStatement(did, to) as BufferSource));
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-move-signed", did, to }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
       return { did, to, proof: toBase64Url(sig) };
     });
   }
@@ -672,7 +673,7 @@ export class MintStore extends DurableObject<MintEnv> {
     return answer(() => {
       this.#owned(user, did);
       this.ctx.storage.kv.delete("held");
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-key-removed", did }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-removed", did }));
       return { did, removed: true };
     });
   }
@@ -706,7 +707,7 @@ export class MintStore extends DurableObject<MintEnv> {
     }
     const at = Date.now();
     const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(partsProof(did, bundle.length, hash, at))));
-    console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed", did, bytes: bundle.length }));
+    console.log(JSON.stringify({ src: "alto-cloud", event: "mint-signed", did, bytes: bundle.length }));
     return { bundle, did, hash, proof: `at=${at}&sig=${toBase64Url(sig)}` };
   }
 
@@ -821,7 +822,7 @@ export class MintStore extends DurableObject<MintEnv> {
       const hash = hex(app.buildHash);
       const at = Date.now();
       const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(partsProof(did, layout.size, hash, at))));
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed", did, bytes: layout.size, parts: step.etags.length }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-signed", did, bytes: layout.size, parts: step.etags.length }));
       return { did, signature: [pair![0], toBase64Url(pair![1])], hash, proof: `at=${at}&sig=${toBase64Url(sig)}` } satisfies SignedParts;
     } finally {
       await bucket.delete(u.key).catch(() => {});
@@ -845,7 +846,7 @@ export class MintStore extends DurableObject<MintEnv> {
       if (!(await signedByDid(did, text, sig, this.#didFetcher()))) {
         throw new MintError("not-listed", `${did}'s DID document doesn't list the key Mint holds for it now, or can't be read.`, 403);
       }
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-signed-secrets", did }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-signed-secrets", did }));
       return { did, sig: toBase64Url(sig) };
     });
   }
@@ -874,7 +875,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const unchanged = listed === !this.#app(slug).unlisted;
     if (!unchanged) {
       this.ctx.storage.sql.exec(`UPDATE apps SET unlisted = ? WHERE slug = ?`, listed ? null : Date.now(), slug);
-      console.log(JSON.stringify({ src: "appos-cloud", event: listed ? "mint-relisted" : "mint-unlisted", app: slug }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: listed ? "mint-relisted" : "mint-unlisted", app: slug }));
     }
     return { app: this.#listed(this.#app(slug)), ...(unchanged ? { unchanged: true } : {}) };
   }
@@ -898,7 +899,7 @@ export class MintStore extends DurableObject<MintEnv> {
     }
     if (kind !== "current") {
       this.ctx.storage.sql.exec(`INSERT INTO promotions (app, deployment, build, at, by) VALUES (?, ?, ?, ?, ?)`, slug, promoted.id, promoted.build, Date.now(), user);
-      console.log(JSON.stringify({ src: "appos-cloud", event: "mint-promoted", app: slug, build: promoted.build, rollback: kind === "restamp" }));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-promoted", app: slug, build: promoted.build, rollback: kind === "restamp" }));
     }
     return { production: { ...promoted, links: this.#links(slug, promoted.hash) }, ...(kind === "restamp" ? { rollbackOf: target.id } : {}), ...(kind === "current" ? { unchanged: true } : {}) };
   }

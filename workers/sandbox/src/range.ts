@@ -9,7 +9,7 @@ import { bundleFilesUrl } from "../../dashboard/src/lib/bundle-url";
  * Checked bytes, one cache for the origin's app, keyed by their hash (range.ts fileKey): a new build reads only the
  * files this device hasn't kept from the builds before it.
  */
-const FILES_CACHE = "appos-files";
+const FILES_CACHE = "appos-files"; // stored under its name from before the Alto rename, so it stays
 /** Where keepOnly last left the cache: the build it kept. */
 const KEPT_KEY = "kept";
 
@@ -76,7 +76,7 @@ export async function migrateRangeCache(): Promise<void> {
  * bytes it keeps, with no request out; the service worker then answers the script with that very entry (cachedScript),
  * once its bytes are checked again. A script a new build didn't change keeps its entry, and its compiled code.
  */
-const SCRIPTS_CACHE = "appos-scripts";
+const SCRIPTS_CACHE = "appos-scripts"; // stored under its name from before the Alto rename, so it stays
 
 /** A file the page runs as script: JavaScript. Until it is read (its headers are in the file), by its name. */
 export function isScript(e: FileEntry): boolean {

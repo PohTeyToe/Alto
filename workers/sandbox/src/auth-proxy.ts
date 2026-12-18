@@ -10,6 +10,8 @@
 //   proxy -> popup  appos-auth:request { did }            once the popup says appos-auth:ready, to its origin only
 //   popup -> proxy  appos-auth:result { did, result? , error? }   from that popup and origin only
 //
+// The "appos-auth" messages and origin keep their name from before the Alto rename: developers' sign-in pages speak them.
+//
 // The button opens the popup straight from the click, with nothing awaited in between, so browsers allow it. The popup
 // is the developer's page: it shows its own consent naming the app, runs the code flow with PKCE, and posts the result
 // back here, never through a URL the host sees.

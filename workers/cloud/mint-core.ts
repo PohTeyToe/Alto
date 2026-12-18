@@ -168,16 +168,16 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
   if (!manifestAt || !manifest) throw new MintError("no-manifest", 'The bundle has no app manifest: the file its index page links (<link rel="manifest">).');
   const name = typeof manifest.name === "string" && manifest.name.trim() ? manifest.name.trim().slice(0, 60) : undefined;
   if (!name) throw new MintError("no-name", "The app's manifest needs a name.");
-  const appos = { ...platformFields(manifest) };
-  const replacedDid = typeof appos.did === "string" && appos.did !== stamp.did ? appos.did : undefined;
-  appos.did = stamp.did;
-  appos.build = stamp.build;
-  appos.update = stamp.feed;
-  delete appos.channels;
+  const fields = { ...platformFields(manifest) };
+  const replacedDid = typeof fields.did === "string" && fields.did !== stamp.did ? fields.did : undefined;
+  fields.did = stamp.did;
+  fields.build = stamp.build;
+  fields.update = stamp.feed;
+  delete fields.channels;
   // The author's floor counts in the author's builds, not Mint's: Mint rolls back by restamping (promotion).
-  delete appos.minimumBuild;
+  delete fields.minimumBuild;
   const version = typeof manifest.version === "string" && manifest.version.trim() ? manifest.version.trim().slice(0, 40) : `0.0.${stamp.build}`;
-  const out = withPlatformFields({ ...manifest, version }, appos);
+  const out = withPlatformFields({ ...manifest, version }, fields);
   const body = new TextEncoder().encode(`${JSON.stringify(out, null, 2)}\n`);
 
   const builder = new BundleBuilder(bundle.version);

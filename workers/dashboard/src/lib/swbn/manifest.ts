@@ -7,16 +7,16 @@
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.
 //
-// "version" is what App info shows. "appos.build" (a positive integer that
+// "version" is what App info shows. "alto.build" (a positive integer that
 // goes up with every published build) orders builds: the sandbox remembers
 // the highest build each copy ran and refuses lower ones (release.ts RanBuilds).
 // A bundle without alto.build (from before builds) orders as build 0.
-// "appos.minimumBuild" (from 1 up to alto.build): a copy that has run this
+// "alto.minimumBuild" (from 1 up to alto.build): a copy that has run this
 // build may be replaced by any build from minimumBuild up, the publisher's
 // way to roll a bad build back. Without it, the build itself is the floor.
-// "appos.channels" names more update feeds, like { "beta": "https://…" };
+// "alto.channels" names more update feeds, like { "beta": "https://…" };
 // the default feed (alto.update) is the "stable" channel.
-// "appos.permissions" lists what the app's frame needs from the browser,
+// "alto.permissions" lists what the app's frame needs from the browser,
 // delegated when the frame is made (an iframe's allow is fixed then):
 // "local-network" lets it reach private addresses (Chrome's Local Network
 // Access), once the user allowed it in Alto as the app opened (the
@@ -24,13 +24,13 @@
 // copied (Paste in a menu), once the app asked and the user allowed it in
 // Alto (the "clipboard" permission); the browser still asks the user on the
 // first such request.
-// "appos.apis" lists the Alto APIs the app may use (APIS): a ceiling, not a
+// "alto.apis" lists the Alto APIs the app may use (APIS): a ceiling, not a
 // grant. A manifest without it is from before it, and every API stays open
 // to the app.
-// "appos.roles" names the OS roles the app can fill, such as "ai-gateway" (src/lib/roles.ts): the person may pick
+// "alto.roles" names the OS roles the app can fill, such as "ai-gateway" (src/lib/roles.ts): the person may pick
 // it for one in Settings. It grants nothing by itself.
-// "appos.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
-// "appos.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
+// "alto.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
+// "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
 // such a file to a host (src/lib/moves-in.ts). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
@@ -364,9 +364,9 @@ function parseOpenWeb(v: unknown): OpenWebInfo | { error: string } {
 type BackendFields = "backend" | "backendError" | "network" | "server" | "openWeb" | "mcp" | "mcpListing" | "storage";
 
 /** Validates alto.actors, alto.server, alto.network, alto.openWeb, alto.mcp and alto.storage; never throws. */
-function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
+function parseBackend(fields: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
   const out: Pick<ManifestInfo, BackendFields> = {};
-  const net = appos.network;
+  const net = fields.network;
   if (net === "public") out.network = "public";
   else if (
     Array.isArray(net) &&
@@ -378,38 +378,38 @@ function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, Backen
     // An older manifest's "none" lists no host, as a missing alto.network does: every app has the network.
     out.backendError = `alto.network must be "public" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
   }
-  if ("server" in appos) {
-    const server = parseServer(appos.server);
+  if ("server" in fields) {
+    const server = parseServer(fields.server);
     if ("error" in server) {
       out.backendError = server.error;
       return out;
     }
     if (!out.backendError) out.server = server;
   }
-  if (!("actors" in appos)) return out;
-  const r = parseLiveWorkers(appos.actors);
+  if (!("actors" in fields)) return out;
+  const r = parseLiveWorkers(fields.actors);
   if ("error" in r) {
     out.backendError = r.error;
     return out;
   }
   if (!out.backendError) out.backend = r;
   // Only LiveWorkers are opened to the web, one file at a time.
-  if ("openWeb" in appos && !out.backendError) {
-    const open = parseOpenWeb(appos.openWeb);
+  if ("openWeb" in fields && !out.backendError) {
+    const open = parseOpenWeb(fields.openWeb);
     if ("error" in open) out.backendError = open.error;
     else out.openWeb = open;
   }
   // Only LiveWorkers serve MCP: each file's own, at its address.
-  if ("mcp" in appos && !out.backendError) {
-    if (appos.mcp === true) {
+  if ("mcp" in fields && !out.backendError) {
+    if (fields.mcp === true) {
       out.mcp = true;
-      const listing = mcpListingPath(appos.mcpListing);
+      const listing = mcpListingPath(fields.mcpListing);
       if (listing) out.mcpListing = listing;
     } else out.backendError = "alto.mcp must be true: each file serves MCP at its address + /mcp (onMcp).";
   }
   // Only LiveWorkers keep blobs: room is asked for one file at a time.
-  if ("storage" in appos && !out.backendError) {
-    if (appos.storage === true) out.storage = true;
+  if ("storage" in fields && !out.backendError) {
+    if (fields.storage === true) out.storage = true;
     else out.backendError = "alto.storage must be true: the app may ask a file's owner for more room (alto.requestStorage).";
   }
   return out;
@@ -502,35 +502,35 @@ export function heritageLine(heritage: Heritage[] | undefined): string | undefin
 export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
   const out: ManifestInfo = bootManifestInfo(m);
   if (!m) return out;
-  const appos = platformFields(m);
-  if (typeof appos?.update === "string") out.update = appos.update;
-  const heritage = parseHeritage(appos?.heritage);
+  const fields = platformFields(m);
+  if (typeof fields?.update === "string") out.update = fields.update;
+  const heritage = parseHeritage(fields?.heritage);
   if (heritage) out.heritage = heritage;
-  if (appos?.home === true) out.home = true;
-  if (appos?.multiple === true) out.multiple = true;
-  if (typeof appos?.extension === "string" && EXTENSION_RE.test(appos.extension)) out.extension = appos.extension;
-  if (appos?.placement === "server") out.placement = "server";
-  if (appos && "apis" in appos) out.apis = parseApis(appos.apis);
-  if (appos) {
-    const permissions = parsePermissions(appos.permissions);
+  if (fields?.home === true) out.home = true;
+  if (fields?.multiple === true) out.multiple = true;
+  if (typeof fields?.extension === "string" && EXTENSION_RE.test(fields.extension)) out.extension = fields.extension;
+  if (fields?.placement === "server") out.placement = "server";
+  if (fields && "apis" in fields) out.apis = parseApis(fields.apis);
+  if (fields) {
+    const permissions = parsePermissions(fields.permissions);
     if (permissions) out.permissions = permissions;
-    const embeddable = parseEmbeddable(appos.embeddable);
+    const embeddable = parseEmbeddable(fields.embeddable);
     if (embeddable) out.embeddable = embeddable;
-    if (appos.embeddableFiles === true) out.embeddableFiles = true;
-    if (appos.movesIn === true) out.movesIn = true;
-    if (appos.startPage === true) out.startPage = true;
-    const connections = parseConnections(appos.connections);
+    if (fields.embeddableFiles === true) out.embeddableFiles = true;
+    if (fields.movesIn === true) out.movesIn = true;
+    if (fields.startPage === true) out.startPage = true;
+    const connections = parseConnections(fields.connections);
     if (connections) out.connections = connections;
-    const roles = parseRoles(appos.roles);
+    const roles = parseRoles(fields.roles);
     if (roles) out.roles = roles;
   }
   const description = typeof m.description === "string" ? m.description.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX) : "";
   if (description) out.description = description;
-  if (appos && "channels" in appos) {
-    const channels = parseChannels(appos.channels);
+  if (fields && "channels" in fields) {
+    const channels = parseChannels(fields.channels);
     if (channels) out.channels = channels;
   }
-  if (appos && ("actors" in appos || "server" in appos || "network" in appos)) Object.assign(out, parseBackend(appos));
+  if (fields && ("actors" in fields || "server" in fields || "network" in fields)) Object.assign(out, parseBackend(fields));
   return out;
 }
 

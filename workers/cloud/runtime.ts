@@ -49,7 +49,7 @@ export const isUnattached = (answer: unknown): boolean =>
  * the app's exception, and the app did nothing wrong (a caller may ask for an optional method, as the shell's file
  * picker asks every file for its title()). Each host answers it 404 `no-method` with the message (noMethod): the cloud
  * (app-runner.ts), altod and the host kit's box (packages/altod/src/files.ts, packages/host-kit/box.ts NoMethodError),
- * the dev stub (scripts/app-stub.mjs), and nomOS's host (its appos-host/actors.ts).
+ * the dev stub (scripts/app-stub.mjs), and nomOS's host (its alto-host/actors.ts).
  */
 const FACET_NO_METHOD = "alto: this LiveWorker has no such method.";
 /** The refusal's message when `answer` is __altoRpc's no-such-method answer (FACET_NO_METHOD); otherwise undefined. */
@@ -655,6 +655,7 @@ function makeAlto(state) {
       const stamp = stampOf(headers);
       if (!stamp) return null;
       return {
+        // "appos" from before the Alto rename: apps' signed code compares it, so it stays.
         provider: "appos",
         credential: { header: "x-alto-user" },
         sub: stamp.user,
@@ -974,6 +975,7 @@ function realOf(ctx) {
 }
 
 // A socket's person, as the platform tagged it at accept: who opened it, their roles, how (via) and which agent.
+// The platform's tags keep "appos." from before the Alto rename: hibernated sockets hold them.
 const CALLER_TAG = "appos.caller:";
 
 /**

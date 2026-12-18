@@ -8,7 +8,7 @@
 //                               new tab is a connect too, and a dev app
 //                               removed there stays removed until a new push)
 //   POST /__alto/mcp           MCP (streamable HTTP) with the Alto tools (token required)
-//   GET  /__alto/cli.mjs       the zero-dependency `appos` CLI, for other machines
+//   GET  /__alto/cli.mjs       the zero-dependency `alto` CLI, for other machines
 //   GET  /__alto/relay/token   the token, for the dashboard page itself only
 //   GET  /__alto/relay/events  SSE stream the open dashboard listens on
 //   POST /__alto/relay/reply   the dashboard's answers to pushes and tool calls

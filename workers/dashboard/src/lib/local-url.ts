@@ -5,7 +5,7 @@
 // Only localhost and 127.0.0.1, over http or https. [::1] is left out: a Content-Security-Policy can't name an IPv6
 // address (csp.ts frame-src), so its frame could never load.
 
-const KEY = "appos:local-urls";
+const KEY = "appos:local-urls"; // stored under its name from before the Alto rename, so it stays
 const MAX_KEPT = 32;
 
 /**

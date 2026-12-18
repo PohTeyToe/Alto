@@ -302,7 +302,7 @@ function setEmbedPrimaryPath(key: string, primaryPath: string | undefined) {
  * there costs the head's stream and then the whole bundle. A range read that works clears it; it never stands in the
  * way of the copy the sandbox already holds (an offline open).
  */
-const UNREAD_KEY = "appos:embed:v1:unread:";
+const UNREAD_KEY = "appos:embed:v1:unread:"; // a stored key, as EMBED_CACHE_PREFIX: its "appos" stays
 const UNREAD_MS = 7 * 24 * 60 * 60 * 1000;
 function sandboxCantRead(origin: string): boolean {
   try {

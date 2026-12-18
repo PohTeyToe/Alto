@@ -1,6 +1,6 @@
 // The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
 // manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
-// APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
+// ALTO_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
 // the app's folder name. `server`: the app's alto.server module (`export default { fetch }`), built after the UI into
 // dist/_alto/server.js, as manifest.json's alto.server names it. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an Alto
@@ -43,7 +43,7 @@ const PAGE_CSP: Csp = { "script-src": "'self'", "object-src": "'none'", "base-ur
 
 export function staticApp(root: string, port: number, { backend, server, startup = [], csp = {} }: { backend?: string; server?: string; startup?: string[]; csp?: Csp } = {}) {
   const name = basename(root);
-  const env = (key: string) => process.env[`APPOS_${name.toUpperCase()}_${key}`];
+  const env = (key: string) => process.env[`ALTO_${name.toUpperCase()}_${key}`];
   const outDir = resolve(root, "dist");
 
   function readManifest() {
@@ -90,7 +90,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
       name: `${name}-${fileName}`,
       apply: "build",
       async closeBundle() {
-        // The one way Alto builds a backend (backend-build.ts), as appos() builds an app's LiveWorkers.
+        // The one way Alto builds a backend (backend-build.ts), as alto() builds an app's LiveWorkers.
         const path = resolve(root, backend);
         await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer) });
       },

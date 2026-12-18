@@ -34,7 +34,7 @@ export interface Status {
 export type Kept<T> = T & { at: number; stale?: string };
 
 type Caller = { role?: string; via?: string; web?: boolean; signed?: boolean };
-type Appos = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
+type AltoHost = OAuthHost & { caller(): Caller | undefined; instance?: { className?: string; name?: string; owner?: string }; sealKey?(): Promise<string | undefined> };
 
 const MAX_LIMIT = 50;
 const KEEP_LISTS = 40;
@@ -48,25 +48,25 @@ export class Mail extends DurableObject {
     return sql;
   })();
 
-  get #appos(): Appos | undefined {
-    return (this.env as { alto?: Appos }).alto;
+  get #alto(): AltoHost | undefined {
+    return (this.env as { alto?: AltoHost }).alto;
   }
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */
   #person() {
-    const c = this.#appos?.caller();
+    const c = this.#alto?.caller();
     if (c?.role !== "owner" || c.via || c.web || c.signed) throw new MailError("forbidden", "Only this file's owner reads its mail, in the Mail app.");
   }
 
   #openVault = Vault.kept(() => {
     // Bound to this file: its instance (class, key, owner) as the platform names it.
-    const i = this.#appos?.instance;
+    const i = this.#alto?.instance;
     const file = i?.name ? `${i.className ?? "Mail"}:${i.name}:${i.owner ?? ""}` : String(this.ctx.id ?? "");
-    return Vault.forApp((this.env as Record<string, unknown>).MAIL_VAULT_KEY, this.#appos, file, "appos-mail-vault-v1");
+    return Vault.forApp((this.env as Record<string, unknown>).MAIL_VAULT_KEY, this.#alto, file, "appos-mail-vault-v1" /* a salt: sealed vaults derive from it, so it stays */);
   });
 
   #google() {
-    return new GoogleAccount(GMAIL, this.#appos);
+    return new GoogleAccount(GMAIL, this.#alto);
   }
 
   async #source(): Promise<MailSource | undefined> {

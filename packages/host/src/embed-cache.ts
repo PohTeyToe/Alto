@@ -6,6 +6,7 @@ import type { ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manif
 import type { Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { BUNDLE_HASH } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 
+/** Its "appos" is from before the Alto rename: sites' localStorage holds these entries, so it stays. */
 export const EMBED_CACHE_PREFIX = "appos:embed:v1:";
 
 export interface EmbedCacheEntry extends CachedBundleMeta {

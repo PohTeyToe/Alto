@@ -1,4 +1,4 @@
-// The gallery's server as an Alto app (`pnpm build:app`, appos({ server })): the examples' /api/<route> files, the
+// The gallery's server as an Alto app (`pnpm build:app`, alto({ server })): the examples' /api/<route> files, the
 // same ones gallery/server.ts serves under vite. Alto runs it as the app's server,
 // in its cloud or, without one, in the gallery's own page. Error reports (forwardErrors) need it. The AI route isn't
 // reached from inside Alto: there, an embedded app's AI calls go up to Alto (@alto-os/host).

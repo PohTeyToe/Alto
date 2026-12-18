@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const LISTED = ["push", "dev", "sign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
 export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
 /** What alto help says of them, beside devCommandsFile(), which it describes. */
-export const DEV_HELP = `appos ${LISTED.join(" | ")} …
+export const DEV_HELP = `alto ${LISTED.join(" | ")} …
                                   Build, sign, publish and push apps (alto push --help lists them all). A CLI run
                                   from an Alto checkout runs that checkout's code.`;
 
@@ -31,7 +31,7 @@ export function builtInDevCommands(commands: DevCommands): void {
  * runs the checkout's own code, so Alto's developers try their changes as they make them. So a CLI that runs from a
  * checkout (its source, its build, or a link to either) runs the checkout's dev/commands.mjs from source; any other
  * install runs the copy it ships. Never a file found from the folder the command is typed in: any folder can hold a
- * package.json named "appos", and running the CLI there would run that folder's code.
+ * package.json named "alto", and running the CLI there would run that folder's code.
  */
 function devCommandsFile(): string | undefined {
   const checkout = checkoutOf(here);
@@ -44,7 +44,7 @@ function checkoutOf(dir: string): string | undefined {
   for (; ; dir = dirname(dir)) {
     if (existsSync(join(dir, "packages/cli/dev/commands.mjs"))) {
       try {
-        if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name === "appos") return dir;
+        if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name === "alto") return dir;
       } catch {
         // Not the Alto repo's package.json: keep looking up.
       }
