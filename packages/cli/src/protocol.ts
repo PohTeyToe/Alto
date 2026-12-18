@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/protocol.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/protocol.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The parts of the `board` protocol this client reads and writes (the target schema: tasks, steps, agents, events,
  * commands, refusals). Only target-schema shapes: nothing here reads the older card shape.

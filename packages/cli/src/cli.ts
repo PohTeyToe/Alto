@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -155,7 +155,7 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    is your workspace's: each board keeps its projects, and nobody else sees it. unlink:
                                    each on its own again. links: every link.
   board project rename <BOARD>:<project> <new name>
-                                   A project's new name on its board (AUI:appOS Alto). It keeps its place, its
+                                   A project's new name on its board (AUI:Docs Handbook). It keeps its place, its
                                    sub-projects, its lane, its links and every task in it: tasks name it by its id.
   board dates [list] [--json] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>
                                    Named dates (in your workspace): a day named once ("Back from the trip") that snoozes and
@@ -928,7 +928,7 @@ async function renameProject(io: Out, args: Args, rest: string[], usage: string)
   const [raw, ...words] = rest;
   const m = raw ? /^([A-Za-z][A-Za-z0-9]{0,15}):(.+)$/.exec(raw) : null;
   const name = words.join(" ").replace(/\s+/g, " ").trim();
-  if (!m || !name) throw new Usage(`Name the project as <BOARD>:<project> and its new name: board project rename AUI:appOS Alto.\n${usage}`);
+  if (!m || !name) throw new Usage(`Name the project as <BOARD>:<project> and its new name: board project rename AUI:Docs Handbook.\n${usage}`);
   const board = m[1]!.toUpperCase();
   const { client } = boardFor({ board });
   const doc = await client.document();

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -152,7 +152,7 @@ export function inboxBrief(
   placedOf: (id: string) => Pick<InboxPlacement, "board" | "task"> | undefined = () => undefined,
   me?: string,
   check?: Check,
-): { seq: number; board: string; type: string; text: string; message?: string; next?: string; mode?: MessageMode; session?: string; followsUp?: { message: string; board?: string; task?: string }; signed?: string; unverified?: string } | undefined {
+): { seq: number; board: string; type: string; text: string; message?: string; next?: string; mode?: MessageMode; session?: string; followsUp?: { message: string; board?: string; task?: string }; signed?: string; unverified?: string; owner?: true } | undefined {
   if (isSessionEvent(event)) return sessionBrief(event, me, check);
   if (event.type !== "inbox.posted" || forAnother(event, me)) return undefined;
   const e = event.entry;
@@ -167,6 +167,7 @@ export function inboxBrief(
     board: INBOX_LANE,
     type: "inbox.entry",
     message: e.id,
+    owner: true,
     ...(ask && { mode: e.mode as MessageMode }),
     ...(e.replyTo && { followsUp: { message: e.replyTo, ...(went && { board: went.board, task: went.task }) } }),
     ...(doubt && { unverified: doubt }),

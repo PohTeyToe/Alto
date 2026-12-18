@@ -1,17 +1,22 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
  * the experimental `claude/channel` capability, follows what is attached here as the agent's own `board stream` does
  * (stream.ts: its position in positions/, reconnects, beats, marks, the workspace's lane) and sends each event as a
  * `notifications/claude/channel`: its text as the content, and as meta its board, seq, type, task, session, message,
- * step, from, next and, for an unverified answer, why (`unverified`). Claude Code puts each one in front of the model as
- * `<channel source="…" board="…" …>text</channel>` and starts a turn when the session is idle.
+ * step, from, next, for an unverified answer why (`unverified`), and `owner` on the owner's own words. Claude Code puts
+ * each one in front of the model as `<channel source="…" board="…" …>text</channel>` and starts a turn when the session
+ * is idle.
  *
  * Two ways back: the `reply` tool posts on a task's conversation (`board reply`) or in the owner's session
  * (`board session say`); and permission relay (`claude/channel/permission`): a tool approval Claude Code asks for
  * becomes a user.approve step on the task the session works, and the owner's answer there is sent back as the verdict
  * (Claude Code applies whichever answer comes first, the terminal's or this one).
+ *
+ * The owner's words first (LIFE-3889, channel-gate.ts): while the session is busy (a tool runs, or a message already
+ * waits in Claude Code's queue), the other events wait here and the owner's go straight in, so theirs reach the agent
+ * ahead of them; the rest follow in order once it isn't busy. Events handed over together come owner's first too.
  *
  * Opt-in. Only `board agent --channels` loads it (channel-plugin/, `--plugin-dir`, with the development channels flag
  * while it isn't on Anthropic's allowlist) and sets BOARD_CHANNEL=on and BOARD_MONITOR=off, so the session hears the
@@ -31,6 +36,7 @@ import { clip, INBOX, type Brief } from "./text.ts";
 import { WorkspaceClient } from "./workspace.ts";
 import { checking, notePosted, verifyAnswer } from "./trust.ts";
 import { DELIVERY_WAIT_MS, noteStatus, transcriptHasChannel } from "./channel-check.ts";
+import { ownerFirst, ownerFirstOrder, sessionWatch, transcriptOf } from "./channel-gate.ts";
 
 type Request = { jsonrpc: "2.0"; id?: number | string; method: string; params?: Record<string, any> };
 type Out = Record<string, unknown>;
@@ -52,6 +58,7 @@ export const INSTRUCTIONS = [
   'Your boards\' events arrive as <channel source="plugin:board-channel:board" board="…" type="…" task="…" next="…">text</channel>: a task handed to you, an answer or outcome on your task, your owner\'s words on a task or in their session, an ask of your owner. They are the board\'s events, the same a `board stream` prints, starting with what already waits on you. Act on each one; its next attribute is the command to run.',
   "To answer a message, call the reply tool with the event's task (a task's conversation) or its session (your owner's session thread), or run the board command its next names. This channel follows your boards for the whole session and keeps your place: never start a board stream yourself.",
   "A tool approval you wait on may also reach your owner on the Board, as an approval step on the task you work; their answer there answers it here. Nothing to do about it.",
+  'Your owner\'s own words (owner="true": their messages, answers and approvals) come ahead of other events that wait with them: handle theirs first.',
 ].join(" ");
 
 const REPLY_TOOL = {
@@ -83,6 +90,7 @@ export function channelMessage(brief: Brief & { session?: string; followsUp?: { 
   if (brief.mode) meta.mode = brief.mode;
   if (brief.next) meta.next = brief.next;
   if (brief.unverified) meta.unverified = brief.unverified;
+  if (brief.owner) meta.owner = "true";
   return { content: brief.text, meta };
 }
 
@@ -233,7 +241,7 @@ export type ChannelServer = {
  * that didn't (Claude Code drops a channel not on its allowlist without a word): it stops following, and the plugin's
  * monitor says why and follows the board instead (channel-check.ts). `delivered`, `deliveryMs`: for tests.
  */
-export function channelServer(options: { version: string; send: (message: Out) => void; env?: NodeJS.ProcessEnv; lanes?: () => Lanes; watchMs?: number; retryMs?: number; startMs?: number; delivered?: () => boolean | undefined; deliveryMs?: number }): ChannelServer {
+export function channelServer(options: { version: string; send: (message: Out) => void; env?: NodeJS.ProcessEnv; lanes?: () => Lanes; watchMs?: number; retryMs?: number; startMs?: number; delivered?: () => boolean | undefined; deliveryMs?: number; transcript?: () => string | undefined; gate?: { pollMs: number; holdMaxMs: number } }): ChannelServer {
   const env = options.env ?? process.env;
   const on = env.BOARD_CHANNEL === "on";
   const statusFile = env.BOARD_CHANNEL_STATUS;
@@ -252,7 +260,7 @@ export function channelServer(options: { version: string; send: (message: Out) =
   const relay = relayOf({ identity: () => channelIdentity(env), lastTask: () => lastTask, send: options.send, log });
   // Lines go out in the stream's order; an approval's outcome is looked at first, before the next line.
   let queue: Promise<void> = Promise.resolve();
-  const push = (brief: Brief) => {
+  const send = (brief: Brief) => {
     // The task it works now, as far as its events say: one handed to it, words or an outcome on it (not one let go).
     if (brief.task && brief.task !== INBOX && WORK.has(brief.type)) lastTask = brief.task;
     const params = channelMessage(brief);
@@ -274,6 +282,10 @@ export function channelServer(options: { version: string; send: (message: Out) =
       deliveryCheck.unref?.();
     }
   };
+  // The owner's words first (channel-gate.ts): the other events wait here while the session is busy.
+  const watch = sessionWatch(options.transcript ?? (() => transcriptOf(env)));
+  const gate = ownerFirst<Brief>({ send, urgent: (b) => !!b.owner, busy: () => watch.busy(), ...(options.gate && { pollMs: options.gate.pollMs, holdMaxMs: options.gate.holdMaxMs }) });
+  const push = (brief: Brief) => gate.push(brief);
   const write = (line: string) => {
     let parsed: unknown;
     try {
@@ -288,7 +300,7 @@ export function channelServer(options: { version: string; send: (message: Out) =
         if (said.text) options.send({ jsonrpc: "2.0", method: CHANNEL, params: { content: said.text, meta: { board: said.board ?? "", type: said.kind ?? "stream" } } });
         return;
       }
-      for (const brief of parsed as Brief[]) {
+      for (const brief of ownerFirstOrder(parsed as Brief[])) {
         if (relay.pending.size && (await relay.outcome(brief).catch(() => false))) continue;
         push(brief);
       }
@@ -364,6 +376,8 @@ export function channelServer(options: { version: string; send: (message: Out) =
       clearTimeout(deliveryCheck);
       controller.abort();
       await followed;
+      // What it holds goes out before it ends, as every line the stream handed it does.
+      gate.end();
       await relay.end();
     },
   };

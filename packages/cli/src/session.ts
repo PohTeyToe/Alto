@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open
@@ -219,7 +219,7 @@ export function severalOpen(open: readonly OpenSession[], again: string): { mess
  * `me`: the agent reading (AUI-439): a row for another of his agents is none of its news; his pick of the agent that
  * answers is news to the one picked and to the one it left.
  */
-export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check): { seq: number; board: string; type: string; text: string; next?: string; message?: string; session: string; mode?: MessageMode; signed?: string; unverified?: string } | undefined {
+export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check): { seq: number; board: string; type: string; text: string; next?: string; message?: string; session: string; mode?: MessageMode; signed?: string; unverified?: string; owner?: true } | undefined {
   const base = { seq: event.seq, board: "INBOX" };
   if (forAnother(event, me)) return undefined;
   // The session's id as each command below takes it: one plain word, never the workspace's text as it came (AUI-465).
@@ -263,6 +263,7 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
       type: "session.message",
       session: event.session,
       message: m.id,
+      owner: true,
       ...(m.mode && { mode: m.mode }),
       ...(check?.signed && { signed: check.signed }),
       ...(doubt && { unverified: doubt }),

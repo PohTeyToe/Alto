@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 5d2e40507a61a6cdcefe5306563f204625228029: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -143,7 +143,7 @@ export const dropPlugin = (session: string) => rmSync(pluginFile(session), { for
  */
 export const startedIn = (session: string, here: string): string => pluginOf(session)?.cwd ?? here;
 
-/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the alto plugin's: `appos-events`). */
+/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the alto plugin's: `appos-events`, a name from before the Alto rename that installed plugins keep). */
 export const monitorName = () => (alto() ? "appos-events" : "board-events");
 
 /**
