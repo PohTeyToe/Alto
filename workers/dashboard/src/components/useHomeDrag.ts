@@ -121,8 +121,12 @@ export function useHomeDrag(options: Options) {
       });
       if (near < 0) return { zone, index: 0 };
       if (zone === was) return { zone, index: near };
+      // Before or after it, in the order the list fills: a desktop's columns (top to bottom, from the right), a
+      // phone's rows (left to right).
       const c = all[near];
-      return { zone, index: x > c.left + c.width / 2 ? near + 1 : near };
+      const list = getComputedStyle((zone === "dock" ? dock.current : grid.current)!);
+      const after = list.gridAutoFlow.startsWith("column") ? y > c.top + c.height / 2 : x > c.left + c.width / 2 !== (list.direction === "rtl");
+      return { zone, index: after ? near + 1 : near };
     }
 
     /** The layout changes under the drag: every other icon slides to its new place from where it shows now. */
