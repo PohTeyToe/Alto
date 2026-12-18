@@ -25,14 +25,14 @@ The keys allowed to sign a `did:web` are the Ed25519 keys in the document's `ass
 
 ### A PLC key
 
-plc.directory writes no `assertionMethod`. A `did:plc` app's key is the one Ed25519 key whose id is `<did>#appos` in `verificationMethod`, with the DID as its `controller`; every other key in the document is skipped. Only the account's rotation keys can change `verificationMethod`, so `#appos` carries the same authority `assertionMethod` would.
+plc.directory writes no `assertionMethod`. A `did:plc` app's key is the Ed25519 key whose id is `<did>#alto` in `verificationMethod` (or `<did>#appos`, its name before the Alto rename, which Alto takes too), with the DID as its `controller`; every other key in the document is skipped. Only the account's rotation keys can change `verificationMethod`, so `#appos` carries the same authority `assertionMethod` would.
 
-To add it, submit a PLC operation that sets `verificationMethods.appos` to the signing key's `did:key` (the `did:key:` line `alto keygen` prints) and keeps every other entry as it is:
+To add it, submit a PLC operation that sets `verificationMethods.alto` to the signing key's `did:key` (the `did:key:` line `alto keygen` prints) and keeps every other entry as it is:
 
 ```json
 "verificationMethods": {
   "atproto": "did:key:zQ3sh…",
-  "appos": "did:key:z6Mk…"
+  "alto": "did:key:z6Mk…"
 }
 ```
 
@@ -40,14 +40,14 @@ When your PDS holds the rotation key, as it does for most Bluesky accounts, ask 
 
 ```json
 {
-  "id": "did:plc:…#appos",
+  "id": "did:plc:…#alto",
   "type": "Multikey",
   "controller": "did:plc:…",
   "publicKeyMultibase": "z6Mk…"
 }
 ```
 
-Without it, nothing may sign the app: Alto refuses it and says the document has no Ed25519 key at `#appos`. To change the key, set `appos` to the new one and sign the next release with it ([Changing keys](#changing-keys)).
+Without it, nothing may sign the app: Alto refuses it and says the document has no Ed25519 key at `#alto`. To change the key, set `alto` to the new one and sign the next release with it ([Changing keys](#changing-keys)).
 
 ## Origins
 
@@ -101,7 +101,7 @@ No key is pinned unless you pin one. A bundle runs when a key its DID lists now 
 
 - **`did:key`**: the key is the app. A bundle signed by another key is another app. Choose it if you want the key fixed for good.
 - **`did:web`**: the domain is the app, as with a website. A new key in `did.json` is accepted on every device, with the app's data kept.
-- **`did:plc`**: the PLC log is the app; its rotation keys chain every change. A new `#appos` key is accepted the same way.
+- **`did:plc`**: the PLC log is the app; its rotation keys chain every change. A new `#alto` key is accepted the same way.
 
 Remove a key from the document and the builds it signed stop opening (see above), so publish a build signed with the new key before you drop the old one.
 
@@ -123,12 +123,12 @@ The did.json lists the public key:
   "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
   "id": "did:web:simonfarshid.com:apps:todo",
   "verificationMethod": [{
-    "id": "did:web:simonfarshid.com:apps:todo#appos",
+    "id": "did:web:simonfarshid.com:apps:todo#alto",
     "type": "Multikey",
     "controller": "did:web:simonfarshid.com:apps:todo",
     "publicKeyMultibase": "z6Mk…"
   }],
-  "assertionMethod": ["did:web:simonfarshid.com:apps:todo#appos"]
+  "assertionMethod": ["did:web:simonfarshid.com:apps:todo#alto"]
 }
 ```
 
