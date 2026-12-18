@@ -132,16 +132,16 @@ const SOCKET_HEADERS = ["upgrade", "connection", "sec-websocket-key", "sec-webso
 const STAYS = ["/api/", "/dbcr/", "/dbat/", "/oauth/", "/.well-known/", "/mint/", "/accounts", "/settings/atproto", "/settings/connections"];
 
 /**
- * A page load of the shell on an origin it moved from: a redirect to the same page at ALTO_MOVED_TO. 302, not 301:
- * browsers keep a 301, and a move can be undone. An installed app (PWA) of the old origin opens the new one as a page
- * out of its scope; people install it again from there.
+ * A page load of the shell on an origin it moved from: a 301 to the same page at ALTO_MOVED_TO (alto-os.com since
+ * Dec 17: Simon, AUI-1052, "should go away", and the browser data people had there is dropped). An installed app (PWA)
+ * of the old origin opens the new one as a page out of its scope; people install it again from there.
  */
 function movedTo(request: Request, env: Env): Response | undefined {
   const to = env.ALTO_MOVED_TO;
   const url = new URL(request.url);
   if (!to || url.origin === to || !isPageLoad(request) || isStorePath(url.pathname)) return undefined;
   if (STAYS.some((p) => url.pathname === p.replace(/\/$/, "") || url.pathname.startsWith(p))) return undefined;
-  return new Response(null, { status: 302, headers: { Location: `${to}${url.pathname}${url.search}`, "Cache-Control": "no-store" } });
+  return new Response(null, { status: 301, headers: { Location: `${to}${url.pathname}${url.search}` } });
 }
 
 /** Sent by a browser: an Origin or fetch metadata, or (`cookie`) a cookie. Routes for programs refuse these. */
