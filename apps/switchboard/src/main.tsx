@@ -273,13 +273,29 @@ function LogRow({ e }: { e: ShownLogEntry }) {
   );
 }
 
+/** Switchboard's job moved into Alto's agent sessions (the Agents tab); this is its last build. */
+function Retiring() {
+  return (
+    <p role="status" className="mt-4 rounded-surface border px-3 py-2">
+      Switchboard is retiring. Open these connections in an agent session instead: in Alto,{" "}
+      <a href="https://alto-os.com/agents" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+        Agents
+      </a>
+      , then Connection. Connect each one again there: its key or sign-in stays with this file.
+    </p>
+  );
+}
+
 function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   return (
     <div className="text-body">
       <header className="sticky top-0 z-10 flex h-bar items-center border-b bg-background px-gutter">
         <h1 className="text-title">Switchboard</h1>
       </header>
-      <main className="mx-auto max-w-3xl px-gutter">{worker ? <Switchboard worker={worker} /> : <p className="py-6 text-center text-muted-foreground">{problem}</p>}</main>
+      <main className="mx-auto max-w-3xl px-gutter">
+        <Retiring />
+        {worker ? <Switchboard worker={worker} /> : <p className="py-6 text-center text-muted-foreground">{problem}</p>}
+      </main>
     </div>
   );
 }
