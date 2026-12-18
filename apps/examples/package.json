@@ -19,7 +19,7 @@
     "@pierre/trees": "1.0.0",
     "@radix-ui/react-popover": "1.3.4",
     "atif-ui": "workspace:*",
-    "cmdfold": "0.1.1",
+    "cmdfold": "0.1.2",
     "diff": "9.0.0",
     "marked": "18.4.1",
     "react": "19.3.1",

@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "appos-ui": "workspace:*",
-    "cmdfold": "^0.1.1",
+    "cmdfold": "^0.1.2",
     "lucide-react": "^1.89.0",
     "radix-ui": "^1.8.4",
     "react-markdown": "^10.1.0",

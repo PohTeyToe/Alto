@@ -1,6 +1,6 @@
 {
-  "registry": "a local registry build",
-  "commit": "c421d8021bb0b44650aef0f500cc8a301acab638",
+  "registry": "https://r.assistant-ui.com",
+  "commit": "0d24bdb7b",
   "synced": "2026-12-18",
   "items": [
     "atif-ui-core",
@@ -11,7 +11,7 @@
     "elements-tokens"
   ],
   "dependencies": [
-    "cmdfold@^0.1.1",
+    "cmdfold@^0.1.2",
     "lucide-react",
     "radix-ui",
     "react-markdown",
