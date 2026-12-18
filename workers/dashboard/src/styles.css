@@ -1090,10 +1090,6 @@ select:disabled {
 }
 .float-bar.home-tabs button.home-tab-app .icon-tile:not(.monogram) {
   border-radius: 0;
-  background: none;
-}
-.float-bar.home-tabs button.home-tab-app .icon-tile:not(.monogram)::after {
-  content: none;
 }
 .float-bar.home-tabs button.home-tab-app .icon-tile img {
   width: 100%;
@@ -1230,10 +1226,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
    edge around them. Files with no icon keeps its monogram's tile. */
 .app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile:not(.monogram) {
   border-radius: 0;
-  background: none;
-}
-.app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile:not(.monogram)::after {
-  content: none;
 }
 .app-grid > li:is([data-id="files"], [data-id="store"], [data-id="developer"], [data-id="settings"], [data-id="trash"]) .icon-tile img {
   object-fit: contain;
@@ -1452,18 +1444,6 @@ button:is(:hover, :focus-visible) .agent-dots > span:nth-child(2) {
   overflow: hidden;
   border-radius: 22%;
   position: relative;
-  background: var(--subtle);
-}
-
-/* Hairline above the image, so light icons hold their edge on a light page
-   and dark ones on a dark page. */
-.icon-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--tile-edge);
-  pointer-events: none;
 }
 
 .icon-tile img {
@@ -3426,12 +3406,9 @@ button.icon-button.ask-ai-send:disabled {
   align-items: center;
   gap: 10px;
 }
-/* The preview is a bare disc: no hairline around it. */
+/* The preview is a disc. */
 .create-app-name .icon-tile {
   border-radius: var(--radius-full);
-}
-.create-app-name .icon-tile::after {
-  content: none;
 }
 .create-app-name .app-field {
   flex: 1;
@@ -3944,17 +3921,6 @@ button.icon-button.panel-toggle[data-filled] {
 .dev-side-row .icon-tile {
   --icon: 18px;
   border-radius: var(--radius-xs);
-}
-
-/* Developer's small icons are bare, as its cards' are: no hairline around a logo and no tile behind it. */
-.dev-side-row .icon-tile::after,
-.dev .panel-header-title > .icon-tile::after {
-  content: none;
-}
-
-.dev-side-row .icon-tile:not(.monogram),
-.dev .panel-header-title > .icon-tile:not(.monogram) {
-  background: none;
 }
 
 .dev-side-list {
@@ -5112,15 +5078,6 @@ button.chat-attachment-remove:hover {
   border-radius: var(--radius-md);
 }
 
-/* A card's icon is bare: no hairline around it and no tile behind it. A monogram's colour is the icon itself. */
-.dev-card-open .icon-tile::after {
-  content: none;
-}
-
-.dev-card-open .icon-tile:not(.monogram) {
-  background: none;
-}
-
 .dev-card-text {
   min-width: 0;
   display: flex;
@@ -6218,15 +6175,6 @@ button.app-row-open {
 .app-row-media {
   flex: none;
   display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.app-row-media .icon-tile {
-  border-radius: 0;
-}
-.app-row-media .icon-tile::after {
-  content: none;
 }
 .app-row-text {
   flex: 1;
