@@ -2,10 +2,12 @@
 
 Versions below 0.0.1 (0.0.51 and down) were published as `@assistant-ui/appos-host`, and spoke the names of their
 time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths. Their entries below use Alto's names
-for the same things.
+for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
+`/__appos/` paths; 0.0.2 renamed them.
 
 ## 0.0.2
 
+- Breaking: `<AppOSApp>` (`./react`) is `<AltoApp>`, with `AltoAppProps` (was `AppOSAppProps`), with no alias.
 - Speaks Alto's wire names: `alto:` messages, `x-alto-*` headers and `/__alto/` paths, replacing `appos:`,
   `x-appos-*` and `/__appos/`. Every app built before this (on 0.0.1 or on `@assistant-ui/appos`) and every host on 0.0.1 stops talking to
   current Alto; rebuild on 0.0.2. This supersedes 0.0.1's note that older builds still load. Salted app

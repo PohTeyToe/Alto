@@ -3,9 +3,13 @@
 Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, and spoke the names of their time: the
 `appos` object and manifest member, `appos()` and `withAppOS`, `appos:` messages, `x-appos-*` headers, `/__appos/` and
 `/_appos/` paths, and the `appos-pack` and `appos` commands. Their entries below use Alto's names for the same things.
+0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
+`x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
 ## 0.0.2
 
+- Breaking: `appos()` (`./vite`) is `alto()` and `withAppOS` (`./next`) is `withAlto`, their options types
+  `AltoPluginOptions` and `AltoNextOptions` (were `AppOSPluginOptions`, `AppOSNextOptions`), with no aliases.
 - Speaks Alto's wire names: `alto:` messages, `x-alto-*` headers and `/__alto/` paths, replacing `appos:`,
   `x-appos-*` and `/__appos/`. Every app built before this (on 0.0.1 or on `@assistant-ui/appos`) and every host on 0.0.1 stops talking to
   current Alto; rebuild on 0.0.2. This supersedes 0.0.1's note that older builds still load. Salted app
@@ -15,7 +19,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 - Renamed from `@assistant-ui/appos` (last 0.0.50), versions starting again at 0.0.1: `npm i @alto-os/sdk` and import
   from `@alto-os/sdk` (`/vite`, `/next`, `/pack`, `/statewire`). The API object is `alto`, the manifest member
-  `"alto"`, the backend's `env.alto` and the command `alto-sdk`; builds made before still load.
+  `"alto"`, the backend's `env.alto` and the command `alto-sdk`; the build tools are still `appos()` and `withAppOS`.
+  Builds made before still load.
 
 ## 0.0.50
 
