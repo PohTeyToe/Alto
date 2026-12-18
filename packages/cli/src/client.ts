@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -360,9 +360,8 @@ export class BoardClient {
    * One of the board's own commands (docs/contract.md, "The board's own commands"): `POST <url>/cli { command, args,
    * cwd, across? }`, with the headers every request has: this sign-in's person, and this client's agent and session
    * (x-board-agent, x-board-session), as whom the board runs it. Its answer, application/x-ndjson as the command runs
-   * (remote.ts prints it); undefined when the board has no such command (404 unknown-command). A board from before its
-   * own commands, or before this body, is refused as board-behind: nothing ran. It carries one `Idempotency-Key` for all
-   * its tries (`key`: the one a caller's own further try reuses, remote.ts) and is sent until the board answers
+   * (remote.ts prints it); undefined when the board has no such command (404 unknown-command). It carries one
+   * `Idempotency-Key` for all its tries (`key`: the one a caller's own further try reuses, remote.ts) and is sent until the board answers
    * (#untilAnswered; one that never reached a server fails at once): the board keys each write the command makes by
    * it, so a command sent again writes nothing twice.
    * `across`: it goes to every attached board, none named (remote.ts). `tz`: this machine's time zone, in which the
@@ -392,9 +391,6 @@ export class BoardClient {
       const parsed = parseJson(text) as { code?: unknown; error?: unknown } | undefined;
       const code = parsed?.code ?? parsed?.error;
       if (response.status === 404 && code === "unknown-command") return undefined;
-      // A board from before its own commands (no /cli: 404 not-found), or before this body (400 bad-request): nothing ran.
-      if ((response.status === 404 && code === "not-found") || (response.status === 400 && code === "bad-request"))
-        throw new Refused({ code: "board-behind", status: response.status, message: "This board runs a build from before this CLI: it runs the board's own commands once it is updated. Nothing was done." });
       const refused = refusedOf(response.status, parsed, text);
       if (!retried && this.learnSignIn(refused)) return this.cli(command, args, cwd, { ...options, key }, true);
       throw refused;
@@ -406,8 +402,7 @@ export class BoardClient {
    * What this board's agent reads (GET prompts, AUI-443): the session's start for this client's agent and the hooks'
    * words, as the board's build has them (prompts.ts). `wake`: how the session's events reach it; `cwd`: where it runs.
    * Given up after `timeoutMs`, so a board that doesn't answer never holds a start up.
-   * Undefined for no answer, a refusal (a board from before the route answers 404) or an answer that isn't one: the caller
-   * falls back.
+   * Undefined for no answer, a refusal or an answer that isn't one: the caller falls back.
    */
   async prompts(query: { wake?: string; cwd?: string } = {}, timeoutMs = PROMPTS_TIMEOUT_MS, retried = false): Promise<Served | undefined> {
     const search = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
@@ -436,7 +431,7 @@ export class BoardClient {
 
   /** `signal` ends the read's fetch; a token renewal it waits on runs to its end (request). */
   document = (signal?: AbortSignal) => this.request<DocumentResponse>("GET", "document", undefined, false, undefined, signal);
-  /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox); a board from before it: 404 (Refused). */
+  /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox). */
   agentInbox = () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox");
   /** An item that needs nothing, with why; or the items this agent stopped with (the Stop hook let go). */
   inboxWrite = (body: { dismiss: { id: string; why: string } } | { stopped: string[] }) => this.request<{ dismissed?: string; stopped?: string[] }>("POST", "agent-inbox", body);
@@ -466,7 +461,7 @@ export class BoardClient {
    * within that time, and reading from the last seq loses and repeats nothing.
    *
    * `open`: the start says what already waits on this agent (`open=1`, AUI-451): its `open` rows, as the lane would
-   * carry them, but those this connection replays, and how many more there are (`more`). A board from before it says none.
+   * carry them, but those this connection replays, and how many more there are (`more`).
    */
   async follow(from: number | "now", handlers: LaneHandlers, signal?: AbortSignal, maxAgeMs?: number, ask: { open?: boolean; copy?: boolean } = {}): Promise<void> {
     const aged = new AbortController();

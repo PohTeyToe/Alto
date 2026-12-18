@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/presence.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/presence.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * An agent's presence (AUI-447; the owner, Nov 27: "the agents when disconnecting should disappear", "how to allow
  * graceful disconnect"). Connected is its `board stream` open (the plugin's monitor, for the session's whole life);
@@ -31,8 +31,7 @@ const SETTLE_MS = 300;
 
 /**
  * Says goodbye as the identity's agent on the given boards (each attached one) and in its owner's workspace. Refusals and
- * boards that don't answer are let be (the stream's close says it anyway); a board from before `reason` is told without
- * it. Answers how many took it.
+ * boards that don't answer are let be (the stream's close says it anyway). Answers how many took it.
  */
 export async function goodbye(identity: Identity, reason: GoodbyeReason, boards: Attached[] = attached(identity), inbox: InboxClient | null | undefined = inboxClient(identity)): Promise<number> {
   const agent = identity.agent;
@@ -41,12 +40,7 @@ export async function goodbye(identity: Identity, reason: GoodbyeReason, boards:
   const results = await Promise.allSettled([
     ...boards.map(async ({ client }) => {
       quick(client);
-      try {
-        return await client.command("agent.gone", { agent, reason });
-      } catch (error) {
-        if (error instanceof Refused && error.status === 400) return client.command("agent.gone", { agent });
-        throw error;
-      }
+      return client.command("agent.gone", { agent, reason });
     }),
     ...(inbox ? [quick(inbox).inboxCommand("agent.gone", { reason })] : []),
   ]);

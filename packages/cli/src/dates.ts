@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/dates.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dates.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Named dates (AUI-565): a day its owner names once in their workspace ("Back from the trip" on 2027-02-16) that snoozes
  * and waits on their boards follow. A wait follows one by its name (a time.wait's `date`); when the date moves, the

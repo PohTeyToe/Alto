@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The agent inbox (assistant-ui/alto packages/cli, "Handled"; the Alto CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
@@ -20,7 +20,7 @@ export const HOLDS = 3;
 
 export type Found = { board: Attached; item: InboxItem };
 
-/** What waits on this agent on each board; a board from before the inbox (404) has none, one that fails is left out. */
+/** What waits on this agent on each board; one that fails is left out. */
 export async function inboxOf(boards: readonly Attached[]): Promise<{ found: Found[]; more: number }> {
   let more = 0;
   const found: Found[] = [];

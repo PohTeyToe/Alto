@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -153,7 +153,7 @@ export function turn(task: Task, doc: DocumentResponse, now = Date.now()): strin
 
 /**
  * What holds a task's work, as the board has it (`doc.turns`, AUI-515: the CLI never works a turn out from the steps
- * itself): the step its waits end on, and its agent. An older board that sends no turns: "turn unknown".
+ * itself): the step its waits end on, and its agent. A task the read has no turn for (filed after it): "turn unknown".
  */
 function workTurn(task: Task, doc: DocumentResponse, now: number): string {
   const t = doc.turns?.[task.key];

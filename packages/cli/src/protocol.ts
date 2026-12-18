@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/protocol.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/protocol.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The parts of the `board` protocol this client reads and writes (the target schema: tasks, steps, agents, events,
  * commands, refusals). Only target-schema shapes: nothing here reads the older card shape.
@@ -21,7 +21,7 @@ export type AgentId = string;
 export type Time = string;
 export type By = "board" | { member: MemberId; agent?: AgentId; session?: string };
 export type Role = "owner" | "member" | "viewer";
-/** The board names these; a board from before AUI-668 doesn't know `antigravity` (registerOn sends it `other`). */
+/** The harnesses the board names. */
 export type Harness = "claude-code" | "codex" | "antigravity" | "other";
 export type Phase = "backlog" | "in_progress" | "final_review" | "completed";
 export const PHASES: Phase[] = ["backlog", "in_progress", "final_review", "completed"];
@@ -102,7 +102,7 @@ export type TaskTurn = {
   /** A run going on one of its agent's steps under way (Agent working). */
   working?: true;
 };
-/** What `GET document` answers: the main document with the caller as `viewer`, in one read; `turns`: each open task's turn (an older board sends none). */
+/** What `GET document` answers: the main document with the caller as `viewer`, in one read; `turns`: each open task's turn. */
 export type DocumentResponse = BoardDocument & { viewer: { member: MemberId; role: Role }; turns?: Record<string, TaskTurn> };
 export type LogEntry = { seq: number; at: Time; by: By; type: string; step?: string; via?: string; data: Record<string, unknown> };
 export type MessageForward = { by: MemberId; agent: AgentId; at: Time; text?: string };

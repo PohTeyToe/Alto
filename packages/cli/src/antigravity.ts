@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:
@@ -16,7 +16,7 @@
  * - `board antigravity` (and `board agent --antigravity`): agy in this terminal, or `--headless`, told to start the
  *   listener first.
  *
- * The agent registers with harness "antigravity" (a board from before it knew Antigravity takes "other": registerOn).
+ * The agent registers with harness "antigravity".
  */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";

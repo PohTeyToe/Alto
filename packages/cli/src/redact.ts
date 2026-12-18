@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/redact.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/redact.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board redact <message id> --text-file <path | ->` (AUI-374): a secret pasted into a message by mistake, out of every
  * copy the board (or the workspace, for a session's message) keeps. The secret is read from a file or stdin, never the
@@ -51,9 +51,8 @@ export function redactPlaces(wanted: string | undefined, boards: Attached[], wor
   return placesFor(wanted, boards, own, (b): RedactPlace => ({ kind: "board", prefix: b.prefix, client: b.client }));
 }
 
-/** Not there: no such message (or a workspace or board from before redact, which doesn't know the command). */
-const notThere = (error: unknown) =>
-  error instanceof Refused && (error.code === "not_found" || error.code === "no-message" || error.code === "not-found" || (error.code === "invalid" && /Not a board command/.test(error.message)) || error.code === "unknown-command");
+/** Not there: no such message (a board's not_found, a workspace's no-message). */
+const notThere = (error: unknown) => error instanceof Refused && (error.code === "not_found" || error.code === "no-message");
 
 /** Where the message is: the first place whose check finds it. */
 async function locate(id: string, places: RedactPlace[]): Promise<{ place: RedactPlace; task?: string; session?: string }> {
@@ -69,7 +68,7 @@ async function locate(id: string, places: RedactPlace[]): Promise<{ place: Redac
   const failed = r.failed.map((f) => ({ prefix: f.place.prefix, error: f.error }));
   const where = places.map((p) => (p.kind === "workspace" ? "your workspace" : p.prefix)).join(", ");
   if (failed.length) throw new Error(`No message ${id} found in ${where}; ${failed.map((f) => `${f.prefix} couldn't be asked (${f.error instanceof Error ? f.error.message : String(f.error)})`).join("; ")}. Nothing was sent.`);
-  throw new Refused({ code: "not_found", status: 404, message: `No message ${id} in ${where}. Nothing was sent. (A board from before board redact can't take one out yet.)` });
+  throw new Refused({ code: "not_found", status: 404, message: `No message ${id} in ${where}. Nothing was sent.` });
 }
 
 /** Takes the secret out where the message is; the answer names the place and the counts, never the secret. */

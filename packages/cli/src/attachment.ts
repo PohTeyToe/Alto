@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/attachment.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/attachment.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Where `board attachment get <id>` finds a file (AUI-270). A board serves its messages' files; the person's workspace
  * serves its Inbox entries' and its session thread's (the Inbox's `GET /api/inbox/attachments/<id>`, as the page
@@ -20,8 +20,8 @@ export function filePlaces(wanted: string | undefined, boards: Attached[], inbox
 }
 
 const placeName = (prefix: string) => (prefix === INBOX_LANE ? `your workspace (${INBOX_LANE})` : prefix);
-/** No such file there (an older Inbox: no such route). */
-const notFound = (error: unknown) => error instanceof Refused && error.status === 404 && (error.code === "not_found" || error.code === "not-found");
+/** No such file there. */
+const notFound = (error: unknown) => error instanceof Refused && error.status === 404 && error.code === "not_found";
 /** It can't be there: no such file, or a board that keeps no files. */
 const absent = (error: unknown) => notFound(error) || (error instanceof Refused && error.code === "capability_off");
 

@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/antigravity-integration.md at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/antigravity-integration.md at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board. -->
 # Antigravity on the board
 
 Dec 3, 2026, against the Antigravity CLI (`agy`) 1.5.24, run with a stand-in model on a board on this machine.
@@ -19,7 +19,7 @@ Dec 3, 2026, against the Antigravity CLI (`agy`) 1.5.24, run with a stand-in mod
 | Runs for sub-agents | Yes | No | No: Antigravity has no sub-agent hook |
 | Permission prompts on the Board | Yes | Yes | No: Antigravity has no permission hook |
 | Goodbye when the session ends | SessionEnd hook | Goes quiet, flagged later | The listener sees `agy` exit and says goodbye; without a listener, goes quiet |
-| Registers as | `claude-code` | `codex` | `antigravity` (`other` on a board from before it knew Antigravity) |
+| Registers as | `claude-code` | `codex` | `antigravity` |
 
 ## What Antigravity offers
 

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -44,7 +44,7 @@ export class WorkspaceClient extends BoardClient {
   };
   /** Its owner's own settings: their GitHub login, and what they call their own agent (AUI-1065). */
   me = () => this.request<WorkspaceMe>("GET", "me");
-  /** Each field given replaces its own (null clears it); one not given stays. A workspace from before agentName refuses it (400). */
+  /** Each field given replaces its own (null clears it); one not given stays. */
   setMe = (patch: { github?: string | null; agentName?: string | null }) => this.request<WorkspaceMe>("PUT", "me", patch);
   workspaceCommand = (command: "workspace.link" | "workspace.unlink", args: Record<string, unknown>) => this.request<{ board?: LinkedBoard; changed: boolean }>("POST", "commands", { command, args });
   /** Projects linked into one, or each on its own again: every link as it is now comes back. */

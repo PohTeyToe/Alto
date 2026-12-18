@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1039,7 +1039,7 @@ async function attachToSession(io: Out, key: string, named?: string): Promise<vo
     await client.sessionCommand("session.attach", { keys: [key], session: named });
     io.err(`${key} is attached to the session ${sessionName(session)} (board session detach ${key} --session ${named} takes it out).`);
   } catch {
-    // An older workspace (no sessions) or none reachable: nothing to attach to.
+    // No workspace reachable: nothing to attach to.
   }
 }
 
@@ -1150,8 +1150,6 @@ async function addFromSession(io: Out, args: Args, argv: string[]): Promise<numb
   if (m.by) throw new Usage(`${id} is ${m.by}'s message: a task starts from your owner's own words. Nothing was filed.`);
   if (has(args, "no-session")) throw new Usage(`${id} is in the session ${session.id}: a task started from it joins that session (drop --no-session). Nothing was filed.`);
   if (session.state === "ended") throw new Usage(`The session ${session.id} has ended: a task starts from a message of an open one. Nothing was filed.`);
-  const info = (await client.workspaceInfo()) as WorkspaceInfo & { sessionCommands?: string[] };
-  if (!info.sessionCommands?.includes("session.started")) throw new Usage("Your workspace can't show a task started from a session message yet (an older build): it can with the next Board update. Nothing was filed.");
   const board = boardFor({ board: flag(args, "board") });
   const own = flag(args, "description");
   const description = [citeQuote(m, session), ...(own?.trim() ? [own] : [])].join("\n\n");
@@ -1254,21 +1252,17 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
   const args = bareSession(given);
   const [sub = "show", ...rest] = args._;
   const client = sessionClient();
-  const noSessions = (error: unknown): never => {
-    if (error instanceof Refused && error.status === 404 && !/session/i.test(error.message)) throw new Usage("Your workspace has no sessions yet (an older build): it gets them with the next Board update.");
-    throw error;
-  };
   // The session it is for (AUI-417): --session (a show's or a rename's --id too), else the one open.
   const named = sessionFlag(args);
   const target = named ? { session: named } : {};
   if (sub === "show") {
-    const view = await sessionView(client, named ?? flag(args, "id")).catch(noSessions);
+    const view = await sessionView(client, named ?? flag(args, "id"));
     const checks = await sessionChecks(view);
     print(io, args, { ...view, ...(checks.length && { checks: view.messages.map((_, i) => checks[i] ?? null) }) }, () => sessionText(view, Date.now(), undefined, checks));
     return 0;
   }
   if (sub === "list") {
-    const { sessions } = await client.sessions().catch(noSessions);
+    const { sessions } = await client.sessions();
     print(io, args, { sessions }, () => sessionsText(sessions));
     return 0;
   }
@@ -1276,7 +1270,7 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
     const minutes = flag(args, "minutes");
     if (minutes !== undefined && !/^\d+$/.test(minutes)) throw new Usage("--minutes is a whole number of minutes.");
     const title = rest.join(" ").trim();
-    const r = await client.sessionCommand("session.start", { ...(title && { title }), ...(minutes && { minutes: Number(minutes) }) }).catch(noSessions);
+    const r = await client.sessionCommand("session.start", { ...(title && { title }), ...(minutes && { minutes: Number(minutes) }) });
     print(io, args, r, () => `Started the session ${sessionName(r.session!)} (${r.session!.id})${r.session!.endsAt ? `, until ${clock(r.session!.endsAt)}` : ""}.`);
     return 0;
   }
@@ -1285,22 +1279,22 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
     const replyTo = flag(args, "reply-to");
     if (has(args, "reply-to") && !replyTo) throw new Usage("--reply-to takes the id of the session's message you answer (board session lists them).");
     const text = need(rest.join(" ").trim() || undefined, "the message's text");
-    const r = await client.sessionCommand("session.say", { text, ...target, ...(replyTo && { replyTo }) }).catch(noSessions);
+    const r = await client.sessionCommand("session.say", { text, ...target, ...(replyTo && { replyTo }) });
     print(io, args, r, () => `Said in the session ${sessionName(r.session!)} (${r.message!.id}).`);
     return 0;
   }
   if (sub === "rename") {
     if (!rest.length) throw new Usage("Usage: board session rename '<title>' [--session <id>]   (an empty title: untitled)");
     const id = named ?? flag(args, "id");
-    const r = await client.sessionCommand("session.rename", { title: rest.join(" ").trim(), ...(id && { id }) }).catch(noSessions);
+    const r = await client.sessionCommand("session.rename", { title: rest.join(" ").trim(), ...(id && { id }) });
     print(io, args, r, () => `The session ${r.session!.id} is ${sessionName(r.session!)} ${r.changed ? "now" : "already"}.`);
     return 0;
   }
-  if (sub === "doc") return sessionDoc(io, args, client, noSessions);
+  if (sub === "doc") return sessionDoc(io, args, client);
   if (sub === "attach" || sub === "detach") {
     const keys = rest.map((k) => k.toUpperCase());
     need(keys[0], "a task key");
-    const r = await client.sessionCommand(`session.${sub}`, { keys, ...target }).catch(noSessions);
+    const r = await client.sessionCommand(`session.${sub}`, { keys, ...target });
     const same = keys.filter((k) => !r.keys?.includes(k));
     print(io, args, r, () =>
       [r.keys?.length ? `${sub === "attach" ? "Attached" : "Detached"} ${r.keys.join(", ")} ${sub === "attach" ? "to" : "from"} the session ${sessionName(r.session!)}.` : "", same.length ? `${same.join(", ")}: ${sub === "attach" ? "in it already" : "not in it"}.` : ""].filter(Boolean).join(" "),
@@ -1314,18 +1308,18 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
     throw new Usage(STAYS_IN_SESSION(id, found?.session.id ?? named));
   }
   if (sub === "wrap") {
-    const r = await client.sessionCommand("session.wrap", target).catch(noSessions);
+    const r = await client.sessionCommand("session.wrap", target);
     print(io, args, r, () => (r.changed ? `Wrapping up the session ${sessionName(r.session!)}: run the close in its thread, then board session end.` : `The session ${sessionName(r.session!)} is wrapping up already.`));
     return 0;
   }
   if (sub === "reopen") {
-    const r = await client.sessionCommand("session.reopen", target).catch(noSessions);
+    const r = await client.sessionCommand("session.reopen", target);
     print(io, args, r, () => (r.changed ? `The session ${sessionName(r.session!)} is open again (not wrapping up).` : `The session ${sessionName(r.session!)} is open already.`));
     return 0;
   }
   if (sub === "end") {
     const digest = flag(args, "digest");
-    const r = await client.sessionCommand("session.end", { ...(digest && { digest }), ...target }).catch(noSessions);
+    const r = await client.sessionCommand("session.end", { ...(digest && { digest }), ...target });
     print(io, args, r, () => (r.changed ? `Ended the session ${sessionName(r.session!)}.` : r.session ? `The session ${sessionName(r.session)} has ended already.` : "No session is open."));
     return 0;
   }
@@ -1346,7 +1340,7 @@ function count(args: Args, name: string): number | undefined {
  * over the ones it reads (or --base). A write over a revision that isn't the latest is refused, with the notes as they
  * are now: one agent's write never overwrites another's. The owner only reads them.
  */
-async function sessionDoc(io: Out, args: Args, client: WorkspaceClient, noSessions: (e: unknown) => never): Promise<number> {
+async function sessionDoc(io: Out, args: Args, client: WorkspaceClient): Promise<number> {
   if (args._.length > 1) throw new Usage("board session doc takes the notes from a file or stdin: board session doc --set-file -   (then the notes on stdin), never the command line.");
   // The session it is for (AUI-417): --session (or --id), else the one open (several: refused).
   const id = sessionFlag(args) ?? flag(args, "id");
@@ -1359,7 +1353,7 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient, noSessio
   if (setFile === undefined && section === undefined) {
     if (has(args, "text-file")) throw new Usage("--text-file goes with --edit-section '<heading>'. To replace the notes whole: --set-file <path>|- --base <rev>.");
     if (has(args, "base")) throw new Usage("--base goes with a write: --set-file <path>|- --base <rev>.");
-    const view = await sessionView(client, id, count(args, "rev")).catch(noSessions);
+    const view = await sessionView(client, id, count(args, "rev"));
     if (!view.session) throw new Usage("No session is open (--session <id> names another: board session list).");
     if (has(args, "json")) {
       io.out(JSON.stringify({ session: view.session, ...(view.doc && { doc: view.doc }) }));
@@ -1388,12 +1382,12 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient, noSessio
     if (base === undefined) throw new Usage("Say which revision you rewrote: --base <rev> (board session doc prints it; 0 when there are none yet). Another agent may have written them since. Nothing was written.");
     text = read(setFile);
     over = base;
-    session = (await sessionView(client, id).catch(noSessions)).session ?? notOpen();
+    session = (await sessionView(client, id)).session ?? notOpen();
   } else {
     const body = fileOf("text-file");
     if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: board session doc --edit-section '${section}' --text-file -   (an empty file: the section goes). Nothing was written.`);
     const words = read(body);
-    const view = await sessionView(client, id).catch(noSessions);
+    const view = await sessionView(client, id);
     session = view.session ?? notOpen();
     // Over the revision named, or the one just read: the section goes into the notes as they are.
     over = base ?? view.doc?.rev ?? 0;
@@ -1401,7 +1395,7 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient, noSessio
     text = withSection(view.doc?.text ?? "", section!, words);
   }
   try {
-    const r = await client.sessionCommand("session.doc", { text, base: over, id: session.id }).catch(noSessions);
+    const r = await client.sessionCommand("session.doc", { text, base: over, id: session.id });
     const what = section === undefined ? "the notes" : `the "${section.replace(/^#+\s*/, "").trim()}" section of the notes`;
     print(io, args, r, () => (r.changed ? `Wrote ${what} of the session ${sessionName(session)}: revision ${r.doc!.rev}${r.doc!.text ? ` (${r.doc!.text.length} characters)` : ", cleared"}.` : `The notes of the session ${sessionName(session)} are that already (revision ${r.doc?.rev ?? 0}).`));
     return 0;
@@ -1435,21 +1429,6 @@ async function ownEntry(id: string): Promise<{ client: InboxClient; entry: Inbox
 }
 
 /**
- * A task filed from one of the owner's messages (AUI-151): it keeps that message's id (`fromMessage`), so where he said
- * it, the task's start shows with his To confirm answers. A board on an older build (a deploy behind) doesn't know the
- * field: the task is filed without it.
- */
-async function createFrom(board: Attached, args: Record<string, unknown>, fromMessage: string | undefined): Promise<{ value: Task }> {
-  if (!fromMessage) return board.client.command<Task>("create", args);
-  try {
-    return await board.client.command<Task>("create", { ...args, fromMessage });
-  } catch (error) {
-    if (error instanceof Refused && error.code === "invalid" && /fromMessage/.test(error.message)) return board.client.command<Task>("create", args);
-    throw error;
-  }
-}
-
-/**
  * `board place <entry id> <KEY> | --new [<title>] [--text <words>]`: an entry of the person's Inbox onto a task of any
  * attached board. The board gets a copy (`message.post` with `placed`: the owner in person, at the time written, its id
  * one per entry so a second try posts nothing new), then the Inbox records where it went. With --text the copy has those
@@ -1470,8 +1449,8 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   if (!placed) {
     if (!key) {
       const title = flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120);
-      // The task keeps the message it began from (its copy there: Task.fromMessage), so that line offers the owner's answers.
-      const { value } = await createFrom(board, { title: need(title, "a title"), phase: "in_progress" }, copyId(entry));
+      // The task keeps the message it began from (its copy there: Task.fromMessage, AUI-151), so that line offers the owner's answers.
+      const { value } = await board.client.command<Task>("create", { title: need(title, "a title"), phase: "in_progress", fromMessage: copyId(entry) });
       key = value.key;
     }
     const copy = copyId(entry);
@@ -1494,9 +1473,7 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
         }
         attachments.push((await copyFile(f, inbox, board.client, board.prefix, "Nothing was placed")).id);
       }
-      const posted = (await board.client.command<Message>("message.post", { task: key, id: copy, text: text ?? entry.text, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) })).value;
-      // A board from before it put a copy back answers with the deleted one: nothing was placed, and it says so.
-      if (posted.task !== key || posted.deleted) throw new Error(`${board.prefix} answered with the copy taken back from ${posted.task}: nothing was placed. Try again once the board is updated.`);
+      await board.client.command<Message>("message.post", { task: key, id: copy, text: text ?? entry.text, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) });
     }
     const where = { board: board.prefix, task: key, copy, ...(text !== undefined && { text }) };
     await inbox.inboxCommand("inbox.placed", { id: entry.id, ...where });
@@ -1666,8 +1643,6 @@ const TO_SESSION = { to: "SESSION", title: "the session" } as const;
  */
 async function placeInSession(io: Out, args: Args, id: string): Promise<number> {
   const client = sessionClient();
-  const info = (await client.workspaceInfo()) as WorkspaceInfo & { sessionCommands?: string[] };
-  if (!info.sessionCommands?.includes("session.take")) throw new Usage("Your workspace takes no messages into its session yet (an older build): it does with the next Board update.");
   // Into the session --session names, else the one open (several: refused, AUI-417).
   const named = typeof args.flags.session === "string" ? args.flags.session : undefined;
   const view = await sessionView(client, named);
@@ -1941,8 +1916,7 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
         }
         copied += copies.length;
         // A voice note whose recording stayed: its words only (none: a line saying so).
-        // `redacted` stays behind: a board from before message.redact refuses a message that has it (its words are as redacted).
-        const { attachments: _files, redacted: _redacted, ...rest } = m;
+        const { attachments: _files, ...rest } = m;
         const text = held.length && !m.text.trim() ? UNTRANSCRIBED : m.text;
         carried.push({ ...rest, text, ...(copies.length && { attachments: copies }) });
       }
@@ -1972,11 +1946,6 @@ async function moveTask(io: Out, args: Args, from: Attached, key: string, to: At
       gone = (await depart({ to: arrived.key, ...(keep.length && { keep: [...new Set(keep)] }), accepted: { messages: [...sent.messages], log: sent.log } })).value;
       break;
     } catch (e) {
-      // A board from before `accepted` departs it as it is.
-      if (e instanceof Refused && e.code === "invalid" && e.message.includes("accepted")) {
-        gone = (await depart({ to: arrived.key, ...(keep.length && { keep: [...new Set(keep)] }) })).value;
-        break;
-      }
       if (!(e instanceof Refused) || e.code !== "changed" || tries >= 4) throw e;
       const again = await from.client.task(key);
       const talk = await from.client.conversation(key);

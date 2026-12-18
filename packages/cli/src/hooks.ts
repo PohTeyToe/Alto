@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -515,26 +515,9 @@ function unregistered(state: SessionState | undefined, boards: Attached[]): Atta
   return state.boards ? boards.filter((b) => !state.boards!.includes(b.prefix)) : [];
 }
 
-/**
- * `agent.register` as the board takes it. An older board refuses what it doesn't know (400), so the registration is
- * tried again as it would: a harness it may not name (`antigravity`, AUI-668) as `other`, then without the look
- * (a board from before agents had looks, AUI-447). A board that names the harness never refuses it, and one that
- * doesn't name a harness keeps it as `other`: the order Board and CLI ship in breaks no one.
- */
+/** `agent.register` as the board takes it. */
 export async function registerOn(client: BoardClient, args: { harness: Harness; icon?: string; color?: string } & Record<string, unknown>): Promise<unknown> {
-  const tries = [args];
-  if (args.harness !== "claude-code" && args.harness !== "codex" && args.harness !== "other") tries.push({ ...args, harness: "other" });
-  if (args.icon || args.color) {
-    const { icon: _icon, color: _color, ...older } = tries.at(-1)!;
-    tries.push(older as typeof args);
-  }
-  for (const [i, next] of tries.entries()) {
-    try {
-      return await client.command("agent.register", next);
-    } catch (error) {
-      if (!(error instanceof Refused && error.status === 400) || i === tries.length - 1) throw error;
-    }
-  }
+  return client.command("agent.register", args);
 }
 
 /**
