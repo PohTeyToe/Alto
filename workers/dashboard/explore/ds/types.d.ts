@@ -291,7 +291,7 @@ export declare function Footer(props: FooterProps): React.ReactElement;
 
 declare global {
   interface Window {
-    Alto: {
+    appOS: {
       Icon: typeof Icon; Button: typeof Button; IconButton: typeof IconButton; SegmentedControl: typeof SegmentedControl; Tabs: typeof Tabs; TabStrip: typeof TabStrip;
       NavItem: typeof NavItem; SidebarSection: typeof SidebarSection; ThreadItem: typeof ThreadItem; AppShell: typeof AppShell;
       Composer: typeof Composer; SearchField: typeof SearchField; ResultList: typeof ResultList; Kbd: typeof Kbd;

@@ -558,7 +558,7 @@ const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 // ---- GitHub: each deploy as a check run named "Deploy" on its commit, from GitHub having the push (its pushed_at, or
 // a pre-push's confirmation) to live. Posted as a GitHub App (github_app_id and
 // github_app_key in /run/secrets; the App needs Checks: write on Alto), with a token of checks: write alone.
-// By GitHub's id, which a rename (Alto to alto) keeps: the token, the installation and the checks never name the repo.
+// By GitHub's id, which a rename (appOS to alto) keeps: the token, the installation and the checks never name the repo.
 const GITHUB_REPO_ID = 1459748389;
 const LIVE_URL = "https://appos.assistant-ui.workers.dev";
 const appId = secret("github_app_id");
