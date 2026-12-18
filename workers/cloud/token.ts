@@ -162,15 +162,15 @@ export async function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<
 // --- Other tokens the platform key signs: each its own `typ`, so none passes as another.
 
 /** A file token: an agent's access to one file, for its person, through the grant they consented to. */
-export const FILE_TOKEN_TYPE = "appos-file+jwt";
+export const FILE_TOKEN_TYPE = "alto-file+jwt";
 /** An authorization request the consent page holds while its person decides (workers/cloud/oauth-routes.ts). */
-export const AUTHZ_REQUEST_TYPE = "appos-authz+jwt";
+export const AUTHZ_REQUEST_TYPE = "alto-authz+jwt";
 /**
- * Each type with its Alto name, which verifiers take too while the signers move to it (a Worker on the previous
- * version may verify for minutes after a deploy).
+ * Each type with its name from before the Alto rename, which verifiers take until every token signed under it has
+ * expired (an hour for a file token, OAUTH.requestS for a request).
  */
-export const FILE_TOKEN_TYPES: readonly string[] = [FILE_TOKEN_TYPE, "alto-file+jwt"];
-export const AUTHZ_REQUEST_TYPES: readonly string[] = [AUTHZ_REQUEST_TYPE, "alto-authz+jwt"];
+export const FILE_TOKEN_TYPES: readonly string[] = [FILE_TOKEN_TYPE, "appos-file+jwt"];
+export const AUTHZ_REQUEST_TYPES: readonly string[] = [AUTHZ_REQUEST_TYPE, "appos-authz+jwt"];
 
 interface FileTokenClaims {
   /** The issuer: the dashboard's origin. */
