@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 0a41b6a3cb27a3d6fd673cdc171cff841d3b936d: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 75046398d8b94232ef1a5f15690a8f8824196c66: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -377,8 +377,9 @@ export type Brief = {
   /** The same words were delivered to this agent before, at this time: never act on them twice. */
   repeat?: string;
   /**
-   * The owner's own words, signed by a device paired here (`signed`): a message, a session message, an answer or
-   * approval on a step. The channel hands them over ahead of the rest (channel-gate.ts); unsigned words never are.
+   * The owner's own doing, signed by a device paired here: their message, session message, answer or approval on a
+   * step (its own signature, `signed`), or a message they forwarded (the forward's signature, whoever wrote the words
+   * it carries). The channel hands them over ahead of the rest (channel-gate.ts); unsigned words never are.
    */
   owner?: true;
 };
