@@ -107,7 +107,7 @@ Opening the same DID again updates the app and keeps its data. A share link `/a/
 
 Files is an app in the App Store (`did:web:appos.assistant-ui.workers.dev:apps:files`), not part of the shell. It is a file manager for your hosts: first the hosts (this device, the Alto cloud, then each saved host, empty ones too); double-click one to see its folders and files, as the host keeps them; double-click a folder to go in, a file to open it in its app. Breadcrumbs, icons or a list (kind, size, when opened), sort by name or date.
 
-- **Rename**, **Move to…** (or drag onto a folder or a breadcrumb), **Share…**, **Copy link** and **Delete** on a file's menu (right-click, "…", or F2 and Delete). Only the owner renames, moves, shares and trashes a file; for anyone else Delete removes it from their view, and it stays theirs.
+- **Rename**, **Move to…** (or drag onto a folder or a breadcrumb), **Share…**, **Copy link** and **Delete** on a file's menu (right-click, "…", or F2 and Delete). Only the owner renames, moves, shares and trashes a file; for anyone else Delete removes it from their view, and it stays its owner's. Alto asks before a delete, saying which it is.
 - **Duplicate** on a file you own in the Alto cloud: a copy beside it, named like "Plan (2)". **Fork into Mail…** for each [fork](02-signing.md#forks) of the file's app that you made on this device: the copy becomes a file of the fork, after Alto asks "Fork Plan into your fork of Mail? You made this fork on this device. It will read everything in Plan." An app that only says it was forked from Mail (its `alto.heritage`) is never offered. Either way the file itself stays as it is, and its sign-ins and the people it is shared with aren't copied ([Forking a file](08-live-workers.md#forking-a-file)).
 - **New folder**, and rename, move or delete a folder (an empty one), on a host that keeps folders.
 - **Trash** per host (the Alto cloud): Restore, Delete forever, Empty Trash.
@@ -118,7 +118,7 @@ const { hosts, files, folders } = await alto.files.all(); // the Files app only
 await alto.files.openInApp(files[0].key);                 // opens it in its own app, in a tab
 await alto.files.rename(key, "Plan");                     // "name-taken" when the folder has one
 await alto.files.move(key, folders[0].id);                // "" for the top
-await alto.files.delete(key, { expect: "trash" });       // "trash" | "delete" | "remove"; "changed" if it would now do another
+await alto.files.delete(key);                             // Alto asks first; resolves to "trash" | "delete" | "remove", "cancelled" on no
 await alto.files.share(key);                              // the shell's Share sheet
 await alto.files.fork(key);                               // a duplicate; resolves to its name
 await alto.files.fork(key, { into: file.forks[0].did });  // into a fork of its app; appOS asks first ("cancelled" on no)
@@ -128,7 +128,7 @@ await alto.files.folders.create("cloud", "Work");         // rename, move, delet
 
 - `alto.files.all()` is read-only: each file's key, title, app (DID, name, icon, extension), host, folder, address (`url`), where it is stored, size, when it was opened, the user's role, and whether it is shared; each host's folders. Never its data, link keys or tokens. The Files app's own files are left out.
 - `alto.files.fork(key, { into })` copies a file on its host. Only the owner of a file on the Alto cloud forks it. `into` is the DID of a fork of the file's app that the user made on this device (Alto keeps that record as it makes a fork; `alto.heritage` doesn't count), one of the file's `forks` (`[{ did, name }]` in `alto.files.all()`); any other app is refused with `not-a-fork`. The Files app only asks: Alto shows the question itself and makes the copy.
-- `alto.files.delete(key, { expect })`: `expect` is what the menu showed the person. When the shell would now do something else (the file's app was installed in another tab meanwhile), it does nothing and rejects with `changed`, `details.kind` saying what Delete does now; Files asks again with that. Without `expect` it just does it. (Any other app's delete of its own file is asked about by Alto, not the app.)
+- `alto.files.delete(key)`: Alto asks the person first, in its own dialog, saying what Delete does to that file: to Trash in the Alto cloud, for good anywhere else, or only off their list when it is someone else's. It is the question the start page asks, so it reads the same wherever a file is deleted, and Files shows none of its own. A no rejects with `cancelled`.
 - `alto.files.openInApp(key)` asks the shell to open the file in its app, as App info does. It gives the caller nothing. The other calls change only where a file is and what it's called, through its host, which enforces who may.
 - Only the Files app's DID gets any of these; every other app gets `forbidden`. There is no prompt and no grant in Settings: the shell gives it by DID, and the DID is a did:web on Alto's own domain, so only Alto's key signs a bundle that passes as it.
 - Why an app, not a built-in: it shows the capability model can carry a system view (a signed DID, a scoped read-only API), and it ships and updates through the store like any app.

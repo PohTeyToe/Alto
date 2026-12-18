@@ -1,11 +1,17 @@
 # @assistant-ui/appos
 
+## 0.0.50
+
+- `alto.files.delete(key)` asks the person first for the Files app too, as 0.0.49 did for an app's own files: one
+  question, Alto's, wherever a file is deleted. Its `expect` and `at` options are gone (only the Files app could pass
+  them); a no rejects with `CloudError` `"cancelled"`.
+
 ## 0.0.49
 
 - `alto.files.delete(address)` on one of an app's own files: Alto asks the person first, in its own dialog, saying what
   Delete does to that file (to Trash, for good, or only off their list when it is someone else's). The app shows no
-  question of its own and passes no `expect`; on a no it rejects with `CloudError` `"cancelled"`. The call waits for
-  the person's answer, where it gave up after a minute. The Files app's delete is as it was.
+  question of its own; on a no it rejects with `CloudError` `"cancelled"`. The call waits for the person's answer,
+  where it gave up after a minute.
 
 ## 0.0.48
 

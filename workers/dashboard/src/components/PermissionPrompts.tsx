@@ -15,7 +15,6 @@ import {
 import { openSettings } from "../lib/sandbox";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
-import { ConfirmDialog } from "./HomeSheets";
 import { answerInstallPrompt, type InstallPrompt } from "../lib/app-install";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
@@ -32,7 +31,7 @@ import { DEVICE_PUSH_TEXT, turnOnPush, useDevicePush } from "../lib/push";
 
 /**
  * appOS's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
- * "Set up AI", a file owner's questions, an app's delete of one of its files, an app to install, a connection, a sign-in that leaves the tab, an update
+ * "Set up AI", a file owner's questions, an app's delete of a file, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts. Then the AI spend limit's notice bar. Each question for an app says under its name who
  * the app is by, as appOS checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
@@ -64,9 +63,8 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
       return <OwnerDialog key={p.id} prompt={p} />;
     }
     case "delete": {
-      // An app deletes one of its own files (alto.files.delete): Alto asks, as its start page does. Escape or Cancel: no.
       const p = value as DeletePrompt;
-      return <ConfirmDialog key={p.id} title={p.title} text={p.text} action={p.action} onClose={() => answerDeletePrompt(p.id, false)} onConfirm={() => answerDeletePrompt(p.id, true)} />;
+      return <DeleteDialog key={p.id} prompt={p} />;
     }
     case "install": {
       const p = value as InstallPrompt;
@@ -278,6 +276,37 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
         </button>
         <button type="button" disabled={!armed || (ai && limit === undefined)} onClick={() => answer("granted")}>
           Allow
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * "Delete Plan?": an app deletes a file (alto.files.delete: the Files app any file, another app one of its own). Alto
+ * asks, in the start page's words for what Delete does to that file, under the app that asked. Escape or Cancel: no.
+ */
+function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
+  const armed = useArmed();
+  return (
+    <Dialog
+      role="alertdialog"
+      onClose={() => answerDeletePrompt(prompt.id, false)}
+      heading={prompt.title}
+      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={
+        <p>
+          {prompt.appName} asks. {prompt.publisher}
+        </p>
+      }
+    >
+      <p className="notice">{prompt.text}</p>
+      <div className="dialog-actions">
+        <button type="button" className="ghost" autoFocus onClick={() => answerDeletePrompt(prompt.id, false)}>
+          Cancel
+        </button>
+        <button type="button" className="danger" disabled={!armed} onClick={() => answerDeletePrompt(prompt.id, true)}>
+          {prompt.action}
         </button>
       </div>
     </Dialog>

@@ -156,31 +156,14 @@ async function moveFile(f: IndexedFile) {
   if (to !== null && to !== (f.folder ?? "")) await run(() => alto.files.move(f.key, to, { from: f.title }), `Couldn't move ${f.title}`);
 }
 
-type DeleteKind = "trash" | "delete" | "remove";
-/** What Delete does to a file, as the shell decides it: someone else's, or one whose app isn't here, leaves this view only. */
-const deleteKind = (f: IndexedFile): DeleteKind => (f.install || (f.role && f.role !== "owner") ? "remove" : hostOf(f.host)?.trash ? "trash" : "delete");
-
-/**
- * Deletes a file as the menu said (`kind`), once the person says yes. The shell refuses ("changed") when that's no
- * longer what it would do, say its app was installed in another tab meanwhile: then it asks again, saying what Delete
- * does now.
- */
-async function deleteFile(f: IndexedFile, kind = deleteKind(f)) {
-  const host = hostOf(f.host);
-  const ok =
-    kind === "remove"
-      ? await confirmIt(`Remove ${f.title} from Files?`, `It leaves Files on this device and stays on ${host?.label ?? f.hostLabel}.`, "Remove")
-      : kind === "trash"
-        ? await confirmIt(`Move ${f.title} to Trash?`, `It's deleted for good after 30 days. Until then it's in Trash on ${host?.label ?? f.hostLabel}, and nobody can open it.`, "Move to Trash")
-        : await confirmIt(`Delete ${f.title}?`, f.host === "device" ? "Its data on this device is deleted. This can't be undone." : `It's deleted from ${host?.label ?? f.hostLabel} for everyone who has access. This can't be undone.`, "Delete");
-  if (!ok) return;
+/** Deletes a file. Alto asks first, saying what Delete does to it (Trash, for good, or only off this view); a no changes nothing. */
+async function deleteFile(f: IndexedFile) {
   try {
-    await alto.files.delete(f.key, { expect: kind, at: f.at, from: f.title });
+    await alto.files.delete(f.key, { from: f.title });
     say("");
   } catch (e) {
-    // What Delete does changed: ask again. A name that changed (renamed elsewhere) is said, and the list read again.
-    if (e instanceof CloudError && e.code === "changed" && e.details?.kind) return deleteFile(f, e.details.kind as DeleteKind);
-    say(`Couldn't ${kind === "remove" ? "remove" : "delete"} ${f.title}: ${why(e)}`);
+    if (e instanceof CloudError && e.code === "cancelled") return;
+    say(`Couldn't delete ${f.title}: ${why(e)}`);
   }
   await load();
 }
@@ -224,7 +207,7 @@ function fileItems(f: IndexedFile): Item[] {
     ...(f.forks ?? []).map((fork) => ({ label: `Fork into ${fork.name}…`, run: () => void forkFile(f, fork.did) })),
     ...(f.openWeb ? [{ label: "Close to the web", run: () => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title}`) }] : []),
     {
-      label: { remove: "Remove from Files", trash: "Move to Trash", delete: "Delete…" }[deleteKind(f)],
+      label: "Delete…",
       danger: true,
       run: () => void deleteFile(f),
     },

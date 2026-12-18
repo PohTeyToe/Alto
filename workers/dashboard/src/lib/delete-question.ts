@@ -1,10 +1,11 @@
 // Alto's own question before a file is deleted, in one place: what Delete does to each file (files.ts deleteKind), in
-// words. The start page asks it of the files selected there (src/start/StartPane.tsx). When an app deletes one of its
-// own files (alto.files.delete(address), src/lib/sandbox.ts) the shell asks it too, so no app has to know, or guess,
-// whether Delete trashes a file, deletes it for good or only takes it off the person's list.
+// words. The start page asks it of the files selected there (src/start/StartPane.tsx). The shell asks it when an app
+// deletes a file (alto.files.delete: the Files app any file, another app one of its own; src/lib/files-app.ts), so no
+// app has to know, or guess, whether Delete trashes a file, deletes it for good or only takes it off the person's list.
 
 import { DEVICE, deleteKind, type HomeFile } from "./files";
 import { promptQueue } from "./prompt-queue";
+import { shownName } from "./shown-name";
 
 /**
  * What Delete asks first, by what it does to each file: the Alto cloud keeps a Trash, anywhere else it is for good,
@@ -42,8 +43,17 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
  */
 export const deleteGuards = (f: HomeFile) => ({ expect: deleteKind(f), ...(f.at !== undefined ? { at: f.at } : {}) });
 
+/** The app that asks, as every question an app raises names it (PermissionPrompts): its name, icon and checked author. */
+export interface Asker {
+  appName: string;
+  icon?: string;
+  appKey: string;
+  /** Who the app is by, as Alto checked it (publisher.ts authorLine). */
+  publisher: string;
+}
+
 /** The question on screen for an app's delete (PermissionPrompts shows it). */
-export interface DeletePrompt {
+export interface DeletePrompt extends Asker {
   id: number;
   title: string;
   text: string;
@@ -57,8 +67,8 @@ export const onDeletePrompts = prompts.on;
 /** The dialog's answer; dismissed is a no. */
 export const answerDeletePrompt = prompts.answer;
 
-/** Asks the person whether to delete `file`, saying what that does, and waits for their answer. */
-export async function askDelete(file: HomeFile): Promise<boolean> {
-  const [yes] = await prompts.ask(deleteAsk([file]));
+/** Asks the person whether to delete `file` for the app `by`, saying what that does, and waits for their answer. */
+export async function askDelete(file: HomeFile, by: Asker): Promise<boolean> {
+  const [yes] = await prompts.ask({ ...deleteAsk([file]), ...by, appName: shownName(by.appName) });
   return yes;
 }

@@ -209,6 +209,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
         share: (appId, liveWorker, title) => window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, title } })),
         open: () => {},
         askFork: async () => false,
+        // The page asked already, of every file selected, and says so (deleteGuards).
+        askDelete: async () => true,
       },
       true,
     );

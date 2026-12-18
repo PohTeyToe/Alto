@@ -62,6 +62,8 @@ interface FilesOps {
   open(liveFile: string): void;
   /** appOS's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
   askFork(fork: AppSummary, fileName: string): Promise<boolean>;
+  /** appOS's own question before the app's delete of `file`, naming the app that asks (delete-question.ts). */
+  askDelete(file: HomeFile): Promise<boolean>;
 }
 
 /** A cloud file the user owns, which their Drive names and places; or the reason it isn't. */
@@ -162,8 +164,10 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     case "delete": {
       // Owner: Trash in the cloud, for good elsewhere; anyone else: off their view here (the file stays).
       const kind = deleteKind(f);
-      // The Files app says what it showed the person; when that's no longer what Delete does, nothing happens.
+      // `expect`: what the caller's own question said Delete does (the start page's; Files builds before Dec 18, 2026).
+      // When that's no longer so, nothing happens. With none, the shell asks here, saying what it does to this file.
       if (msg.expect !== undefined && msg.expect !== kind) throw new CloudError("changed", `${f.title} changed: deleting it now ${DOES[kind]}. Nothing was done.`, { kind });
+      if (msg.expect === undefined && !(await ops.askDelete(f))) throw new CloudError("cancelled", "Nothing was deleted.");
       await deleteFile(f, ops.erase);
       return { kind };
     }

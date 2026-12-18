@@ -70,11 +70,10 @@ alto.files.move = async (key, folder, { from } = {}) => {
   if (folder) f.folder = folder;
   else delete f.folder;
 };
-alto.files.delete = async (key, { expect, from } = {}) => {
+alto.files.delete = async (key, { from } = {}) => {
   const f = fileOf(key, from);
   // As the shell decides it: someone else's, or one whose app isn't here, leaves this view only.
   const kind = f.install || (f.role && f.role !== "owner") ? "remove" : index.hosts.find((h) => h.id === f.host)?.trash ? "trash" : "delete";
-  if (expect && expect !== kind) throw new CloudError("changed", "Delete does something else now.", 0, { kind });
   index.files = index.files.filter((x) => x !== f);
   if (kind === "trash") trash.unshift({ key, title: f.title, app: f.app, host: f.host, deleted: Date.now(), purgeAt: Date.now() + 30 * DAY });
   return kind;
