@@ -25,7 +25,7 @@ runs:
         node_bin=$(ls -d "$RUNNER_TOOL_CACHE/node/$NODE_VERSION".*/"$arch"/bin 2>/dev/null | sort -V | tail -1 || true)
         if [ -n "$node_bin" ]; then echo "$node_bin" >> "$GITHUB_PATH"; echo node=found >> "$GITHUB_OUTPUT"; fi
         mkdir -p "$RUNNER_TEMP/pnpm"
-        # pnpm's binary runs beside the Cloudflare token (worker-key.yml): only the very tarball pinned here (npm's
+        # pnpm's binary runs in our jobs: only the very tarball pinned here (npm's
         # dist.integrity for it), never what the registry serves that day. A new pnpm-version needs its two hashes here.
         case "$PNPM_VERSION-$arch" in
           12.28.0-x64) want="sha512-hzT0UVCGIcvN+1/kCLLmBXV0OU8xAtW7wCGEZYr+KHiotWBUIvxtLLxeuZ+lQ1RBdBxkeFn1DYSxRIR3B/PrJg==" ;;
