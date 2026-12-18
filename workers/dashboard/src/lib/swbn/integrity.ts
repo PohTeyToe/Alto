@@ -208,6 +208,12 @@ function namedAs(unsigned: Uint8Array, primaryPath: string, did: string): Uint8A
   return rewritten(unsigned, (p, b) => (pages.has(p) ? linked : b), [manifest]);
 }
 
+/** `bytes` as an unsigned appOS bundle whose manifest names `did` (alto.did), whatever it named before. */
+export function namedBundle(bytes: Uint8Array, did: string): Uint8Array {
+  const unsigned = toAppBundle(bytes);
+  return namedAs(unsigned, parseAppHead(unsigned).primaryPath, did);
+}
+
 /**
  * Signs `bytes` (an appOS bundle, a .wbn, or a signed bundle's contents) as an appOS bundle signed by `signers`, as
  * `did`: the bundle names who it is in its manifest's alto.did, so a manifest without one gets it here (namedAs), and

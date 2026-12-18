@@ -28,6 +28,7 @@
 // Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
 import { authorLine } from "./publisher";
 import {
+  fetchBundle,
   getApp,
   listApps,
   replaceBundle,
@@ -48,12 +49,12 @@ import { askNetworkUpdate } from "./network-question";
 import { shownName } from "./shown-name";
 import { asTrust, followedFeed, PublisherUnavailableError } from "./swbn/identity";
 import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "./swbn/verify";
-import { sha256Hex } from "./swbn/digest";
+import { sha256Hex, sha512Hex } from "./swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { DEV_ORIGINS } from "./remote-apps";
-import { isSigned, parseSignedBundle, type SignedBundle } from "./swbn/integrity";
-import { pinRefuses } from "./app-source";
+import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "./swbn/integrity";
+import { didFeeds, pinRefuses } from "./app-source";
 import { readCapped } from "./swbn/did-fetch";
 import { readCbor } from "./swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "./swbn/manifest";
@@ -959,28 +960,51 @@ export function onSwbn(app: Pick<InstalledApp, "bundle" | "bundleHash">): boolea
  * key as its next build. Else it can't open until its publisher sends a new build: it says so (App info's problem, and
  * the error the open shows), and nothing else changes. Remove after Jan 12, 2027, with the App Store's .swbn address.
  */
-async function moveFromSwbn(app: InstalledApp): Promise<InstalledApp> {
+async function moveFromSwbn(stored: InstalledApp): Promise<InstalledApp> {
+  let app = stored;
   // An update queued in the old format goes: the feed's build replaces it.
   if (app.updates?.pending && (/^[0-9a-f]{128}$/.test(app.updates.pending.hash ?? "") || (app.pendingBundle instanceof ArrayBuffer && onSwbn({ bundle: app.pendingBundle })))) {
     await updateApp(app.id, { pendingBundle: undefined, updates: { pending: undefined } });
   }
   let why: string | undefined;
+  // A build installed without a feed (an old one whose manifest named none): the feed its DID document lists now, else
+  // the App Store's for its DID. Kept as the app's update URL; the build it installs names its own.
+  if (!feedUrl(app)) {
+    const found = (await didFeeds(app.bundleId).catch(() => []))[0] ?? (await (await import("./catalog")).loadCatalog().catch(() => [])).find((c) => c.id === app.bundleId)?.feed;
+    if (found) {
+      await updateApp(app.id, { updateUrl: found });
+      app = (await getApp(app.id)) ?? app;
+    }
+  }
   if (feedUrl(app)) {
     let result = await checkForUpdate(app.id, { manual: true, install: true });
     if (result.status === "held") result = (await askHeld(app.id, { opening: true })) ?? result;
     const fresh = await getApp(app.id);
     if (fresh && !onSwbn(fresh)) return fresh;
     why = result.status === "failed" ? result.error : result.status === "held" ? "its new build waits for your OK to reach more hosts" : "its feed lists no newer build";
-  } else if (app.signedHere && app.bundle.byteLength) {
-    // The .wbn after the integrity block: the files this device signed, signed again in the format it opens.
-    const bytes = new Uint8Array(app.bundle);
-    await replaceBundle(app.id, bytes.slice(readCbor(bytes).end).buffer, app.source);
+  }
+  // An app this device signed (made here, or installed unsigned): its own files, signed again, whatever its feed said.
+  if (app.signedHere) {
+    // The .wbn after the integrity block: the files this device signed, signed again in the format it opens. An app its
+    // host serves (a fork moved to the cloud) is read from there first, as the build its record names.
+    const bytes = app.bundle.byteLength ? new Uint8Array(app.bundle) : await keptSwbn(app);
+    // Named as the app it is here (a dev build's manifest can name the did:web it is published as).
+    const unsigned = namedBundle(bytes.subarray(readCbor(bytes).end), app.signedHere);
+    await replaceBundle(app.id, unsigned.slice().buffer, app.source);
     const fresh = await getApp(app.id);
     if (fresh) return fresh;
   }
-  const problem = `${app.name} was installed in a format Alto no longer opens (.swbn)${why ? `, and ${why}` : ""}. It opens again once it gets a new build from its publisher.`;
+  const problem = `${app.name} was installed in a format Alto no longer opens (.swbn)${why ? `, and ${why.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()).replace(/\.+$/, "")}` : ""}. It opens again once it gets a new build from its publisher.`;
   await updateApp(app.id, { problem }, { notify: true });
   throw Object.assign(new Error(problem), { code: "needs-update" });
+}
+
+/** The .swbn bytes of an app its host serves, checked against the SHA-512 its record names. */
+async function keptSwbn(app: InstalledApp): Promise<Uint8Array> {
+  if (!app.bundleUrl || !app.bundleHash) throw new UpdateError(`${app.name}'s build isn't on this device or a host.`);
+  const bytes = new Uint8Array(await fetchBundle(app.bundleUrl));
+  if ((await sha512Hex(bytes)) !== app.bundleHash) throw new UpdateError(`${app.bundleUrl} isn't the build ${app.name} runs.`);
+  return bytes;
 }
 
 /** Updates that need attention in App info. Routine checks live on the refresh button. */
