@@ -28,7 +28,7 @@ import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, parseHead, Ran
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
-import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
+import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelInChain, labelOnChain } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
@@ -98,7 +98,7 @@ async function originProof(): Promise<Response> {
   const none = () => new Response("Not a salted origin.", { status: 404, headers: { "cache-control": "no-store" } });
   try {
     const meta = await readOriginMeta(await getDb());
-    if (!LABEL || !meta.bound || !meta.chain || LABEL !== (await labelInChain(meta.bound, meta.chain).catch(() => ""))) return none();
+    if (!LABEL || !meta.bound || !meta.chain || !(await labelOnChain(LABEL, meta.bound, meta.chain))) return none();
     return new Response(JSON.stringify({ did: meta.bound, chain: meta.chain }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch {
     return none();

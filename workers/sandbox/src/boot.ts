@@ -657,7 +657,7 @@ async function handle(origin: string, message: unknown) {
       const to = (data as { to?: unknown }).to;
       if (typeof to !== "string" || !(await owns(to))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
       say("Bringing over this app's data…");
-      const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown });
+      const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown; relabel?: unknown });
       say("");
       reply(origin, { type: "alto:carried", ...carried });
     } catch (error) {

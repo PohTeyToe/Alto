@@ -437,10 +437,10 @@ can't open or erase another's.
 **With a salt.** `salt` (a secret of your page: 32 random bytes, `keepSalt()`) runs the app on
 `labelInSalted(id, your origin, salt)` instead: still your page's alone, since the origin is checked too, but the label
 no longer names the app or your page to anyone without the salt, the app included. Alto runs every app this way. Off
-by default. The salt never reaches the app's origin: the boot page's fragment carries the app's key from it (HMAC-SHA-256 of
+by default. The salt never reaches the app's origin: the boot page's messages (`key`) carry the app's key from it (HMAC-SHA-256 of
 the app's id, keyed by the salt), which the app can read. The key tells the app only how to compute its own label; it
-can't get the salt back, or another app's key. The label is two hashes, `chain = SHA-256(["appos:chain", your origin,
-key])` and the label from `["appos:chained", chain, id]`, so the app can show `{ did, chain }` (the sandbox answers
+can't get the salt back, or another app's key. The label is two hashes, `chain = SHA-256(["apps:chain", your origin,
+key])` and the label from `["apps:chained", chain, id]`, so the app can show `{ did, chain }` (the sandbox answers
 `/__alto/proof` with them) and anyone can check it against the app's origin without learning your page: how an app
 proves which app it is when it signs in to its developer's service. What still tells an
 app who frames it:

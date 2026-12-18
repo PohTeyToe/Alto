@@ -5,6 +5,13 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.5 (unreleased)
+
+- Breaking for pages that pass `salt`: a salted copy's origin label hashes the tags `apps:copy-key`, `apps:chain` and
+  `apps:chained` (were `appos:copy-key`, `appos:chain`, `appos:chained`), so each salted copy moves to a new origin and
+  starts there with no data: this package doesn't carry a copy's data across. Copies made by 0.0.4 or older keep
+  opening, and their `/__alto/proof` keeps checking out, until Mar 15, 2027. Pages without `salt` are unchanged.
+
 ## 0.0.4
 
 - `alto:load-range` no longer sends pre-seeded `seed` byte slices from the host. The host reads only the bundle's head,

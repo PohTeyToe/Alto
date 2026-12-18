@@ -35,7 +35,7 @@
 //   toKey)), the chain naming the same parent. And the old publisher must have agreed: `proof` signed by a key it
 //   recorded when it last verified `from` (verifyMoveProof), or `from`'s document saying it moved to `to` now. A parent
 //   that names another `to` gets nothing.
-import { chainOf, isChain, labelIn, labelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMoveProof } from "../../dashboard/src/lib/swbn/identity";
+import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMoveProof } from "../../dashboard/src/lib/swbn/identity";
 import { CARRY_PATH, originLabel, withLabel } from "./config";
 import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
@@ -65,18 +65,27 @@ interface CarryAsk {
   to?: unknown;
   toKey?: unknown;
   proof?: unknown;
+  /** The same app (from === to), from its copy on the legacy label to its copy on the new one (AUI-1105). */
+  relabel?: unknown;
 }
 
 /** Why this origin won't hand its data to `asker` for `ask`, or undefined when it will. */
 async function refusal(db: IDBDatabase, asker: string, ask: CarryAsk): Promise<string | undefined> {
   const { from, to, toKey, proof } = ask;
-  if (typeof from !== "string" || typeof to !== "string" || from === to) return "bad request";
+  const relabel = ask.relabel === true;
+  if (typeof from !== "string" || typeof to !== "string" || (from === to) !== relabel) return "bad request";
   const meta = await readOriginMeta(db);
   const own = meta.bound ?? meta.range?.identity.id;
   if (own !== from || !meta.parent) return "this origin doesn't hold that app";
   const here = originLabel(location.hostname);
-  const ownLabel = meta.chain ? await labelInChain(from, meta.chain).catch(() => undefined) : await labelIn(from, meta.parent).catch(() => undefined);
-  if (!here || ownLabel !== here) return "this origin doesn't hold that app";
+  const ownsHere = !!here && (meta.chain ? await labelOnChain(here, from, meta.chain) : here === (await labelIn(from, meta.parent).catch(() => undefined)));
+  if (!ownsHere) return "this origin doesn't hold that app";
+  if (relabel) {
+    // Only a salted copy on the legacy tags moves (identity.ts), and only to the same page's copy on the new ones.
+    if (!meta.chain || here !== (await legacyLabelInChain(from, meta.chain).catch(() => undefined))) return "this copy isn't on a legacy label";
+    const label = isKey(toKey) ? await labelInChain(to, await chainOf(meta.parent, toKey)).catch(() => undefined) : undefined;
+    return label && withLabel(location.origin, label) === asker ? undefined : "not this page's copy of the app";
+  }
   // The same page's copy of `to`: salted when this one is, its chain from the same parent.
   const label = meta.chain
     ? isKey(toKey)
@@ -163,14 +172,22 @@ const NOTED_MS = 30_000;
  * parent's key for `from` as `fromKey`): the protocol at the top. Throws CarryError: "carry-refused" when either side
  * won't (the parent should stop asking), "carry-failed" for anything worth another try.
  */
-export async function carryIn(parent: string, to: string, toKey: string | undefined, ask: { from?: unknown; fromKey?: unknown; proof?: unknown }): Promise<Carried> {
+export async function carryIn(parent: string, to: string, toKey: string | undefined, ask: { from?: unknown; fromKey?: unknown; proof?: unknown; relabel?: unknown }): Promise<Carried> {
   const { from, fromKey, proof } = ask;
-  if (typeof from !== "string" || from === to) throw new CarryError("Name the app's old DID.", "carry-refused");
-  if (!!toKey !== isKey(fromKey)) throw new CarryError("A salted copy carries only from a salted copy: send the old DID's key.", "carry-refused");
-  const own = await readDidDocument(to);
-  if (!own.reached) throw new CarryError(`Couldn't read ${to}'s document.`, "carry-failed");
-  if (!movedFromDidDocument(own.doc, to).includes(from)) throw new CarryError(`${to}'s document doesn't say it moved from ${from}.`, "carry-refused");
-  const label = isKey(fromKey) ? await labelInChain(from, await chainOf(parent, fromKey)) : await labelIn(from, parent);
+  const relabel = ask.relabel === true;
+  let label: string;
+  if (relabel) {
+    // The same app, from the parent's copy on the legacy tags (identity.ts): its key there is fromKey.
+    if (from !== to || !isKey(fromKey) || !toKey) throw new CarryError("A relabel carries the same app's salted copy: send its legacy key.", "carry-refused");
+    label = await legacyLabelInChain(from, await legacyChainOf(parent, fromKey));
+  } else {
+    if (typeof from !== "string" || from === to) throw new CarryError("Name the app's old DID.", "carry-refused");
+    if (!!toKey !== isKey(fromKey)) throw new CarryError("A salted copy carries only from a salted copy: send the old DID's key.", "carry-refused");
+    const own = await readDidDocument(to);
+    if (!own.reached) throw new CarryError(`Couldn't read ${to}'s document.`, "carry-failed");
+    if (!movedFromDidDocument(own.doc, to).includes(from)) throw new CarryError(`${to}'s document doesn't say it moved from ${from}.`, "carry-refused");
+    label = isKey(fromKey) ? await labelInChain(from, await chainOf(parent, fromKey)) : await labelIn(from, parent);
+  }
   const old = withLabel(location.origin, label);
   if (!old) throw new CarryError("This origin isn't an app's.", "carry-refused");
   return new Promise<Carried>((resolve, reject) => {
@@ -188,7 +205,7 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
       if (error) reject(error);
       else resolve(carried);
     };
-    const post = (type: string) => frame.contentWindow?.postMessage({ type, from, to, ...(isKey(toKey) ? { toKey } : {}), ...(typeof proof === "string" ? { proof } : {}) }, old);
+    const post = (type: string) => frame.contentWindow?.postMessage({ type, from, to, ...(isKey(toKey) ? { toKey } : {}), ...(typeof proof === "string" ? { proof } : {}), ...(relabel ? { relabel } : {}) }, old);
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || e.origin !== old) return;
       const d = e.data as { type?: unknown; data?: OriginData; why?: unknown } | null;

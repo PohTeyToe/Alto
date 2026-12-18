@@ -1,6 +1,6 @@
 // A page's copy of an app, as the boot page (boot.ts) and the erase page (erase-page.ts) both know it: whether this
 // origin is that copy for its parent, and erasing it whole.
-import { chainOf, labelIn, labelInChain, takesSalt } from "../../dashboard/src/lib/swbn/identity";
+import { chainOf, labelIn, labelInChain, legacyChainOf, legacyLabelInChain, takesSalt } from "../../dashboard/src/lib/swbn/identity";
 import { eraseCompanion } from "./companion";
 import { eraseOrigin } from "./erase";
 
@@ -13,6 +13,9 @@ export async function copyOf(label: string | undefined, id: string, parent: stri
   if (key && takesSalt(id)) {
     const chain = await chainOf(parent, key);
     if (label === (await labelInChain(id, chain).catch(() => ""))) return { chain };
+    // A copy Alto hasn't carried to its new origin yet, or a page on @alto-os/host 0.0.4 or older (identity.ts legacy tags).
+    const legacy = await legacyChainOf(parent, key);
+    if (label === (await legacyLabelInChain(id, legacy).catch(() => ""))) return { chain: legacy };
   }
   return label === (await labelIn(id, parent).catch(() => "")) ? {} : undefined;
 }
