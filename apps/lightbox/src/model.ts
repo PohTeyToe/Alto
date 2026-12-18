@@ -1,7 +1,7 @@
 // Lightbox's model, no DOM: the scene source's registry (lightbox.json), the
 // frames each scene gets, the canvas layout (a section per surface), the
 // camera (pan and zoom around the pointer), which frames are on screen, and
-// the pins. Ported from nomOS's first Lightbox (life-hub docs/specs/lightbox.md).
+// the pins. Ported from nomOS's first Lightbox (nomos docs/specs/lightbox.md).
 
 type Device = "desktop" | "phone";
 export type Scheme = "light" | "dark";

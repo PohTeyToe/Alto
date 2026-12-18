@@ -16,7 +16,7 @@ type Shown = { review: Review; answers: Answer[]; misses: Miss[]; principles: st
 type OpenProposal = { id: number; blueprint: string; reason: string; by: string; status: string; updated: number };
 
 
-/** A change's short name: board#684, life-hub@9d4b912, life-hub@9d4b912..f6a17b4. */
+/** A change's short name: board#684, nomos@9d4b912, nomos@9d4b912..f6a17b4. */
 function shortRef(ref: string): string {
   const m = /^[^/]+\/([^#@]+)([#@])(.+)$/.exec(ref);
   if (!m) return ref;
