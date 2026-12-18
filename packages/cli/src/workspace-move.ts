@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace-move.ts at 04ef45042ef42ea4c7e19e2bf887143f1ebab164: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A workspace moved whole to another host (AUI-1092; apps/board/src/actor/workspace-move.ts is the workspace's side):
  *
@@ -35,6 +35,18 @@ type Written = { kind: "workspace-export"; version: number; from: string; export
 const BATCH_BYTES = 600 * 1024;
 const PART_BYTES = 512 * 1024;
 
+/** Names a host's answer gives that become paths here, checked first as the workspace checks them (workspace-move.ts). */
+const TABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const BLOB_KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const tableFile = (dir: string, name: string) => {
+  if (!TABLE_NAME.test(name)) throw new Error(`"${name.slice(0, 80)}" isn't a table's name: nothing is written under it.`);
+  return join(dir, "tables", `${name}.jsonl`);
+};
+const blobFile = (dir: string, blob: string) => {
+  if (!BLOB_KEY.test(blob)) throw new Error(`"${blob.slice(0, 80)}" isn't a file's blob name: nothing is written under it.`);
+  return join(dir, "files", blob);
+};
+
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 /** A table's hash as the workspace makes it (workspace-move.ts hashRows): its rows a JSON line each, in rowid order. */
 const hashLines = (lines: readonly string[]) => sha256(lines.join("\n"));
@@ -57,7 +69,7 @@ export class MoveClient extends WorkspaceClient {
     const res = await this.raw("POST", `import/file/${encodeURIComponent(blob)}?offset=${offset}&type=${encodeURIComponent(type)}`, bytes, "application/octet-stream");
     if (!res.ok) throw new Error(`Part ${offset} of ${blob} wasn't taken (${res.status}: ${(await res.text()).slice(0, 200)}).`);
   }
-  mark = (body: { to: { actor?: string; url: string } } | { clear: true }) => this.request<{ moved: unknown; changed: boolean }>("POST", "moved", body);
+  mark = (body: { to: { actor?: string; url: string } } | { clear: true }) => this.request<{ moved?: unknown; changed: boolean; proposed?: unknown }>("POST", "moved", body);
 }
 
 const short = (h: string) => h.slice(0, 12);
@@ -80,7 +92,7 @@ export async function exportWorkspace(client: MoveClient, dir: string, say: (lin
       if (page.next === undefined) break;
       after = page.next;
     }
-    writeFileSync(join(dir, "tables", `${t.name}.jsonl`), lines.join("\n"));
+    writeFileSync(tableFile(dir, t.name), lines.join("\n"));
     tables.push({ name: t.name, ...(t.sql && { sql: t.sql }), columns, rows: lines.length, hash: hashLines(lines) });
   }
   const listed = await client.files(true);
@@ -89,7 +101,7 @@ export async function exportWorkspace(client: MoveClient, dir: string, say: (lin
     const bytes = await client.file(f.blob);
     const sum = sha256(bytes);
     if (bytes.byteLength !== f.size || (f.sha256 && sum !== f.sha256)) throw new Error(`The file ${f.blob} read as ${bytes.byteLength} bytes (${short(sum)}), not ${f.size} (${short(f.sha256 ?? "")}): export again.`);
-    writeFileSync(join(dir, "files", f.blob), bytes);
+    writeFileSync(blobFile(dir, f.blob), bytes);
     files.push({ blob: f.blob, size: f.size, type: f.type, sha256: sum });
   }
   const end = await client.meta();
@@ -110,7 +122,7 @@ export async function importWorkspace(client: MoveClient, dir: string, say: (lin
   if (meta.kind !== "workspace-export") throw new Usage(`${dir} isn't a workspace export (board workspace export makes one).`);
   await client.importStep({ begin: true });
   for (const t of meta.tables) {
-    const text = readFileSync(join(dir, "tables", `${t.name}.jsonl`), "utf8");
+    const text = readFileSync(tableFile(dir, t.name), "utf8");
     const lines = text ? text.split("\n") : [];
     if (lines.length !== t.rows || hashLines(lines) !== t.hash) throw new Error(`${dir}/tables/${t.name}.jsonl isn't what was exported (its count or hash differs).`);
     let batch: string[] = [];
@@ -129,7 +141,7 @@ export async function importWorkspace(client: MoveClient, dir: string, say: (lin
     await send();
   }
   for (const f of meta.files) {
-    const bytes = new Uint8Array(readFileSync(join(dir, "files", f.blob)));
+    const bytes = new Uint8Array(readFileSync(blobFile(dir, f.blob)));
     if (bytes.byteLength !== f.size || (f.sha256 && sha256(bytes) !== f.sha256)) throw new Error(`${dir}/files/${f.blob} isn't what was exported.`);
     for (let at = 0; at < bytes.byteLength || at === 0; at += PART_BYTES) {
       await client.importPart(f.blob, at, f.type, bytes.subarray(at, at + PART_BYTES));
@@ -183,13 +195,16 @@ export async function compareWorkspaces(a: MoveClient, b: MoveClient, say: (line
 
 /** The mark on `from`: where it moved (`to`, its CLI URL; its actor id where the URL names one), or none. */
 export async function markMoved(from: MoveClient, to: string | undefined, say: (line: string) => void): Promise<void> {
+  // An agent's mark is only asked for: the owner confirms it on the Board page (Your workspace), in person.
+  const asked = "Your owner confirms it on the Board page (Your workspace) before it takes effect.";
   if (!to) {
     const r = await from.mark({ clear: true });
-    say(r.changed ? `${from.entry.url} is no longer marked moved: it reads and writes again.` : `${from.entry.url} wasn't marked moved.`);
+    say(r.proposed ? `Asked to take the moved mark off ${from.entry.url}. ${asked}` : r.changed ? `${from.entry.url} is no longer marked moved: it reads and writes again.` : `${from.entry.url} wasn't marked moved.`);
     return;
   }
   const actor = actorOfUrl(to);
-  await from.mark({ to: { ...(actor && /-(?:Workspace|Inbox)-/.test(actor) && { actor }), url: to } });
+  const r = await from.mark({ to: { ...(actor && /-(?:Workspace|Inbox)-/.test(actor) && { actor }), url: to } });
+  if (r.proposed) return say(`Asked to mark ${from.entry.url} moved to ${to}${actor ? ` (${actor})` : ""}. ${asked}`);
   say(`${from.entry.url} is marked moved to ${to}${actor ? ` (${actor})` : ""}: it now refuses everything but its info and export, and its clients follow it there.`);
 }
 

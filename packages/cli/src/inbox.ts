@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at 70db48a22501945e2d020a2741fe9d6b1375c6f1: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 04ef45042ef42ea4c7e19e2bf887143f1ebab164: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -17,7 +17,7 @@
 import { join } from "node:path";
 import { Usage } from "./args.ts";
 import { BoardClient, type Identity } from "./client.ts";
-import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
+import { boards, configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import type { MessageMode } from "./protocol.ts";
 import { when } from "./when.ts";
 import { UNVERIFIED_ASK, modeAsk, word, type Check } from "./text.ts";
@@ -35,6 +35,20 @@ type InboxInfo = { kind: string; protocol: string; head: number; unplaced: numbe
 
 const INBOX_SOURCES = ["typed", "phone", "pebble", "voice", "slack", "board", "cli"] as const;
 
+/** Whether this machine knows `url`'s host: it signed in there (hosts.json), or a board attached here is on it. */
+function knownHost(url: string): boolean {
+  let origin: string;
+  try {
+    origin = new URL(url).origin;
+  } catch {
+    return false;
+  }
+  const origins = (list: string[]) => list.some((u) => { try { return new URL(u).origin === origin; } catch { return false; } });
+  const hosts = Object.keys(readJson<Record<string, unknown>>(join(configDir(), "hosts.json"), {}));
+  const attached = Object.values(boards()).map((b) => b.url);
+  return origins(hosts) || origins(attached);
+}
+
 /**
  * The workspace attached here moved to another host (AUI-1092: its 409 `moved` names the new URL): inbox.json names the
  * new one from now on, and the client goes there. Its lane's seqs are the same there, so `board stream`'s positions
@@ -44,6 +58,12 @@ export function followPersonal(entry: BoardEntry, to: { url?: string }): BoardEn
   const kept = personalInbox();
   if (!to.url || !/^https?:\/\//.test(to.url) || !kept || kept.url.replace(/\/+$/, "") !== entry.url.replace(/\/+$/, "")) return undefined;
   const url = to.url.replace(/\/+$/, "");
+  // Only to a host this machine knows already (review 2084): one it has signed in to, or one of its attached boards'.
+  // Anywhere else is the person's to choose: said, and not followed.
+  if (!knownHost(url)) {
+    process.stderr.write(`Your workspace says it moved to ${url}, a host this machine doesn't know: not followed. If you moved it there, attach it: board workspace attach ${url}\n`);
+    return undefined;
+  }
   // A workspace on this machine (a dev server's) keeps the person it signs in as; any other signs in as a host's does.
   const local = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url) && !url.includes("/api/cloud/cli/");
   const next: BoardEntry = { url, name: kept.name, ...(local && kept.dev !== undefined && { dev: kept.dev }) };
