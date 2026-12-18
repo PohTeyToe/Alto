@@ -1,5 +1,10 @@
 # @assistant-ui/appos
 
+## 0.0.42
+
+- The command is `alto-sdk`, and packing is `alto-sdk pack <dir> [--out <file>]`: the `appos-pack` bin is gone.
+  A build script of `appos-pack site --out dist/app.wbn` becomes `alto-sdk pack site --out dist/app.wbn`.
+
 ## 0.0.41
 
 - `appos-pack .` packs a site's own folder: a folder with a package.json leaves out package.json, lockfiles, every

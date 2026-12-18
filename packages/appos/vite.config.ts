@@ -22,8 +22,8 @@ export default defineConfig({
         pack: here("./src/pack.ts"),
         // Statewire for appOS apps: statewireFile for the backend, cloudTransport for the page. statewire is a peer.
         statewire: here("./src/statewire.ts"),
-        // The appos-pack bin (Node).
-        "appos-pack": here("./src/pack-cli.ts"),
+        // The alto-sdk bin (Node).
+        "alto-sdk": here("./src/cli.ts"),
         // The Vite plugin (Node), which packs a `vite build`'s output with pack().
         vite: here("./src/vite.ts"),
         // The Next.js adapter (Node) and the files it bundles into apps (browser).

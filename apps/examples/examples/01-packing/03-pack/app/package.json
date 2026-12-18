@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "appos-pack . --out dist/app.wbn"
+    "build": "alto-sdk pack . --out dist/app.wbn"
   },
   "devDependencies": {
     "@assistant-ui/appos": "workspace:*"

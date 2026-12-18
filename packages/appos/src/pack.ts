@@ -1,7 +1,7 @@
 // @assistant-ui/appos/pack: packs an app's folder into an unsigned .wbn,
 // for a site's build to embed (an unsigned bundle's identity is its URL, so it
 // must be served from the embedding site itself). Node only; the package's
-// bin has the same step as `appos-pack <dir> --out app.wbn` (pack-cli.ts).
+// bin has the same step as `alto-sdk pack <dir> --out app.wbn` (cli.ts).
 //
 //   import { pack } from "@assistant-ui/appos/pack";
 //   const { out } = await pack({ dir: "assistant/dist", out: "public/apps/assistant.[hash].wbn" });
@@ -70,7 +70,7 @@ const ICON = /^\/(?:icons?\/)?(?:icon|logo|favicon|apple-touch-icon|android-chro
 
 /** The manifest for a folder that has none: defaultManifest's, with package.json's description and the icons among `paths`. */
 function packManifest(root: string, html: string, paths: string[]): Record<string, unknown> {
-  // The project's package.json: the folder's own, else the one where the pack runs (`appos-pack site` in a build script).
+  // The project's package.json: the folder's own, else the one where the pack runs (`alto-sdk pack site` in a build script).
   const project = existsSync(join(root, "package.json")) ? root : process.cwd();
   let description: unknown;
   try {

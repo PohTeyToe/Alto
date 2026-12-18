@@ -28,7 +28,7 @@ const INSTALL = `npm install @assistant-ui/appos-host react react-dom
 npm install -D @assistant-ui/appos vite @vitejs/plugin-react`;
 
 const PACK = `# Turn the hello/ folder into one web bundle
-npx appos-pack hello --out public/hello.wbn`;
+npx alto-sdk pack hello --out public/hello.wbn`;
 
 const MAIN = `import { createRoot } from "react-dom/client";
 import { AppOSApp } from "@assistant-ui/appos-host/react";

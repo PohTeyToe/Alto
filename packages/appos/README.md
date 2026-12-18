@@ -62,15 +62,15 @@ const { out, hash } = await pack({ dir: "assistant/dist", out: "public/apps/assi
 // "[hash]" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn
 ```
 
-or from a shell, with the package's `appos-pack` bin (a hand-written page, or
+or from a shell, with `alto-sdk pack`, the package's command (a hand-written page, or
 another bundler's output). A site with no bundler packs its own folder, in
 package.json:
 
 ```json
-{ "scripts": { "build": "appos-pack . --out dist/app.wbn" } }
+{ "scripts": { "build": "alto-sdk pack . --out dist/app.wbn" } }
 ```
 
-`appos-pack <dir> [--out <file>]` packs every file in `<dir>` at its path,
+`alto-sdk pack <dir> [--out <file>]` packs every file in `<dir>` at its path,
 `<dir>/index.html` being the page; `--out` defaults to `dist/app.wbn`.
 What stays out:
 
@@ -85,7 +85,7 @@ What stays out:
 
 appOS requires a web app manifest: the one `index.html` links, else
 `manifest.webmanifest` or `manifest.json`. A folder with none gets a default
-`manifest.webmanifest` in the bundle (not on disk), and `appos-pack` says so:
+`manifest.webmanifest` in the bundle (not on disk), and `alto-sdk pack` says so:
 named for the page's `<title>`, else package.json's `name`, with its
 `description`, `start_url` `/`, and `icon*`/`logo*` PNG, SVG or WebP files at
 the top or in `icons/` as its icons. A manifest of the app's own is never
@@ -93,9 +93,9 @@ changed. `pack()` does the same, and returns the manifest it wrote as
 `manifest`.
 
 ```sh
-appos-pack . --out dist/app.wbn
-# appos: . has no web app manifest; wrote a default manifest.webmanifest ("Hello") into the bundle
-# appos: packed . into dist/app.wbn (3 files, 2 KB)
+alto-sdk pack . --out dist/app.wbn
+# alto: . has no web app manifest; wrote a default manifest.webmanifest ("Hello") into the bundle
+# alto: packed . into dist/app.wbn (3 files, 2 KB)
 ```
 
 A content-hashed name gives the app a new identity, and new

@@ -1,6 +1,6 @@
 {
   "name": "@assistant-ui/appos",
-  "version": "0.0.41",
+  "version": "0.0.42",
   "description": "The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewire)",
   "license": "MIT",
   "repository": {
@@ -10,7 +10,7 @@
   },
   "type": "module",
   "bin": {
-    "appos-pack": "./src/pack-cli.ts"
+    "alto-sdk": "./src/cli.ts"
   },
   "files": ["dist", "CHANGELOG.md"],
   "exports": {
@@ -22,7 +22,7 @@
   },
   "publishConfig": {
     "bin": {
-      "appos-pack": "./dist/appos-pack.js"
+      "alto-sdk": "./dist/alto-sdk.js"
     },
     "exports": {
       ".": {

@@ -44,10 +44,10 @@ Any built web app works the same way: point the next step at its build folder.
 
 ## 3. Pack it
 
-`appos-pack`, the command `@assistant-ui/appos` brings, turns the folder into one web bundle (`.wbn`):
+`alto-sdk pack`, from the `alto-sdk` command `@assistant-ui/appos` brings, turns the folder into one web bundle (`.wbn`):
 
 ```sh
-npx appos-pack hello --out public/hello.wbn
+npx alto-sdk pack hello --out public/hello.wbn
 ```
 
 ## 4. Show it

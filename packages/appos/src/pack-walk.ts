@@ -1,5 +1,5 @@
 // The files of a folder that a pack takes: `appos pack` (packages/appos-cli/dev/commands.mjs) and @assistant-ui/appos's pack() and
-// appos-pack (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
+// `alto-sdk pack` (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
 // Node only. Imports carry .ts so Node can run this file with type stripping.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -26,7 +26,7 @@ export function isBuildOutput(root: string, named: string = root): boolean {
  * `.vite/appos-startup.json`, which packFiles reads (workers/dashboard/src/lib/pack.ts). A symlink is neither file nor
  * folder here (readdir describes the link, not its target), so none leads out of `dir` (a pnpm install is all links).
  * A node_modules is an install and stays out, except below the top of a build's output (`built`), where it is a
- * library the app serves as files (the Code app's workbench). In a project folder packed as it is (`appos-pack .`),
+ * library the app serves as files (the Code app's workbench). In a project folder packed as it is (`alto-sdk pack .`),
  * any node_modules is an install, a subproject's too, and what only the project needs stays out as well: package.json,
  * lockfiles, and what its .gitignore files ignore (each applies to its folder, as git reads them). Files that hold keys
  * or secrets by their name (SECRET_FILE: id_rsa, *.pem, *.key, secrets.json, credentials.json, wrangler.toml, .env and
