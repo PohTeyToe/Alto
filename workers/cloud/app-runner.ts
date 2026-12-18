@@ -1172,6 +1172,7 @@ export class AppRunner extends DurableObject<Env> {
       blobs.setRoom(Math.min(room, blobs.room().most));
     }
     await this.ctx.storage.setAlarm(Date.now() + FORK_ABANDONED_MS);
+    this.#schedulesOnce?.forget();
     return true;
   }
 
@@ -1268,6 +1269,7 @@ export class AppRunner extends DurableObject<Env> {
     const { forking: _, ...file } = meta;
     this.#kv.put("meta", file);
     await this.ctx.storage.deleteAlarm();
+    this.#schedulesOnce?.forget();
     const room = (await this.#blobs()).room().bytes;
     if (room > BLOB_LIMITS.totalBytes) await store.setStorage(meta.className, meta.name, room).catch(() => {});
     if (home) await store.setHome(meta.owner, meta.className, meta.name).catch(() => {});
@@ -3049,6 +3051,7 @@ export class AppRunner extends DurableObject<Env> {
     if (forking) {
       if (Date.now() - forking.started >= FORK_ABANDONED_MS) await this.platformForkAbandon(forking.from);
       else await this.ctx.storage.setAlarm(forking.started + FORK_ABANDONED_MS);
+      this.#schedulesOnce?.forget();
       return;
     }
     const live = () => this.#meta()?.deleted === undefined;

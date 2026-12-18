@@ -56,6 +56,14 @@ export class Schedules {
   readonly #rt: ScheduleRuntime;
   /** Ids whose handler is running now: not pending. */
   readonly #delivering = new Set<string>();
+  /**
+   * The wake this set last (null: none), undefined while unknown: a wake that would not change is not set again. On a
+   * Durable Object, setting or deleting an alarm holds the whole object, often for a second: the Board's reads stalled
+   * on the five a wake used to set (AUI-1091).
+   */
+  #armed: number | null | undefined;
+  /** run()s underway: they arm once, at their end, for whatever their handlers scheduled or cancelled. */
+  #runs = 0;
 
   constructor(runtime: ScheduleRuntime) {
     this.#rt = runtime;
@@ -98,7 +106,7 @@ export class Schedules {
     if (key !== null) exec(`DELETE FROM schedules WHERE key = ? AND ${pending}`, key, ...params);
     const id = crypto.randomUUID();
     exec(`INSERT INTO schedules (id, at, data, key) VALUES (?, ?, ?, ?)`, id, when, text, key);
-    await this.arm();
+    if (!this.#runs) await this.arm();
     return id;
   }
 
@@ -106,14 +114,26 @@ export class Schedules {
   async cancel(id: unknown): Promise<boolean> {
     if (typeof id !== "string") return false;
     this.#rt.exec(`DELETE FROM schedules WHERE id = ?`, id);
-    await this.arm();
+    if (!this.#runs) await this.arm();
     return true;
   }
 
-  /** Sets the runtime's wake to the earliest pending schedule (or none). */
+  /** Sets the runtime's wake to the earliest pending schedule (or none), unless it is set to that already. */
   async arm(): Promise<void> {
-    const next = this.#rt.exec(`SELECT min(at) AS at FROM schedules`)[0]!.at as number | null;
-    await this.#rt.setAlarm(next ?? null);
+    const next = (this.#rt.exec(`SELECT min(at) AS at FROM schedules`)[0]!.at as number | null) ?? null;
+    if (next === this.#armed) return;
+    this.#armed = next;
+    try {
+      await this.#rt.setAlarm(next);
+    } catch (e) {
+      if (this.#armed === next) this.#armed = undefined;
+      throw e;
+    }
+  }
+
+  /** The runtime's wake was set or deleted by someone else: the next arm() sets it whatever it was. */
+  forget() {
+    this.#armed = undefined;
   }
 
   /**
@@ -122,8 +142,21 @@ export class Schedules {
    * went to Trash during the batch) stops it there, the rest untouched and with no wake, as with `deliver` undefined.
    */
   async run(deliver: Deliver | undefined, canRun?: () => boolean): Promise<void> {
+    // The wake that called this is spent: none is set now.
+    this.#armed = null;
     // Nothing can run them now: they wait, with no wake, until a schedule, a cancel or the host (a restore) arms it.
     if (!deliver) return;
+    // A handler's schedule or cancel arms nothing while this runs: it arms once at its end. Armed inside, the wake
+    // pointed at the row being delivered (its time has come) and was set again after it, each a hold on the object.
+    this.#runs++;
+    try {
+      await this.#deliver(deliver, canRun);
+    } finally {
+      this.#runs--;
+    }
+  }
+
+  async #deliver(deliver: Deliver, canRun?: () => boolean): Promise<void> {
     const exec = this.#rt.exec;
     const due = exec(`SELECT id, data, attempts FROM schedules WHERE at <= ? ORDER BY at LIMIT ${SCHEDULE_LIMITS.batch}`, this.#now());
     {
