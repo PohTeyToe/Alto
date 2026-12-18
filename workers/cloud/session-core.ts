@@ -426,7 +426,9 @@ export class SessionCore {
   /**
    * The person's switches on an open file or connection: only read-only tools (readOnlyHint), and tools off. A tool
    * that is off leaves tools/list, and a call to it is refused. refresh: its tools are read again first, since the
-   * server or the app's build may have added or dropped some since it opened; a tool turned off stays off.
+   * server or the app's build may have added or dropped some since it opened. off is the person's decision: it is kept
+   * across listings as it is, so a tool a server leaves out of one tools/list and lists again later is still off (a
+   * name not listed matches nothing). A new off sets only the tools listed now.
    * False: nothing open under that alias. A refusal: its tools couldn't be read, and it keeps the ones it had.
    */
   async setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; refresh?: unknown }): Promise<boolean | { error: string; message: string; status: number }> {
@@ -444,12 +446,16 @@ export class SessionCore {
     // Closed (or closed and opened again) meanwhile: nothing to change.
     const f = this.#live() ? this.#file(alias) : undefined;
     if (!f || f.at !== opened.at) return false;
-    const next: OpenFile = { ...f, tools, off: (f.off ?? []).filter((t) => tools.some((x) => x.name === t)) };
+    const next: OpenFile = { ...f, tools };
     if (typeof input.readOnly === "boolean") {
       if (input.readOnly) next.readOnly = true;
       else delete next.readOnly;
     }
-    if (Array.isArray(input.off)) next.off = input.off.filter((t): t is string => typeof t === "string" && tools.some((x) => x.name === t));
+    // A new off sets the tools listed now; one off that isn't listed now (the page can't show it) stays off.
+    if (Array.isArray(input.off)) {
+      const listed = (t: unknown) => tools.some((x) => x.name === t);
+      next.off = [...new Set([...input.off.filter((t): t is string => typeof t === "string" && listed(t)), ...(f.off ?? []).filter((t) => !listed(t))])];
+    }
     this.#kv.put(`file:${alias}`, next);
     this.#listChanged();
     return true;
