@@ -30,6 +30,8 @@ export interface ErrorDest {
 }
 
 export const SHELL_APP = "appos-shell"; // from before the Alto rename: nomOS's error feed and filed reports know the shell by it
+/** The shell's own name in a report: SHELL_APP until every cloud reads this one too. */
+export const NEW_SHELL_APP = "alto-shell";
 
 /**
  * What a report names an app from a URL by (src/lib/remote.ts), which has no DID: its URL's origin and its origin
@@ -40,7 +42,7 @@ export const urlAppReportId = (base: string, label: string): string => `${new UR
 const URL_APP_RE = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?#[a-z2-7]{52}$/;
 /** True for an app as a report may name it: a DID, an app from a URL's urlAppReportId, or SHELL_APP. */
 export const isReportApp = (app: unknown): app is string =>
-  typeof app === "string" && (app === SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
+  typeof app === "string" && (app === SHELL_APP || app === NEW_SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
 export const MAX_REPORTS = 20;
 const MAX_CODE = 60;
 const MAX_MESSAGE = 300;
