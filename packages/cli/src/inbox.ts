@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/inbox.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 2b4cd03ee9f11ad82b9b8935231dc9a7b59e9a45: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -167,7 +167,6 @@ export function inboxBrief(
     board: INBOX_LANE,
     type: "inbox.entry",
     message: e.id,
-    owner: true,
     ...(ask && { mode: e.mode as MessageMode }),
     ...(e.replyTo && { followsUp: { message: e.replyTo, ...(went && { board: went.board, task: went.task }) } }),
     ...(doubt && { unverified: doubt }),

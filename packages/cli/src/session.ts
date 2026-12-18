@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at f2bfc4eb65d4fb34429c2dbeca9def9355c42ff6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at 2b4cd03ee9f11ad82b9b8935231dc9a7b59e9a45: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open
@@ -263,7 +263,8 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
       type: "session.message",
       session: event.session,
       message: m.id,
-      owner: true,
+      // Signed by a device paired here: the owner's words, handed over first (channel-gate.ts).
+      ...(check?.signed && { owner: true as const }),
       ...(m.mode && { mode: m.mode }),
       ...(check?.signed && { signed: check.signed }),
       ...(doubt && { unverified: doubt }),
