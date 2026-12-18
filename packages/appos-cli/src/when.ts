@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/when.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/when.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A time as the CLI prints it for people and agents (AUI-653): the reader's own time with the zone's short name,
  * "2026-12-02 14:57 PST" (or "… GMT+1" where the zone has no short name). Never a bare time: one printed in UTC with

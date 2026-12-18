@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which
@@ -81,11 +81,11 @@ const updatesItself = (cliDir = CLI_DIR, env: NodeJS.ProcessEnv = process.env) =
 // ── The appOS CLI ──
 
 /**
- * Switching an npm install of this CLI to the appOS CLI: install it, remove this one, then `appos setup`, which adds
+ * Switching an npm install of this CLI to the appOS CLI: install it, remove this one, then `alto setup`, which adds
  * the board command and puts the appos plugin in Claude Code in place of the board plugin. appos copies this CLI's
  * config folder at its first command: the boards, the sign-in and the paired devices come along.
  */
-export const SWITCH = `${APPOS_INSTALL} && npm rm -g @agentbase/board && appos setup`;
+export const SWITCH = `${APPOS_INSTALL} && npm rm -g @agentbase/board && alto setup`;
 
 /**
  * The command that updates this CLI: a checkout's install script (the appOS CLI's: its build); board update (appos
@@ -95,7 +95,7 @@ export function updateCommand(cliDir = CLI_DIR): string {
   const install = installOf(cliDir);
   if (install.kind === "checkout") return `git -C ${install.root} pull && ${appos() ? `pnpm -C ${cliDir} build` : join(cliDir, "scripts/install.sh")}`;
   if (install.kind === "npm") return `${edition.cli} update`;
-  return appos() ? APPOS_INSTALL : `${APPOS_INSTALL} && appos setup`;
+  return appos() ? APPOS_INSTALL : `${APPOS_INSTALL} && alto setup`;
 }
 
 /** The command that puts back what this CLI is missing: a checkout's install script; else the switch to the appOS CLI (the appOS CLI: its install). */

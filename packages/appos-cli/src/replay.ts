@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/replay.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/replay.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Restarts and catch-up (appOS docs/appos-cli.md, "Restarts and catch-up"; the appOS CLI only, edition.ts). A restart is a session's stream starting again
  * after it stopped (a resumed session, the CLI or Claude Code crashing, the machine sleeping), and every restart
@@ -106,7 +106,7 @@ const recapDir = (env: NodeJS.ProcessEnv = process.env) => join(env.XDG_CACHE_HO
 
 /** A recap's one line, in place of the events it holds. */
 export const recapLine = (downMs: number, count: number, path: string) =>
-  `Your stream was down ${span(downMs)} and ${count} events came in. What you missed: ${path}. Read it, then run "appos inbox" to check you're caught up.`;
+  `Your stream was down ${span(downMs)} and ${count} events came in. What you missed: ${path}. Read it, then run "alto inbox" to check you're caught up.`;
 
 /**
  * Writes the recap of one board's lane: how long the stream was down, what still waits, then each missed event's
@@ -126,7 +126,7 @@ export function writeRecap(session: string, recap: { downMs: number; waiting: st
     "",
     `## What still waits on you`,
     "",
-    ...(recap.waiting.length ? recap.waiting : ["Nothing (appos inbox says what waits now)."]),
+    ...(recap.waiting.length ? recap.waiting : ["Nothing (alto inbox says what waits now)."]),
     "",
     ...(recap.missed.length ? [`## ${recap.board}, oldest first`, "", ...shown, ...(recap.missed.length > shown.length ? [`… and ${recap.missed.length - shown.length} more on ${recap.board}.`] : []), ""] : []),
   ];

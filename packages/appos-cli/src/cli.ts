@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -53,7 +53,7 @@ const VERSION: string = CLI_VERSION;
 
 /** `board update` in the help: the Board CLI's, from its boards; the appOS CLI's, from the appOS site (edition.ts). */
 const UPDATE_HELP = appos()
-  ? `  board update                     The same as appos update: install the appOS CLI the appOS site serves, when it is
+  ? `  board update                     The same as alto update: install the appOS CLI the appOS site serves, when it is
                                    newer than this one and a signed release; never an older one.`
   : `  board update                     Install the newest board CLI an attached board serves (each Board build serves its
                                    own), when it is newer than this one; never an older one. The CLI does this itself,
@@ -573,13 +573,13 @@ function hostsFor(args: Args): string[] {
   const wanted = flag(args, "board")?.toUpperCase();
   const entries = Object.entries(boards()).filter(([prefix, entry]) => entry.dev === undefined && (!wanted || prefix === wanted));
   if (wanted && !entries.length) throw new Usage(`No attached board that signs in has the prefix ${wanted}.`);
-  // With neither, every sign-in kept here too: an attached file's host or an app's on a personal host (appos attach).
+  // With neither, every sign-in kept here too: an attached file's host or an app's on a personal host (alto attach).
   return [...new Set([...entries.map(([, entry]) => signInAt(entry.url)), ...(wanted ? [] : signIns())])];
 }
 
 const AFTER_ATTACH = appos()
-  ? `Next: start Claude Code. With the appos plugin (appos setup puts it in Claude Code; the first attach here
-does that), every session follows this board from its start. Any other agent: tell it to run "appos skill" and follow
+  ? `Next: start Claude Code. With the appos plugin (alto setup puts it in Claude Code; the first attach here
+does that), every session follows this board from its start. Any other agent: tell it to run "alto skill" and follow
 what it prints.`
   : `Next:
   In Claude Code:  claude plugin marketplace add assistant-ui/board && claude plugin install board@agentbase
@@ -2746,7 +2746,7 @@ async function onBoardOrUnknown(command: string, argv: string[], args: Args, io:
 /** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts); `board install antigravity` (antigravity.ts). */
 async function installCommand(io: Out, args: Args): Promise<number> {
   // The appOS CLI ships neither plugin (the Antigravity plugin's folder, the Codex marketplace of a Board checkout).
-  if (appos()) throw new Usage("The appOS CLI sets up Claude Code only (appos setup). board install codex and antigravity run from a checkout of assistant-ui/board.");
+  if (appos()) throw new Usage("The appOS CLI sets up Claude Code only (alto setup). board install codex and antigravity run from a checkout of assistant-ui/board.");
   const [harness, ...rest] = args._;
   if (harness === "antigravity" && !rest.length) {
     try {
@@ -2788,7 +2788,7 @@ async function installCommand(io: Out, args: Args): Promise<number> {
 }
 
 /**
- * `board update` (self-update.ts): the newest CLI an attached board serves, now (the appOS CLI's `appos update`: the one
+ * `board update` (self-update.ts): the newest CLI an attached board serves, now (the appOS CLI's `alto update`: the one
  * the appOS site serves, its own self-update.ts). --background says nothing.
  */
 async function updateCli(io: Out, args: Args): Promise<number> {

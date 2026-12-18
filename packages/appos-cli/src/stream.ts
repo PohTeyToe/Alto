@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -40,6 +40,7 @@ import { INBOX_LANE, InboxClient, inboxBrief, type InboxLaneEvent, type InboxPla
 import { lostPluginClaim, markStream, pluginKey, unmarkStream } from "./listening.ts";
 import { ALIVE_MS, MISSED_MAX, alive, logLine, recapLine, startLog, writeRecap } from "./replay.ts";
 import { inboxOf, itemLine } from "./agent-inbox.ts";
+import { showPaired } from "./pairing.ts";
 
 const DEBOUNCE_MS = 200;
 /** A reader's own ping (`board ping`): proof it hears the lane, never news for an agent. */
@@ -432,6 +433,8 @@ export async function stream(
                     timer ??= setTimeout(flush, DEBOUNCE_MS);
                   }
                 }
+                // Each board's page shows whether its device is paired here (pairing.ts showPaired; throttled per machine).
+                if (!inbox) void showPaired(board);
                 if (!announced && (options.starts ?? options.json)) write(JSON.stringify({ kind: "start", board: board.prefix, seq: start.seq, head: start.head }));
                 announced = true;
                 if (ask) {

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -74,7 +74,7 @@ const pluginFile = (session: string) => join(configDir(), "plugins", `${safe(ses
  * A session the Board CLI runs, which the appOS CLI leaves alone so no session registers twice or runs two streams: a
  * named agent's (BOARD_AGENT or BOARD_JOIN=on, or a folder a standing agent registered in), which stays on the Board CLI until named
  * agents come to appos (appOS docs/appos-cli.md, section 4), and one the Board CLI's `board agent` started (BOARD_LAUNCH
- * without APPOS_LAUNCH, which `appos agent` sets beside it, agent.ts).
+ * without APPOS_LAUNCH, which `alto agent` sets beside it, agent.ts).
  */
 export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.APPOS_LAUNCH !== "1") || !!namedFor(cwd);
 

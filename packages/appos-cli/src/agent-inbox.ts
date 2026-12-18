@@ -1,9 +1,9 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The agent inbox (appOS docs/appos-cli.md, "Handled"; the appOS CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
- * command that names it (`--re <item>`: the `appos-re` header, client.ts), or `appos dismiss <item> '<why>'`.
- *   - `appos inbox`: what waits, any time.
+ * command that names it (`--re <item>`: the `appos-re` header, client.ts), or `alto dismiss <item> '<why>'`.
+ *   - `alto inbox`: what waits, any time.
  *   - The Stop hook (hooks.ts) holds the stop while items wait, showing each one's command; after three holds in a row
  *     with nothing handled it lets go, and tells the board the agent stopped with each (its owner sees that).
  * Every line is this CLI's own: an item's id, its task's key and a command made here, never a board's words (an item's
@@ -57,22 +57,22 @@ export function itemLine({ item }: Found): string {
   return `- ${item.task}: ${what(item)}${waited}${stopped}: ${commandFor(item)}`;
 }
 
-/** `appos inbox`: what waits on this agent, each with its command. */
+/** `alto inbox`: what waits on this agent, each with its command. */
 export function inboxText(found: readonly Found[], more: number): string {
   if (!found.length) return "Nothing waits on you.";
   return [
-    `${found.length + more} wait${found.length + more === 1 ? "s" : ""} on you. Handle each with its command, or dismiss one that needs nothing: appos dismiss <id> '<why>'.`,
+    `${found.length + more} wait${found.length + more === 1 ? "s" : ""} on you. Handle each with its command, or dismiss one that needs nothing: alto dismiss <id> '<why>'.`,
     ...found.map(itemLine),
-    ...(more ? [`And ${more} more: handle these, then appos inbox again.`] : []),
+    ...(more ? [`And ${more} more: handle these, then alto inbox again.`] : []),
   ].join("\n");
 }
 
 /** The Stop hook's hold, n of HOLDS: why the stop waits, and what lets it go. */
 export function holdText(found: readonly Found[], more: number, n: number): string {
   return [
-    `Before you stop: ${found.length + more === 1 ? "1 item waits" : `${found.length + more} items wait`} on you on your boards. Handle each with its command (--re <id> ties the write to it), or dismiss one that needs nothing: appos dismiss <id> '<why>'. Hold ${n} of ${HOLDS}: after the ${HOLDS === 3 ? "third" : `${HOLDS}th`}, the stop goes ahead and each item tells its owner you stopped with it.`,
+    `Before you stop: ${found.length + more === 1 ? "1 item waits" : `${found.length + more} items wait`} on you on your boards. Handle each with its command (--re <id> ties the write to it), or dismiss one that needs nothing: alto dismiss <id> '<why>'. Hold ${n} of ${HOLDS}: after the ${HOLDS === 3 ? "third" : `${HOLDS}th`}, the stop goes ahead and each item tells its owner you stopped with it.`,
     ...found.map(itemLine),
-    ...(more ? [`And ${more} more: appos inbox lists them.`] : []),
+    ...(more ? [`And ${more} more: alto inbox lists them.`] : []),
   ].join("\n");
 }
 
@@ -83,7 +83,7 @@ export async function stoppedWith(found: readonly Found[]): Promise<void> {
   await Promise.allSettled([...byBoard].map(([board, ids]) => board.client.inboxWrite({ stopped: ids })));
 }
 
-/** `appos dismiss <item> '<why>'`: on the board it waits on; undefined when none has it. */
+/** `alto dismiss <item> '<why>'`: on the board it waits on; undefined when none has it. */
 export async function dismiss(boards: readonly Attached[], id: string, why: string): Promise<Attached | undefined> {
   for (const board of boards) {
     try {

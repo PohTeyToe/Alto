@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -18,7 +18,8 @@ import { Usage } from "./args.ts";
 import type { Attached } from "./boards.ts";
 import { printable } from "./remote.ts";
 import { KEY_ALGORITHM, fromB64url, normalCode, pairingCode } from "./signing.ts";
-import { HARNESSD_PAIRED_KEYS, pairedFile, pairedKeys, pairedProblem, type PairedKey } from "./trust.ts";
+import { HARNESSD_PAIRED_KEYS, checking, pairedFile, pairedKeys, pairedProblem, type PairedKey } from "./trust.ts";
+import { configDir, readJson, writeJson } from "./config.ts";
 import { when } from "./when.ts";
 
 /**
@@ -215,6 +216,30 @@ export async function tellPaired(boards: readonly Attached[], keys: readonly Pai
       await Promise.all(listed.filter((d) => keys.some((k) => k.key === d?.key) && !d.pairedAt).map((d) => b.client.command("device.paired", { id: d.id }).catch(() => undefined)));
     }),
   );
+}
+
+/** How often a board is told again which of its devices are paired here, the list unchanged (a device registered since). */
+export const PAIRED_SHOWN_MS = 10 * 60_000;
+const pairedShownFile = () => join(configDir(), "paired-shown.json");
+
+/**
+ * Keeps each board's page showing whether its device is paired here (AUI-1085), as an agent's stream follows `board`:
+ * tellPaired when the paired list changed since this machine last told that board, or PAIRED_SHOWN_MS after. Without
+ * it a board heard only of a device `board pair` found already paired, so a device paired by harness-launcher's own
+ * command, as the page says to, read "isn't paired" on its page for good. One record for the machine (every agent's
+ * stream runs this): the first stream past the time tells, the others find it told. Never throws.
+ */
+export async function showPaired(board: Attached, now = Date.now()): Promise<void> {
+  try {
+    const keys = pairedKeys();
+    if (!checking() || pairedProblem() || !keys.length) return;
+    const list = keys.map((k) => k.kid).sort().join(",");
+    const all = readJson<Record<string, { list: string; at: number }>>(pairedShownFile(), {});
+    const told = all[board.prefix];
+    if (told && told.list === list && now - told.at < PAIRED_SHOWN_MS) return;
+    writeJson(pairedShownFile(), { ...all, [board.prefix]: { list, at: now } });
+    await tellPaired([board], keys);
+  } catch {}
 }
 
 /** `board devices`: each key paired here, its code and name, and when. */

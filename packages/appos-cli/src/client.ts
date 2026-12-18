@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at f4736d2a5243f7626f4b9dc873778a1bcec8f34d: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 2f5f98db343288ba45a2db1b4436c6980951ed41: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -116,7 +116,7 @@ export class BoardClient {
       "x-board-cli-contract": String(CLI_CONTRACT),
       ...(this.identity.agent && { "x-board-agent": this.identity.agent }),
       ...(this.identity.session && { "x-board-session": this.identity.session }),
-      // The agent inbox's item this command handles (the appOS CLI's `appos … --re <item>`, agent-inbox.ts): the board
+      // The agent inbox's item this command handles (the appOS CLI's `alto … --re <item>`, agent-inbox.ts): the board
       // marks it handled by the write (apps/board/src/engine/agent-inbox.ts).
       ...(process.env.APPOS_RE && { "appos-re": process.env.APPOS_RE }),
       ...extra,
