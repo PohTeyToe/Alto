@@ -172,16 +172,16 @@ export function fileObject(o: FilesOptions) {
     const own = hostDir(o.dataDir, id);
     mkdirSync(own, { recursive: true, mode: 0o700 });
     const db = new DatabaseSync(join(own, "host.sqlite"));
+    const closeDb = () => {
+      if (db.isOpen) db.close();
+    };
+    // Pinboard runs stop handlers in reverse order, including when setup fails during a migration.
+    ctx.onStop(closeDb);
     db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
       CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
     `);
-    let dbOpen = true;
-    const closeDb = () => {
-      if (dbOpen) db.close();
-      dbOpen = false;
-    };
     let pendingAt: number | undefined;
     const persistChange = () => {
       if (pendingAt === undefined) return;
@@ -378,17 +378,20 @@ export function fileObject(o: FilesOptions) {
         await blobs.idle();
         sawCommits();
         current = undefined;
-        closeDb();
       });
     };
     o.activeFiles.set(id, async () => {
       await stop();
+      closeDb();
       ctx.abort();
     });
     ctx.onStop(async () => {
       await stop();
       o.activeFiles.delete(id);
     });
+
+    // The legacy index is converted and stop() can now drain the sweep if the file is deleted as it opens.
+    await blobs.retryTrashOnOpen();
 
     const app = new Hono();
     app.post("/control/rpc", async (c) => {

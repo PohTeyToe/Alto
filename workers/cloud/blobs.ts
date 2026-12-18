@@ -99,6 +99,9 @@ export class BlobError extends Error {
 /** Where a replace puts a first part when the blob's is at <key>/0. */
 const BESIDE = "0b";
 
+/** A replace or delete by an older build can leave a first part outside the trash. */
+const STALE_FIRSTS = `FROM blob_first f LEFT JOIN blobs b ON b.key = f.key WHERE b.key IS NULL OR b.at != f.at`;
+
 // Hosts forward only blobHead(key) and blobPart(key, n). A stream carries its version in the key argument
 // so it survives both hops. Ordinary keys are always strings.
 function isBlobRead(key: unknown): key is { read: string; version?: unknown } {
@@ -189,6 +192,8 @@ export class Blobs {
   #queues = new Map<string, Promise<unknown>>();
   #serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
     const run = (this.#queues.get(key) ?? Promise.resolve()).then(async () => {
+      // Even the per-key sweep must wait for a successful migration.
+      await this.#ready();
       try {
         return await fn();
       } finally {
@@ -203,9 +208,24 @@ export class Blobs {
     return run;
   }
 
-  /** Settles once every write under way has: a host waits on it before it closes the index. */
+  /** Wait for startup and writes before closing the index. Their callers handle any failures. */
   async idle(): Promise<void> {
+    if (this.#readied) await Promise.allSettled([this.#readied]);
     while (this.#queues.size) await Promise.all(this.#queues.values());
+  }
+
+  /** A host can reopen a file without ever reading a part. Keep migration lazy unless cleanup is pending. */
+  async retryTrashOnOpen(): Promise<void> {
+    const objects = this.#exec(`SELECT count(*) AS n FROM (
+      SELECT name FROM blob_trash UNION SELECT f.name ${STALE_FIRSTS}
+    )`)[0]!.n as number;
+    if (!objects) return;
+    try {
+      await this.#ready();
+    } catch (e) {
+      // Migration failed before the sweep. The next use of the store retries it.
+      this.#log("blob-trash-kept", { objects, error: errorKind(e) });
+    }
   }
 
   /** The store's migrate, then the trash, once they have run without throwing. */
@@ -213,9 +233,8 @@ export class Blobs {
   #ready(): Promise<void> {
     this.#readied ??= (async () => {
       await this.#objects.migrate?.(this.#exec(`SELECT key, parts, size FROM blobs`) as { key: string; parts: number; size: number }[]);
-      // A blob_first an older build's replace or delete left behind names trash.
       this.#atomic(() => {
-        for (const f of this.#exec(`SELECT f.key, f.name FROM blob_first f LEFT JOIN blobs b ON b.key = f.key WHERE b.key IS NULL OR b.at != f.at`)) {
+        for (const f of this.#exec(`SELECT f.key, f.name ${STALE_FIRSTS}`)) {
           this.#trash(f.key as string, [f.name as string]);
           this.#exec(`DELETE FROM blob_first WHERE key = ?`, f.key as string);
         }
@@ -298,7 +317,6 @@ export class Blobs {
   }
 
   async #put(key: string, bytes: Uint8Array, options: { type?: unknown; append?: unknown }): Promise<BlobInfo> {
-    await this.#ready();
     const existing = this.#row(key);
     const append = options.append === true;
     if (append && !existing) throw new BlobError("no-blob", "Nothing to append to: write the first part without append.");
@@ -391,7 +409,6 @@ export class Blobs {
   }
 
   async #delete(key: string): Promise<boolean> {
-    await this.#ready();
     const info = this.#row(key);
     if (!info) return false;
     // The row goes, its parts become trash (deleted after, by #serial).

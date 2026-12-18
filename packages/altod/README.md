@@ -120,8 +120,11 @@ and the host's record are separate commits. If the host stops after an app write
 
 A replacement's first part is written beside the one in use, and the old parts are deleted only once SQLite has
 committed the index that names the new one. If the write fails, the old attachment stays readable and you can retry.
-Parts no index row names (left by a failed write or delete) are listed in `blob_trash` and deleted on the next write
-to that key or when the file reopens; they take disk space but don't count against quota.
+
+Unused parts left by a failed write or delete are listed in `blob_trash`. They take disk space but don't count
+against quota. apposd retries cleanup on the next write to that key or when the file reopens, even if the attachment
+list is empty. It keeps any part the index names again. If the file's log shows a permission error, restore access
+to the folder and reopen the file.
 
 An attachment stream reads only the parts indexed when `blobs.get(key)` opened it. Later appends appear on the
 next read. If you replace or delete the attachment while the stream still needs parts, the read fails. Call

@@ -635,7 +635,9 @@ export declare class Blobs {
   /** A page of at most `limit` (1,000), oldest first; `after` is the last blob of the page before. */
   list(options?: { after?: unknown; limit?: unknown }): BlobInfo[];
   clear(): Promise<void>;
-  /** Settles once every write under way has: wait on it before closing the index. */
+  /** Retry pending deletes when opening a file, even if the app only lists attachments. */
+  retryTrashOnOpen(): Promise<void>;
+  /** Wait for startup and writes before closing the index. */
   idle(): Promise<void>;
   /** The object that holds part `n` of a blob. */
   partName(info: Pick<BlobInfo, "key" | "at">, n: number): string;
