@@ -61,10 +61,6 @@ export interface ApposdOptions {
 }
 
 export const DEFAULT_LIMITS: BoxLimits = { callMs: 10_000, memoryMb: 256 };
-// Pinboard's createSandbox doesn't export its validator. Check limits separately from the machine's
-// sandbox probe since even an empty box can time out with a valid 1 ms budget.
-export const MIN_MEMORY_MB = 96;
-export const MAX_CALL_MS = 2_147_483_647;
 /** The cloud's cap on an RPC's body. */
 const RPC_BYTES = 1024 * 1024;
 /** The most of a request the host reads for a file's own fetch(). */
@@ -76,23 +72,6 @@ const INTERNAL = "http://apposd.internal/file";
 const APP_API = "/api/cloud/app/v1";
 
 export type Apposd = Awaited<ReturnType<typeof createApposd>>;
-
-export class BoxLimitsError extends RangeError {}
-
-function resolveBoxLimits(input: Partial<BoxLimits> = {}): BoxLimits {
-  const { memoryMb = DEFAULT_LIMITS.memoryMb, callMs = DEFAULT_LIMITS.callMs, ...other } = input;
-  const problems = Object.keys(other).map(
-    (key) => `Unknown box limit \`limits.${key}\`. Use \`limits.memoryMb\` or \`limits.callMs\`.`,
-  );
-  if (!Number.isInteger(memoryMb) || memoryMb < MIN_MEMORY_MB)
-    problems.push(
-      `Set --box-memory-mb (limits.memoryMb) to an integer of at least ${MIN_MEMORY_MB}.`,
-    );
-  if (!Number.isInteger(callMs) || callMs < 1 || callMs > MAX_CALL_MS)
-    problems.push(`Set --call-ms (limits.callMs) to an integer from 1 to ${MAX_CALL_MS}.`);
-  if (problems.length) throw new BoxLimitsError(problems.join(" "));
-  return { memoryMb, callMs };
-}
 
 /** Why this Node can't run boxes, or undefined: the kit's storage in a box uses node:sqlite as Node 24 has it. */
 export function nodeTooOld(version = process.versions.node): string | undefined {
@@ -112,7 +91,11 @@ export async function createApposd(options: ApposdOptions) {
     throw new Error(
       `appOS's shell opens a host's /dbat/frame only on https's port 443, so apps would get no token from ${origin}. Serve apposd on 443 (\`tailscale serve --bg 8787\`, or your proxy on 443) and pass --origin without a port.`,
     );
-  const limits = resolveBoxLimits(options.limits);
+  // Pinboard's createSandbox checks them, at startup in apposd start's checkBoxes and at every box's start.
+  const limits: BoxLimits = {
+    memoryMb: options.limits?.memoryMb ?? DEFAULT_LIMITS.memoryMb,
+    callMs: options.limits?.callMs ?? DEFAULT_LIMITS.callMs,
+  };
   const now = options.now ?? Date.now;
   const log = options.log ?? ((line: string) => console.error(`[apposd] ${line}`));
   const maxBoxes = options.maxBoxes ?? 32;

@@ -7,16 +7,11 @@ import { isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { listenFetch } from "@assistant-ui/pinboard/node";
+import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { apposdCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { checkBoxes } from "./files.ts";
-import {
-  BoxLimitsError,
-  createApposd,
-  DEFAULT_LIMITS,
-  MAX_CALL_MS,
-  MIN_MEMORY_MB,
-} from "./server.ts";
+import { createApposd, DEFAULT_LIMITS } from "./server.ts";
 import { openStore } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -29,7 +24,7 @@ const USAGE = `apposd: an appOS host on this machine; each live file runs walled
   apposd start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
                [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
       Serves the host. ${PORT_USAGE}
-      Use whole numbers for --box-memory-mb (at least ${MIN_MEMORY_MB}) and --call-ms (1 to ${MAX_CALL_MS}).
+      --box-memory-mb and --call-ms are each box's limits; start refuses ones Pinboard's sandbox can't use.
       --origin is the address appOS reaches it at, https on port 443 with no port in it
       (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
       on port 80, which appOS on this machine can use.
@@ -173,20 +168,29 @@ async function main(argv: string[]): Promise<number> {
     const origin = values.origin ?? (port === 80 ? "http://localhost" : `http://localhost:${port}`);
     const callMs = Number(values["call-ms"] ?? DEFAULT_LIMITS.callMs);
     const memoryMb = Number(values["box-memory-mb"] ?? DEFAULT_LIMITS.memoryMb);
+    const limits = { memoryMb, callMs };
     const host = await createApposd({
       dataDir,
       origin,
       alwaysOn: values["always-on"] === true,
       localNetwork: values["local-network"] === true,
-      limits: { memoryMb, callMs },
+      limits,
       maxBoxes: int(values["max-boxes"], "--max-boxes", 32),
     });
     try {
-      await checkBoxes();
+      await checkBoxes(limits);
     } catch (e) {
       await host.close();
+      // The check box's other options are fixed, so a refusal of its options is a refusal of the limits.
+      if (e instanceof SandboxError && e.code === "invalid-options")
+        throw new Usage(
+          `the box limits can't be used, so the host won't start (--box-memory-mb sets limits.memoryMb, --call-ms limits.callMs): ${e.message.replace(/^createSandbox: /, "")}`,
+        );
       const linux = process.platform === "linux" ? `\nOn Linux, see README.md's "Run it on Linux" for bubblewrap and AppArmor.` : "";
-      throw new Error(`this machine can't run a file's box, so the host won't start: ${e instanceof Error ? e.message : String(e)}${linux}`, { cause: e });
+      throw new Error(
+        `an empty box couldn't run on this machine with --box-memory-mb ${memoryMb} and --call-ms ${callMs}, so the host won't start: ${e instanceof Error ? e.message : String(e)}${linux}`,
+        { cause: e },
+      );
     }
     const server = await listenFetch({ fetch: host.fetch }, { port, host: values.listen ?? "127.0.0.1" });
     console.error(`[apposd] listening on ${values.listen ?? "127.0.0.1"}:${server.port}, data in ${dataDir}`);
@@ -259,7 +263,6 @@ main(process.argv.slice(2)).then(
   (e: unknown) => {
     if (
       e instanceof Usage ||
-      e instanceof BoxLimitsError ||
       (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))
     ) {
       console.error(`apposd: ${e.message}`);

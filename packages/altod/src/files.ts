@@ -77,13 +77,19 @@ function commitsOf(path: string): string {
 
 /** A call the file can't answer: its status and the JSON the shell gets. */
 /**
- * Starts an empty box, calls it and stops it, so a machine that can't wall a box in (no bubblewrap, or AppArmor keeping
- * it from making namespaces) says so before the host serves, not at every file's first call.
+ * Starts an empty box with the host's limits, calls it and stops it, so limits Pinboard's sandbox refuses, or a machine
+ * that can't wall a box in (no bubblewrap, or AppArmor keeping it from making namespaces), say so before the host
+ * serves, not at every file's first call.
  */
-export async function checkBoxes(): Promise<void> {
+export async function checkBoxes(limits: BoxLimits): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), "apposd-check-"));
   try {
-    const box = await createSandbox({ modules: { "check.js": 'export default { fetch: () => new Response("ok") };' }, mainModule: "check.js", files: dir });
+    const box = await createSandbox({
+      modules: { "check.js": 'export default { fetch: () => new Response("ok") };' },
+      mainModule: "check.js",
+      files: dir,
+      limits,
+    });
     try {
       const text = await (await box.fetch(new Request("http://check/"))).text();
       if (text !== "ok") throw new Error(`an empty box answered ${JSON.stringify(text)}`);

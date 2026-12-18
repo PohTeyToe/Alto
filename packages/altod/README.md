@@ -311,9 +311,9 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   reach it from the browser. Leave it off for a public address.
 - `--listen` (127.0.0.1) and `--port` (8787): where it listens. For `--port`, enter a number from 1 to 65535 using
   only decimal digits. Keep it on 127.0.0.1 behind a proxy on the same machine.
-- `--box-memory-mb` (256) limits each box's resident memory. Use a whole number of at least 96 MB.
-- `--call-ms` (10000) limits how long a box can take to load the app or answer a call. Use a whole number from
-  1 to 2147483647 ms. A very short limit can time out while the app loads.
+- `--box-memory-mb` (256) limits each box's resident memory, and `--call-ms` (10000) how long a box can take to load
+  the app or answer a call. Pinboard's sandbox sets what they may be. `start` runs an empty box with them first, and
+  won't serve if the sandbox refuses them or the box can't load and answer within them, saying why.
 - `--max-boxes` (32): how many files run at once.
 - `--data` is where apposd keeps everything. The default is `~/Library/Application Support/apposd` on macOS, and
   `$XDG_DATA_HOME/apposd` (`~/.local/share/apposd`) on Linux. `init` creates the folder with mode `0700`.
