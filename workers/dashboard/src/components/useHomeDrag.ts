@@ -1,22 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import type { HomePositions } from "../lib/apps";
-import { dropPoint, positionIcons } from "./home-grid";
 import { pressDrag, type Press } from "./press-drag";
 
 /** Time for the other icons to slide to their new places, and for a dropped one to settle into its own. */
 const SLIDE_MS = 200;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-/** How far outside the dock an icon's centre still counts as over it. */
+/** How far above the dock an icon's centre still counts as over it. */
 const DOCK_REACH = 12;
 
 /** Where Home's icons are: their ids in the grid's order, and in the dock's. */
 export interface HomeLayout {
   grid: string[];
   dock: string[];
-  positions: HomePositions;
 }
-type Zone = "grid" | "dock";
+type Zone = keyof HomeLayout;
 
 interface Options {
   layout: HomeLayout;
@@ -33,13 +30,11 @@ interface Options {
 }
 
 interface Gesture extends Press {
-  /** The pointer relative to the tile centre, which stays put even when the dock and grid size it differently. */
+  /** The pointer, from the icon's top left corner, when the drag began. */
   grabX: number;
   grabY: number;
   /** The layout when the drag began. */
   from: HomeLayout;
-  slots: ReturnType<typeof resting>[];
-  ground: boolean;
 }
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -51,16 +46,11 @@ function resting(el: HTMLElement) {
   return { left: r.left - m.m41, top: r.top - m.m42, width: r.width, height: r.height };
 }
 
-const sameOrder = (a: HomeLayout, b: HomeLayout) => a.grid.join() === b.grid.join() && a.dock.join() === b.dock.join();
-
-function tileCentre(li: HTMLElement) {
-  const r = li.querySelector(".icon-tile")!.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-}
+const same = (a: HomeLayout, b: HomeLayout) => a.grid.join() === b.grid.join() && a.dock.join() === b.dock.join();
 
 /**
  * Drag-to-move for Home's icons, `<li data-id>` in two lists: the grid and the dock. An icon moves among its list's
- * others, onto open ground, or into the other list.
+ * others, or into the other list, as on a phone's home screen.
  *
  * The press itself (a mouse's few pixels, a touch's hold) is pressDrag's, as the tab strip's. While an icon is dragged the page shows where it would land: each time it is over a new place the
  * layout changes (onMove), and the others slide there from where they were (FLIP). The tab strip's own drag is
@@ -71,18 +61,6 @@ export function useHomeDrag(options: Options) {
   opts.current = options;
   const grid = useRef<HTMLUListElement>(null);
   const dock = useRef<HTMLUListElement>(null);
-
-  useLayoutEffect(() => {
-    if (grid.current) positionIcons(grid.current, options.layout.positions);
-  }, [options.layout]);
-  const positioned = options.layout.positions.size > 0;
-  useLayoutEffect(() => {
-    const ul = grid.current;
-    if (!ul || !positioned) return;
-    const watch = new ResizeObserver(() => positionIcons(ul, opts.current.layout.positions));
-    watch.observe(ul);
-    return () => watch.disconnect();
-  }, [positioned]);
 
   const [api] = useState(() => {
     const lists = () => [grid.current, dock.current].filter((el): el is HTMLUListElement => el !== null);
@@ -96,16 +74,11 @@ export function useHomeDrag(options: Options) {
 
     function begin(s: Gesture) {
       const li = find(s.id);
-      if (!li || !grid.current) return false;
-      const at = tileCentre(li);
-      s.grabX = s.startX - at.x;
-      s.grabY = s.startY - at.y;
+      if (!li) return false;
+      const r = li.getBoundingClientRect();
+      s.grabX = s.startX - r.left;
+      s.grabY = s.startY - r.top;
       s.from = opts.current.layout;
-      const origin = grid.current.getBoundingClientRect();
-      s.slots = cells(grid.current).map((cell) => {
-        const r = resting(cell);
-        return { ...r, left: r.left - origin.left, top: r.top - origin.top };
-      });
       for (const list of lists()) list.classList.add("reordering");
       document.documentElement.classList.add("app-reordering");
       opts.current.onDragStart();
@@ -121,72 +94,47 @@ export function useHomeDrag(options: Options) {
       li.classList.add("is-dragging");
       li.style.transition = "none";
       li.style.transform = "";
-      const at = tileCentre(li);
-      const x = s.x - s.grabX;
-      const y = s.y - s.grabY;
-      li.style.transform = `translate(${x - at.x}px, ${y - at.y}px)`;
-      return { x, y };
+      const r = li.getBoundingClientRect();
+      const left = s.x - s.grabX;
+      const top = s.y - s.grabY;
+      li.style.transform = `translate(${left - r.left}px, ${top - r.top}px)`;
+      return { x: left + r.width / 2, y: top + r.height / 2 };
     }
 
-    /** Hit-test the grid as it was at pickup. Passing over a neighbour can't rearrange it on the way to open ground. */
+    /** Where the dragged icon, its centre at (x, y), would land: the list it is over, and its place among that list's icons. */
     function place(s: Gesture, x: number, y: number): { zone: Zone; index: number } {
       const { layout, dockMax } = opts.current;
+      const was: Zone = layout.dock.includes(s.id) ? "dock" : "grid";
       const d = dock.current?.getBoundingClientRect();
-      const overDock = d && x >= d.left - DOCK_REACH && x <= d.right + DOCK_REACH && y >= d.top - DOCK_REACH && y <= d.bottom + DOCK_REACH;
-      const zone = overDock && (layout.dock.includes(s.id) || layout.dock.length < dockMax) ? "dock" : "grid";
-      if (zone === "grid") {
-        const origin = grid.current!.getBoundingClientRect();
-        x -= origin.left;
-        y -= origin.top;
-      }
-      const all = zone === "dock" ? cells(dock.current).map(resting) : s.slots;
-      const was = zone === "dock" ? layout.dock.indexOf(s.id) : s.from.grid.indexOf(s.id);
+      let zone: Zone = d && y > d.top - DOCK_REACH ? "dock" : "grid";
+      if (zone === "dock" && was !== "dock" && layout.dock.length >= dockMax) zone = "grid";
+      const all = cells(zone === "dock" ? dock.current : grid.current).map((li) => ({ id: li.dataset.id!, ...resting(li) }));
+      // Among its own list: the cell nearest it, its own included. From the other list: beside the nearest icon.
       let near = -1;
       let best = Infinity;
       all.forEach((c, i) => {
-        const dx = x - c.left - c.width / 2;
-        const dy = y - c.top - c.height / 2;
-        if (zone === "grid" && (i === was || Math.abs(dx) > c.width / 2 || Math.abs(dy) > c.height / 2)) return;
-        const dist = dx ** 2 + dy ** 2;
+        const dist = (c.left + c.width / 2 - x) ** 2 + (c.top + c.height / 2 - y) ** 2;
         if (dist < best) {
           best = dist;
           near = i;
         }
       });
-      s.ground = zone === "grid" && near < 0;
-      if (near < 0) return { zone, index: was >= 0 ? was : all.length };
-      if (was >= 0) return { zone, index: near };
-      // From the dock onto a placed icon: before it, so it takes that place (move) and the icon moves aside.
-      if (zone === "grid" && s.from.positions.has(s.from.grid[near])) return { zone, index: near };
+      if (near < 0) return { zone, index: 0 };
+      if (zone === was) return { zone, index: near };
+      // Before or after it, in the order the list fills: a desktop's columns (top to bottom, from the right), a
+      // phone's rows (left to right).
       const c = all[near];
-      const column = zone === "grid" && getComputedStyle(grid.current!).gridAutoFlow.startsWith("column");
-      const after = column ? y > c.top + c.height / 2 : x > c.left + c.width / 2;
+      const list = getComputedStyle((zone === "dock" ? dock.current : grid.current)!);
+      const after = list.gridAutoFlow.startsWith("column") ? y > c.top + c.height / 2 : x > c.left + c.width / 2 !== (list.direction === "rtl");
       return { zone, index: after ? near + 1 : near };
     }
 
     /** The layout changes under the drag: every other icon slides to its new place from where it shows now. */
     function move(s: Gesture, zone: Zone, index: number) {
       const { layout } = opts.current;
-      const { grid, dock, positions } = s.from;
-      const next: HomeLayout = { grid: grid.filter((id) => id !== s.id), dock: dock.filter((id) => id !== s.id), positions };
+      const next: HomeLayout = { grid: layout.grid.filter((id) => id !== s.id), dock: layout.dock.filter((id) => id !== s.id) };
       next[zone].splice(index, 0, s.id);
-      if (sameOrder(next, layout)) return;
-      // On an occupied place, the icons change order and the places stay put.
-      if (positions.size && zone === "grid" && !s.ground && !grid.includes(s.id)) {
-        // From the dock: it takes the place of the icon it is on, which positionIcons moves to the nearest free one.
-        // Every other icon keeps its own.
-        next.positions = new Map(positions);
-        const point = positions.get(grid[index]);
-        if (point) next.positions.set(s.id, point);
-        else next.positions.delete(s.id);
-      } else if (positions.size && zone === "grid" && !s.ground) {
-        next.positions = new Map(positions);
-        next.grid.forEach((id, i) => {
-          const point = positions.get(grid[i]);
-          if (point) next.positions.set(id, point);
-          else next.positions.delete(id);
-        });
-      }
+      if (same(next, layout)) return;
       const before = new Map(lists().flatMap(cells).map((li) => [li.dataset.id!, li.getBoundingClientRect()]));
       flushSync(() => opts.current.onMove(next));
       const slide = !reducedMotion();
@@ -221,21 +169,14 @@ export function useHomeDrag(options: Options) {
     }
 
     /** The gesture is over. A dragged icon stays where the layout has it, and glides there from under the pointer. */
-    function end(s: Gesture, drop: boolean) {
+    function end(s: Gesture) {
       const li = find(s.id);
       li?.classList.remove("is-lifted");
       if (s.phase !== "dragging") return;
-      const shown = li?.getBoundingClientRect();
-      const { layout } = opts.current;
-      let next = layout;
-      if (drop && s.ground && li && grid.current) {
-        const point = dropPoint(grid.current, li);
-        next = { ...layout, positions: new Map(layout.positions).set(s.id, point) };
-        flushSync(() => opts.current.onMove(next));
-      }
       for (const list of lists()) list.classList.remove("reordering");
       document.documentElement.classList.remove("app-reordering");
-      if (li && shown) {
+      if (li) {
+        const shown = li.getBoundingClientRect();
         li.classList.remove("is-dragging");
         li.style.transition = "none";
         li.style.transform = "";
@@ -258,10 +199,11 @@ export function useHomeDrag(options: Options) {
         if (press.current()?.phase === "dragging") return;
         for (const el of slid) el.style.transition = el.style.transform = "";
       }, SLIDE_MS + 40);
-      opts.current.onDrop(next, drop && (s.ground || !sameOrder(next, s.from)));
+      const { layout } = opts.current;
+      opts.current.onDrop(layout, !same(layout, s.from));
     }
 
-    const press = pressDrag<Gesture>({ lift, begin, drag, end }, (p) => ({ ...p, grabX: 0, grabY: 0, from: opts.current.layout, slots: [], ground: false }));
+    const press = pressDrag<Gesture>({ lift, begin, drag, end }, (p) => ({ ...p, grabX: 0, grabY: 0, from: opts.current.layout }));
 
     return {
       /** The grid's list and the dock's. */
@@ -270,7 +212,7 @@ export function useHomeDrag(options: Options) {
       /** Attach to each icon's pointerdown. */
       onPointerDown: press.onPointerDown,
       consumeClick: press.consumeClick,
-      dispose: () => press.finish(false),
+      dispose: () => press.finish(true),
     };
   });
 

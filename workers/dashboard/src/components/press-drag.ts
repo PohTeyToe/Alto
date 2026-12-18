@@ -75,10 +75,7 @@ export function pressDrag<P extends Press>(steps: Steps<P>, make: (press: Press)
   }
 
   function onUp(e: PointerEvent) {
-    if (!press || e.pointerId !== press.pointerId) return;
-    const drop = e.type === "pointerup";
-    if (drop && press.phase === "dragging" && (e.clientX !== press.x || e.clientY !== press.y)) onMove(e);
-    finish(drop);
+    if (press && e.pointerId === press.pointerId) finish(true);
   }
 
   /** Once an item is up, a moving finger drags it instead of scrolling. */
