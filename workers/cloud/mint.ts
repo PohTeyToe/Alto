@@ -17,6 +17,7 @@
 // Reached from three doors, all in workers/cloud/worker.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
 // LiveWorker (env.alto.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
+import { movedTo, storageDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { signBundle, signHead, webCryptoSigner, innerBundle } from "../dashboard/src/lib/swbn/integrity";
 import { bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
@@ -867,14 +868,17 @@ export class MintStore extends DurableObject<MintEnv> {
   async #keep(did: string, signed: Uint8Array) {
     try {
       // Kept whether or not it has a backend: Mint's builds are served by hash from here.
-      return await this.#appStore(did).put(signed, did, { frontendOnly: true });
+      // An app that moved to another DID builds there now; one that moved here keeps its store under the old DID.
+      const to = await movedTo((this.ctx as unknown as { exports: any }).exports, did);
+      if (to) throw new Error(`This app moved to ${to}.`);
+      return await (await this.#appStore(did)).put(signed, did, { frontendOnly: true });
     } catch (e) {
       throw new MintError("refused", `The cloud refused the build: ${e instanceof Error ? e.message : String(e)}`, 400);
     }
   }
 
-  #appStore(did: string): AppStoreStub {
-    return (this.ctx as unknown as { exports: any }).exports.AppStore.getByName(did);
+  async #appStore(did: string): Promise<AppStoreStub> {
+    return (this.ctx as unknown as { exports: any }).exports.AppStore.getByName(await storageDid((this.ctx as unknown as { exports: any }).exports, did));
   }
 
   /** The app's signer: its key, made on first use. */

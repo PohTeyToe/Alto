@@ -20,6 +20,8 @@ import { didFetcher, log, type Env } from "./worker";
 export const MOVE_HOLD_MS = 72 * 60 * 60 * 1000;
 /** How often a pending move's documents are read again. */
 const CHECK_MS = 60 * 60 * 1000;
+/** How long after a move commits devices are told (committed): well past the cloud's own cache of it (did-alias.ts). */
+export const SETTLE_MS = 5 * 60 * 1000;
 /** A watch reads the documents at most this often per DID; sooner, it answers what it last found. */
 const WATCH_GAP_MS = 60 * 1000;
 
@@ -63,9 +65,17 @@ export class DidMoves extends DurableObject<Env> {
     );
   }
 
-  /** Every committed move: what devices follow. The whole list, so the host never learns which apps a device has. */
-  committed(): DidMove[] {
-    return this.ctx.storage.sql.exec(`SELECT * FROM moves WHERE state = 'committed' ORDER BY at`).toArray().map(asMove);
+  /**
+   * Every committed move: what devices follow, the whole list, so the host never learns which apps a device has. A
+   * device sees a move only SETTLE_MS after it commits (`settled`), by when every isolate of the cloud has it too
+   * (did-alias.ts reads it unsettled, at most FRESH_MS old): no device runs the new DID before the cloud puts it on the
+   * old one's storage.
+   */
+  committed(settled = true): DidMove[] {
+    return this.ctx.storage.sql
+      .exec(`SELECT * FROM moves WHERE state = 'committed' AND at <= ? ORDER BY at`, settled ? Date.now() - SETTLE_MS : Number.MAX_SAFE_INTEGER)
+      .toArray()
+      .map(asMove);
   }
 
   /** What the host knows of `from`'s move, without reading anything. */
@@ -101,6 +111,10 @@ export class DidMoves extends DurableObject<Env> {
     const target = to ?? row?.to;
     const checked = target ? await checkMove(from, target, fetcher) : { ok: false as const, why: `${from}'s document names no AltoMovedTo` };
     const sql = this.ctx.storage.sql;
+    // The cloud keeps one storage identity for a chain of moves (did-alias.ts), so a move may only go to a DID that is
+    // in no committed move yet: no cycles, no two apps on one storage.
+    const taken = target && sql.exec(`SELECT 1 FROM moves WHERE state = 'committed' AND (to_did = ? OR from_did = ?) AND from_did != ?`, target, target, from).toArray().length > 0;
+    if (taken) Object.assign(checked, { ok: false, why: `${target} has a move of its own already` });
     if (checked.ok && target) {
       const fresh = !row || row.state !== "pending" || row.to !== target;
       const since = fresh ? now : row!.since;

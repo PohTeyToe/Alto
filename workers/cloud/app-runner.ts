@@ -1,5 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
+import { publicDid, storageDid } from "./did-alias";
 import { randomId, timingSafeEqual } from "./b64";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
@@ -324,6 +325,9 @@ export class AppRunner extends DurableObject<Env> {
     } catch {
       return fail("bad-call", "Missing call.", 400);
     }
+    // The DID this file's data is kept under (did-alias.ts): an app that moved to another DID still names its files by
+    // the one they were made under, whichever its caller named.
+    if (typeof call?.app === "string") call.app = await storageDid(this.ctx.exports, call.app);
     const res = await this.#handle(request, call).catch((e) => {
       if (e instanceof BuildRefused) return fail(e.refusal.error, e.refusal.message, e.refusal.status);
       // A deploy reset this object, Cloudflare dropped its connection, or its facet was replaced for a new build,
@@ -1094,8 +1098,9 @@ export class AppRunner extends DurableObject<Env> {
     const ask = forkAsk(body);
     if (!ask) return fail("bad-request", "Send { app?, hash? }, or { app?, fork } to go on with one.", 400);
     const from: FileName = { app: meta.app, className: meta.className, name: meta.name };
-    const app = ask.app ?? meta.app;
-    if (!parseDid(app)) return fail("bad-request", "app is the DID of the app the copy belongs to.", 400);
+    if (ask.app !== undefined && !parseDid(ask.app)) return fail("bad-request", "app is the DID of the app the copy belongs to.", 400);
+    // The DID the copy's data is kept under (did-alias.ts), as for any file.
+    const app = ask.app === undefined ? meta.app : await storageDid(this.ctx.exports, ask.app);
     let to: FileName;
     if (ask.fork) {
       const ref = parseLiveWorkerId(ask.fork);
@@ -1403,7 +1408,8 @@ export class AppRunner extends DurableObject<Env> {
       const meta = this.#meta()!;
       const run = (async () => {
         await facet.__apposAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
-          app: meta.app,
+          // The app's newest DID (did-alias.ts): its files stay under the one they were made under.
+          app: await publicDid(this.ctx.exports, meta.app),
           owner: meta.owner,
           version: running.version,
           instance: { className: meta.className, name: meta.name, owner: meta.owner },
@@ -2342,7 +2348,8 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Who is in the file now, owner first: for its connections' adders' Settings (membersOnly). Null for another app's. */
-  platformMemberIds(input: { app: string; className: string }): string[] | null {
+  async platformMemberIds(input: { app: string; className: string }): Promise<string[] | null> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     if (!meta || meta.app !== input.app || meta.className !== input.className) return null;
     return [meta.owner, ...Object.keys(this.#grants().grants)];
@@ -2364,7 +2371,8 @@ export class AppRunner extends DurableObject<Env> {
    * `app` that `user` may write to. The owner's Settings lists one somebody else added.
    */
   async platformConnectionBind(input: { app: string; className: string; user: string; id: string; label: string; url: string }): Promise<{ ok: true } | { error: string; message: string }> {
-    const no = this.platformConnectionRefusal(input);
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
+    const no = await this.platformConnectionRefusal(input);
     if (no) return no;
     const meta = this.#meta()!;
     this.#kv.put("connections", { ...this.#boundConnections(), [input.id]: input.user });
@@ -2375,7 +2383,8 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Why `user` may not add a connection for this file of `app`, if so: asked before anything is kept, and again on binding. */
-  platformConnectionRefusal(input: { app: string; className: string; user: string }): { error: string; message: string } | null {
+  async platformConnectionRefusal(input: { app: string; className: string; user: string }): Promise<{ error: string; message: string } | null> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     const role = meta && meta.deleted === undefined && meta.app === input.app && meta.className === input.className ? this.#roleNow(input.user) : undefined;
     if (role !== "owner" && role !== "editor") return { error: "no-file", message: "Only a file's owner and editors add connections for it." };
@@ -2534,6 +2543,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** ShellEntry's GET /dbcr/<app DID>/start for one of this file's flows: where to send the person, or why not. */
   async oauthStart(input: { user: string | undefined; app: string; flow: string; back?: Flow["back"] }): Promise<{ url: string } | { refused: string }> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     if (!meta || meta.deleted !== undefined || meta.app !== input.app) return { refused: "not-found" };
     return startFlow(this.#kv, input.flow, input.user, input.back);
@@ -2545,6 +2555,7 @@ export class AppRunner extends DurableObject<Env> {
    * file's runtime, which redeems it. Answers how it went ("done", or a reason) and the shell's way back.
    */
   async oauthCallback(input: { user: string | undefined; app: string; state: string; cookie?: string; code?: string; error?: string }): Promise<{ outcome: string; back?: Flow["back"] }> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     if (!meta || meta.deleted !== undefined || meta.app !== input.app) return { outcome: "not-found" };
     const taken = takeFlow(this.#kv, input.state.slice(input.state.lastIndexOf(".") + 1), input.cookie, input.user);
@@ -2841,6 +2852,7 @@ export class AppRunner extends DurableObject<Env> {
     resource: string;
     device?: string;
   } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } })): Promise<{ grant: string; secret: string; role: Role } | AgentRefusal> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     if (!this.#agentFile(input.app, input.className)) return { error: "access_denied", description: "You don't have access to this file." };
     const role = this.#roleNow(input.user);
     if (!role) return { error: "access_denied", description: "You don't have access to this file." };
@@ -2858,17 +2870,20 @@ export class AppRunner extends DurableObject<Env> {
    * that isn't valid: nobody learns from it whether a file is there.
    */
   async platformAgentRedeem(input: { app: string; className: string; grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }): Promise<AgentTokens | AgentRefusal> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     return this.#agentTokens(input, "redeem", "This authorization code is not valid.");
   }
 
   /** Whose grant a refresh token is, when it is the grant's current one for `client`: nothing rotates or is revoked. */
   async platformAgentUser(input: { app: string; className: string; grant: string; secret: string; client: string }): Promise<string | undefined> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     if (!this.#agentFile(input.app, input.className)) return undefined;
     return this.#agents().userOf(input.grant, input.secret, input.client);
   }
 
   /** The token endpoint's refresh_token grant, against this file's grant; a file that is gone as a token that isn't valid. */
   async platformAgentRefresh(input: { app: string; className: string; grant: string; secret: string; client: string; resource?: string }): Promise<AgentTokens | AgentRefusal> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     return this.#agentTokens(input, "refresh", "This refresh token is not valid.");
   }
 
@@ -2911,6 +2926,7 @@ export class AppRunner extends DurableObject<Env> {
    * in Trash), or isn't theirs.
    */
   async platformAgentOf(input: { app: string; className: string; user: string; grant: string }): Promise<(AgentView & { file: string }) | null> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#agentFile(input.app, input.className);
     const g = meta && this.#agents().list().find((v) => v.id === input.grant && v.user === input.user);
     if (!meta || !g) return null;
@@ -2919,6 +2935,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** The person ends one of their own agents here from the Accounts page: as the Share sheet's Revoke. True when one went. */
   async platformAgentEnd(input: { app: string; className: string; user: string; grant: string }): Promise<boolean> {
+    input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     if (!meta || meta.app !== input.app || meta.className !== input.className) return false;
     const g = this.#agents().get(input.grant);

@@ -19,11 +19,12 @@
 // carry is left on the origin it leaves. The old copy also refuses the carry while any page of it is open
 // (workers/sandbox/src/carry.ts), which covers a frame that was open before the follow started.
 //
-// Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), one running now (what it writes
-// meanwhile would stay behind), and one with a cloud backend: its LiveWorkers, deployments and Drive entries are keyed
-// by DID in the cloud, which doesn't carry them over yet.
+// An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
+// one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
+//
+// Not followed yet: an app pinned to a key (the person narrowed it to that key's builds), and one running now (what it
+// writes meanwhile would stay behind).
 import { getApp, listApps, replaceBundle, updateApp, verifySigned, type AppSummary, type InstalledApp } from "./apps";
-import { appManifest } from "./hosted";
 import { pinOf } from "./app-source";
 import { runningApps } from "./logs";
 import { bootTarget, copyKeyOf, newPlacement, salts } from "./origins";
@@ -76,7 +77,6 @@ export async function moveStatus(did: string): Promise<DidMove | undefined> {
 export function holdsBack(app: InstalledApp, running: readonly string[]): string | undefined {
   if (app.remote) return "an app from a URL has no DID";
   if (pinOf(app.source)) return "it's pinned to its key";
-  if (appManifest(app).backend) return "its cloud data can't move yet";
   if (running.includes(app.id)) return "it's open";
   return undefined;
 }

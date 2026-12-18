@@ -11,6 +11,7 @@
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
+import { storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { instanceName } from "./routing";
@@ -53,7 +54,9 @@ export async function toHome(
   exports: any,
   opts: { user: string; holder: string; serving: Call["serving"] & {}; path: string; headers: Headers; body: Uint8Array<ArrayBuffer>; signal?: AbortSignal },
 ): Promise<Response | undefined> {
-  const { user, holder } = opts;
+  const { user } = opts;
+  // The role's app, by the DID its data is kept under (did-alias.ts).
+  const holder = await storageDid(exports, opts.holder);
   const home: { className: string; name: string } | null = await exports.AppStore.getByName(holder).homeOf(user);
   if (!home) return undefined;
   const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: opts.serving };

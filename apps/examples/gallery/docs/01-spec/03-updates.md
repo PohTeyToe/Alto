@@ -99,7 +99,9 @@ A `did:web` app can move to another DID: a new domain, or a new path. The DID de
 3. Alto Cloud holds the move **pending for 72 hours**, reading both documents again every hour. App info shows "Moving to … on …" on every device, and `GET /api/cloud/did-moves?from=<old DID>` on Alto says where it stands (and reads the documents again). Installs keep running the old DID. If either document stops pointing at the other, or can't be read, the move is cancelled at once; pointing again starts the 72 hours over.
 4. After 72 hours the move commits, for good. Each Alto takes the new DID's newest build from its document's feed, carries the app's data on that device to the new DID's origin (IndexedDB, localStorage, private files; copied, then checked all there, while the old copy keeps it), and only then switches the app. It does that only while the app is closed: opening it meanwhile waits a moment, and an app open in another tab or window moves once it's closed. Its files, place on Home and this device's permissions go with it; permissions kept in your account (AI, notifications, GitHub) are asked again. Builds from then on must be signed by a key the new DID lists.
 
-Not yet: an app with a cloud backend (its LiveWorkers stay under the old DID, so it doesn't move), an app pinned to a key, and sites that embed apps with `@assistant-ui/appos-host` (they keep running the old DID).
+An app's cloud backend moves with it: once the move commits, Alto Cloud runs the new DID on the old one's LiveWorkers, files and settings, for every device, whichever DID it still runs. Nothing is copied. Builds, deployments and secrets go to the new DID from then on: the old one takes none. The new DID shouldn't keep backend data of its own before the move: whatever it has is set aside.
+
+Not yet: an app pinned to a key, and sites that embed apps with `@assistant-ui/appos-host` (they keep running the old DID).
 
 ## updates.json
 

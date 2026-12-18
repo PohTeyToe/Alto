@@ -18,6 +18,7 @@
 //
 // A resource is a file's address, or a URL under it: its grants live on the file's runner. Or an agent session's MCP
 // server (/agents/<id>/mcp, agent-sessions.ts): its grants live on the session (AgentSession), which answers the same calls.
+import { storageDid } from "./did-alias";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import {
   APPOS_CLIENTS,
@@ -97,12 +98,13 @@ const oauthError = (error: string, description: string, status = 400) => ok({ er
 const pageError = (error: string, message: string, status = 400, extra: Record<string, unknown> = {}) => ok({ error, message, ...extra }, status);
 
 /** The file a request names, as a token's claims or a grant's: its app and LiveWorker id. */
-function runnerOf(exports: any, app: string, id: string) {
+async function runnerOf(exports: any, app: string, id: string) {
   // An agent session's grants: on its own object, which answers as a runner does.
   if (app === SESSION_APP) return SESSION_ID.test(id) ? { stub: exports.AgentSession.getByName(id), className: "session" } : undefined;
   const ref = parseLiveWorkerId(id);
   if (!ref || ref.host !== "cloud") return undefined;
-  return { stub: exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key })), className: ref.name };
+  // Named by the DID the file's data is kept under (did-alias.ts); the runner maps the app it is asked about the same way.
+  return { stub: exports.AppRunner.getByName(instanceName(await storageDid(exports, app), { className: ref.name, name: ref.key })), className: ref.name };
 }
 
 /** A body as text, at most `max` bytes of it, capped as it arrives (a chunked body declares no length). */
@@ -471,7 +473,7 @@ async function fileAgents(user: string, deps: OAuthDeps): Promise<Response> {
   const noted: { app: string; lw: string; grant: string }[] = await ws.fileAgents();
   const agents = await Promise.all(
     noted.map(async (n) => {
-      const runner = runnerOf(deps.exports, n.app, n.lw);
+      const runner = await runnerOf(deps.exports, n.app, n.lw);
       const got: (Record<string, unknown> & { file: string; at: number }) | null = runner ? await runner.stub.platformAgentOf({ app: n.app, className: runner.className, user, grant: n.grant }).catch(() => undefined) : null;
       if (got === null) await ws.forgetFileAgent(n);
       return got ? { ...got, app: n.app, lw: n.lw } : undefined;
@@ -483,7 +485,7 @@ async function fileAgents(user: string, deps: OAuthDeps): Promise<Response> {
 /** The Accounts page's Sign out on an agent: ends the person's own grant on that file, as the Share sheet's Revoke does. */
 async function endFileAgent(body: Record<string, unknown> | null, user: string, deps: OAuthDeps): Promise<Response> {
   const str = (k: string) => (typeof body?.[k] === "string" ? (body[k] as string) : "");
-  const runner = runnerOf(deps.exports, str("app"), str("lw"));
+  const runner = await runnerOf(deps.exports, str("app"), str("lw"));
   const ended: boolean = runner ? await runner.stub.platformAgentEnd({ app: str("app"), className: runner.className, user, grant: str("id") }) : false;
   await deps.exports.Workspace.getByName(user).forgetFileAgent({ app: str("app"), lw: str("lw"), grant: str("id") });
   return ended ? ok({ ended: str("id") }) : pageError("no-agent", "No such agent.", 404);
@@ -508,7 +510,7 @@ async function decide(body: Record<string, unknown> | null, user: string, deps: 
   const state = typeof r.st === "string" ? r.st : undefined;
   if (typeof r.dev === "string") {
     // A device sign-in (deviceRequest): nobody is sent anywhere, Allow or Deny.
-    const runner = runnerOf(exports, str("app"), str("lw"));
+    const runner = await runnerOf(exports, str("app"), str("lw"));
     if (!runner) return pageError("invalid_request", "This request names no file.");
     return decideDevice(r, runner, user, body.allow, deps);
   }
@@ -518,7 +520,7 @@ async function decide(body: Record<string, unknown> | null, user: string, deps: 
     if (str("ckind") === "dcr") return ok({ denied: true });
     return ok({ redirect: redirectWith(str("ru"), { error: "access_denied", error_description: "The person declined.", state }, origin) });
   }
-  const runner = runnerOf(exports, str("app"), str("lw"));
+  const runner = await runnerOf(exports, str("app"), str("lw"));
   if (!runner) return pageError("invalid_request", "This authorization request names no file.");
   const made: { grant: string; secret: string } | { error: string; description: string } = await runner.stub.platformAgentConsent({
     app: str("app"),
@@ -636,13 +638,13 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
       return oauthError("expired_token", "This device code expired, or was used. Start again.");
     }
     const { made } = polled;
-    const runner = runnerOf(exports, made.app, made.lw);
+    const runner = await runnerOf(exports, made.app, made.lw);
     if (!runner) return oauthError("invalid_grant", "This device code is not valid.");
     secret = { app: made.app, id: made.lw, grant: made.grant };
     answer = await runner.stub.platformAgentRedeem({ app: made.app, className: runner.className, grant: made.grant, secret: deviceCode, client, device: true, ...(resource ? { resource } : {}) });
   } else if (grantType === "authorization_code") {
     const code = named;
-    const runner = code && runnerOf(exports, code.app, code.id);
+    const runner = code && await runnerOf(exports, code.app, code.id);
     if (!code || !runner) return oauthError("invalid_grant", "This authorization code is not valid.");
     secret = code;
     answer = await runner.stub.platformAgentRedeem({
@@ -657,7 +659,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     });
   } else if (grantType === "refresh_token") {
     const rt = named;
-    const runner = rt && runnerOf(exports, rt.app, rt.id);
+    const runner = rt && await runnerOf(exports, rt.app, rt.id);
     if (!rt || !runner) return oauthError("invalid_grant", "This refresh token is not valid.");
     secret = rt;
     // Membership first, before the refresh token rotates: a refusal for not knowing leaves the client's token good.
@@ -714,7 +716,7 @@ async function revoke(request: Request, deps: OAuthDeps): Promise<Response> {
       if (!(e instanceof TokenError)) throw e;
     }
   }
-  const runner = target && runnerOf(deps.exports, target.app, target.id);
+  const runner = target && await runnerOf(deps.exports, target.app, target.id);
   if (target && runner && (await runner.stub.platformAgentRevoke(target.grant, client, target.proof))) deps.log("oauth-revoke", {});
   return new Response(null, { status: 200, headers: { "Cache-Control": "no-store" } });
 }

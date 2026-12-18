@@ -1,6 +1,7 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { movedTo, publicDid, storageDid } from "./did-alias";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -321,9 +322,12 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   // own origins (the dashboard forwards the request at its own URL, and only writes from that origin).
   const origin = new URL(request.url).origin;
   const fromShell = () => shellOrigins(env).includes(origin);
-  const runnerOf = (app: string, liveWorker: string) => {
+  // A file of `app` in the cloud, named by the DID its data is kept under (did-alias.ts), which its runner checks calls by.
+  const runnerOf = async (app: string, liveWorker: string) => {
     const ref = parseLiveWorkerId(liveWorker);
-    return ref && ref.host === "cloud" ? { ref, stub: exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key })) } : undefined;
+    if (!ref || ref.host !== "cloud") return undefined;
+    const kept = await storageDid(exports, app);
+    return { ref, app: kept, stub: exports.AppRunner.getByName(instanceName(kept, { className: ref.name, name: ref.key })) };
   };
   /** What a custom connection is added for, as the shell names it: the app, and one of its files the person may write to. */
   const customInput = async (b: Record<string, unknown>): Promise<CustomInput | Response> => {
@@ -336,9 +340,9 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
     if (typeof url !== "string") return fail("bad-request", "Send { app, url }.", 400);
     if (liveWorker !== undefined) {
-      const file = typeof liveWorker === "string" ? runnerOf(app, liveWorker) : undefined;
+      const file = typeof liveWorker === "string" ? await runnerOf(app, liveWorker) : undefined;
       if (!file) return fail("bad-request", "liveWorker is the id of one of the app's files in the Alto cloud.", 400);
-      const no: { error: string; message: string } | null = await file.stub.platformConnectionRefusal({ app, className: file.ref.name, user });
+      const no: { error: string; message: string } | null = await file.stub.platformConnectionRefusal({ app: file.app, className: file.ref.name, user });
       if (no) return fail(no.error, no.message, 403);
     }
     return { app, url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
@@ -347,8 +351,8 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   const added = async (c: CustomSummary | { refused: RefusalCode; message: string }, via: string): Promise<Response> => {
     if ("refused" in c) return refused(c);
     if (c.liveWorker) {
-      const file = runnerOf(c.app, c.liveWorker)!;
-      const bound: { ok: true } | { error: string; message: string } = await file.stub.platformConnectionBind({ app: c.app, className: file.ref.name, user, id: c.id, label: c.label, url: c.url });
+      const file = (await runnerOf(c.app, c.liveWorker))!;
+      const bound: { ok: true } | { error: string; message: string } = await file.stub.platformConnectionBind({ app: file.app, className: file.ref.name, user, id: c.id, label: c.label, url: c.url });
       if ("error" in bound) {
         await account.removeCustom(c.id);
         return fail(bound.error, bound.message, 403);
@@ -363,9 +367,9 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       // Uses name only the file's members now; who left is a count (membersOnly).
       const custom = await Promise.all(
         s.custom.map(async (c) => {
-          const file = c.uses && c.liveWorker ? runnerOf(c.app, c.liveWorker) : undefined;
+          const file = c.uses && c.liveWorker ? await runnerOf(c.app, c.liveWorker) : undefined;
           if (!c.uses) return c;
-          const members: string[] | null | undefined = file ? await file.stub.platformMemberIds({ app: c.app, className: file.ref.name }).catch(() => undefined) : undefined;
+          const members: string[] | null | undefined = file ? await file.stub.platformMemberIds({ app: file.app, className: file.ref.name }).catch(() => undefined) : undefined;
           return membersOnly(c, members ?? undefined);
         }),
       );
@@ -416,13 +420,13 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       const app = new URL(request.url).searchParams.get("app") ?? undefined;
       if (!CUSTOM_ID.test(id)) return fail("not-found", "No such connection.", 404);
       const gone: { removed: boolean; app?: string; liveWorker?: string } = await account.removeCustom(id, app);
-      if (gone.removed && gone.app && gone.liveWorker) await runnerOf(gone.app, gone.liveWorker)?.stub.platformConnectionUnbind({ id, user }).catch(() => {});
+      if (gone.removed && gone.app && gone.liveWorker) (await runnerOf(gone.app, gone.liveWorker))?.stub.platformConnectionUnbind({ id, user }).catch(() => {});
       if (gone.removed) log("connection-removed", { app: gone.app });
       if (gone.removed || app !== undefined) return json({ removed: gone.removed });
       // Not theirs: one somebody else added for a file of theirs, which its owner takes off the file (Settings).
       const shared = ((await account.summary()) as ConnectionsSummary).shared.find((c) => c.id === id);
       if (!shared) return json({ removed: false });
-      const off: { removed: boolean } = (await runnerOf(shared.app, shared.liveWorker)?.stub.platformConnectionUnbind({ id, user })) ?? { removed: false };
+      const off: { removed: boolean } = (await (await runnerOf(shared.app, shared.liveWorker))?.stub.platformConnectionUnbind({ id, user })) ?? { removed: false };
       // The file is gone, or no longer lists it: nothing left to show.
       if (!off.removed) await account.forgetShared(id);
       else log("connection-removed", { app: shared.app, via: "owner" });
@@ -550,8 +554,34 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */
-  storeFeed(did: string): Promise<Upload[]> {
-    return this.ctx.exports.AppStore.getByName(did).published();
+  async storeFeed(did: string): Promise<Upload[]> {
+    return (await this.#storeOf(did)).published();
+  }
+
+  /** `did`'s app's store, under the DID its data is kept by (did-alias.ts). */
+  async #storeOf(did: string): Promise<any> {
+    return this.ctx.exports.AppStore.getByName(await storageDid(this.ctx.exports, did));
+  }
+
+  /**
+   * `items` with each `app` (and an `/a/<DID>/…` path) naming the app by its newest DID (did-alias.ts): the cloud keeps
+   * what it stores under the DID the app's data was made under.
+   */
+  async #newest<T extends { app: string; path?: string }>(items: T[]): Promise<T[]> {
+    return Promise.all(
+      items.map(async (i) => {
+        const did = await publicDid(this.ctx.exports, i.app);
+        if (did === i.app) return i;
+        const path = typeof i.path === "string" && i.path.startsWith(`/a/${encodeURIComponent(i.app)}/`) ? `/a/${encodeURIComponent(did)}/${i.path.slice(`/a/${encodeURIComponent(i.app)}/`.length)}` : i.path;
+        return { ...i, app: did, ...(path !== undefined ? { path } : {}) };
+      }),
+    );
+  }
+
+  /** A refusal for a DID that moved to another (did-alias.ts movedTo): its app takes builds and secrets there now. */
+  async #movedOut(did: string): Promise<Response | undefined> {
+    const to = await movedTo(this.ctx.exports, did);
+    return to ? fail("moved", `This app moved to ${to}: publish, deploy and set secrets as ${to}.`, 409, { to }) : undefined;
   }
 
   storeHeads(dids: string[]): Promise<Record<string, Upload>> {
@@ -654,6 +684,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     } catch {
       user = undefined;
     }
+    // The DID the file's data is kept under (did-alias.ts): the runner checks the flow by it.
+    app = await storageDid(this.ctx.exports, app);
     const runner = this.ctx.exports.AppRunner.getByName(instanceName(app, target));
     if (route === "start") {
       const back = shellReturn(q, shellOrigins(this.env));
@@ -751,7 +783,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const store = this.ctx.exports.AppStore.getByName(hit.app);
     const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(ref.name, ref.key, user), store.latest()]);
     if (!role) return none();
-    return json({ app: hit.app, id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
+    // Drive keeps the DID the file was made under; devices know its app by its newest (did-alias.ts).
+    return json({ app: await publicDid(this.ctx.exports, hit.app), id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
   }
 
   /**
@@ -760,11 +793,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);
-    if (path === "/drive" && request.method === "GET") return json(await drive.list());
+    if (path === "/drive" && request.method === "GET") {
+      // Drive keeps the DID each file was made under; devices know its app by its newest (did-alias.ts).
+      const listed = (await drive.list()) as ReturnType<Drive["list"]>;
+      return json({ ...listed, files: await this.#newest(listed.files) });
+    }
     const body = request.method === "POST" ? ((await jsonBody(request)) as Record<string, unknown> | null) : null;
     if (path === "/drive" && request.method === "POST") {
       const op = driveOp(body);
       if (!op) return fail("bad-request", "Send { op: rename | move | mkdir | folder | rmdir, … }.", 400);
+      if ("app" in op && typeof op.app === "string") op.app = await storageDid(this.ctx.exports, op.app);
       const r: ReturnType<Drive["change"]> = await drive.change(op);
       return r.error ? fail(r.error.code, r.error.message, r.error.status) : json(r);
     }
@@ -804,7 +842,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
       const did = didIn(latest[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const r: Deployed | null = await this.ctx.exports.AppStore.getByName(did).latest();
+      const r: Deployed | null = await (await this.#storeOf(did)).latest();
       return r
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
         : fail("not-found", "The cloud has no build of this app.", 404);
@@ -838,13 +876,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const by = parts[1] === "bundles" ? await this.#user(request) : "";
       if (by === undefined) return fail("signed-out", "Sign in to upload app backends.", 401);
+      const moved = await this.#movedOut(did);
+      if (moved) return moved;
       const q = url.searchParams;
       if (request.method === "PUT") {
         const [hash, upload, n] = [q.get("hash") ?? "", q.get("upload") ?? "", Number(q.get("part"))];
         if (!BUNDLE_HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
           return fail("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
         }
-        if (!(await this.ctx.exports.AppStore.getByName(did).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 404);
+        if (!(await (await this.#storeOf(did)).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 404);
         const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
         if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
         try {
@@ -859,13 +899,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       to.searchParams.set("did", did);
       if (by) to.searchParams.set("by", by);
       else to.searchParams.set("publish", "");
-      return this.ctx.exports.AppStore.getByName(did).fetch(new Request(to, { method: "POST", body: request.body, headers: { "content-length": request.headers.get("content-length") ?? "" } }));
+      return (await this.#storeOf(did)).fetch(new Request(to, { method: "POST", body: request.body, headers: { "content-length": request.headers.get("content-length") ?? "" } }));
     }
     const m =/^\/bundles\/([^/]+)(?:\/((?:[0-9a-f]{64}){1,2}))?(\/info)?$/.exec(path);
     if (m) {
       const did = didIn(m[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const store = this.ctx.exports.AppStore.getByName(did);
+      const store = await this.#storeOf(did);
       // Read-only and public, for every app, members-only store apps' too: the hash is the capability. Anyone with a
       // share link, or a feed that lists the build, fetches it.
       if (request.method === "GET" && m[2] && m[3]) {
@@ -877,6 +917,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // GET and HEAD of a bundle by hash: the dashboard worker redirects them to BUNDLES itself (toBundle).
       if (request.method === "POST" && !m[2]) {
         if (!(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);
+        const moved = await this.#movedOut(did);
+        if (moved) return moved;
         return store.fetch(
           new Request(`https://store/put?did=${encodeURIComponent(did)}`, {
             method: "POST",
@@ -895,7 +937,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const to = new URL("https://store/put?publish");
       for (const name of ["at", "sig"]) if (url.searchParams.has(name)) to.searchParams.set(name, url.searchParams.get(name)!);
       to.searchParams.set("did", did);
-      return this.ctx.exports.AppStore.getByName(did).fetch(
+      const moved = await this.#movedOut(did);
+      if (moved) return moved;
+      return (await this.#storeOf(did)).fetch(
         new Request(to, {
           method: "POST",
           body: request.body,
@@ -914,7 +958,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       } catch {
         return fail("no-proof", "Send ?at=&sig=.", 403);
       }
-      const r = await this.ctx.exports.AppStore.getByName(did).remove(did, Number(q.get("at")), signature);
+      const r = await (await this.#storeOf(did)).remove(did, Number(q.get("at")), signature);
       return "error" in r ? fail(r.error, r.message, r.status) : json(r);
     }
     // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
@@ -930,8 +974,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       } catch {
         return fail("bad-secrets", "Send JSON.", 400);
       }
+      const moved = await this.#movedOut(did);
+      if (moved) return moved;
       // Verified in the app's store, where its DID document can be read (AppStore.setSecrets).
-      const r = await this.ctx.exports.AppStore.getByName(did).setSecrets(body, did);
+      const r = await (await this.#storeOf(did)).setSecrets(body, did);
       if ("error" in r) return fail(r.error, r.message, r.status);
       log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
       return json(r);
@@ -958,8 +1004,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const headers = new Headers(request.headers);
       headers.delete("x-appos-call");
       headers.set("x-appos-hook", hook[3]);
+      const kept = await storageDid(this.ctx.exports, did);
       return toRunner(
-        () => this.ctx.exports.AppRunner.getByName(instanceName(did, target)),
+        () => this.ctx.exports.AppRunner.getByName(instanceName(kept, target)),
         () => new Request("https://runner.invalid/_hook", { method: "POST", headers, body: request.body }),
       );
     }
@@ -1064,17 +1111,19 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // its name and folder (their Drive; a shared one's name is its owner's), and their folders.
       // And their Trash in every app, so a device without an app still lists (and restores) its deleted files.
       const per = await Promise.all(
-        ((await this.ctx.exports.Inbox.getByName(user).apps()) as string[]).map(async (did) => {
-          const store = this.ctx.exports.AppStore.getByName(did);
+        ((await this.ctx.exports.Inbox.getByName(user).apps()) as string[]).map(async (kept) => {
+          // Noted under the DID the app's data is kept by; listed under its newest (did-alias.ts).
+          const did = await publicDid(this.ctx.exports, kept);
+          const store = this.ctx.exports.AppStore.getByName(kept);
           const [liveWorkers, trashed, latest]: [ReturnType<AppStore["liveWorkersOf"]>, ReturnType<AppStore["trashOf"]>, Deployed | null] = await Promise.all([
             store.liveWorkersOf(user),
             store.trashOf(user),
             store.latest(),
           ]);
           if (!latest) return { files: [], trash: [] };
-          const src = bundleUrl(did, latest.bundleHash);
+          const src = bundleUrl(latest.did, latest.bundleHash);
           return {
-            files: liveWorkers.map(({ owner, ...a }) => ({ ...a, owner: owner ?? user, app: { did, src } })),
+            files: liveWorkers.map(({ owner, ...a }) => ({ ...a, owner: owner ?? user, kept, app: { did, src } })),
             trash: trashed.map((t) => ({ id: t.id, ...(t.title ? { title: t.title } : {}), deleted: t.deleted, app: { did, src } })),
           };
         }),
@@ -1103,7 +1152,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           const theirs = files.filter((f) => f.owner === o);
           const [got, theirHandle]: [((DriveFile & { path?: string[] }) | null)[], string | null] = await Promise.all([
             this.ctx.exports.Drive.getByName(o)
-              .names(theirs.map((f) => ({ app: f.app.did, id: f.id })))
+              .names(theirs.map((f) => ({ app: f.kept, id: f.id })))
               .catch(() => theirs.map(() => null)),
             directory.handleOf(o),
           ]);
@@ -1115,8 +1164,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         handle,
         folders: mine.folders,
         trash: per.flatMap((p) => p.trash),
-        files: files.map(({ owner, ...f }) => {
-          const d = named.get(`${f.app.did} ${f.id}`);
+        files: files.map(({ owner, kept, ...f }) => {
+          const d = named.get(`${kept} ${f.id}`);
           return {
             ...f,
             ...(d ? { title: d.name, ...(owner === user && d.folder && d.folder !== ROOT ? { folder: d.folder } : {}), ...(d.path ? { path: d.path } : {}) } : {}),
@@ -1136,18 +1185,18 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
-      return json({ notifications: await this.ctx.exports.Inbox.getByName(user).list() });
+      return json({ notifications: await this.#newest((await this.ctx.exports.Inbox.getByName(user).list()) as { app: string; path?: string }[]) });
     }
     // Shares waiting on this person (AppRunner #sendInvite): GET lists them, POST { app, id, accept } answers one.
     if (path === "/invites" && request.method === "GET") {
-      return json({ invites: await this.ctx.exports.Inbox.getByName(user).invites() });
+      return json({ invites: await this.#newest((await this.ctx.exports.Inbox.getByName(user).invites()) as { app: string }[]) });
     }
     if (path === "/invites" && request.method === "POST") {
       const body = (await jsonBody(request)) as { app?: unknown; id?: unknown; accept?: unknown } | null;
       const app = typeof body?.app === "string" ? body.app : "";
       const ref = typeof body?.id === "string" ? parseLiveWorkerId(body.id) : null;
       if (!parseDid(app) || !ref || ref.host !== "cloud" || typeof body?.accept !== "boolean") return fail("bad-request", "Send { app, id, accept }.", 400);
-      const runner = this.ctx.exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key }));
+      const runner = this.ctx.exports.AppRunner.getByName(instanceName(await storageDid(this.ctx.exports, app), { className: ref.name, name: ref.key }));
       const r: { ok: true } | { error: string; message: string; status: number } = await runner.platformAnswerInvite(user, body.accept);
       // Gone at the file (withdrawn, expired, deleted): gone from their Home too.
       if ("error" in r) {
