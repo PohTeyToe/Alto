@@ -1,24 +1,25 @@
-// The ways to get a new app: the header's plus, Home's gooey plus and its Add menu.
-import { Suspense, lazy, useRef, useState } from "react";
+// The ways to get a new app: the header's plus (its New app dialog, StartDialog.tsx) and Home's Add menu.
+import { Suspense, lazy, useState } from "react";
 import { useNavigate } from "react-router";
 import { openWhenReady } from "../lib/opening";
 import { AGENTS_DOCS } from "../name";
 import { IconButton } from "./Button";
 import { useAppFilePicker } from "./DropToInstall";
 import type { IconName } from "./Icon";
-import { Menu, MenuItem, MenuSeparator } from "./Menu";
 import { localUrl, keepLocalUrl } from "../lib/local-url";
 import { localId } from "../lib/tab-ids";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
+const StartDialog = lazy(() => import("./StartDialog"));
 const AddAppSheet = lazy(() => import("./HomeSheets").then((m) => ({ default: m.AddAppSheet })));
 
 /** Each way, and the dialogs they open: render `dialogs`. */
 export function useNewApp() {
   const navigate = useNavigate();
   const file = useAppFilePicker();
-  const [sheet, setSheet] = useState<"create" | "url" | "local" | null>(null);
+  const [sheet, setSheet] = useState<"start" | "create" | "url" | "local" | null>(null);
   const close = () => setSheet(null);
+  const start = () => setSheet("start");
   const create = () => setSheet("create");
   const fromUrl = () => setSheet("url");
   const local = () => setSheet("local");
@@ -30,6 +31,7 @@ export function useNewApp() {
     { icon: "git-branch", label: "Build with agents", onClick: withAgents },
   ];
   return {
+    start,
     create,
     fromUrl,
     fromFile: file.pick,
@@ -40,6 +42,19 @@ export function useNewApp() {
       <>
         {file.input}
         <Suspense>
+          {sheet === "start" && (
+            <StartDialog
+              onClose={close}
+              onScratch={create}
+              onAssistant={() => navigate("/dev/chat")}
+              onCopy={async (app) => {
+                const { forkApp } = await import("../lib/fork");
+                const fork = await forkApp(app.id);
+                openWhenReady(fork.id, () => navigate(`/apps/${fork.id}`));
+              }}
+              more={[...actions.slice(1), { icon: "computer", label: "Local page", onClick: local }]}
+            />
+          )}
           {sheet === "create" && (
             // A new app is a draft: it opens in Developer, and is on Home once it is added from there.
             <CreateAppDialog
@@ -86,29 +101,14 @@ const LOCAL_COPY = {
   placeholder: "http://localhost:5173",
 };
 
-/** The header's plus, with them in its menu, and Open a local page. */
+/** The header's plus, which opens the New app dialog. */
 export function NewAppMenu() {
-  const { actions, local, dialogs } = useNewApp();
-  const plus = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const { start, dialogs } = useNewApp();
   return (
     <>
       <div className="float-bar float-end">
-        <IconButton ref={plus} label="New app" tip="New app" icon="add-01" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
+        <IconButton label="New app" tip="New app" icon="add-01" aria-haspopup="dialog" onClick={start} />
       </div>
-      {open && (
-        <Menu label="New app" anchor={plus.current} align="end" className="header-menu" onClose={() => setOpen(false)}>
-          {actions.map((a) => (
-            <MenuItem key={a.label} icon={a.icon} onClick={a.onClick}>
-              {a.label}
-            </MenuItem>
-          ))}
-          <MenuSeparator />
-          <MenuItem icon="computer" onClick={local}>
-            Open a local page…
-          </MenuItem>
-        </Menu>
-      )}
       {dialogs}
     </>
   );
