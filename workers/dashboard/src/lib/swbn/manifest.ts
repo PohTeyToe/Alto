@@ -31,7 +31,7 @@
 // it for one in Settings. It grants nothing by itself.
 // "alto.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
 // "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
-// such a file to a host (src/lib/moves-in.ts). Without it the file stays on the device.
+// such a file to a host (src/lib/files.ts moveToHost). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../roles.ts";
@@ -101,7 +101,7 @@ export interface ManifestInfo extends BootManifestInfo {
   embeddableFiles?: true;
   /**
    * alto.movesIn: true when this build moves what its frame kept for a file on this device into the file's
-   * LiveWorker once the file is on a host, so the shell may move the file there (src/lib/moves-in.ts).
+   * LiveWorker once the file is on a host, so the shell may move the file there (src/lib/files.ts moveToHost).
    */
   movesIn?: true;
   /** alto.roles: the OS roles the app can fill (src/lib/roles.ts), which the person may give it in Settings. */

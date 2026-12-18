@@ -2,9 +2,8 @@
 //   v1  apps   installed apps
 //   v2  meta   small records, such as the home screen order
 //   v3  keys   signing keys for apps made on this device (non-extractable)
-//   v4  live files the user's files: app instances that reference app code in `apps`
-//   v5  liveFiles  v4's `grains`, renamed (the LiveFile rename): its records move over; in meta,
-//       "grains-removed:<app>" keys become "live-files-removed:<app>" and "actor-hosts" becomes "hosts"
+//   v5  liveFiles  the user's files: app instances that reference app code in `apps` (a v4 store, `grains`, is
+//       left behind: no browser of alto-os.com has one)
 
 const DB_NAME = "appos"; // stored under its name from before the Alto rename, so it stays
 export const APPS = "apps";
@@ -96,44 +95,13 @@ const shell = connection(() => {
     if (e.oldVersion < 1) open.result.createObjectStore(APPS, { keyPath: "id" });
     if (e.oldVersion < 2) open.result.createObjectStore(META);
     if (e.oldVersion < 3) open.result.createObjectStore(KEYS, { keyPath: "did" });
-    if (e.oldVersion < 5) {
-      const files = open.result.createObjectStore(LIVE_FILES, { keyPath: "id" });
-      if (e.oldVersion >= 4) migrateToV5(open.result, open.transaction!, files);
-    }
+    if (e.oldVersion < 5) open.result.createObjectStore(LIVE_FILES, { keyPath: "id" });
   };
   return open;
 });
 export const db = shell.db;
 /** A transaction on the shell's database (connection's: a closing connection is opened again). */
 export const transaction = shell.transaction;
-
-/**
- * v4 → v5, inside the upgrade: the `grains` store's records into `liveFiles`, then the store goes; meta's old keys move.
- * Remove Jan 12, 2027, with the `oldVersion >= 4` branch: a browser still at v4 then starts with no local files.
- */
-function migrateToV5(d: IDBDatabase, tx: IDBTransaction, files: IDBObjectStore) {
-  const grains = tx.objectStore("grains");
-  grains.openCursor().onsuccess = (e) => {
-    const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
-    if (!c) return void d.deleteObjectStore("grains");
-    files.put(c.value);
-    c.continue();
-  };
-  const meta = tx.objectStore(META);
-  meta.openCursor(IDBKeyRange.bound("grains-removed:", "grains-removed:\uffff")).onsuccess = (e) => {
-    const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
-    if (!c) return;
-    meta.put(c.value, REMOVED_PREFIX + String(c.key).slice("grains-removed:".length));
-    c.delete();
-    c.continue();
-  };
-  meta.get("actor-hosts").onsuccess = (e) => {
-    const hosts = (e.target as IDBRequest).result;
-    if (hosts === undefined) return;
-    meta.put(hosts, SAVED_HOSTS);
-    meta.delete("actor-hosts");
-  };
-}
 
 export async function store(mode: IDBTransactionMode, name = APPS) {
   return (await transaction(name, mode)).objectStore(name);

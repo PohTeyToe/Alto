@@ -343,8 +343,7 @@ async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["
   await updateApp(app.id, { pendingBundle, updates: { pending: available ? undefined : pending, available, lastError: undefined } }, {
     notify: true,
     when: (fresh) => fresh.hash === app.hash && fresh.bundleId === app.bundleId && feedUrl(fresh) === feedUrl(app) &&
-      updateMode(fresh) === "auto" && (!fresh.updates?.pending || compareReleases(fresh.updates.pending, pending) < 0 ||
-        (!fresh.pendingBundle && fresh.updates.pending.hash === pending.hash)),
+      updateMode(fresh) === "auto" && (!fresh.updates?.pending || compareReleases(fresh.updates.pending, pending) < 0),
   });
   return { status: available ? "available" : "ready", version: pending.version, build: pending.build };
 }
@@ -739,16 +738,10 @@ export function holdBuild(id: string, signal: AbortSignal) {
   }).catch(() => {});
 }
 
-/** Offline, or while an older dashboard's URL-only update is prepared, use the installed copy. */
+/** Offline, use the installed copy. */
 export async function appForLaunch(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
   const app = preloaded ?? (await getApp(id));
   if (!app?.updates?.pending || !navigator.onLine || runningApps().includes(id)) return app;
-  // Dashboards of Dec 12 queued a hosted update with no stored ranges; this prepares one (remove after Dec 19, 2026,
-  // with the "prepare" action and queueUpdate's last `when` clause).
-  if (app.updates.pending.src && !app.pendingBundle) {
-    void applyPending(id, "prepare").catch(() => {});
-    return app;
-  }
   const activate = async () => {
     // A feed check can be slow. Leave this update queued if a check is already using it.
     if (running.has(id)) return app;
@@ -763,17 +756,16 @@ export async function appForLaunch(id: string, preloaded?: InstalledApp): Promis
 }
 
 /** The URL is only a hint. Check the signed release and pinned hash again before moving to it. */
-function applyPending(id: string, action: "prepare" | "launch" | "explicit" = "explicit"): Promise<CheckResult> {
+function applyPending(id: string, action: "launch" | "explicit" = "explicit"): Promise<CheckResult> {
   return once(id, async () => {
     const fresh = await getApp(id);
     const pending = fresh?.updates?.pending;
     if (!fresh || !pending) return { status: "none" };
     try {
       const bundle = fresh.pendingBundle;
-      if (action === "prepare" && (bundle || !pending.src)) return { status: "skipped" };
       if (pending.src) {
         const entry = { ...pending, src: pending.src };
-        if (!bundle && action !== "launch") return await apply(fresh, entry, action === "prepare");
+        if (!bundle && action !== "launch") return await apply(fresh, entry);
         if (!Array.isArray(bundle) || !servedFrom(entry.src)) throw new UpdateError("The downloaded update couldn't be used. Check for updates again.");
         const moved = await moveHosted(fresh, entry, false, bundle);
         if (!moved) throw new UpdateError("The downloaded update couldn't be used. Check for updates again.");

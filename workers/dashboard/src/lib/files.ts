@@ -19,7 +19,6 @@ import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile } from "./picker";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
-import { movesIn } from "./moves-in";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
 import type { FileIndex } from "../../../../packages/sdk/src/index.ts";
 
@@ -436,7 +435,7 @@ const NO_HOST = new Set(["signed-out", "no-cloud", "unreachable", "cloud-unavail
  * a second finds the first's.
  */
 export async function moveToHost(app: InstalledApp, id: string): Promise<string | undefined> {
-  const cls = app.remote || !movesIn(app) ? undefined : firstClass(app);
+  const cls = app.remote || !app.movesIn ? undefined : firstClass(app);
   if (!cls || !(await canMakeOnHosts())) return undefined;
   const move = async () => {
     const g = await getLiveFile(id);
