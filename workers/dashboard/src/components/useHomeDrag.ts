@@ -156,6 +156,8 @@ export function useHomeDrag(options: Options) {
       s.ground = zone === "grid" && near < 0;
       if (near < 0) return { zone, index: was >= 0 ? was : all.length };
       if (was >= 0) return { zone, index: near };
+      // From the dock onto a placed icon: before it, so it takes that place (move) and the icon moves aside.
+      if (zone === "grid" && s.from.positions.has(s.from.grid[near])) return { zone, index: near };
       const c = all[near];
       const column = zone === "grid" && getComputedStyle(grid.current!).gridAutoFlow.startsWith("column");
       const after = column ? y > c.top + c.height / 2 : x > c.left + c.width / 2;
@@ -170,7 +172,14 @@ export function useHomeDrag(options: Options) {
       next[zone].splice(index, 0, s.id);
       if (sameOrder(next, layout)) return;
       // On an occupied place, the icons change order and the places stay put.
-      if (positions.size && zone === "grid" && !s.ground) {
+      if (positions.size && zone === "grid" && !s.ground && !grid.includes(s.id)) {
+        // From the dock: it takes the place of the icon it is on, which positionIcons moves to the nearest free one.
+        // Every other icon keeps its own.
+        next.positions = new Map(positions);
+        const point = positions.get(grid[index]);
+        if (point) next.positions.set(s.id, point);
+        else next.positions.delete(s.id);
+      } else if (positions.size && zone === "grid" && !s.ground) {
         next.positions = new Map(positions);
         next.grid.forEach((id, i) => {
           const point = positions.get(grid[i]);
