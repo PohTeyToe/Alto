@@ -102,8 +102,6 @@ export interface Env {
    */
   ALTO_STORE_ORIGIN?: string;
   STORE_FILES: { fetch(request: Request): Promise<Response> };
-  /** "delete": the scheduled cleanup deletes what it finds; anything else, unset included, is a dry run that only counts. */
-  OAUTH_RETENTION?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.alto.host.call("mint", …). */
   MINT_APP?: string;
   /**
@@ -997,11 +995,10 @@ export default {
   },
   /**
    * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
-   * go. A dry run (OAUTH_RETENTION anything but "delete") only counts them, in the log.
+   * go.
    */
-  async scheduled(_event: unknown, env: Env, ctx: { exports: any }): Promise<void> {
-    const dry = env.OAUTH_RETENTION !== "delete";
-    const r = await ctx.exports.OAuthClients.getByName("dcr").sweep(dry);
-    log("retention", { what: "oauth-registrations", dry, ...r });
+  async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
+    const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
+    log("retention", { what: "oauth-registrations", ...r });
   },
 };

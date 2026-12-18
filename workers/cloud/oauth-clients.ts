@@ -74,17 +74,16 @@ export class OAuthClients extends DurableObject {
   }
 
   /**
-   * The registrations no consent page has used for IDLE_REGISTRATION_MS (the cloud's scheduled cleanup): how many, of
-   * how many in all, and deleted unless `dry`.
+   * Deletes the registrations no consent page has used for IDLE_REGISTRATION_MS (the cloud's scheduled cleanup): how
+   * many, of how many in all.
    */
-  sweep(dry: boolean): { idle: number; total: number; deleted: number } {
+  sweep(): { deleted: number; total: number } {
     const before = Date.now() - IDLE_REGISTRATION_MS;
     const sql = this.#sql;
     const total = sql.exec(`SELECT count(*) AS n FROM dcr`).toArray()[0]!.n as number;
-    const idle = sql.exec(`SELECT count(*) AS n FROM dcr WHERE used IS NOT NULL AND used < ?`, before).toArray()[0]!.n as number;
-    if (dry || !idle) return { idle, total, deleted: 0 };
-    sql.exec(`DELETE FROM dcr WHERE used IS NOT NULL AND used < ?`, before);
-    return { idle, total, deleted: idle };
+    const deleted = sql.exec(`SELECT count(*) AS n FROM dcr WHERE used IS NOT NULL AND used < ?`, before).toArray()[0]!.n as number;
+    if (deleted) sql.exec(`DELETE FROM dcr WHERE used IS NOT NULL AND used < ?`, before);
+    return { deleted, total };
   }
 
   /** Registers a client for a caller at `ip`; false past OAUTH.registrationsPerHour from that IP. */
