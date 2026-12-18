@@ -217,7 +217,7 @@
       "id": "did:web:appos.assistant-ui.workers.dev:apps:shiplog",
       "name": "Shiplog",
       "category": "developer",
-      "description": "assistant-ui/appOS's commits, newest or oldest first, everyone's or one person's.",
+      "description": "assistant-ui/alto's commits, newest or oldest first, everyone's or one person's.",
       "needs": "GitHub connected",
       "icon": "shiplog/icon.svg",
       "publisher": "appos.assistant-ui.workers.dev",

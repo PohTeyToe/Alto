@@ -1559,7 +1559,7 @@ export class AppRunner extends DurableObject<Env> {
    * the Files app and the owner's warning. __apposSize runs in its facet, on a prototype app code can't change
    * (runtime.ts wrap). The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
    * only writes that grow the file are refused, so a full file can still be opened and cleaned up
-   * (assistant-ui/appOS#69).
+   * (assistant-ui/alto#69).
    */
   async #measure() {
     if (this.#writes++ % 25 === 0 && this.#running()) {

@@ -28,7 +28,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/assistant-ui/appOS.git",
+    "url": "git+https://github.com/assistant-ui/alto.git",
     "directory": "packages/appos-cli"
   }
 }

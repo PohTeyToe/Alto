@@ -33,7 +33,7 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 
 | file                    | nomOS secret                         | what                                               |
 | ----------------------- | ------------------------------------ | -------------------------------------------------- |
-| `deploy_key`            | `APPOS_DEPLOY_RUNNER_DEPLOY_KEY`     | read-only SSH deploy key of assistant-ui/appOS     |
+| `deploy_key`            | `APPOS_DEPLOY_RUNNER_DEPLOY_KEY`     | read-only SSH deploy key of assistant-ui/alto     |
 | `webhook_secret`        | `APPOS_DEPLOY_RUNNER_WEBHOOK_SECRET` | the push webhook's secret                          |
 | `cloudflare_api_token`  | `APPOS_DEPLOY_CLOUDFLARE_TOKEN`      | deploys appOS's Workers                            |
 | `appos_cli_release_key` | `APPOS_CLI_RELEASE_KEY`              | signs the CLI's release                            |

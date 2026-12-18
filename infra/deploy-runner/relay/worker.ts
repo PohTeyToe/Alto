@@ -1,4 +1,4 @@
-// appos-deploy-hook: GitHub's push webhook for assistant-ui/appOS, relayed to the deploy runner (../runner.mjs), which
+// appos-deploy-hook: GitHub's push webhook for assistant-ui/alto, relayed to the deploy runner (../runner.mjs), which
 // keeps a WebSocket open to it from wherever it runs, so the runner needs no address of its own.
 //   POST /github   GitHub's push delivery, sent whole (body and signature header) to every runner connected; the last
 //                  one is kept for a runner that connects later. Only one signed with the webhook's secret: the relay

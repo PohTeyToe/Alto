@@ -254,7 +254,7 @@ function codeOf(v: unknown): Source[] {
   return (v as unknown[]).map((s) => {
     const o = (s ?? {}) as { repo?: unknown; paths?: unknown };
     const repo = typeof o.repo === "string" ? o.repo.trim() : "";
-    if (!REPO.test(repo)) refuse(400, "bad-code", `A repo is owner/name on GitHub ("assistant-ui/appOS"), not "${String(o.repo).slice(0, 100)}".`);
+    if (!REPO.test(repo)) refuse(400, "bad-code", `A repo is owner/name on GitHub ("assistant-ui/alto"), not "${String(o.repo).slice(0, 100)}".`);
     const paths = Array.isArray(o.paths) ? o.paths.map((p) => (typeof p === "string" ? p.trim().replace(/^\.?\//, "") : "")) : [];
     if (!paths.length || paths.length > MAX_PATHS || paths.some((p) => !PATH.test(p) || p.split("/").includes(".."))) refuse(400, "bad-code", `${repo}'s paths are 1 to ${MAX_PATHS} folders or files from its root (apps/harvest).`);
     return { repo, paths };

@@ -11,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type Order } from "./commits";
 import { INDEX_PAGE, PER_PAGE, sync, type Github, type Index, type IndexStore } from "./sync";
 
-const REPO = "assistant-ui/appOS";
+const REPO = "assistant-ui/alto";
 const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 async function get<T>(path: string): Promise<T> {

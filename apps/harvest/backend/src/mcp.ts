@@ -193,7 +193,7 @@ const HarvestHost = resource((file: HarvestFile) => {
           properties: {
             text: { type: "string", description: "What happened or what you'd change, up to 1 MB as sent (in JSON, a quote, backslash or newline takes two bytes); no NUL characters." },
             card: { type: "string", description: "The card it came up in, by its key (AUI-420)." },
-            repo: { type: "string", description: "The repository you're working in: owner/name for GitHub (assistant-ui/appOS)." },
+            repo: { type: "string", description: "The repository you're working in: owner/name for GitHub (assistant-ui/alto)." },
             commit: { type: "string", description: "The commit you're on (git rev-parse HEAD)." },
             run: { type: "string", description: "Your session's id (Claude Code's CLAUDE_CODE_SESSION_ID, Codex's CODEX_THREAD_ID)." },
             cwd: { type: "string", description: "The folder you're working in." },

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A trial: the attached boards' events pushed into this session through a Claude Code channel (appos agent --channels loads it beside the appos plugin)",
   "author": { "name": "appOS" },
-  "repository": "https://github.com/assistant-ui/appOS",
+  "repository": "https://github.com/assistant-ui/alto",
   "mcpServers": {
     "board": {
       "command": "appos",

@@ -117,7 +117,7 @@ const MAX_FROM_CHARS = 1000;
 const PAGE = 100;
 /** Rows listed() reads for one answer. */
 const LISTED_ROWS = 50;
-/** An http(s) URL, a card key (AUI-421) or a GitHub ref (assistant-ui/appOS#120). */
+/** An http(s) URL, a card key (AUI-421) or a GitHub ref (assistant-ui/alto#120). */
 const LINK = /^(?:https?:\/\/\S+|[A-Z][A-Z0-9]{0,15}-\d{1,9}|[\w.-]{1,100}\/[\w.-]{1,100}#\d{1,9})$/;
 
 /** The last triage of an item that said why: the state it set, the note, and where it happened. An in-progress without a note keeps it. */

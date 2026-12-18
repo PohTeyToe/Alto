@@ -21,7 +21,7 @@
 // process of builder's is ended before the build's output is copied. This process runs as root only to read the
 // secrets, which stay root's alone in /run/secrets, to copy the build's output across, and to hand each step only the
 // one it needs:
-//   deploy_key             read-only SSH deploy key of assistant-ui/appOS
+//   deploy_key             read-only SSH deploy key of assistant-ui/alto
 //   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
 //                          keeps it in its storage and checks it too)
 //   cloudflare_api_token   deploys appos, appos-cloud and appos-sandbox
@@ -41,7 +41,7 @@ import { dirname, join } from "node:path";
 const DATA = process.env.DATA_DIR ?? "/data";
 const LOGS = process.env.LOG_DIR ?? "/logs";
 const SECRETS = process.env.SECRETS_DIR ?? "/run/secrets";
-const REPO = process.env.REPO_URL ?? "git@github.com:assistant-ui/appOS.git";
+const REPO = process.env.REPO_URL ?? "git@github.com:assistant-ui/alto.git";
 const BRANCH = process.env.BRANCH ?? "main";
 const RELAY = process.env.RELAY_URL; // wss://…/runner
 const PORT = Number(process.env.PORT ?? 8787);
