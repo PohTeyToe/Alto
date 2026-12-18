@@ -62,7 +62,7 @@ A page that brings a secret salt (32 random bytes; Alto keeps one per install, a
 
 ```
 key    = base64url(HMAC-SHA-256(UTF-8 salt, UTF-8 "appos:copy-key\n" + id))
-chain  = base64url(SHA-256(UTF-8 JSON ["alto:chain", parent origin, key]))
+chain  = base64url(SHA-256(UTF-8 JSON ["appos:chain", parent origin, key]))
 label  = base32(SHA-256(UTF-8 JSON ["appos:chained", chain, id]))   all 52 characters
 ```
 

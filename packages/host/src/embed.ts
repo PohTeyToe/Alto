@@ -373,7 +373,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         port.postMessage({ error: { code: "unavailable", message } });
         port.close();
       }
-      if (type.startsWith("appos:") && id) post({ type: `${type}:reply`, id, error: "unavailable", message });
+      if (type.startsWith("alto:") && id) post({ type: `${type}:reply`, id, error: "unavailable", message });
     },
   });
 

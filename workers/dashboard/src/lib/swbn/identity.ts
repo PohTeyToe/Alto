@@ -190,7 +190,7 @@ export async function copyKey(salt: string, id: string): Promise<string> {
 // A salted copy's label used to hash the app's id, the page's origin and the app's key in one step, so only someone
 // who knew the page could check it, and proving to an outside service which app runs on an origin would name the host.
 // It is now split in two (salted labels from before open nowhere):
-//   chain = chainOf(parent, key)        base64url SHA-256 of ["alto:chain", parent origin, the app's key]
+//   chain = chainOf(parent, key)        base64url SHA-256 of ["appos:chain", parent origin, the app's key]
 //   label = labelInChain(id, chain)     base32 SHA-256 of ["appos:chained", chain, id], all 52 characters
 // The app learns (chain, id). Anyone can recompute labelInChain(id, chain) and compare it with the app's origin as the
 // browser reports it (provesOrigin), which proves the code there is id's: the sandbox serves only code signed as id on
@@ -207,7 +207,7 @@ export const isChain = (v: unknown): v is string => typeof v === "string" && CHA
 
 /** The chain of an app's copy in the page `parent` (its origin), from the app's key there (copyKey). */
 export async function chainOf(parent: string, key: string): Promise<string> {
-  return toBase64Url(await sha256(new TextEncoder().encode(JSON.stringify(["alto:chain", parent, key]))));
+  return toBase64Url(await sha256(new TextEncoder().encode(JSON.stringify(["appos:chain", parent, key]))));
 }
 
 /** The origin label of the signed app `id` on the chain `chain` (chainOf). */
