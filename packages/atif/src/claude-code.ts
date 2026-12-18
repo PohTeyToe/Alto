@@ -43,8 +43,8 @@
 // it grows gets the document convert gives for the same lines.
 import type { AtifTrajectoriesDocument, FinalMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 import { addBakeoffCommands } from "./bakeoff.ts";
-import { documentMeta, interrupted, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, type Usage, stretchTimes } from "./atif.ts";
-import { claudeCodeFold, foldText, isObj, str, usageFrom, type Json } from "./claude-code-fold.ts";
+import { documentMeta, foldText, interrupted, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, type Usage, stretchTimes } from "./atif.ts";
+import { claudeCodeFold, isObj, str, usageFrom, type Json } from "./claude-code-fold.ts";
 
 /** The converter's version: a document records which one wrote it. */
 const CONVERTER = "claude-code@2";

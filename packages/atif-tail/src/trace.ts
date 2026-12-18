@@ -1,21 +1,25 @@
-// One Claude Code session as the host holds it: its files by their paths in the agent's store (relative to
-// ~/.claude/projects, as packages/atif's claudeCode.roleOf names them), each log folded as its bytes come.
+// One session as the host holds it: its files by their paths in the agent's store (agents.ts: relative to
+// ~/.claude/projects, ~/.gemini/antigravity-cli or a Codex home, as its converter's roleOf names them), each log folded
+// as its bytes come. Claude Code's:
 //
 //   <project>/<session>.jsonl                          the session's log: its trajectory
 //   <project>/<session>/subagents/**/agent-<id>.jsonl  a sub-agent's log: a trajectory of its own
 //   <project>/<session>/subagents/**/agent-<id>.meta.json
 //   <project>/<session>/tool-results/<name>.txt        a tool's whole output, which the log refers to
 //
+// Antigravity's transcript with its steps' outputs, and Codex's rollout, the same way (agents.ts).
+//
 // A log is held as its fold (ingest.ts): no bytes of it stay. A tool output and a meta file are held whole, as text,
 // once the tailer says it sent all of it (`complete`).
-import { claudeCode, claudeCodeFold, claudeCodeSessionDocument, claudeCodeSubagentOf, type ClaudeCodeFold } from "atif";
+import { claudeCodeSubagentOf, type LogFold } from "atif";
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
+import { kinds, type Kind } from "./agents.ts";
 import { logIngest, type Answer, type LogIngest } from "./ingest.ts";
 
 export interface TraceLog {
   path: string;
   trajectoryId: string;
-  ingest: LogIngest & { readonly fold: ClaudeCodeFold };
+  ingest: LogIngest & { readonly fold: LogFold };
   /** A sub-agent's: what its fold reads its meta from, filled in when the meta file comes. */
   sub?: { id: string; parent: string; meta?: Record<string, unknown> };
 }
@@ -28,15 +32,15 @@ export interface Trace {
   accept(path: string, offset: number, bytes: Uint8Array, options?: { digest?: string; complete?: boolean; restart?: boolean }): Answer;
   /** What the host holds of a file: where the tailer sends from. */
   acked(path: string): number;
-  /** The whole document over the folds as they are (claudeCode.convert's for the same bytes, without "interrupted"). */
+  /** The whole document over the folds as they are (the converter's convert's for the same bytes, without "interrupted"). */
   document(): AtifTrajectoriesDocument;
   /** Hears every accepted chunk that changed a log, and a log that started over. */
   listen(listener: (log: TraceLog | undefined) => void): () => void;
   readonly bytes: number;
 }
 
-/** A trace for `session`'s files, by its session id; any other session's file is refused. */
-export function createTrace(session: string): Trace {
+/** A trace for `session`'s files (an agent's, Claude Code's unless `kind` says), by its session id; any other session's file is refused. */
+export function createTrace(session: string, kind: Kind = kinds["claude-code"]): Trace {
   const logs = new Map<string, TraceLog>();
   const wholes = new Map<string, { size: number; parts: Uint8Array[]; text?: string }>();
   const listeners = new Set<(log: TraceLog | undefined) => void>();
@@ -46,11 +50,12 @@ export function createTrace(session: string): Trace {
   };
   const text = (path: string) => wholes.get(path)?.text;
 
-  const logOf = (path: string, role: NonNullable<ReturnType<typeof claudeCode.roleOf>>): TraceLog => {
+  const logOf = (path: string, role: NonNullable<ReturnType<Kind["roleOf"]>>): TraceLog => {
     let log = logs.get(path);
     if (log) return log;
+    // A log beside the session's own: a Claude Code sub-agent's.
     const sub = role.role === "part" ? { ...claudeCodeSubagentOf(path, text(path.replace(/\.jsonl$/, ".meta.json"))), parent: session } : undefined;
-    const fold = () => claudeCodeFold({ path, session, ...(sub && { sub }), persisted: text });
+    const fold = () => kind.fold({ path, session, ...(sub && { sub }), persisted: text });
     log = { path, trajectoryId: sub ? sub.id : session, ingest: logIngest(fold, () => emit(log)), ...(sub && { sub }) };
     logs.set(path, log);
     return log;
@@ -60,7 +65,7 @@ export function createTrace(session: string): Trace {
     session,
     logs: () => [...logs.values()].sort((a, b) => Number(!!a.sub) - Number(!!b.sub)),
     accept(path, offset, chunk, { digest, complete, restart } = {}) {
-      const role = claudeCode.roleOf(path);
+      const role = kind.roleOf(path);
       if (!role || role.session !== session) throw new Error(`not a file of session ${session}`);
       if (role.log) {
         const log = logOf(path, role);
@@ -82,10 +87,11 @@ export function createTrace(session: string): Trace {
         for (const p of whole.parts) all.set(p, (at += p.length) - p.length);
         whole.parts = [];
         whole.text = new TextDecoder().decode(all);
-        if (path.includes("/tool-results/")) {
+        if (!path.endsWith(".meta.json")) {
+          // A tool's whole output: the fold that names it takes it.
           for (const log of logs.values()) log.ingest.fold.toolResult(path, whole.text);
           emit(undefined);
-        } else if (path.endsWith(".meta.json")) {
+        } else {
           const log = logs.get(path.replace(/\.meta\.json$/, ".jsonl"));
           const meta = claudeCodeSubagentOf(path.replace(/\.meta\.json$/, ".jsonl"), whole.text).meta;
           if (log?.sub && meta) {
@@ -100,11 +106,10 @@ export function createTrace(session: string): Trace {
     document() {
       const all = [...logs.values()].sort((a, b) => Number(!!a.sub) - Number(!!b.sub));
       const main = all.find((l) => !l.sub)?.ingest.fold;
-      return claudeCodeSessionDocument(
+      return kind.document(
         all.map((l) => l.ingest.fold.trajectory()),
         session,
-        main?.title,
-        main?.cost,
+        main,
       );
     },
     listen(listener) {

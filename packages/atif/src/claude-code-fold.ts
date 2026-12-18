@@ -20,7 +20,7 @@
 // the one most output came from.
 import { lineCounts } from "appos-ui/diff-counts";
 import type { Action, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, finish, type Usage } from "./atif.ts";
+import { NAMESPACE, finish, type LogFold, type Usage } from "./atif.ts";
 import { channelSteps } from "./claude-code-channels.ts";
 
 export type Json = Record<string, any>;
@@ -193,25 +193,8 @@ interface Pending {
 }
 
 /** The fold of one log. Read `steps` for the trajectory's steps so far, `changed` for those that changed. */
-export interface ClaudeCodeFold {
-  /** Folds the line numbered n (1-based); a line that isn't JSON (a partial last line) is left out. */
-  line(text: string, n: number): void;
-  /** Set when the reader must give the lines again from the first, up to `upTo`, to replayLine. */
-  readonly replay: { upTo: number } | undefined;
-  /** One line again during a replay. Lines past upTo go to line() as usual. */
-  replayLine(text: string, n: number): void;
-  /** A saved tool output (tool-results/<name>) that arrived after its result was read. */
-  toolResult(name: string, text: string): void;
-  /** The steps, in order; a step keeps its object while it changes. */
-  readonly steps: readonly Step[];
-  /** Steps made or changed since the last takeChanges, and whether any step went away. */
-  takeChanges(): { changed: Set<Step>; removed: boolean };
-  /** The trajectory: a new header over the steps (the same objects). */
-  trajectory(): TrajectoryWithSteps;
-  /** The title (custom wins over ai) and the reported cost. */
-  readonly title: string | undefined;
-  readonly cost: number | undefined;
-}
+/** Claude Code's fold: a LogFold (atif.ts) with its title and reported cost. */
+export type ClaudeCodeFold = LogFold;
 
 export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
   const { path, session, sub } = options;
@@ -780,15 +763,4 @@ function answersOf(o: Json): string[] | undefined {
     calls.push(c.tool_use_id);
   }
   return calls;
-}
-
-/** Folds a whole log's text: each line in turn, replaying when the fold asks. */
-export function foldText(fold: ClaudeCodeFold, text: string): ClaudeCodeFold {
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    fold.line(lines[i]!, i + 1);
-    const replay = fold.replay;
-    if (replay) for (let j = 0; j < replay.upTo; j++) fold.replayLine(lines[j]!, j + 1);
-  }
-  return fold;
 }

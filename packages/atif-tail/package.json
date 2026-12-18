@@ -2,7 +2,7 @@
   "name": "atif-tail",
   "private": true,
   "version": "0.0.1",
-  "description": "A coding agent's live session in atif-ui: a tailer sends its log's new bytes, a local host folds them into ATIF v2.0 (packages/atif's claudeCodeFold) and serves the document over Statewire, and a page draws it.",
+  "description": "A coding agent's live session in atif-ui: a tailer sends its log's new bytes, a local host folds them into ATIF v2.0 (packages/atif's LogFold: Claude Code's, Antigravity's and Codex's) and serves the document over Statewire, and a page draws it.",
   "type": "module",
   "bin": {
     "atif-tail": "./src/cli.ts"

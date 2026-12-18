@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// atif-tail: a Claude Code session, live, in atif-ui, on this machine.
+// atif-tail: a coding agent's session (Claude Code's, Antigravity's, Codex's: agents.ts), live, in atif-ui, on this
+// machine.
 //
 //   atif-tail watch [<session id | log path>] [--port 4417] [--subagents]
 //       Serves the session at http://127.0.0.1:<port>: a trace host (host.ts) and a tailer (tailer.ts) sending it the
@@ -10,35 +11,40 @@
 //   atif-tail serve [--port 4417] [--warm <name>=<project folder | session JSON>]… [--subagents]
 //       Many sessions on one port, for this machine's server to pass on (serve.ts): /<name>/ for each warm trace
 //       (`--warm nom=~/Library/Application\ Support/nomOS\ Server/nom-session.json`: nom's session as nomOS Server
-//       names it), /<session id>/ for any other Claude Code session, on demand. ATIF_TAIL_TOKEN, when set, is the
+//       names it), /<session id>/ for any other session on this machine (any of the three agents'), on demand. ATIF_TAIL_TOKEN, when set, is the
 //       bearer token every request must carry.
 //   atif-tail verify <log path> [--slice <MB>] [--runs 3] [--rewind 0.5 [--revive]] [--seed 1]
 //       Checks that the log read in chunks cut at random gives the document the whole log gives (verify.ts).
 //
 // Runs from source on Node 24+ (type stripping): `node packages/atif-tail/src/cli.ts watch`.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { defaultStores, findSession, kinds, sessionOfLog, type Found } from "./agents.ts";
 import { listen } from "./host.ts";
 import { newestLog, serveTraces } from "./serve.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
 import { verify } from "./verify.ts";
 
-const projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
+const stores = defaultStores();
+const { projects } = stores;
 const here = dirname(new URL(import.meta.url).pathname);
 const viewer = resolve(here, "../viewer/dist");
 const fonts = resolve(here, "../../appos-ui/fonts");
 
-function logOf(arg: string): string {
-  if (isAbsolute(arg) || arg.endsWith(".jsonl")) return resolve(arg);
-  for (const project of readdirSync(projects)) {
-    const path = join(projects, project, `${arg}.jsonl`);
-    if (existsSync(path)) return path;
+/** A session by its id, or its log by its path in one of the agents' stores. */
+function sessionOf(arg: string): Found {
+  if (isAbsolute(arg) || arg.endsWith(".jsonl")) {
+    const log = resolve(arg);
+    const roots: [string, Found["kind"]][] = [[projects, kinds["claude-code"]], [stores.antigravity, kinds["antigravity-cli"]], ...stores.codexHomes().map((h): [string, Found["kind"]] => [h, kinds.codex])];
+    for (const [root, kind] of roots) if (log.startsWith(`${root}/`) && kind.roleOf(log.slice(root.length + 1))?.log) return { kind, root, log };
+    throw new Error(`${log} isn't a session log in Claude Code's, Antigravity's or Codex's folders`);
   }
-  throw new Error(`no session ${arg} under ${projects}`);
+  const found = findSession(stores, arg);
+  if (!found) throw new Error(`no session ${arg} of Claude Code, Antigravity or Codex on this machine`);
+  return found;
 }
 
 /** Builds the viewer when it's missing or was built from another commit (the stamp in dist). */
@@ -64,7 +70,7 @@ async function serveCommand(args: string[]) {
     }),
   );
   buildViewer();
-  const served = await serveTraces({ port: Number(values.port), projects, viewer, fonts, warm, subagents: values.subagents, token: process.env.ATIF_TAIL_TOKEN || undefined, log: (line) => process.stdout.write(`${line}\n`) });
+  const served = await serveTraces({ port: Number(values.port), stores, viewer, fonts, warm, subagents: values.subagents, token: process.env.ATIF_TAIL_TOKEN || undefined, log: (line) => process.stdout.write(`${line}\n`) });
   process.stdout.write(`atif-tail: serving at ${served.url}${Object.keys(warm).length ? ` (${Object.keys(warm).map((n) => `/${n}/`).join(", ")}, /<session id>/)` : " (/<session id>/)"}\n`);
   for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void served.close().finally(() => process.exit(0)));
 }
@@ -74,13 +80,18 @@ async function watch(args: string[]) {
   const port = Number(values.port);
   buildViewer();
   const follow = positionals[0] === undefined;
-  const find = () => (follow ? newestLog(projects, process.cwd()) : logOf(positionals[0]!));
+  const find = (): Found | undefined => {
+    if (!follow) return sessionOf(positionals[0]!);
+    const log = newestLog(projects, process.cwd());
+    return log ? { kind: kinds["claude-code"], root: projects, log } : undefined;
+  };
   let current: { log: string; close: () => Promise<void> } | undefined;
-  const start = async (log: string) => {
-    const session = basename(log, ".jsonl");
-    const trace = createTrace(session);
+  const start = async (found: Found) => {
+    const { kind, root, log } = found;
+    const session = sessionOfLog(found);
+    const trace = createTrace(session, kind);
     const host = await listen(trace, { port, viewer, fonts });
-    const tailer = tail({ url: host.url, token: host.token, root: projects, log, subagents: values.subagents, onError: (error) => process.stderr.write(`atif-tail: a chunk failed (${error instanceof Error ? error.message : "unknown"}); sending again\n`) });
+    const tailer = tail({ url: host.url, token: host.token, root, log, parts: kind.parts(log, values.subagents), onError: (error) => process.stderr.write(`atif-tail: a chunk failed (${error instanceof Error ? error.message : "unknown"}); sending again\n`) });
     process.stdout.write(`Session ${session}: ${host.url}\n`);
     current = { log, close: async () => (tailer.close(), await host.close()) };
   };
@@ -91,7 +102,7 @@ async function watch(args: string[]) {
     // The project's next session (nom restarts daily): the page reconnects and gets it.
     setInterval(async () => {
       const next = find();
-      if (!next || next === current?.log) return;
+      if (!next || next.log === current?.log) return;
       await current?.close();
       await start(next);
     }, 30_000);

@@ -5,8 +5,10 @@
 //               names another. A source is a project folder (its newest Claude Code log, as `watch` follows) or a JSON
 //               file whose `sessionId` names the session (nomOS Server's nom-session.json: nom's own, which sub-agents'
 //               and other sessions in the same folder can't take over).
-//   /<id>/…     a Claude Code session by its id, started on the first request and stopped once no page has had it
-//               open for IDLE_MS. At most MAX_ON_DEMAND at once (a big log's trace holds about 1.5x its size).
+//   /<id>/…     a session on this machine by its id: Claude Code's, Antigravity's conversation or Codex's thread
+//               (agents.ts finds it, only in those agents' own folders). Started on the first request and stopped once
+//               no page has had it open for IDLE_MS. At most MAX_ON_DEMAND at once (a big log's trace holds about 1.5x
+//               its size).
 //
 // Under each, a trace host's own routes (host.ts): the viewer at `/`, the Statewire attach over HTTP (`stream`,
 // `frames`: the viewer uses the HTTP transport so a proxy passes plain requests), `blobs/<digest>`, `assets/…`. Its
@@ -21,6 +23,7 @@ import { timingSafeEqual } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { serve } from "statewire/node";
+import { findSession, kinds, sessionLog, sessionOfLog, type Found, type Stores } from "./agents.ts";
 import { localOnly, staticFile, traceHandler, type TraceHandler } from "./host.ts";
 import { tail } from "./tailer.ts";
 import { createTrace } from "./trace.ts";
@@ -30,13 +33,12 @@ const IDLE_MS = 10 * 60_000;
 const MAX_ON_DEMAND = 4;
 /** How often a warm trace's source is read for its session. */
 const FOLLOW_MS = 30_000;
-const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
 export interface ServeOptions {
   port: number;
-  /** ~/.claude/projects. */
-  projects: string;
+  /** The agents' stores (agents.ts). */
+  stores: Stores;
   viewer: string;
   fonts: string;
   /** name → a project folder or a JSON file with `sessionId`. */
@@ -48,6 +50,8 @@ export interface ServeOptions {
 
 interface Running {
   log: string;
+  /** The session's id. */
+  session: string;
   served: TraceHandler;
   stopTail: () => void;
   /** Pages attached now (open `stream` answers), and when the last request came. */
@@ -65,25 +69,19 @@ export function newestLog(projects: string, cwd: string): string | undefined {
     .sort((a, b) => b.at - a.at)[0]?.path;
 }
 
-/** A session's log by its id, in any project. */
-export function sessionLog(projects: string, id: string): string | undefined {
-  if (!SESSION_ID.test(id) || !existsSync(projects)) return undefined;
-  for (const project of readdirSync(projects)) {
-    const path = join(projects, project, `${id}.jsonl`);
-    if (existsSync(path)) return path;
+/** The Claude Code log a warm source names now. */
+function sourceLog(projects: string, source: string): Found | undefined {
+  let log: string | undefined;
+  if (!source.endsWith(".json")) log = newestLog(projects, source);
+  else {
+    try {
+      const id = (JSON.parse(readFileSync(source, "utf8")) as { sessionId?: unknown }).sessionId;
+      log = typeof id === "string" ? sessionLog(projects, id) : undefined;
+    } catch {
+      return undefined;
+    }
   }
-  return undefined;
-}
-
-/** The log a warm source names now. */
-function sourceLog(projects: string, source: string): string | undefined {
-  if (!source.endsWith(".json")) return newestLog(projects, source);
-  try {
-    const id = (JSON.parse(readFileSync(source, "utf8")) as { sessionId?: unknown }).sessionId;
-    return typeof id === "string" ? sessionLog(projects, id) : undefined;
-  } catch {
-    return undefined;
-  }
+  return log ? { kind: kinds["claude-code"], root: projects, log } : undefined;
 }
 
 const sameToken = (given: string | null, token: string) => {
@@ -98,19 +96,21 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
   const running = new Map<string, Running>();
   let origins: string[] = [];
 
-  const start = (log: string): Running => {
-    const trace = createTrace(basename(log, ".jsonl"));
+  const start = (found: Found): Running => {
+    const { kind, root, log } = found;
+    const session = sessionOfLog(found);
+    const trace = createTrace(session, kind);
     const served = traceHandler(trace, { viewer: o.viewer, fonts: o.fonts, allowedOrigins: origins });
     const tailer = tail({
       url: "http://trace",
       token: served.token,
-      root: o.projects,
+      root,
       log,
-      subagents: o.subagents,
+      parts: kind.parts(log, o.subagents),
       fetch: (input, init) => served.handler(new Request(input, init)),
       onError: (error) => say(`atif-tail: a chunk of ${basename(log)} failed (${error instanceof Error ? error.message : "unknown"}); sending again`),
     });
-    return { log, served, stopTail: () => tailer.close(), open: 0, usedAt: Date.now() };
+    return { log, session, served, stopTail: () => tailer.close(), open: 0, usedAt: Date.now() };
   };
   const stop = async (r: Running) => {
     r.stopTail();
@@ -120,11 +120,12 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
   // Warm traces: started now, switched when their source names another session.
   const follow = async () => {
     for (const [name, source] of Object.entries(o.warm)) {
-      const log = sourceLog(o.projects, source);
+      const found = sourceLog(o.stores.projects, source);
       const was = running.get(name);
-      if (!log || log === was?.log) continue;
-      running.set(name, start(log));
-      say(`atif-tail: ${name} is session ${basename(log, ".jsonl")}`);
+      if (!found || found.log === was?.log) continue;
+      const r = start(found);
+      running.set(name, r);
+      say(`atif-tail: ${name} is session ${r.session}`);
       // Its pages' streams end with it, and they attach again to the new one.
       if (was) await stop(was);
     }
@@ -185,11 +186,11 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
     if (sub.startsWith("/files/") || sub === "/ws" || sub.startsWith("/mcp")) return new Response("Not found", { status: 404 });
     let r = running.get(key);
     if (!r) {
-      const log = key in o.warm ? undefined : sessionLog(o.projects, key);
-      if (!log) return new Response(key in o.warm ? "Not started yet" : "No such session", { status: key in o.warm ? 503 : 404 });
+      const found = key in o.warm ? undefined : findSession(o.stores, key);
+      if (!found) return new Response(key in o.warm ? "Not started yet" : "No such session", { status: key in o.warm ? 503 : 404 });
       if ([...running.keys()].filter((k) => !(k in o.warm)).length >= MAX_ON_DEMAND) return new Response("Too many sessions open", { status: 503, headers: { "retry-after": "60" } });
-      running.set(key, (r = start(log)));
-      say(`atif-tail: started session ${key}`);
+      running.set(key, (r = start(found)));
+      say(`atif-tail: started ${found.kind.agent} session ${key}`);
     }
     r.usedAt = Date.now();
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();

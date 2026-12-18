@@ -2,7 +2,7 @@
   "name": "atif",
   "private": true,
   "version": "0.0.1",
-  "description": "Converters from coding agents' own trace files (Claude Code, Antigravity CLI) and TraceHub's uploads to ATIF v2.0 (Harbor's Agent Trajectory Interchange Format, RFC 0004 draft), typed with atif-ui's ATIF types. Claude Code's is a fold a line at a time (claude-code-fold.ts), so a live reader (atif-tail) gets the document convert gives. Tracelake, Bakeoff and TraceHub read with it; any app may.",
+  "description": "Converters from coding agents' own trace files (Claude Code, Antigravity CLI, Codex) and TraceHub's uploads to ATIF v2.0 (Harbor's Agent Trajectory Interchange Format, RFC 0004 draft), typed with atif-ui's ATIF types. Each is a fold a line at a time (LogFold), so a live reader (atif-tail) gets the document convert gives. Tracelake, Bakeoff and TraceHub read with it; any app may.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

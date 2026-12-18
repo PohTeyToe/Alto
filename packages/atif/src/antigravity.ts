@@ -23,8 +23,11 @@
 // order. A tool-run line whose status is ERROR, INVALID or CANCELED failed, with its `error` when it says why. Harbor's Antigravity converter (harbor-framework/harbor, Apache-2.0,
 // src/harbor/agents/installed/antigravity_cli.py at 88861296) reads agy 1.1.x transcripts, whose records differ; only
 // its mapping of run_command to a shell action carries over.
+//
+// agy only appends to the transcript, so it is read a line at a time (antigravityFold, atif.ts's LogFold): convert runs
+// the fold over the whole file, and a live reader (packages/atif-tail) runs it as the file grows, for the same document.
 import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, documentMeta, finish, interrupted, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, stretchTimes } from "./atif.ts";
+import { NAMESPACE, finish, foldText, interrupted, oneLogDocument, type AgentFiles, type Converter, type FileRole, type FileSummary, type LogFold, stretchTimes } from "./atif.ts";
 
 /** agy names a model with its effort level: "gemini-4-neon-medium" is gemini-4-neon at medium effort. */
 function modelOf(id: string): { name: string; provider: string; reasoning_effort?: string } {
@@ -75,106 +78,153 @@ function summarize(s: FileSummary, line: string): void {
   if (model) s.models[model] = (s.models[model] ?? 0) + (output ?? 0);
 }
 
+export interface AntigravityFoldOptions {
+  /** The transcript's path in agy's store (brain/<id>/.system_generated/logs/transcript_full.jsonl). */
+  path: string;
+  session: string;
+  /** A step's whole output (brain/<id>/.system_generated/steps/<n>/output.txt), when the reader has it; one it gets later goes to toolResult. */
+  persisted?: (name: string) => string | undefined;
+}
+
+/**
+ * agy's transcript to one trajectory, a line at a time (atif.ts's LogFold). agy only appends to it, a step per line, so
+ * a line changes nothing before it but the action whose run it is: the fold never asks for a replay.
+ */
+export function antigravityFold({ path, session, persisted }: AntigravityFoldOptions): LogFold {
+  const dir = path.slice(0, -LOG.length);
+  const outputOf = (index: number) => `${dir}.system_generated/steps/${index}/output.txt`;
+  const steps: Step[] = [];
+  // The calls still waiting for their tool-run line, oldest first; each call's step; each run's call by its step index.
+  const pending: Action[] = [];
+  const owners = new Map<Action, Step>();
+  const runs = new Map<number, Action>();
+  let changed = new Set<Step>();
+
+  const line = (text: string, n: number) => {
+    if (!text.trim()) return;
+    let o: Json;
+    try {
+      const v: unknown = JSON.parse(text);
+      if (!isObj(v)) return;
+      o = v;
+    } catch {
+      return;
+    }
+    const at = str(o.created_at);
+    const index = num(o.step_index) ?? n - 1;
+    const content = str(o.content) ?? "";
+    const source = str(o.source) ?? "";
+    const type = str(o.type) ?? "";
+    const ext = { [NAMESPACE]: { lines: [n, n] } };
+    const times = at ? { start_time: at, end_time: at } : {};
+    if (source === "MODEL" && type === "GENERIC" && pending.length) {
+      const action = pending.shift()!;
+      runs.set(index, action);
+      action.output = [{ type: "text", text: persisted?.(outputOf(index)) ?? content }];
+      // Its end, failed too: without one, a waterfall stretches it to whatever comes next.
+      if ((o.status === "DONE" || o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") && at) action.end_time = at;
+      if (o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") {
+        action.errored = true;
+        action.error = { message: (str(o.error) || String(o.status).toLowerCase()).slice(0, 2000) };
+      }
+      const owner = owners.get(action)!;
+      if (at) owner.end_time = at;
+      const x = owner.extensions?.[NAMESPACE] as { lines: [number, number] } | undefined;
+      if (x) x.lines[1] = n;
+      changed.add(owner);
+      return;
+    }
+    const push = (step: Step) => {
+      step.step_id = steps.length + 1;
+      steps.push(step);
+      changed.add(step);
+    };
+    if (source === "MODEL") {
+      // A model line's calls whose runs never came are left without output.
+      pending.length = 0;
+      const thinking = str(o.thinking);
+      const step: Step = {
+        step_id: 0,
+        source: "agent",
+        ...times,
+        content: [...(thinking ? [{ type: "reasoning" as const, reasoning: { text: thinking } }] : []), ...(content ? [{ type: "text" as const, text: content }] : [])],
+        extensions: ext,
+      };
+      const model = str(o.model);
+      if (model) step.model = modelOf(model);
+      const input = num(o.input_tokens);
+      const output = num(o.output_tokens);
+      if (input !== undefined || output !== undefined) step.metrics = { ...(input !== undefined && { input_tokens: input }), ...(output !== undefined && { output_tokens: output }), ...(num(o.cache_read_tokens) !== undefined && { cache_read_tokens: o.cache_read_tokens }) };
+      const calls = Array.isArray(o.tool_calls) ? o.tool_calls.filter(isObj) : [];
+      calls.forEach((call, i) => {
+        const name = str(call.name) ?? "tool";
+        const args = isObj(call.args) ? { ...call.args } : {};
+        const command = name === "run_command" ? str(args.CommandLine) : undefined;
+        const action: Action = { action_id: `${index}.${i}`, type: "tool", executor: "environment", name, arguments: args, ...(at && { start_time: at }), ...(command && { canonical: { type: "shell_command", shell_command: { command } } }) };
+        (step.actions ??= []).push(action);
+        step.content!.push({ type: "action", action_id: action.action_id });
+        owners.set(action, step);
+        pending.push(action);
+      });
+      step.stop_reason = calls.length ? "tools" : o.status === "DONE" ? "completed" : undefined;
+      if (!step.stop_reason) delete step.stop_reason;
+      push(step);
+      return;
+    }
+    const user = source === "USER_EXPLICIT";
+    push({ step_id: 0, source: user ? "user" : "system", ...times, content: content ? [{ type: "text", text: content }] : [], extensions: ext });
+  };
+
+  return {
+    line,
+    replay: undefined,
+    replayLine: line,
+    toolResult(name, text) {
+      const m = name.startsWith(dir) ? /^\.system_generated\/steps\/(\d+)\/output\.txt$/.exec(name.slice(dir.length)) : null;
+      const action = m ? runs.get(Number(m[1])) : undefined;
+      if (!action) return;
+      action.output = [{ type: "text", text }];
+      changed.add(owners.get(action)!);
+    },
+    get steps() {
+      return steps;
+    },
+    takeChanges() {
+      const out = { changed, removed: false };
+      changed = new Set();
+      return out;
+    },
+    trajectory() {
+      // The trajectory's model is the one (with its effort) most of its output came from; every step keeps its own.
+      const key = (m: { name?: string; reasoning_effort?: string }) => `${m.name} ${m.reasoning_effort ?? ""}`;
+      const models: Record<string, number> = {};
+      for (const s of steps) if (s.model?.name) models[key(s.model)] = (models[key(s.model)] ?? 0) + (s.metrics?.output_tokens ?? 0);
+      const topKey = Object.entries(models).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const topModel = steps.find((s) => s.model?.name && key(s.model) === topKey)?.model;
+      return finish({
+        type: "trajectory",
+        session_id: session,
+        trajectory_id: session,
+        trajectory: { agent: { name: "antigravity-cli", ...(topModel && { model: { ...topModel } }) }, extensions: { [NAMESPACE]: { raw: path } } },
+        steps: [...steps],
+      });
+    },
+    title: undefined,
+    cost: undefined,
+  };
+}
+
+/** A session's document from its transcript's trajectory, as the fold made it. */
+export const antigravitySessionDocument = (trajectories: TrajectoryWithSteps[], session: string | undefined) => oneLogDocument(CONVERTER, trajectories, session);
+
 export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument {
   const trajectories: TrajectoryWithSteps[] = [];
   for (const [path, text] of files) {
     const role = roleOf(path);
     if (role?.role !== "main") continue;
-    const dir = path.slice(0, -LOG.length);
-    const steps: Step[] = [];
-    // The calls still waiting for their tool-run line, oldest first.
-    const pending: Action[] = [];
-    const lines = text.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      if (!lines[i]!.trim()) continue;
-      let o: Json;
-      try {
-        const v: unknown = JSON.parse(lines[i]!);
-        if (!isObj(v)) continue;
-        o = v;
-      } catch {
-        continue;
-      }
-      const at = str(o.created_at);
-      const index = num(o.step_index) ?? i;
-      const content = str(o.content) ?? "";
-      const source = str(o.source) ?? "";
-      const type = str(o.type) ?? "";
-      const ext = { [NAMESPACE]: { lines: [i + 1, i + 1] } };
-      const times = at ? { start_time: at, end_time: at } : {};
-      if (source === "MODEL" && type === "GENERIC" && pending.length) {
-        const action = pending.shift()!;
-        const full = files.get(`${dir}.system_generated/steps/${index}/output.txt`);
-        action.output = [{ type: "text", text: full ?? content }];
-        // Its end, failed too: without one, a waterfall stretches it to whatever comes next.
-        if ((o.status === "DONE" || o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") && at) action.end_time = at;
-        if (o.status === "ERROR" || o.status === "INVALID" || o.status === "CANCELED") {
-          action.errored = true;
-          action.error = { message: (str(o.error) || String(o.status).toLowerCase()).slice(0, 2000) };
-        }
-        const owner = steps.find((s) => s.actions?.includes(action));
-        if (owner && at) owner.end_time = at;
-        const x = owner?.extensions?.[NAMESPACE] as { lines: [number, number] } | undefined;
-        if (x) x.lines[1] = i + 1;
-        continue;
-      }
-      if (source === "MODEL") {
-        // A model line's calls whose runs never came are left without output.
-        pending.length = 0;
-        const thinking = str(o.thinking);
-        const step: Step = {
-          step_id: 0,
-          source: "agent",
-          ...times,
-          content: [...(thinking ? [{ type: "reasoning" as const, reasoning: { text: thinking } }] : []), ...(content ? [{ type: "text" as const, text: content }] : [])],
-          extensions: ext,
-        };
-        const model = str(o.model);
-        if (model) step.model = modelOf(model);
-        const input = num(o.input_tokens);
-        const output = num(o.output_tokens);
-        if (input !== undefined || output !== undefined) step.metrics = { ...(input !== undefined && { input_tokens: input }), ...(output !== undefined && { output_tokens: output }), ...(num(o.cache_read_tokens) !== undefined && { cache_read_tokens: o.cache_read_tokens }) };
-        const calls = Array.isArray(o.tool_calls) ? o.tool_calls.filter(isObj) : [];
-        calls.forEach((call, n) => {
-          const name = str(call.name) ?? "tool";
-          const args = isObj(call.args) ? { ...call.args } : {};
-          const command = name === "run_command" ? str(args.CommandLine) : undefined;
-          const action: Action = { action_id: `${index}.${n}`, type: "tool", executor: "environment", name, arguments: args, ...(at && { start_time: at }), ...(command && { canonical: { type: "shell_command", shell_command: { command } } }) };
-          (step.actions ??= []).push(action);
-          step.content!.push({ type: "action", action_id: action.action_id });
-          pending.push(action);
-        });
-        step.stop_reason = calls.length ? "tools" : o.status === "DONE" ? "completed" : undefined;
-        if (!step.stop_reason) delete step.stop_reason;
-        steps.push(step);
-        continue;
-      }
-      const user = source === "USER_EXPLICIT";
-      steps.push({ step_id: 0, source: user ? "user" : "system", ...times, content: content ? [{ type: "text", text: content }] : [], extensions: ext });
-    }
-    // The trajectory's model is the one (with its effort) most of its output came from; a step keeps its own only when
-    // it differs.
-    const key = (m: { name: string; reasoning_effort?: string }) => `${m.name} ${m.reasoning_effort ?? ""}`;
-    const models: Record<string, number> = {};
-    for (const s of steps) if (s.model?.name) models[key(s.model as { name: string })] = (models[key(s.model as { name: string })] ?? 0) + (s.metrics?.output_tokens ?? 0);
-    const topKey = Object.entries(models).sort((a, b) => b[1] - a[1])[0]?.[0];
-    const topModel = steps.find((s) => s.model?.name && key(s.model as { name: string }) === topKey)?.model;
-    for (const s of steps) if (s.model?.name && key(s.model as { name: string }) === topKey) delete s.model;
-    trajectories.push(
-      interrupted(finish({
-        type: "trajectory",
-        session_id: role.session,
-        trajectory_id: role.session,
-        trajectory: { agent: { name: "antigravity-cli", ...(topModel && { model: topModel }) }, extensions: { [NAMESPACE]: { raw: path } } },
-        steps,
-      })),
-    );
+    trajectories.push(interrupted(foldText(antigravityFold({ path, session: role.session, persisted: (name) => files.get(name) }), text).trajectory()));
   }
-  const doc: AtifTrajectoriesDocument = { meta: documentMeta(CONVERTER), trajectories };
-  link(doc);
-  const session = trajectories[0]?.session_id;
-  if (session) doc.sessions = [sessionOf(session, undefined, trajectories)];
-  return doc;
+  return antigravitySessionDocument(trajectories, trajectories[0]?.session_id);
 }
 
 export const antigravityFiles: AgentFiles = { agent: "antigravity-cli", roleOf, summarize };

@@ -4,12 +4,14 @@
 //
 //   a log (.jsonl)            its new bytes up to the last complete line, at most CHUNK_MAX at a time (a line longer
 //                             than that goes whole); Offset and Prefix-Digest (sha256 of the PREFIX bytes before it)
-//   a tool output, a meta     whole, once its size held still between two looks (it is written once), with Complete
+//   a tool output, a meta     whole, once its size held still between two looks (it is written once), with Complete:
+//                             the files of the agent's `parts` folders beside the log (agents.ts)
 //
 // At most one chunk per file is in flight, and PARALLEL over all: bytes written meanwhile go in the next one, so a
 // slow host gets fewer, bigger chunks. A file whose send failed waits before it tries again (BACKOFF, doubling). fs.watch tells it a file changed; a look every LOOK_MS catches what the watch misses and new files.
 import { closeSync, fstatSync, openSync, readSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs";
 import { join, relative } from "node:path";
+import type { Part } from "./agents.ts";
 import { PREFIX, prefixDigest } from "./ingest.ts";
 
 const CHUNK_MAX = 1 << 20;
@@ -24,12 +26,12 @@ export interface TailerOptions {
   /** The host's URL, and its bearer token for POST /files. */
   url: string;
   token: string;
-  /** ~/.claude/projects: the files' paths are relative to it. */
+  /** The agent's store (~/.claude/projects, …): the files' paths are relative to it. */
   root: string;
   /** The session's log (absolute). */
   log: string;
-  /** Also send its sub-agents' logs. */
-  subagents: boolean;
+  /** The folders of the session's other files it sends, and which (a .jsonl among them as a log, the rest whole). */
+  parts: Part[];
   onError?: (error: unknown) => void;
   /** How it reaches the host: a server of many traces (serve.ts) hands it straight to the trace's handler. */
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
@@ -49,9 +51,8 @@ interface Sending {
 }
 
 export function tail(options: TailerOptions): { close(): void } {
-  const { root, log } = options;
+  const { root, log, parts } = options;
   const fetch = options.fetch ?? globalThis.fetch;
-  const dir = log.replace(/\.jsonl$/, "");
   const files = new Map<string, Sending>();
   const watchers: FSWatcher[] = [];
   let closed = false;
@@ -181,24 +182,22 @@ export function tail(options: TailerOptions): { close(): void } {
   /** Every file of the session the tailer sends. */
   const look = () => {
     send(log);
-    const list = (sub: string, keep: (name: string) => boolean) => {
+    for (const { dir, keep } of parts) {
       try {
-        for (const e of readdirSync(join(dir, sub), { withFileTypes: true, recursive: true })) if (e.isFile() && keep(e.name)) send(join(e.parentPath, e.name));
+        for (const e of readdirSync(dir, { withFileTypes: true, recursive: true })) if (e.isFile() && keep(e.name)) send(join(e.parentPath, e.name));
       } catch {
         // Not there (yet).
       }
-    };
-    list("tool-results", (n) => n.endsWith(".txt"));
-    if (options.subagents) list("subagents", (n) => /^agent-.+\.(jsonl|meta\.json)$/.test(n));
+    }
   };
 
   look();
   const timer = setInterval(look, LOOK_MS);
-  for (const target of [log, dir]) {
+  for (const target of [log, ...parts.map((p) => p.dir)]) {
     try {
-      watchers.push(watch(target, { recursive: target === dir }, (_, name) => (target === log ? send(log) : name && /\.(jsonl|txt|json)$/.test(name) ? look() : undefined)));
+      watchers.push(watch(target, { recursive: target !== log }, (_, name) => (target === log ? send(log) : name && /\.(jsonl|txt|json)$/.test(name) ? look() : undefined)));
     } catch {
-      // The session's folder comes with its first tool output or sub-agent; the look finds it.
+      // A part's folder comes with its first file; the look finds it.
     }
   }
   return {

@@ -1,5 +1,5 @@
 // The host's half of ingest: one agent file's bytes as they arrive in offset chunks (the tailer's), cut into lines and
-// folded (packages/atif's claudeCodeFold). Nothing of the bytes is kept but the last PREFIX of them, to check that the
+// folded (packages/atif's LogFold). Nothing of the bytes is kept but the last PREFIX of them, to check that the
 // next chunk continues the same file.
 //
 //   accept(offset, bytes, digest)   200 { acked }                 applied, or already held (a resend)
@@ -11,7 +11,7 @@
 // A replay (the fold's, after a rewind it can't undo in place) reads the file again from 0 up to where it was; the
 // bytes past that fold as new.
 import { createHash } from "node:crypto";
-import type { ClaudeCodeFold } from "atif";
+import type { LogFold } from "atif";
 
 /** How many bytes before an offset the prefix digest covers (seshi's "tail"). */
 export const PREFIX = 4096;
@@ -32,7 +32,7 @@ const NL = 0x0a;
 const decoder = new TextDecoder();
 
 /** A log's ingest into a fold: `fold()` makes the fold, again for a new generation of the file, which `onReset` hears of. */
-export function logIngest(fold: () => ClaudeCodeFold, onReset: (fold: ClaudeCodeFold) => void): LogIngest & { readonly fold: ClaudeCodeFold } {
+export function logIngest(fold: () => LogFold, onReset: (fold: LogFold) => void): LogIngest & { readonly fold: LogFold } {
   let current = fold();
   let size = 0;
   let lines = 0;
@@ -72,7 +72,7 @@ export function logIngest(fold: () => ClaudeCodeFold, onReset: (fold: ClaudeCode
     return undefined;
   };
 
-  const ingest: LogIngest & { readonly fold: ClaudeCodeFold } = {
+  const ingest: LogIngest & { readonly fold: LogFold } = {
     get size() {
       return size;
     },

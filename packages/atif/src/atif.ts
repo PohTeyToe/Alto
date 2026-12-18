@@ -3,7 +3,7 @@
 // (Apache-2.0), drafted as RFC 0004 (https://github.com/harbor-framework/harbor/pull/4134). Its types are atif-ui's
 // (packages/atif-ui, copied from assistant-ui), at the revision below: the one copy of them in appOS, so a document a
 // converter writes is the document atif-ui draws.
-import type { AtifTrajectoriesDocument, DocumentMeta, FinalMetrics, Session, SessionRecord, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
+import type { AtifTrajectoriesDocument, DocumentMeta, FinalMetrics, Session, SessionRecord, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 
 /** The draft this package follows: RFC 0004 at this commit of its pull request (Dec 5, 2026), the one atif-ui's types
  * follow. packages/atif-ui/sync.mjs doesn't touch this file: when a sync moves atif-ui to another revision, a person
@@ -207,4 +207,48 @@ export function traceFiles(chunks: readonly { path: string; text: string }[]): M
   const files = new Map<string, string>();
   for (const c of chunks) files.set(c.path, (files.get(c.path) ?? "") + c.text);
   return files;
+}
+
+/**
+ * One agent log to one ATIF trajectory, a line at a time: what a converter runs over a whole log (foldText) and a live
+ * reader (packages/atif-tail) runs as the log grows, so a log read in chunks cut anywhere gives the trajectory the log
+ * read whole gives. Claude Code's (claude-code-fold.ts), Antigravity's (antigravity.ts) and Codex's (codex.ts).
+ */
+export interface LogFold {
+  /** Folds the line numbered n (1-based); a line that isn't JSON (a partial last line) is left out. */
+  line(text: string, n: number): void;
+  /** Set when the reader must give the lines again from the first, up to `upTo`, to replayLine (Claude Code's rewinds; the others never ask). */
+  readonly replay: { upTo: number } | undefined;
+  /** One line again during a replay. Lines past upTo go to line() as usual. */
+  replayLine(text: string, n: number): void;
+  /** A file of the session's beside the log (a tool's whole output, by its path in the agent's store) that arrived after the line that names it. */
+  toolResult(name: string, text: string): void;
+  /** The steps, in order; a step keeps its object while it changes. */
+  readonly steps: readonly Step[];
+  /** Steps made or changed since the last takeChanges, and whether any step went away. */
+  takeChanges(): { changed: Set<Step>; removed: boolean };
+  /** The trajectory: a new header over the steps (the same objects). */
+  trajectory(): TrajectoryWithSteps;
+  /** The session's title and reported cost, when the log says them. */
+  readonly title: string | undefined;
+  readonly cost: number | undefined;
+}
+
+/** Folds a whole log's text: each line in turn, replaying when the fold asks. */
+export function foldText<F extends LogFold>(fold: F, text: string): F {
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    fold.line(lines[i]!, i + 1);
+    const replay = fold.replay;
+    if (replay) for (let j = 0; j < replay.upTo; j++) fold.replayLine(lines[j]!, j + 1);
+  }
+  return fold;
+}
+
+/** A session's document over its trajectories, for an agent whose sessions are one log each (Antigravity, Codex). */
+export function oneLogDocument(converter: string, trajectories: TrajectoryWithSteps[], session: string | undefined, title?: string): AtifTrajectoriesDocument {
+  const doc: AtifTrajectoriesDocument = { meta: documentMeta(converter), trajectories };
+  link(doc);
+  if (session) doc.sessions = [sessionOf(session, title, trajectories)];
+  return doc;
 }
