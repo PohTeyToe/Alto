@@ -25,8 +25,8 @@
 // A relayed call reaches the file's runner as its owner's own call to /mcp (Call.session), capped at the role the file
 // was opened with: the app sees an agent of the person, never the token. Events come from one events/stream per event
 // the file lists, opened here with the cursor kept here, so a restart resumes; an alarm every 30 s reopens any that
-// ended while a file is open. A connection's events are polled (events/poll) every 15 s, or every SessionPlace.pollMs
-// (a host's), its pages read on while it says hasMore.
+// ended while a file is open. A connection's events are polled (events/poll) every 15 s, or as soon as its answer's
+// nextPollMs says (at least 1 s; the alarm comes that soon), its pages read on while it says hasMore.
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Kv } from "./agents";
 import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
@@ -74,11 +74,6 @@ export interface SessionPlace {
     list(owner: string): Promise<{ id: string; label: string; url?: string }[]>;
     call(owner: string, connection: string, request: SessionConnectionRequest): Promise<{ ok: ConnectionAnswer } | { refused: string; message: string }>;
   };
-  /**
-   * How often an open connection's events are polled, at least 1000 ms (default POLL_MS). A host sets it lower: its
-   * connections are its own, so a short poll costs nothing per request (Cloud keeps the default).
-   */
-  pollMs?: number;
   /** Alto files: Cloud's app runners and Drive. Absent: the session opens connections only. */
   files?: {
     /** One MCP request to an open file's server as its owner's agent in session `session`, capped at the file's role. */
@@ -115,6 +110,8 @@ const LOG_AFTER_END_MS = 30 * 86400_000;
 const POLL_MS = 15_000;
 /** Pages one poll reads while the connection says it has more. */
 const POLL_PAGES = 10;
+/** The soonest a connection's nextPollMs brings its next poll. */
+const MIN_POLL_MS = 1000;
 /** wait_for_events: how long it waits (seconds), the events one call returns, and how old an event it still returns. */
 const WAIT_S = { default: 30, max: 55 };
 const WAIT_MAX_EVENTS = 100;
@@ -718,26 +715,25 @@ export class SessionCore {
     }
   }
 
-  /** The place's poll interval (SessionPlace.pollMs), at least a second. */
-  #pollMs() {
-    return Math.max(1000, this.#place.pollMs ?? POLL_MS);
-  }
-
-  #polling = new Map<string, number>();
+  /** Each polled connection event's next poll: when, and whether the connection asked for it (nextPollMs). */
+  #polling = new Map<string, { at: number; asked: boolean }>();
+  /** The connection events whose poll is running: one at a time each, so no event is relayed twice. */
+  #polls = new Set<string>();
   /**
-   * A connection's events: events/poll from the cursor kept here, at most every #pollMs (its egress answers whole), and
-   * again at once while it says hasMore (POLL_PAGES at most).
+   * A connection's events: events/poll from the cursor kept here, again at once while it says hasMore (POLL_PAGES at
+   * most), then not before its nextPollMs (at least MIN_POLL_MS; none: POLL_MS).
    */
   async #poll(f: OpenFile, event: string) {
     const key = `${f.alias}\n${event}`;
-    const last = this.#polling.get(key) ?? 0;
-    if (Date.now() - last < this.#pollMs()) return;
-    this.#polling.set(key, Date.now());
+    if (this.#polls.has(key) || Date.now() < (this.#polling.get(key)?.at ?? 0)) return;
+    this.#polls.add(key);
+    let next: number | undefined;
     try {
       for (let page = 0; page < POLL_PAGES; page++) {
         const cursor = this.#kv.get<string>(`cursor:${key}`);
-        const r = (await this.#connRpc(f, "events/poll", { name: event, ...(cursor ? { cursor } : {}) })) as { events?: { data?: unknown; _meta?: Record<string, unknown> }[]; cursor?: string; hasMore?: unknown };
+        const r = (await this.#connRpc(f, "events/poll", { name: event, ...(cursor ? { cursor } : {}) })) as { events?: { data?: unknown; _meta?: Record<string, unknown> }[]; cursor?: string; hasMore?: unknown; nextPollMs?: unknown };
         if (this.#file(f.alias)?.at !== f.at) return;
+        if (typeof r.nextPollMs === "number" && Number.isFinite(r.nextPollMs)) next = r.nextPollMs;
         // The first poll only places the cursor: events from before the connection opened aren't relayed.
         if (cursor)
           for (const e of r.events ?? []) {
@@ -745,18 +741,23 @@ export class SessionCore {
             delete own[SUBSCRIPTION_ID];
             this.#publish("file.event", { file: f.alias, event, data: e.data ?? {} }, { alias: f.alias, event, meta: { ...own, "appos/source": { file: f.alias, event, aud: f.aud } } });
           }
-        if (typeof r.cursor !== "string" || r.cursor === cursor) return;
+        if (typeof r.cursor !== "string" || r.cursor === cursor) break;
         this.#kv.put(`cursor:${key}`, r.cursor);
-        if (r.hasMore !== true) return;
+        if (!cursor || r.hasMore !== true) break;
       }
     } catch {
       // Tried again on the next keep.
+    } finally {
+      this.#polls.delete(key);
+      this.#polling.set(key, next === undefined ? { at: Date.now() + POLL_MS, asked: false } : { at: Date.now() + Math.max(MIN_POLL_MS, next), asked: true });
     }
   }
 
-  /** When the alarm comes next while files are open: KEEP_MS, or sooner when the place sets pollMs and a connection is open. */
+  /** When the alarm comes next while files are open: KEEP_MS, or sooner when a connection asked to be polled sooner. */
   #nextKeep(files: OpenFile[]) {
-    return Date.now() + (this.#place.pollMs !== undefined && files.some((f) => f.kind) ? Math.min(KEEP_MS, this.#pollMs()) : KEEP_MS);
+    const open = new Set(files.filter((f) => f.kind).flatMap((f) => f.events.map((e) => `${f.alias}\n${e.name}`)));
+    const asked = [...this.#polling].filter(([key, p]) => p.asked && open.has(key)).map(([, p]) => p.at);
+    return Math.max(Date.now() + MIN_POLL_MS, Math.min(Date.now() + KEEP_MS, ...asked));
   }
 
   /** Whether an agent is connected now, or was within GRACE_MS: an open stream, or a recent call. */
@@ -787,7 +788,7 @@ export class SessionCore {
       return;
     }
     this.#keep();
-    await this.#place.alarm.set(this.#nextKeep(this.#files()));
+    await this.#place.alarm.set(this.#nextKeep(files));
   }
 
   /** One upstream events/stream for one event of an open file, from the cursor kept here; its occurrences go in the lane. */

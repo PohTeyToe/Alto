@@ -927,8 +927,6 @@ export interface SessionPlace {
     list(owner: string): Promise<{ id: string; label: string; url?: string }[]>;
     call(owner: string, connection: string, request: SessionConnectionRequest): Promise<{ ok: ConnectionAnswer } | { refused: string; message: string }>;
   };
-  /** How often an open connection's events are polled (at least 1000 ms); absent: every 15 s, as Cloud. */
-  pollMs?: number;
   /** Absent: the session opens connections only. */
   files?: {
     upstream(f: OpenFile, message: unknown, session: { id: string; owner: string; by?: { grant: string; client: string; name: string } }, signal?: AbortSignal): Promise<Response>;
