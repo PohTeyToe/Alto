@@ -6,7 +6,8 @@
 //   - the files and connections open in it, each with its alias, role and the tools and events its MCP server listed;
 //   - its lane (SQLite): one sequence of events, 1000 kept, so one cursor orders every open file's events.
 // and serves its MCP server (serve), for a caller whose token the place checked: its tools are files.list, files.open
-// and files.close (an agent opens the person's files, never a connection) and each open file's <alias>.<tool>, with
+// and files.close (an agent opens the person's files, never a connection; a place without files offers files.list
+// alone, and its sessions never have "Agents can open files" on) and each open file's <alias>.<tool>, with
 // tools/list_changed. Its /static serves the same tools through two fixed ones, list and call, for clients that read
 // the tool list only once.
 //
@@ -117,7 +118,7 @@ const CLAUDE_CODE = "claude-code";
 const STATIC_TOOLS = [
   {
     name: "list",
-    description: "Every tool in this agent session now (files.list, files.open, files.close and each open file's <alias>.<tool>), with its input schema. It changes as files open and close.",
+    description: "Every tool in this agent session now (its own, such as files.list, and each open file's or connection's <alias>.<tool>), with its input schema. It changes as they open and close.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true },
   },
@@ -286,7 +287,7 @@ export class SessionCore {
   /** A new session: its owner, name and URL. Once. */
   create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean {
     if (this.#meta()) return false;
-    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: true } satisfies Meta);
+    this.#kv.put("meta", { id: input.id, owner: input.owner, name: input.name, at: Date.now(), url: input.url, origin: input.origin, agentsOpen: !!this.#place.files } satisfies Meta);
     this.#place.log("session-started", {});
     return true;
   }
@@ -305,7 +306,8 @@ export class SessionCore {
       at: m.at,
       url: m.url,
       ...(m.ended !== undefined ? { ended: m.ended } : {}),
-      agentsOpen: m.agentsOpen === true,
+      // A place without files (a host's session opens connections only): agents never open any.
+      agentsOpen: m.agentsOpen === true && !!this.#place.files,
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
       files: this.#files().map((f) => ({
@@ -443,7 +445,7 @@ export class SessionCore {
     const m = this.#live();
     if (!m || m.owner !== user) return false;
     const { agentsOpenOff: _, ...rest } = m as Meta & { agentsOpenOff?: true };
-    this.#kv.put("meta", { ...rest, agentsOpen: on } satisfies Meta);
+    this.#kv.put("meta", { ...rest, agentsOpen: on && !!this.#place.files } satisfies Meta);
     return true;
   }
 
@@ -830,11 +832,14 @@ export class SessionCore {
 
   /** cc: the client is Claude Code (#fromClaudeCode), which is also offered wait_for_events. */
   #tools(cc: boolean) {
+    // A place without files (a host's session) opens connections only, which the person opens and closes: its
+    // files.list names what is open, and there is nothing for an agent to open or close.
     const own = [
       {
         name: "files.list",
-        description:
-          "The files open in this agent session (each one's alias, name, app, role, tools and events), and the person's own files you may open, newest first (available: each one's address and name; absent when the person turned off agents opening files).",
+        description: this.#place.files
+          ? "The files open in this agent session (each one's alias, name, app, role, tools and events), and the person's own files you may open, newest first (available: each one's address and name; absent when the person turned off agents opening files)."
+          : "The connections open in this agent session: each one's alias, name, tools and events. The person opens and closes them; you can't open any here.",
         inputSchema: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
       },
@@ -843,12 +848,11 @@ export class SessionCore {
         description:
           "Opens one of the person's files in this session: { file: its address, as files.list gives it (or its Alto link), role? }. It opens as viewer (read-only tools) unless you ask for editor or owner, which it gets only up to the person's own role on it. Its tools follow as <alias>.<tool>; the session picks the alias.",
         inputSchema: { type: "object", properties: { file: { type: "string" }, role: { type: "string", enum: ["viewer", "editor", "owner"] } }, required: ["file"] },
-      }] : []),
-      {
+      }, {
         name: "files.close",
         description: "Closes an open file by its alias: its tools and events go. Connections are the person's to close.",
         inputSchema: { type: "object", properties: { alias: { type: "string" } }, required: ["alias"] },
-      },
+      }] : []),
     ];
     const files = this.#files().flatMap((f) =>
       visible(f).map((t) => ({
