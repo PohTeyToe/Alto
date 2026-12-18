@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/places.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/places.ts at 1087be151f28b3e1751f34db4fbfa54d3e391a9d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The places a command that finds one thing by its id asks (`board attachment get`, `board redact`): `--board INBOX`
  * the workspace alone, `--board <PREFIX>` that board alone, nothing the workspace first and then every attached board.

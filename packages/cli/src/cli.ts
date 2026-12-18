@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at c2d5e46bab39042601897f267a4708de03c5f07a: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 1087be151f28b3e1751f34db4fbfa54d3e391a9d: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1447,11 +1447,13 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   if (placed && (!key || placed.task !== key || placed.board !== board.prefix)) throw new Usage(`${entry.id} is placed on ${placed.task} already.`);
   let kept = 0;
   if (!placed) {
+    let made: string | undefined;
     if (!key) {
       const title = flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120);
       // The task keeps the message it began from (its copy there: Task.fromMessage, AUI-151), so that line offers the owner's answers.
       const { value } = await board.client.command<Task>("create", { title: need(title, "a title"), phase: "in_progress", fromMessage: copyId(entry) });
       key = value.key;
+      made = key;
     }
     const copy = copyId(entry);
     // Its files go to the board first (bytes through this client, which reaches both), unless the board has the copy
@@ -1473,7 +1475,27 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
         }
         attachments.push((await copyFile(f, inbox, board.client, board.prefix, "Nothing was placed")).id);
       }
-      await board.client.command<Message>("message.post", { task: key, id: copy, text: text ?? entry.text, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) });
+      // The board answers an id it has with that message, where it is: a place that stopped after posting the copy on
+      // one task (before the Inbox's mark) leaves it there. A copy that isn't this task's, live, places nothing here; a
+      // board that knows refuses it (duplicate, naming the task). A task made for it (--new) goes again.
+      const elsewhere = async (on: string): Promise<never> => {
+        const left = made && (await board.client.command("remove", { key: made, why: `${entry.id} wasn't placed on it: its copy is on ${on} already.` }).then(() => false, () => true));
+        throw new Error(
+          (on !== key
+            ? `Nothing was placed: the copy of ${entry.id} is on ${on} already (placed there before, and your Inbox didn't record it).${on !== INBOX ? ` To place it there: board place ${entry.id} ${on}` : ""}`
+            : `Nothing was placed: ${board.prefix} answered with a deleted copy of ${entry.id} on ${key}, which it doesn't put back.`) + (left ? ` ${made}, made for it, is still there.` : ""),
+        );
+      };
+      const posted = await board.client
+        .command<Message>("message.post", { task: key, id: copy, text: text ?? entry.text, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) })
+        .then(
+          (r) => r.value,
+          (error: unknown) => {
+            if (error instanceof Refused && error.code === "duplicate" && typeof error.data?.task === "string") return elsewhere(error.data.task);
+            throw error;
+          },
+        );
+      if (posted.task !== key || posted.deleted) await elsewhere(posted.task);
     }
     const where = { board: board.prefix, task: key, copy, ...(text !== undefined && { text }) };
     await inbox.inboxCommand("inbox.placed", { id: entry.id, ...where });
