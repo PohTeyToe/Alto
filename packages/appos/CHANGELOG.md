@@ -1,5 +1,12 @@
 # @assistant-ui/appos
 
+## 0.0.49
+
+- `alto.files.delete(address)` on one of an app's own files: Alto asks the person first, in its own dialog, saying what
+  Delete does to that file (to Trash, for good, or only off their list when it is someone else's). The app shows no
+  question of its own and passes no `expect`; on a no it rejects with `CloudError` `"cancelled"`. The call waits for
+  the person's answer, where it gave up after a minute. The Files app's delete is as it was.
+
 ## 0.0.48
 
 - `pack()` hashes a file of any size whole, as one: a build with a file of 4 MiB or more is an appOS bundle like any

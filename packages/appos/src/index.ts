@@ -1918,13 +1918,20 @@ export const alto = {
     /**
      * Deletes a file. Its owner's goes to Trash where its host has one ("trash") and for good
      * elsewhere ("delete"); anyone else's leaves their view on this device ("remove") and stays for its owner.
-     * `expect`: what the caller showed the person. When the shell would now do something else (the file's app was
-     * installed meanwhile, say), it does nothing and rejects with CloudError "changed", whose `details.kind` is what
-     * it would do now. `at`: the file's `at` as listed; a file on this device made since under the same key (another
-     * one) stays, and it rejects with CloudError "no-file". `from`: as for rename().
+     * Resolves to which it was.
+     *
+     * An app deleting one of its own files just calls delete(address): Alto asks the person first, in its own dialog,
+     * saying what Delete does to that file, so the app shows no question of its own. On their no, nothing is deleted
+     * and it rejects with CloudError "cancelled".
+     *
+     * The Files app asks the person itself. `expect`: what it showed them. When the shell would now do something else
+     * (the file's app was installed meanwhile, say), it does nothing and rejects with CloudError "changed", whose
+     * `details.kind` is what it would do now. `at`: the file's `at` as listed; a file on this device made since under
+     * the same key (another one) stays, and it rejects with CloudError "no-file". `from`: as for rename().
      */
     async delete(key: string, { expect, at, from }: { expect?: "trash" | "delete" | "remove"; at?: number; from?: string } = {}): Promise<"trash" | "delete" | "remove"> {
-      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(expect ? { expect } : {}), ...(at !== undefined ? { at } : {}), ...(from !== undefined ? { from } : {}) }, 60_000)).kind;
+      // The person takes their time over Alto's question: no timeout to speak of.
+      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(expect ? { expect } : {}), ...(at !== undefined ? { at } : {}), ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).kind;
     },
     /** Opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {

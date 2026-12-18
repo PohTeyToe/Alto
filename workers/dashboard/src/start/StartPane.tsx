@@ -9,7 +9,8 @@ import { getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/app
 import { loadOwnFiles, ownFolders, startLists, type Own } from "../lib/app-files";
 import { filesChange } from "../lib/files-app";
 import { useAccount } from "../lib/cloud";
-import { DEVICE, deleteKind, hostLabel, liveFileForLiveWorker, newFromDialog, openHomeFile } from "../lib/files";
+import { DEVICE, hostLabel, liveFileForLiveWorker, newFromDialog, openHomeFile } from "../lib/files";
+import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { onLiveFilesChanged } from "../lib/live-files";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -22,42 +23,6 @@ import { renameScreen } from "../lib/windows";
 import { tabAt } from "../lib/file-addresses";
 import { startAppId } from "../lib/tab-ids";
 import "./start.css";
-
-/**
- * What Delete asks first, by what it does to each file (files.ts deleteKind): the appOS cloud keeps a Trash, anywhere
- * else it is for good, and someone else's file only leaves the person's own.
- */
-function deleteAsk(files: readonly Own[]): { title: string; text: string; action: string } {
-  const kinds = files.map((o) => deleteKind(o.file));
-  const one = files.length === 1;
-  const what = one ? files[0]!.entry.name : `${files.length} files`;
-  if (kinds.every((k) => k === "remove")) return { title: `Remove ${what}?`, text: one ? "It leaves your files and stays with its owner." : "They leave your files and stay with their owners.", action: "Remove" };
-  if (kinds.every((k) => k === "trash")) {
-    return { title: `Move ${what} to Trash?`, text: `${one ? "It's" : "They're"} deleted for good after 30 days. Until then ${one ? "it's" : "they're"} in Trash in the Alto cloud, and nobody can open ${one ? "it" : "them"}.`, action: "Move to Trash" };
-  }
-  // Deleted for good, or a mix: a sentence for each kind there is, counted when they're mixed. A file on this device has
-  // nobody else in it; one on a host does.
-  const here = files.map((o) => o.file.host === DEVICE);
-  const count = (k: string, device?: boolean) => kinds.filter((x, i) => x === k && (device === undefined || here[i] === device)).length;
-  const [trash, gone, local, left] = [count("trash"), count("delete", false), count("delete", true), count("remove")];
-  const who = (n: number) => (n === files.length ? (one ? "It" : "They") : String(n));
-  const verb = (n: number, single: string, plural: string) => (n === 1 ? single : plural);
-  const text = [
-    trash && `${who(trash)} ${verb(trash, "goes", "go")} to Trash in the Alto cloud, where nobody can open ${verb(trash, "it", "them")}, and ${verb(trash, "is", "are")} deleted for good after 30 days.`,
-    gone && `${who(gone)} ${verb(gone, "is", "are")} deleted for good now, for everyone who has access.`,
-    local && `${who(local)} ${verb(local, "is", "are")} deleted from this device for good.`,
-    left && `${who(left)} ${verb(left, "leaves", "leave")} your files and ${verb(left, "stays", "stay")} with ${verb(left, "its", "their")} owner.`,
-    (gone || local) && "This can't be undone.",
-  ];
-  return { title: `Delete ${what}?`, text: text.filter(Boolean).join(" "), action: "Delete" };
-}
-
-/**
- * What the question said, as the Files app sends it: what Delete does to the file and, for one on this device, when it
- * was last opened. When that's no longer so (shared or unshared meanwhile, or a new file took its id), nothing is
- * deleted and the shell says why (files-app.ts).
- */
-const deleteGuards = (o: Own) => ({ expect: deleteKind(o.file), ...(o.file.at !== undefined ? { at: o.file.at } : {}) });
 
 /**
  * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the
@@ -458,12 +423,12 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 )}
                 {deleting && (
                   <ConfirmDialog
-                    {...deleteAsk(deleting)}
+                    {...deleteAsk(deleting.map((o) => o.file))}
                     busy="Deleting…"
                     onClose={() => setDeleting(null)}
                     onConfirm={() =>
                       deleting
-                        .reduce((done, o) => done.then(() => change(o, "delete", deleteGuards(o))), Promise.resolve<unknown>(undefined))
+                        .reduce((done, o) => done.then(() => change(o, "delete", deleteGuards(o.file))), Promise.resolve<unknown>(undefined))
                         .catch((e: unknown) => setFailed(why(e)))
                         .then(() => {
                           setDeleting(null);

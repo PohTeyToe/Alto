@@ -23,6 +23,7 @@ import { listOwn, loadOwnFiles, ownAt, ownFolderId, recentOwn } from "./app-file
 import { createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { askOwner } from "./owner-prompts";
+import { askDelete, deleteGuards } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
@@ -303,7 +304,7 @@ async function cloudRequest(
     case "appos:files-do": {
       // The Files app: rename, move, delete, share, fork and Trash, and its hosts' folders (src/lib/files-app.ts). Any
       // other app: rename, move, delete and share on one of its own files, named by its address (alto.files.list()),
-      // as its own start page's menu does; a move names the folder by its path.
+      // as its own start page's menu does; a move names the folder by its path, and the shell asks before a delete.
       const files = mayListFiles(did);
       if (!files) {
         if (!["rename", "move", "delete", "share"].includes(String(msg.op))) throw new CloudError("forbidden", "Only the Files app changes other apps' files.");
@@ -311,7 +312,10 @@ async function cloudRequest(
         if (!file) throw new CloudError("no-file", "None of this app's files you can reach is at that address.");
         const folder = msg.op === "move" ? await ownFolderId(typeof msg.folder === "string" ? msg.folder : "") : undefined;
         if (msg.op === "move" && folder === undefined) throw new CloudError("no-folder", "You have no folder at that path.");
-        msg = { ...msg, key: file.key, ...(folder !== undefined ? { folder } : {}) };
+        // Delete: the shell asks first, saying what it does to this file (to Trash, for good, or off the person's
+        // list only), and deletes only that. The app never says what it showed: it can't know which it is.
+        if (msg.op === "delete" && !(await askDelete(file))) throw new CloudError("cancelled", "Nothing was deleted.");
+        msg = { ...msg, key: file.key, ...(folder !== undefined ? { folder } : {}), ...(msg.op === "delete" ? deleteGuards(file) : {}) };
       }
       return filesChange(did, msg, {
         erase: eraseAppData,

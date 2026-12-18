@@ -1,0 +1,64 @@
+// Alto's own question before a file is deleted, in one place: what Delete does to each file (files.ts deleteKind), in
+// words. The start page asks it of the files selected there (src/start/StartPane.tsx). When an app deletes one of its
+// own files (alto.files.delete(address), src/lib/sandbox.ts) the shell asks it too, so no app has to know, or guess,
+// whether Delete trashes a file, deletes it for good or only takes it off the person's list.
+
+import { DEVICE, deleteKind, type HomeFile } from "./files";
+import { promptQueue } from "./prompt-queue";
+
+/**
+ * What Delete asks first, by what it does to each file: the Alto cloud keeps a Trash, anywhere else it is for good,
+ * and someone else's file only leaves the person's own.
+ */
+export function deleteAsk(files: readonly HomeFile[]): { title: string; text: string; action: string } {
+  const kinds = files.map(deleteKind);
+  const one = files.length === 1;
+  const what = one ? files[0]!.title : `${files.length} files`;
+  if (kinds.every((k) => k === "remove")) return { title: `Remove ${what}?`, text: one ? "It leaves your files and stays with its owner." : "They leave your files and stay with their owners.", action: "Remove" };
+  if (kinds.every((k) => k === "trash")) {
+    return { title: `Move ${what} to Trash?`, text: `${one ? "It's" : "They're"} deleted for good after 30 days. Until then ${one ? "it's" : "they're"} in Trash in the Alto cloud, and nobody can open ${one ? "it" : "them"}.`, action: "Move to Trash" };
+  }
+  // Deleted for good, or a mix: a sentence for each kind there is, counted when they're mixed. A file on this device has
+  // nobody else in it; one on a host does.
+  const here = files.map((f) => f.host === DEVICE);
+  const count = (k: string, device?: boolean) => kinds.filter((x, i) => x === k && (device === undefined || here[i] === device)).length;
+  const [trash, gone, local, left] = [count("trash"), count("delete", false), count("delete", true), count("remove")];
+  const who = (n: number) => (n === files.length ? (one ? "It" : "They") : String(n));
+  const verb = (n: number, single: string, plural: string) => (n === 1 ? single : plural);
+  const text = [
+    trash && `${who(trash)} ${verb(trash, "goes", "go")} to Trash in the Alto cloud, where nobody can open ${verb(trash, "it", "them")}, and ${verb(trash, "is", "are")} deleted for good after 30 days.`,
+    gone && `${who(gone)} ${verb(gone, "is", "are")} deleted for good now, for everyone who has access.`,
+    local && `${who(local)} ${verb(local, "is", "are")} deleted from this device for good.`,
+    left && `${who(left)} ${verb(left, "leaves", "leave")} your files and ${verb(left, "stays", "stay")} with ${verb(left, "its", "their")} owner.`,
+    (gone || local) && "This can't be undone.",
+  ];
+  return { title: `Delete ${what}?`, text: text.filter(Boolean).join(" "), action: "Delete" };
+}
+
+/**
+ * What the question said, sent with the delete (files-app.ts): what Delete does to the file and, for one on this
+ * device, when it was last opened. When that's no longer so (shared or unshared meanwhile, or a new file took its id),
+ * nothing is deleted and the shell says why.
+ */
+export const deleteGuards = (f: HomeFile) => ({ expect: deleteKind(f), ...(f.at !== undefined ? { at: f.at } : {}) });
+
+/** The question on screen for an app's delete (PermissionPrompts shows it). */
+export interface DeletePrompt {
+  id: number;
+  title: string;
+  text: string;
+  action: string;
+  answer: (yes: boolean) => void;
+}
+
+const prompts = promptQueue<DeletePrompt>();
+export const currentDeletePrompt = prompts.current;
+export const onDeletePrompts = prompts.on;
+/** The dialog's answer; dismissed is a no. */
+export const answerDeletePrompt = prompts.answer;
+
+/** Asks the person whether to delete `file`, saying what that does, and waits for their answer. */
+export async function askDelete(file: HomeFile): Promise<boolean> {
+  const [yes] = await prompts.ask(deleteAsk([file]));
+  return yes;
+}
