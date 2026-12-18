@@ -112,10 +112,10 @@ async function main(argv: string[]): Promise<number> {
         return 0;
       }
       const id = positionals[0] ?? "";
-      if (positionals.length !== 1 || id.length < DEVICE_ID) throw new Usage("Name one device by its id from apposd devices: apposd revoke <device>");
+      if (positionals.length !== 1 || id.length < DEVICE_ID) throw new Usage(`Name one device by its id from ${apposdCommand("devices", values.data)}: ${apposdCommand("revoke <device>", values.data)}`);
       const match = devices.filter((d) => d.hash.startsWith(id));
       if (match.length !== 1) {
-        console.error(`apposd: no signed-in device has the id ${id}. See apposd devices.`);
+        console.error(`apposd: no signed-in device has the id ${id}. See ${apposdCommand("devices", values.data)}.`);
         return 1;
       }
       store.revokeToken(match[0]!.hash);
@@ -142,7 +142,7 @@ async function main(argv: string[]): Promise<number> {
       if (command === "init") {
         const name =
           suppliedName || (await ask("Your name, as appOS shows this host's account: ")).trim();
-        if (!name) throw new Usage("Give a name: apposd init --name <your name>");
+        if (!name) throw new Usage(`Give a name: ${apposdCommand("init --name <your name>", values.data)}`);
         const created = store.createOwner({
           id: `u_${randomBytes(12).toString("base64url")}`,
           name: name.slice(0, 100),

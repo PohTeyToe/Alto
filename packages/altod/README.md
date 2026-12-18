@@ -324,7 +324,7 @@ Run `apposd help`, `apposd --help`, or `apposd -h` to list the commands and thei
   to open the host otherwise and leaves permissions alone. For a folder dedicated to apposd that you own, run
   `chmod 700 "/path/to/apposd"` and retry. For a shared folder, give `--data` a private subfolder of its own.
   Keep `apposd.sqlite` in that folder as a regular file without symbolic or hard links.
-  If you pass `--data`, the suggested `init`, `start`, and `passwd` commands quote the path for a POSIX shell, as in
+  If you pass `--data`, the suggested `init`, `start`, `passwd`, `devices`, and `revoke` commands quote the path for a POSIX shell, as in
   `apposd passwd --data 'host data'`.
 
 `start` prints the address to add in appOS (Settings → Accounts → Add account → Custom). Add it by exactly that
