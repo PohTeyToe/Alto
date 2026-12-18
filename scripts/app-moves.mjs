@@ -31,7 +31,7 @@ const wrangler = join(repo, "workers/dashboard/wrangler.jsonc");
 const apps = readdirSync(dir)
   .filter((a) => existsSync(join(dir, a, "did.json")))
   .map((app) => ({ app, doc: JSON.parse(readFileSync(join(dir, app, "did.json"), "utf8")) }))
-  // Only apps this repo publishes (apps/<app>): a DID document alone (mint-check, Mint's test DID) has no build to move to.
+  // Only apps this repo publishes (apps/<app>): a DID document alone has no build to move to.
   .filter(({ app, doc }) => oldApp(doc.id) === app && existsSync(join(repo, "apps", app, "manifest.json")));
 
 /** DID documents as Alto reads them: straight from their hosts, no redirects. */
@@ -68,7 +68,7 @@ if (command === "prove") {
     if (ok) ready++;
     console.log(text);
   }
-  console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here (mint-check), did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
+  console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here, did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
 } else if (command === "flip") {
   const text = readFileSync(wrangler, "utf8");
   if (/"ALTO_APPS_MOVED":\s*"1"/.test(text)) {

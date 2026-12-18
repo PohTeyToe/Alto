@@ -6,8 +6,6 @@
 //
 // Plain TypeScript with no imports: the shell, the sandbox, the cloud, the SDK and the CLI's bundle all read it.
 
-export const PLATFORM_KEY = "alto";
-
 type Fields = Record<string, unknown>;
 const isObject = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
 

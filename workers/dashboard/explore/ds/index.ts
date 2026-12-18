@@ -8,5 +8,4 @@ import "./bundle.css";
 
 type DS = typeof import("./types");
 const ds = (window as unknown as { Alto: DS }).Alto;
-export const { NavBar, Footer, Button, Checkbox, Icon, IconSwap, IconButton, SearchField, Showcase } = ds;
-export default ds;
+export const { NavBar, Footer, Button, Icon, IconSwap, IconButton, Showcase } = ds;

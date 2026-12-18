@@ -148,11 +148,6 @@ export interface RemoteMeta {
   start: string;
 }
 
-export async function readRemote(db: IDBDatabase): Promise<RemoteMeta | undefined> {
-  const r = (await req(db.transaction(META).objectStore(META).get(REMOTE_KEY))) as RemoteMeta | undefined;
-  return r && typeof r.base === "string" && typeof r.start === "string" ? r : undefined;
-}
-
 /** Makes this origin an app from a URL. Bundle records are dropped. */
 export async function writeRemote(db: IDBDatabase, remote: RemoteMeta, binding?: OriginBinding): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");

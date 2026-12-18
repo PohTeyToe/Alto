@@ -27,8 +27,6 @@ import { BROKER_RENEW_MS, parseBrokerCookie, parseRefreshCookie, sidTag, type Mi
 export const BROKER_COOKIE = "__Host-dbat_session";
 export const REFRESH_COOKIE = "__Host-dbat_refresh";
 const CONSENT_COOKIE = "__Host-dbat_consent";
-/** The broker's frame name in a shell (the spec's `<iframe name="dbat">`). */
-export const BROKER_NAME = "dbat";
 const BROKER_COOKIE_S = 14 * 24 * 3600;
 const REFRESH_COOKIE_S = 24 * 3600;
 
