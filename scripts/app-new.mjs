@@ -4,7 +4,8 @@
 // state, an MCP server for agents (which the appOS CLI reaches with `appos attach`), and the kit's look (appos-ui/kit).
 //
 //   - Copies apps/baseline to apps/<name>, with Baseline and baseline, as whole words, renamed to <Title> and <name>,
-//     and a dev port of its own. Its manifest's description is --description, or empty: the baseline's is about the
+//     and a dev port of its own. Where Baseline is code (its LiveWorker class, alto.actors, a files kind) it becomes
+//     the title as a class name instead: Kit Check is KitCheck, Café & Co is CafeCo, 3D viewer is App3DViewer. Its manifest's description is --description, or empty: the baseline's is about the
 //     baseline, and the App Store shows it.
 //   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `appos keygen`, and its
 //     identity, workers/dashboard/public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
@@ -24,27 +25,48 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const NAME = /^[a-z][a-z0-9]{0,15}$/;
+// Letters in any script, digits, spaces and punctuation that is plain text in every file the title lands in (JSON and
+// JS strings, comments, JSX text, HTML): no quotes, backslashes, braces, angle brackets, stars or semicolons.
+const TITLE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} &'.,!?+:()#@/-]{0,39}$/u;
 const SKIP = new Set(["node_modules", "dist"]);
+
+/**
+ * The title as a LiveWorker class name (alto.actors wants /^[A-Z][A-Za-z0-9_]{0,63}$/): its words in PascalCase, accents
+ * dropped. A title with no Latin letters or digits takes the name's; one starting with a digit gets an App in front, and
+ * one that clashes with a name the backend already uses (Store, DurableObject, Response) gets an App after.
+ */
+function className(title, name, backend) {
+  const words = title.normalize("NFKD").replace(/\p{M}/gu, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  let code = words.map((w) => w[0].toUpperCase() + w.slice(1)).join("") || name[0].toUpperCase() + name.slice(1);
+  if (/^\d/.test(code)) code = `App${code}`;
+  if (code !== "Baseline" && new RegExp(`\\b${code}\\b`).test(backend)) code += "App";
+  return code;
+}
 
 /** apps/<name> in `repo`, from its apps/baseline; its key at `key`. Answers what it made. */
 function newApp({ repo, name, title, key, single = false, description = "" }) {
   if (!NAME.test(name ?? "")) throw new Error(`app:new: a name is 1 to 16 lowercase letters or digits, starting with a letter (notes, todo2), not ${JSON.stringify(name)}.`);
   title ??= name[0].toUpperCase() + name.slice(1);
   key ??= join(homedir(), `.config/appos/keys/appos-${name}.pem`);
-  if (!/^[A-Z][A-Za-z0-9 ]{0,39}$/.test(title)) throw new Error(`app:new: a title is up to 40 letters, digits or spaces, starting with a capital (Notes, Todo List), not ${JSON.stringify(title)}.`);
+  if (!TITLE.test(title)) throw new Error(`app:new: a title is up to 40 letters, digits, spaces or plain punctuation (& ' . , ! ? + : ( ) # @ / -), starting with a letter or digit (Notes, Kit Check, Café & Co), not ${JSON.stringify(title)}.`);
   const app = join(repo, "apps", name);
   const feed = join(repo, "workers/dashboard/public/apps", name);
   for (const taken of [app, feed]) if (existsSync(taken)) throw new Error(`app:new: ${taken} exists already.`);
   if (existsSync(key)) throw new Error(`app:new: a key exists at ${key} already; pick another name, or another --key.`);
 
   cpSync(join(repo, "apps/baseline"), app, { recursive: true, filter: (src) => !SKIP.has(src.split("/").pop()) });
+  const code = className(title, name, readdirSync(join(app, "backend/src")).map((f) => readFileSync(join(app, "backend/src", f), "utf8")).join("\n"));
   // Not after a hyphen: a class name such as items-baseline is CSS, not the app.
-  const rename = (text) => text.replace(/(?<!-)\bBaseline\b/g, title).replace(/(?<!-)\bbaseline\b/g, name);
+  const rename = (text, html) =>
+    text
+      .replace(/(?<=\bclass |\bactors\.|\bkind: ")Baseline\b|\bBaseline(?=": \{)/g, code)
+      .replace(/(?<!-)\bBaseline\b/g, html ? title.replaceAll("&", "&amp;") : title)
+      .replace(/(?<!-)\bbaseline\b/g, name);
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) walk(path);
-      else writeFileSync(path, rename(readFileSync(path, "utf8")));
+      else writeFileSync(path, rename(readFileSync(path, "utf8"), entry.endsWith(".html")));
     }
   };
   walk(app);
