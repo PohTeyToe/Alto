@@ -315,7 +315,7 @@ export function keysFromDidDocument(doc: unknown, did: string): string[] {
 
 /**
  * The update feeds (updates.json URLs) a DID document names in a service
- * entry `{ "type": "AppOSUpdates", "serviceEndpoint": "https://…" }` (or "AltoUpdates": platform-key.ts isUpdatesEntry). Only
+ * entry `{ "type": "AltoUpdates", "serviceEndpoint": "https://…" }` (or "AltoUpdates": platform-key.ts isUpdatesEntry). Only
  * string https endpoints count; at most four.
  */
 export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] {
@@ -332,7 +332,7 @@ export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] 
 
 /**
  * The build floor a DID document sets on every copy of its app: the highest `minimumBuild` on its updates entries
- * (`{ "type": "AppOSUpdates", "serviceEndpoint": "…/updates.json", "minimumBuild": 50 }`), or undefined. A copy runs no
+ * (`{ "type": "AltoUpdates", "serviceEndpoint": "…/updates.json", "minimumBuild": 50 }`), or undefined. A copy runs no
  * build below it (workers/sandbox/src/boot.ts): the publisher's way to stop a bad build everywhere, the ones already
  * running too. Only `did`'s own document counts.
  */

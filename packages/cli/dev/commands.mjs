@@ -853,7 +853,7 @@ function keygen(target, opts) {
 /**
  * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
  * host, so no server of Alto's learns which app runs (workers/dashboard/src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
- * the header; warns when nothing is served there yet. Returns the document's build floor (an AppOSUpdates entry's
+ * the header; warns when nothing is served there yet. Returns the document's build floor (an AltoUpdates entry's
  * minimumBuild, identity.ts buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
  */
 async function checkDidCors(did) {

@@ -48,7 +48,7 @@ import { BUNDLE_HASH } from "../lib/swbn/integrity";
 // page of the app (its own hash route: /a/<gallery's DID>#/agents opens the examples gallery's Agents page).
 
 /**
- * The app by its DID (app-source.ts fromDidFeeds): the highest build its document's AppOSUpdates feeds list, the next
+ * The app by its DID (app-source.ts fromDidFeeds): the highest build its document's AltoUpdates feeds list, the next
  * feed's when one's can't be got, read by range from its URL where it can be (src/lib/hosted.ts), else downloaded
  * straight from its host (which must send CORS).
  */

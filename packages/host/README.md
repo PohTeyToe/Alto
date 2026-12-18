@@ -389,7 +389,7 @@ A report carries what failed, never what people wrote. Without
   the origin's label, and that the copy may run that build. The service worker checks again before serving a byte. A
   host can only run what the app's key or publisher signed, on that app's origin.
 - **The copy keeps its builds.** Each copy's origin keeps a floor that only goes up: the highest `alto.minimumBuild`
-  of the builds stored there, or their own build when they declare none, and the `minimumBuild` on the `AppOSUpdates`
+  of the builds stored there, or their own build when they declare none, and the `minimumBuild` on the `AltoUpdates`
   entry of the app's DID document, read from its publisher (a copy already running below it stops, and `embedApp`
   fails with code `below-floor`, until it gets a newer build). It runs no build below it, and no other
   bundle under a build number that already ran there. Your page can't move it, with or without its records. Erasing the

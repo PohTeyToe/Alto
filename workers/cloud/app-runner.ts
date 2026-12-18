@@ -93,7 +93,7 @@ const SECRETS_RECHECK_MS = 60_000;
 const SECRETS_RETRY_MAX_MS = 60 * 60_000;
 
 /**
- * The feeds a build follows: its DID document's AppOSUpdates entries, the publisher's say now (identity.ts
+ * The feeds a build follows: its DID document's AltoUpdates entries, the publisher's say now (identity.ts
  * followedFeed), else its own alto.update (a did:key app, or a document that names none). `strict`: a DID document
  * that can't be read throws (the caller tries again later) instead of counting as no feed.
  */

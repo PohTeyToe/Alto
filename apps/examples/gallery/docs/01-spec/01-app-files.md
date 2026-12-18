@@ -101,7 +101,7 @@ await alto.files.open(mine[0].address); // opens it in its own tab
 - Single-file apps are unchanged.
 - Later: workspaces on a host, so they reach your other devices.
 
-Opening the same DID again updates the app and keeps its data. A share link `/a/<did>` with no LiveWorker finds the app in the Alto cloud or through its DID document's update feed (an `AppOSUpdates` service).
+Opening the same DID again updates the app and keeps its data. A share link `/a/<did>` with no LiveWorker finds the app in the Alto cloud or through its DID document's update feed (an `AltoUpdates` service).
 
 ## The Files app
 
