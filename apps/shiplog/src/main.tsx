@@ -12,6 +12,8 @@ import { byDay, fromGithub, people, shown, type Commit, type GithubCommit, type 
 import { INDEX_PAGE, PER_PAGE, sync, type Github, type Index, type IndexStore } from "./sync";
 
 const REPO = "assistant-ui/alto";
+/** Where each person's index of it is kept: the repo's name when the index was made, before the rename (Dec 17). A stored key never changes. */
+const INDEX_KEY = "assistant-ui/appOS";
 const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 async function get<T>(path: string): Promise<T> {
@@ -29,15 +31,15 @@ const github: Github = {
 
 const fileIndex = (worker: LiveWorker): IndexStore => ({
   index: async () => {
-    const index = await worker.call<Index>("index", REPO);
+    const index = await worker.call<Index>("index", INDEX_KEY);
     for (let page = index.commits; page.length === INDEX_PAGE; ) {
       const { at, sha } = page.at(-1)!;
-      page = (await worker.call<Index>("index", REPO, { at, sha })).commits;
+      page = (await worker.call<Index>("index", INDEX_KEY, { at, sha })).commits;
       index.commits.push(...page);
     }
     return index;
   },
-  add: (commits, state) => worker.call("add", REPO, commits, state),
+  add: (commits, state) => worker.call("add", INDEX_KEY, commits, state),
 });
 
 function problemText(e: unknown): string {
