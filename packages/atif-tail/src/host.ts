@@ -18,7 +18,9 @@
 //                                                the tailer's bearer token
 //                    GET  /files/<path>/chunks   { acked }: where the tailer sends from
 //                    GET  /blobs/<digest>        a tool output in full, where a step holds its first 16K characters
-//                    GET  /, /assets/<file>      the viewer (viewer/dist), and /__appos/fonts/<file> its fonts
+//                    GET  /, /assets/<file>      the viewer (viewer/dist), and /__appos/fonts/<file> its fonts: the
+//                                                viewer's one root-absolute URL (appos-ui's fonts.css), so under a
+//                                                path (serve.ts) the server's root answers it
 //
 // A step's tool output past OUTPUT_LIMIT characters is cut there, with truncated_fields.text naming the whole as a
 // blob (ATIF's BlobReference): the host holds the whole in memory and serves it at /blobs.
