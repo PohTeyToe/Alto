@@ -936,7 +936,7 @@ export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}
   const headers = new Headers();
   for (const [k, v] of from) {
     const name = k.toLowerCase();
-    if (name === "cookie" || name.startsWith("x-alto-") || (name === "authorization" && !keep.authorization)) continue;
+    if (name === "cookie" || /^x-(?:alto|appos)-/.test(name) || (name === "authorization" && !keep.authorization)) continue;
     headers.set(k, v);
   }
   return headers;
@@ -948,7 +948,7 @@ export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}
  */
 export function withoutPlatformHeaders(res: Response): Response {
   const out = new Response(res.body, res);
-  for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-alto-")) out.headers.delete(k);
+  for (const k of [...out.headers.keys()]) if (/^x-(?:alto|appos)-/i.test(k)) out.headers.delete(k);
   return out;
 }
 

@@ -83,9 +83,9 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
     if (webhook) {
-      for (const k of [...headers.keys()]) if (k.startsWith("x-alto-")) headers.delete(k);
+      for (const k of [...headers.keys()]) if (/^x-(?:alto|appos)-/.test(k)) headers.delete(k);
       headers.set("x-alto-webhook", "1");
-    } else if (![...headers.keys()].some((k) => k.startsWith("x-alto-"))) {
+    } else if (![...headers.keys()].some((k) => /^x-(?:alto|appos)-/.test(k))) {
       headers.set("x-alto-user", OWNER);
       headers.set("x-alto-roles", "owner");
     }

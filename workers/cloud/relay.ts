@@ -27,7 +27,7 @@ import { fail, json } from "./answers";
 
 
 /** Headers of the sender that reach the LiveWorker: its own, never credentials or anything the platform sets. */
-const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-alto-.*|x-forwarded-.*|x-real-ip)$/i;
+const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-alto-.*|x-appos-.*|x-forwarded-.*|x-real-ip)$/i;
 
 
 

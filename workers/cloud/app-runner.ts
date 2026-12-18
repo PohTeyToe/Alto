@@ -157,10 +157,10 @@ function isMcpPath(path: string): boolean {
  * WebSocket's 101 keeps its socket.
  */
 function appAnswer(res: Response): Response {
-  if (![...res.headers.keys()].some((k) => k.toLowerCase().startsWith("x-alto-"))) return res;
+  if (![...res.headers.keys()].some((k) => /^x-(?:alto|appos)-/i.test(k))) return res;
   if (res.status !== 101) return withoutPlatformHeaders(res);
   const headers = new Headers(res.headers);
-  for (const k of [...headers.keys()]) if (k.toLowerCase().startsWith("x-alto-")) headers.delete(k);
+  for (const k of [...headers.keys()]) if (/^x-(?:alto|appos)-/i.test(k)) headers.delete(k);
   return new Response(null, { status: 101, headers, webSocket: res.webSocket });
 }
 

@@ -409,7 +409,7 @@ export function fileObject(o: FilesOptions) {
       const url = new URL(c.req.url);
       const path = url.pathname.slice("/app".length) || "/";
       const headers = new Headers(c.req.raw.headers);
-      for (const k of Array.from(headers.keys())) if (k.startsWith("x-alto-")) headers.delete(k);
+      for (const k of Array.from(headers.keys())) if (/^x-(?:alto|appos)-/.test(k)) headers.delete(k);
       headers.set("x-alto-user", caller.user);
       headers.set("x-alto-roles", caller.roles.join(","));
       const method = c.req.method;
@@ -444,7 +444,7 @@ function appAnswer(res: Response): Response {
   const headers = new Headers(res.headers);
   let changed = false;
   for (const k of Array.from(headers.keys())) {
-    if (k.startsWith("x-alto-") || k === REFUSAL_HEADER) {
+    if (/^x-(?:alto|appos)-/.test(k) || k === REFUSAL_HEADER) {
       headers.delete(k);
       changed = true;
     }

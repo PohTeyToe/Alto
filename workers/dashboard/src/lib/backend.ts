@@ -47,7 +47,7 @@ const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
-const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-alto-.*|sec-.*|proxy-.*)$/i;
+const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-alto-.*|x-appos-.*|sec-.*|proxy-.*)$/i;
 
 /**
  * The URL a backend path goes to, or undefined if it leaves the app's

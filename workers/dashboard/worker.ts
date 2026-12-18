@@ -703,7 +703,7 @@ async function hook(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   for (const [k, v] of request.headers) {
     const name = k.toLowerCase();
-    if (name === "cookie" || name === "authorization" || name.startsWith("x-alto-") || name.startsWith("cf-") || name === "host") continue;
+    if (name === "cookie" || name === "authorization" || /^x-(?:alto|appos)-/.test(name) || name.startsWith("cf-") || name === "host") continue;
     headers.set(k, v);
   }
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
@@ -816,7 +816,7 @@ async function address(request: Request, env: Env): Promise<Response> {
   }
   const url = new URL(request.url);
   const headers = new Headers();
-  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-alto-")) headers.set(k, v);
+  for (const [k, v] of request.headers) if (!/^x-(?:alto|appos)-/i.test(k)) headers.set(k, v);
   const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
@@ -832,7 +832,7 @@ async function sessionMcp(request: Request, env: Env): Promise<Response> {
   }
   const url = new URL(request.url);
   const headers = new Headers();
-  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-alto-")) headers.set(k, v);
+  for (const [k, v] of request.headers) if (!/^x-(?:alto|appos)-/i.test(k)) headers.set(k, v);
   const target = new URL(`/v1${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }

@@ -128,7 +128,7 @@ export function signedAnswer(res: Response): Response {
   const out = new Response(res.body, res);
   for (const k of [...out.headers.keys()]) {
     const name = k.toLowerCase();
-    if (SIGNED_DROPPED.has(name) || name.startsWith("x-alto-") || name.startsWith("access-control-")) out.headers.delete(k);
+    if (SIGNED_DROPPED.has(name) || /^x-(?:alto|appos)-/.test(name) || name.startsWith("access-control-")) out.headers.delete(k);
   }
   return sealAnswer(out, true);
 }

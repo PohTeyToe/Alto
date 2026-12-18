@@ -66,7 +66,7 @@ export function withAppCors(res: Response, origin: string): Response {
   if (res.status === 101) return res;
   const out = new Response(res.body, res);
   const h = out.headers;
-  for (const k of [...h.keys()]) if (k.toLowerCase().startsWith("x-alto-") && !FOR_THE_SHELL.has(k.toLowerCase())) h.delete(k);
+  for (const k of [...h.keys()]) if (/^x-(?:alto|appos)-/i.test(k) && !FOR_THE_SHELL.has(k.toLowerCase())) h.delete(k);
   const exposed = [...h.keys()].filter((k) => k.toLowerCase() !== "set-cookie");
   h.set("access-control-allow-origin", origin);
   if (exposed.length) h.set("access-control-expose-headers", exposed.join(", "));
