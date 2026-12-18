@@ -1,4 +1,4 @@
-// The build floor an app's DID document sets on every copy (identity.ts buildFloorFromDidDocument: an AltoUpdates
+// The build floor an app's DID document sets on every copy (identity.ts buildFloorFromDidDocument: an AppOSUpdates
 // entry's minimumBuild), as a copy's origin keeps it: the boot page before it stores or opens a build (boot.ts), the
 // service worker as it reads the DID again under a running copy (sw.ts maybeRecheck).
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity.ts";

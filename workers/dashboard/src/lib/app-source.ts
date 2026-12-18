@@ -1,5 +1,5 @@
 // An app's source says where it came from and how it behaves under updates (Simon, Dec 14, AUI-964). It is a DID URL:
-//   did:web:x                      follows the domain: the feed its DID document names (AltoUpdates). A did:plc is
+//   did:web:x                      follows the domain: the feed its DID document names (AppOSUpdates). A did:plc is
 //                                  the same.
 //   did:key:z                      a did:key app: the feed in its bundle (alto.update), if it names one.
 //   did:key:z?updateFeed=did:web:x pinned to a key (App info, "Pin to this key"): still the app did:web:x, on the same
@@ -133,7 +133,7 @@ export function hostedOverPin(prev: { name: string; bundleId: string; source?: A
 type Fetch = (url: string) => Promise<Response>;
 
 /**
- * The update feeds a DID gives: a did:web or did:plc document's AltoUpdates entries, read from the publisher. Empty
+ * The update feeds a DID gives: a did:web or did:plc document's AppOSUpdates entries, read from the publisher. Empty
  * for a did:key (no document), when there is none, or when the document can't be read.
  */
 export async function didFeeds(did: string, fetcher: Fetch = browserDidFetch): Promise<string[]> {

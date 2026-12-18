@@ -20,7 +20,7 @@ import { mintDid, SLUG } from "./mint-did";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
-import { platformFields, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key.ts";
+import { platformFields, UPDATES_TYPE, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key.ts";
 
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;
@@ -113,7 +113,7 @@ export function didDocument(did: string, publicRaw: Uint8Array, feed: string) {
     id: did,
     verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw: publicRaw }) }],
     assertionMethod: [vm],
-    service: [{ id: `${did}#updates`, type: "AltoUpdates", serviceEndpoint: feed }],
+    service: [{ id: `${did}#updates`, type: UPDATES_TYPE, serviceEndpoint: feed }],
   };
 }
 

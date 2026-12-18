@@ -23,3 +23,16 @@ export function withPlatformFields<M extends Fields>(m: M, fields: Fields): Omit
   const { appos: _old, alto: _new, ...rest } = m;
   return { ...rest, alto: fields };
 }
+
+// A DID document names an app's update feed (and its build floor) in a service entry of type "AppOSUpdates": every
+// published document has it, and older shells and sandboxes read only it, so writers keep writing it until the
+// DID-document migration (Simon's call). Readers take "AltoUpdates" too, the name documents move to after that.
+
+/** The service type writers put on a DID document's updates entry. */
+export const UPDATES_TYPE = "AppOSUpdates";
+
+/** Whether a DID document service entry's `type` (a string or a list) names its update feed, under either name. */
+export function isUpdatesEntry(type: unknown): boolean {
+  const types = Array.isArray(type) ? type : [type];
+  return types.includes(UPDATES_TYPE) || types.includes("AltoUpdates");
+}

@@ -101,7 +101,7 @@ function newApp({ repo, name, title, key, single = false, description = "" }) {
     id: did,
     verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey }],
     assertionMethod: [vm],
-    service: [{ id: `${did}#updates`, type: "AltoUpdates", serviceEndpoint: `https://appos.assistant-ui.workers.dev/apps/${name}/updates.json` }],
+    service: [{ id: `${did}#updates`, type: "AppOSUpdates", serviceEndpoint: `https://appos.assistant-ui.workers.dev/apps/${name}/updates.json` }],
   };
   writeFileSync(join(feed, "did.json"), `${JSON.stringify(document, null, 2)}\n`);
   return { app, did, key };

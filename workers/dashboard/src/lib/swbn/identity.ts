@@ -56,6 +56,7 @@ import {
 } from "./keys.ts";
 import { browserDidFetch } from "./did-fetch.ts";
 import { sha256 } from "./digest.ts";
+import { isUpdatesEntry } from "./platform-key.ts";
 import { asRelease, parseBuild, type Release } from "./release.ts";
 
 type DidMethod = "key" | "web" | "plc";
@@ -314,7 +315,7 @@ export function keysFromDidDocument(doc: unknown, did: string): string[] {
 
 /**
  * The update feeds (updates.json URLs) a DID document names in a service
- * entry `{ "type": "AltoUpdates", "serviceEndpoint": "https://…" }`. Only
+ * entry `{ "type": "AppOSUpdates", "serviceEndpoint": "https://…" }` (or "AltoUpdates": platform-key.ts isUpdatesEntry). Only
  * string https endpoints count; at most four.
  */
 export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] {
@@ -323,16 +324,15 @@ export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] 
   const out: string[] = [];
   for (const s of d.service as unknown[]) {
     const e = s as { type?: unknown; serviceEndpoint?: unknown } | null;
-    const types = Array.isArray(e?.type) ? e.type : [e?.type];
-    if (!types.includes("AltoUpdates")) continue;
+    if (!isUpdatesEntry(e?.type)) continue;
     if (typeof e?.serviceEndpoint === "string" && e.serviceEndpoint.startsWith("https://")) out.push(e.serviceEndpoint);
   }
   return [...new Set(out)].slice(0, 4);
 }
 
 /**
- * The build floor a DID document sets on every copy of its app: the highest `minimumBuild` on its AltoUpdates entries
- * (`{ "type": "AltoUpdates", "serviceEndpoint": "…/updates.json", "minimumBuild": 50 }`), or undefined. A copy runs no
+ * The build floor a DID document sets on every copy of its app: the highest `minimumBuild` on its updates entries
+ * (`{ "type": "AppOSUpdates", "serviceEndpoint": "…/updates.json", "minimumBuild": 50 }`), or undefined. A copy runs no
  * build below it (workers/sandbox/src/boot.ts): the publisher's way to stop a bad build everywhere, the ones already
  * running too. Only `did`'s own document counts.
  */
@@ -342,8 +342,7 @@ export function buildFloorFromDidDocument(doc: unknown, did: string): number | u
   let floor: number | undefined;
   for (const s of d.service as unknown[]) {
     const e = s as { type?: unknown; minimumBuild?: unknown } | null;
-    const types = Array.isArray(e?.type) ? e.type : [e?.type];
-    const min = types.includes("AltoUpdates") ? parseBuild(e?.minimumBuild) : undefined;
+    const min = isUpdatesEntry(e?.type) ? parseBuild(e?.minimumBuild) : undefined;
     if (min !== undefined && min > (floor ?? 0)) floor = min;
   }
   return floor;

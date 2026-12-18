@@ -34,10 +34,12 @@ The app's feed is the `updates.json` that lists its builds. For a `did:web` or `
 ```json
 "service": [{
   "id": "did:web:simonfarshid.com:apps:todo#updates",
-  "type": "AltoUpdates",
+  "type": "AppOSUpdates",
   "serviceEndpoint": "https://simonfarshid.com/apps/todo/updates.json"
 }]
 ```
+
+The type is `AppOSUpdates`, the name every published DID document has; Alto reads `AltoUpdates` the same way.
 
 - The DID document is the publisher's say now: Alto reads it again with every identity check (every 10 minutes while the app runs), so moving the feed there moves every copy. When it differs from `alto.update`, the DID's wins.
 - `alto.update` in the manifest is the feed for a `did:key` app, which has no DID document, and the fallback when the document names none. The URL is inside the signed bundle, so nobody else can change it. `alto publish` warns when the two differ.

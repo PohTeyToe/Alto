@@ -114,7 +114,7 @@ function keepHashed(assets, kept) {
 
 /**
  * The DID documents this site serves (workers/dashboard/public/apps/<app>/did.json) go out only with a build floor (an
- * AltoUpdates entry's minimumBuild, identity.ts buildFloorFromDidDocument) the App Store has a build at or above:
+ * AppOSUpdates entry's minimumBuild, identity.ts buildFloorFromDidDocument) the App Store has a build at or above:
  * a higher one would stop the app on every device, with no build left to update to.
  */
 async function checkDidFloors() {

@@ -198,7 +198,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) });
 ## Versions
 
 - Each LiveWorker runs one build. The build that creates it starts it. Older or equal builds of the app connect to it as they are.
-- When a newer build connects, the LiveWorker upgrades by itself if the publisher's stable feed lists that build ([Updates](03-updates.md), or an `AltoUpdates` service in the DID document), or if it is the owner's. Otherwise the owner approves it.
+- When a newer build connects, the LiveWorker upgrades by itself if the publisher's stable feed lists that build ([Updates](03-updates.md), or an `AppOSUpdates` service in the DID document), or if it is the owner's. Otherwise the owner approves it.
 - With no client connected, the LiveWorker still follows its feeds: a new build they list reaches it within about a minute.
 - An upgrade must be signed by a key the LiveWorker already trusts, and must be a higher build. Then `onUpgrade(from, to)` runs once.
 - In the app, `alto.onUpgrade((from, to) => …)` runs once, on the first launch after an update. Use it to migrate local data (versioned IndexedDB, or a schema key in localStorage).
