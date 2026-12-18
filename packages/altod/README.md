@@ -56,6 +56,9 @@ Anything else is refused at `start`, before apposd serves.
   and works even when all slots are taken. The box (`@assistant-ui/pinboard/sandbox`) is a Node process the kernel
   walls in:
   - Its own folder holds its SQLite and is the only one it can touch.
+  - `ctx.storage.sql.exec(query, ...values)` takes one value per SQLite parameter slot. Pass `null` for SQL `NULL`.
+    Repeated names share a slot, and `?3` uses the third value. Only the last statement can take parameters.
+    Missing or extra values stop that statement before it runs. Earlier statements may already have run.
   - On a `ctx.storage.sql.exec()` cursor, `rowsWritten` is the change in SQLite's `total_changes()` for the final
     statement, including writes with `RETURNING` and changes made by triggers. Workerd also counts index writes
     and schema writes, so its totals can differ. Node's SQLite does not expose rows visited. On apposd, `rowsRead`

@@ -6,7 +6,7 @@
 // workerd, AUI-449), it runs every statement in a query where node:sqlite runs the first alone, it hands back BLOBs as
 // ArrayBuffer where node:sqlite hands back Uint8Array, and its cursor is read once, by next(), iteration, raw(),
 // toArray() or one(). durableStorage is a whole ctx.storage: that sql, a kv and transactionSync.
-import type { DatabaseSync, StatementSync } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite";
 import { Deserializer, Serializer } from "node:v8";
 
 /** The most bound parameters a Durable Object's SQLite takes in one statement. */
@@ -67,34 +67,82 @@ function cursor(columnNames: string[], rows: unknown[][], rowsWritten: number): 
   return self;
 }
 
+// Node doesn't expose sqlite3_bind_parameter_count(). Before the first bind, SQLite expands just the parameters to
+// NULL, leaving comments and quoted text intact. Keep the slots with the statement since later expansions contain data.
+function parameterSlots({ sourceSQL, expandedSQL }: StatementSync) {
+  const slots: (string | undefined)[] = [];
+  if (sourceSQL === expandedSQL) return slots;
+  // Match only at a substitution. SQLite names can include Tcl's :: and (...) suffixes.
+  const parameter = /\?\d*|[:@$#](?:[\w$\u0080-\uffff]|::)+(?:\([^)]*\))?/y;
+  for (let i = 0, j = 0; i < sourceSQL.length;) {
+    if (sourceSQL[i] === expandedSQL[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    parameter.lastIndex = i;
+    const name = parameter.exec(sourceSQL)?.[0];
+    if (!name || !expandedSQL.startsWith("NULL", j))
+      throw new Error("Cannot identify SQLite parameter.");
+    i = parameter.lastIndex;
+    j += "NULL".length;
+
+    // ?NNN can leave gaps or reuse a slot. Each new name and each bare ? takes the next slot.
+    if (name === "?") slots.push(undefined);
+    else if (name.startsWith("?")) slots.length = Math.max(slots.length, Number(name.slice(1)));
+    else if (!slots.includes(name)) slots.push(name);
+    if (slots.length > DO_MAX_BINDINGS) throw new Error("too many SQL variables: SQLITE_ERROR");
+  }
+  return slots;
+}
+
 /** `db` as a Durable Object's `ctx.storage.sql`. `cache`: each query prepared once (the bench's statements are many). */
 export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): DurableSql {
   const changes = db.prepare("SELECT total_changes() AS n");
   changes.setReadBigInts(true);
   const totalChanges = () => changes.get()!.n as bigint;
-  const prepared = new Map<string, StatementSync>();
+  const prepared = opts.cache
+    ? new Map<string, { st: StatementSync; slots: (string | undefined)[] }>()
+    : undefined;
   const prepare = (query: string) => {
-    if (!opts.cache) return db.prepare(query);
-    let st = prepared.get(query);
-    if (!st) prepared.set(query, (st = db.prepare(query)));
-    return st;
+    const cached = prepared?.get(query);
+    if (cached) return cached;
+    const st = db.prepare(query);
+    st.setAllowBareNamedParameters(false);
+    const statement = { st, slots: parameterSlots(st) };
+    prepared?.set(query, statement);
+    return statement;
   };
   return {
     exec(query: string, ...bindings: unknown[]) {
       if (bindings.length > DO_MAX_BINDINGS) throw new Error("too many SQL variables: SQLITE_ERROR");
       // Each statement runs in turn, and the cursor is the last one's; only it may have parameters. A statement's
       // sourceSQL is its own text, so what follows it is the rest of the query.
-      let st = prepare(query);
+      let { st, slots } = prepare(query);
       for (let rest = query.slice(st.sourceSQL.length); rest.trim(); rest = rest.slice(st.sourceSQL.length)) {
-        if (st.expandedSQL !== st.sourceSQL) throw new Error("When executing multiple SQL statements in a single call, only the last statement can have parameters.");
+        if (slots.length)
+          throw new Error(
+            "When executing multiple SQL statements in a single call, only the last statement can have parameters.",
+          );
         st.run();
-        st = prepare(rest);
+        ({ st, slots } = prepare(rest));
+      }
+      if (bindings.length !== slots.length)
+        throw new Error("Wrong number of parameter bindings for SQL query.");
+      // Workerd binds every slot by position. Node takes the named ones separately, including their prefixes.
+      const named: Record<string, SQLInputValue> = {};
+      const positional: SQLInputValue[] = [];
+      for (let i = 0; i < bindings.length; i++) {
+        const name = slots[i];
+        const value = bindings[i] as SQLInputValue;
+        if (name) named[name] = value;
+        else positional.push(value);
       }
       st.setReturnArrays(true);
       const columnNames = st.columns().map((c) => c.name);
       // Only the final statement belongs to the cursor. Its change in total_changes() includes writes with RETURNING.
       const before = totalChanges();
-      const rows = st.all(...(bindings as never[])) as unknown as unknown[][];
+      const rows = st.all(named, ...positional) as unknown as unknown[][];
       const rowsWritten = Number(totalChanges() - before);
       for (const row of rows) for (let i = 0; i < row.length; i++) if (row[i] instanceof Uint8Array) row[i] = (row[i] as Uint8Array).slice().buffer;
       return cursor(columnNames, rows, rowsWritten);
