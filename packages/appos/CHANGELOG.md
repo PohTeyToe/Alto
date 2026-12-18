@@ -1,5 +1,10 @@
 # @assistant-ui/appos
 
+## 0.0.43
+
+- `alto-sdk pack` and `pack()` fail with "manifest.webmanifest isn't valid JSON: <why>" when the app's manifest
+  doesn't parse, where they failed on a duplicate file after adding a default one beside it.
+
 ## 0.0.42
 
 - The command is `alto-sdk`, and packing is `alto-sdk pack <dir> [--out <file>]`: the `appos-pack` bin is gone.

@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
-import { findManifestAt } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { findManifestAt, manifestPaths } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { defaultManifest } from "./default-manifest.ts";
 import { isBuildOutput, packPath, packWalk } from "./pack-walk.ts";
 
@@ -54,7 +54,20 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
     return f && new TextDecoder().decode(f.body);
   };
   let manifest: Record<string, unknown> | undefined;
-  if (text("/index.html") !== undefined && !findManifestAt(text, "/")) {
+  const html = text("/index.html");
+  if (html !== undefined && !findManifestAt(text, "/")) {
+    // A manifest that is there but doesn't read is the app's to fix: a default never replaces it.
+    for (const path of manifestPaths(html, "/")) {
+      const json = text(path);
+      if (json === undefined) continue;
+      let error = "not a JSON object";
+      try {
+        JSON.parse(json);
+      } catch (e) {
+        error = (e as Error).message;
+      }
+      throw new Error(`${path.slice(1)} isn't valid JSON: ${error}`);
+    }
     manifest = packManifest(root, text("/index.html")!, files.map((f) => f.path));
     files.push({ path: "/manifest.webmanifest", body: new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`) });
   }
