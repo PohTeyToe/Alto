@@ -9,7 +9,7 @@
 //                                        workers/dashboard/app-moves.json, checked against the old document's keys
 //   node scripts/app-moves.mjs dry-run   what `flip` changes, read live: per app, the entry its old document gains,
 //                                        and whether the move would hold (proof, new document, a build on its feed)
-//   node scripts/app-moves.mjs flip      sets ALTO_APPS_MOVED to "1" in workers/dashboard/wrangler.jsonc: once landed
+//   node scripts/app-moves.mjs flip      refuses unless every app with a proof is ready (dry-run); then sets ALTO_APPS_MOVED to "1" in workers/dashboard/wrangler.jsonc: once landed
 //                                        and deployed, every old document says AltoMovedTo, and the host's 72 hours
 //                                        start for each app. Simon's to approve; nothing here lands it.
 import { createPrivateKey, sign } from "node:crypto";
@@ -31,7 +31,8 @@ const wrangler = join(repo, "workers/dashboard/wrangler.jsonc");
 const apps = readdirSync(dir)
   .filter((a) => existsSync(join(dir, a, "did.json")))
   .map((app) => ({ app, doc: JSON.parse(readFileSync(join(dir, app, "did.json"), "utf8")) }))
-  .filter(({ app, doc }) => oldApp(doc.id) === app);
+  // Only apps this repo publishes (apps/<app>): a DID document alone (mint-check, Mint's test DID) has no build to move to.
+  .filter(({ app, doc }) => oldApp(doc.id) === app && existsSync(join(repo, "apps", app, "manifest.json")));
 
 /** DID documents as Alto reads them: straight from their hosts, no redirects. */
 const fetcher = (u) => fetchDidDocument(new URL(u, "https://cli.invalid"));
@@ -62,41 +63,25 @@ if (command === "prove") {
   const live = /"ALTO_APPS_MOVED":\s*"1"/.test(readFileSync(wrangler, "utf8"));
   console.log(`ALTO_APPS_MOVED is ${live ? "set: landed, the old documents say AltoMovedTo" : "unset: flip sets it"}.\n`);
   let ready = 0;
-  for (const { app, doc } of apps) {
-    const [from, to] = [oldDid(app), newDid(app)];
-    const lines = [];
-    const old = await readDoc(from);
-    const next = await readDoc(to);
-    const entry = movedToEntry(app);
-    if (!old) lines.push(`old document: couldn't read it`);
-    else if (movedToFromDidDocument(old, from)) lines.push(`old document: says AltoMovedTo ${movedToFromDidDocument(old, from).to} already`);
-    else lines.push(`old document: no AltoMovedTo (as it should be until the flip)`);
-    if (!entry) lines.push(`flip adds: nothing (no proof: run prove with its key)`);
-    else lines.push(`flip adds to ${from}'s service: ${JSON.stringify(entry)}`);
-    // The document as the old host will serve it, checked as the host checks a move.
-    const after = old && entry ? oldDocument(old, true) : undefined;
-    const proofOk = !!after && (await verifyMoveProof(from, to, entry.proof, keysFromDidDocument(old, from)));
-    if (entry) lines.push(`proof: ${proofOk ? "verifies against the old document's keys" : "DOESN'T verify"}`);
-    const sameKeys = !!next && !!old && sameSet(keysFromDidDocument(next, to), keysFromDidDocument(old, from));
-    const backed = !!next && movedFromDidDocument(next, to).includes(from);
-    const expected = JSON.stringify(newDocument(doc)) === JSON.stringify(next);
-    lines.push(`new document (https://${NEW_HOST}/apps/${app}/did.json): ${next ? `${sameKeys ? "same keys" : "OTHER KEYS"}, ${backed ? "AltoMovedFrom the old DID" : "NO AltoMovedFrom"}${expected ? "" : ", not what this checkout makes"}` : "couldn't read it"}`);
-    const build = await newestOnFeed(app, to);
-    lines.push(`new feed (https://${NEW_HOST}${newFeedPath(app)}): ${build}`);
-    // What the host would find once the old document says it moved: the documents pointing at each other.
-    const check = after ? await checkMove(from, to, async (u) => (new URL(u, "https://x").searchParams.get("id") === from ? Response.json(after) : fetcher(u))) : undefined;
-    const ok = !!check?.ok && proofOk && sameKeys && build.startsWith("build ");
-    if (check && !check.ok) lines.push(`host check: ${check.why}`);
-    lines.push(`=> ${ok ? "ready" : "NOT ready"}`);
+  for (const a of apps) {
+    const { ok, text } = await readiness(a);
     if (ok) ready++;
-    console.log(`${app}  ${from} -> ${to}\n  ${lines.join("\n  ")}\n`);
+    console.log(text);
   }
-  console.log(`${ready} of ${apps.length} ready. Not moved here (no did.json of the old host's): did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
+  console.log(`${ready} of ${apps.length} ready. Not moved here: a DID document with no app here (mint-check), did:key apps, other hosts' did:web, Mint's did:web:${OLD_HOST}:mint:… apps.`);
 } else if (command === "flip") {
   const text = readFileSync(wrangler, "utf8");
   if (/"ALTO_APPS_MOVED":\s*"1"/.test(text)) {
     console.log("ALTO_APPS_MOVED is set already.");
     process.exit(0);
+  }
+  // Every app with a proof moves at once: each must be ready (dry-run), or its proof comes out of app-moves.json first.
+  const flipping = apps.filter(({ app }) => movedToEntry(app));
+  const notReady = [];
+  for (const a of flipping) if (!(await readiness(a)).ok) notReady.push(a.app);
+  if (notReady.length) {
+    console.error(`app-moves: not ready: ${notReady.join(", ")} (dry-run says why). Make them ready, or take their proofs out of ${proofsFile}.`);
+    process.exit(1);
   }
   const next = text.replace(/("ALTO_MOVED_TO": "https:\/\/alto-os\.com")/, '$1, "ALTO_APPS_MOVED": "1"');
   if (next === text) throw new Error(`app-moves: no "ALTO_MOVED_TO" var in ${wrangler} to set ALTO_APPS_MOVED beside.`);
@@ -152,3 +137,32 @@ async function newestOnFeed(app, did) {
   }
 }
 
+/** Whether `app`'s move would hold once its old document says it moved, read live, with what was found, for the dry-run. */
+async function readiness({ app, doc }) {
+  const [from, to] = [oldDid(app), newDid(app)];
+  const lines = [];
+  const old = await readDoc(from);
+  const next = await readDoc(to);
+  const entry = movedToEntry(app);
+  if (!old) lines.push(`old document: couldn't read it`);
+  else if (movedToFromDidDocument(old, from)) lines.push(`old document: says AltoMovedTo ${movedToFromDidDocument(old, from).to} already`);
+  else lines.push(`old document: no AltoMovedTo (as it should be until the flip)`);
+  if (!entry) lines.push(`flip adds: nothing (no proof: run prove with its key)`);
+  else lines.push(`flip adds to ${from}'s service: ${JSON.stringify(entry)}`);
+  // The document as the old host will serve it, checked as the host checks a move.
+  const after = old && entry ? oldDocument(old, true) : undefined;
+  const proofOk = !!after && (await verifyMoveProof(from, to, entry.proof, keysFromDidDocument(old, from)));
+  if (entry) lines.push(`proof: ${proofOk ? "verifies against the old document's keys" : "DOESN'T verify"}`);
+  const sameKeys = !!next && !!old && sameSet(keysFromDidDocument(next, to), keysFromDidDocument(old, from));
+  const backed = !!next && movedFromDidDocument(next, to).includes(from);
+  const expected = JSON.stringify(newDocument(doc)) === JSON.stringify(next);
+  lines.push(`new document (https://${NEW_HOST}/apps/${app}/did.json): ${next ? `${sameKeys ? "same keys" : "OTHER KEYS"}, ${backed ? "AltoMovedFrom the old DID" : "NO AltoMovedFrom"}${expected ? "" : ", not what this checkout makes"}` : "couldn't read it"}`);
+  const build = await newestOnFeed(app, to);
+  lines.push(`new feed (https://${NEW_HOST}${newFeedPath(app)}): ${build}`);
+  // What the host would find once the old document says it moved: the documents pointing at each other.
+  const check = after ? await checkMove(from, to, async (u) => (new URL(u, "https://x").searchParams.get("id") === from ? Response.json(after) : fetcher(u))) : undefined;
+  const ok = !!check?.ok && proofOk && sameKeys && build.startsWith("build ");
+  if (check && !check.ok) lines.push(`host check: ${check.why}`);
+  lines.push(`=> ${ok ? "ready" : "NOT ready"}`);
+  return { ok, text: `${app}  ${from} -> ${to}\n  ${lines.join("\n  ")}\n` };
+}
