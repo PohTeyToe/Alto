@@ -10,9 +10,8 @@ repository's first commit then holds the base's files, the agent gets the prompt
 the commit it fetched. Whatever it left uncommitted
 is then committed, and the run's page shows its files as a tree beside each file's change, in color (from an empty
 start, that is the whole diff; lockfiles, generated files and long files start collapsed), compared with the empty
-repository or another run, its commits, and its output: the agent's own trace (its prompt, the run's facts, and a row a step on one time axis, each opening to its call and
-result), or for a run without
-one, its log as a conversation drawn with assistant-ui.
+repository or another run, its commits, and its output, drawn with atif-ui's transcript (packages/atif-ui): the agent's
+own trace read as ATIF, or for a run without one, its log made into ATIF.
 
 - **The file** (`backend/`): the runs live in its SQLite; the page's state is every run's row, and a run's output,
   files, commits and trace are a keyed Statewire document the page asks for when it opens the run (`open(id)`). Runners
