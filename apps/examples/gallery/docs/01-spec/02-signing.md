@@ -17,7 +17,7 @@ A signature only counts if its key is one the DID lists. A key that merely sits 
 
 - **`did:key:z6Mk…`**: an Ed25519 key. Only that key can sign the app, ever: the key is the identity. Needs no network. Apps you make here, push from a folder or install unsigned are `did:key` apps. Choose it when you want the key fixed for good.
 - **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of Alto's learns which app runs. Without the header the app doesn't install. `alto publish` refuses a document served without it, and so do `alto push` and `alto dev` when they sign; all three only warn when nothing is served there yet.
-- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for Alto named `appos` ([below](#a-plc-key)).
+- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for Alto named `alto` ([below](#a-plc-key)).
 
 Only canonical DIDs are accepted, checked before anything is hashed: a lowercase public host, no port, no `localhost`, `.local` or other special-use names, no IP addresses, `%XX` escapes in uppercase and only where needed, no query or fragment.
 
@@ -25,7 +25,7 @@ The keys allowed to sign a `did:web` are the Ed25519 keys in the document's `ass
 
 ### A PLC key
 
-plc.directory writes no `assertionMethod`. A `did:plc` app's key is the Ed25519 key whose id is `<did>#alto` in `verificationMethod` (or `<did>#appos`, its name before the Alto rename, which Alto takes too), with the DID as its `controller`; every other key in the document is skipped. Only the account's rotation keys can change `verificationMethod`, so `#appos` carries the same authority `assertionMethod` would.
+plc.directory writes no `assertionMethod`. A `did:plc` app's key is the Ed25519 key whose id is `<did>#alto` in `verificationMethod` (or `<did>#appos`, its name before the Alto rename, which Alto takes too), with the DID as its `controller`; every other key in the document is skipped. Only the account's rotation keys can change `verificationMethod`, so `#alto` carries the same authority `assertionMethod` would.
 
 To add it, submit a PLC operation that sets `verificationMethods.alto` to the signing key's `did:key` (the `did:key:` line `alto keygen` prints) and keeps every other entry as it is:
 
