@@ -56,9 +56,6 @@ export const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
  */
 export const PROOF_PATH = `${RESERVED_PREFIX}proof`;
 
-/** The old same-origin cloud path. Nothing serves it: a URL an app fetches never reaches a backend. */
-export const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
-
 /** The sessionStorage key of this origin's frame token (boot.ts markFrame, inject.ts). */
 export const FRAME_TOKEN_KEY = "appos:frame-token"; // stored under its name from before the Alto rename, so it stays
 

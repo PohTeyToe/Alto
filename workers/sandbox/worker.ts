@@ -5,7 +5,7 @@
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";
-import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, CLOUD_PREFIX, ERASE_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, OLD_SW_PATH, SW_PATH, appOriginsSource, companionApp, companionOrigin, movedFrom } from "./src/config";
+import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CARRY_PATH, ERASE_PATH, EMBEDDER_SOURCES, FONTS_PREFIX, OLD_SW_PATH, SW_PATH, appOriginsSource, companionApp, companionOrigin, movedFrom } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -104,15 +104,6 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === BOOT_HASH_PATH) {
       return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
-    }
-    if (pathname.startsWith(CLOUD_PREFIX)) {
-      return Response.json(
-        {
-          error: "no-fetch-path",
-          message: "App backends have no URL. Use the backend handle from @alto-os/sdk (backend.fetch, backend.connect).",
-        },
-        { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
-      );
     }
     // A companion origin (src/config.ts) has no boot page: nothing is installed, updated or erased there by a parent.
     if (pathname === BOOT_PATH && companionApp(new URL(request.url).origin)) {
