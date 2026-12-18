@@ -8,7 +8,7 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { listApps, removeApp, type AppSummary, type InstalledApp } from "./apps";
-import { LIVE_FILES, META, REMOVED_PREFIX, req, store } from "./db";
+import { LIVE_FILES, META, REMOVED_PREFIX, committed, req, store } from "./db";
 import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
@@ -55,7 +55,7 @@ export const onLiveFilesChanged = liveFilesMemo.onChange;
 export const listLiveFiles = liveFilesMemo.get;
 
 async function putLiveFile(g: LiveFile) {
-  await req((await store("readwrite", LIVE_FILES)).put(g));
+  await committed((await store("readwrite", LIVE_FILES)).put(g));
   invalidateLiveFilesCache();
 }
 
@@ -131,7 +131,7 @@ export async function findOrCreateLiveFile(
     ...(first ? { primary: true } : {}),
     createdAt: Date.now(),
   };
-  await req(files.put(liveFile));
+  await committed(files.put(liveFile));
   invalidateLiveFilesCache();
   // Opened again (a share link, the picker): back in Files.
   if (liveFile.actor) await unhide(liveFile.actor);
@@ -202,7 +202,7 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
   if (last) await erase(app).catch((e: unknown) => {
     throw new Error(`Couldn't delete ${app.name}'s data on this device: ${e instanceof Error ? e.message : String(e)}`);
   });
-  await req((await store("readwrite", LIVE_FILES)).delete(id));
+  await committed((await store("readwrite", LIVE_FILES)).delete(id));
   invalidateLiveFilesCache();
   if (g.kind === "local" && app && !last) await noteRemoved(g.app, g.id);
   notifyLiveFilesChanged();
@@ -259,9 +259,9 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, confirmed
   }
   const ids = (await liveFilesOf(appId)).map((g) => g.id);
   const files = await store("readwrite", LIVE_FILES);
-  await Promise.all(ids.map((id) => req(files.delete(id))));
+  await Promise.all(ids.map((id) => committed(files.delete(id))));
   invalidateLiveFilesCache();
-  await req((await store("readwrite", META)).delete(REMOVED_PREFIX + appId));
+  await committed((await store("readwrite", META)).delete(REMOVED_PREFIX + appId));
   if (app) await removeApp(appId);
   notifyLiveFilesChanged();
 }
@@ -275,14 +275,14 @@ export async function hiddenLiveWorkers(): Promise<Set<string>> {
 export async function hideLiveWorker(liveWorker: string, erase: Eraser): Promise<void> {
   const s = await store("readwrite", META);
   const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
-  await req(s.put([...new Set([...list, liveWorker])].slice(-1000), HIDDEN));
+  await committed(s.put([...new Set([...list, liveWorker])].slice(-1000), HIDDEN));
   await deleteLiveWorkerLiveFiles(liveWorker, erase);
 }
 
 async function unhide(liveWorker: string) {
   const s = await store("readwrite", META);
   const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
-  if (list.includes(liveWorker)) await req(s.put(list.filter((a) => a !== liveWorker), HIDDEN));
+  if (list.includes(liveWorker)) await committed(s.put(list.filter((a) => a !== liveWorker), HIDDEN));
 }
 
 /** Deletes this device's live files of a LiveWorker (it was deleted on its host, or removed from Files). */
@@ -297,7 +297,7 @@ const REMOVED_MAX = 5000;
 async function noteRemoved(appId: string, liveFileId: string) {
   const s = await store("readwrite", META);
   const list = ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
-  await req(s.put([...new Set([...list, liveFileId])].slice(-REMOVED_MAX), REMOVED_PREFIX + appId));
+  await committed(s.put([...new Set([...list, liveFileId])].slice(-REMOVED_MAX), REMOVED_PREFIX + appId));
 }
 
 /** Live files of this app deleted since it last ran, without clearing them (used by `<head>` `alto:hello` preflight). */
@@ -313,8 +313,8 @@ export async function ackRemoved(appId: string, ids: readonly string[]): Promise
   const list = ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
   const left = list.filter((id) => !done.has(id));
   if (left.length === list.length) return;
-  if (left.length) await req(s.put(left, REMOVED_PREFIX + appId));
-  else await req(s.delete(REMOVED_PREFIX + appId));
+  if (left.length) await committed(s.put(left, REMOVED_PREFIX + appId));
+  else await committed(s.delete(REMOVED_PREFIX + appId));
 }
 
 /** Live files of this app deleted since it last ran; cleared once the app has them (an older SDK, which says nothing back). */
@@ -322,6 +322,6 @@ export async function takeRemoved(appId: string): Promise<string[]> {
   if (!(await peekRemoved(appId)).length) return [];
   const s = await store("readwrite", META);
   const list = ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
-  if (list.length) await req(s.delete(REMOVED_PREFIX + appId));
+  if (list.length) await committed(s.delete(REMOVED_PREFIX + appId));
   return list;
 }

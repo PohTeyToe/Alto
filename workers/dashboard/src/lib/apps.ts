@@ -690,7 +690,7 @@ export async function setPinned(id: string, pinned: boolean): Promise<void> {
   const source = key ? pinnedSource(key, app.bundleId) : !pinned && pin ? { kind: "did" as const, value: pin.follows } : undefined;
   if (!source) return;
   // A build queued or offered before goes: the next check finds what this source takes.
-  await req(s.put({ ...app, source, pendingBundle: undefined, updates: app.updates && { ...app.updates, pending: undefined, available: undefined, lastError: undefined } }));
+  await committed(s.put({ ...app, source, pendingBundle: undefined, updates: app.updates && { ...app.updates, pending: undefined, available: undefined, lastError: undefined } }));
   notifyAppsChanged();
 }
 
@@ -724,7 +724,7 @@ export async function updateApp(
   const next: InstalledApp = { ...app, ...rest };
   // Update state merges one level deep, in the same transaction.
   if (updates) next.updates = { ...app.updates, ...updates };
-  await req(s.put(next));
+  await committed(s.put(next));
   invalidateAppsCache();
   if (notify) notifyAppsChanged();
 }
@@ -738,7 +738,7 @@ export async function removeApp(id: string): Promise<void> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   const key = app?.signedHere;
   if (key && !(await listDevApps()).some((d) => d.releaseKey === key)) await deleteKey(key);
-  await req((await store("readwrite")).delete(id));
+  await committed((await store("readwrite")).delete(id));
   notifyAppsChanged();
 }
 

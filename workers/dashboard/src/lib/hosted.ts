@@ -8,7 +8,7 @@
 // the same URL and checked like an install (appBytes).
 import { addApp, appWithBundleId, fetchBundle, installBundle, listApps, manifestFields, sandboxTrust, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
-import { req, store } from "./db";
+import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_ORIGINS } from "./remote-apps";
 import { prefetchDid } from "./swbn/did-fetch";
@@ -333,7 +333,7 @@ export async function saveHosted(
     const same = await addApp(app);
     return same ? saveHosted(read, source, { followsUrl: asked }) : app;
   }
-  await req(target!.put(app));
+  await committed(target!.put(app));
   notifyAppsChanged();
   return app;
 }

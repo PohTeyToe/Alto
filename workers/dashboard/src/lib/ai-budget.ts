@@ -4,7 +4,7 @@
 // account's (src/lib/ai-account.ts), which meters and enforces it
 // (workers/cloud/ai-account.ts); this device's is used signed out.
 // Prices and formats: src/lib/ai-spend.ts.
-import { META, req, store } from "./db";
+import { META, committed, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
 import { signedIn } from "./account-resource";
 import { loadAccount } from "./cloud";
@@ -48,7 +48,7 @@ export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
   const s = await store("readwrite", META);
   const all = ((await req(s.get(LIMITS))) as Record<string, SpendLimit> | undefined) ?? {};
   all[did] = limit;
-  await req(s.put(all, LIMITS));
+  await committed(s.put(all, LIMITS));
   changed(did, "limit");
 }
 
@@ -57,7 +57,7 @@ export async function clearLimit(did: string): Promise<void> {
   const s = await store("readwrite", META);
   const all = ((await req(s.get(LIMITS))) as Record<string, SpendLimit> | undefined) ?? {};
   delete all[did];
-  await req(s.put(all, LIMITS));
+  await committed(s.put(all, LIMITS));
 }
 
 interface Spend {
@@ -81,6 +81,6 @@ export async function addLocalSpend(did: string, micros: number): Promise<void> 
   const prev = (await req(s.get(SPEND))) as Spend | undefined;
   const cur: Spend = prev?.day === utcDay() ? prev : { day: utcDay(), apps: {} };
   cur.apps[did] = (cur.apps[did] ?? 0) + micros;
-  await req(s.put(cur, SPEND));
+  await committed(s.put(cur, SPEND));
   changed(did, "spend");
 }

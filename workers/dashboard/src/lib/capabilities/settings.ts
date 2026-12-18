@@ -3,7 +3,7 @@
 // a bundle or a log line. Apps never read them: the shell makes the calls.
 //
 // A stopgap until Alto has a credential vault (alto#3).
-import { META, req, store } from "../db";
+import { META, committed, req, store } from "../db";
 
 export type VoiceChoice = "device" | "elevenlabs";
 
@@ -25,7 +25,7 @@ export async function saveAiSettings(patch: Partial<AiSettings>): Promise<void> 
   const s = await store("readwrite", META);
   const next: AiSettings = { ...((await req(s.get(KEY))) as AiSettings | undefined), ...patch };
   for (const k of Object.keys(next) as (keyof AiSettings)[]) if (!next[k]) delete next[k];
-  await req(s.put(next, KEY));
+  await committed(s.put(next, KEY));
   for (const fn of listeners) fn();
 }
 

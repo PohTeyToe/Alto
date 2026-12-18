@@ -2,7 +2,7 @@
 // key, generated with WebCrypto and stored non-extractable in IndexedDB. The
 // app's identity is that key's did:key, so re-signing with the same key
 // keeps its origin and its data.
-import { KEYS, req, store } from "./db";
+import { KEYS, committed, req, store } from "./db";
 import { didKeyFor } from "./swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "./swbn/integrity";
 import { MAX_BUILD } from "./swbn/release";
@@ -21,7 +21,7 @@ export async function createSigningKey(): Promise<string> {
   const publicRaw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   const did = didKeyFor(publicRaw);
   const record: StoredKey = { did, privateKey: pair.privateKey, publicRaw };
-  await req((await store("readwrite", KEYS)).put(record));
+  await committed((await store("readwrite", KEYS)).put(record));
   return did;
 }
 
@@ -32,7 +32,7 @@ async function getSigner(did: string): Promise<Signer | undefined> {
 
 /** Deletes the key of `did` and its build counter: an app made with it is gone, and nothing signs as it again. */
 export async function deleteKey(did: string): Promise<void> {
-  await req((await store("readwrite", KEYS)).delete(did));
+  await committed((await store("readwrite", KEYS)).delete(did));
 }
 
 /** True if this device holds the private key of a did:key. */
@@ -57,7 +57,7 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
   if (!record) throw new Error("The signing key for this app is not on this device.");
   const build = Math.max((record.build ?? own ?? 0) + 1, own ?? 1);
   if (build > MAX_BUILD) throw new Error(`This app's next build would be ${build}, above ${MAX_BUILD}.`);
-  await req(keys.put({ ...record, build }));
+  await committed(keys.put({ ...record, build }));
   return build;
 }
 

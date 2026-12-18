@@ -8,7 +8,7 @@
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
 import { addApp, appWithBundleId, notifyAppsChanged, type InstalledApp } from "./apps";
-import { req, store } from "./db";
+import { committed, store } from "./db";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
 import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
@@ -78,7 +78,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const same = prev ? undefined : await addApp(app);
   if (prev || same) {
     if (same) app = record(same);
-    await req((await store("readwrite")).put(app));
+    await committed((await store("readwrite")).put(app));
     notifyAppsChanged();
   }
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));

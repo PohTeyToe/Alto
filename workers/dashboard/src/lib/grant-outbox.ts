@@ -6,7 +6,7 @@
 // limit is a value like any other. An op is sent only to its own account (the cloud checks it, ?as=): one made under
 // another person's account waits for them to sign in here again. Every tab shares the list (IndexedDB), one tab sends
 // at a time (a Web Lock), and a change in one tab is heard in the others (a BroadcastChannel).
-import { META, req, store } from "./db";
+import { META, committed, req, store } from "./db";
 import { loadAccount } from "./cloud";
 import type { SpendLimit } from "./ai-spend";
 import type { AppPolicy } from "./ai-spend";
@@ -45,7 +45,7 @@ async function read(): Promise<Op[]> {
 async function update(fn: (ops: Op[]) => Op[]): Promise<void> {
   const s = await store("readwrite", META);
   const ops = ((await req(s.get(KEY))) as Op[] | undefined) ?? [];
-  await req(s.put(fn(ops), KEY));
+  await committed(s.put(fn(ops), KEY));
 }
 
 const listeners = new Set<(did: string, cap: AccountCap) => void>();

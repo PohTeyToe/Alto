@@ -16,7 +16,7 @@
 // to its authorization endpoint; the host sends it back to /accounts with a
 // code, and finishAddHost() trades it for the token. This shell's client_id is
 // its metadata document (/oauth-client.json, served by the dashboard worker).
-import { META, SAVED_HOSTS, req, store } from "../db";
+import { META, SAVED_HOSTS, committed, req, store } from "../db";
 import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost } from "./hosts";
 import {
   LiveWorkerHostClient,
@@ -76,7 +76,7 @@ export async function loadHosts(): Promise<SavedHosts> {
 }
 
 async function save(next: SavedHosts) {
-  await req((await store("readwrite", META)).put(next, SAVED_HOSTS));
+  await committed((await store("readwrite", META)).put(next, SAVED_HOSTS));
   register(next);
   for (const fn of listeners) fn();
 }
@@ -114,7 +114,7 @@ function register({ hosts, default: def }: SavedHosts) {
 async function keepLocalNetwork(id: string, on: boolean) {
   const saved = await loadHosts();
   const hosts = saved.hosts.map((h) => (h.id === id ? { ...h, localNetwork: on } : h));
-  await req((await store("readwrite", META)).put({ ...saved, hosts }, SAVED_HOSTS)).catch(() => {});
+  await committed((await store("readwrite", META)).put({ ...saved, hosts }, SAVED_HOSTS)).catch(() => {});
 }
 
 /**

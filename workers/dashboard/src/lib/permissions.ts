@@ -17,7 +17,7 @@
 // the user allowed this app here.
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
-import { META, req, store } from "./db";
+import { META, committed, done, req, store } from "./db";
 import { allLimits, clearLimit, onBudgetChanged, setLimit } from "./ai-budget";
 import { accountView, enqueue, flush, onOutboxChanged } from "./grant-outbox";
 import { DEFAULT_LIMIT } from "./ai-spend";
@@ -272,8 +272,9 @@ export async function moveSignedOutGrants(userId: string): Promise<void> {
     }
   }
   const s = await store("readwrite", META);
-  await req(s.put(userId, LAST_ACCOUNT_KEY));
-  await req(s.delete(SIGNED_OUT_AT_KEY));
+  // One transaction: a put that fails aborts it, and the delete's commit is refused with it.
+  s.put(userId, LAST_ACCOUNT_KEY);
+  await committed(s.delete(SIGNED_OUT_AT_KEY));
 }
 
 /** Drops one of this device's AI or provider grants (with its scopes, and AI's limit): the account holds it now. */
@@ -293,7 +294,7 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
   else delete mine[cap];
   if (Object.keys(mine).length) all[did] = mine;
   else delete all[did];
-  await req(s.put(all, KEY));
+  s.put(all, KEY);
   if (inAccount(cap)) {
     const tagged = await readSignedOut(s);
     const caps = { ...tagged[did] };
@@ -301,14 +302,14 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
     if (grant && signedOut) caps[cap] = last;
     if (Object.keys(caps).length) tagged[did] = caps;
     else delete tagged[did];
-    await req(s.put(tagged, SIGNED_OUT_KEY));
+    s.put(tagged, SIGNED_OUT_KEY);
     const made = ((await req(s.get(SIGNED_OUT_AT_KEY))) as SignedOutAt | undefined) ?? {};
     const when = { ...made[did] };
     delete when[cap];
     if (grant && signedOut) when[cap] = Date.now();
     if (Object.keys(when).length) made[did] = when;
     else delete made[did];
-    await req(s.put(made, SIGNED_OUT_AT_KEY));
+    s.put(made, SIGNED_OUT_AT_KEY);
   }
   if (isProvider(cap)) {
     const granted = ((await req(s.get(SCOPES_KEY))) as GrantedScopes | undefined) ?? {};
@@ -317,8 +318,10 @@ async function setDeviceGrant(did: string, cap: Capability, grant: Grant | undef
     else delete theirs[cap];
     if (Object.keys(theirs).length) granted[did] = theirs;
     else delete granted[did];
-    await req(s.put(granted, SCOPES_KEY));
+    s.put(granted, SCOPES_KEY);
   }
+  // Its writes are kept once the transaction commits (db.ts committed): a request's success isn't the write.
+  await done(s.transaction);
 }
 
 /** The name this device shows for an installed app, as a push from it is titled; throws for an app not installed here. */
@@ -540,6 +543,7 @@ export async function moveDeviceGrants(from: string, to: string): Promise<void> 
     const next = { ...byApp };
     if (!(to in next)) next[to] = next[from];
     delete next[from];
-    await req(s.put(next, key));
+    s.put(next, key);
   }
+  await done(s.transaction);
 }

@@ -14,7 +14,7 @@
 import { useEffect, useState } from "react";
 import { accountResource } from "./account-resource";
 import { loadAccount, notifications } from "./cloud";
-import { META, req, store } from "./db";
+import { META, committed, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";
 import { fromBase64 } from "./swbn/keys";
 import { standing } from "./ai-account";
@@ -70,8 +70,8 @@ type Owner = { user: string; endpoint: string };
 const readOwner = async () => (await req((await store("readonly", META)).get(OWNER_KEY))) as Owner | undefined;
 async function writeOwner(owner: Owner | undefined) {
   const s = await store("readwrite", META);
-  if (owner) await req(s.put(owner, OWNER_KEY));
-  else await req(s.delete(OWNER_KEY));
+  if (owner) await committed(s.put(owner, OWNER_KEY));
+  else await committed(s.delete(OWNER_KEY));
 }
 
 /** Only production builds register the service worker that shows a push (src/lib/pwa.ts). */
