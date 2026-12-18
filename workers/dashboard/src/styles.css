@@ -975,8 +975,8 @@ select:disabled {
   gap: 12px;
   pointer-events: none;
 }
-/* What is over the dock on a phone (pages/Dashboard.tsx): New app, Home's pages in the middle, and Alto. On a desktop
-   it holds New app and Alto, which are in the pane's bottom corners, left and right. */
+/* What is over the dock on a phone (pages/Dashboard.tsx): Home's pages, and Alto. On a desktop it holds Alto, which
+   is in the pane's bottom right corner. */
 .home-bar {
   display: contents;
 }
@@ -4148,25 +4148,8 @@ button.icon-button.panel-toggle[data-filled] {
   right: auto;
 }
 
-/* Home's, in the pane's bottom left corner, level with the dock (.dock-area, which stays put while Home scrolls). On a
-   phone it is over the dock, before Home's pages (.home-bar). */
-.home-goo {
-  position: absolute;
-  left: max(4px, var(--safe-left));
-  bottom: 14px;
-  z-index: 2;
-  pointer-events: auto;
-}
-@media (max-width: 760px) {
-  .home-goo {
-    position: relative;
-    left: auto;
-    bottom: auto;
-  }
-}
-
-/* Alto on Home (components/AltoChat.tsx): the assistant's face in the pane's bottom right corner, across from New app,
-   as small as it and level with it, with its panel over it. On a phone it is over the dock, after Home's pages. Until
+/* Alto on Home (components/AltoChat.tsx): the assistant's face in the pane's bottom right corner, level
+   with the dock, with its panel over it. On a phone it is over the dock, after Home's pages. Until
    it has loaded, its place is kept (.home-alto-wait). */
 .home .ask-ai {
   right: max(4px, var(--safe-right));

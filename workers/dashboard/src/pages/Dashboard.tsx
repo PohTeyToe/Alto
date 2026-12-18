@@ -1,6 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentDots } from "../components/AgentDots";
-import { GooeyPlus } from "../components/GooeyPlus";
 import { useNewApp } from "../components/NewApp";
 import { Invited } from "../components/Invited";
 import { useNavigate, useSearchParams } from "react-router";
@@ -504,9 +503,8 @@ export function Dashboard() {
         </SelectBar>
       )}
       <div className="dock-area">
-        {/* Over the dock on a phone: New app, Home's pages, and Alto. On a desktop New app and Alto are in the corners. */}
+        {/* Over the dock on a phone: Home's pages, and Alto. On a desktop Alto is in the corner. */}
         <div className="home-bar">
-          <GooeyPlus className="home-goo" label="New app" toward="right" actions={add.actions} />
           {phone && <HomeTabs pages={pages} />}
           <Suspense fallback={<span className="home-alto-wait" />}>
             <AltoChat />
