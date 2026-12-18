@@ -27,7 +27,7 @@
   // STORE_EXTRA_MEMBERS secret lists (`wrangler secret put STORE_EXTRA_MEMBERS -c workers/dashboard/wrangler.jsonc --env=""`).
   // ALTO_MOVED_TO: the shell lives at alto-os.com; this origin's page loads go there (worker.ts movedTo), and it keeps
   // serving what programs reach by its address (APIs, sign-in callbacks, DID documents, feeds, bundles, the CLI).
-  "vars": { "AUI_ENV": "production", "APPOS_MEMBERS_ONLY": "1", "ALTO_MOVED_TO": "https://alto-os.com" },
+  "vars": { "AUI_ENV": "production", "APPOS_MEMBERS_ONLY": "1", "ALTO_MOVED_TO": "https://alto-os.com", "ALTO_APPS_MOVED": "1" },
   // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
   "services": [
     { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },
