@@ -1,7 +1,7 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { appRunner, appStore, keptDid, movedTo, publicDid, storageDid } from "./did-alias";
+import { appRunner, appStore, forAccount, forDevices, keptDid, movedTo, publicDid, storageDid } from "./did-alias";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -29,7 +29,7 @@ import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connecti
 import { CUSTOM_ID, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
-import { type AppPolicy } from "../dashboard/src/lib/ai-spend";
+import { type AiSummary, type AppPolicy } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { ROOT, type DriveFile } from "./drive";
@@ -158,7 +158,8 @@ export async function pushRoute(request: Request, path: string, user: string, en
         log("push-error", { code: "bad-vapid-key" });
         return undefined;
       });
-      return json({ key: key?.publicKey ?? null, apps: await inbox.pushApps() } satisfies PushSummary);
+      // Each app's grant is kept under the DID its data is (did-alias.ts), which its notices name it by.
+      return json({ key: key?.publicKey ?? null, apps: await forDevices(exports, await inbox.pushApps()) } satisfies PushSummary);
     }
     if (path === "/push/apps" && request.method === "PUT") {
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
@@ -170,7 +171,8 @@ export async function pushRoute(request: Request, path: string, user: string, en
         patch[did] = policy;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-request", "Too many apps at once.", 400);
-      return json({ ok: true, decided: await inbox.setPushApps(patch, decidedAt(request)) });
+      const { kept, answer } = await forAccount(exports, patch);
+      return json({ ok: true, decided: answer(await inbox.setPushApps(kept, decidedAt(request))) });
     }
     if (path === "/push/devices" && request.method === "PUT") {
       const device = parseDevice(await jsonBody(request), Date.now());
@@ -210,14 +212,18 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, MAX_AI_REQUEST);
   try {
-    if (path === "/ai" && request.method === "GET") return json(await account.summary());
+    // Each app's grant, limit and spend are kept under the DID its data is (did-alias.ts).
+    if (path === "/ai" && request.method === "GET") {
+      const s: AiSummary = await account.summary();
+      return json({ ...s, apps: await forDevices(exports, s.apps) });
+    }
     if (path === "/ai/refused" && request.method === "GET") {
       const url = new URL(request.url);
       const app = url.searchParams.get("app") ?? "";
       const since = Number(url.searchParams.get("since"));
       // Only an app server's calls are refused here, and an app from a URL has none (aiApp).
       if (!parseDid(app) || !Number.isFinite(since)) return fail("bad-request", "Name the app and a time.", 400);
-      return json({ refused: await account.refusedSince(app, since) });
+      return json({ refused: await account.refusedSince(await storageDid(exports, app), since) });
     }
     if (path === "/ai/key" && request.method === "PUT") {
       const { key } = await body();
@@ -240,7 +246,8 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
         patch[did] = p;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
-      return json({ ok: true, decided: await account.setPolicies(user, patch, decidedAt(request)) });
+      const { kept, answer } = await forAccount(exports, patch);
+      return json({ ok: true, decided: answer(await account.setPolicies(user, kept, decidedAt(request))) });
     }
     if (path === "/ai/call" && request.method === "POST") {
       const { app, model, options } = await body();
@@ -344,8 +351,10 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       const no: { error: string; message: string } | null = await file.stub.platformConnectionRefusal({ app: file.app, className: file.ref.name, user });
       if (no) return fail(no.error, no.message, 403);
     }
-    return { app, url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
+    return { app: await storageDid(exports, app), url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
   };
+  /** A custom or shared connection, its app named by its newest DID. */
+  const newest = async <T extends { app: string }>(c: T): Promise<T> => ({ ...c, app: await publicDid(exports, c.app) });
   /** The connection, added: the file it is for keeps its id (AppRunner platformConnectionBind), or it is taken back. */
   const added = async (c: CustomSummary | { refused: RefusalCode; message: string }, via: string): Promise<Response> => {
     if ("refused" in c) return refused(c);
@@ -372,19 +381,22 @@ async function connectionsRoute(request: Request, path: string, user: string, en
           return membersOnly(c, members ?? undefined);
         }),
       );
-      return json({ ...s, custom });
+      // What the person allowed each app, and the app each custom one is for, are kept under the DID the app's data is
+      // (did-alias.ts), as its files name it when they call.
+      const providers = Object.fromEntries(await Promise.all(Object.entries(s.providers).map(async ([id, p]) => [id, { ...p, apps: await forDevices(exports, p.apps) }] as const)));
+      return json({ providers, custom: await Promise.all(custom.map(newest)), shared: await Promise.all(s.shared.map(newest)) });
     }
     if (path === "/connections/call" && request.method === "POST") {
       const { app, declared, id, request: call } = await body();
       if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
-      const r: ConnectionResult = await account.call({ app, declared: parseConnections(declared) }, id, call);
+      const r: ConnectionResult = await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call);
       log("connection", { app, provider: typeof id === "string" && providerOf(id) ? id : "custom", via: "shell", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
       return "ok" in r ? json(r.ok) : refused(r);
     }
     if (path === "/connections/list" && request.method === "POST") {
       const { app, declared } = await body();
       if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
-      return json({ connections: await account.list({ app, declared: parseConnections(declared) }) });
+      return json({ connections: await account.list({ app: await storageDid(exports, app), declared: parseConnections(declared) }) });
     }
     if (path === "/connections/custom/probe" && request.method === "POST") {
       // The same checks as adding, first: the dialog opens only for a connection this person may add.
@@ -418,7 +430,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       const id = custom[1]!;
       const app = new URL(request.url).searchParams.get("app") ?? undefined;
       if (!CUSTOM_ID.test(id)) return fail("not-found", "No such connection.", 404);
-      const gone: { removed: boolean; app?: string; liveWorker?: string } = await account.removeCustom(id, app);
+      const gone: { removed: boolean; app?: string; liveWorker?: string } = await account.removeCustom(id, app === undefined ? undefined : await storageDid(exports, app));
       if (gone.removed && gone.app && gone.liveWorker) (await runnerOf(gone.app, gone.liveWorker))?.stub.platformConnectionUnbind({ id, user }).catch(() => {});
       if (gone.removed) log("connection-removed", { app: gone.app });
       if (gone.removed || app !== undefined) return json({ removed: gone.removed });
@@ -462,7 +474,8 @@ async function connectionsRoute(request: Request, path: string, user: string, en
         patch[did] = p;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
-      return json({ ok: true, decided: await account.setPolicies(user, provider.id, patch, decidedAt(request)) });
+      const { kept, answer } = await forAccount(exports, patch);
+      return json({ ok: true, decided: answer(await account.setPolicies(user, provider.id, kept, decidedAt(request))) });
     }
   } catch (e) {
     if (e instanceof BodyTooBig) return fail("too-big", "Send JSON, under 2 MB.", 413);

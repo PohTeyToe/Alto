@@ -8,8 +8,13 @@
 // StorageDid. An app's store and its files are reached only through appStore and appRunner, which take only that
 // type: a DID from outside (an app token's aud, a DID in a URL or body, a role's holder) is mapped first, and a DID read
 // back from storage is one already (keptDid). scripts/pre-push.sh refuses AppStore or AppRunner named any other way. What goes back to devices
-// names the app by publicDid, the newest DID of its chain. Account grants (AI, connections, notifications) stay
-// with the DID the person granted them to.
+// names the app by publicDid, the newest DID of its chain.
+//
+// What a person allowed the app in their account (AI and its spend, notifications, GitHub and Atmosphere, custom
+// connections) is kept the same way, under the storage DID: the app keeps it across a move, nobody is asked again, and
+// a grant turned off on either DID is off for both. The old publisher signed the move with its own key (identity.ts
+// checkMove), and the new DID already runs on all of the app's data. Devices read each decision under every DID of the
+// app (forDevices), whichever they still run.
 //
 // Until a move commits, both are the identity. The list is read from DidMoves at most every FRESH_MS per isolate (its
 // committed() unsettled), and devices hear of a commit SETTLE_MS later, so every isolate maps a DID before any device
@@ -91,6 +96,34 @@ export async function publicDid(exports: any, did: string): Promise<string> {
 /** Where `did`'s app moved, when it did: such a DID takes no new deployments or secrets. */
 export async function movedTo(exports: any, did: string): Promise<string | undefined> {
   return (await moves(exports)).forward.get(did);
+}
+
+/**
+ * A person's decisions by app, as their account keeps them (each under its app's storage DID), for their devices: under
+ * every DID of the app, so a device still on the old DID and one on the new read the same. One kept under a DID that
+ * has since moved onto another's storage is set aside, like that DID's data.
+ */
+export async function forDevices<T>(exports: any, byApp: Record<string, T>): Promise<Record<string, T>> {
+  const { back, forward } = await moves(exports);
+  const out: Record<string, T> = {};
+  for (const [did, v] of Object.entries(byApp)) {
+    if (back.has(did)) continue;
+    out[did] = v;
+    for (let at = did, i = 0; i < MAX_HOPS && forward.has(at); i++) out[(at = forward.get(at)!)] = v;
+  }
+  return out;
+}
+
+/**
+ * Decisions a device sends by the DID it runs, keyed for the account (each under its app's storage DID), and `answer`:
+ * what the account says stands, back under the DIDs the device sent.
+ */
+export async function forAccount<T>(exports: any, patch: Record<string, T>): Promise<{ kept: Record<string, T>; answer: <U>(stands: Record<string, U>) => Record<string, U> }> {
+  const names = await Promise.all(Object.keys(patch).map(async (did) => [did, await storageDid(exports, did)] as const));
+  return {
+    kept: Object.fromEntries(names.map(([did, kept]) => [kept, patch[did]!])),
+    answer: (stands) => Object.fromEntries(names.filter(([, kept]) => Object.hasOwn(stands, kept)).map(([did, kept]) => [did, stands[kept]!])),
+  };
 }
 
 /** For tests: forget what this isolate read. */

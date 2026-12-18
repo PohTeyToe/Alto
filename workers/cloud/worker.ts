@@ -47,6 +47,7 @@ import { readJson } from "./bodies";
 import { gatewayResponse, isApposGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
 import { AiAccount } from "./ai-account";
+import { storageDid } from "./did-alias";
 import { aiByRole } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MintStore, mintOrigin, mintPublic } from "./mint";
@@ -691,10 +692,13 @@ const REFUSALS: Record<string, (limit?: number | null) => Refusal> = {
   "over-limit": (limit) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null) }),
 };
 
-/** The person's AI grant for `app` alone, for a call their AI gateway app serves (roles.ts aiByRole): its refusal, if any. */
+/**
+ * The person's AI grant for `app` alone, for a call their AI gateway app serves (roles.ts aiByRole): its refusal, if any.
+ * The grant, like the limit and the spend below, is the app's under the DID its data is kept by (did-alias.ts).
+ */
 export function aiGrant(exports: any, user: string, app: string): () => Promise<Refusal | undefined> {
   return async () => {
-    const r: { refused: string } | { ok: true } = await exports.AiAccount.getByName(user).grant(app);
+    const r: { refused: string } | { ok: true } = await exports.AiAccount.getByName(user).grant(await storageDid(exports, app));
     return "refused" in r ? REFUSALS[r.refused]!() : undefined;
   };
 }
@@ -708,13 +712,13 @@ export function aiBudget(exports: any, user: string, app: string, waitUntil: (p:
   let hold = 0;
   return {
     async authorize(cost) {
-      const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null } = await account.begin(app, cost);
+      const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null } = await account.begin(await storageDid(exports, app), cost);
       if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit);
       hold = r.held;
       return { apiKey: r.apiKey, maxOutputTokens: r.maxOutputTokens };
     },
     async end(micros) {
-      const ended: Promise<void> = account.end(app, hold, micros);
+      const ended: Promise<void> = account.end(await storageDid(exports, app), hold, micros);
       waitUntil(ended);
       await ended;
     },

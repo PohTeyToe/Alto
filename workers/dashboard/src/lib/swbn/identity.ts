@@ -537,8 +537,11 @@ export async function checkIdentity(
 // Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
 // committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
 // (workers/sandbox/src/carry.ts). `proof`, an Ed25519 signature by one of the old DID's assertion keys over
-// moveStatement(old, new), lets an old copy check the move after its document is gone, against the keys it last
-// verified: the sandbox trusts no page, so it never takes the host's word for it.
+// moveStatement(old, new), is required (checkMove): it is the old publisher's own word for the new one, which the app's
+// data and what people allowed it follow, and it lets an old copy check the move after its document is gone, against
+// the keys it last verified (the sandbox trusts no page, so it never takes the host's word for it). So every install
+// can finish a committed move once the old host is retired. It is no defence against whoever holds the old domain:
+// they list the keys it is checked against. The 72 hours are.
 
 /** Whether an app on `did` can say it moved: a did:web (a did:key has no document; a did:plc's PLC log is its own). */
 export const canMoveFrom = (did: string): boolean => parseDid(did)?.method === "web";
@@ -615,22 +618,23 @@ export async function readDidDocument(id: string, fetcher: (url: string) => Prom
 
 /**
  * Whether `from` and `to` point at each other now, read from both publishers: `from`'s document says it moved to `to`,
- * and `to`'s names `from` back. The proof, when `from`'s entry carries one, must verify against `from`'s keys as listed
- * now. Says why not, for the publisher.
+ * and `to`'s names `from` back, and `from`'s entry carries a proof that verifies against `from`'s keys as listed now.
+ * Says why not, for the publisher.
  */
 export async function checkMove(
   from: string,
   to: string,
   fetcher?: (url: string) => Promise<Response>,
-): Promise<{ ok: true; proof?: string } | { ok: false; why: string }> {
+): Promise<{ ok: true; proof: string } | { ok: false; why: string }> {
   const [old, next] = await Promise.all([readDidDocument(from, fetcher), readDidDocument(to, fetcher)]);
   if (!old.reached || !old.doc) return { ok: false, why: `couldn't read ${from}'s document` };
   if (!next.reached || !next.doc) return { ok: false, why: `couldn't read ${to}'s document` };
   const moved = movedToFromDidDocument(old.doc, from);
   if (moved?.to !== to) return { ok: false, why: `${from}'s document no longer says it moved to ${to}` };
   if (!movedFromDidDocument(next.doc, to).includes(from)) return { ok: false, why: `${to}'s document doesn't name ${from} as moved from` };
-  if (moved.proof && !(await verifyMoveProof(from, to, moved.proof, keysFromDidDocument(old.doc, from)))) {
+  if (!moved.proof) return { ok: false, why: `${from}'s AltoMovedTo entry carries no proof, the move signed by one of its keys` };
+  if (!(await verifyMoveProof(from, to, moved.proof, keysFromDidDocument(old.doc, from)))) {
     return { ok: false, why: `the proof in ${from}'s document isn't signed by a key it lists` };
   }
-  return { ok: true, ...(moved.proof ? { proof: moved.proof } : {}) };
+  return { ok: true, proof: moved.proof };
 }

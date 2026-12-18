@@ -748,7 +748,8 @@ function AppPermissions() {
     });
   }, [grants]);
   // The Developer page's assistant asks for AI as an app does, and is none of the installed ones.
-  const here = new Set([DEV_ASSISTANT.bundleId, ...apps.map((a) => a.bundleId)]);
+  // An app that moved to another DID (src/lib/did-moves.ts) has its account grants under both: one app, listed once.
+  const here = new Set([DEV_ASSISTANT.bundleId, ...apps.flatMap((a) => [a.bundleId, ...(a.movedFrom ? [a.movedFrom] : []), ...(a.moving ? [a.moving.to] : [])])]);
   // An app removed from this device (or never on it) keeps its grants: the account's still serve it (its pushes, its
   // AI), so they're listed by DID, under the name its notifications were allowed with when there is one.
   const away = Object.keys(grants)

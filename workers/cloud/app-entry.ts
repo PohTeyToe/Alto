@@ -596,7 +596,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const out = withoutPlatformHeaders(res);
     // A model call this request made was refused: the shell asks, or offers Settings or a higher limit.
     // A streamed body makes its calls later: the shell asks GET /ai/refused?since= once it ends.
-    const refused: string | null = await this.ctx.exports.AiAccount.getByName(claims.sub).refusedSince(claims.aud, started);
+    const refused: string | null = await this.ctx.exports.AiAccount.getByName(claims.sub).refusedSince(await storageDid(this.ctx.exports, claims.aud), started);
     if (refused) out.headers.set(AI_REFUSED_HEADER, refused);
     out.headers.set(AI_SINCE_HEADER, String(started));
     return sealAnswer(out);

@@ -529,8 +529,8 @@ export function dismissLimitNotice() {
 
 /**
  * An app moved to another DID (src/lib/did-moves.ts): this device's grants, their scopes and signed-out tags go from
- * `from` to `to`, unless `to` has its own already. The account's (AI, notifications, providers) stay where they are, so
- * the app asks for those again.
+ * `from` to `to`, unless `to` has its own already. The account's (AI, notifications, providers) follow in the cloud,
+ * which keeps them for the app under either DID (workers/cloud/did-alias.ts).
  */
 export async function moveDeviceGrants(from: string, to: string): Promise<void> {
   const s = await store("readwrite", META);

@@ -3,8 +3,10 @@
 // install to another app. The host holds each move for 72 hours first, re-reading both documents, and devices follow
 // only what it commits (dashboard/src/lib/did-moves.ts): they already trust the host that serves them Alto.
 //
-//   (none)     watch(from): both documents point at each other now (checkMove)        -> pending { to, since }
-//   pending    a check where either doesn't, or can't be read, or the proof is bad     -> cancelled { why }
+//   (none)     watch(from): both documents point at each other now, the old one with its
+//              key's proof of the move (checkMove)                                     -> pending { to, since }
+//   pending    a check where either doesn't, or can't be read, or the proof is
+//              missing or bad                                                           -> cancelled { why }
 //   pending    the first check at or after since + 72 h, both still pointing           -> committed
 //   cancelled  watch(from) again, both pointing                                          -> pending, the 72 h from now
 //   committed  for good: never checked again, nothing in the documents undoes it
@@ -32,7 +34,7 @@ export interface DidMove {
   from: string;
   to: string;
   state: MoveState;
-  /** The old DID's signature for the move (identity.ts moveStatement), when its document carries one. */
+  /** The old DID's signature for the move (identity.ts moveStatement). Every move since proofs became required has one. */
   proof?: string;
   /** When both documents were first seen pointing, this time round. */
   since: number;
@@ -123,7 +125,7 @@ export class DidMoves extends DurableObject<Env> {
       const at = commit ? now : since + MOVE_HOLD_MS;
       sql.exec(
         `INSERT OR REPLACE INTO moves (from_did, to_did, state, proof, since, checked_at, at, why) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
-        from, target, state, checked.proof ?? null, since, now, at,
+        from, target, state, checked.proof, since, now, at,
       );
       if (fresh || commit) log(commit ? "did-move-committed" : "did-move-pending", { from, to: target });
       if (!commit) await this.#schedule();
