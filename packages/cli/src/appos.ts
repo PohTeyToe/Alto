@@ -82,6 +82,9 @@ ${DRIVE_HELP}
                                   and the files you open in it for the agent.
   alto session connect <url|id>   Connect this machine's agent to a session; alto session headers <id> prints its
                                   headers (harness-launcher's headersCommand).
+  alto session … --host <host>    The same on a personal host that runs agent sessions (like nomOS), after
+                                  alto session login --host <host> (approved there in person). Such a session opens
+                                  connections only.
   alto stream                     The attached boards' events, as the plugin's monitor runs it.
   alto events | ping | hook <Event> | skill | connect | rename '<name>' | leave
                                   The Board's commands of these names (alto board help describes each).

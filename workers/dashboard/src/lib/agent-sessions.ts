@@ -1,5 +1,7 @@
-// The Agents page's calls to the cloud (workers/cloud/agent-sessions-routes.ts): the person's agent sessions, the files
-// open in each, and the agents connected to each.
+// The Agents page's calls to the cloud (workers/cloud/agent-sessions-routes.ts), or to a host that runs agent sessions
+// (host-client.ts, appos_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
+// to each.
+import { hostSessionCall } from "./live-workers/saved-hosts";
 
 export interface SessionFile {
   /** One of the person's connections, not a file: its id and server. */
@@ -71,35 +73,49 @@ export class SessionError extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api/cloud/agents${path}`, {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...init,
-    headers: init.body ? { "content-type": "application/json" } : undefined,
-  });
+/**
+ * Where a session runs: undefined for Alto Cloud, else a saved host's id (its name, home.example.com) whose metadata says
+ * it runs agent sessions (saved-hosts.ts sessionHosts). A host's are the same calls, the shell's own, with its token.
+ */
+export type Where = string | undefined;
+
+async function call<T>(where: Where, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = where
+    ? await hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body)
+    : await fetch(`/api/cloud/agents${path}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        method: init.method ?? "GET",
+        ...(init.body !== undefined && { body: JSON.stringify(init.body), headers: { "content-type": "application/json" } }),
+      });
   const body = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
-  if (!res.ok || !body) throw new SessionError(body?.error ?? "error", body?.message ?? `The Alto cloud answered ${res.status}.`);
+  if (!res.ok || !body) {
+    if (where && res.status === 401) throw new SessionError("not-connected", `${where} no longer takes Alto's sign-in. Sign in to it again in Accounts.`);
+    throw new SessionError(body?.error ?? "error", body?.message ?? `${where ?? "The Alto cloud"} answered ${res.status}.`);
+  }
   return body;
 }
 
-export const listSessions = async () => (await call<{ sessions: AgentSessionView[] }>("")).sessions;
-export const getSession = async (id: string) => (await call<{ session: AgentSessionView }>(`/${id}`)).session;
-export const startSession = async (name: string) => (await call<{ session: AgentSessionView }>("", { method: "POST", body: JSON.stringify(name.trim() ? { name: name.trim() } : {}) })).session;
-export const endSession = async (id: string) => void (await call(`/${id}/end`, { method: "POST", body: "{}" }));
-export const openInSession = async (id: string, file: { app: string; lw: string; name: string; alias: string; role?: string }) =>
-  (await call<{ session: AgentSessionView }>(`/${id}/files`, { method: "POST", body: JSON.stringify(file) })).session;
-export const closeInSession = async (id: string, alias: string) => (await call<{ session: AgentSessionView }>(`/${id}/files/${encodeURIComponent(alias)}`, { method: "DELETE" })).session;
-export const openConnection = async (id: string, connection: string, alias?: string) =>
-  (await call<{ session: AgentSessionView }>(`/${id}/connections`, { method: "POST", body: JSON.stringify({ connection, ...(alias ? { alias } : {}) }) })).session;
-export const setSwitches = async (id: string, alias: string, switches: { readOnly?: boolean; off?: string[] }) =>
-  (await call<{ session: AgentSessionView }>(`/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: JSON.stringify(switches) })).session;
+/** A session view, with where it runs. */
+export type PlacedSession = AgentSessionView & { where: Where };
+
+export const listSessions = async (where: Where): Promise<PlacedSession[]> => (await call<{ sessions: AgentSessionView[] }>(where, "")).sessions.map((s) => ({ ...s, where }));
+export const getSession = async (where: Where, id: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`)).session;
+export const startSession = async (where: Where, name: string) => (await call<{ session: AgentSessionView }>(where, "", { method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
+export const endSession = async (where: Where, id: string) => void (await call(where, `/${id}/end`, { method: "POST", body: {} }));
+export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias: string; role?: string }) =>
+  (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { method: "POST", body: file })).session;
+export const closeInSession = async (where: Where, id: string, alias: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "DELETE" })).session;
+export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
+  (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
+export const setSwitches = async (where: Where, id: string, alias: string, switches: { readOnly?: boolean; off?: string[] }) =>
+  (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: switches })).session;
 /**
  * The call log, newest first, 200 at a time: `before`, the oldest id shown, for the page before it; `after`, the newest
  * id shown, for the calls since (the oldest 200 of them, when more came).
  */
-export const sessionLog = async (id: string, at: { before?: number; after?: number } = {}) =>
-  (await call<{ calls: SessionCall[] }>(`/${id}/log${at.before ? `?before=${at.before}` : at.after !== undefined ? `?after=${at.after}` : ""}`)).calls;
+export const sessionLog = async (where: Where, id: string, at: { before?: number; after?: number } = {}) =>
+  (await call<{ calls: SessionCall[] }>(where, `/${id}/log${at.before ? `?before=${at.before}` : at.after !== undefined ? `?after=${at.after}` : ""}`)).calls;
 
 /** Calls from two reads as one list, newest first: one row per id. */
 export function mergeCalls(a: SessionCall[], b: SessionCall[]): SessionCall[] {
@@ -109,9 +125,9 @@ export function mergeCalls(a: SessionCall[], b: SessionCall[]): SessionCall[] {
 }
 /** The log's page size (agent-session.ts log()). */
 export const LOG_PAGE = 200;
-export const renameSession = async (id: string, name: string) => (await call<{ session: AgentSessionView }>(`/${id}`, { method: "PATCH", body: JSON.stringify({ name }) })).session;
-export const setAgentsOpen = async (id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(`/${id}`, { method: "PATCH", body: JSON.stringify({ agentsOpen }) })).session;
-export const disconnectAgent = async (id: string, grant: string) => (await call<{ session: AgentSessionView }>(`/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
+export const renameSession = async (where: Where, id: string, name: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { name } })).session;
+export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
+export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
 
 /** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */
 export function aliasFrom(name: string): string {

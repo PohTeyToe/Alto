@@ -12,9 +12,15 @@
  *                                                      CLI, kept here (its refresh token rotates on every use)
  *   alto session headers <id>                         an access token for it, as the JSON headers harness-launcher's
  *                                                      headersCommand reads: {"Authorization":"Bearer …"}
+ *   alto session login|logout --host <host>           this machine's sign-in for sessions on a personal host
  *
  * All take `--host <host>` (the appOS site by default). Nothing here prints a refresh token; `headers` prints the
  * access token, which lasts an hour and reaches that session alone.
+ *
+ * A personal host that runs agent sessions (its sign-in metadata says `appos_agent_sessions`, like nomOS): the same
+ * calls at `/appos-host/v1/cli/agents`, on this machine's sign-in there for sessions (`alto session login --host
+ * <host>`, the device grant with the sessions scope, approved in person on the host). Its grant answers its own
+ * `token_endpoint`, and is kept here per host and session. Such a session opens connections only, never Alto files.
  */
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
@@ -22,13 +28,19 @@ import { dirname, join } from "node:path";
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, deviceHeaders } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
-import { Refused, hostOrigin, type Out } from "./host.ts";
+import { defaultCredentialsFile } from "aui-auth/cli";
+import { Refused, hostOrigin, personalSignIn, type Out } from "./host.ts";
 import { siteOf } from "./self-update.ts";
 
 const ROUTE = "/api/cloud/cli/agents";
+/** On a personal host that runs agent sessions. */
+const HOST_ROUTE = "/appos-host/v1/cli/agents";
+/** The host action a sign-in for sessions asks for (the kit's AGENT_SCOPES). */
+const SESSIONS_SCOPE = "sessions:use";
 const ID = /^as_[A-Za-z0-9_-]{22}$/;
 
-type Grant = { url: string; refresh: string; access?: string; expiresAt?: number };
+/** `tokenEndpoint`: where the grant refreshes (a personal host's, from its answer); none: the cloud's /oauth/token. */
+type Grant = { url: string; refresh: string; tokenEndpoint?: string; access?: string; expiresAt?: number };
 const grantsFile = () => join(configDir(), "agent-sessions.json");
 const grants = () => readJson<Record<string, Grant>>(grantsFile(), {});
 
@@ -42,15 +54,47 @@ async function answerOf(host: string, res: Response): Promise<any> {
   return answer;
 }
 
-async function call(host: string, path: string, method = "GET", body?: unknown): Promise<any> {
-  const to = `${host}${ROUTE}${path}`;
+/** Where `alto session` talks: the appOS site (`personal` false), or a personal host that runs agent sessions. */
+type Place = { host: string; personal: boolean };
+
+/** Whether `host` is a personal host that runs agent sessions: its sign-in metadata says so. */
+async function placeOf(host: string): Promise<Place> {
+  try {
+    const res = await fetch(`${host}/.well-known/oauth-authorization-server`, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    const doc = res.ok ? ((await res.json().catch(() => null)) as { appos_agent_sessions?: unknown } | null) : null;
+    return { host, personal: doc?.appos_agent_sessions === true };
+  } catch {
+    return { host, personal: false };
+  }
+}
+
+/** This machine's sign-in on a personal host for its agent sessions: its own, beside the host's other sign-ins. */
+const sessionsLogin = (host: string, notice?: (line: string) => void) => personalSignIn(host, `openid profile offline_access ${SESSIONS_SCOPE}`, defaultCredentialsFile(host, `${host} sessions`), notice);
+
+async function call(place: Place, path: string, method = "GET", body?: unknown): Promise<any> {
+  const { host } = place;
+  const to = `${host}${place.personal ? HOST_ROUTE : ROUTE}${path}`;
+  let auth: Record<string, string>;
+  if (place.personal) {
+    const headers = await (await sessionsLogin(host)).headers(method, to);
+    if (!headers) throw new SignedOut(host, `Not signed in to ${host} for agent sessions. Run: alto session login --host ${host}`);
+    auth = headers;
+  } else auth = await deviceHeaders(host, method, to);
   const res = await fetch(to, {
     method,
-    headers: { ...(await deviceHeaders(host, method, to)), accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    headers: { ...auth, accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  if (place.personal && res.status === 401) throw new SignedOut(host, `${host} no longer takes this machine's sign-in for sessions. Run: alto session login --host ${host}`);
+  if (place.personal && res.status === 403) {
+    const answer = (await res.clone().json().catch(() => null)) as { error?: unknown } | null;
+    if (answer?.error === "scope") throw new SignedOut(host, `This machine's sign-in on ${host} may not use agent sessions. Run: alto session login --host ${host}`);
+  }
   return answerOf(host, res);
 }
+
+/** A grant's key here: the session's id in the cloud (as before), the host's origin and the id on a personal host. */
+const grantKey = (place: Place, id: string) => (place.personal ? `${place.host} ${id}` : id);
 
 /** A session's id from its id or its URL. */
 function idOf(raw: string | undefined): string {
@@ -119,20 +163,23 @@ const fresh = (g: Grant | undefined) => (g?.access && (g.expiresAt ?? 0) > Date.
  * An access token for a session from the grant kept here, refreshed (and the new refresh token kept) when it is near its
  * end. The refresh reads the grant again under the lock, so a process that waited uses the token the first one got.
  */
-async function accessToken(id: string): Promise<string> {
-  const kept = grants()[id];
-  if (!kept) throw new Usage(`This machine isn't connected to ${id}. Run: alto session connect ${id}`);
-  return fresh(kept) ?? withGrants(() => refresh(id));
+async function accessToken(key: string, id: string): Promise<string> {
+  const kept = grants()[key];
+  if (!kept) throw new Usage(`This machine isn't connected to ${id}. Run: ${connectHint(key, id)}`);
+  return fresh(kept) ?? withGrants(() => refresh(key, id));
 }
 
-async function refresh(id: string): Promise<string> {
+/** The command that connects again, for a grant's key. */
+const connectHint = (key: string, id: string) => (key === id ? `alto session connect ${id}` : `alto session connect ${id} --host ${key.slice(0, key.indexOf(" "))}`);
+
+async function refresh(key: string, id: string): Promise<string> {
   const all = grants();
-  const g = all[id];
-  if (!g) throw new Usage(`This machine isn't connected to ${id}. Run: alto session connect ${id}`);
+  const g = all[key];
+  if (!g) throw new Usage(`This machine isn't connected to ${id}. Run: ${connectHint(key, id)}`);
   const access = fresh(g);
   if (access) return access;
   const origin = new URL(g.url).origin;
-  const res = await fetch(`${origin}/oauth/token`, {
+  const res = await fetch(g.tokenEndpoint ?? `${origin}/oauth/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: "appos-cli", resource: g.url }),
@@ -141,13 +188,13 @@ async function refresh(id: string): Promise<string> {
   const out = (await res.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string } | null;
   if (!res.ok || !out?.access_token || !out.refresh_token) {
     if (out?.error === "invalid_grant") {
-      delete all[id];
+      delete all[key];
       writeJson(grantsFile(), all);
-      throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: alto session connect ${id}`);
+      throw new Refused("disconnected", `${id} let this machine go (disconnected, ended, or signed out). Run: ${connectHint(key, id)}`);
     }
     throw new Refused(out?.error ?? `http-${res.status}`, out?.error_description ?? `${origin} answered ${res.status}.`);
   }
-  all[id] = { url: g.url, refresh: out.refresh_token, access: out.access_token, expiresAt: Date.now() + (out.expires_in ?? 3600) * 1000 };
+  all[key] = { url: g.url, refresh: out.refresh_token, ...(g.tokenEndpoint && { tokenEndpoint: g.tokenEndpoint }), access: out.access_token, expiresAt: Date.now() + (out.expires_in ?? 3600) * 1000 };
   writeJson(grantsFile(), all);
   return out.access_token;
 }
@@ -158,55 +205,80 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
   const host = hostOrigin(flag(args, "host") ?? siteOf());
   const json = has(args, "json");
   const pos = args._;
+  // `headers` reads the grant kept here: no lookup, so harness-launcher's headersCommand stays quick.
+  // Only a host named (--host, or a session's URL) may be a personal one; the appOS site is the cloud, as always.
+  const named = sub === "connect" && pos[0]?.startsWith("http") ? new URL(pos[0]).origin : flag(args, "host") ? host : undefined;
+  const place = sub === "headers" || !named ? undefined : await placeOf(named);
+  const at = place ?? { host: named ?? host, personal: false };
   switch (sub) {
+    case "login": {
+      if (!at.personal) throw new Usage(`${host} runs no agent sessions of its own: on the appOS site, sign in with alto login.`);
+      await (await sessionsLogin(host, io.out)).login((authorization) => {
+        const a = authorization as unknown as Record<string, string | undefined>;
+        io.out(`Open ${a.verificationUriComplete ?? a.verification_uri_complete ?? a.verificationUri ?? a.verification_uri} and approve the code ${a.userCode ?? a.user_code} (use your agent sessions there). Waiting…`);
+      });
+      io.out(`Signed in to ${host}: this machine's agent can use your agent sessions there.`);
+      return 0;
+    }
+    case "logout": {
+      if (!at.personal) throw new Usage(`${host} runs no agent sessions of its own: on the appOS site, sign out with alto logout.`);
+      await (await sessionsLogin(host)).logout();
+      io.out(`Signed out of ${host}'s agent sessions.`);
+      return 0;
+    }
     case "ls": {
-      const { sessions } = (await call(host, "")) as { sessions: View[] };
+      const { sessions } = (await call(at, "")) as { sessions: View[] };
       io.out(json ? JSON.stringify({ sessions }) : sessions.length ? sessions.map(line).join("\n") : "No agent sessions. Start one: alto session new [name]");
       return 0;
     }
     case "new": {
-      const { session } = (await call(host, "", "POST", pos[0] ? { name: pos.join(" ") } : {})) as { session: View };
-      io.out(json ? JSON.stringify({ session }) : `${line(session)}\nOpen files in it: alto session open ${session.id} <address> [--as <alias>]`);
+      const { session } = (await call(at, "", "POST", pos[0] ? { name: pos.join(" ") } : {})) as { session: View };
+      io.out(json ? JSON.stringify({ session }) : `${line(session)}\n${at.personal ? `Open connections in it in Alto's Agents; connect this machine: alto session connect ${session.id} --host ${host}` : `Open files in it: alto session open ${session.id} <address> [--as <alias>]`}`);
       return 0;
     }
     case "open": {
       const id = idOf(pos[0]);
       if (!pos[1]) throw new Usage("Usage: alto session open <id> <address> [--as <alias>] [--view]");
-      const { session } = (await call(host, `/${id}/files`, "POST", { path: pos[1], ...(flag(args, "as") ? { alias: flag(args, "as") } : {}), ...(has(args, "view") ? { role: "viewer" } : {}) })) as { session: View };
+      const { session } = (await call(at, `/${id}/files`, "POST", { path: pos[1], ...(flag(args, "as") ? { alias: flag(args, "as") } : {}), ...(has(args, "view") ? { role: "viewer" } : {}) })) as { session: View };
       io.out(json ? JSON.stringify({ session }) : session.files.map((f) => `${f.alias}  ${f.name}  ${f.role}  ${f.tools.length} tools, ${f.events.length} events`).join("\n"));
       return 0;
     }
     case "close": {
       const id = idOf(pos[0]);
       if (!pos[1]) throw new Usage("Usage: alto session close <id> <alias>");
-      await call(host, `/${id}/files/${encodeURIComponent(pos[1])}`, "DELETE");
+      await call(at, `/${id}/files/${encodeURIComponent(pos[1])}`, "DELETE");
       io.out(`Closed ${pos[1]}.`);
       return 0;
     }
     case "end": {
       const id = idOf(pos[0]);
-      await call(host, `/${id}/end`, "POST", {});
+      await call(at, `/${id}/end`, "POST", {});
       io.out(`Ended ${id}.`);
       return 0;
     }
     case "connect": {
       const id = idOf(pos[0]);
-      const at = pos[0]!.startsWith("http") ? new URL(pos[0]!).origin : host;
-      const made = (await call(at, `/${id}/grant`, "POST", { device: `appos CLI on ${hostname()}` })) as { refresh_token: string; url: string };
+      const made = (await call(at, `/${id}/grant`, "POST", { device: `appos CLI on ${hostname()}` })) as { refresh_token: string; url: string; token_endpoint?: string };
+      // A personal host's token endpoint: only one on that host.
+      const tokenEndpoint = at.personal && typeof made.token_endpoint === "string" && new URL(made.token_endpoint).origin === at.host ? made.token_endpoint : undefined;
+      if (at.personal && !tokenEndpoint) throw new Refused("bad-grant", `${at.host} sent no token endpoint of its own with the grant.`);
       await withGrants(async () => {
         const all = grants();
-        all[id] = { url: made.url, refresh: made.refresh_token };
+        all[grantKey(at, id)] = { url: made.url, refresh: made.refresh_token, ...(tokenEndpoint && { tokenEndpoint }) };
         writeJson(grantsFile(), all);
       });
-      io.out(`Connected this machine to ${made.url}.\nharness-launcher: "headersCommand": "alto session headers ${id}"`);
+      io.out(`Connected this machine to ${made.url}.\nharness-launcher: "headersCommand": "alto session headers ${id}${at.personal ? ` --host ${at.host}` : ""}"`);
       return 0;
     }
     case "headers": {
       const id = idOf(pos[0]);
-      io.out(JSON.stringify({ Authorization: `Bearer ${await accessToken(id)}` }));
+      // --host a personal host: its grant, kept under the host (a cloud site's are kept under the id alone).
+      const kept = grants();
+      const key = flag(args, "host") && kept[`${host} ${id}`] ? `${host} ${id}` : id;
+      io.out(JSON.stringify({ Authorization: `Bearer ${await accessToken(key, id)}` }));
       return 0;
     }
     default:
-      throw new Usage("alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id> | connect <url|id> | headers <id>");
+      throw new Usage("alto session ls | new [name] | open <id> <address> [--as <alias>] [--view] | close <id> <alias> | end <id> | connect <url|id> | headers <id> | login | logout   (each with --host <host>)");
   }
 }

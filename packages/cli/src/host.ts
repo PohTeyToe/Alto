@@ -54,10 +54,13 @@ export function hostOrigin(raw: string | undefined): string {
 const loginFile = (host: string) => defaultCredentialsFile(host, `${host} host`);
 
 /** The host sign-in (aui-auth/cli) for a personal host: the host is its own provider. */
-async function hostLogin(host: string, notice?: (line: string) => void) {
+const hostLogin = (host: string, notice?: (line: string) => void) => personalSignIn(host, SCOPE, loginFile(host), notice);
+
+/** A device sign-in on a personal host for host actions (`scope`), kept in `file`. */
+export async function personalSignIn(host: string, scope: string, file: string, notice?: (line: string) => void) {
   const issuer = hostIssuer(host) ?? (await discoverIssuer(host));
   if (issuer !== host) throw new Usage(`${host} signs in through ${issuer}. Host actions only work on a personal host, one that signs you in itself (like appOS on a Mac).`);
-  return cli({ issuer: host, clientId: host, app: host, audience: host, scope: SCOPE, file: loginFile(host), fetch: signInFetch(host, fetch, undefined, notice) });
+  return cli({ issuer: host, clientId: host, app: host, audience: host, scope, file, fetch: signInFetch(host, fetch, undefined, notice) });
 }
 
 /** The hosts with a host sign-in on this machine (from the hosts this CLI has looked up). */

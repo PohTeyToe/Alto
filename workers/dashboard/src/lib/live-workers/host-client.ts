@@ -25,13 +25,16 @@
 //            code_challenge_methods_supported: ["S256"],
 //            dpop_signing_alg_values_supported: ["ES256"],
 //            authorization_response_iss_parameter_supported?: true,
-//            appos_always_on?: true, appos_local_network?: true }
+//            appos_always_on?: true, appos_local_network?: true,
+//            appos_agent_sessions?: true }
 //
 // appos_always_on: the host is a server that stays up (a home server, a VPS), not a computer that sleeps; the New
 // dialog's server-or-device rule reads it (hosts.ts, isServerHost).
 // appos_local_network: the host is on the person's own network (a LAN, a tailnet), which browsers guard (Chrome's
 // Local Network Access): once the person connected it here, an app opened on one of its files gets the local network
 // delegated to its frame, so its own calls reach the host (hosts.ts, onLocalNetwork).
+// appos_agent_sessions: the host runs agent sessions (Agents), as Alto Cloud does: the shell's own calls
+// /agents… and /connections/custom… below, with the bodies of the cloud's /api/cloud/agents and connections.
 //
 // Then an authorization code flow with PKCE (S256) and DPoP:
 //
@@ -76,6 +79,9 @@
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
 //   DELETE /logins/<id>           ends one at once
+//   *    /agents…, /connections/custom…
+//                                 (no x-appos-app) agent sessions, on a host whose metadata says
+//                                 appos_agent_sessions: the cloud's Agents calls (agent-sessions.ts)
 //   PUT  /bundles/<hash>          the signed bundle (.wbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it
@@ -221,6 +227,8 @@ export interface HostSignIn {
   alwaysOn: boolean;
   /** It says it's on the person's own network (appos_local_network). */
   localNetwork: boolean;
+  /** It runs agent sessions (appos_agent_sessions). */
+  agentSessions: boolean;
 }
 
 const MAX_METADATA = 16 * 1024;
@@ -268,7 +276,7 @@ export async function discoverHost(origin: string, doFetch: typeof fetch = fetch
   if (!has(doc.response_types_supported, "code")) throw notHost("it doesn't do the authorization code flow.");
   if (!has(doc.code_challenge_methods_supported, "S256")) throw notHost("it doesn't do PKCE (S256).");
   if (!has(doc.dpop_signing_alg_values_supported, "ES256")) throw notHost("it doesn't do DPoP (ES256).");
-  return { origin, authorizationEndpoint: authorize, iss: doc.authorization_response_iss_parameter_supported === true, alwaysOn: doc.appos_always_on === true, localNetwork: doc.appos_local_network === true };
+  return { origin, authorizationEndpoint: authorize, iss: doc.authorization_response_iss_parameter_supported === true, alwaysOn: doc.appos_always_on === true, localNetwork: doc.appos_local_network === true, agentSessions: doc.appos_agent_sessions === true };
 }
 
 /** `raw` when it is a URL on `origin` with no fragment or credentials, else undefined. */
@@ -429,6 +437,8 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   alwaysOn = false;
   /** Whether it's on the person's own network: its saved word, then its sign-in metadata's (saved-hosts.ts). */
   localNetwork = false;
+  /** Whether it runs agent sessions, once its sign-in metadata was read (saved-hosts.ts). */
+  agentSessions = false;
   readonly #origin: string;
   readonly #token: string;
   readonly #key: CryptoKeyPair;
@@ -508,6 +518,16 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   async endLogin(id: string): Promise<void> {
     const res = await this.#send(undefined, "DELETE", `/logins/${encodeURIComponent(id)}`);
     if (!res.ok && res.status !== 404) throw await errorOf(res);
+  }
+
+  /** One of the shell's own calls for agent sessions (/agents…, /connections/custom…): JSON in, the host's answer out. */
+  shellCall(method: string, path: string, body?: unknown): Promise<Response> {
+    // Only those paths, as fetch resolves them: never the host's tokens, files or logins.
+    if (!(within(`${this.#origin}${HOST_API}${path}`, `${HOST_API}/agents`) || within(`${this.#origin}${HOST_API}${path}`, `${HOST_API}/connections/custom`))) {
+      return Promise.resolve(jsonError(400, "bad-path", "Not an agent sessions call."));
+    }
+    const json = body === undefined ? {} : { headers: new Headers({ "content-type": "application/json" }), body: new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer };
+    return this.#send(undefined, method, path, json);
   }
 
   /**

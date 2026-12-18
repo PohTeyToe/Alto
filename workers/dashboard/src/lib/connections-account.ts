@@ -28,6 +28,7 @@ import type { ConnectionPolicy, ProviderSummary as CloudProvider, ConnectionsSum
 import { promptQueue } from "./prompt-queue";
 import { answerAddPrompt } from "./shell-actions";
 import { standing } from "./ai-account";
+import { hostSessionCall } from "./live-workers/saved-hosts";
 
 export class ConnectionError extends Error {
   constructor(
@@ -46,10 +47,25 @@ async function failure(res: Response): Promise<ConnectionError> {
   return new ConnectionError(body?.error ?? "unavailable", body?.message ?? `Something went wrong (${res.status}). Try again.`);
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await call(path, { method: "POST", body: JSON.stringify(body) });
-  if (!res.ok) throw await failure(res);
+/**
+ * `host`: a saved host that runs agent sessions (saved-hosts.ts sessionHosts), whose own custom connections its
+ * sessions open (`/appos-host/v1/connections/custom…`, the same bodies); none: the Alto account's.
+ */
+async function post<T>(path: string, body: unknown, host?: string): Promise<T> {
+  const res = host ? await hostSessionCall(host, "POST", `/connections${path}`, body) : await call(path, { method: "POST", body: JSON.stringify(body) });
+  if (!res.ok) {
+    if (host && res.status === 401) throw new ConnectionError("not-connected", `${host} no longer takes Alto's sign-in. Sign in to it again in Accounts.`);
+    throw await failure(res);
+  }
   return (await res.json()) as T;
+}
+
+/** A host's custom connections for its agent sessions (`host`: as post's). */
+export async function hostConnections(host: string): Promise<{ id: string; label: string; url: string }[]> {
+  const res = await hostSessionCall(host, "GET", "/connections/custom");
+  if (!res.ok) throw await failure(res);
+  const { custom } = (await res.json()) as { custom: { id: string; label: string; url: string }[] };
+  return custom;
 }
 
 export const onCloudConnectionsChanged = connections.onChanged;
@@ -186,32 +202,45 @@ export async function requestConnection(app: PublisherOf & { name: string; icon?
   return added;
 }
 
-/** The dialog's Connect: with the key the person typed there, or with none. */
-export const addWithKey = (target: AddTarget, key?: string) => post<{ id: string }>("/custom", { ...target, ...(key ? { key } : {}) });
+/** The dialog's Connect: with the key the person typed there, or with none. `host`: on that host (post). */
+export const addWithKey = (target: AddTarget, key?: string, host?: string) => post<{ id: string }>("/custom", { ...target, ...(key ? { key } : {}) }, host);
 
 /** Whether the server at `target.url` signs people in itself (MCP's OAuth), before a key is asked for: the Agents page's own add form. */
-export const probeConnection = (target: AddTarget) => post<{ oauth: boolean; signIn?: string }>("/custom/probe", target);
+export const probeConnection = (target: AddTarget, host?: string) => post<{ oauth: boolean; signIn?: string }>("/custom/probe", target, host);
 
 /** The channel a sign-in's own window tells the dialog's on: { state, id } or { state, error }. */
 const SIGN_IN_CHANNEL = "appos-connection-sign-in";
 const SIGN_IN_MS = 10 * 60_000;
+/**
+ * Which host started a sign-in, by its state (localStorage: the sign-in's window opens on this origin), so its return
+ * finishes there. Absent: Alto's own.
+ */
+const SIGN_IN_HOST = "appos-connection-sign-in-host:";
 
 /**
  * The dialog's Sign in: `popup` (opened by the click itself, still blank) goes to the server's sign-in page, which
  * sends it back to /settings/connections, where finishSignIn() adds the connection and tells this window. Answers
  * the connection, or throws: the window was closed, the server refused, ten minutes passed.
  */
-export async function addWithSignIn(target: AddTarget, popup: Window, signIn?: string): Promise<{ id: string }> {
+export async function addWithSignIn(target: AddTarget, popup: Window, signIn?: string, host?: string): Promise<{ id: string }> {
   let url: URL;
   try {
     // The sign-in host the dialog named: the cloud refuses a server that now sends the person elsewhere.
-    url = new URL((await post<{ url: string }>("/custom/oauth", { ...target, ...(signIn ? { signIn } : {}) })).url);
+    url = new URL((await post<{ url: string }>("/custom/oauth", { ...target, ...(signIn ? { signIn } : {}) }, host)).url);
   } catch (e) {
     popup.close();
     throw e;
   }
   const state = url.searchParams.get("state");
   const channel = new BroadcastChannel(SIGN_IN_CHANNEL);
+  const hostKey = `${SIGN_IN_HOST}${state}`;
+  if (host && state) {
+    try {
+      localStorage.setItem(hostKey, JSON.stringify({ host, until: Date.now() + SIGN_IN_MS }));
+    } catch {
+      /* no storage: the return finishes at Alto's, which doesn't know the state */
+    }
+  }
   try {
     return await new Promise<{ id: string }>((resolve, reject) => {
       const done = (fn: () => void) => {
@@ -230,6 +259,21 @@ export async function addWithSignIn(target: AddTarget, popup: Window, signIn?: s
     });
   } finally {
     channel.close();
+    try {
+      localStorage.removeItem(hostKey);
+    } catch {
+      /* none kept */
+    }
+  }
+}
+
+/** The host that started the sign-in with this state, if one did and it's still current. */
+function signInHost(state: string): string | undefined {
+  try {
+    const kept = JSON.parse(localStorage.getItem(`${SIGN_IN_HOST}${state}`) ?? "null") as { host?: unknown; until?: unknown } | null;
+    return typeof kept?.host === "string" && typeof kept.until === "number" && kept.until > Date.now() ? kept.host : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -240,7 +284,7 @@ export async function finishSignIn(query: URLSearchParams): Promise<{ ok: boolea
   try {
     const code = query.get("code");
     if (!code) throw new ConnectionError("denied", query.get("error_description") ?? query.get("error") ?? "The server didn't sign you in.");
-    const { id } = await post<{ id: string }>("/custom/oauth", { code, state, ...(query.get("iss") ? { iss: query.get("iss") } : {}) });
+    const { id } = await post<{ id: string }>("/custom/oauth", { code, state, ...(query.get("iss") ? { iss: query.get("iss") } : {}) }, signInHost(state));
     channel.postMessage({ state, id });
     return { ok: true, message: "Connected. You can close this window." };
   } catch (e) {

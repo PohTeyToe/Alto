@@ -37,6 +37,8 @@ const listeners = new Set<() => void>();
 const unregister = new Map<string, () => void>();
 /** Each saved host's sign-in metadata read at registration, by id. */
 const discovered = new Map<string, Promise<unknown>>();
+/** Each saved host's client, by id. */
+const clients = new Map<string, LiveWorkerHostClient>();
 
 export interface SavedHost {
   /** Its name in LiveWorker ids: its URL's host. */
@@ -82,17 +84,20 @@ async function save(next: SavedHosts) {
 function register({ hosts, default: def }: SavedHosts) {
   for (const off of unregister.values()) off();
   unregister.clear();
+  clients.clear();
   for (const h of hosts) {
     try {
       const client = new LiveWorkerHostClient(h);
       client.localNetwork = h.localNetwork === true;
       unregister.set(h.id, registerLiveWorkerHost(client));
+      clients.set(h.id, client);
       discovered.set(
         h.id,
         discoverHost(client.origin).then(
           (signIn) => {
             client.alwaysOn = signIn.alwaysOn;
             client.localNetwork = signIn.localNetwork;
+            client.agentSessions = signIn.agentSessions;
             if ((h.localNetwork === true) !== signIn.localNetwork) void keepLocalNetwork(h.id, signIn.localNetwork);
           },
           () => {},
@@ -128,10 +133,20 @@ export async function fileOnLocalNetwork(actor: string | undefined): Promise<boo
  * Registers the saved hosts (the shell calls this at start), and tells the listeners when there are any: Home's first
  * listing may have run before IndexedDB answered, with the cloud alone.
  */
-export async function startHosts(): Promise<void> {
-  const saved = await loadHosts();
-  register(saved);
-  if (saved.hosts.length) for (const fn of listeners) fn();
+export function startHosts(): Promise<void> {
+  started = (async () => {
+    const saved = await loadHosts();
+    register(saved);
+    if (saved.hosts.length) for (const fn of listeners) fn();
+  })();
+  return started;
+}
+let started: Promise<void> | undefined;
+
+/** Until the saved hosts are registered and their sign-in metadata read (5 s at most each). */
+async function hostsRead(): Promise<void> {
+  await started?.catch(() => {});
+  await Promise.all([...discovered.values()].map((d) => Promise.race([d, new Promise((done) => setTimeout(done, 5_000))])));
 }
 
 /**
@@ -205,6 +220,24 @@ export async function hostLogins(id: string): Promise<HostLogin[]> {
 export async function endHostLogin(id: string, login: string): Promise<void> {
   const host = (await loadHosts()).hosts.find((h) => h.id === id);
   if (host) await new LiveWorkerHostClient(host).endLogin(login);
+}
+
+/**
+ * The hosts the Agents page offers for sessions: saved hosts (connected in this shell) whose sign-in metadata, read this
+ * session, says appos_agent_sessions. Until it's read, or when it can't be, a host isn't offered: the page never calls
+ * one it doesn't know runs sessions.
+ */
+export async function sessionHosts(): Promise<string[]> {
+  await hostsRead();
+  return [...clients.values()].filter((c) => c.agentSessions).map((c) => c.id);
+}
+
+/** One of the shell's own agent session calls to a saved host that runs them (host-client.ts shellCall). */
+export async function hostSessionCall(id: string, method: string, path: string, body?: unknown): Promise<Response> {
+  if (!clients.get(id)?.agentSessions) await hostsRead();
+  const client = clients.get(id);
+  if (!client?.agentSessions) return Response.json({ error: "not-connected", message: `Alto isn't connected to ${id}, or ${id} didn't say it runs agent sessions.` }, { status: 404 });
+  return client.shellCall(method, path, body);
 }
 
 export function onHostsChanged(fn: () => void): () => void {
