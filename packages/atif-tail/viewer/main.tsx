@@ -6,7 +6,7 @@ import "./styles.css";
 import type { AtifTrajectoriesDocument, Step } from "atif-ui/atif";
 import { AtifTranscript, type AtifFallback } from "atif-ui/transcript";
 import { cn } from "appos-ui";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import { StatewireHttp } from "statewire/http";
@@ -115,7 +115,14 @@ function App() {
   if (!connected) cachedAtLoss.current = wanted.filter((r) => cache.current.has(r.digest)).length;
   if (document && loaded) last.current = document;
   const view = document && loaded ? document : last.current;
-  harness = view?.trajectories[0]?.trajectory.agent?.name ?? harness;
+  // The agent that wrote the trace (atif-ui's name for it: claude-code, antigravity, codex), for the fallback reports.
+  const harness = useRef("unknown");
+  const agent = view?.trajectories[0]?.trajectory.agent?.name;
+  // Before atif-ui's own effects, which report as its rows mount (a child's effects run before its parent's).
+  useInsertionEffect(() => {
+    if (agent) harness.current = agent;
+  }, [agent]);
+  const reportFallback = useCallback((fallback: AtifFallback) => tell({ event: "fallback", harness: harness.current, ...fallback }), []);
   useTelemetry(client.connection.status, !!(document && loaded), wanted.length, cachedAtLoss.current);
 
   // Follow the end while the page is at it; keep the place when earlier steps come in above.
@@ -210,8 +217,10 @@ function App() {
 /**
  * What the page tells the page framing it (`window.parent.postMessage`, `{ type: "atif-tail:telemetry", … }`), for
  * that page to count: `reconnect` once a reconnect has the whole document again (`ms` since it went, and how many of
- * the chunks shown came from the cache rather than the stream). The page shows the last document meanwhile, never a
- * blank. Nothing of the trace goes along.
+ * the chunks shown came from the cache rather than the stream; the page shows the last document meanwhile, never a
+ * blank), and `fallback` for each step atif-ui drew with its generic view (its onFallback: an unknown tool, a tool
+ * output shown as raw JSON, a raw markup row; each kind and name once a page load), with the trace's harness. Names
+ * only: nothing of the trace goes along.
  */
 function useTelemetry(status: string, complete: boolean, chunks: number, cached: number) {
   const lostAt = useRef<number | undefined>(undefined);
@@ -225,18 +234,6 @@ function useTelemetry(status: string, complete: boolean, chunks: number, cached:
     tell({ event: "reconnect", ms: Date.now() - lostAt.current, chunks, cached });
     lostAt.current = undefined;
   }, [complete, status, chunks, cached]);
-}
-
-/** The agent that wrote the trace, by atif-ui's name for it: claude-code, antigravity, codex. */
-let harness = "unknown";
-
-/**
- * A step atif-ui drew with its generic view (its onFallback: an unknown tool, a tool output shown as raw JSON, a raw
- * markup row), told to the framing page as `fallback`, with the harness: names only. atif-ui tells each kind and name
- * once a page load.
- */
-function reportFallback(fallback: AtifFallback) {
-  tell({ event: "fallback", harness, ...fallback });
 }
 
 function tell(data: Record<string, unknown>) {
