@@ -18,7 +18,7 @@
 // file, counts) fill in as they come.
 import "./buffer";
 import "./styles.css";
-import { alto, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import {
   AlertDialog,
   AlertDialogAction,

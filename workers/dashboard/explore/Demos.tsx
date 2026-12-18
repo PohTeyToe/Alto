@@ -24,14 +24,14 @@ const APP_HTML = `<!doctype html>
   </body>
 </html>`;
 
-const INSTALL = `npm install @assistant-ui/appos-host react react-dom
-npm install -D @assistant-ui/appos vite @vitejs/plugin-react`;
+const INSTALL = `npm install @alto-os/host react react-dom
+npm install -D @alto-os/sdk vite @vitejs/plugin-react`;
 
 const PACK = `# Turn the hello/ folder into one web bundle
 npx alto-sdk pack hello --out public/hello.wbn`;
 
 const MAIN = `import { createRoot } from "react-dom/client";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { AppOSApp } from "@alto-os/host/react";
 
 createRoot(document.getElementById("root")).render(
   <AppOSApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,

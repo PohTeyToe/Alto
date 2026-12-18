@@ -13,7 +13,7 @@
 //   running here, reach this page the same way and go to the shell's AI.
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
 //   payloads, so client navigation works between static pages.
-// @assistant-ui/appos loads on first use: it reads the document when it starts.
+// @alto-os/sdk loads on first use: it reads the document when it starts.
 import { AI_GATEWAY_HOST, APPOS_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
 
 const client = () => import("../index.ts");

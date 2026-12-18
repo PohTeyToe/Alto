@@ -3,7 +3,7 @@
 // it to the frame as it loads. So the first Paste of the person's that is refused asks (alto.permissions.request),
 // and on a yes the app restarts to get it; the workbench keeps unsaved editors across a reload. Ctrl+V needs none of
 // this.
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 /** Makes a refused read ask for the "clipboard" permission, once per page. */
 export function askForClipboardOnPaste() {

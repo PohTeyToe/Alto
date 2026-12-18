@@ -872,7 +872,7 @@ function makeAppos(state) {
      */
     /**
      * Experimental. Host-owned sign-in for the provider the client definition describes (OAuthClient in
-     * @assistant-ui/appos, the same object the page passes to liveWorker.oauth()): token() is a fresh access token for
+     * @alto-os/sdk, the same object the page passes to liveWorker.oauth()): token() is a fresh access token for
      * the file's sign-in, refreshed as needed, or undefined while it isn't signed in. The runtime made the sign-in and
      * redeemed its code; the app never holds a code, a verifier or a refresh token.
      */

@@ -7,7 +7,7 @@ Alto gives apps two capabilities beyond their sandbox: AI (language models) and 
 The first time an app uses a capability, Alto asks: "Riff wants to use AI", "Riff wants to use your microphone". The answer is kept per app DID, so updates keep it and the app can't change it. The user changes it in Settings or App info. Settings also lists an app that isn't on this device, such as one removed here, while a grant for it is kept: by the name its notifications were allowed under, else its DID, with Turn off and Reset but no Allow. The app asks again once it is back.
 
 ```js
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 await alto.permissions.query("microphone");   // "granted" | "denied" | "prompt"
 await alto.permissions.request("microphone"); // asks if never asked
@@ -17,7 +17,7 @@ await alto.permissions.request("microphone"); // asks if never asked
 - AI's prompt also sets the app's **spend limit**: $1, $5 or $20 a day, no limit, or a custom amount. It starts at $5/day. App info and Settings show what the app spent today and change the limit or turn AI off.
 - A granted `microphone` also lets the app's frame call `getUserMedia` itself, from its next launch. `alto.voice` needs no such delegation.
 - A public URL to one of the app's files (its webhook URL, git at its address, a URL it signs) is a permission too, asked of the file's owner for that file and closed in App info or Files: [Open a file to the web](04-cloud.md#open-a-file-to-the-web). Off by default.
-- `alto.permissions` in the manifest lists browser features the app's frame needs. `"local-network"` delegates Chrome's Local Network Access (`allow="local-network-access"`), so the app can fetch and frame private addresses: a server on the LAN or a tailnet. Alto asks the person as an app that declares it opens, and delegates it only on a yes, when it makes the frame, since a frame's `allow` is fixed when it loads. The browser still asks on the first local request. `"clipboard-read"` lets the app read the clipboard, for Paste in its own menus (copying needs no declaration): [Reading the clipboard](#reading-the-clipboard). App info lists both. Embeds (@assistant-ui/appos-host) never delegate the local network: a site that calls `embedApp(iframe, …)` can put `local-network-access` in that iframe's own `allow`, which `<AppOSApp>` can't. They delegate the clipboard only after the app asks and the site grants it ([Reading the clipboard](#reading-the-clipboard)).
+- `alto.permissions` in the manifest lists browser features the app's frame needs. `"local-network"` delegates Chrome's Local Network Access (`allow="local-network-access"`), so the app can fetch and frame private addresses: a server on the LAN or a tailnet. Alto asks the person as an app that declares it opens, and delegates it only on a yes, when it makes the frame, since a frame's `allow` is fixed when it loads. The browser still asks on the first local request. `"clipboard-read"` lets the app read the clipboard, for Paste in its own menus (copying needs no declaration): [Reading the clipboard](#reading-the-clipboard). App info lists both. Embeds (@alto-os/host) never delegate the local network: a site that calls `embedApp(iframe, …)` can put `local-network-access` in that iframe's own `allow`, which `<AppOSApp>` can't. They delegate the clipboard only after the app asks and the site grants it ([Reading the clipboard](#reading-the-clipboard)).
 
 ## Reading the clipboard
 
@@ -32,14 +32,14 @@ if ((await alto.permissions.query("clipboard")) !== "granted" &&
 - The frame gets `allow="clipboard-read"` only as it loads, so a grant counts from the app's next launch. `alto.restart()` brings that on: Alto starts the app again in a fresh frame, on the page it was on. The app saves what must survive first; nothing is handed across. After it, `query("clipboard")` is `"granted"` and `navigator.clipboard.readText()` works; the browser still asks before the first read.
 - `alto.restart()` is for any app that needs a fresh start. Its promise never resolves; it rejects where nothing can restart the app. Outside Alto it reloads the page.
 - `"denied"`: for an app that doesn't declare it, after a no (changed in App info or Settings), and in a page another app shows.
-- Embeds (@assistant-ui/appos-host) answer both the same way: the site's `permissions.clipboard` or its `onPermissionRequest` decides when the app asks, and the restart loads the frame again.
+- Embeds (@alto-os/host) answer both the same way: the site's `permissions.clipboard` or its `onPermissionRequest` decides when the app asks, and the restart loads the frame again.
 
 ## AI
 
 `alto.LanguageModel` is the browser's Prompt API (Chrome's `LanguageModel`), served by the model the user set up in Alto instead of one in the browser. The names and what they do are the standard's:
 
 ```js
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 if ((await alto.LanguageModel.availability()) === "available") {
   const session = await alto.LanguageModel.create({
@@ -79,7 +79,7 @@ if ((await alto.LanguageModel.availability()) === "available") {
 - A call starts only when what it may cost (its prompt and output limit) fits in what the app's limit has left today, after its spend and what its running calls may cost. A call that doesn't fit gets a lower output limit, down to 256 tokens; below that it fails with `over-limit`. A call cut off at that lower limit ends with `finishReason: "length"` on its `usage` event. A higher `maxOutputTokens` holds more of the limit while the call runs.
 - Signed in, the account meters both paths together. Signed out, Alto meters the app's calls on that device.
 - There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. A call writes at most 4,096 output tokens unless it asks for more (`maxOutputTokens`), up to the model's most.
-- An app embedded on another site (@assistant-ui/appos-host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's Alto account isn't used: an embed has no Alto sign-in.
+- An app embedded on another site (@alto-os/host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's Alto account isn't used: an embed has no Alto sign-in.
 
 ## Voice
 
@@ -116,4 +116,4 @@ Apps never see a key. Voice keys stay in Alto on that device. A local model plug
 
 - `alto.openExternal(url)` opens a web page as a new top-level page, with no opener and no referrer: a sign-in page, docs, anything outside the app. Call it from the tap or click itself.
 - Why: a popup the app's sandboxed frame opens inherits the sandbox, and browsers won't show a page that sends Cross-Origin-Opener-Policy there. Sign-in pages do. Safari says "Navigation was blocked by Cross-Origin-Opener-Policy". The shell isn't sandboxed, so it opens the page.
-- Only `https:` links, and `http:` on `localhost`, `127.0.0.1` or `[::1]`. Embeds (@assistant-ui/appos-host) answer it the same way.
+- Only `https:` links, and `http:` on `localhost`, `127.0.0.1` or `[::1]`. Embeds (@alto-os/host) answer it the same way.

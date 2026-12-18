@@ -14,7 +14,7 @@ Build the dashboard with the sandbox origin template:
 VITE_APPOS_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com" pnpm build
 ```
 
-Any page may frame an app, and every page gets the same protocol: Alto, any https site or http on `localhost` or `127.0.0.1` (with [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host), "Who may embed"), and any app's page, at any depth.
+Any page may frame an app, and every page gets the same protocol: Alto, any https site or http on `localhost` or `127.0.0.1` (with [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host), "Who may embed"), and any app's page, at any depth.
 
 - **No trusted shells.** Each page opens, loads, updates, erases and takes over only its own copy of an app, on an origin made for that page (a hash of the app's id and the page's origin, and the page's salt if it brings one; [Signing](02-signing.md#origins)), with its own storage.
 - **Apps hosting apps.** A hosting app's permission and AI asks for the app it hosts go up to Alto as its own.
@@ -23,7 +23,7 @@ Any page may frame an app, and every page gets the same protocol: Alto, any http
 
 ## Light and dark
 
-- A shell (the dashboard, or a site with `@assistant-ui/appos-host`) gives each app frame one hint: `light` or `dark`. No colors or fonts.
+- A shell (the dashboard, or a site with `@alto-os/host`) gives each app frame one hint: `light` or `dark`. No colors or fonts.
 - It sets CSS `color-scheme` on the iframe element, `light` or `dark`. The browser makes that the app's own `prefers-color-scheme` (WebKit, and Chrome from 159), from the first paint and live as it changes.
 - Apps use plain `prefers-color-scheme`: `@media (prefers-color-scheme: dark)`, `light-dark()`, Tailwind's `dark:` on the media query, and `matchMedia` with its `change` event to read it. There is no Alto message, class or API for it, and the same CSS follows the system outside a shell.
 - The dashboard's own theme is the system's. Embeds pass `colorScheme` (`light`, `dark`, or `system`, the default).
@@ -35,7 +35,7 @@ Optional on both sides: an app or a shell that leaves them out works as before.
 - A shell can move an app to a route after boot: `{ type: "appos:navigate", path }`. The sandbox's script does it for every app: `history.pushState`, then `popstate`, so the app's router follows. Only paths on the app's own origin. Nothing happens when the app is already there.
 - `alto.setBadge(count)` asks the shell to show a count on the app's tile or tab; `0` clears it. A shell may ignore it. Alto doesn't show it yet.
 - `await alto.markSpace()`: the CSS px of the shell's own chrome over the start of the app's header, to pad it by. 0 in Alto.
-- `alto.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@assistant-ui/appos-host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
+- `alto.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@alto-os/host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
 
 ## Development
 

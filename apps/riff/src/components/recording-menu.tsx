@@ -1,6 +1,6 @@
 import { Download, FilePlus, Menu, RotateCw, Settings, Sparkles, Type } from "lucide-react";
 import { AI_SETUP_ERRORS } from "@/engine/session";
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 import {
   Button,
   DropdownMenu,

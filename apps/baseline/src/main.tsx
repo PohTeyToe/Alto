@@ -4,8 +4,8 @@
 // controls floating over them.
 import "./styles.css";
 import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
-import { cloudTransport } from "@assistant-ui/appos/statewire";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Confirm, Icon, IconButton, Toasts, Waiting, type Toast } from "appos-ui/kit";
 import { useCanWrite } from "appos-ui/live";
 import { useRef, useState, type FormEvent } from "react";

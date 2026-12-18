@@ -1,5 +1,5 @@
 // The Draw backend: one LiveWorker per board. Its finished strokes live in the LiveWorker's own SQLite (Strokes), and
-// one Statewire host per board, @assistant-ui/appos/statewire's statewireFile, serves both doors:
+// one Statewire host per board, @alto-os/sdk/statewire's statewireFile, serves both doors:
 //
 //   Through appOS, signed in (the page): /sw/stream and /sw/frames, the board's state over Statewire, and its commands
 //   Through appOS, signed in, for agents: the board's address + /mcp, the host's MCP server, which the manifest declares
@@ -21,7 +21,7 @@ import { DurableObject } from "cloudflare:workers";
 import { resource } from "@assistant-ui/tap";
 import { useEffect, useRef } from "react";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
-import { canWrite, statewireFile } from "@assistant-ui/appos/statewire";
+import { canWrite, statewireFile } from "@alto-os/sdk/statewire";
 import { tool, useMcpServer } from "statewire/mcp";
 import { COLORS, EDGE, MAX_BOARD_POINTS, MAX_POINTS, MAX_STROKES, SIZES, strokeOf, type BoardState, type Stroke } from "../src/board";
 

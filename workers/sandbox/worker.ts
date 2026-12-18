@@ -14,7 +14,7 @@ interface Env {
 
 /**
  * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (appOS, sites and apps,
- * @assistant-ui/appos-host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): an app
+ * @alto-os/host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): an app
  * runs only on the origin made for its parent. A companion origin's page (src/companion.ts)
  * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
  * boot page frames the app's companion origin to erase it with the app (boot.ts), and the app's origin from before
@@ -125,7 +125,7 @@ export default {
       return Response.json(
         {
           error: "no-fetch-path",
-          message: "App backends have no URL. Use the backend handle from @assistant-ui/appos (backend.fetch, backend.connect).",
+          message: "App backends have no URL. Use the backend handle from @alto-os/sdk (backend.fetch, backend.connect).",
         },
         { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
       );

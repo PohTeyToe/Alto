@@ -1,5 +1,5 @@
 // Switchboard's Statewire host: the file's state for the page, its commands, and its MCP server for agents, one
-// instance, served by @assistant-ui/appos/statewire's statewireFile as the baseline app serves its own.
+// instance, served by @alto-os/sdk/statewire's statewireFile as the baseline app serves its own.
 //
 //   State     { connections: [{ slug, name, url?, host, connection?, status, error?, limit?, tools: [{ name, title?,
 //               description?, on, off?, readOnly?, destructive? }], addedAt }], log: [{ id, kind, connection, name,
@@ -40,7 +40,7 @@
 // file holds only the appOS connection's id. A file made when Switchboard kept keys itself loses them when it opens
 // (store.ts): its connections wait to be connected again.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "@assistant-ui/appos/statewire";
+import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { ANY, readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, toolResult, useMcpEvent, useMcpServer, type StatewireMcp } from "statewire/mcp";
@@ -82,7 +82,7 @@ const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 /** The file as the host reads and writes it. Switchboard (index.ts) gives it. */
 export interface SwitchboardFile {
   store: Store;
-  /** The file's events (@assistant-ui/appos/statewire's fileEvents). */
+  /** The file's events (@alto-os/sdk/statewire's fileEvents). */
   events: FileEvents;
   /** The LiveWorker's env.alto.connections, read on each use: ready once the first request arrives. */
   connections: () => Connections | undefined;
@@ -438,7 +438,7 @@ function passThrough(result: CallToolResult) {
 }
 
 /**
- * The file's Statewire host as one fetch handler (@assistant-ui/appos/statewire's statewireFile): its state for the page at /sw, and
+ * The file's Statewire host as one fetch handler (@alto-os/sdk/statewire's statewireFile): its state for the page at /sw, and
  * its MCP server for onMcp's request. Built once per LiveWorker, on its first request; `env` is the LiveWorker's.
  */
 export const switchboardHost = (file: SwitchboardFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => SwitchboardHost(file), env, sql);

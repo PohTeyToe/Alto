@@ -3,7 +3,7 @@
 // index in the person's home file (backend/index.ts) and brings it up to date from GitHub (src/sync.ts), through
 // appOS's GitHub service: the person connects GitHub once in appOS Settings, and this app never holds a token.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, Select } from "appos-ui";
 import { ago } from "appos-ui/ago";
 import { useCallback, useEffect, useMemo, useState } from "react";

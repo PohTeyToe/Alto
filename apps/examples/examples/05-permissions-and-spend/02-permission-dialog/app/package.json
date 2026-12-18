@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/appos": "workspace:*",
+    "@alto-os/sdk": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

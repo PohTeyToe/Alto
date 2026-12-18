@@ -22,7 +22,7 @@ const fail = (why) => {
   process.exit(1);
 };
 const { craft, work = "/work", kit = "/appos", max } = JSON.parse(process.argv[1] ?? "{}");
-// A convert run's app is in dist/, or, built with @assistant-ui/appos/vite's appos() (which leaves only app.wbn in dist/),
+// A convert run's app is in dist/, or, built with @alto-os/sdk/vite's appos() (which leaves only app.wbn in dist/),
 // in the unpacked build appos() keeps beside it.
 const dist = (craft === undefined ? ["dist", "node_modules/.appos/dist"] : ["dist", "build", "out", "."]).map((d) => join(work, d)).find((d) => existsSync(join(d, "index.html")));
 if (!dist) fail(`There's no built app: ${craft === undefined ? "dist/index.html is missing" : "app/ has no index.html, in dist/, build/, out/ or itself"}.`);

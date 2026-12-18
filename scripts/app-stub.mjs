@@ -1,7 +1,7 @@
 // pnpm app:stub <app>: an app's page (apps/<app>) on Vite's dev server, against the app's own LiveWorker running in
 // this process, so a change can be seen and screenshotted live with no appOS shell, cloud or real file.
 //
-//   - The page is served with the app's own Vite config. Its "@assistant-ui/appos" is scripts/app-stub-client.ts: the real
+//   - The page is served with the app's own Vite config. Its "@alto-os/sdk" is scripts/app-stub-client.ts: the real
 //     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.apposStub; the
 //     Files app's alto.files.* is a small index in memory, scripts/app-stub-files.ts). ?role=editor (or viewer) makes the
 //     page and its requests to the LiveWorker someone else's with that role.
@@ -210,7 +210,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const { op, input } = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString("utf8") || "{}");
     sendJson(res, 200, await connections(req.headers["x-appos-ticket"] ?? null, op, input));
   }
-  // @assistant-ui/appos's ask(), the one way a page asks appOS's shell, offers each ask to the stub client's stand-ins first
+  // @alto-os/sdk's ask(), the one way a page asks appOS's shell, offers each ask to the stub client's stand-ins first
   // (window.apposStub.ask): appOS's connections, whichever of the client's calls asks (alto.github.fetch, say).
   // Vite's ids are forward-slashed on every OS.
   const clientIndex = normalizePath(join(repo, "packages/sdk/src/index.ts"));

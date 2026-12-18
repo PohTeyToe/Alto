@@ -1,4 +1,4 @@
-import { CloudError } from "@assistant-ui/appos"
+import { CloudError } from "@alto-os/sdk"
 
 // Whether a save that failed may work if sent again, for the apps' save notes.
 

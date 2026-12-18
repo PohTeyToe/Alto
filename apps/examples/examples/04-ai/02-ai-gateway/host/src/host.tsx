@@ -1,5 +1,5 @@
-import { aiGateway } from "@assistant-ui/appos-host";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { aiGateway } from "@alto-os/host";
+import { AppOSApp } from "@alto-os/host/react";
 
 // aiGateway sends each of the app's AI calls to this site's backend (api/ai.ts) and streams the answer back.
 const ai = aiGateway({ url: "/api/ai" });

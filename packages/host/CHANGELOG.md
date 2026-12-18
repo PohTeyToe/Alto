@@ -1,4 +1,9 @@
-# @assistant-ui/appos-host
+# @alto-os/host
+
+## 0.0.1
+
+- Renamed from `@assistant-ui/appos-host` (last 0.0.51), versions starting again at 0.0.1: `npm i @alto-os/host` and
+  import from `@alto-os/host` (`/react`, `/server`, `/loader`).
 
 ## 0.0.51
 

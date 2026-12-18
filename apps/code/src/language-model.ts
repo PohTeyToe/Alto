@@ -3,7 +3,7 @@
 // (patches/embedder-language-model.patch, `languageModelProvider` in options/language-model.ts) and asks before each
 // extension's first request. Nothing of it enters the extension host, where every extension shares one realm.
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { aiCall } from "@assistant-ui/appos";
+import { aiCall } from "@alto-os/sdk";
 import { MAX_OUTPUT_TOKENS } from "../../../workers/dashboard/src/lib/ai-spend";
 import { EXTENSION_ID } from "./options/store-port";
 import { type CallOptions, estimateTokens, fromStreamPart, languageModelError, type Message, type RequestOptions, toCallOptions } from "./chat-request";
@@ -14,7 +14,7 @@ import { type CallOptions, estimateTokens, fromStreamPart, languageModelError, t
  */
 export type Call = (options: CallOptions, signal: AbortSignal, model?: string) => AsyncIterable<LanguageModelV4StreamPart>;
 
-/** The shell's AI, from this page (@assistant-ui/appos's aiCall). Aborting, or leaving early, cancels the call. */
+/** The shell's AI, from this page (@alto-os/sdk's aiCall). Aborting, or leaving early, cancels the call. */
 export const shellCall: Call = async function* (options, signal, model) {
   if (signal.aborted) return;
   const reader = aiCall(options as unknown as Record<string, unknown>, model).getReader();

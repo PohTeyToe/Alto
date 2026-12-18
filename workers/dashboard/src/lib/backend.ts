@@ -1,15 +1,15 @@
 // The shell's end of an app's port (packages/sdk). An app's own data never comes here: backend.fetch's data
 // calls and backend.connect go straight from the app's origin to the host they reach, with the app's own token
-// (DBAT: @assistant-ui/appos's ownCall, and workers/dashboard/app-direct.ts on the cloud's side). What the port carries:
+// (DBAT: @alto-os/sdk's ownCall, and workers/dashboard/app-direct.ts on the cloud's side). What the port carries:
 //
-//   - appOS's controls (@assistant-ui/appos's controlCall): /actors and /trash, a file's _info, _members, _profiles,
+//   - appOS's controls (@alto-os/sdk's controlCall): /actors and /trash, a file's _info, _members, _profiles,
 //     _upgrade, _invite and _join, and what only the shell does (shellOnlyCall). They go to
 //     /api/cloud/app/v1/<path> on this origin with the app's token and its running build, which the shell adds
 //     itself, or to the host a file is on (the LiveWorker router, src/lib/live-workers/hosts.ts, which also picks a
 //     new file's host). The frame never sees that token.
 //   - "seen": what one of the app's own calls answered (its status, the role it says, an AI call refused), for the
 //     shell's notices; an AI refusal is checked with the cloud (aiRefusedSince), never taken on the app's word.
-//   - Data calls and sockets from an app built on @assistant-ui/appos 0.0.34 or older, before the direct calls, relayed as
+//   - Data calls and sockets from an app built on @alto-os/sdk 0.0.34 or older, before the direct calls, relayed as
 //     before (doSocket, deprecated: removed Jan 14, 2027).
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's appos:dbat-build).
@@ -72,11 +72,11 @@ const pathOf = (url: URL) => url.pathname.slice(BASE.length) + url.search;
 type Message =
   | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
   | { op: "abort"; id: number }
-  /** @deprecated The socket relay, for apps on @assistant-ui/appos 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
+  /** @deprecated The socket relay, for apps on @alto-os/sdk 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
   | { op: "ws"; id: number; path: string; protocols: string[] }
   | { op: "ws-send"; id: number; data: string | ArrayBuffer }
   | { op: "ws-close"; id: number; code?: number; reason?: string }
-  /** One of the app's own calls, made straight to its host (@assistant-ui/appos ownCall): what its answer said. */
+  /** One of the app's own calls, made straight to its host (@alto-os/sdk ownCall): what its answer said. */
   | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-appos-role"?: string; "x-appos-ai-refused"?: string; "x-appos-ai-since"?: string };
 
 async function checkSignedIn() {
@@ -755,8 +755,8 @@ export function serveBackend(
   }
 
   /**
-   * @deprecated The shell's relay of backend.connect, for apps built on @assistant-ui/appos 0.0.34 and older, whose sockets
-   * still come here; a newer client opens its socket straight to the host (@assistant-ui/appos directSocket). Removed on
+   * @deprecated The shell's relay of backend.connect, for apps built on @alto-os/sdk 0.0.34 and older, whose sockets
+   * still come here; a newer client opens its socket straight to the host (@alto-os/sdk directSocket). Removed on
    * Jan 14, 2027, a release after the direct calls.
    */
   async function doSocket(m: Extract<Message, { op: "ws" }>) {

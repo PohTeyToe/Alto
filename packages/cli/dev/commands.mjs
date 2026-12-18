@@ -71,7 +71,7 @@ const USAGE =
   "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
   "             --build: the build, for a manifest with no alto.build and no update feed\n" +
   "  alto pack <dir> [--out <file.wbn>] [--no-build]\n" +
-  "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
+  "             an unsigned .wbn, for a site that embeds it (@alto-os/sdk)\n" +
   "  alto publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
   "                [--keep <n>] [--no-build]\n" +
   "             a manifest without alto.build gets 1 + the highest build its feeds list\n" +
@@ -175,7 +175,7 @@ function isNext(dir, pkg) {
 
 let adapterPath;
 /**
- * @assistant-ui/appos's Next.js adapter for the app in `dir`: in an appOS checkout, built from its source first (once a
+ * @alto-os/sdk's Next.js adapter for the app in `dir`: in an appOS checkout, built from its source first (once a
  * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
  */
 function nextAdapter(dir) {
@@ -187,9 +187,9 @@ function nextAdapter(dir) {
     return adapterPath;
   }
   try {
-    return createRequire(join(dir, "package.json")).resolve("@assistant-ui/appos/next");
+    return createRequire(join(dir, "package.json")).resolve("@alto-os/sdk/next");
   } catch {
-    die(`${dir} has no @assistant-ui/appos to build it for appOS with: add it (npm i -D @assistant-ui/appos).`);
+    die(`${dir} has no @alto-os/sdk to build it for appOS with: add it (npm i -D @alto-os/sdk).`);
   }
 }
 

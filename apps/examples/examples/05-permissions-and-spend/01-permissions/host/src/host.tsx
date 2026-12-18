@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { type Capability, type PermissionRequest } from "@assistant-ui/appos-host";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { type Capability, type PermissionRequest } from "@alto-os/host";
+import { AppOSApp } from "@alto-os/host/react";
 import { echoModel } from "./echo-model";
 
 const LABELS: Record<Capability, string> = { ai: "use AI", clipboard: "read your clipboard" };

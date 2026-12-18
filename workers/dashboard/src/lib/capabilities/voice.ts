@@ -1,5 +1,5 @@
 // The "voice" capability: live transcription for apps (alto.voice in
-// @assistant-ui/appos). The shell holds the microphone, not the app's frame, so it
+// @alto-os/sdk). The shell holds the microphone, not the app's frame, so it
 // works without delegating the mic into the sandbox, and the app gets text
 // only, never audio.
 //

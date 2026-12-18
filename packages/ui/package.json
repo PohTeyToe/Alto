@@ -42,7 +42,7 @@
     "tailwindcss": "^4.3.3"
   },
   "dependencies": {
-    "@assistant-ui/appos": "workspace:*",
+    "@alto-os/sdk": "workspace:*",
     "@hugeicons/core-free-icons": "4.5.0",
     "@hugeicons/react": "1.1.11",
     "diagrammatic": "0.0.4",

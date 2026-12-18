@@ -1,8 +1,8 @@
-// @assistant-ui/appos/vite: a Vite plugin that packs the app `vite build` writes into an
+// @alto-os/sdk/vite: a Vite plugin that packs the app `vite build` writes into an
 // unsigned .wbn, for a site to embed (as pack() does; an unsigned bundle's
 // identity is its URL, so the site serves it itself). Node only.
 //
-//   import { appos } from "@assistant-ui/appos/vite";
+//   import { appos } from "@alto-os/sdk/vite";
 //   export default defineConfig({ plugins: [react(), appos({ out: "../public/apps/assistant.wbn" })] });
 //
 // `vite build` then writes the app into node_modules/.appos/dist/ and packs

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
-import type { ErrorReport } from "@assistant-ui/appos-host/server";
+import { AppOSApp } from "@alto-os/host/react";
+import type { ErrorReport } from "@alto-os/host/server";
 
 const REPORTS = "/api/reports";
 

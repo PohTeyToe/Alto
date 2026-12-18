@@ -133,7 +133,7 @@ At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 downloaded whole the first time the guest reads it, then kept on the device. Build the
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. A site's
-embed (`@assistant-ui/appos-host`) and the local dev relay (`alto push`,
+embed (`@alto-os/host`) and the local dev relay (`alto push`,
 `alto dev`) take the bundle whole.
 
 Extensions, built-in ones too, run on the app's companion origin
@@ -191,7 +191,7 @@ reply, text and tool calls both ways. A string in `sendRequest`'s
 provider serves). The built-in extension only names the
 vendor; the workbench serves the model from the page
 (`languageModelProvider`, `embedder-language-model.patch`, `src/language-model.ts`), which makes
-each call with @assistant-ui/appos's `aiCall`, so nothing of Alto's AI reaches the
+each call with @alto-os/sdk's `aiCall`, so nothing of Alto's AI reaches the
 extension host. Calls spend the person's AI, so the workbench asks before
 each extension's first request ("The extension 'X' wants to use the language
 models provided by Alto") and remembers an Allow; after a refusal it asks again on the next request. Every extension shares

@@ -163,7 +163,7 @@ export const takesSalt = (id: string): boolean => id.startsWith("did:");
 
 /**
  * The origin label of an app whose page brings a secret salt (appOS's per-install salt, src/lib/origins.ts; any site's
- * `salt`, @assistant-ui/appos-host): labelInChain on the chain from the page's origin and the app's key from that salt
+ * `salt`, @alto-os/host): labelInChain on the chain from the page's origin and the app's key from that salt
  * (chainOf, copyKey). Still bound to the page around it, which the sandbox checks against the origin the browser
  * reports; the salt only keeps the origin from naming the app, or the page, to anyone without it.
  */
@@ -242,7 +242,7 @@ export async function provesOrigin(origin: string, proof: unknown, sandboxes: st
 }
 
 /**
- * The identity of an unsigned .wbn served at `raw` (@assistant-ui/appos-host embeds): its
+ * The identity of an unsigned .wbn served at `raw` (@alto-os/host embeds): its
  * URL without query or fragment. Only https, or http on localhost, *.localhost or 127.0.0.1 for dev (the sandbox's
  * LOCAL_HTTP_HOSTS, and an app's own origin in a local sandbox); its origin label is labelForUrl of it. Undefined if
  * not allowed.

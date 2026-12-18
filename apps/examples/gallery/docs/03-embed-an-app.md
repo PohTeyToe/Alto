@@ -9,8 +9,8 @@ This guide makes a small app, packs it into one file, and shows it on a page. Yo
 ```sh
 mkdir my-site && cd my-site
 npm init -y
-npm install @assistant-ui/appos-host react react-dom
-npm install -D @assistant-ui/appos vite @vitejs/plugin-react
+npm install @alto-os/host react react-dom
+npm install -D @alto-os/sdk vite @vitejs/plugin-react
 ```
 
 ## 2. Write the app
@@ -44,7 +44,7 @@ Any built web app works the same way: point the next step at its build folder.
 
 ## 3. Pack it
 
-`alto-sdk pack`, from the `alto-sdk` command `@assistant-ui/appos` brings, turns the folder into one web bundle (`.wbn`):
+`alto-sdk pack`, from the `alto-sdk` command `@alto-os/sdk` brings, turns the folder into one web bundle (`.wbn`):
 
 ```sh
 npx alto-sdk pack hello --out public/hello.wbn
@@ -56,7 +56,7 @@ npx alto-sdk pack hello --out public/hello.wbn
 
 ```jsx
 import { createRoot } from "react-dom/client";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { AppOSApp } from "@alto-os/host/react";
 
 createRoot(document.getElementById("root")).render(
   <AppOSApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,
@@ -102,4 +102,4 @@ An unsigned bundle's identity is its URL. Move or rename the file and it becomes
 
 ## Next
 
-`<AppOSApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's README](https://www.npmjs.com/package/@assistant-ui/appos-host) has every option.
+`<AppOSApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's README](https://www.npmjs.com/package/@alto-os/host) has every option.

@@ -26,7 +26,7 @@ import { signedIn } from "./account-resource";
 import { utcDay, type SpendLimit } from "./ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
-import type { Capability as AppCapability } from "@assistant-ui/appos";
+import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the one appOS asks about itself. */
 export type Capability = AppCapability | "notifications";
 import { promptQueue } from "./prompt-queue";

@@ -35,7 +35,7 @@
     "@assistant-ui/tap": "0.9.28",
     "@atcute/identity-resolver": "3.0.0",
     "@atcute/oauth-node-client": "3.0.0",
-    "@assistant-ui/appos": "workspace:*",
+    "@alto-os/sdk": "workspace:*",
     "appos-ui": "workspace:*",
     "atif": "workspace:*",
     "atif-ui": "workspace:*",

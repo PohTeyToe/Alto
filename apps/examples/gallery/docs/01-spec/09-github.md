@@ -31,7 +31,7 @@ await alto.permissions.request("github"); // "granted" | "denied"
 ## From the app's page
 
 ```js
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 const res = await alto.github.fetch("/repos/assistant-ui/assistant-ui/pulls/1");
 const pr = await res.json();
@@ -91,5 +91,5 @@ Settings → Connections → GitHub:
 ## Not yet
 
 - Writes: Alto's GitHub App is read-only. An app that declares `"write"` is asked as such, and its writes go to GitHub, which refuses them until the App's permissions grow.
-- GitHub on hosts other than the cloud, and in embeds (@assistant-ui/appos-host).
+- GitHub on hosts other than the cloud, and in embeds (@alto-os/host).
 - Several GitHub accounts per user.

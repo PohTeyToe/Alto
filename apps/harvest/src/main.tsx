@@ -10,8 +10,8 @@
 // as the baseline app's page syncs), and the page reads what it shows again; a line under the tabs says when the file
 // can't be reached. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
-import { cloudTransport } from "@assistant-ui/appos/statewire";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Button, cn, CommandLine, Input, SEGMENT, SEGMENT_ON, SEGMENTS } from "appos-ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";

@@ -5,7 +5,7 @@
 //   Through appOS, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). `alto attach <link>`, then `appos frame <tool>`, reaches the same.
 //
-// Who calls is the person the platform verified, with their role on the file (@assistant-ui/appos/statewire's checks); nobody gets
+// Who calls is the person the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { frameHost, Store } from "./host";

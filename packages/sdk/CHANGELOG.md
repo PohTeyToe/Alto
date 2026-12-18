@@ -1,4 +1,10 @@
-# @assistant-ui/appos
+# @alto-os/sdk
+
+## 0.0.1
+
+- Renamed from `@assistant-ui/appos` (last 0.0.50), versions starting again at 0.0.1: `npm i @alto-os/sdk` and import
+  from `@alto-os/sdk` (`/vite`, `/next`, `/pack`, `/statewire`). The API object is `alto`, the manifest member
+  `"alto"`, the backend's `env.alto` and the command `alto-sdk`; builds made before still load.
 
 ## 0.0.50
 

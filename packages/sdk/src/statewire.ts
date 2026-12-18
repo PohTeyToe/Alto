@@ -1,4 +1,4 @@
-// @assistant-ui/appos/statewire: Statewire for appOS apps (statewire 0.38, an optional peer dependency).
+// @alto-os/sdk/statewire: Statewire for appOS apps (statewire 0.38, an optional peer dependency).
 //
 // The backend's half, statewireFile: a file's Statewire host, for its page and its agents, as the baseline app serves
 // it (apps/baseline/backend/src/index.ts):
@@ -204,7 +204,7 @@ export function fileEvents(sql: Sql): FileEvents {
   const waiting: [string, Record<string, unknown>, StatewireHost.Caller | undefined][] = [];
   const tell = (name: string, data: Record<string, unknown>, by: StatewireHost.Caller | undefined) => {
     const emit = emitters![name] as ((data: Record<string, unknown>, options?: { by: StatewireHost.Caller }) => void) | undefined;
-    if (!emit) throw new Error(`@assistant-ui/appos/statewire: no MCP event ${name}`);
+    if (!emit) throw new Error(`@alto-os/sdk/statewire: no MCP event ${name}`);
     emit(data, by && { by });
   };
   return {

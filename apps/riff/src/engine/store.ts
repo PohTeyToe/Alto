@@ -14,7 +14,7 @@
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isRetryable } from "appos-ui/retry";
-import { alto, CloudError, type LiveFile, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
 import type { SessionState } from "@shared/protocol";
 import { restoreSessionState, Session } from "./session.ts";

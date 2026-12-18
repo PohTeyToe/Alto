@@ -1,7 +1,7 @@
 {
-  "name": "@assistant-ui/appos",
-  "version": "0.0.50",
-  "description": "The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for appOS apps (./statewire)",
+  "name": "@alto-os/sdk",
+  "version": "0.0.1",
+  "description": "The Alto SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack), and Statewire for Alto apps (./statewire). Formerly @assistant-ui/appos.",
   "license": "MIT",
   "repository": {
     "type": "git",

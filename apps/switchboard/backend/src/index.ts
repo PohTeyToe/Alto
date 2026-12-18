@@ -6,12 +6,12 @@
 //     (alto.mcp) and the platform hands to onMcp(). This is Switchboard's one endpoint: every connection's tools, as
 //     <connection>.<tool>. appOS's OAuth server signs agents in to it.
 //
-// Who calls is the person the platform verified, with their role on the file (@assistant-ui/appos/statewire's checks); nobody gets
+// Who calls is the person the platform verified, with their role on the file (@alto-os/sdk/statewire's checks); nobody gets
 // in without one. Its backend lists no host of its own (no alto.network): it reaches each connection through
 // appOS (alto.connections, env.alto.connections), which holds the connection's key or sign-in and sends a request
 // only to the connection's own server.
 import { DurableObject } from "cloudflare:workers";
-import { fileEvents } from "@assistant-ui/appos/statewire";
+import { fileEvents } from "@alto-os/sdk/statewire";
 import { switchboardHost } from "./host";
 import { Store } from "./store";
 import type { Connections } from "./upstream";

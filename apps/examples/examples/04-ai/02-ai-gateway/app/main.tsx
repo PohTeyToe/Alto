@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { alto, CloudError, type LanguageModel } from "@assistant-ui/appos";
+import { alto, CloudError, type LanguageModel } from "@alto-os/sdk";
 
 // alto.LanguageModel is the model the shell serves, here the host page's backend (host/api/ai.ts). The model id is a
 // hint: the shell decides which model answers.

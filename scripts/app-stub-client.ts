@@ -1,4 +1,4 @@
-// The @assistant-ui/appos of a page that scripts/app-stub.mjs serves: the real one, with what would go through an appOS shell
+// The @alto-os/sdk of a page that scripts/app-stub.mjs serves: the real one, with what would go through an appOS shell
 // stood in for, since no shell is around the page. The backend is the stub server's /__appos, the file the page runs
 // is the stub's LiveWorker, and the shell's chrome takes no room. Another app's page (alto.embed) or a file
 // (alto.embedFile), what the page says is selected (alto.setSelection) and each backend call, by the way it would go
@@ -36,7 +36,7 @@ const stub = {
   selection: null as Selection | null,
   calls: [] as { via: "shell" | "direct"; method: string; path: string; body?: string }[],
   alto,
-  /** What the page asks the shell, offered here first (app-stub.mjs has @assistant-ui/appos's ask() do so): an answer, or undefined to ask the shell. */
+  /** What the page asks the shell, offered here first (app-stub.mjs has @alto-os/sdk's ask() do so): an answer, or undefined to ask the shell. */
   ask: (type: string, data: Record<string, unknown>): Promise<unknown> | undefined =>
     type === "appos:connections" && (data.op === "fetch" || data.op === "list") ? connection(data) : undefined,
 };

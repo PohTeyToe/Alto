@@ -101,7 +101,7 @@ A `did:web` app can move to another DID: a new domain, or a new path. The DID de
 
 An app's cloud backend moves with it: once the move commits, Alto Cloud runs the new DID on the old one's LiveWorkers, files and settings, for every device, whichever DID it still runs. Nothing is copied. Builds, deployments and secrets go to the new DID from then on: the old one takes none. The new DID shouldn't keep backend data of its own before the move: whatever it has is set aside.
 
-Not yet: an app pinned to a key, and sites that embed apps with `@assistant-ui/appos-host` (they keep running the old DID).
+Not yet: an app pinned to a key, and sites that embed apps with `@alto-os/host` (they keep running the old DID).
 
 ## updates.json
 

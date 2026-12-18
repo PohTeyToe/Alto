@@ -8,7 +8,7 @@
 // a fresh access token, or none while the file isn't signed in. The client is the publisher's (its secrets
 // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, `alto secrets`) or the one the file's owner gave the host; no id is
 // in the code.
-import type { OAuthClient } from "@assistant-ui/appos";
+import type { OAuthClient } from "@alto-os/sdk";
 
 /** What an app reads of Google, and how it says it. */
 export interface GoogleApp {

@@ -1,4 +1,4 @@
-// The files of a folder that a pack takes: `alto pack` (packages/cli/dev/commands.mjs) and @assistant-ui/appos's pack() and
+// The files of a folder that a pack takes: `alto pack` (packages/cli/dev/commands.mjs) and @alto-os/sdk's pack() and
 // `alto-sdk pack` (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
 // Node only. Imports carry .ts so Node can run this file with type stripping.
 import { existsSync, readdirSync, readFileSync } from "node:fs";

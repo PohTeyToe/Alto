@@ -28,7 +28,7 @@
 // (redact.ts). Only the owner and editors append or delete (canWrite), an editor only under the machines they import
 // (store.ts).
 import { DurableObject } from "cloudflare:workers";
-import { canWrite } from "@assistant-ui/appos/statewire";
+import { canWrite } from "@alto-os/sdk/statewire";
 import { tracelakeHost } from "./host";
 import { isDatabase } from "./read";
 import { redactedFile } from "./redact";

@@ -4,8 +4,8 @@
 // whole list of blocks after every change; the page sends the file what differs (diff), and Statewire lays the edits
 // the file hasn't answered yet over the document it has (optimistic), so typing never waits. Nothing is kept here.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
-import { cloudTransport } from "@assistant-ui/appos/statewire";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";

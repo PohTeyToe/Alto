@@ -1,4 +1,4 @@
-import { appos } from "@assistant-ui/appos/vite";
+import { appos } from "@alto-os/sdk/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 

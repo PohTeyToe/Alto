@@ -1,5 +1,5 @@
 // The MCP server of a LiveWorker that keeps its data in methods of its own and has no Statewire host for its page
-// (Markdown, PR Summaries, Riff): tools only, at the file's address + /mcp, served by @assistant-ui/appos/statewire's statewireFile
+// (Markdown, PR Summaries, Riff): tools only, at the file's address + /mcp, served by @alto-os/sdk/statewire's statewireFile
 // as Baseline's host is (apps/baseline/backend/src/host.ts). The manifest declares it (alto.mcp), and the class's
 // onMcp() hands the request here:
 //
@@ -10,7 +10,7 @@
 // a method the page calls: the class's own role checks hold. A tool that changes the file checks the caller's roles
 // itself too (rolesOf), so its refusal comes before any other.
 import { resource } from "@assistant-ui/tap";
-import { statewireFile, type AppOSClaims, type Sql } from "@assistant-ui/appos/statewire";
+import { statewireFile, type AppOSClaims, type Sql } from "@alto-os/sdk/statewire";
 import { useMcpServer, type StatewireMcp } from "statewire/mcp";
 
 type Options = Pick<StatewireMcp.Options<StatewireMcp.Tools, {}>, "name" | "instructions" | "tools">;

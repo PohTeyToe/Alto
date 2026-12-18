@@ -5,7 +5,7 @@
   "description": "Switchboard's LiveWorker (src/), which apps/static-app.vite.ts bundles into the app's backend.js.",
   "type": "module",
   "dependencies": {
-    "@assistant-ui/appos": "workspace:*",
+    "@alto-os/sdk": "workspace:*",
     "@assistant-ui/tap": "0.9.28",
     "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/server": "2.5.0",

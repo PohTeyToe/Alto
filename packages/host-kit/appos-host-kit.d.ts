@@ -757,7 +757,7 @@ export declare const KIT_VERSION: number;
 export declare const OAUTH_FLOW_MS: number;
 /** The flow cookie: which flow this browser started (set at /start, read at /callback). */
 export declare const FLOW_COOKIE: string;
-/** An app's description of a provider (OAuthClient in @assistant-ui/appos), checked. */
+/** An app's description of a provider (OAuthClient in @alto-os/sdk), checked. */
 export interface OAuthDefinition {
   authorize: string;
   token: string;

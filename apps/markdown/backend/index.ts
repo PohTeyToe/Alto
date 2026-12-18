@@ -11,7 +11,7 @@
 //           write { text, rev } owner, editor: the whole text, only over the revision read answered (else a conflict:
 //                               read again); answers the new revision
 import { DurableObject } from "cloudflare:workers";
-import { canWrite } from "@assistant-ui/appos/statewire";
+import { canWrite } from "@alto-os/sdk/statewire";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../shared/mcp.ts";

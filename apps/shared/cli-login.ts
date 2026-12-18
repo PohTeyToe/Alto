@@ -1,7 +1,7 @@
 // The one line that installs an app's CLI (manifest alto.cli, published beside its DID document) and signs it in to
 // the file the page runs, by the file's address: what Tracelake's Import and Harvest's footer show. An agent can run
 // the line too: the CLI prints a link for the file's owner to approve, and waits.
-import { alto, type LiveWorker } from "@assistant-ui/appos";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { useEffect, useState } from "react";
 
 /**

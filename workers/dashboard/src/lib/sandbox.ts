@@ -142,7 +142,7 @@ const READ_ONLY_ASKS = new Set([
 ]);
 const READ_ONLY = "This file is shown inside another app, read-only. Open it to change it.";
 
-/** What the @assistant-ui/appos SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
+/** What the @alto-os/sdk SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
 async function cloudRequest(
   app: InstalledApp,
   liveFile: LiveFile | undefined,
@@ -201,7 +201,7 @@ async function cloudRequest(
         : {}),
       removed,
       // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
-      // A file's (alto.embedFile) runs as a viewer at most (`role`): @assistant-ui/appos caps its own calls with it too.
+      // A file's (alto.embedFile) runs as a viewer at most (`role`): @alto-os/sdk caps its own calls with it too.
       ...(embed ? { embedded: { app: embed.by, ...(embed.role ? { role: embed.role } : {}) }, selection: embed.selection.get() } : {}),
       // DBAT: where this host's broker is (src/lib/dbat.ts), for the app's own token (backend.token()). A file on
       // another host gets its host's broker only when the app first needs it (appos:dbat-broker): looking it up costs
@@ -1090,7 +1090,7 @@ export function launch(
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     if (SDK_REQUESTS.has(type)) {
-      // The @assistant-ui/appos SDK in the frame (packages/sdk). Answers go
+      // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
       // to this app's own origin only.
       const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
       const reply = (body: Record<string, unknown>) =>
@@ -1649,7 +1649,7 @@ export function launch(
 }
 
 /**
- * The LiveWorker an app's own call goes to, as its page names it (`to`, @assistant-ui/appos's callTarget): a file id, or
+ * The LiveWorker an app's own call goes to, as its page names it (`to`, @alto-os/sdk's callTarget): a file id, or
  * "server" for the app's server, on this shell's own host (undefined here). A page that names none (an older client)
  * means its own file. The shell frames a broker only for a host it already knows: its own, the frame's own file's, or
  * one the person saved; any other id is refused ("bad-target"), so a page can't make the shell frame a host of its choosing.

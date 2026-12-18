@@ -195,7 +195,7 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@assistant-ui/appos':
+      '@alto-os/sdk':
         specifier: ^0.0.40
         version: 0.0.40
       '@types/node':
@@ -213,7 +213,7 @@ importers:
 
 packages:
 
-  '@assistant-ui/appos@0.0.40':
+  '@alto-os/sdk@0.0.40':
     resolution: {integrity: sha512-OsmUvpcPckkm/OGaZHC90tjxEvsm+1lgWmFQayTKX7JOeVwAOJe8tPCaMiawznFzymRWQFS6g6YIw3pT7l0KsQ==}
     hasBin: true
     peerDependencies:
@@ -776,7 +776,7 @@ packages:
 
 snapshots:
 
-  '@assistant-ui/appos@0.0.40':
+  '@alto-os/sdk@0.0.40':
     dependencies:
       esbuild-wasm: 0.28.2
       wbn: 0.0.10

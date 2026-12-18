@@ -1,11 +1,11 @@
-# @assistant-ui/appos
+# @alto-os/sdk
 
 The app side of appOS: the SDK an app's page imports, and the build tools
 that make the app a bundle. A website that runs apps imports the host side,
-[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).
+[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host).
 
 ```ts
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 const model = await alto.LanguageModel.create();
 console.log(await model.prompt("Hello"));
@@ -30,20 +30,20 @@ sealed with `env.alto.sealKey()`.
 
 ## Shared state with Statewire
 
-`@assistant-ui/appos/statewire` serves a file's state from its LiveWorker
+`@alto-os/sdk/statewire` serves a file's state from its LiveWorker
 with [Statewire](https://www.npmjs.com/package/statewire), live to the page
 and as an MCP server to agents. Install `statewire` (0.38) beside it; an app
 that doesn't use Statewire needs neither.
 
 ```ts
 // the LiveWorker: one Statewire host is the file, its data in the LiveWorker's SQLite
-import { fileEvents, statewireFile } from "@assistant-ui/appos/statewire";
+import { fileEvents, statewireFile } from "@alto-os/sdk/statewire";
 #serve(request) { return (this.#host ??= statewireFile(() => NotesHost(this), this.env, this.ctx.storage.sql))(request); }
 fetch(request) { return this.#serve(request); } // the page, at /sw
 onMcp(request) { return this.#serve(request); } // agents
 
 // the page
-import { cloudTransport } from "@assistant-ui/appos/statewire";
+import { cloudTransport } from "@alto-os/sdk/statewire";
 const { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });
 ```
 
@@ -64,7 +64,7 @@ attaches only from appOS's own pages.
 Pack a built app (an unsigned `.wbn`, which a site embeds from its own URL):
 
 ```ts
-import { pack } from "@assistant-ui/appos/pack";
+import { pack } from "@alto-os/sdk/pack";
 
 const { out, hash } = await pack({ dir: "assistant/dist", out: "public/apps/assistant.wbn" });
 // "[hash]" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn
@@ -109,7 +109,7 @@ alto-sdk pack . --out dist/app.wbn
 A content-hashed name gives the app a new identity, and new
 storage, on every change; use a stable name if the app keeps data.
 
-A Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`
+A Vite app can pack itself instead: `appos()` from `@alto-os/sdk/vite`
 has `vite build` write the app into `node_modules/.appos/dist/` and packs it
 into `out`, relative to the app's Vite root (default `dist/app.wbn`, in
 `build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web
@@ -125,7 +125,7 @@ build writes and `vite` dev serves. With no icon in it, appOS uses the page's
 ```ts
 // assistant/vite.config.ts
 import react from "@vitejs/plugin-react";
-import { alto } from "@assistant-ui/appos/vite";
+import { alto } from "@alto-os/sdk/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({ plugins: [react(), alto({ out: "../../public/apps/assistant.wbn" })] });
@@ -187,7 +187,7 @@ added. A manifest without the field gets one, so every build declares its
 APIs. A call the build can't see (through a package `withAppOS` doesn't read,
 say) fails with `"not-declared"`: add the entry it names.
 
-A Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:
+A Next.js app (16.2+) packs itself with the adapter in `@alto-os/sdk/next`:
 wrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in
 `.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path
 `out` names (relative to that folder, `[hash]` as above). `manifest: false` works as
@@ -204,7 +204,7 @@ as it is.
 
 ```ts
 // next.config.ts
-import { withAppOS } from "@assistant-ui/appos/next";
+import { withAppOS } from "@alto-os/sdk/next";
 
 export default withAppOS({ reactStrictMode: true }, { out: "../public/apps/nextjs.wbn" });
 ```
@@ -212,11 +212,11 @@ export default withAppOS({ reactStrictMode: true }, { out: "../public/apps/nextj
 ## Install
 
 ```sh
-pnpm add @assistant-ui/appos
+pnpm add @alto-os/sdk
 ```
 
-Until 0.0.5, `@assistant-ui/appos` was the host side, now
-`@assistant-ui/appos-host`.
+Until 0.0.5, `@alto-os/sdk` was the host side, now
+`@alto-os/host`.
 
 ## Developing it
 

@@ -1,4 +1,4 @@
-# @assistant-ui/appos-host
+# @alto-os/host
 
 Embed an appOS app in your website. Your page becomes the app's shell: it
 loads the app's bundle, runs it in appOS's sandbox on an origin made for your page,
@@ -7,8 +7,8 @@ default permissions. The app needs no changes. It calls `alto.LanguageModel` exa
 inside appOS.
 
 ```tsx
-import { aiGateway } from "@assistant-ui/appos-host";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { aiGateway } from "@alto-os/host";
+import { AppOSApp } from "@alto-os/host/react";
 
 <AppOSApp
   src="/apps/article-assistant.wbn"
@@ -22,7 +22,7 @@ import { AppOSApp } from "@assistant-ui/appos-host/react";
 Your backend's end of `aiGateway` (any runtime with `Request`/`Response`):
 
 ```ts
-import { aiResponse, aiErrorResponse } from "@assistant-ui/appos-host/server";
+import { aiResponse, aiErrorResponse } from "@alto-os/host/server";
 import { createAnthropic } from "@ai-sdk/anthropic";
 
 const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -41,7 +41,7 @@ DID-bound app tokens). The host hands it to the app through one frame of the hos
 page never holds it. Give your page the broker and each embed its place:
 
 ```ts
-import { embedApp, unstable_dbatBroker } from "@assistant-ui/appos-host";
+import { embedApp, unstable_dbatBroker } from "@alto-os/host";
 
 const broker = unstable_dbatBroker({
   host: "https://appos.assistant-ui.workers.dev",
@@ -125,16 +125,16 @@ server in the browser, without cookies, and appOS reads its page, manifest and i
 send **`Access-Control-Allow-Origin: *`** on every file (the readers are the app's sandbox origin and the page that
 opens it). Redirects must stay on your server. Without the header the app doesn't load.
 
-Make the bundle with the app side's build tools, `@assistant-ui/appos`:
-`appos()` for Vite, its Next.js adapter, or `pack()` ([its README](https://www.npmjs.com/package/@assistant-ui/appos)).
+Make the bundle with the app side's build tools, `@alto-os/sdk`:
+`appos()` for Vite, its Next.js adapter, or `pack()` ([its README](https://www.npmjs.com/package/@alto-os/sdk)).
 
 ## Install
 
-The host side of appOS, `@assistant-ui/appos-host` (until 0.0.5, part of
-`@assistant-ui/appos`, which is now the app side), on npm:
+The host side of appOS, `@alto-os/host` (until 0.0.5, part of
+`@alto-os/sdk`, which is now the app side), on npm:
 
 ```sh
-pnpm add @assistant-ui/appos-host
+pnpm add @alto-os/host
 ```
 
 It ships built: the bundle verification code it shares with appOS is bundled
@@ -142,7 +142,7 @@ into `dist/`.
 
 ## Why this name and shape
 
-- `@assistant-ui/appos-host` sits next to `@assistant-ui/appos`: that one is
+- `@alto-os/host` sits next to `@alto-os/sdk`: that one is
   what an app imports (its SDK and build tools), this one is what a website
   that runs apps imports.
 - `<AppOSApp src>` reads like `<iframe src>` or `<video src>`: one element,
@@ -203,10 +203,10 @@ starts fresh. It has no built-in dialog: pass `onPermissionRequest`, or a `"prom
 ### Your own shell: `loadApp`
 
 A page that answers an app's requests itself (a shell of its own, not an embed's services and permissions) imports
-the loader alone, `@assistant-ui/appos-host/loader`. `embedApp` is `loadApp` plus its answers.
+the loader alone, `@alto-os/host/loader`. `embedApp` is `loadApp` plus its answers.
 
 ```ts
-import { loadApp } from "@assistant-ui/appos-host/loader";
+import { loadApp } from "@alto-os/host/loader";
 
 const app = loadApp(iframe, {
   bundle: { url: "https://example.com/bundles/board.wbn", did: "did:web:example.com:apps:board" },
@@ -242,8 +242,8 @@ Also exported:
   now. Keep your own copy too; call this when you have none, and a visitor who cleared your site's storage but not the
   sandbox's gets their apps back.
 
-`<AppOSApp>` is its own entry, `@assistant-ui/appos-host/react`, so nothing a site
-imports from `@assistant-ui/appos-host` loads React: a site without it installs
+`<AppOSApp>` is its own entry, `@alto-os/host/react`, so nothing a site
+imports from `@alto-os/host` loads React: a site without it installs
 none.
 
 `AiService = ({ options, model, signal }) => AsyncIterable<part> | ReadableStream<part>`.
@@ -359,7 +359,7 @@ them on as appOS's shell does:
   Anyone can call the URL, so treat it as untrusted:
 
 ```ts
-import { readErrorReports } from "@assistant-ui/appos-host/server";
+import { readErrorReports } from "@alto-os/host/server";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);

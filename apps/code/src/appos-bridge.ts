@@ -1,10 +1,10 @@
 // appOS's AI for a workbench this page starts in a frame (the runner's Extension Development Host, devhost.ts). That
-// frame's @assistant-ui/appos would post to this page rather than the shell, so this page makes its calls: the frame's
+// frame's @alto-os/sdk would post to this page rather than the shell, so this page makes its calls: the frame's
 // language model (language-model.ts) sends each over a MessagePort this page hands it, and the call's stream parts come
 // back on it. One port carries any number of calls, by id. The port goes from page to page and never into an extension
 // host.
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { CloudError } from "@assistant-ui/appos";
+import { CloudError } from "@alto-os/sdk";
 import type { CallOptions } from "./chat-request";
 import { type Call, shellCall } from "./language-model";
 

@@ -1,4 +1,4 @@
-# Publishes @assistant-ui/appos (packages/sdk) and @assistant-ui/appos-host when a push to main bumps a
+# Publishes @alto-os/sdk (packages/sdk) and @alto-os/host when a push to main bumps a
 # version npm doesn't have. A push publishes only 0.0.x patches; any other version waits for a person to run it
 # manually. A manual run is a dry run unless dry_run is unticked.
 # The publish job holds the npm identity (trusted publishing over OIDC) and runs no package code.

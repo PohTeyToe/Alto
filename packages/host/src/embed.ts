@@ -131,7 +131,7 @@ export interface EmbedOptions {
    * shared with the page's own sendBeacon and keepalive fetches, has room; otherwise, or when one fails, as plain
    * requests, which a closing page may lose. A batch whose answer was lost after it arrived may arrive twice.
    * Missing: nothing is sent.
-   * `readErrorReports` (@assistant-ui/appos-host/server) checks a body.
+   * `readErrorReports` (@alto-os/host/server) checks a body.
    */
   forwardErrors?: string | URL;
   /**
@@ -355,7 +355,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           post({ type: "appos:open-settings:reply", id });
           return;
         case "appos:voice": {
-          // Voice speaks in events (@assistant-ui/appos's transcribe).
+          // Voice speaks in events (@alto-os/sdk's transcribe).
           const port = event.ports[0];
           port?.postMessage({ event: "error", code: "unavailable", message: "This site doesn't offer voice to embedded apps." });
           port?.postMessage({ event: "end" });
@@ -364,7 +364,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         }
       }
       // The cases above are what an embed serves. Anything else that waits
-      // on an answer (a port, or an id: @assistant-ui/appos's requests) gets
+      // on an answer (a port, or an id: @alto-os/sdk's requests) gets
       // "unavailable" at once, a request added to the SDK later too, so the
       // app never waits out its timeout.
       const port = event.ports[0];

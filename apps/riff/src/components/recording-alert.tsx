@@ -1,5 +1,5 @@
 import { MicOff, Settings, X } from "lucide-react";
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 import { Button } from "appos-ui";
 import type { TranscriptionStatus } from "@/hooks/use-transcription";
 

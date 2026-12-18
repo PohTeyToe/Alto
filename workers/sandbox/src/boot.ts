@@ -65,7 +65,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
 //   parent -> boot    appos:load-url { bundle, url, path? }  an unsigned
-//                     .wbn (@assistant-ui/appos-host embeds): `url` must be on the parent's
+//                     .wbn (@alto-os/host embeds): `url` must be on the parent's
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. appos:open finds it again by hash.
@@ -577,7 +577,7 @@ window.addEventListener("message", (event) => {
     parent = frameParent(event.origin, window.parent === window.top);
     if ("refused" in parent) {
       say(parent.refused);
-      // Tell the page why, so it can show it (@assistant-ui/appos-host does).
+      // Tell the page why, so it can show it (@alto-os/host does).
       reply(event.origin, { type: "appos:error", message: parent.refused, code: "refused-parent" });
       return;
     }

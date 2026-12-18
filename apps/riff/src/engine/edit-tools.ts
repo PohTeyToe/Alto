@@ -1,4 +1,4 @@
-import type { LanguageModelPromptOptions, LanguageModelTool } from "@assistant-ui/appos";
+import type { LanguageModelPromptOptions, LanguageModelTool } from "@alto-os/sdk";
 
 /** One step of a prompt's tool loop, as stopWhen gets it. */
 export type LanguageModelStep = Parameters<NonNullable<LanguageModelPromptOptions["stopWhen"]>>[0];

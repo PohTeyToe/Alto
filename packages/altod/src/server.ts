@@ -359,7 +359,7 @@ export async function createApposd(options: ApposdOptions) {
   }
 
   /**
-   * An app's own call to one of its files, from its frame with its app token (@assistant-ui/appos directBackend): what
+   * An app's own call to one of its files, from its frame with its app token (@alto-os/sdk directBackend): what
    * actor() answers the shell, for the token's app alone, readable by that app's origin only.
    */
   async function door(request: Request): Promise<Response> {

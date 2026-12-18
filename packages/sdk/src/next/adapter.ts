@@ -1,8 +1,8 @@
-// @assistant-ui/appos/next: a Next.js build adapter (Next 16.2+, `adapterPath`)
+// @alto-os/sdk/next: a Next.js build adapter (Next 16.2+, `adapterPath`)
 // that writes the build as an appOS app folder, `<distDir>/appos/`, next to
 // the normal output, and packs it. The app turns it on in next.config:
 //
-//   import { withAppOS } from "@assistant-ui/appos/next";
+//   import { withAppOS } from "@alto-os/sdk/next";
 //   export default withAppOS({ ...nextConfig }, { out: "dist/app.wbn" });
 //
 // `next dev` is untouched: the adapter only acts in `next build`. `appos
@@ -44,7 +44,7 @@
 // - The folder is then packed into an unsigned .wbn, as appos() packs a Vite
 //   build: withAppOS's `out`, relative to the project folder ("[hash]" works
 //   as in pack()), `dist/app.wbn` by default.
-// - The bundling runs on esbuild-wasm, a dependency of @assistant-ui/appos:
+// - The bundling runs on esbuild-wasm, a dependency of @alto-os/sdk:
 //   esbuild's WebAssembly build, which has no install script to approve.
 import { build } from "esbuild-wasm";
 import type { Loader, Plugin } from "esbuild-wasm";
@@ -601,7 +601,7 @@ export interface AppOSNextOptions {
 
 // withAppOS's options, for the adapter: Next imports next.config and the adapter in the same process, but not
 // necessarily the same copy of this module.
-const OPTIONS = Symbol.for("@assistant-ui/appos/next options");
+const OPTIONS = Symbol.for("@alto-os/sdk/next options");
 const options = (): AppOSNextOptions => (globalThis as { [OPTIONS]?: AppOSNextOptions })[OPTIONS] ?? {};
 
 /**

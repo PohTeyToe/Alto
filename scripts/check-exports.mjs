@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Each published package exports the names Simon approved, no more and no fewer. A published package is one under
-// packages/ that isn't private and has an `exports` map (@assistant-ui/appos and @assistant-ui/appos-host); its
+// packages/ that isn't private and has an `exports` map (@alto-os/sdk and @alto-os/host); its
 // publishConfig.exports, when it has them, are what npm gets. Its public-exports.json holds,
 // per entry of `exports`, the `approved` names: the names npm has (seeded from @assistant-ui/appos 0.0.2's tarball)
 // and the changes Simon approved since. A name added to or removed from an entry fails the check until the export is

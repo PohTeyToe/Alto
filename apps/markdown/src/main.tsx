@@ -8,7 +8,7 @@
 // A viewer of a file on a host only reads it: no Edit, no Import.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
-import { alto, CloudError, type LiveText, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { isRetryable } from "appos-ui/retry";
 import { copyText, Button } from "appos-ui";
 import { beginAt, findAgain } from "appos-ui/find-again";

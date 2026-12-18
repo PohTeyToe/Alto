@@ -1,4 +1,4 @@
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { AppOSApp } from "@alto-os/host/react";
 import { echoModel } from "./echo-model";
 
 // "prompt" without onPermissionRequest: <AppOSApp> asks the visitor itself, in a small dialog over the frame.

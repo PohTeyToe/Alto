@@ -5,7 +5,7 @@
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, Input } from "appos-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
 import { gmail } from "../../shared/google/clients";

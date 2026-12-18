@@ -9,7 +9,7 @@
 // app's token endpoint itself. The code never passes through a page or a shell, and the shell never sees the provider's
 // page address (its state and challenge): the page gets only the host's /dbcr/<DID>/start?flow=…, which redirects there.
 //
-// The app describes the provider in one object, page and backend alike (OAuthClient in @assistant-ui/appos): its
+// The app describes the provider in one object, page and backend alike (OAuthClient in @alto-os/sdk): its
 // endpoints, scopes, and the NAMES of the config values that hold its client id and secret. The values are the
 // publisher's secrets under those names (alto secrets), else the client the file's owner gave this host for the app
 // (AppStore oauthConfig). No client id is ever in an app's code, and no provider name in the platform's.
@@ -45,7 +45,7 @@ const MAX_PARAMS = 20;
 /** Parameters the runtime sets itself on the provider's page: an app's own never replace them. */
 const RESERVED_PARAMS = new Set(["client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method"]);
 
-/** An app's description of a provider (OAuthClient in @assistant-ui/appos), checked. */
+/** An app's description of a provider (OAuthClient in @alto-os/sdk), checked. */
 export interface OAuthDefinition {
   authorize: string;
   token: string;

@@ -2,7 +2,7 @@
 // through appOS's GitHub service (src/github.ts), or a pasted token while appOS has none connected; summaries and the
 // token are kept in the person's file on their host (src/store.ts); Claude runs through appOS (src/agent.ts).
 import "./styles.css";
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 import { isRetryable } from "appos-ui/retry";
 import { confirm } from "appos-ui";
 import { useCanWrite } from "appos-ui/live";

@@ -3,7 +3,7 @@
 // The app serves that CLI (manifest alto.cli, cli/vite.config.ts), and the page shows the line that installs it.
 // Drawn with appos-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { fromTracehub } from "atif";
 import { AtifTranscript } from "atif-ui/transcript";
 import {

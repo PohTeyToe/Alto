@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { type ColorSchemePreference } from "@assistant-ui/appos-host";
-import { AppOSApp } from "@assistant-ui/appos-host/react";
+import { type ColorSchemePreference } from "@alto-os/host";
+import { AppOSApp } from "@alto-os/host/react";
 
 const SCHEMES: ColorSchemePreference[] = ["system", "light", "dark"];
 

@@ -1,4 +1,4 @@
-import type { LanguageModelCallUsage } from "@assistant-ui/appos";
+import type { LanguageModelCallUsage } from "@alto-os/sdk";
 import type { ModelCall } from "@shared/protocol.ts";
 
 /** One model call's usage as the run log keeps it, priced by the shell (appOS's one price table, ai-spend.ts). */

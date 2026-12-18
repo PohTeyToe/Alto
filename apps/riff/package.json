@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@assistant-ui/appos": "workspace:*",
+    "@alto-os/sdk": "workspace:*",
     "appos-ui": "workspace:*",
     "class-variance-authority": "0.7.1",
     "lucide-react": "1.89.0",

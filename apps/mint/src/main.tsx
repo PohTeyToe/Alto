@@ -3,7 +3,7 @@
 // store is the cloud's (workers/cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
 // kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { confirm, copyText, Button, CommandLine, Input } from "appos-ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";

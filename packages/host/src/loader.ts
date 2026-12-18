@@ -1,4 +1,4 @@
-// @assistant-ui/appos-host/loader: runs a signed appOS app in an iframe, in appOS's sandbox, on the origin made for
+// @alto-os/host/loader: runs a signed appOS app in an iframe, in appOS's sandbox, on the origin made for
 // this page (its copy of the app), and nothing more. A page that is the app's shell (embedApp below it, or a shell of
 // its own such as nomOS) answers the app's requests itself, through `onMessage`. The loader does the rest, as appOS's
 // shell does:

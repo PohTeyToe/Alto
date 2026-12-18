@@ -1,7 +1,7 @@
 // The kit's components: buttons with their tooltips, menus, popovers, fields, switches, the question before something is
 // gone, and what a page says while it opens or is offline. They are drawn with kit.css. Opening, placing, the keyboard and
 // the roles of popups are UI SDK's. The Kit app (apps/kit) shows each in use.
-import { alto, type LiveWorker } from "@assistant-ui/appos";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/react/alert-dialog";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 import { Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@ui-sdk/react/menu";

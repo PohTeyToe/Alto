@@ -3,7 +3,7 @@
 // Becoming the person's AI gateway is appOS's choice, in its Settings under Roles: the page only says so. Drawn with
 // appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm, Input } from "appos-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";

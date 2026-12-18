@@ -1,6 +1,6 @@
 // Turns a dump into one of its three shapes with appOS's AI (alto.LanguageModel: the model the person set up, on
 // their key). The answer is asked for as JSON, so the page draws it itself: nothing the model writes is shown as HTML.
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 import type { Kind } from "../backend/src/host";
 import { ask, evaluationItems, OPTION_SEP, read, schema, system, tagged } from "./prompt";
 

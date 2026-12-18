@@ -4,7 +4,7 @@
 //
 // No fallback to the shell's port: where the shell names no broker for the file's host (a file on another host, appOS
 // signed out), the call fails with words that say so.
-import { backend, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { backend, CloudError, type LiveWorker } from "@alto-os/sdk";
 
 const UNREACHABLE: Record<string, string> = {
   "no-broker": "Can't reach this file's host. If you're signed out of Alto, sign in and try again. This app never sends your data through Alto.",

@@ -1,4 +1,4 @@
-// The "ai" capability: language models for apps (alto.LanguageModel in @assistant-ui/appos).
+// The "ai" capability: language models for apps (alto.LanguageModel in @alto-os/sdk).
 //
 // The app sends AI SDK language-model call options (LanguageModelV4:
 // prompt, tools, maxOutputTokens, providerOptions…) over a MessagePort and
@@ -15,7 +15,7 @@ import { loadAccount } from "../cloud";
 import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
-// The same option rules as every @assistant-ui/appos-host shell.
+// The same option rules as every @alto-os/host shell.
 import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */

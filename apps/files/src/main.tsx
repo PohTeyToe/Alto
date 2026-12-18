@@ -5,7 +5,7 @@
 // It reads only what alto.files.*() gives, which the shell gives this app alone, and never a file's data.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
-import { alto, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@assistant-ui/appos";
+import { alto, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import {
   copyText,
   Button,

@@ -8,7 +8,7 @@
 // importer or the owner can delete it, after a confirm.
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
 import { AtifTranscript } from "atif-ui/transcript";
-import { CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { CloudError, type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm } from "appos-ui";
 import { useEffect, useState } from "react";
 import { rawText, sessionFiles } from "../backend/src/read";

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { RotateCcw } from "lucide-react"
-import { alto, type LiveWorker } from "@assistant-ui/appos"
+import { alto, type LiveWorker } from "@alto-os/sdk"
 
 import { Button } from "./button"
 import { cn } from "./cn"
@@ -8,7 +8,7 @@ import { cn } from "./cn"
 // A LiveWorker file's page: whether the person may change it, and how its live connection is. Pages pass Statewire's
 // `connection` (useStatewire's); the shape here is the part they read, so this module needs no Statewire of its own.
 
-/** Whether these roles may change a LiveWorker: its owner or an editor (as the backend's canWrite in @assistant-ui/appos/statewire). A viewer only reads. */
+/** Whether these roles may change a LiveWorker: its owner or an editor (as the backend's canWrite in @alto-os/sdk/statewire). A viewer only reads. */
 const canWrite = (roles: readonly string[]): boolean => roles.includes("owner") || roles.includes("editor")
 
 /**

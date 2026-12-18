@@ -1,11 +1,11 @@
-// Which public exports of appOS's two packages the examples use: @assistant-ui/appos (what an app imports, and the
-// build tools that make it a bundle) and @assistant-ui/appos-host (what a site that embeds apps imports).
+// Which public exports of appOS's two packages the examples use: @alto-os/sdk (what an app imports, and the
+// build tools that make it a bundle) and @alto-os/host (what a site that embeds apps imports).
 //
 // The exports are the packages' own in this repo (packages/sdk, packages/host), as main has them: each
-// entry of its public-exports.json (".", "./server", …), named by its module specifier: "@assistant-ui/appos-host/react".
+// entry of its public-exports.json (".", "./server", …), named by its module specifier: "@alto-os/host/react".
 // An example uses a name when a file under examples/ imports it (`import { AppOSApp }`, `import type { … }`, a default
 // import) or names the entry itself as a string, as a Next.js config does for the adapter
-// (`import.meta.resolve("@assistant-ui/appos/next")` uses its default export).
+// (`import.meta.resolve("@alto-os/sdk/next")` uses its default export).
 //
 // coverage.json holds the names the examples covered when it was last updated. The check fails when the examples
 // cover a different set: fewer (an example stopped using a name) or more (the baseline is stale, so a later drop would
@@ -17,9 +17,9 @@ import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } fr
 import { join, relative, resolve } from "node:path";
 import { parseSync } from "vite";
 
-export const PACKAGES = ["@assistant-ui/appos", "@assistant-ui/appos-host"];
+export const PACKAGES = ["@alto-os/sdk", "@alto-os/host"];
 
-/** Per entry ("@assistant-ui/appos", "@assistant-ui/appos-host/server", …), sorted names. */
+/** Per entry ("@alto-os/sdk", "@alto-os/host/server", …), sorted names. */
 export type Names = Record<string, string[]>;
 
 type Node = { type: string; [key: string]: unknown };
@@ -53,7 +53,7 @@ export function packageExports(packageDir: string): { name: string; version: str
   return { name, version, exports };
 }
 
-/** The entry a module specifier names, when it is one of PACKAGES' ("@assistant-ui/appos-host/server"). */
+/** The entry a module specifier names, when it is one of PACKAGES' ("@alto-os/host/server"). */
 function entryOf(specifier: string): string | undefined {
   return PACKAGES.some((p) => specifier === p || specifier.startsWith(`${p}/`)) ? specifier : undefined;
 }
@@ -112,7 +112,7 @@ export interface Report {
   /** Per entry: exported names the examples use, and those they don't. */
   covered: Names;
   missing: Names;
-  /** Names an example imports that the packages don't export: "@assistant-ui/appos-host/server AiThing (examples/x.ts)". */
+  /** Names an example imports that the packages don't export: "@alto-os/host/server AiThing (examples/x.ts)". */
   unknown: string[];
   count: { covered: number; total: number };
 }

@@ -1,9 +1,9 @@
-// @assistant-ui/appos/pack: packs an app's folder into an unsigned .wbn,
+// @alto-os/sdk/pack: packs an app's folder into an unsigned .wbn,
 // for a site's build to embed (an unsigned bundle's identity is its URL, so it
 // must be served from the embedding site itself). Node only; the package's
 // bin has the same step as `alto-sdk pack <dir> --out app.wbn` (cli.ts).
 //
-//   import { pack } from "@assistant-ui/appos/pack";
+//   import { pack } from "@alto-os/sdk/pack";
 //   const { out } = await pack({ dir: "assistant/dist", out: "public/apps/assistant.[hash].wbn" });
 //
 // Imports carry .ts so Node can run this file with type stripping.

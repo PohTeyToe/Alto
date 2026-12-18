@@ -2,7 +2,7 @@
 // this device (signed out) keeps it as one record in this origin's IndexedDB, keyed by the live file's id, since every
 // file of the app shares the origin. That storage is only a cache (Safari wipes it at every quit): a file here moves to
 // the person's host as soon as one takes it, and its record moves into the file (main.tsx moveIn).
-import { alto, CloudError, type LiveFile } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveFile } from "@alto-os/sdk";
 
 const DB = "markdown";
 const STORE = "docs";

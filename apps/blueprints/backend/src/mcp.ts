@@ -1,5 +1,5 @@
 // Blueprints' Statewire host: its MCP server for agents, at the file's address + /mcp, and its state for the page, at
-// /sw (StatewireHttp's stream and frames), served as the baseline app serves its host (@assistant-ui/appos/statewire's
+// /sw (StatewireHttp's stream and frames), served as the baseline app serves its host (@alto-os/sdk/statewire's
 // statewireFile, with appOS's checks on who calls):
 //
 //   claude mcp add --transport http blueprints https://appos.assistant-ui.workers.dev/<handle>/<folders>/<name>/mcp
@@ -36,14 +36,14 @@
 //
 // No tool decides: acknowledging, rejecting and commenting are the owner's, on the page (index.ts says who that is),
 // and so are a review's answers and misses.
-// Events live in the file's SQLite (@assistant-ui/appos/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts
+// Events live in the file's SQLite (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts
 // or upgrades. A change a command made names its caller (`by`), so the MCP session that made it doesn't hear it back.
 //
 // Hooks come from "react", which this package's build (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
-import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@assistant-ui/appos/statewire";
+import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { Refusal, STATUSES, byOf, type Change, type Proposal, type Status, type Store } from "./store";
@@ -52,7 +52,7 @@ import { REVIEW_SCHEMA, type Reviews } from "./reviews";
 /** The file as the MCP server reads and writes it. Blueprints (index.ts) gives it. */
 interface BlueprintsFile {
   store: Store;
-  /** The file's events (@assistant-ui/appos/statewire's fileEvents): index.ts raises one for each change eventOf names. */
+  /** The file's events (@alto-os/sdk/statewire's fileEvents): index.ts raises one for each change eventOf names. */
   events: FileEvents;
   /** Each change as it is recorded; returns the function that stops it. */
   onChange(listener: (change: Change) => void): () => void;
@@ -333,7 +333,7 @@ const BlueprintsHost = resource((file: BlueprintsFile) => {
 });
 
 /**
- * The file's Statewire host as one fetch handler (@assistant-ui/appos/statewire's statewireFile): its state for the page at /sw, and
+ * The file's Statewire host as one fetch handler (@alto-os/sdk/statewire's statewireFile): its state for the page at /sw, and
  * its MCP server for onMcp's request. Built once per LiveWorker, on its first request; `env` is the LiveWorker's.
  */
 export const blueprintsHost = (file: BlueprintsFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => BlueprintsHost(file), env, sql);

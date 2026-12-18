@@ -3,8 +3,8 @@
 // the deck (every slide, small), Edit (the Markdown beside the slide the caret is in) and Present (one slide filling
 // the frame). Drawn with appos-ui, as the Baseline is: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
-import { cloudTransport } from "@assistant-ui/appos/statewire";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Button, cn } from "appos-ui";
 import { Offline, useCanWrite, Waiting } from "appos-ui/live";
 import { Markdown } from "appos-ui/markdown";

@@ -32,7 +32,7 @@
 ## Use them
 
 ```js
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 const { id, url } = await alto.liveWorkers.create("Board"); // the user owns it
 const board = await alto.liveWorkers.open(id);
@@ -218,7 +218,7 @@ const same = await board.profiles();            // in the app
 ```
 
 ```js
-import { statewireFile } from "@assistant-ui/appos/statewire";
+import { statewireFile } from "@alto-os/sdk/statewire";
 
 export class Notes extends DurableObject {
   onMcp(request) {

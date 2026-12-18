@@ -1,7 +1,7 @@
-// @assistant-ui/appos: what an app's frame uses to reach its LiveWorkers
+// @alto-os/sdk: what an app's frame uses to reach its LiveWorkers
 // (apps/examples/gallery/docs/01-spec/08-live-workers.md), and to know its own version.
 //
-//   import { alto } from "@assistant-ui/appos";
+//   import { alto } from "@alto-os/sdk";
 //   const { id } = await alto.liveWorkers.create("Board"); // on the user's default host
 //   const board = await alto.liveWorkers.open(id);
 //   await board.call("addStroke", stroke);              // RPC to a method of the class

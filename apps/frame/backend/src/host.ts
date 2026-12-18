@@ -1,5 +1,5 @@
 // Frame's Statewire host: one design, shared by everyone on the file, for the page and its MCP server for agents, all
-// one instance, served by @assistant-ui/appos/statewire's statewireFile (frameHost). The nodes live in the file's SQLite, a row each
+// one instance, served by @alto-os/sdk/statewire's statewireFile (frameHost). The nodes live in the file's SQLite, a row each
 // (Store); the state is what the page draws, read from there when the host is built and kept in step by each command.
 //
 //   State     { nodes: { [id]: SceneNode }, presence: { [user]: { cursor, selection, at } } }
@@ -15,7 +15,7 @@
 // and checks it with the same schema and tree rules a saved file gets. A batch that fails any check is refused whole,
 // with nothing written.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type Sql as FileSql } from "@assistant-ui/appos/statewire";
+import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { apply, emptyDoc, parseNode, parseOps, transact, treeError, type Op, type SceneNode, type Vec } from "frame/model";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
@@ -210,7 +210,7 @@ const FrameHost = resource((nodes: Store) => {
 });
 
 /**
- * The file's Statewire host as one fetch handler (@assistant-ui/appos/statewire's statewireFile): its state for the page at /sw, and
+ * The file's Statewire host as one fetch handler (@alto-os/sdk/statewire's statewireFile): its state for the page at /sw, and
  * its MCP server for onMcp's request. Built once per LiveWorker, on its first request; `env` is the LiveWorker's.
  */
 export const frameHost = (nodes: Store, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => FrameHost(nodes), env, sql);

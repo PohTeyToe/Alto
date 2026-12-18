@@ -154,7 +154,7 @@ What works, and the limits:
 Every file of an app runs on the app's one origin, so local files share its storage. Keep them apart by the file's id:
 
 ```js
-import { alto } from "@assistant-ui/appos";
+import { alto } from "@alto-os/sdk";
 
 const file = await alto.liveFile();        // { id, kind: "local" | "cloud", primary, actor?, title? }
 const key = file?.primary ? "notes" : `notes:${file.id}`;

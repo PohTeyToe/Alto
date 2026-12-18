@@ -3,9 +3,9 @@
 Small Alto apps, each showing one idea of the API, in a gallery that runs every one embedded beside its full source.
 Its Docs pages say what Alto is, why apps are files, how to embed one in a site and how a bundle is laid out, and
 hold the spec for app authors and the essays.
-The examples use two packages. An app imports [`@assistant-ui/appos`](https://www.npmjs.com/package/@assistant-ui/appos):
+The examples use two packages. An app imports [`@alto-os/sdk`](https://www.npmjs.com/package/@alto-os/sdk):
 its SDK and the build tools (`appos()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
-[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host): `<AppOSApp>`, `embedApp` and
+[`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host): `<AppOSApp>`, `embedApp` and
 `./server`.
 The gallery lives in Alto's repo (`apps/examples`), and every example, the gallery and its tests take both packages
 from the workspace (`"workspace:*"`), so they always run main's, and go live with it.
@@ -176,7 +176,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 ## Checks
 
-- `pnpm coverage`: the exports of `@assistant-ui/appos` and `@assistant-ui/appos-host` (each package's
+- `pnpm coverage`: the exports of `@alto-os/sdk` and `@alto-os/host` (each package's
   `public-exports.json`, which Alto's pre-push check keeps equal to what it exports) against what `examples/` imports.
   It fails when the examples use a different set than `coverage.json` lists: an export dropped, or a baseline left
   stale. Alto's pre-push hook (`scripts/pre-push.sh`) runs it on every push to main, so a change
@@ -190,7 +190,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 The gallery ships as an Alto app: "Alto examples" in the App Store (Mint store `assistant-ui`, app `examples`), at
 https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples (a page at
 `#/<slug>`, such as `#/agents`). Deploy it by hand whenever what the page runs changes, such as
-`@assistant-ui/appos-host`. From the repo's root:
+`@alto-os/host`. From the repo's root:
 
 ```sh
 pnpm --dir apps/examples build:app

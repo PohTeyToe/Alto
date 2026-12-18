@@ -7,6 +7,6 @@
     "build": "alto-sdk pack . --out dist/app.wbn"
   },
   "devDependencies": {
-    "@assistant-ui/appos": "workspace:*"
+    "@alto-os/sdk": "workspace:*"
   }
 }

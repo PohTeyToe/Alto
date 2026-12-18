@@ -1,1 +1,1 @@
-Add appOS to this app: pack it into a .wbn with appos() from @assistant-ui/appos/vite
+Add appOS to this app: pack it into a .wbn with appos() from @alto-os/sdk/vite

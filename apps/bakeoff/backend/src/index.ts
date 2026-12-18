@@ -10,7 +10,7 @@
 //     blob), which the page hands appOS to install (alto.install) when someone presses Play or Open; and
 //     GET /runs/<id>/images/<name>, a picture a craft run's check took.
 import { DurableObject } from "cloudflare:workers";
-import { fileEvents } from "@assistant-ui/appos/statewire";
+import { fileEvents } from "@alto-os/sdk/statewire";
 import { bakeoffHost, type Blobs } from "./host";
 import { imageKey, imageType } from "./craft";
 import { Store, appKey } from "./store";

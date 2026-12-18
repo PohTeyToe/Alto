@@ -154,7 +154,7 @@ Alto also offers Fork, after one confirm, when an app won't open: its DID no lon
 - `alto.heritage` is added (below).
 - `alto.build` is the next one after the original's, as for any bundle signed on a device.
 
-Only a bundle packed by Alto's packer (`alto sign`, `alto push`, `@assistant-ui/appos/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
+Only a bundle packed by Alto's packer (`alto sign`, `alto push`, `@alto-os/sdk/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
 
 **What a fork doesn't get.** Everything an app has is kept under its DID, so a new DID starts with none of it:
 

@@ -3,8 +3,8 @@
 // (alto.connections.add), where the person signs in at the server or gives its key, and the file gets only the
 // connection's id. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
-import { cloudTransport } from "@assistant-ui/appos/statewire";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Button, cn, confirm, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Switch } from "appos-ui";
 import { Offline, useCanWrite, Waiting } from "appos-ui/live";
 import { useEffect, useRef, useState, type FormEvent } from "react";

@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { withAppOS } from "@assistant-ui/appos/next";
+import { withAppOS } from "@alto-os/sdk/next";
 
 const nextConfig: NextConfig = {};
 

@@ -75,7 +75,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
     throw new Error("Alto: this app's page runs only where Alto opened it.");
   }
 
-  // The parent checked here, for the app's SDK (@assistant-ui/appos), which talks only to it.
+  // The parent checked here, for the app's SDK (@alto-os/sdk), which talks only to it.
   try {
     Object.defineProperty(window, "appos:parent", { value: target });
   } catch {
