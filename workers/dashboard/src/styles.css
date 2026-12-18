@@ -4098,6 +4098,12 @@ button.icon-button.panel-toggle[data-filled] {
 .home .ask-ai-trigger {
   border-radius: 50%;
 }
+/* Its 520px panel is cut to what fits under the header: the trigger, the gap and the dock area's own inset are below it. */
+@media (min-width: 761px) {
+  .home .ask-ai-panel {
+    max-height: calc(100dvh - var(--header-h) - 100px - var(--safe-bottom));
+  }
+}
 /* Where the window is too narrow for the panel to sit beside the dock, it sits over the dock's top instead. */
 @media (min-width: 761px) and (max-width: 1130px) {
   .home .ask-ai {
