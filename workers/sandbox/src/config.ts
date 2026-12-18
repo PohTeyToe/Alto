@@ -83,6 +83,25 @@ export const isAppLabel = (label: string | undefined) => !!label && /^[a-z2-7]{5
  */
 export const MOVE_PATH = `${RESERVED_PREFIX}move.html`;
 
+/** The page on an app's copy on its old DID's origin that hands its data to the new DID's copy (carry.ts, AUI-1063). */
+export const CARRY_PATH = `${RESERVED_PREFIX}carry.html`;
+
+/**
+ * `origin` with its app label swapped for `label`: the same page's copy of another app (carry.ts), or undefined when
+ * `origin` isn't an app's.
+ */
+export function withLabel(origin: string, label: string): string | undefined {
+  const m = /^(https?:\/\/)([a-z2-7]{52})\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
+  if (!m || !APP_HOST_SUFFIXES.includes(m[3]) || !isAppLabel(label)) return undefined;
+  return `${m[1]}${label}.${m[3]}${m[4] ?? ""}`;
+}
+
+/** A CSP source for every app origin beside `origin` (`https://*.apps.auiusercontent.com`), or undefined. */
+export function appOriginsSource(origin: string): string | undefined {
+  const m = /^(https?:\/\/)[a-z2-7]{52}\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
+  return m && APP_HOST_SUFFIXES.includes(m[2]) ? `${m[1]}*.${m[2]}${m[3] ?? ""}` : undefined;
+}
+
 /** The origin an app's origin was before AUI-941 (MOVE_PATH), or undefined for any other origin. */
 export function movedFrom(origin: string): string | undefined {
   const m = /^(https?:\/\/)([a-z2-7]{52})\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);

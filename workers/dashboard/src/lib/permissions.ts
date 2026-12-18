@@ -526,3 +526,20 @@ export function dismissLimitNotice() {
   limitNotice = undefined;
   changed();
 }
+
+/**
+ * An app moved to another DID (src/lib/did-moves.ts): this device's grants, their scopes and signed-out tags go from
+ * `from` to `to`, unless `to` has its own already. The account's (AI, notifications, providers) stay where they are, so
+ * the app asks for those again.
+ */
+export async function moveDeviceGrants(from: string, to: string): Promise<void> {
+  const s = await store("readwrite", META);
+  for (const key of [KEY, SCOPES_KEY, SIGNED_OUT_KEY, SIGNED_OUT_AT_KEY]) {
+    const byApp = (await req(s.get(key))) as Record<string, unknown> | undefined;
+    if (!byApp || !(from in byApp)) continue;
+    const next = { ...byApp };
+    if (!(to in next)) next[to] = next[from];
+    delete next[from];
+    await req(s.put(next, key));
+  }
+}

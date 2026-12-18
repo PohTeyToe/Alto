@@ -122,6 +122,13 @@ export interface InstalledApp {
    * answers with the next. It outlives the origin's data. (Which builds may run there, the origin keeps itself.)
    */
   trust?: Trust;
+  /**
+   * A committed move of the app to another DID this device is carrying out (src/lib/did-moves.ts), and why its last try
+   * failed. Until it finishes the app stays on `from`.
+   */
+  moving?: { from: string; to: string; proof?: string; error?: string };
+  /** The DID the app moved from (src/lib/did-moves.ts): its copy there keeps the app's old data until the app is removed. */
+  movedFrom?: string;
 }
 
 /**
@@ -704,6 +711,8 @@ export async function updateApp(
       | "pendingBundle"
       | "trust"
       | "runsOn"
+      | "moving"
+      | "movedFrom"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

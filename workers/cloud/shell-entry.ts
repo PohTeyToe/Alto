@@ -809,6 +809,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
         : fail("not-found", "The cloud has no build of this app.", 404);
     }
+    // Apps moving to another DID (did-moves.ts, AUI-1063). Public: the committed moves, which every device follows; with
+    // ?from=<DID>, that app's move, its documents read again first (at most once a minute): App info asks it for the
+    // app it shows, and a publisher can, to see where their move stands.
+    if (path === "/did-moves" && request.method === "GET") {
+      const moves = this.ctx.exports.DidMoves.getByName("all");
+      const from = url.searchParams.get("from");
+      if (from === null) return json({ moves: await moves.committed() }, 200, { "Cache-Control": "public, max-age=300" });
+      if (!parseDid(from)) return fail("bad-did", "Not a supported DID.", 400);
+      return json({ move: await moves.watch(from) });
+    }
     // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, appOS reads the feeds; a store's catalog is
     // there for whoever is given its link (Mint's page and CLI print it), and nothing in appOS reads it.

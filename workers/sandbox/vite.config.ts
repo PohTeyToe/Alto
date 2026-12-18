@@ -120,6 +120,8 @@ export default defineConfig({
         auth: resolve(root, "__appos/auth.html"),
         // A copy's old origin handing its data to the new one (src/move.ts, src/config.ts MOVE_PATH).
         move: resolve(root, "__appos/move.html"),
+        // A copy on an app's old DID's origin handing its data to the new DID's copy (src/carry.ts, src/config.ts CARRY_PATH).
+        carry: resolve(root, "__appos/carry.html"),
         // Erasing a copy without its boot page (src/erase-page.ts, src/config.ts ERASE_PATH).
         erase: resolve(root, "__appos/erase.html"),
       },

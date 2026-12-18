@@ -192,7 +192,8 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function publishedFetch(type: "manifest" | "bundle", url: string): Promise<Uint8Array> {
+/** A feed or build as the update checks read it: from this origin with the sign-in, else straight from its host. */
+export async function publishedFetch(type: "manifest" | "bundle", url: string): Promise<Uint8Array> {
   // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only
   // (workers/dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
   const own = new URL(url).origin === location.origin;
@@ -891,7 +892,13 @@ function withoutNewHosts(id: string): Promise<CheckResult> {
 /** Checks every app that takes updates and is due, now and periodically. */
 export function startUpdateChecks(): () => void {
   let stopped = false;
+  let movesAt = 0;
   const scan = async () => {
+    // Apps that moved to another DID (src/lib/did-moves.ts): followed before their feeds are read.
+    if (Date.now() - movesAt >= (await import("./did-moves")).MOVES_EVERY_MS) {
+      movesAt = Date.now();
+      await (await import("./did-moves")).followMoves();
+    }
     const apps = await listApps().catch(() => [] as AppSummary[]);
     for (const app of apps) {
       if (stopped) return;

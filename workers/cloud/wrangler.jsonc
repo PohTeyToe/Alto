@@ -24,7 +24,9 @@
     // Shared canvas frames went with appOS Desktop: their rooms are deleted.
     { "tag": "v12", "deleted_classes": ["ShareRoom"] },
     { "tag": "v13", "new_sqlite_classes": ["DbatStore"] },
-    { "tag": "v14", "new_sqlite_classes": ["AgentSession"] }
+    { "tag": "v14", "new_sqlite_classes": ["AgentSession"] },
+    // Apps moving to another DID (did-moves.ts, AUI-1063).
+    { "tag": "v15", "new_sqlite_classes": ["DidMoves"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
   // Blob storage for actors (env.alto.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.

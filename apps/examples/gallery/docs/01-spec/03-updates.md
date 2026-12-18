@@ -78,6 +78,29 @@ The manifest's `alto.minimumBuild` is a different thing: `{ "build": 50, "minimu
 
 Put the floor in the document only after the build that reaches it is published. `appos publish` refuses a build below the document's floor, and so do `appos push` and `appos dev` when they sign it. Neither `appos sign` nor a push of a bundle signed already checks it.
 
+## Move to another DID
+
+A `did:web` app can move to another DID: a new domain, or a new path. The DID decides the app's origin and who signs it, so a move takes both sides and three days.
+
+1. The old DID's document says where it went, signed by one of its own keys:
+   ```json
+   "service": [{
+     "id": "did:web:old.example:apps:todo#moved-to",
+     "type": "AppOSMovedTo",
+     "serviceEndpoint": "did:web:new.example:apps:todo",
+     "proof": "<Ed25519 signature over \"appos-did-move\\n<old DID>\\n<new DID>\", base64url>"
+   }]
+   ```
+   `node scripts/did-move-proof.mjs --key <old key's PEM> <old DID> <new DID>` prints both entries. The proof is optional, but without it the old document must stay up for as long as any install hasn't moved; with it, each install checks the move against the keys it last verified, and the old host can go.
+2. The new DID's document names the old one back:
+   ```json
+   "service": [{ "id": "did:web:new.example:apps:todo#moved-from", "type": "AppOSMovedFrom", "serviceEndpoint": "did:web:old.example:apps:todo" }]
+   ```
+3. Alto Cloud holds the move **pending for 72 hours**, reading both documents again every hour. App info shows "Moving to … on …" on every device, and `GET /api/cloud/did-moves?from=<old DID>` on Alto says where it stands (and reads the documents again). Installs keep running the old DID. If either document stops pointing at the other, or can't be read, the move is cancelled at once; pointing again starts the 72 hours over.
+4. After 72 hours the move commits, for good. Each Alto takes the new DID's newest build from its document's feed, carries the app's data on that device to the new DID's origin (IndexedDB, localStorage, private files; copied, then checked all there, while the old copy keeps it), and only then switches the app. Its files, place on Home and this device's permissions go with it; permissions kept in your account (AI, notifications, GitHub) are asked again. Builds from then on must be signed by a key the new DID lists.
+
+Not yet: an app with a cloud backend (its LiveWorkers stay under the old DID, so it doesn't move), an app pinned to a key, and sites that embed apps with `@assistant-ui/appos-host` (they keep running the old DID).
+
 ## updates.json
 
 The feed lists builds, as in Chrome's Isolated Web Apps:

@@ -16,6 +16,8 @@ import { gb } from "../../../cloud/blobs";
 import { sandboxOrigin } from "../lib/sandbox";
 import { appManifest } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
+import { holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
+import { runningApps } from "../lib/logs";
 import { releaseLabel } from "../lib/swbn/release";
 import { GrantList, useGrants } from "./Settings";
 import { backendApp, mcpListing, type McpEvent, type McpTool } from "../lib/backend";
@@ -98,6 +100,65 @@ function Row({ icon, label, children }: { icon: IconName; label: string; childre
       <dd>{children}</dd>
     </div>
   );
+}
+
+const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** A cancelled move stays in App info this long, for its publisher to see why. */
+const CANCELLED_SHOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Where the app's move to another DID stands (src/lib/did-moves.ts): the host's word, which it reads again from both
+ * documents as App info opens (for an app whose document says it moved), so its publisher sees a pending move, and
+ * anyone a move they didn't expect.
+ */
+function AppMove({ app }: { app: AppSummary }) {
+  const [move, setMove] = useState<DidMove>();
+  const [held, setHeld] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    void moveStatus(app.bundleId).then((m) => live && setMove(m));
+    void getApp(app.id).then((full) => live && full && setHeld(holdsBack(full, runningApps())));
+    return () => {
+      live = false;
+    };
+  }, [app.id, app.bundleId]);
+  const to = (did: string) => <code>{did}</code>;
+  if (move?.state === "pending") {
+    return (
+      <Row icon="arrow-right-01" label="Moving">
+        <span>To {to(move.to)} on {when(move.at)}, if both apps' documents still point at each other then. Until then nothing changes.</span>
+      </Row>
+    );
+  }
+  if (move?.state === "committed" || app.moving) {
+    const target = app.moving?.to ?? move!.to;
+    const status = app.moving?.error
+      ? `Not yet: ${app.moving.error} Alto tries again later.`
+      : held
+        ? `Not yet: ${held}.`
+        : "Alto switches it over shortly, with its data.";
+    return (
+      <Row icon="arrow-right-01" label="Moved">
+        <span>To {to(target)}. {status}</span>
+      </Row>
+    );
+  }
+  if (move?.state === "cancelled" && Date.now() - move.at < CANCELLED_SHOWN_MS) {
+    return (
+      <Row icon="arrow-right-01" label="Move cancelled">
+        <span>To {to(move.to)}, on {when(move.at)}: {move.why}.</span>
+      </Row>
+    );
+  }
+  if (app.movedFrom) {
+    return (
+      <Row icon="arrow-left-01" label="Moved from">
+        <code>{app.movedFrom}</code>
+      </Row>
+    );
+  }
+  return null;
 }
 
 /** Which section is open: one at a time, or none. */
@@ -193,6 +254,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
                 {app.bundleId}
               </code>
             </Row>
+            <AppMove app={app} />
           </dl>
           <AppPin app={app} />
         </Section>

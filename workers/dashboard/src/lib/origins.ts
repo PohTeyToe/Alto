@@ -63,6 +63,11 @@ async function copyKeyFor(currentSalt: string, did: string): Promise<string> {
   return hit;
 }
 
+/** The key of this Alto's copy of the signed app `did` (copyKey from the salt), as a boot page's fragment carries it. */
+export async function copyKeyOf(did: string): Promise<string> {
+  return copyKeyFor(await getSalt(), did);
+}
+
 /**
  * Whether `app` still names a label that no longer opens: any but the one it gets now (newPlacement). From before
  * AUI-856 (its id's own, or the salted one), a salted one from before AUI-874 (labelInSalted hashed the salt itself

@@ -45,8 +45,10 @@
 //   which builds it installs: it only narrows, and no origin hears of it.
 import {
   base32,
+  fromBase64,
   formatKey,
   parseJwk,
+  parseKey,
   parseMultikey,
   toBase64Url,
   toMultikey,
@@ -525,3 +527,110 @@ export async function checkIdentity(
   };
 }
 
+
+// --- Moving an app to another DID (AUI-1063)
+//
+// An app's did:web document may say it moved: a service entry
+//   { "id": "<old>#moved-to", "type": "AppOSMovedTo", "serviceEndpoint": "<new DID>", "proof": "<base64url>" }
+// and the new DID's document must name it back:
+//   { "id": "<new>#moved-from", "type": "AppOSMovedFrom", "serviceEndpoint": "<old DID>" }
+// Alto's host (workers/cloud/did-moves.ts) commits a move once both have said so for 72 hours, and the shell follows a
+// committed one (workers/dashboard/src/lib/did-moves.ts), carrying each copy's data to the new DID's origin
+// (workers/sandbox/src/carry.ts). `proof`, an Ed25519 signature by one of the old DID's assertion keys over
+// moveStatement(old, new), lets an old copy check the move after its document is gone, against the keys it last
+// verified: the sandbox trusts no page, so it never takes the host's word for it.
+
+/** Whether an app on `did` can say it moved: a did:web (a did:key has no document; a did:plc's PLC log is its own). */
+export const canMoveFrom = (did: string): boolean => parseDid(did)?.method === "web";
+
+/** Whether an app can move to `did`: one whose document can name the old DID back. */
+export const canMoveTo = (did: string): boolean => {
+  const m = parseDid(did)?.method;
+  return m === "web" || m === "plc";
+};
+
+type ServiceEntry = { type?: unknown; serviceEndpoint?: unknown; proof?: unknown };
+
+function servicesOf(doc: unknown, did: string, type: string): ServiceEntry[] {
+  const d = doc as { id?: unknown; service?: unknown } | null;
+  if (!d || typeof d !== "object" || d.id !== did || !Array.isArray(d.service)) return [];
+  return (d.service as unknown[]).filter((s): s is ServiceEntry => {
+    const e = s as ServiceEntry | null;
+    if (!e || typeof e !== "object") return false;
+    return (Array.isArray(e.type) ? e.type : [e.type]).includes(type);
+  });
+}
+
+const PROOF_RE = /^[A-Za-z0-9_-]{86}$/;
+
+/** Where `did`'s document says the app moved, with its proof when it carries one; undefined for none, or for two or more. */
+export function movedToFromDidDocument(doc: unknown, did: string): { to: string; proof?: string } | undefined {
+  if (!canMoveFrom(did)) return undefined;
+  const entries = servicesOf(doc, did, "AppOSMovedTo");
+  if (entries.length !== 1) return undefined;
+  const { serviceEndpoint: to, proof } = entries[0];
+  if (typeof to !== "string" || to === did || !canMoveTo(to)) return undefined;
+  return { to, ...(typeof proof === "string" && PROOF_RE.test(proof) ? { proof } : {}) };
+}
+
+/** The DIDs `did`'s document says the app moved from. */
+export function movedFromDidDocument(doc: unknown, did: string): string[] {
+  const out = servicesOf(doc, did, "AppOSMovedFrom").flatMap((e) =>
+    typeof e.serviceEndpoint === "string" && e.serviceEndpoint !== did && canMoveFrom(e.serviceEndpoint) ? [e.serviceEndpoint] : [],
+  );
+  return [...new Set(out)].slice(0, 16);
+}
+
+/** What the old DID's key signs to move it (`proof`). */
+export const moveStatement = (from: string, to: string): Uint8Array => new TextEncoder().encode(`appos-did-move\n${from}\n${to}`);
+
+/** Whether `proof` is a signature over moveStatement(from, to) by one of `keys` (formatKey's form, as keysFromDidDocument gives). */
+export async function verifyMoveProof(from: string, to: string, proof: unknown, keys: readonly string[]): Promise<boolean> {
+  if (typeof proof !== "string" || !PROOF_RE.test(proof)) return false;
+  const signature = fromBase64(proof);
+  const data = moveStatement(from, to);
+  for (const text of keys) {
+    const key = parseKey(text);
+    if (!key) continue;
+    try {
+      const k = await crypto.subtle.importKey("raw", key.raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);
+      if (await crypto.subtle.verify({ name: "Ed25519" }, k, signature as BufferSource, data as BufferSource)) return true;
+    } catch {
+      // A key this runtime can't use: the next.
+    }
+  }
+  return false;
+}
+
+/** A DID's document, read as allowedKeys reads it: `reached` false when the publisher couldn't be asked. */
+export async function readDidDocument(id: string, fetcher: (url: string) => Promise<Response> = browserDidFetch): Promise<{ reached: boolean; doc?: unknown }> {
+  try {
+    const res = await fetcher(`/__appos/did?id=${encodeURIComponent(id)}`);
+    if (res.status >= 500) return { reached: false };
+    return res.ok ? { reached: true, doc: await res.json() } : { reached: true };
+  } catch {
+    return { reached: false };
+  }
+}
+
+/**
+ * Whether `from` and `to` point at each other now, read from both publishers: `from`'s document says it moved to `to`,
+ * and `to`'s names `from` back. The proof, when `from`'s entry carries one, must verify against `from`'s keys as listed
+ * now. Says why not, for the publisher.
+ */
+export async function checkMove(
+  from: string,
+  to: string,
+  fetcher?: (url: string) => Promise<Response>,
+): Promise<{ ok: true; proof?: string } | { ok: false; why: string }> {
+  const [old, next] = await Promise.all([readDidDocument(from, fetcher), readDidDocument(to, fetcher)]);
+  if (!old.reached || !old.doc) return { ok: false, why: `couldn't read ${from}'s document` };
+  if (!next.reached || !next.doc) return { ok: false, why: `couldn't read ${to}'s document` };
+  const moved = movedToFromDidDocument(old.doc, from);
+  if (moved?.to !== to) return { ok: false, why: `${from}'s document no longer says it moved to ${to}` };
+  if (!movedFromDidDocument(next.doc, to).includes(from)) return { ok: false, why: `${to}'s document doesn't name ${from} as moved from` };
+  if (moved.proof && !(await verifyMoveProof(from, to, moved.proof, keysFromDidDocument(old.doc, from)))) {
+    return { ok: false, why: `the proof in ${from}'s document isn't signed by a key it lists` };
+  }
+  return { ok: true, ...(moved.proof ? { proof: moved.proof } : {}) };
+}

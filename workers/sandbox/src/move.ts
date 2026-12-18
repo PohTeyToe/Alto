@@ -28,123 +28,11 @@
 // Remove after Mar 15, 2027, with MOVE_PATH: a copy not opened by then starts fresh.
 import { labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
 import { MOVE_PATH, movedFrom, originLabel } from "./config";
-import { DB_NAME, moveDue, openStore, readMoved, readOriginMeta, writeMoved, writeMoveFailed } from "./store";
+import { moveDue, openStore, readMoved, readOriginMeta, writeMoved, writeMoveFailed } from "./store";
 import { eraseOrigin } from "./erase";
-
-interface IndexDump {
-  name: string;
-  keyPath: string | string[];
-  unique: boolean;
-  multiEntry: boolean;
-}
-
-interface StoreDump {
-  name: string;
-  keyPath: string | string[] | null;
-  autoIncrement: boolean;
-  indexes: IndexDump[];
-  keys: IDBValidKey[];
-  values: unknown[];
-}
-
-interface DatabaseDump {
-  name: string;
-  version: number;
-  stores: StoreDump[];
-}
-
-/** What an origin hands over. */
-export interface OriginData {
-  databases: DatabaseDump[];
-  local: [string, string][];
-  files: { path: string; file: File }[];
-}
-
-function req<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error("transaction aborted"));
-  });
-}
-
-/** The app's databases on this origin, with their versions: every one but the sandbox's own. */
-async function appDatabases(): Promise<Map<string, number>> {
-  const list = (await indexedDB.databases?.()) ?? [];
-  return new Map(list.flatMap((d) => (d.name && d.name !== DB_NAME ? [[d.name, d.version ?? 1] as const] : [])));
-}
+import { packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
 
 // --- The old origin's side
-
-async function dumpDatabase(name: string): Promise<DatabaseDump> {
-  const db = await req(indexedDB.open(name));
-  try {
-    const names = [...db.objectStoreNames];
-    if (!names.length) return { name, version: db.version, stores: [] };
-    const tx = db.transaction(names, "readonly");
-    const stores = await Promise.all(
-      names.map(async (n): Promise<StoreDump> => {
-        const store = tx.objectStore(n);
-        const indexes = [...store.indexNames].map((i) => {
-          const index = store.index(i);
-          return { name: i, keyPath: index.keyPath, unique: index.unique, multiEntry: index.multiEntry };
-        });
-        const [keys, values] = await Promise.all([req(store.getAllKeys()), req(store.getAll())]);
-        return { name: n, keyPath: store.keyPath, autoIncrement: store.autoIncrement, indexes, keys, values };
-      }),
-    );
-    return { name, version: db.version, stores };
-  } finally {
-    db.close();
-  }
-}
-
-function dumpLocal(): [string, string][] {
-  const out: [string, string][] = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      const value = key === null ? null : localStorage.getItem(key);
-      if (key !== null && value !== null) out.push([key, value]);
-    }
-  } catch {
-    // Storage blocked: nothing kept there.
-  }
-  return out;
-}
-
-type Directory = FileSystemDirectoryHandle & { entries(): AsyncIterable<[string, FileSystemHandle]> };
-
-async function dumpFiles(): Promise<{ path: string; file: File }[]> {
-  const out: { path: string; file: File }[] = [];
-  const walk = async (dir: Directory, at: string) => {
-    for await (const [name, handle] of dir.entries()) {
-      if (handle.kind === "file") out.push({ path: `${at}${name}`, file: await (handle as FileSystemFileHandle).getFile() });
-      else await walk(handle as Directory, `${at}${name}/`);
-    }
-  };
-  let root: Directory;
-  try {
-    root = (await navigator.storage.getDirectory()) as Directory;
-  } catch {
-    return out;
-  }
-  await walk(root, "");
-  return out;
-}
-
-/** Everything that moves (the comment at the top), read from this origin. */
-async function packOrigin(): Promise<OriginData> {
-  const databases = await Promise.all([...(await appDatabases()).keys()].map(dumpDatabase));
-  return { databases, local: dumpLocal(), files: await dumpFiles() };
-}
 
 /**
  * Whether `asker` (as the browser reported it) is where this origin's app runs now: its label the whole one of the app
@@ -161,13 +49,6 @@ async function movesTo(db: IDBDatabase, asker: string): Promise<boolean> {
         ? await labelIn(id, meta.parent).catch(() => undefined)
         : undefined;
   return !!label && originLabel(new URL(asker).hostname) === label;
-}
-
-/** The sandbox's records here, or undefined when it never kept any (an origin no app ran on). */
-async function sandboxStore(): Promise<IDBDatabase | undefined> {
-  const list = await indexedDB.databases?.().catch(() => undefined);
-  if (list && !list.some((d) => d.name === DB_NAME)) return undefined;
-  return openStore();
 }
 
 /** MOVE_PATH's page (move-page.ts): answers the one origin that frames it. */
@@ -213,69 +94,6 @@ async function answer(asker: string, type: unknown): Promise<void> {
 
 // --- The new origin's side
 
-async function restoreDatabase(d: DatabaseDump, existing: number | undefined): Promise<void> {
-  // An app opens its database at the version it knows: a newer one here (the app ran here first) stays as it is.
-  const open = indexedDB.open(d.name, Math.max(existing ?? 0, d.version));
-  open.onupgradeneeded = () => {
-    const tx = open.transaction!;
-    for (const s of d.stores) {
-      const store = open.result.objectStoreNames.contains(s.name)
-        ? tx.objectStore(s.name)
-        : open.result.createObjectStore(s.name, { keyPath: s.keyPath, autoIncrement: s.autoIncrement });
-      for (const i of s.indexes) {
-        if (!store.indexNames.contains(i.name)) store.createIndex(i.name, i.keyPath, { unique: i.unique, multiEntry: i.multiEntry });
-      }
-    }
-  };
-  const db = await req(open);
-  try {
-    const stores = d.stores.filter((s) => db.objectStoreNames.contains(s.name) && s.values.length);
-    if (!stores.length) return;
-    const tx = db.transaction(stores.map((s) => s.name), "readwrite");
-    for (const s of stores) {
-      const store = tx.objectStore(s.name);
-      s.values.forEach((value, i) => {
-        // add, never put: a key taken here (or a unique index) keeps what is here, and the rest still go in.
-        try {
-          const r = store.keyPath === null ? store.add(value, s.keys[i]) : store.add(value);
-          r.onerror = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          };
-        } catch {
-          // A record this store can't key (its key path differs here): left on the old origin.
-        }
-      });
-    }
-    await done(tx);
-  } finally {
-    db.close();
-  }
-}
-
-async function restoreFiles(files: OriginData["files"]): Promise<void> {
-  if (!files.length) return;
-  const root = await navigator.storage.getDirectory();
-  for (const { path, file } of files) {
-    const parts = path.split("/");
-    let dir = root;
-    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part, { create: true });
-    const name = parts.at(-1)!;
-    const there = await dir.getFileHandle(name).catch(() => undefined);
-    if (there) continue;
-    const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
-    await writable.write(file);
-    await writable.close();
-  }
-}
-
-/** Stores what the old origin handed over, beside what is here. Throws when any of it couldn't be stored. */
-async function unpackOrigin(data: OriginData): Promise<void> {
-  const here = await appDatabases();
-  for (const d of data.databases) await restoreDatabase(d, here.get(d.name));
-  for (const [key, value] of data.local) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
-  await restoreFiles(data.files);
-}
 
 /** How long the old origin's page may take to load, and then to hand over everything, or to erase itself. */
 const READY_MS = 10_000;

@@ -8,6 +8,7 @@ import { BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLa
 import { frameParent, type FrameParent } from "./frame-policy";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { moveIn } from "./move";
+import { carryIn } from "./carry";
 import { appPath } from "./app-path";
 import {
   clearBundle,
@@ -85,6 +86,10 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //   parent -> boot    appos:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
 //                     whole (erase.ts), what the sandbox kept there too
 //   boot   -> parent  appos:erased
+//   parent -> boot    appos:carry { to, from, fromKey?, proof? }  an app moved from the DID `from` to `to`, this
+//                     origin's (AUI-1063): the parent's copy of `from` hands its data here (carry.ts says who checks
+//                     what); boot -> parent appos:carried { records, items, files }, or appos:error with code
+//                     "carry-refused" (don't ask again as is) or "carry-failed" (try later)
 //   parent -> boot    appos:keep-salt { salt }, on the keep origin (KEEP_LABEL): the salt kept for the parent's origin
 //                     (the first it gave), or `salt` kept now; boot -> parent appos:salt { salt? }
 //
@@ -652,6 +657,23 @@ async function handle(origin: string, message: unknown) {
       if (!(await owns((data as { id?: unknown }).id))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
       await eraseAppData();
       reply(origin, { type: "appos:erased" });
+    } catch (error) {
+      fail(origin, error);
+    }
+    busy = false;
+    return;
+  }
+
+  if (data?.type === "appos:carry") {
+    // A moved app's data, from the parent's copy of its old DID: before the parent switches to this copy.
+    busy = true;
+    try {
+      const to = (data as { to?: unknown }).to;
+      if (typeof to !== "string" || !(await owns(to))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
+      say("Bringing over this app's data…");
+      const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown });
+      say("");
+      reply(origin, { type: "appos:carried", ...carried });
     } catch (error) {
       fail(origin, error);
     }

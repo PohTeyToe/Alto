@@ -1,0 +1,204 @@
+// An app's data, carried from a page's copy of it on its old DID's origin to that page's copy on the new DID's
+// (AUI-1063). A DID decides the origin (identity.ts labelIn, labelInChain), so an app that moves to another DID
+// (AppOSMovedTo, AppOSMovedFrom: identity.ts) runs on another origin, where what it kept is out of its reach. The
+// parent asks once the move is committed (workers/dashboard/src/lib/did-moves.ts), before it switches to the new copy:
+//
+//   parent -> new boot page (boot.ts)   appos:carry { from, fromKey?, proof? }
+//   new boot page                       frames CARRY_PATH on the old origin: the parent's copy of `from`
+//   old (carry-page.ts)  -> new         appos:carry-ready
+//   new                  -> old         appos:carry-out { from, to, toKey?, proof? }
+//   old                  -> new         appos:carry-out { data? } (none once carried to `to`, or no app ran there),
+//                                       appos:carry-refused { why }, appos:carry-failed (try again)
+//   new: stores it, then checks every record, item and file is here (copy, then verify)
+//   new                  -> old         appos:carry-done; old marks itself carried (its data stays) -> appos:carry-noted
+//   new boot page -> parent             appos:carried { records, items, files }: what the old copy held, all here now
+//
+// Only then does the parent switch the app to the new copy. Anything that fails before leaves the old copy as it was
+// and the app on it; asking again is safe: records go in only where their keys are free (origin-data.ts), so a second
+// copy adds nothing twice, and what the app already wrote on the new origin wins.
+//
+// The sandbox trusts no page (frame-policy.md), the parent included, so each side checks the move itself:
+// - The new origin takes data only for its own DID, whose document must name `from` (AppOSMovedFrom), and only from
+//   the parent's copy of `from`, the origin it works out itself (labelIn, or labelInChain with the parent's key for
+//   `from`), through its frame there, which only the sandbox's page answers.
+// - The old origin hands it only to the parent's copy of `to`: its records must say it runs `from` for that parent, and
+//   the asker's origin, as the browser reports it, must be labelIn(to, parent) or labelInChain(to, chainOf(parent,
+//   toKey)), the chain naming the same parent. And the old publisher must have agreed: `proof` signed by a key it
+//   recorded when it last verified `from` (verifyMoveProof), or `from`'s document saying it moved to `to` now. A parent
+//   that names another `to` gets nothing.
+import { chainOf, isChain, labelIn, labelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMoveProof } from "../../dashboard/src/lib/swbn/identity";
+import { CARRY_PATH, originLabel, withLabel } from "./config";
+import { readCarried, readOriginMeta, writeCarried } from "./store";
+import { missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
+
+/** An app's key from the parent's salt (copyKey): 43 base64url characters, like a chain. */
+const isKey = isChain;
+
+// --- The old origin's side
+
+/** CARRY_PATH's page (carry-page.ts): answers the one origin that frames it. */
+export function serveCarry(): void {
+  if (window.parent === window || !originLabel(location.hostname)) return;
+  let asker: string | undefined;
+  let busy = false;
+  addEventListener("message", (e) => {
+    if (e.source !== window.parent || busy || (asker && e.origin !== asker)) return;
+    asker = e.origin;
+    busy = true;
+    void answer(e.origin, e.data).finally(() => (busy = false));
+  });
+  window.parent.postMessage({ type: "appos:carry-ready" }, "*");
+}
+
+interface CarryAsk {
+  type?: unknown;
+  from?: unknown;
+  to?: unknown;
+  toKey?: unknown;
+  proof?: unknown;
+}
+
+/** Why this origin won't hand its data to `asker` for `ask`, or undefined when it will. */
+async function refusal(db: IDBDatabase, asker: string, ask: CarryAsk): Promise<string | undefined> {
+  const { from, to, toKey, proof } = ask;
+  if (typeof from !== "string" || typeof to !== "string" || from === to) return "bad request";
+  const meta = await readOriginMeta(db);
+  const own = meta.bound ?? meta.range?.identity.id;
+  if (own !== from || !meta.parent) return "this origin doesn't hold that app";
+  const here = originLabel(location.hostname);
+  const ownLabel = meta.chain ? await labelInChain(from, meta.chain).catch(() => undefined) : await labelIn(from, meta.parent).catch(() => undefined);
+  if (!here || ownLabel !== here) return "this origin doesn't hold that app";
+  // The same page's copy of `to`: salted when this one is, its chain from the same parent.
+  const label = meta.chain
+    ? isKey(toKey)
+      ? await labelInChain(to, await chainOf(meta.parent, toKey)).catch(() => undefined)
+      : undefined
+    : await labelIn(to, meta.parent).catch(() => undefined);
+  if (!label || withLabel(location.origin, label) !== asker) return "not this page's copy of the new app";
+  const keys = meta.range?.identity.id === from ? meta.range.identity.keys : [];
+  if (await verifyMoveProof(from, to, proof, keys)) return undefined;
+  const live = await readDidDocument(from);
+  if (live.doc !== undefined && movedToFromDidDocument(live.doc, from)?.to === to) return undefined;
+  return live.reached ? `${from} doesn't say it moved to ${to}` : `couldn't read ${from}'s document`;
+}
+
+async function answer(asker: string, raw: unknown): Promise<void> {
+  const reply = (message: unknown) => window.parent.postMessage(message, asker);
+  const ask = (raw ?? {}) as CarryAsk;
+  if (ask.type !== "appos:carry-out" && ask.type !== "appos:carry-done") return;
+  let db: IDBDatabase | undefined;
+  try {
+    db = await sandboxStore();
+    // No app ever ran here: nothing to carry.
+    if (!db) return reply({ type: ask.type === "appos:carry-done" ? "appos:carry-noted" : "appos:carry-out" });
+    const why = await refusal(db, asker, ask);
+    if (why) return reply({ type: "appos:carry-refused", why });
+    if (ask.type === "appos:carry-done") {
+      await writeCarried(db, ask.to as string);
+      return reply({ type: "appos:carry-noted" });
+    }
+    if ((await readCarried(db)) === ask.to) return reply({ type: "appos:carry-out" });
+    reply({ type: "appos:carry-out", data: await packOrigin() });
+  } catch {
+    reply({ type: "appos:carry-failed" });
+  } finally {
+    db?.close();
+  }
+}
+
+// --- The new origin's side
+
+/** What a carry brought: what the old copy held, now all here. */
+export interface Carried {
+  records: number;
+  items: number;
+  files: number;
+}
+
+export class CarryError extends Error {
+  constructor(
+    message: string,
+    readonly code: "carry-refused" | "carry-failed",
+  ) {
+    super(message);
+  }
+}
+
+/** How long the old origin's page may take to load, then to hand over everything, then to note it. */
+const READY_MS = 15_000;
+const DATA_MS = 120_000;
+const NOTED_MS = 10_000;
+
+/**
+ * Carries the parent's copy of `from` to this origin, the parent's copy of `to` (its key `toKey` when salted, the
+ * parent's key for `from` as `fromKey`): the protocol at the top. Throws CarryError: "carry-refused" when either side
+ * won't (the parent should stop asking), "carry-failed" for anything worth another try.
+ */
+export async function carryIn(parent: string, to: string, toKey: string | undefined, ask: { from?: unknown; fromKey?: unknown; proof?: unknown }): Promise<Carried> {
+  const { from, fromKey, proof } = ask;
+  if (typeof from !== "string" || from === to) throw new CarryError("Name the app's old DID.", "carry-refused");
+  if (!!toKey !== isKey(fromKey)) throw new CarryError("A salted copy carries only from a salted copy: send the old DID's key.", "carry-refused");
+  const own = await readDidDocument(to);
+  if (!own.reached) throw new CarryError(`Couldn't read ${to}'s document.`, "carry-failed");
+  if (!movedFromDidDocument(own.doc, to).includes(from)) throw new CarryError(`${to}'s document doesn't say it moved from ${from}.`, "carry-refused");
+  const label = isKey(fromKey) ? await labelInChain(from, await chainOf(parent, fromKey)) : await labelIn(from, parent);
+  const old = withLabel(location.origin, label);
+  if (!old) throw new CarryError("This origin isn't an app's.", "carry-refused");
+  return new Promise<Carried>((resolve, reject) => {
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    let finished = false;
+    let carried: Carried = { records: 0, items: 0, files: 0 };
+    let timer = setTimeout(() => finish(new CarryError("The app's old copy didn't answer.", "carry-failed")), READY_MS);
+    const finish = (error?: CarryError) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      removeEventListener("message", onMessage);
+      frame.remove();
+      if (error) reject(error);
+      else resolve(carried);
+    };
+    const post = (type: string) => frame.contentWindow?.postMessage({ type, from, to, ...(isKey(toKey) ? { toKey } : {}), ...(typeof proof === "string" ? { proof } : {}) }, old);
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.contentWindow || e.origin !== old) return;
+      const d = e.data as { type?: unknown; data?: OriginData; why?: unknown } | null;
+      if (d?.type === "appos:carry-ready") {
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(new CarryError("The app's old copy took too long to hand its data over.", "carry-failed")), DATA_MS);
+        post("appos:carry-out");
+      } else if (d?.type === "appos:carry-out") {
+        if (!d.data) return finish();
+        const data = d.data;
+        carried = {
+          records: data.databases.reduce((n, db) => n + db.stores.reduce((m, s) => m + s.keys.length, 0), 0),
+          items: data.local.length,
+          files: data.files.length,
+        };
+        unpackOrigin(data)
+          .then(() => missingHere(data))
+          .then(
+            (missing) => {
+              const lost = missing.records + missing.items + missing.files;
+              if (lost) return finish(new CarryError(`${lost} of the app's records didn't come over: its old copy keeps them.`, "carry-failed"));
+              // All of it is here: the old copy may mark itself carried. A lost appos:carry-noted only means it may
+              // hand the data over again, which adds nothing.
+              clearTimeout(timer);
+              timer = setTimeout(() => finish(), NOTED_MS);
+              post("appos:carry-done");
+            },
+            () => finish(new CarryError("Couldn't store the app's data here.", "carry-failed")),
+          );
+      } else if (d?.type === "appos:carry-noted") {
+        finish();
+      } else if (d?.type === "appos:carry-refused") {
+        finish(new CarryError(`The app's old copy refused: ${typeof d.why === "string" ? d.why : "no reason"}.`, "carry-refused"));
+      } else if (d?.type === "appos:carry-failed") {
+        finish(new CarryError("The app's old copy couldn't read its data.", "carry-failed"));
+      }
+    };
+    addEventListener("message", onMessage);
+    frame.src = `${old}${CARRY_PATH}`;
+    document.body.append(frame);
+  });
+}

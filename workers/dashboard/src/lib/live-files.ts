@@ -65,6 +65,17 @@ export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
   return req((await store("readonly", LIVE_FILES)).get(id));
 }
 
+/** An app moved to another DID (src/lib/did-moves.ts): its live files name the new one. */
+export async function moveLiveFiles(appId: string, did: string): Promise<void> {
+  const files = await store("readwrite", LIVE_FILES);
+  for (const g of (await req(files.getAll())) as LiveFile[]) if (g.app === appId && g.did !== did) files.put({ ...g, did });
+  await new Promise<void>((resolve, reject) => {
+    files.transaction.oncomplete = () => resolve();
+    files.transaction.onerror = () => reject(files.transaction.error);
+  });
+  notifyLiveFilesChanged();
+}
+
 /** An app's live files, most recently opened first. */
 export async function liveFilesOf(appId: string): Promise<LiveFile[]> {
   return sortRecent((await listLiveFiles()).filter((g) => g.app === appId));

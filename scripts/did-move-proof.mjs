@@ -1,0 +1,32 @@
+// The AppOSMovedTo entry an app's old DID document carries to move the app to another DID (AUI-1063,
+// workers/dashboard/src/lib/swbn/identity.ts), with its proof: an Ed25519 signature by one of the old DID's assertion
+// keys over "appos-did-move\n<old>\n<new>". The proof lets every install's old copy check the move after the old
+// document is gone, so the old host can be retired once the host commits the move (workers/cloud/did-moves.ts).
+//
+//   node scripts/did-move-proof.mjs --key <pem> <old DID> <new DID>
+//
+// Prints the entry for the old document and the AppOSMovedFrom entry for the new one. Writes nothing: publishing the
+// documents starts the 72 hours, and is the publisher's call.
+import { createPrivateKey, createPublicKey, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const at = args.indexOf("--key");
+const keyFile = at >= 0 ? args[at + 1] : undefined;
+const [from, to] = args.filter((_, i) => i !== at && i !== at + 1);
+if (!keyFile || !from?.startsWith("did:web:") || !to?.startsWith("did:") || from === to) {
+  console.error("Usage: node scripts/did-move-proof.mjs --key <old DID's Ed25519 key, PEM> <old did:web> <new DID>");
+  process.exit(1);
+}
+const key = createPrivateKey(readFileSync(keyFile));
+if (key.asymmetricKeyType !== "ed25519") {
+  console.error(`${keyFile} is not an Ed25519 key.`);
+  process.exit(1);
+}
+const proof = sign(null, Buffer.from(`appos-did-move\n${from}\n${to}`), key).toString("base64url");
+const raw = createPublicKey(key).export({ format: "jwk" }).x;
+console.log(`Signed by the key whose public half is ${raw} (base64url): the old document's assertionMethod must list it.\n`);
+console.log(`In ${from}'s document, under "service":`);
+console.log(JSON.stringify({ id: `${from}#moved-to`, type: "AppOSMovedTo", serviceEndpoint: to, proof }, null, 2));
+console.log(`\nIn ${to}'s document, under "service":`);
+console.log(JSON.stringify({ id: `${to}#moved-from`, type: "AppOSMovedFrom", serviceEndpoint: from }, null, 2));

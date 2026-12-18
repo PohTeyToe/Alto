@@ -44,7 +44,7 @@ import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootTarget, runsOn } from "./origins";
+import { bootTarget, newPlacement, runsOn } from "./origins";
 import { BOOT_VERSION, ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
@@ -512,8 +512,13 @@ export type EraseMark = "stop" | "load" | "others" | "origin" | "kept";
  * Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts.
  * `mark`: called as each step starts.
  */
-export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">, mark?: (step: EraseMark) => void): Promise<void> {
+export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId" | "movedFrom">, mark?: (step: EraseMark) => void): Promise<void> {
   await eraseOrigin(app, mark);
+  // An app that moved to another DID (src/lib/did-moves.ts): its copy on the old one kept the data it carried over.
+  if (app.movedFrom) {
+    const old = { ...app, bundleId: app.movedFrom, ...(await newPlacement({ bundleId: app.movedFrom, remote: app.remote })) };
+    await eraseOrigin(old).catch(() => {});
+  }
   mark?.("kept");
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });
