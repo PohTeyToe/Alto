@@ -145,17 +145,47 @@ function canonicalOf(name: string, input: Json, cwd: string | undefined): { cano
 
 const STEP_TYPES = new Set(["user", "assistant", "system"]);
 /**
- * A prompt that came while the agent was busy (typed, or a channel's notification) is taken in mid-turn: Claude Code
- * writes it as an `attachment` line of type `queued_command`, not a user line. It is a user line for the fold.
+ * A prompt that came while the agent was busy is taken in mid-turn: Claude Code writes it as an `attachment` line of
+ * type `queued_command` (its prompt a string, or a content list: a pasted image), not a user line. It is a user line
+ * for the fold, by where it came from (`origin.kind`):
+ *
+ *   human (or none)        the person's words: a user step
+ *   channel                a channel's notification (claude-code-channels.ts): meta, as Claude Code marks its own
+ *   task-notification      a background task's end: a system row, `task <status>: <summary>`
+ *   peer                   another agent's message: a system row, `<agent>: <message>`
+ *   anything else          a system row with the prompt as it came; never the person's words
+ *
+ * The prompt and its origin as they came stay in the step's extensions (`queued`).
  */
-const queuedPrompt = (o: Json): string | undefined => (o.type === "attachment" && isObj(o.attachment) && o.attachment.type === "queued_command" ? str(o.attachment.prompt) : undefined);
+const queuedPrompt = (o: Json): string | unknown[] | undefined => {
+  if (o.type !== "attachment" || !isObj(o.attachment) || o.attachment.type !== "queued_command") return undefined;
+  const prompt = o.attachment.prompt;
+  return typeof prompt === "string" || Array.isArray(prompt) ? prompt : undefined;
+};
 const isStepLine = (o: Json) => STEP_TYPES.has(o.type) || queuedPrompt(o) !== undefined;
-/** A queued prompt's line as the user line it stands for (a channel's comes as Claude Code's own: meta, from the system). */
+const TAG = (text: string, tag: string) => new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text)?.[1]?.trim();
+/** A queued prompt's line as the user line it stands for. */
 function asUser(o: Json): Json {
   const prompt = queuedPrompt(o);
   if (prompt === undefined) return o;
-  const channel = isObj(o.attachment) && isObj(o.attachment.origin) && o.attachment.origin.kind === "channel";
-  return { ...o, type: "user", message: { role: "user", content: prompt }, ...(channel && { isMeta: true, promptSource: "system" }) };
+  const origin = isObj(o.attachment) && isObj(o.attachment.origin) ? o.attachment.origin : undefined;
+  const kind = str(origin?.kind) ?? (typeof prompt === "string" && prompt.trimStart().startsWith("<task-notification>") ? "task-notification" : "human");
+  const queued = { origin: origin ?? null, prompt };
+  if (kind === "human") return { ...o, type: "user", message: { role: "user", content: prompt }, queued };
+  const meta = { ...o, type: "user", isMeta: true, promptSource: "system", queued };
+  const text = typeof prompt === "string" ? prompt : "";
+  if (kind === "channel") return { ...meta, message: { role: "user", content: prompt } };
+  if (kind === "task-notification") {
+    const status = TAG(text, "status");
+    const summary = TAG(text, "summary") ?? text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return { ...meta, message: { role: "user", content: `task${status ? ` ${status}` : ""}: ${summary}` } };
+  }
+  if (kind === "peer") {
+    const from = str(origin?.name) ?? str(origin?.from) ?? "agent";
+    const body = str(origin?.body) ?? text.replace(/<\/?agent-message[^>]*>/g, "").trim();
+    return { ...meta, message: { role: "user", content: `${from}: ${body}` } };
+  }
+  return { ...meta, message: { role: "user", content: prompt } };
 }
 const later = (a: string | undefined, b: string | undefined) => (!a ? b : !b ? a : Date.parse(b) > Date.parse(a) ? b : a);
 
@@ -603,7 +633,7 @@ export function claudeCodeFold(options: ClaudeCodeFoldOptions): ClaudeCodeFold {
           push({ step_id: 0, source: c.source, ...(at && { start_time: at, end_time: at }), content: [{ type: "text", text: c.text }], extensions: { [NAMESPACE]: { channel: c.channel }, ...(c.via && { [MESSAGE_NAMESPACE]: { via: c.via } }) } }, n, line);
         return;
       }
-      push({ step_id: 0, source: o.isMeta === true || o.promptSource === "system" ? "system" : "user", ...(at && { start_time: at, end_time: at }), content: rest as ContentPart[] }, n, line);
+      push({ step_id: 0, source: o.isMeta === true || o.promptSource === "system" ? "system" : "user", ...(at && { start_time: at, end_time: at }), content: rest as ContentPart[], ...(o.queued !== undefined && { extensions: { [NAMESPACE]: { queued: o.queued } } }) }, n, line);
       return;
     }
 
