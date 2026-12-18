@@ -21,12 +21,6 @@ allowBuilds:
 # minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # aui-auth 0.4.0 (Dec 12), assistant-ui's own: renewal.ts names the token cookies through its tokenCookieNames (alto#413, AUI-888). Can go after Dec 15.
-  - "aui-auth@0.4.0"
-  # aui-auth 0.5.0 (Dec 12), assistant-ui's own: the cloud holds a CLI's DPoP-bound device token to its proof (verifyRequest). Can go after Dec 15.
-  - "aui-auth@0.5.0"
-  # aui-auth 0.5.1 (Dec 14), assistant-ui's own: a personal host checks token-endpoint DPoP proofs with its dpopProofKey. Can go after Dec 17.
-  - "aui-auth@0.5.1"
   # aui-auth 0.5.2 (Dec 15), assistant-ui's own: a callback that comes again lands signed in, so the dashboard drops its own repair. Can go after Dec 18.
   - "aui-auth@0.5.2"
   # aui-auth 0.5.3 (Dec 18 UTC), assistant-ui's own: the dashboard proves both origins with its ACCOUNTS_OIDC binding. Can go after Dec 21.
