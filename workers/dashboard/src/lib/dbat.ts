@@ -268,25 +268,6 @@ function noteMiss(host: string): void {
   }
 }
 
-/** Bumped to frame this host's broker anew (restartBroker). */
-let brokerRun = 0;
-const brokerRunListeners = new Set<() => void>();
-const BROKER_RESTART_MS = 5_000;
-let restartedAt = 0;
-
-/**
- * Frames this host's broker anew. A broker whose first ask for the shell was refused (login_required: a sign-in that
- * ended or was replaced since it loaded) refuses every app after it, while the shell still reads as signed in; a new one
- * asks again, and gets a new broker cookie for the sign-in there is now. At most once every few seconds.
- */
-export function restartBroker(): void {
-  if (Date.now() - restartedAt < BROKER_RESTART_MS) return;
-  restartedAt = Date.now();
-  brokerRun++;
-  brokerRunListeners.forEach((f) => f());
-}
-const onBrokerRun = (f: () => void) => (brokerRunListeners.add(f), () => void brokerRunListeners.delete(f));
-
 /**
  * The broker's frame, while someone is signed in. Hidden until the broker asks for a tap (interaction_required: storage
  * access, which this host's own shell never needs), then shown whole at the foot of the page: its button counts a click
@@ -296,7 +277,6 @@ export function DbatBroker() {
   const account = useAccount();
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
-  const run = useSyncExternalStore(onBrokerRun, () => brokerRun);
   const signedIn = account.status === "signed-in";
   useEffect(() => {
     if (!signedIn) return;
@@ -319,7 +299,6 @@ export function DbatBroker() {
   }, [signedIn]);
   if (!signedIn) return null;
   return createElement("iframe", {
-    key: run,
     ref,
     name: BROKER_NAME,
     src: "/dbat/frame",

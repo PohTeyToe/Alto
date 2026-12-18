@@ -271,7 +271,7 @@ body.frame main{margin:0;padding:6px 8px;max-width:none}body.frame .row{margin:0
 const BROKER_SCRIPT = `${CLICK_ARMING_SCRIPT}
 const button = document.getElementById("go"), status = document.getElementById("status"), ui = document.getElementById("ui");
 const say = (t) => (status.textContent = t);
-let shell, shellError, shellWaiters = [], access = false, busy = Promise.resolve();
+let shell, shellError, shellAsk, shellWaiters = [], access = false, busy = Promise.resolve();
 const pending = new Map();
 const post = (w, m, o) => { try { w.postMessage(m, o); } catch {} };
 function call(path, requester) {
@@ -307,6 +307,14 @@ async function mint(requester) {
   return call("/dbat/refresh", requester);
 }
 const shellKnown = () => (shell || shellError ? Promise.resolve(shell) : new Promise((done) => { shellWaiters.push(done); setTimeout(() => done(undefined), 15000); }));
+// Apps are served only in a shell that named itself and that the host let use the account. A refusal is this answer's
+// alone: the next app's ask asks again, so a sign-in that came back (or a broker cookie the host renewed) serves it.
+async function askForShell() {
+  const r = await mint(shellAsk);
+  if (r.token || r.error === "interaction_required") { shell = shellAsk.origin; shellError = undefined; }
+  else if (r.error === "login_required" || r.error === "consent_required") shellError = r.error;
+  return r;
+}
 async function serve(source, origin, requester) {
   const r = await mint(requester);
   if (r.token) return post(source, { type: "dbat:token", token: r.token, expires_in: r.expires_in }, origin);
@@ -323,17 +331,17 @@ addEventListener("message", async (e) => {
   // The browser names the sender's origin: that, never words in the message, is whom the answer goes to.
   const origin = e.origin;
   if (e.source === parent && typeof d.client_id === "string") {
-    const r = await mint({ client_id: d.client_id, origin });
-    // Apps are served only in a shell that named itself and that the host let use the account.
-    if (r.token || r.error === "interaction_required") shell = origin;
-    else if (r.error === "login_required" || r.error === "consent_required") shellError = r.error;
+    shellAsk = { client_id: d.client_id, origin };
+    const r = await askForShell();
     shellWaiters.splice(0).forEach((f) => f(shell));
     if (r.token) return post(parent, { type: "dbat:token", token: r.token, expires_in: r.expires_in }, origin);
     if (r.error === "interaction_required") { pending.set(parent, origin); show(); }
     return post(parent, { type: "dbat:error", error: r.error }, origin);
   }
   if (typeof d.did !== "string" || typeof d.chain !== "string") return;
-  const s = await shellKnown();
+  // A shell refused before (signed out, or a sign-in since replaced) is asked about again: the host may say yes now.
+  let s = await shellKnown();
+  if (!s && shellError && shellAsk) s = (await askForShell(), shell);
   if (!s) return post(e.source, { type: "dbat:error", error: shellError || "temporarily_unavailable" }, origin);
   serve(e.source, origin, { did: d.did, chain: d.chain, origin, shell: s });
 });

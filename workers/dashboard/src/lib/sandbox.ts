@@ -51,7 +51,7 @@ import { SDK_REQUESTS } from "./sdk-requests";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
-import { brokerHello, brokerHelloFor, connectHost, hostOffline, restartBroker } from "./dbat";
+import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
 import { onShellHost } from "../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
 
@@ -387,11 +387,9 @@ async function cloudRequest(
     }
     case "appos:sign-in": {
       // Read afresh: a tab open since its sign-in ended still holds "signed-in", and would never go sign in.
-      // Only from the signed-out state: a frame can't bounce a signed-in user away. Signed in, yet the app was
-      // told to sign in: this tab's broker gave up on an earlier sign-in, so it starts over (and its cookie heals).
-      const now = await loadAccount(true);
-      if (now.status === "signed-out") signIn(launchLinks.get(here) ?? `/apps/${here}`);
-      else if (now.status === "signed-in") restartBroker();
+      // Only from the signed-out state: a frame can't bounce a signed-in user away. Signed in, the app's next call
+      // asks the broker again, which asks the host (and the host renews a stale broker cookie).
+      if ((await loadAccount(true)).status === "signed-out") signIn(launchLinks.get(here) ?? `/apps/${here}`);
       return {};
     }
     case "appos:check-update": {
