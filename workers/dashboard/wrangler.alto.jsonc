@@ -1,0 +1,43 @@
+// alto-os.com: Alto's page, on the Worker alto, the same build as appos (wrangler.jsonc, appos.<subdomain>.workers.dev).
+// Everything but the name, workers_dev and routes must match wrangler.jsonc: scripts/deploy-dashboard.mjs refuses to
+// deploy otherwise, and deploys both. Its own origin client at accounts, bound to this Worker's id (assistant-internal
+// apps/accounts/lib/oidc/origin-clients.ts ORIGIN_WORKERS).
+{
+  "name": "alto",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "account_id": "5c52327048f352f85fb041947c406ab4",
+  // www.alto-os.com redirects to the apex (worker.ts). Custom domains change with `wrangler triggers deploy -c
+  // workers/dashboard/wrangler.alto.jsonc` (Deploy's version upload and promote leave them as they are).
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "alto-os.com", "custom_domain": true },
+    { "pattern": "www.alto-os.com", "custom_domain": true }
+  ],
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Every request goes through worker.ts so it can set headers.
+    "run_worker_first": true,
+    // Client-side routes (/dev, /settings, ...) get index.html.
+    "not_found_handling": "single-page-application"
+  },
+  // ALTO_MEMBERS_ONLY: the page, its code and the signed-in cloud routes are for members (workers/dashboard/members-only.ts),
+  // and so is a CLI's sign-in: a verified @assistant-ui.com email, accounts staff, or a verified email the
+  // STORE_EXTRA_MEMBERS secret lists, set on both Workers (`wrangler secret put STORE_EXTRA_MEMBERS -c <each config> --env=""`).
+  // ALTO_MOVED_TO: the shell lives at alto-os.com; this origin's page loads go there (worker.ts movedTo), and it keeps
+  // serving what programs reach by its address (APIs, sign-in callbacks, DID documents, feeds, bundles, the CLI).
+  "vars": { "AUI_ENV": "production", "ALTO_MEMBERS_ONLY": "1", "ALTO_MOVED_TO": "https://alto-os.com", "ALTO_APPS_MOVED": "1" },
+  // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
+  "services": [
+    { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },
+    { "binding": "CLOUD_APP", "service": "appos-cloud", "entrypoint": "AppEntry" }
+  ],
+  // OAuth dynamic client registration and device authorization (POST /oauth/register, /oauth/device_authorization), one
+  // count per client IP: before the cloud's own per-hour count.
+  "ratelimits": [{ "name": "REGISTER_LIMIT", "namespace_id": "4170201", "simple": { "limit": 20, "period": 60 } }],
+  // Sign-in proves this Worker's origin to accounts with its Cloudflare OIDC token (worker.ts): no key to rotate.
+  "oidc_tokens": [{ "binding": "ACCOUNTS_OIDC", "audience": "https://accounts.assistant-ui.com" }],
+  "observability": { "enabled": true }
+}

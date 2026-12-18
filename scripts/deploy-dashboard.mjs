@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Deploys Alto's dashboard Worker, appos (its Worker name from before the Alto rename, kept: workers/dashboard/wrangler.jsonc;
-// app-os is a redirect, workers/app-os/).
+// Deploys Alto's dashboard, one build on two Workers: appos at appos.assistant-ui.workers.dev (its Worker name from before
+// the Alto rename, kept: workers/dashboard/wrangler.jsonc) and alto at alto-os.com (wrangler.alto.jsonc), each its own
+// origin client at accounts, bound to its Worker. Their configs differ only in name, workers_dev and routes: any other
+// difference stops the deploy before anything uploads. app-os is a redirect, workers/app-os/.
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy
-//   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version, not live, its id in <dir>
+//   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version of each, not live, their ids in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
 //                                                       (alto-cli.tgz and .json, from site.mjs) into it instead
 // The site serves the release at /appos-cli.tgz and .json too, the same bytes: installed CLIs from before the Alto rename
 // ask for appos-cli.*, newer ones for alto-cli.*.
-//   node scripts/deploy-dashboard.mjs promote <dir>   puts the version upload wrote in <dir> live: with
+//   node scripts/deploy-dashboard.mjs promote <dir>   puts the versions upload wrote in <dir> live: with
 //                                                       CLOUDFLARE_API_TOKEN, two API calls (the deployment and the
 //                                                       non-versioned settings, as wrangler versions deploy does), in
 //                                                       ~0.5 s where wrangler's takes ~2 s; else wrangler's
@@ -18,10 +20,11 @@
 // Each version's message is ALTO_DEPLOY_SHA when set, and its tag ALTO_DEPLOY_TIME.
 // An upload carries the last day's builds' hashed files over (keepAssets), the shell's and each page's: a version serves only its own static assets, and a page
 // loaded before a deploy still asks for its lazy chunks by their old names.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
+import { readJsonc } from "./jsonc.mjs";
 import { newestBuild } from "./app-store.mjs";
 import { buildFloorFromDidDocument } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { newDocument } from "../workers/dashboard/app-moves.ts";
@@ -33,7 +36,10 @@ if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !di
 }
 /** The live site, whose CLI release a plain deploy keeps. */
 const LIVE = "https://alto-os.com";
-const versionFile = dirArg && join(resolve(dirArg), "alto.json");
+/** The two Workers, the same build: appos (workers.dev) and alto (alto-os.com). */
+const CONFIGS = ["workers/dashboard/wrangler.jsonc", "workers/dashboard/wrangler.alto.jsonc"];
+/** Where `wrangler versions upload` writes each Worker's version id, by its Worker name. */
+const versionFile = (config) => join(resolve(dirArg), `${readJsonc(readFileSync(config, "utf8"), config).name}.version.json`);
 const sha = process.env.ALTO_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
 // The version's tag is its commit's time (ALTO_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
@@ -44,12 +50,27 @@ const run = (cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-const wrangler = (args, env) => run("wrangler", [...args, "-c", "workers/dashboard/wrangler.jsonc", "--env="], env);
+/** wrangler on each config at once; exits with the first failure once all have ended. */
+async function wranglerEach(args, env = () => ({})) {
+  const codes = await Promise.all(
+    CONFIGS.map(
+      (config) =>
+        new Promise((done) =>
+          spawn("wrangler", [...args, "-c", config, "--env="], { stdio: "inherit", env: { ...process.env, ...env(config) } })
+            .on("error", (e) => (console.error(e.message), done(1)))
+            .on("exit", (code) => done(code ?? 1)),
+        ),
+    ),
+  );
+  const failed = codes.find((c) => c !== 0);
+  if (failed !== undefined) process.exit(failed);
+}
 
+checkConfigsMatch();
 if (mode === "promote") {
   const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (token) await promote("workers/dashboard/wrangler.jsonc", uploadedVersion(versionFile), { token });
-  else wrangler(["versions", "deploy", `${uploadedVersion(versionFile)}@100`, "-y", ...message]);
+  if (token) await Promise.all(CONFIGS.map((config) => promote(config, uploadedVersion(versionFile(config)), { token })));
+  else for (const config of CONFIGS) run("wrangler", ["versions", "deploy", `${uploadedVersion(versionFile(config))}@100`, "-y", ...message, "-c", config, "--env="]);
 } else {
   await checkDidFloors();
   if (cliDir) for (const f of ["alto-cli.tgz", "alto-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
@@ -67,14 +88,26 @@ if (mode === "promote") {
     const from = join("workers/dashboard/dist", `alto-cli.${ext}`);
     if (existsSync(from)) copyFileSync(from, join("workers/dashboard/dist", `appos-cli.${ext}`));
   }
-  if (mode === "deploy") wrangler(["deploy", ...message, ...tag]);
+  if (mode === "deploy") await wranglerEach(["deploy", ...message, ...tag]);
   else {
     mkdirSync(resolve(dirArg), { recursive: true });
     keepAssets(join(resolve(dirArg), "..", "kept-assets"));
     // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
-    rmSync(versionFile, { force: true });
-    wrangler(["versions", "upload", ...message, ...tag], { WRANGLER_OUTPUT_FILE_PATH: versionFile });
+    for (const config of CONFIGS) rmSync(versionFile(config), { force: true });
+    await wranglerEach(["versions", "upload", ...message, ...tag], (config) => ({ WRANGLER_OUTPUT_FILE_PATH: versionFile(config) }));
   }
+}
+
+/**
+ * The two Workers serve one build with the same bindings: their configs may differ only in name, workers_dev and routes
+ * (and comments). Checked before anything builds or uploads, so a binding added to one config alone stops the deploy.
+ */
+function checkConfigsMatch() {
+  const [a, b] = CONFIGS.map((config) => {
+    const { name, workers_dev, routes, ...rest } = readJsonc(readFileSync(config, "utf8"), config);
+    return JSON.stringify(rest);
+  });
+  if (a !== b) throw new Error(`deploy-dashboard: ${CONFIGS.join(" and ")} differ beyond name, workers_dev and routes; make them match.`);
 }
 
 /**

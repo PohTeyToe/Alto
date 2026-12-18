@@ -24,7 +24,7 @@
 //   deploy_key             read-only SSH deploy key of assistant-ui/alto
 //   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
 //                          keeps it in its storage and checks it too)
-//   cloudflare_api_token   deploys Alto's Workers (appos, appos-cloud and alto-sandbox)
+//   cloudflare_api_token   deploys Alto's Workers (appos, alto, appos-cloud and alto-sandbox)
 //   alto_cli_release_key   signs the CLI's release (only the sign step has it)
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
