@@ -6,7 +6,7 @@
   "id": "did:web:appos.assistant-ui.workers.dev:apps:docs",
   "verificationMethod": [
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:docs#appos",
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:docs#alto",
       "type": "Multikey",
       "controller": "did:web:appos.assistant-ui.workers.dev:apps:docs",
       "publicKeyMultibase": "z6Mkg2S6MvKU8R7bZLCnPhiNahgRJiEQE8jJf22WYYyhnB5E"
@@ -19,7 +19,7 @@
     }
   ],
   "assertionMethod": [
-    "did:web:appos.assistant-ui.workers.dev:apps:docs#appos",
+    "did:web:appos.assistant-ui.workers.dev:apps:docs#alto",
     "did:web:appos.assistant-ui.workers.dev:apps:docs#mint"
   ],
   "service": [

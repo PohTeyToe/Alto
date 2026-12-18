@@ -16,8 +16,9 @@
 //   document's assertionMethod: embedded, or a "<did>#fragment" into this
 //   same document's verificationMethod, with controller === the DID. Nothing
 //   is fetched to dereference a key. plc.directory writes no assertionMethod:
-//   a did:plc's one key is the Ed25519 "<did>#appos" in verificationMethod,
-//   with controller === the DID (only rotation keys can change it).
+//   a did:plc's key is the Ed25519 "<did>#alto" in verificationMethod (or
+//   "<did>#appos", its name before the Alto rename), with controller === the
+//   DID (only rotation keys can change it).
 //
 // Origin labels (the first DNS label of the sandbox origin, AUI-856)
 //   An app runs on labelIn(id, parent): lowercase base32 (RFC 4648, no
@@ -280,9 +281,13 @@ export function isPlatformHost(host: string): boolean {
  * document's verificationMethod, with controller === the DID. Keys
  * elsewhere (authentication, other documents) don't count. Other key types (P-256,
  * secp256k1) are skipped. A did:plc's (plc.directory writes no assertionMethod):
- * the one Ed25519 verificationMethod "<did>#appos" with controller === the DID;
- * every other key, the secp256k1 atproto key among them, is skipped.
+ * the Ed25519 verificationMethod "<did>#alto", and "<did>#appos" (its name before
+ * the Alto rename), each when it is the only one with its id and its controller
+ * is the DID; every other key, the secp256k1 atproto key among them, is skipped.
  */
+/** A did:plc's signing key's id fragments: "alto", and "appos" from before the Alto rename (a publisher's PLC log may still set only that). */
+const PLC_KEY_FRAGMENTS = ["alto", "appos"];
+
 export function keysFromDidDocument(doc: unknown, did: string): string[] {
   type Method = { id?: unknown; controller?: unknown; publicKeyMultibase?: unknown; publicKeyJwk?: unknown };
   const d = doc as { id?: unknown; verificationMethod?: unknown; assertionMethod?: unknown } | null;
@@ -290,9 +295,13 @@ export function keysFromDidDocument(doc: unknown, did: string): string[] {
   const methods = Array.isArray(d.verificationMethod) ? (d.verificationMethod as Method[]).filter((m) => m && typeof m === "object") : [];
   const keyOf = (m: Method) => parseMultikey(m.publicKeyMultibase) ?? parseJwk(m.publicKeyJwk);
   if (PLC.test(did)) {
-    const appos = methods.filter((m) => m.id === `${did}#appos`);
-    const key = appos.length === 1 && appos[0].controller === did ? keyOf(appos[0]) : undefined;
-    return key?.type === "ed25519" ? [formatKey(key)] : [];
+    const keys: string[] = [];
+    for (const fragment of PLC_KEY_FRAGMENTS) {
+      const named = methods.filter((m) => m.id === `${did}#${fragment}`);
+      const key = named.length === 1 && named[0].controller === did ? keyOf(named[0]) : undefined;
+      if (key?.type === "ed25519") keys.push(formatKey(key));
+    }
+    return [...new Set(keys)];
   }
   if (!Array.isArray(d.assertionMethod)) return [];
   const local = new Map<string, Method>();
@@ -509,8 +518,8 @@ export async function checkIdentity(
         ? `This bundle is not signed by the key its DID (${id}) names.`
         : keys.length === 0
           ? did.method === "plc"
-            ? `No signing key for ${id} at ${did.url}: the document is missing, names another id, or has no Ed25519 key at #appos. ` +
-              "Its publisher adds one with a PLC operation that sets verificationMethods.appos to the signing key's did:key."
+            ? `No signing key for ${id} at ${did.url}: the document is missing, names another id, or has no Ed25519 key at #alto. ` +
+              "Its publisher adds one with a PLC operation that sets verificationMethods.alto to the signing key's did:key."
             : `No signing key for ${id} at ${did.url}: the document is missing, names another id, or lists no Ed25519 key under assertionMethod.`
           : `${id} does not list the key that signed this bundle (${signers.join(", ")}).`,
     );

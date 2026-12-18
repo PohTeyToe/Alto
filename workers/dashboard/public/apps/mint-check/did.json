@@ -6,13 +6,13 @@
   "id": "did:web:appos.assistant-ui.workers.dev:apps:mint-check",
   "verificationMethod": [
     {
-      "id": "did:web:appos.assistant-ui.workers.dev:apps:mint-check#appos",
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:mint-check#alto",
       "type": "Multikey",
       "controller": "did:web:appos.assistant-ui.workers.dev:apps:mint-check",
       "publicKeyMultibase": "z6MkuTXikTS8PMZMcVCXa6LFFWp9oKbdi3hQU3WtGPessDww"
     }
   ],
   "assertionMethod": [
-    "did:web:appos.assistant-ui.workers.dev:apps:mint-check#appos"
+    "did:web:appos.assistant-ui.workers.dev:apps:mint-check#alto"
   ]
 }

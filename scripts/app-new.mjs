@@ -95,7 +95,7 @@ function newApp({ repo, name, title, key, single = false, description = "" }) {
   const multikey = /^Multikey:\s+(\S+)$/m.exec(made)?.[1];
   if (!multikey) throw new Error("app:new: alto keygen didn't print the key's Multikey.");
   mkdirSync(feed, { recursive: true });
-  const vm = `${did}#appos`;
+  const vm = `${did}#alto`;
   const document = {
     "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
     id: did,
