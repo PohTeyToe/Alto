@@ -494,12 +494,12 @@ export class Inbox extends DurableObject<Env> {
     const changed: Record<string, unknown> = {};
     if (convert && before.notices) {
       const list = kv.get<Notice[]>("list")!;
-      changed.list = list;
+      changed.notices = list.filter(unnamedStorageNotice).length;
       kv.put("list", list.filter((n) => !unnamedStorageNotice(n)));
     }
     if (convert && before.picture) {
       const profile = kv.get<Profile>("profile")!;
-      changed.profile = profile;
+      changed.picture = 1;
       kv.put("profile", { ...profile, image: cleanImage(profile.image) });
     }
     return { before, after: count(), changed };

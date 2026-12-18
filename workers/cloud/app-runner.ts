@@ -1682,7 +1682,7 @@ export class AppRunner extends DurableObject<Env> {
    * One-off (old-forms.ts): this file's old forms, counted, and with `convert` brought to the current form: profile
    * pictures on accounts' old host rewritten; share keys from before links and never-expiring live links through
    * #links, as the file's next read would; and a Mail or Calendar file's own Google sign-in from before the host's
-   * revoked and deleted by the app's status(), as the owner's next open would. `changed` keeps what it changed.
+   * revoked and deleted by the app's status(), as the owner's next open would. `changed` names what it changed (ids, roles, digests: never a key or sealed value; the rows are backed up off the cloud).
    */
   async oldForms(convert: boolean): Promise<unknown> {
     const meta = this.#meta();
@@ -1709,16 +1709,18 @@ export class AppRunner extends DurableObject<Env> {
     const changed: Record<string, unknown> = {};
     if (convert && before.pictures) {
       const profiles = this.#kv.get<Record<string, Profile>>("profiles")!;
-      changed.profiles = profiles;
+      changed.profiles = Object.keys(profiles).filter((id) => OLD_PICTURE.test(profiles[id]?.image ?? ""));
       this.#kv.put("profiles", Object.fromEntries(Object.entries(profiles).map(([id, p]) => [id, { ...p, ...(p.image ? { image: cleanImage(p.image) } : {}) }])));
     }
     if (convert && (before.inviteKeys || before.neverExpiringLive)) {
-      changed.links = this.#kv.get("links") ?? null;
-      for (const k of ["invite:editor", "invite:viewer", "invite-link:editor", "invite-link:viewer", OLD_LINKS_ROTATED]) changed[k] = this.#kv.get(k) ?? null;
+      const ids = (l: Record<string, Link>) => Object.values(l).map((x) => ({ id: x.id, role: x.role, live: linkState(x, Date.now()) === "live" }));
+      changed.linksBefore = ids(this.#kv.get<Record<string, Link>>("links") ?? {});
       await this.#links();
+      changed.linksAfter = ids(this.#kv.get<Record<string, Link>>("links") ?? {});
     }
     if (convert && sealedBefore.length) {
-      changed.sealed = sealedBefore;
+      // Names and a digest only, never the sealed values: those stay in the file until status() revokes and deletes them.
+      changed.sealed = await Promise.all(sealedBefore.map(async (r) => ({ name: r.find((v) => typeof v === "string" && ["tokens", "pending", "client"].includes(v)), sha256: await sha256Hex(new TextEncoder().encode(JSON.stringify(r))) })));
       await this.#withFacet((facet) => facet.__altoRpc("status", [], { user: meta.owner, roles: ["owner"] }));
     }
     const { rows: sealedAfter, ...after } = await count();
