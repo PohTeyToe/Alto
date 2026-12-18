@@ -9,7 +9,7 @@
 //     new file's host). The frame never sees that token.
 //   - "seen": what one of the app's own calls answered (its status, the role it says, an AI call refused), for the
 //     shell's notices; an AI refusal is checked with the cloud (aiRefusedSince), never taken on the app's word.
-//   - Data calls and sockets from an app built on @alto-os/sdk 0.0.34 or older, before the direct calls, relayed as
+//   - Data calls and sockets from an app built on @assistant-ui/appos 0.0.34 or older, before the direct calls, relayed as
 //     before (doSocket, deprecated: removed Jan 14, 2027).
 //
 // The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's appos:dbat-build).
@@ -72,7 +72,7 @@ const pathOf = (url: URL) => url.pathname.slice(BASE.length) + url.search;
 type Message =
   | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
   | { op: "abort"; id: number }
-  /** @deprecated The socket relay, for apps on @alto-os/sdk 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
+  /** @deprecated The socket relay, for apps on @assistant-ui/appos 0.0.34 and older; removed Jan 14, 2027 (doSocket). */
   | { op: "ws"; id: number; path: string; protocols: string[] }
   | { op: "ws-send"; id: number; data: string | ArrayBuffer }
   | { op: "ws-close"; id: number; code?: number; reason?: string }
@@ -755,7 +755,7 @@ export function serveBackend(
   }
 
   /**
-   * @deprecated The shell's relay of backend.connect, for apps built on @alto-os/sdk 0.0.34 and older, whose sockets
+   * @deprecated The shell's relay of backend.connect, for apps built on @assistant-ui/appos 0.0.34 and older, whose sockets
    * still come here; a newer client opens its socket straight to the host (@alto-os/sdk directSocket). Removed on
    * Jan 14, 2027, a release after the direct calls.
    */

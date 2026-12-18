@@ -215,8 +215,8 @@ export default withAppOS({ reactStrictMode: true }, { out: "../public/apps/nextj
 pnpm add @alto-os/sdk
 ```
 
-Until 0.0.5, `@alto-os/sdk` was the host side, now
-`@alto-os/host`.
+Until 0.0.5 of `@assistant-ui/appos` (this package's former name), it was also the
+host side, now `@alto-os/host`.
 
 ## Developing it
 

@@ -130,8 +130,8 @@ Make the bundle with the app side's build tools, `@alto-os/sdk`:
 
 ## Install
 
-The host side of appOS, `@alto-os/host` (until 0.0.5, part of
-`@alto-os/sdk`, which is now the app side), on npm:
+The host side of appOS, `@alto-os/host` (formerly `@assistant-ui/appos-host`; until
+0.0.5 of that, part of `@assistant-ui/appos`, now `@alto-os/sdk`, the app side), on npm:
 
 ```sh
 pnpm add @alto-os/host
