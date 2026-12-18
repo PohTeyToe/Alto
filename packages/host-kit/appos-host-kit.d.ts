@@ -802,3 +802,262 @@ export declare const flowCookie: (value: string | null) => string;
 export declare function cookieOf(header: string | null, name: string): string | undefined;
 /** A page for the person when there is no shell to send them back to. */
 export declare function callbackPage(outcome: string): Response;
+
+// --- Agent sessions (workers/cloud/session-core.ts, agents.ts, custom-connections.ts). Kit 33.
+/** The `app` a session's OAuth codes, refresh tokens and access tokens name (never a DID). */
+export declare const SESSION_APP: "agent-session";
+/** A session's id: "as_" and 16 random bytes. */
+export declare const SESSION_ID: RegExp;
+/** The session's MCP server for clients that read the tool list only once: its URL + this. Same grants and tokens. */
+export declare const SESSION_STATIC_SUFFIX: "/static";
+
+/** Synchronous key-value rows, as a Durable Object's ctx.storage.kv. */
+export interface Kv {
+  get<T>(key: string): T | undefined;
+  put(key: string, value: unknown): void;
+  delete(key: string): boolean;
+  list<T>(options: { prefix: string }): Iterable<[string, T]>;
+}
+
+/** One agent's sign-in to a file or a session: kept as hashes, never its tokens. */
+export interface AgentGrant {
+  id: string;
+  user: string;
+  client: string;
+  name: string;
+  kind: "cimd" | "dcr" | "appos";
+  via: "mcp" | "cli" | "git";
+  role: Role;
+  resource: string;
+  device?: string;
+  at: number;
+  used?: number;
+  code?: { hash: string; challenge: string; redirect: string; expiresAt: number; device?: true };
+  codeUsed?: string;
+  refresh?: { hash: string; expiresAt: number };
+  spent?: { hash: string; until: number }[];
+}
+export type AgentView = Pick<AgentGrant, "id" | "user" | "client" | "name" | "kind" | "via" | "role" | "resource" | "device" | "at" | "used">;
+type GrantRefusal = { error: string; description: string; revoked?: AgentGrant };
+/** Agents' grants over one Kv ("agent:<id>" rows): consent, redeem, refresh (rotating; a spent token revokes), check, revoke. */
+export declare class AgentGrants {
+  constructor(kv: Kv);
+  list(): AgentView[];
+  get(id: string): AgentGrant | undefined;
+  consent(
+    input: Omit<AgentGrant, "id" | "at" | "used" | "code" | "codeUsed" | "refresh" | "spent"> & ({ challenge: string; redirect: string } | { deviceCode: { hash: string; expiresAt: number } }),
+  ): Promise<{ grant: string; secret: string; evicted: AgentGrant[] }>;
+  redeem(input: { grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string; roleOf: (user: string) => Role | null }): Promise<{ grant: AgentGrant; role: Role; refresh: string } | GrantRefusal>;
+  userOf(id: string, secret: string, client: string): Promise<string | undefined>;
+  refresh(input: { grant: string; secret: string; client: string; resource?: string; roleOf: (user: string) => Role | null }): Promise<{ grant: AgentGrant; role: Role; refresh: string } | GrantRefusal>;
+  check(id: string, user: string, client: string, resource: string): AgentGrant | undefined;
+  revokeWith(id: string, client: string, proof: { secret: string } | { verified: true }): Promise<AgentGrant | undefined>;
+  revoke(id: string): AgentGrant | undefined;
+  revokeUser(user: string): AgentGrant[];
+}
+
+/** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, node:sqlite as durable-sql.ts runs it). */
+export interface SessionSql {
+  exec(query: string, ...bindings: unknown[]): { one(): Record<string, unknown>; toArray(): Record<string, unknown>[] };
+}
+/** One request through a connection, which the place sends with the connection's key or sign-in added. */
+export interface SessionConnectionRequest {
+  method: "POST";
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+}
+/** A connection's answer, as an app gets it. */
+export interface ConnectionAnswer {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+}
+/** A file or connection open in a session. */
+export interface OpenFile {
+  kind?: "connection";
+  connection?: string;
+  url?: string;
+  readOnly?: true;
+  off?: string[];
+  alias: string;
+  app: string;
+  lw: string;
+  name: string;
+  role: Role;
+  by?: string;
+  aud: string;
+  at: number;
+  tools: { name: string; title?: string; description?: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: Record<string, unknown> }[];
+  events: { name: string; description?: string; payloadSchema?: unknown }[];
+}
+export interface FileToOpen {
+  alias: string;
+  app: string;
+  lw: string;
+  name: string;
+  role: Role;
+  aud: string;
+}
+/** Where a session runs: its storage, alarm, log, its owner's connections and (Cloud only so far) Alto files. */
+export interface SessionPlace {
+  kv: Kv;
+  sql: SessionSql;
+  alarm: { get(): Promise<number | null>; set(at: number): Promise<void> };
+  log(event: string, fields: Record<string, unknown>): void;
+  connections: {
+    list(owner: string): Promise<{ id: string; label: string; url?: string }[]>;
+    call(owner: string, connection: string, request: SessionConnectionRequest): Promise<{ ok: ConnectionAnswer } | { refused: string; message: string }>;
+  };
+  /** Absent: the session opens connections only. */
+  files?: {
+    upstream(f: OpenFile, message: unknown, session: { id: string; owner: string; by?: { grant: string; client: string; name: string } }, signal?: AbortSignal): Promise<Response>;
+    available(owner: string, max: number): Promise<{ file: string; name: string }[]>;
+    toOpen(path: string, role: Role, owner: string, origin: string): Promise<FileToOpen | undefined>;
+  };
+}
+/** Who calls the session's MCP server: the token's person, grant, client and expiry (s), as the host checked it. */
+export interface SessionCaller {
+  user: string;
+  grant: string;
+  client: string;
+  exp: number;
+}
+/** One relayed call, as the session's log keeps it. */
+export interface CallRow {
+  id: number;
+  at: number;
+  file: string;
+  tool: string;
+  by: { name: string; grant: string };
+  ok: boolean;
+  ms: number;
+  detail: string;
+}
+type SessionRefusal = { error: string; message: string; status: number };
+type TokenAnswer = { user: string; role: Role; via: "mcp" | "cli" | "git"; resource: string; refresh: string } | { error: string; description: string };
+/** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
+export declare class SessionCore {
+  constructor(place: SessionPlace);
+  create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean;
+  view(user: string): {
+    id: string;
+    name: string;
+    at: number;
+    url: string;
+    ended?: number;
+    agentsOpen: boolean;
+    logCount: number;
+    files: {
+      alias: string;
+      name: string;
+      app: string;
+      lw: string;
+      role: Role;
+      aud: string;
+      at: number;
+      kind?: "connection";
+      connection?: string;
+      url?: string;
+      by?: string;
+      readOnly: boolean;
+      off: string[];
+      tools: string[];
+      readOnlyTools: string[];
+      events: string[];
+    }[];
+    agents: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; device?: string; at: number; used: number | undefined; connected: boolean }[];
+  } | null;
+  openFile(user: string, input: FileToOpen): Promise<{ file: OpenFile } | SessionRefusal>;
+  openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
+  closeFile(user: string, alias: string): boolean;
+  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown }): boolean;
+  rename(user: string, name: string): boolean;
+  setAgentsOpen(user: string, on: boolean): boolean;
+  log(user: string, before?: number, after?: number): CallRow[] | null;
+  disconnect(user: string, grant: string): boolean;
+  end(user: string): Promise<boolean>;
+  cliGrant(user: string, device: string | undefined): Promise<{ grant: string; refresh: string } | null>;
+  platformAgentConsent(
+    input: { user: string; client: string; name: string; kind: "cimd" | "dcr" | "appos"; via: "mcp" | "cli" | "git"; resource: string; device?: string } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } }),
+  ): Promise<{ grant: string; secret: string; role: Role } | { error: string; description: string }>;
+  platformAgentRedeem(input: { grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }): Promise<TokenAnswer>;
+  platformAgentRefresh(input: { grant: string; secret: string; client: string; resource?: string }): Promise<TokenAnswer>;
+  platformAgentUser(input: { grant: string; secret: string; client: string }): Promise<string | undefined>;
+  platformAgentRevoke(grant: string, client: string, proof: { secret: string } | { verified: true }): Promise<boolean>;
+  platformAgentOf(input: { user: string; grant: string }): Promise<(AgentView & { file: string }) | null>;
+  platformAgentEnd(input: { user: string; grant: string }): Promise<boolean>;
+  alarm(): Promise<void>;
+  serve(request: Request, caller: SessionCaller): Promise<Response>;
+}
+/** What a place's files.upstream throws when a file can't be reached: its message goes to the agent or the person. */
+export declare class SessionUpstreamError extends Error {
+  readonly code?: number;
+  constructor(message: string, code?: number);
+}
+
+// Custom connections
+export type RefusalCode = "bad-request" | "not-configured" | "not-connected" | "not-declared" | "ask" | "denied" | "scope" | "reconnect" | "too-large" | "unavailable" | "no-caller" | "not-found" | "host";
+/** A call Alto won't make; a CustomPlace's egress throws one ("host") for an address it won't reach. */
+export declare class ConnectionRefusal extends Error {
+  readonly code: RefusalCode;
+  constructor(code: RefusalCode, message: string);
+}
+export type ConnectionResult = { ok: ConnectionAnswer } | { refused: RefusalCode; message: string };
+export interface ConnectionInfo {
+  id: string;
+  provider: string;
+  label: string;
+  scopes: string[];
+  url?: string;
+}
+export interface CustomSummary {
+  id: string;
+  label: string;
+  url: string;
+  auth: "none" | "key" | "oauth";
+  app: string;
+  liveWorker?: string;
+  at: number;
+  uses?: Record<string, { name?: string; calls: number; last: number }>;
+  former?: number;
+}
+export interface Sealed {
+  iv: string;
+  ct: string;
+}
+/** Where a person's custom connections are kept (their rows, sealed), and where their traffic may go. */
+export interface CustomPlace {
+  kv: Kv;
+  seal(bound: string, plain: string): Promise<Sealed>;
+  open(bound: string, sealed: Sealed): Promise<string>;
+  configured(): boolean;
+  /** Never follows a redirect; throws ConnectionRefusal "host" for an address it won't reach. */
+  egress(url: URL, init: RequestInit): Promise<Response>;
+}
+export interface CustomCaller {
+  app: string;
+  declared: { custom?: boolean } | undefined;
+  liveWorker?: string;
+  by?: { id: string; name?: string };
+}
+export interface CustomInput {
+  app: string;
+  liveWorker?: string;
+  url: string;
+  label?: string;
+}
+type CustomRefused = { refused: RefusalCode; message: string };
+/** A person's custom connections: a key or MCP's OAuth sign-in (start, then finish with the code), and calls through them. */
+export declare class CustomConnections {
+  constructor(place: CustomPlace);
+  summaries(): CustomSummary[];
+  probe(url: string): Promise<{ oauth: boolean; signIn?: string } | CustomRefused>;
+  add(input: CustomInput, key?: string): Promise<CustomSummary | CustomRefused>;
+  start(input: CustomInput, redirectUri: string, signIn?: string): Promise<{ url: string } | CustomRefused>;
+  finish(code: string, state: string, iss?: string): Promise<CustomSummary | CustomRefused>;
+  remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string }>;
+  memberLeft(id: string, user: string): void;
+  call(caller: CustomCaller, id: unknown, request: unknown): Promise<ConnectionResult>;
+  list(caller: CustomCaller): ConnectionInfo[];
+}

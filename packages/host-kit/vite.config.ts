@@ -12,7 +12,8 @@ export default defineConfig({
     target: "node22",
     minify: false,
     sourcemap: false,
-    rolldownOptions: { output: { entryFileNames: "appos-host-kit.js", format: "es" } },
+    // One file a host vendors: the MCP SDK the custom connections' sign-in imports when it runs goes in it too.
+    rolldownOptions: { output: { entryFileNames: "appos-host-kit.js", format: "es", inlineDynamicImports: true } },
   },
   ssr: { noExternal: true, target: "node" },
 });

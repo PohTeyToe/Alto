@@ -140,11 +140,22 @@ export {
   type KeptClient,
   type OAuthDefinition,
 } from "../../workers/cloud/oauth-signin";
+// Agent sessions (kit 33): the session itself (workers/cloud/session-core.ts SessionCore), as Alto Cloud runs it in a
+// Durable Object, over a SessionPlace a host gives it (its own database, alarm, log and connections' egress); its
+// agents' sign-ins (workers/cloud/agents.ts AgentGrants); and the person's custom connections with their MCP sign-in
+// (workers/cloud/custom-connections.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
+// only unless its place has files.
+export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/session-core";
+export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX } from "../../workers/cloud/agent-sessions";
+export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/agents";
+export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/custom-connections";
+export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/connections";
+
 /** The web shim apps run on (APPOS_SANDBOXES' default): `{key}` is an app's label. */
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 32;
+export const KIT_VERSION = 33;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
@@ -195,4 +206,10 @@ export type _KitTypesMatch = [
   Holds<AllSame<import("./appos-host-kit").BoxCaller, import("./box").BoxCaller>>,
   Holds<AllSame<import("./appos-host-kit").BoxedLiveWorker, import("./box").BoxedLiveWorker>>,
   Holds<AllSame<import("./appos-host-kit").BoxPlatform, import("./box").BoxPlatform>>,
+  Holds<AllSame<import("./appos-host-kit").SessionPlace, import("../../workers/cloud/session-core").SessionPlace>>,
+  Holds<AllSame<import("./appos-host-kit").OpenFile, import("../../workers/cloud/session-core").OpenFile>>,
+  Holds<AllSame<import("./appos-host-kit").CallRow, import("../../workers/cloud/session-core").CallRow>>,
+  Holds<AllSame<import("./appos-host-kit").AgentGrant, import("../../workers/cloud/agents").AgentGrant>>,
+  Holds<AllSame<import("./appos-host-kit").CustomPlace, import("../../workers/cloud/custom-connections").CustomPlace>>,
+  Holds<AllSame<import("./appos-host-kit").CustomSummary, import("../../workers/cloud/connections").CustomSummary>>,
 ];

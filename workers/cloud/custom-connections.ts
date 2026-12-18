@@ -1,0 +1,489 @@
+// A person's custom connections (workers/cloud/connections.ts): servers they chose, each with a key they typed or a
+// sign-in appOS ran there itself (MCP's OAuth: a public PKCE client registered for that one connection), and the
+// requests made through them. Alto Cloud keeps them in the person's ConnectionsAccount (connections-account.ts); a
+// host keeps them from the host kit on its own database. What differs is the CustomPlace: the rows, how a credential is
+// sealed, and where a connection's traffic may go. No Workers imports.
+//
+// Rows: "custom-row:<id>" (one per connection), "custom-states" (sign-ins in progress), "uses:<id>" and "former:<id>"
+// (who of a file's members called through one added for a file).
+import { randomId } from "./b64";
+import type { Kv } from "./agents";
+import {
+  CONNECT_TTL_MS,
+  CUSTOM,
+  CUSTOM_ANSWER_MS,
+  CUSTOM_ID,
+  MAX_CUSTOM,
+  MAX_KEY_CHARS,
+  MAX_LABEL_CHARS,
+  Refusal,
+  answerOf,
+  asRefused,
+  checkCustomRequest,
+  customRefusal,
+  needsRefresh,
+  parseCustomUrl,
+  withCredential,
+  type ConnectionInfo,
+  type ConnectionResult,
+  type ConnectionUse,
+  type CustomSummary,
+  type RefusalCode,
+  type Tokens,
+} from "./connections";
+
+/** How long a server gets to answer one token's revocation. */
+const REVOKE_MS = 10_000;
+
+/** The most people one connection's uses name: a file's member limit. The one whose last call is oldest goes first. */
+const MAX_USERS = 100;
+
+/** A credential as sealed: AES-GCM's iv and ciphertext. */
+export interface Sealed {
+  iv: string;
+  ct: string;
+}
+
+/** Where a person's custom connections are kept, and how their traffic goes out. */
+export interface CustomPlace {
+  kv: Kv;
+  /**
+   * Seals a credential bound to `bound` (and, the place's own part, to the person), so a ciphertext opens only as that
+   * connection of that person; open undoes it, and throws for one bound otherwise.
+   */
+  seal(bound: string, plain: string): Promise<Sealed>;
+  open(bound: string, sealed: Sealed): Promise<string>;
+  /** Whether credentials can be kept here now (Cloud: its sealing secret is set). */
+  configured(): boolean;
+  /**
+   * fetch for a connection's own traffic (its server, and its authorization server while signing in), never following
+   * a redirect, which comes back as the answer. It throws a Refusal ("host") for an address it won't reach: Cloud's
+   * reaches public https hosts only.
+   */
+  egress(url: URL, init: RequestInit): Promise<Response>;
+}
+
+/** Who calls through a connection: an app (by its DID, or SESSION_APP for agent sessions), and for a LiveWorker, its file. */
+export interface CustomCaller {
+  app: string;
+  /** What the app's signed manifest declares (alto.connections): custom connections only when it declares custom. */
+  declared: { custom?: boolean } | undefined;
+  /** The file whose LiveWorker calls; absent for the app's page, which uses its own person's connections. */
+  liveWorker?: string;
+  /** With liveWorker: the person whose request the call is for, counted on a custom connection's uses (#noteUse). */
+  by?: { id: string; name?: string };
+}
+
+/** A custom connection to add: for an app, and for one of its files when a LiveWorker is to use it. */
+export interface CustomInput {
+  app: string;
+  liveWorker?: string;
+  url: string;
+  label?: string;
+}
+
+type Refused = { refused: RefusalCode; message: string };
+
+/** A custom connection's own row: "custom-row:<id>". */
+const CUSTOM_ROW = "custom-row:";
+
+interface CustomRow extends CustomSummary {
+  /** auth "key": the key. auth "oauth": an OAuthSecret as JSON. */
+  secret?: Sealed;
+}
+
+/** A custom connection's sign-in: its tokens, and what refreshing them takes. */
+interface OAuthSecret {
+  tokens: Tokens;
+  /** The authorization server, its metadata as discovered, and appOS's client there (registered for this connection). */
+  issuer: string;
+  metadata?: Record<string, unknown>;
+  client: Record<string, unknown>;
+  resource?: string;
+}
+
+interface CustomState extends CustomInput {
+  at: number;
+  redirectUri: string;
+  /** An OAuthSecret without tokens, and the PKCE verifier, as JSON. */
+  secret: Sealed;
+}
+
+const labelOf = (label: unknown, url: URL) => (typeof label === "string" && label.trim() ? [...label.trim()].slice(0, MAX_LABEL_CHARS).join("") : url.hostname);
+
+export class CustomConnections {
+  readonly #place: CustomPlace;
+  /** One refresh at a time per connection: parallel calls near a token's end share it. */
+  #refreshing = new Map<string, Promise<Tokens>>();
+
+  constructor(place: CustomPlace) {
+    this.#place = place;
+  }
+
+  get #kv() {
+    return this.#place.kv;
+  }
+
+  /** Every custom connection, in the order they were added (their `at`), as Settings shows them: never a credential. */
+  summaries(): CustomSummary[] {
+    return this.#custom().map(({ secret: _s, ...shown }) => {
+      const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${shown.id}`);
+      const former = this.#kv.get<number>(`former:${shown.id}`);
+      return { ...shown, ...(uses ? { uses } : {}), ...(former ? { former } : {}) };
+    });
+  }
+
+  #custom(): CustomRow[] {
+    return [...this.#kv.list<CustomRow>({ prefix: CUSTOM_ROW })].map(([, row]) => row).sort((a, b) => a.at - b.at);
+  }
+  #customRow(id: string): CustomRow | undefined {
+    return this.#kv.get<CustomRow>(CUSTOM_ROW + id);
+  }
+  /** Writes one custom connection; undefined removes it. */
+  #putCustom(id: string, row: CustomRow | undefined) {
+    if (row) this.#kv.put(CUSTOM_ROW + id, row);
+    else this.#kv.delete(CUSTOM_ROW + id);
+  }
+
+  /** The place's egress as the MCP SDK's OAuth calls take it. */
+  #sdkFetch = (input: string | URL, init?: RequestInit) => this.#place.egress(new URL(String(input)), init ?? {});
+
+  #checkInput(input: CustomInput): { url: URL } {
+    if (!this.#place.configured()) throw customRefusal("not-configured");
+    const url = parseCustomUrl(input.url);
+    if (!url) throw customRefusal("bad-request", "A connection's address is an https URL, such as https://mcp.example.com/mcp.");
+    if (this.#custom().length >= MAX_CUSTOM) throw customRefusal("bad-request", `An account keeps at most ${MAX_CUSTOM} connections. Remove one in Settings.`);
+    return { url };
+  }
+
+  async #add(input: CustomInput, url: URL, auth: CustomRow["auth"], secret?: string): Promise<CustomSummary> {
+    const id = `c_${randomId(24)}`;
+    const row: CustomRow = {
+      id,
+      label: labelOf(input.label, url),
+      url: url.href,
+      auth,
+      app: input.app,
+      ...(input.liveWorker ? { liveWorker: input.liveWorker } : {}),
+      at: Date.now(),
+      ...(secret !== undefined ? { secret: await this.#place.seal(`${CUSTOM}:${id}`, secret) } : {}),
+    };
+    this.#putCustom(id, row);
+    const { secret: _s, ...shown } = row;
+    return shown;
+  }
+
+  /** Whether the server at `url` signs people in itself (MCP's OAuth), so appOS's dialog offers that before a key. */
+  async probe(url: string): Promise<{ oauth: boolean; signIn?: string } | Refused> {
+    try {
+      const parsed = parseCustomUrl(url);
+      if (!parsed) throw customRefusal("bad-request", "A connection's address is an https URL.");
+      const { discoverOAuthServerInfo } = await import("@modelcontextprotocol/client");
+      const info = await discoverOAuthServerInfo(parsed, { fetchFn: this.#sdkFetch }).catch((e) => {
+        if (e instanceof Refusal) throw e;
+        return undefined;
+      });
+      const endpoint = info?.authorizationServerMetadata?.authorization_endpoint;
+      // Where the person will sign in, which the dialog names: the server picks its authorization server, which may
+      // be another service's.
+      const signIn = typeof endpoint === "string" && URL.canParse(endpoint) ? new URL(endpoint).hostname : undefined;
+      return { oauth: !!signIn, ...(signIn ? { signIn } : {}) };
+    } catch (e) {
+      return asRefused(e);
+    }
+  }
+
+  /** Adds a custom connection with the key the person typed into appOS's dialog, or with none. */
+  async add(input: CustomInput, key?: string): Promise<CustomSummary | Refused> {
+    try {
+      const { url } = this.#checkInput(input);
+      if (key !== undefined && (typeof key !== "string" || !key.trim() || key.length > MAX_KEY_CHARS || /[\r\n\0]/.test(key))) {
+        throw customRefusal("bad-request", `A key is one line of at most ${MAX_KEY_CHARS} characters.`);
+      }
+      return await this.#add(input, url, key === undefined ? "none" : "key", key?.trim());
+    } catch (e) {
+      return asRefused(e);
+    }
+  }
+
+  /**
+   * Starts a sign-in at the connection's own server (MCP's OAuth): discovers its authorization server, registers
+   * appOS there as a public client for this one connection, and answers the authorize URL with a PKCE challenge and
+   * a state only finish() here accepts, once, for 10 minutes.
+   */
+  async start(input: CustomInput, redirectUri: string, signIn?: string): Promise<{ url: string } | Refused> {
+    try {
+      const { url } = this.#checkInput(input);
+      const sdk = await import("@modelcontextprotocol/client");
+      const fetchFn = this.#sdkFetch;
+      let info;
+      try {
+        info = await sdk.discoverOAuthServerInfo(url, { fetchFn });
+      } catch (e) {
+        if (e instanceof Refusal) throw e;
+        throw customRefusal("unavailable", `${url.hostname} doesn't say how to sign in. Use a key instead.`);
+      }
+      const metadata = info.authorizationServerMetadata;
+      if (!metadata?.authorization_endpoint) throw customRefusal("bad-request", `${url.hostname} offers no sign-in. Use a key instead.`);
+      // The resource the token is for, always (RFC 8707): the server's own name for itself when it is this server, else
+      // its address. An authorization server the app's server names may be another service's: without it, that
+      // service's token for its own API would go to the app's server.
+      const named = info.resourceMetadata?.resource;
+      const resource = typeof named === "string" && URL.canParse(named) && new URL(named).origin === url.origin ? named : url.href;
+      let client;
+      try {
+        client = await sdk.registerClient(info.authorizationServerUrl, {
+          metadata,
+          clientMetadata: { client_name: "Alto", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
+          fetchFn,
+        });
+      } catch (e) {
+        if (e instanceof Refusal) throw e;
+        throw customRefusal("unavailable", `${url.hostname} didn't register Alto for a sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}. Use a key instead.`);
+      }
+      const state = randomId(24);
+      const { authorizationUrl, codeVerifier } = await sdk.startAuthorization(info.authorizationServerUrl, { metadata, clientInformation: client, redirectUrl: redirectUri, state, resource });
+      if (authorizationUrl.protocol !== "https:") throw customRefusal("bad-request", `${url.hostname}'s sign-in page isn't https.`);
+      // The person agreed to sign in where the dialog said (probe): a server that now names another is refused.
+      if (signIn !== undefined && authorizationUrl.hostname !== signIn) throw customRefusal("bad-request", `${url.hostname} now signs people in at ${authorizationUrl.hostname}, not ${signIn}. Add the connection again.`);
+      const now = Date.now();
+      const states = Object.fromEntries(Object.entries(this.#kv.get<Record<string, CustomState>>("custom-states") ?? {}).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
+      const pending = { issuer: info.authorizationServerUrl, metadata, client, resource, codeVerifier };
+      states[state] = {
+        app: input.app,
+        ...(input.liveWorker ? { liveWorker: input.liveWorker } : {}),
+        url: url.href,
+        ...(input.label ? { label: input.label } : {}),
+        at: now,
+        redirectUri,
+        secret: await this.#place.seal(`custom-state:${state}`, JSON.stringify(pending)),
+      };
+      this.#kv.put("custom-states", states);
+      return { url: authorizationUrl.href };
+    } catch (e) {
+      return asRefused(e);
+    }
+  }
+
+  /** Finishes that sign-in with the code and state the server sent the browser back with: the connection, added. */
+  async finish(code: string, state: string, iss?: string): Promise<CustomSummary | Refused> {
+    try {
+      const states = this.#kv.get<Record<string, CustomState>>("custom-states") ?? {};
+      const s = states[state];
+      delete states[state];
+      this.#kv.put("custom-states", states);
+      if (!s || Date.now() - s.at > CONNECT_TTL_MS) throw customRefusal("bad-request", "That sign-in expired or isn't this account's. Add the connection again.");
+      const { url } = this.#checkInput(s);
+      const { codeVerifier, ...kept } = JSON.parse(await this.#place.open(`custom-state:${state}`, s.secret)) as Omit<OAuthSecret, "tokens"> & { codeVerifier: string };
+      const sdk = await import("@modelcontextprotocol/client");
+      let got;
+      try {
+        got = await sdk.exchangeAuthorization(kept.issuer, {
+          metadata: kept.metadata as never,
+          clientInformation: kept.client as never,
+          authorizationCode: code,
+          ...(iss ? { iss } : {}),
+          codeVerifier,
+          redirectUri: s.redirectUri,
+          ...(kept.resource ? { resource: kept.resource } : {}),
+          fetchFn: this.#sdkFetch,
+        });
+      } catch (e) {
+        if (e instanceof Refusal) throw e;
+        throw customRefusal("unavailable", `${url.hostname} refused the sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}.`);
+      }
+      const secret: OAuthSecret = { ...kept, tokens: tokensOf(got) };
+      return await this.#add(s, url, "oauth", JSON.stringify(secret));
+    } catch (e) {
+      return asRefused(e);
+    }
+  }
+
+  /**
+   * Removes a custom connection: its key or tokens are gone from here, so its next call fails "not-found", and a
+   * sign-in's tokens are ended at the server that issued them (#revoke). From an app's page (`app` given) only one
+   * added for that app goes; from a file (`liveWorker` given too) only one added for that file.
+   */
+  async remove(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string }> {
+    const row = this.#customRow(id);
+    if (!row || (app !== undefined && row.app !== app) || (liveWorker !== undefined && row.liveWorker !== liveWorker)) return { removed: false };
+    this.#putCustom(id, undefined);
+    this.#kv.delete(`uses:${id}`);
+    this.#kv.delete(`former:${id}`);
+    if (row.auth === "oauth" && row.secret) {
+      // A refresh under way finishes first, so the tokens it gets are ended too (it finds the row gone).
+      const late = await this.#refreshing.get(id)?.catch(() => undefined);
+      const secret = await this.#place.open(`${CUSTOM}:${id}`, row.secret).then((plain) => JSON.parse(plain) as OAuthSecret, () => undefined);
+      if (secret) await this.#revoke(secret, late ?? secret.tokens);
+    }
+    return { removed: true, app: row.app, ...(row.liveWorker ? { liveWorker: row.liveWorker } : {}) };
+  }
+
+  /**
+   * Ends a sign-in's tokens where they were issued (RFC 7009): the refresh token, then the access token, posted to the
+   * authorization server's revocation_endpoint as the public client that got them. Best effort: a server that names
+   * no such endpoint, doesn't answer in 10 seconds or refuses keeps its tokens until they run out by themselves;
+   * appOS has deleted its copies either way.
+   */
+  async #revoke(secret: OAuthSecret, tokens: Tokens): Promise<void> {
+    const endpoint = secret.metadata?.revocation_endpoint;
+    const client = secret.client.client_id;
+    if (typeof endpoint !== "string" || !URL.canParse(endpoint) || typeof client !== "string") return;
+    const hints: [string, string | undefined][] = [
+      ["refresh_token", tokens.refresh],
+      ["access_token", tokens.access],
+    ];
+    for (const [hint, token] of hints) {
+      if (!token) continue;
+      try {
+        const res = await this.#place.egress(new URL(endpoint), {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+          body: new URLSearchParams({ token, token_type_hint: hint, client_id: client }).toString(),
+          signal: AbortSignal.timeout(REVOKE_MS),
+        });
+        await res.body?.cancel().catch(() => {});
+      } catch {
+        // Best effort: the next token still gets its try.
+      }
+    }
+  }
+
+  /** A custom connection's access token, refreshed first when it is near its end (or when the server said 401: `force`). */
+  async #customAccess(row: CustomRow, force = false): Promise<string | undefined> {
+    if (!row.secret) return undefined;
+    const plain = await this.#place.open(`${CUSTOM}:${row.id}`, row.secret);
+    if (row.auth !== "oauth") return plain;
+    const secret = JSON.parse(plain) as OAuthSecret;
+    if (!force && !needsRefresh(secret.tokens)) return secret.tokens.access;
+    if (!secret.tokens.refresh) {
+      if (force) throw customRefusal("reconnect");
+      return secret.tokens.access;
+    }
+    let refreshing = this.#refreshing.get(row.id);
+    if (!refreshing) {
+      refreshing = (async () => {
+        const sdk = await import("@modelcontextprotocol/client");
+        let got;
+        try {
+          got = await sdk.refreshAuthorization(secret.issuer, {
+            metadata: secret.metadata as never,
+            clientInformation: secret.client as never,
+            refreshToken: secret.tokens.refresh!,
+            ...(secret.resource ? { resource: secret.resource } : {}),
+            fetchFn: this.#sdkFetch,
+          });
+        } catch (e) {
+          if (e instanceof Refusal) throw e;
+          throw customRefusal("reconnect");
+        }
+        const tokens = tokensOf(got);
+        const sealed = await this.#place.seal(`${CUSTOM}:${row.id}`, JSON.stringify({ ...secret, tokens }));
+        // Removed meanwhile: its new tokens are kept nowhere, and remove, which waits for this, ends them.
+        const now = this.#customRow(row.id);
+        if (now) this.#putCustom(row.id, { ...now, secret: sealed });
+        return tokens;
+      })().finally(() => this.#refreshing.delete(row.id));
+      this.#refreshing.set(row.id, refreshing);
+    }
+    return (await refreshing).access;
+  }
+
+  /**
+   * One more call through connection `id` from its file, for `by`: what its adder sees in Settings of who spends their
+   * key. Written before the call goes out, while the row is surely there, so remove never leaves one behind.
+   */
+  #noteUse(id: string, by: { id: string; name?: string }) {
+    const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${id}`) ?? {};
+    const was = uses[by.id];
+    const name = by.name ?? was?.name;
+    uses[by.id] = { ...(name ? { name } : {}), calls: (was?.calls ?? 0) + 1, last: Date.now() };
+    const ids = Object.keys(uses);
+    if (ids.length > MAX_USERS) delete uses[ids.reduce((a, b) => (uses[a]!.last <= uses[b]!.last ? a : b))];
+    this.#kv.put(`uses:${id}`, uses);
+  }
+
+  /**
+   * `user` left the file connection `id` is for: their entry goes, its calls join `former`, so if they come back they
+   * start from none.
+   */
+  memberLeft(id: string, user: string) {
+    const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${id}`);
+    const was = uses?.[user];
+    if (!was || !this.#customRow(id)) return;
+    delete uses[user];
+    if (Object.keys(uses).length) this.#kv.put(`uses:${id}`, uses);
+    else this.#kv.delete(`uses:${id}`);
+    this.#kv.put(`former:${id}`, (this.#kv.get<number>(`former:${id}`) ?? 0) + was.calls);
+  }
+
+  /**
+   * One call through custom connection `id`, for a caller that declares custom connections and that it was added for,
+   * with its key or sign-in added: the server's answer, or a refusal.
+   */
+  async call(caller: CustomCaller, id: unknown, request: unknown): Promise<ConnectionResult> {
+    try {
+      if (typeof id !== "string" || !CUSTOM_ID.test(id)) throw customRefusal("not-found");
+      return await this.#call(caller, id, request);
+    } catch (e) {
+      return asRefused(e);
+    }
+  }
+
+  async #call(caller: CustomCaller, id: string, request: unknown): Promise<ConnectionResult> {
+    if (!caller.declared?.custom) throw customRefusal("not-declared");
+    const row = this.#customRow(id);
+    // Another app's, another file's, removed, or never there: all the same to the caller.
+    if (!row || row.app !== caller.app || (caller.liveWorker !== undefined && row.liveWorker !== caller.liveWorker)) throw customRefusal("not-found");
+    const req = checkCustomRequest(request, row.url);
+    if (caller.liveWorker !== undefined && caller.by) this.#noteUse(id, caller.by);
+    const send = async (token: string | undefined) => {
+      const headers = withCredential(req.url, [new URL(row.url).hostname], req.headers, token);
+      try {
+        return await this.#place.egress(req.url, { method: req.method, headers, body: req.body, signal: AbortSignal.timeout(CUSTOM_ANSWER_MS) });
+      } catch (e) {
+        if (e instanceof Refusal) throw e;
+        throw customRefusal("unavailable");
+      }
+    };
+    let res = await send(await this.#customAccess(row));
+    // A sign-in's token the server no longer takes: one refresh, then the person signs in again.
+    if (res.status === 401 && row.auth === "oauth") {
+      await res.body?.cancel().catch(() => {});
+      // Read again: another call may have refreshed meanwhile, spending the refresh token this row holds. Then its new
+      // token is tried as it is; only a row still the same is refreshed.
+      const now = this.#customRow(id);
+      if (!now) throw customRefusal("not-found");
+      // By value: each read parses a new object. A seal takes a fresh iv, so iv and ct change with every refresh.
+      const same = now.secret?.iv === row.secret?.iv && now.secret?.ct === row.secret?.ct;
+      res = await send(await this.#customAccess(now, same));
+      if (res.status === 401) {
+        await res.body?.cancel().catch(() => {});
+        throw customRefusal("reconnect");
+      }
+    }
+    try {
+      return { ok: await answerOf(res, () => true) };
+    } catch (e) {
+      if (e instanceof Refusal) throw e;
+      throw customRefusal("unavailable");
+    }
+  }
+
+  /** The custom connections `caller` may use: those added for its app (for a LiveWorker, for its file), when it declares them. */
+  list(caller: CustomCaller): ConnectionInfo[] {
+    if (!caller.declared?.custom) return [];
+    return this.#custom()
+      .filter((row) => row.app === caller.app && (caller.liveWorker === undefined || row.liveWorker === caller.liveWorker))
+      .map((row) => ({ id: row.id, provider: CUSTOM, label: row.label, scopes: [], url: row.url }));
+  }
+}
+
+/** An OAuth token answer (RFC 6749) as appOS keeps tokens. */
+function tokensOf(t: { access_token: string; expires_in?: number; refresh_token?: string }): Tokens {
+  return {
+    access: t.access_token,
+    ...(typeof t.expires_in === "number" && t.expires_in > 0 ? { expiresAt: Date.now() + t.expires_in * 1000 } : {}),
+    ...(t.refresh_token ? { refresh: t.refresh_token } : {}),
+  };
+}
