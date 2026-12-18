@@ -44,5 +44,3 @@ minimumReleaseAgeExclude:
   - "@assistant-ui/pinboard@0.21.3"
   # cmdfold 0.1.2 (Dec 18 UTC), assistant-ui's own: an assigned command substitution (k=$(a | b)) lays out its chain. Can go after Dec 21.
   - "cmdfold@0.1.2"
-  # vite 8.4.3 (Dec 14): the whole workspace is on it, one vite (two break apps/static-app.vite.ts's types), since the examples gallery's React and Vite app (create-vite's template) asks for ^8.4.3. Can go after Dec 17.
-  - "vite@8.4.3"
