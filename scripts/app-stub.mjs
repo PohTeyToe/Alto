@@ -256,7 +256,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     cacheDir: join(repo, "node_modules/.vite", `app-stub-${app}`),
     logLevel: "warn",
     server: { strictPort: false },
-    resolve: { alias: [{ find: /^@assistant-ui\/appos$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
+    resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
     define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
