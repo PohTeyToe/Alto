@@ -19,7 +19,7 @@
  * The first after the Alto rename moves its folder from ~/.config/appos to ~/.config/alto, a link staying at the old path.
  */
 import { execFile, spawn } from "node:child_process";
-import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { onPath } from "./proc.ts";
@@ -62,16 +62,32 @@ export function migrateConfig(): string | undefined {
  * The folder was ~/.config/appos before the Alto rename: moved to ~/.config/alto, and a link to it put at the old path,
  * which a CLI from before the rename, and its plugin's hooks, still use. Two renames back to back, so a CLI reading the
  * old path between them is unlikely to find nothing; one that fails leaves the old folder in use (config.ts configDir).
+ * When both are folders (~/.config/alto made beside an old folder that was still in use), the old one's contents merge
+ * in (mergeInto) and the link takes its place; what the new folder has its own copy of stays in ~/.config/appos-left.
  */
 function moveConfig(): void {
   const from = join(configHome(), "appos");
   const to = join(configHome(), "alto");
   try {
-    if (existsSync(to) || !lstatSync(from).isDirectory()) return;
+    if (!lstatSync(from).isDirectory()) return;
   } catch {
     return;
   }
   const link = join(configHome(), `.alto-link-${process.pid}`);
+  if (existsSync(to)) {
+    try {
+      if (!lstatSync(to).isDirectory() || realpathSync(to) === realpathSync(from)) return;
+      mergeInto(from, to);
+      const left = readdirSync(from).length > 0;
+      if (left) renameSync(from, freePath(join(configHome(), "appos-left")));
+      else rmdirSync(from);
+      symlinkSync("alto", link);
+      renameSync(link, from);
+    } catch {
+      rmSync(link, { force: true });
+    }
+    return;
+  }
   try {
     symlinkSync("alto", link);
     renameSync(from, to);
@@ -84,6 +100,64 @@ function moveConfig(): void {
         renameSync(to, from);
       } catch {}
     }
+  }
+}
+
+/** `path`, or the first of `path-2`, `path-3`, … that doesn't exist. */
+const freePath = (path: string): string => {
+  let n = 1;
+  let at = path;
+  while (existsSync(at) || isLink(at)) at = `${path}-${++n}`;
+  return at;
+};
+const isLink = (path: string) => {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** `old` and `kept` together, `kept`'s value wherever both have one (objects merged member by member). */
+const mergedJson = (old: Record<string, unknown>, kept: Record<string, unknown>): Record<string, unknown> => {
+  const out: Record<string, unknown> = { ...old };
+  for (const [k, v] of Object.entries(kept)) out[k] = isPlainObject(v) && isPlainObject(out[k]) ? mergedJson(out[k], v) : v;
+  return out;
+};
+const jsonObject = (file: string): Record<string, unknown> | undefined => {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return isPlainObject(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Moves into folder `to` what only folder `from` has, entry by entry (each a rename, so another alto doing the same at
+ * once finds it gone and goes on), folders both have merged the same way. A JSON object file both have becomes one,
+ * `to`'s values kept where both have one; any other file both have stays in `from`, so nothing of either is lost.
+ */
+function mergeInto(from: string, to: string): void {
+  for (const name of readdirSync(from)) {
+    const src = join(from, name);
+    const dst = join(to, name);
+    try {
+      const there = lstatSync(dst, { throwIfNoEntry: false });
+      const here = lstatSync(src);
+      if (!there) renameSync(src, dst);
+      else if (here.isDirectory() && there.isDirectory()) {
+        mergeInto(src, dst);
+        if (readdirSync(src).length === 0) rmdirSync(src);
+      } else if (here.isFile() && there.isFile() && name.endsWith(".json")) {
+        const old = jsonObject(src);
+        const kept = jsonObject(dst);
+        if (!old || !kept) continue;
+        writeJson(dst, mergedJson(old, kept), there.mode & 0o777);
+        rmSync(src, { force: true });
+      }
+    } catch {}
   }
 }
 
