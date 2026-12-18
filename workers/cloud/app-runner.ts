@@ -37,6 +37,7 @@ import { OAUTH_FLOW_MS, clientInput, errorCode, fileRef, keepFlow, keptClient, n
 import { SIG_PARAM, canonicalPath, signPath, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { cleanImage, cleanName } from "./token";
+import { OLD_PICTURE } from "./old-forms";
 import { NO_STORE, fail, json } from "./answers";
 import { forkAsk, forkCaller, forkTarget } from "./fork";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub } from "./fork-copy";
@@ -1675,6 +1676,53 @@ export class AppRunner extends DurableObject<Env> {
   async #linkKeyOf(l: Link): Promise<string | undefined> {
     if (!l.legacy) return linkKey(this.#linkSecret(), l.id);
     return this.#kv.get<string>(`invite-link:${l.role}`) === l.id ? this.#kv.get<string>(`invite:${l.role}`) : undefined;
+  }
+
+  /**
+   * One-off (old-forms.ts): this file's old forms, counted, and with `convert` brought to the current form: profile
+   * pictures on accounts' old host rewritten; share keys from before links and never-expiring live links through
+   * #links, as the file's next read would; and a Mail or Calendar file's own Google sign-in from before the host's
+   * revoked and deleted by the app's status(), as the owner's next open would. `changed` keeps what it changed.
+   */
+  async oldForms(convert: boolean): Promise<unknown> {
+    const meta = this.#meta();
+    if (!meta) return { meta: false };
+    const google = /:apps:(mail|calendar)$/.test(meta.app) && !!this.#running();
+    const sealed = async (): Promise<unknown[][]> =>
+      this.#asCopier(async (c) => {
+        const table = (await c.schema()).tables.find((t) => t.name === "sealed");
+        return table ? (await c.rows(table)).items : [];
+      });
+    const count = async () => {
+      const profiles = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
+      const links = this.#kv.get<Record<string, Link>>("links") ?? {};
+      const rows = google ? await sealed() : [];
+      return {
+        pictures: Object.values(profiles).filter((p) => OLD_PICTURE.test(p?.image ?? "")).length,
+        inviteKeys: (["editor", "viewer"] as const).filter((r) => this.#kv.get(`invite:${r}`) !== undefined).length,
+        neverExpiringLive: this.#kv.get(OLD_LINKS_ROTATED) === undefined ? neverExpiringLive(links, Date.now()).length : 0,
+        googleTokens: rows.filter((r) => r.includes("tokens")).length,
+        rows,
+      };
+    };
+    const { rows: sealedBefore, ...before } = await count();
+    const changed: Record<string, unknown> = {};
+    if (convert && before.pictures) {
+      const profiles = this.#kv.get<Record<string, Profile>>("profiles")!;
+      changed.profiles = profiles;
+      this.#kv.put("profiles", Object.fromEntries(Object.entries(profiles).map(([id, p]) => [id, { ...p, ...(p.image ? { image: cleanImage(p.image) } : {}) }])));
+    }
+    if (convert && (before.inviteKeys || before.neverExpiringLive)) {
+      changed.links = this.#kv.get("links") ?? null;
+      for (const k of ["invite:editor", "invite:viewer", "invite-link:editor", "invite-link:viewer", OLD_LINKS_ROTATED]) changed[k] = this.#kv.get(k) ?? null;
+      await this.#links();
+    }
+    if (convert && sealedBefore.length) {
+      changed.sealed = sealedBefore;
+      await this.#withFacet((facet) => facet.__altoRpc("status", [], { user: meta.owner, roles: ["owner"] }));
+    }
+    const { rows: sealedAfter, ...after } = await count();
+    return { app: meta.app, deleted: meta.deleted !== undefined, before, after: { ...after, sealedRows: sealedAfter.length }, changed };
   }
 
   /** Revokes a link; when it was still live and `remake`, a new one with its role and lifetime takes its place. */
