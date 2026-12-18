@@ -2,11 +2,20 @@
 // verifyDeploy: signatures, the DID's keys, no downgrade, the actor module), with its LiveWorker module kept beside it.
 // apposd runs only code a kept build carries.
 import { randomBytes } from "node:crypto";
-import { statSync } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { lstatSync, statSync } from "node:fs";
+import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
-import { DeployError, fetchDidDocument, releaseLess, releaseOf, verifyDeploy } from "./kit.ts";
+import {
+  BUNDLE_HASH,
+  DeployError,
+  MAX_BUNDLE_BYTES,
+  fetchDidDocument,
+  releaseLess,
+  releaseOf,
+  verifyDeploy,
+  verifyStoredBundle,
+} from "./kit.ts";
 import type { BuildRow, Store } from "./store.ts";
 
 export const bundlePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.wbn`);
@@ -18,9 +27,41 @@ const onDisk = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFi
  * A kept build apposd can run: its row and both its files. One whose files are gone (a partial restore) counts as not
  * kept, so the host answers bundle-unknown and the shell sends the build again, which restores them (keepBundle).
  */
-export function keptBuild(o: { store: Store; dataDir: string }, hash: string): BuildRow | undefined {
+export async function keptBuild(
+  o: { store: Store; dataDir: string },
+  hash: string,
+): Promise<BuildRow | undefined> {
+  if (!BUNDLE_HASH.test(hash)) return;
   const build = o.store.build(hash);
-  return build && onDisk(bundlePath(o.dataDir, hash)) && onDisk(codePath(o.dataDir, hash)) ? build : undefined;
+  if (!build || !onDisk(codePath(o.dataDir, hash))) return;
+  const bundle = bundlePath(o.dataDir, hash);
+  if (onDisk(bundle)) return build;
+
+  // Earlier hosts kept today's signed bundles under .swbn too. Check just this build against the keys kept with it.
+  const { record, did } = build;
+  if (record.bundleHash !== hash || record.did !== did || record.identity.id !== did) return;
+  const source = join(o.dataDir, "builds", `${hash}.swbn`);
+  const file = lstatSync(source, { throwIfNoEntry: false });
+  if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return;
+  const bytes = await readFile(source);
+  try {
+    if ((await verifyStoredBundle(bytes, record.identity)) !== hash) return;
+  } catch {
+    // A damaged backup still needs the shell's resend.
+    return;
+  }
+
+  // Publish exactly the bytes checked, without replacing a concurrent recovery or upload.
+  const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
+  try {
+    await writeFile(tmp, bytes, { mode: 0o600 });
+    await link(tmp, bundle);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+  } finally {
+    await rm(tmp, { force: true });
+  }
+  return onDisk(bundle) ? build : undefined;
 }
 
 /** The newest of an app's kept builds, by release. */

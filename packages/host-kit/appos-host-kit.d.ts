@@ -69,6 +69,11 @@ export interface Deployed {
   deployedAt: number;
 }
 export declare const MAX_BUNDLE_BYTES: number;
+/** Kit 37: recheck the signatures and files offline. Compare the returned hash with the kept build's. */
+export declare function verifyStoredBundle(
+  bytes: Uint8Array,
+  identity: VerifiedIdentity,
+): Promise<string>;
 /** Sets the response's range headers. A selected range ends at the first byte to exclude. */
 export declare function rangeAnswer(
   rangeHeader: string | null,

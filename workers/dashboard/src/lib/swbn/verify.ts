@@ -95,7 +95,16 @@ export async function verifyBundle(bytes: Uint8Array, options: VerifyOptions = {
   const signed = parseSignedBundle(bytes);
   // The signatures sign the build hash, which lists every response's hash.
   const signers = await verifySignatures(signed);
-  const { base, index, sections, buildHash } = signed.app;
+  await checkFiles(signed);
+  const manifest = readManifest(signed.bundle);
+  checkDid(signed, manifest);
+  const checked = await checkRelease(signed, signers, manifest, options);
+  return { inner: signed.bundle, bundleHash: hex(signed.app.buildHash), ...checked };
+}
+
+async function checkFiles(signed: SignedBundle) {
+  const bytes = signed.bundle;
+  const { base, index, sections } = signed.app;
   // Whole, it is exactly its sections and its length: no byte the hashes don't account for. (parseAppBundle checked
   // the table, and that the responses fill their section after their count.)
   const end = sections.get("responses")!.end;
@@ -109,10 +118,6 @@ export async function verifyBundle(bytes: Uint8Array, options: VerifyOptions = {
       throw new VerifyError("The bundle's files don't match its signed hashes. It may have been changed after signing.");
     }
   }
-  const manifest = readManifest(signed.bundle);
-  checkDid(signed, manifest);
-  const checked = await checkRelease(signed, signers, manifest, options);
-  return { inner: signed.bundle, bundleHash: hex(buildHash), ...checked };
 }
 
 /** Checks 3 and 5: the release may run here, and the DID's keys include a signer. */
@@ -188,6 +193,16 @@ export async function verifyStoredHead(block: Uint8Array | undefined, identity: 
     throw new VerifyError("The stored app no longer matches its verified identity.");
   }
   return head;
+}
+
+/** Recheck a whole stored bundle against its verified identity, offline, and return its build hash. */
+export async function verifyStoredBundle(
+  bytes: Uint8Array,
+  identity: VerifiedIdentity,
+): Promise<string> {
+  const head = await verifyStoredHead(bytes, identity);
+  await checkFiles(head.signed);
+  return hex(head.list.hash);
 }
 
 /** What the parent is told about a verified app. */

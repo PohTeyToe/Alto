@@ -46,9 +46,12 @@ Anything else is refused at `start`, before apposd serves.
   stand.
 - **Runs only code a signed bundle carries.** Each build the shell sends is checked with appOS's own deploy checks:
   the signature, the app's DID and its keys (did:key, or did:web fetched from its publisher), and no downgrade.
-  apposd runs the LiveWorker module out of that build, and nothing else. If a restore leaves the signed bundle or
-  its LiveWorker module missing from `builds/`, apposd answers that build as `bundle-unknown` (409), so the shell sends
-  it again and the missing files are restored. A file whose own build lost its files moves to the build the shell
+  apposd runs the LiveWorker module out of that build, and nothing else. On first use after an upgrade, apposd can
+  recover a missing `<hash>.wbn` from a signed bundle an earlier host kept as `<hash>.swbn`. It checks the 64-digit
+  build hash, signatures and file contents offline using the saved build and keys. The original stays in place.
+  If a restore leaves the signed bundle or its LiveWorker module missing from `builds/`, apposd answers
+  `bundle-unknown` (409). The shell sends the build again to restore the missing files.
+  A file whose own build lost its files moves to the build the shell
   runs, unless that build is older than the newest one the file already ran: then it answers `build-gone` (409) until
   a shell that runs the file's build sends it again, since older code never runs on data a newer build upgraded.
 - **Gives each file a Pinboard instance and a box.** The instance (`@assistant-ui/pinboard`) starts on the first RPC

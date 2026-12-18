@@ -252,7 +252,7 @@ export function fileObject(o: FilesOptions) {
     };
 
     const start = async (row: FileRow): Promise<Live> => {
-      const build = keptBuild(o, row.build);
+      const build = await keptBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
       const previous = row.ran && row.ran !== row.build ? o.store.build(row.ran) : undefined;

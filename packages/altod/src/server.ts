@@ -187,19 +187,28 @@ export async function createApposd(options: ApposdOptions) {
    * The build the shell runs (x-appos-client-hash) against the file's: a newer one the host keeps moves the file to it.
    * A file never moves to a build older than file.ran, the newest build its data has run.
    */
-  function gate(file: FileRow, hash: string | null): Response | undefined {
+  async function gate(file: FileRow, hash: string | null): Promise<Response | undefined> {
     if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
-    const build = keptBuild({ store, dataDir }, hash);
+    const build = await keptBuild({ store, dataDir }, hash);
     if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
     if (hash === file.build) return undefined;
     const running = store.build(file.build);
     // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
     const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
-    if (!newer && running && keptBuild({ store, dataDir }, file.build)) return undefined;
+    if (!newer && running && (await keptBuild({ store, dataDir }, file.build))) return undefined;
+    // Recovery can take long enough for another call to switch builds or delete the file.
+    const current = store.file(file.id);
+    if (!current) return fail(404, "no-actor", "There's no such live file here.");
+    if (current.build !== file.build) return gate(current, hash);
     // The file's build can't run here (its files are gone). The shell's own build takes over unless the file's data
     // already ran a newer build than it: older code never runs on data a newer build's onUpgrade changed.
-    const ran = file.ran && store.build(file.ran);
-    if (!newer && file.ran && hash !== file.ran && (!ran || releaseLess(releaseOf(build.record), releaseOf(ran.record))))
+    const ran = current.ran && store.build(current.ran);
+    if (
+      !newer &&
+      current.ran &&
+      hash !== current.ran &&
+      (!ran || releaseLess(releaseOf(build.record), releaseOf(ran.record)))
+    )
       return fail(409, "build-gone", "This file ran a newer build of the app than this one, and its build's files are gone from this host. Open it from an appOS that runs that build; it sends the build again.", { hash: file.build });
     store.setBuild(file.id, hash, now());
     return undefined;
@@ -258,7 +267,8 @@ export async function createApposd(options: ApposdOptions) {
         }
         case "_rpc": {
           if (method !== "POST") return fail(405, "method", "POST.");
-          const refused = gate(file, request.headers.get("x-appos-client-hash")) ?? classGone(id);
+          const refused =
+            (await gate(file, request.headers.get("x-appos-client-hash"))) ?? classGone(id);
           if (refused) return refused;
           const bytes = await readBytes(request, RPC_BYTES);
           if (!bytes) return fail(413, "too-big", "Request bodies are capped at 1 MB.");
@@ -287,7 +297,7 @@ export async function createApposd(options: ApposdOptions) {
     if ((request.headers.get("upgrade") ?? "").toLowerCase() === "websocket") {
       return fail(501, "no-sockets", "Live sockets to files on this host aren't supported yet.");
     }
-    const refused = gate(file, request.headers.get("x-appos-client-hash")) ?? classGone(id);
+    const refused = (await gate(file, request.headers.get("x-appos-client-hash"))) ?? classGone(id);
     if (refused) return refused;
     const body = method === "GET" || method === "HEAD" ? undefined : await readBytes(request, FETCH_BYTES);
     if (body === undefined && method !== "GET" && method !== "HEAD")
@@ -408,7 +418,7 @@ export async function createApposd(options: ApposdOptions) {
       if (!CLASS_RE.test(className)) return fail(400, "bad-class", "Not a class name.");
       const hash = request.headers.get("x-appos-client-hash");
       if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
-      const build = keptBuild({ store, dataDir }, hash);
+      const build = await keptBuild({ store, dataDir }, hash);
       if (!build || build.did !== app) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
       if (!build.record.backend?.classes.includes(className)) return fail(404, "no-class", `This app's backend has no class ${className}.`);
       if (url.searchParams.has("home")) {
@@ -487,7 +497,8 @@ export async function createApposd(options: ApposdOptions) {
   // path the shell takes as a signed bundle (files.ts bundlePath).
   http.get("/apps/:file", async (c) => {
     const m = /^(.+)\.wbn$/.exec(c.req.param("file"));
-    if (!m || !BUNDLE_HASH.test(m[1]!) || !keptBuild({ store, dataDir }, m[1]!)) return fail(404, "no-bundle", "No such build here.");
+    if (!m || !(await keptBuild({ store, dataDir }, m[1]!)))
+      return fail(404, "no-bundle", "No such build here.");
     const bundle = await openAsBlob(bundlePath(dataDir, m[1]!));
     const headers = new Headers({ ...cors(), "content-type": "application/webbundle" });
     // HEAD describes the whole bundle. An If-Range validator can't match without an ETag or Last-Modified.
