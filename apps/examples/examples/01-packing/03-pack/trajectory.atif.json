@@ -785,7 +785,8 @@
                           "path": "site/manifest.webmanifest",
                           "mode": "write",
                           "fd": "stdout",
-                          "bytes": 94
+                          "bytes": 94,
+                          "before": ""
                         }
                       ]
                     },
@@ -805,7 +806,8 @@
                           "path": "package.json",
                           "mode": "write",
                           "fd": "stdout",
-                          "bytes": 196
+                          "bytes": 196,
+                          "before": ""
                         }
                       ]
                     },

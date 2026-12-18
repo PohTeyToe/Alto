@@ -265,19 +265,26 @@ static int list_of(char *path, size_t size) {
 static int redirect_count;
 
 /**
- * Before O_TRUNC replaces an existing regular UTF-8 file (up to CAP bytes), copy it to /trace/bakeoff/before/<id>.txt
- * so a viewer can diff what the redirection changed. Sets `id` and returns 1 on success, 0 otherwise.
+ * Before O_TRUNC replaces a regular UTF-8 file (up to CAP bytes), copy it to /trace/bakeoff/before/<id>.txt so a
+ * viewer can diff what the redirection changed. Returns 1 when snapshotted (sets `id`), 2 when the path was
+ * confirmed absent (ENOENT) or an empty regular file (before is ""), or 0 when unknown/skipped.
  */
 static int snapshot_before(const char *path, char *id, size_t id_size) {
   // Only a regular file is opened to read: opening a FIFO to read waits for a writer (bash itself, stuck here), and
   // opening a device can act on it. O_NONBLOCK covers what the path became in between.
   struct stat st;
-  if (fstatat(AT_FDCWD, path, &st, 0) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > CAP) return 0;
+  if (fstatat(AT_FDCWD, path, &st, 0) != 0) return errno == ENOENT ? 2 : 0;
+  if (!S_ISREG(st.st_mode) || st.st_size > CAP) return 0;
+  if (st.st_size == 0) return 2;
   int src = real_open(path, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
   if (src < 0) return 0;
-  if (fstat(src, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > CAP) {
+  if (fstat(src, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > CAP) {
     real_close(src);
     return 0;
+  }
+  if (st.st_size == 0) {
+    real_close(src);
+    return 2;
   }
   size_t len = (size_t)st.st_size;
   unsigned char *buf = malloc(len);
@@ -325,7 +332,7 @@ static int snapshot_before(const char *path, char *id, size_t id_size) {
 }
 
 /** bash opened `path` to write, for the command it is at: say so, and list it to measure later (grown). */
-static void redirected(int fd, const char *path, int flags, const char *before_id) {
+static void redirected(int fd, const char *path, int flags, int before_kind, const char *before_id) {
   struct stat st;
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) return;
   char id[24], abs[1024], cwd[768], a[2100], line[4096], list[160];
@@ -334,6 +341,7 @@ static void redirected(int fd, const char *path, int flags, const char *before_i
   if (path[0] == '/') snprintf(abs, sizeof abs, "%s", path);
   else snprintf(abs, sizeof abs, "%s/%s", getcwd(cwd, sizeof cwd) ? cwd : ".", path);
   json(a, sizeof a, abs);
+  const char *before_field = before_kind == 1 ? ",\"before\":1" : before_kind == 2 ? ",\"before\":0" : "";
   emit(
     line,
     snprintf(
@@ -346,7 +354,7 @@ static void redirected(int fd, const char *path, int flags, const char *before_i
       a,
       flags & O_APPEND ? 1 : 0,
       (long long)st.st_size,
-      before_id ? ",\"before\":1" : ""
+      before_field
     )
   );
   if (fd < 1024) snprintf(sinks[fd], sizeof sinks[fd], "%s", id);
@@ -440,9 +448,9 @@ int open(const char *path, int flags, ...) {
     int fd = real_open(path, flags, mode);
     if (fd >= 0) {
       int saved = errno;
-      redirected(fd, path, flags, had_before ? id : NULL);
+      redirected(fd, path, flags, had_before, had_before == 1 ? id : NULL);
       errno = saved;
-    } else if (had_before) {
+    } else if (had_before == 1) {
       int saved = errno;
       char dest[96];
       snprintf(dest, sizeof dest, "/trace/bakeoff/before/%s.txt", id);

@@ -137,7 +137,10 @@ const CLEAR = ":host { --diffs-light-bg: transparent; --diffs-dark-bg: transpare
  * step (2) in from the line that opens it, its closing word under that line. Indent guides are drawn over the
  * whole command (useGuides).
  */
-const shifted = (p: Piece) => (p.shift ? `[data-line] { margin-inline-start: ${p.shift}ch; }` : "");
+const shifted = (p: Piece) => {
+  const ch = p.body ? 2 : p.shift;
+  return ch ? `[data-line] { margin-inline-start: ${ch}ch; }` : "";
+};
 
 /**
  * A command's lines with no padding above or before them, so its first line sits beside its icon and its text starts
@@ -302,7 +305,9 @@ interface Piece {
   /** The path a heredoc writes (`cat > vite.config.ts <<'EOF'`), and its opening line in the folded command. */
   target?: string;
   openLine?: number;
-  /** The file's contents before this heredoc overwrote it (from Bakeoff's redirect record), to render as a diff. */
+  quoted?: boolean;
+  stripTabs?: boolean;
+  /** The file's contents before this heredoc overwrote it (from Bakeoff's redirect record; "" for a new/empty file), to render as a diff. */
   before?: string;
   /** The heredoc this piece's last line opens: where `<<'EOF'` is on it, and its length. Or `closes`: the piece is
    * the line that ends one, the word alone. */
@@ -344,6 +349,8 @@ function pieces(command: string): Piece[] {
         shift: at + 2,
         body: true,
         openLine: i,
+        quoted: Boolean(open[1]),
+        stripTabs: open[0].startsWith("<<-"),
         from: i + 1,
       });
     }
@@ -723,7 +730,7 @@ function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[
     const close = closes.get(i);
     const last = close !== undefined && close >= 0 ? close : i;
     const hit = ran.get(i) ?? "skipped";
-    const pipes = /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd());
+    const pipes = /(?:^|[^|])\|&?$/.test(lines[i]!.trimEnd()) || (last !== i && /(?:^|[^|])\|&?$/.test(lines[last]!.trimEnd()));
     out.push({ line: i, start, endLine: last, end: last === i ? end : lines[last]!.length, role: statementRole(l.slice(start, end), hit), ran: hit, ...(pipes && { pipedTo: "" }) });
   });
   for (let i = 0; i < out.length; i++) {
@@ -735,11 +742,12 @@ function statementsOf(lines: string[], parts: Piece[], recorded: BakeoffCommand[
   return out;
 }
 
-/** Attaches `before` text from recorded redirects to heredoc body pieces that overwrote an existing file. */
+/** Attaches `before` text from recorded redirects to heredoc body pieces that overwrote or created a file. */
 function attachBefore(parts: Piece[], statements: Statement[] | undefined): Piece[] {
   if (!statements?.length) return parts;
   return parts.map((p) => {
     if (!p.body || p.openLine === undefined) return p;
+    if (!p.quoted && /[$`\\]/.test(p.text)) return p;
     const stmt = statements.find((s) => s.line === p.openLine);
     if (!stmt || stmt.ran === "skipped") return p;
     const writes = (stmt.ran.redirects ?? []).filter((r) => r.mode === "write" && r.fd === "stdout" && r.before !== undefined);
@@ -748,7 +756,7 @@ function attachBefore(parts: Piece[], statements: Statement[] | undefined): Piec
     const match =
       (target ? writes.find((r) => r.path === target || r.path.endsWith(`/${target}`)) : undefined) ??
       (writes.length === 1 ? writes[0] : undefined);
-    return match ? { ...p, before: match.before } : p;
+    return match?.before !== undefined ? { ...p, before: match.before } : p;
   });
 }
 
@@ -796,7 +804,7 @@ function useStatementBoxes(ref: RefObject<HTMLSpanElement | null>, parts: Piece[
         for (let g = s.line; g <= s.endLine; g++) {
           const pieceIdx = parts.findIndex((p) => g >= p.from && g < p.from + p.text.split("\n").length);
           const piece = parts[pieceIdx];
-          if (piece?.before !== undefined) {
+          if (piece?.body) {
             const el = box.querySelectorAll<HTMLElement>(".shell-piece")[pieceIdx];
             if (!el) return;
             const r = el.getBoundingClientRect();
@@ -1052,12 +1060,18 @@ function marksOf(p: Piece, statements: Statement[]): string {
   const count = p.text.split("\n").length;
   const rules: string[] = [];
   statements.forEach((s, idx) => {
-    if (s.line < p.from || s.line >= p.from + count) return;
-    const lineNum = s.line - p.from + 1;
-    if (s.ran === "skipped") {
-      rules.push(`[data-line="${lineNum}"] { opacity: 0.45; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }`);
-    } else if (s.role === "read") {
-      rules.push(`[data-line="${lineNum}"] { opacity: var(--st-all, var(--st-${idx}, 0.48)); transition: opacity 0.12s ease; }`);
+    const start = Math.max(s.line, p.from);
+    const end = Math.min(s.endLine, p.from + count - 1);
+    if (start > end) return;
+    for (let g = start; g <= end; g++) {
+      const lineNum = g - p.from + 1;
+      if (s.ran === "skipped") {
+        if (g === s.line) {
+          rules.push(`[data-line="${lineNum}"] { opacity: 0.45; text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }`);
+        }
+      } else if (s.role === "read") {
+        rules.push(`[data-line="${lineNum}"] { opacity: var(--st-all, var(--st-${idx}, 0.48)); transition: opacity 0.12s ease; }`);
+      }
     }
   });
   return rules.join(" ");
@@ -1094,13 +1108,14 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
       observer?.disconnect();
     };
   }, [p.opens?.at, p.opens?.length, p.before]);
+  const outer = p.body ? Math.max(0, (p.shift ?? 2) - 2) : 0;
   if (p.before !== undefined) {
-    const outer = Math.max(0, (p.shift ?? 2) - 2);
+    const afterText = p.stripTabs ? p.text.split("\n").map((l) => l.replace(/^\t+/, "")).join("\n") : p.text;
     return (
       <span ref={el} className="shell-piece shell-diff" data-diff="" data-base={p.shift ?? 2} data-from={p.from} style={outer ? { marginInlineStart: `${outer}ch` } : undefined}>
         <MultiFileDiff
-          oldFile={{ name: p.name, contents: `${p.before.replace(/\n$/, "")}\n` }}
-          newFile={{ name: p.name, contents: `${p.text.replace(/\n$/, "")}\n` }}
+          oldFile={{ name: p.name, contents: p.before === "" ? "" : `${p.before.replace(/\n$/, "")}\n` }}
+          newFile={{ name: p.name, contents: afterText === "" ? "" : `${afterText.replace(/\n$/, "")}\n` }}
           options={{
             theme: THEMES,
             diffStyle: "unified",
@@ -1115,7 +1130,7 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
     );
   }
   return (
-    <span ref={el} className="shell-piece" data-base={p.body ? (p.shift ?? 2) : (p.shift ?? 0)} data-from={p.from}>
+    <span ref={el} className="shell-piece" data-base={p.body ? (p.shift ?? 2) : (p.shift ?? 0)} data-from={p.from} style={outer ? { marginInlineStart: `${outer}ch` } : undefined}>
       <File
         file={{ name: p.name, contents: p.text, lang: p.lang }}
         options={{
