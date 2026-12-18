@@ -5,6 +5,12 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.3 (unreleased)
+
+- A `did:plc` app's signing key is the Ed25519 key at `<did>#alto` in its DID document, set with
+  `verificationMethods.alto` in a PLC operation. `<did>#appos`, its name before the Alto rename, is still read, so
+  apps whose PLC log sets only that keep loading.
+
 ## 0.0.2
 
 - Breaking: `<AppOSApp>` (`./react`) is `<AltoApp>`, with `AltoAppProps` (was `AppOSAppProps`), with no alias.
