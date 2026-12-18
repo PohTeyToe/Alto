@@ -215,19 +215,21 @@ function useTelemetry(status: string, complete: boolean, chunks: number, cached:
   const lostAt = useRef<number | undefined>(undefined);
   const wasConnected = useRef(false);
   useEffect(() => {
-    if (status === "connected") wasConnected.current = true;
-    else if (wasConnected.current && lostAt.current === undefined) lostAt.current = Date.now();
+    if (status === "connected") {
+      // Back after a loss: a rebuilt host may serve what this code can't load, so look before the document comes again.
+      if (lostAt.current !== undefined) reloadIfRebuilt();
+      wasConnected.current = true;
+    } else if (wasConnected.current && lostAt.current === undefined) lostAt.current = Date.now();
   }, [status]);
   useEffect(() => {
     if (!complete || lostAt.current === undefined || status !== "connected") return;
     tell({ event: "reconnect", ms: Date.now() - lostAt.current, chunks, cached });
     lostAt.current = undefined;
-    reloadIfRebuilt();
   }, [complete, status, chunks, cached]);
 }
 
 /**
- * After a reconnect: the host may have restarted on a rebuilt viewer, and a page left open would keep running this
+ * As a connection comes back: the host may have restarted on a rebuilt viewer, and a page left open would keep running this
  * code, the fixes since never reaching it (nomOS PF-773, Dec 18). Loads the page again when its page no longer loads this script.
  */
 function reloadIfRebuilt() {
