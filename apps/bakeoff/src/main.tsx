@@ -13,14 +13,14 @@ import "./styles.css";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Button, confirm, ConfirmButton, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "alto-ui";
-import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, CircleStop, Clock, Cloud, Cpu, FileCode, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck, SquareTerminal, Trash2 } from "lucide-react";
+import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, CircleStop, Clock, Cloud, Cpu, FileCode, FlaskConical, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck, SquareTerminal, Trash2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import manifest from "../manifest.json";
 import { MODES, PLACES, type Mode, type Place as RunsOn } from "../backend/src/craft";
 import { DETAIL_PROTOCOL, type Commands, type State } from "../backend/src/host";
-import { AGENTS, EFFORTS, MODELS, defaultModel, type Agent, type Detail, type Run, type RunBase } from "../backend/src/store";
+import { AGENTS, EFFORTS, MODELS, TESTS, TEST_NAMES, defaultModel, type Agent, type Detail, type Run, type RunBase, type Test } from "../backend/src/store";
 import { baseOfQuery, defaultBase, type Base } from "./compare";
 import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";
@@ -149,6 +149,12 @@ function Facts({ run }: { run: Run }) {
               {`${run.effort} effort`}
             </span>
           )}
+          {run.test && (
+            <span className={fact}>
+              <FlaskConical aria-hidden />
+              {`${TEST_NAMES[run.test]} test`}
+            </span>
+          )}
         </>
       )}
       {run.runner && (
@@ -218,11 +224,12 @@ const JOBS: Record<Job, { label: string; icon: typeof Bot }> = { build: { label:
 /** The file open here, for the composer's kept words (alto-ui/kept): one for a new run, one per run to run again. */
 let fileId = "";
 const composerKey = (from?: number) => `bakeoff:new-run:${fileId}:${from ?? "new"}`;
-type KeptRun = { prompt: string; job: Job; target: string; base?: string };
+type KeptRun = { prompt: string; job: Job; target: string; base?: string; test?: Test };
 
 /**
  * The composer: the job, the prompt, growing with it, and under it the agent, model and effort pickers (for a craft
- * run, a web address to study and the mode; it runs here, `on`) and the send button.
+ * run, a web address to study and the mode; it runs here, `on`) and the send button. While it's empty, Bakeoff's tests
+ * (store.ts TESTS) and example prompts to start from; a test fills in its prompt and base, and the run is labeled with it.
  */
 function NewRun({ client, from }: { client: Client; from?: Run }) {
   const offered = offeredAgents(client.state?.agents);
@@ -244,6 +251,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   const [baseWords, setBaseWords] = useState(left?.base ?? fromBase);
   // The base's setup: one shell command line, run before the agent starts; empty, the base's own (its bakeoff.json).
   const [setupWords, setSetupWords] = useState(from?.base?.setup?.join(" && ") ?? "");
+  const [test, setTest] = useState<Test | undefined>(left ? left.test : from?.test);
   const [mode, setMode] = useState<Mode>(from?.craft?.mode ?? "clean");
   const on: RunsOn = "local";
   const [problem, setProblem] = useState<string>();
@@ -259,8 +267,8 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   useEffect(() => {
     if (sent.current) return;
     const typed = prompt !== (from?.prompt ?? "") || target !== (from?.craft?.target ?? "") || baseWords !== fromBase;
-    keep(key, typed && (prompt.trim() || target.trim() || baseWords.trim()) ? { prompt, job, target, base: baseWords } : undefined);
-  }, [key, prompt, job, target, baseWords]);
+    keep(key, typed && (prompt.trim() || target.trim() || baseWords.trim()) ? { prompt, job, target, base: baseWords, ...(test && { test }) } : undefined);
+  }, [key, prompt, job, target, baseWords, test]);
   // An agent no runner runs any more (its runner came back without it) waits for another pick, never a stuck run.
   const gone = job === "build" && !(agent in offered);
   // One run per send: a second click or ⌘↵ while it's on its way doesn't queue another.
@@ -283,7 +291,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
       return b && { ...b, ...setup };
     };
     Promise.resolve()
-      .then(() => (job === "craft" ? client.commands.craft(prompt, address || undefined, mode, on) : client.commands.start(prompt, agent, model, effort, base())))
+      .then(() => (job === "craft" ? client.commands.craft(prompt, address || undefined, mode, on) : client.commands.start(prompt, agent, model, effort, base(), test)))
       .then(
         ({ id }) => {
           sent.current = true;
@@ -344,6 +352,13 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
               <Picker label="Mode" icon={MODE_ICONS[mode]} value={mode} options={MODES} onPick={(m) => setMode(m as Mode)} />
             ) : (
               <>
+                {test && (
+                  <button type="button" title="Not a test: drop the label" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-foreground/[0.06] px-2.5 text-meta font-medium text-foreground outline-none hover:bg-foreground/[0.1] focus-visible:ring-2 focus-visible:ring-ring/50" onClick={() => setTest(undefined)}>
+                    <FlaskConical aria-hidden className="size-3.5 shrink-0" />
+                    {`${TEST_NAMES[test]} test`}
+                    <X aria-hidden className="size-3 shrink-0 opacity-60" />
+                  </button>
+                )}
                 <Picker
                   label="Agent"
                   icon={Bot}
@@ -375,6 +390,30 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
       </div>
       {problem && <p className="px-1 text-meta text-destructive">{problem}</p>}
       {gone && <p className="px-1 text-meta text-muted-foreground">{`No runner runs ${AGENTS[agent] ?? agent} now: pick an agent.`}</p>}
+      {!prompt && job === "build" && (
+        <ul aria-label="Tests" className="flex flex-wrap gap-2">
+          {(Object.keys(TESTS) as Test[]).map((id) => (
+            <li key={id}>
+              <button
+                type="button"
+                title={TESTS[id].base ? `Starts from ${baseText(TESTS[id].base)}` : "Starts from an empty repository"}
+                className="inline-flex items-center gap-1.5 rounded-full border border-foreground/[0.1] px-3 py-1.5 text-left text-meta text-muted-foreground outline-none transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                onClick={() => {
+                  const { prompt, base } = TESTS[id];
+                  setPrompt(prompt);
+                  setBaseWords(base ? baseText(base) : "");
+                  setSetupWords(base?.setup?.join(" && ") ?? "");
+                  setTest(id);
+                  box.current?.focus();
+                }}
+              >
+                <FlaskConical aria-hidden className="size-3.5 shrink-0" />
+                {TESTS[id].title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {!prompt && job === "build" && (
         <ul aria-label="Examples" className="flex flex-wrap gap-2">
           {EXAMPLES.map((text) => (
@@ -410,6 +449,7 @@ function Runs({ client, runs, canEdit }: { client: Client; runs: Run[]; canEdit:
                 <Status run={run} />
                 <span>{makerOf(run)}</span>
                 {run.craft?.target && <span>{hostOf(run.craft.target)}</span>}
+                {run.test && <span>{`${TEST_NAMES[run.test]} test`}</span>}
                 {run.base && <span>{"run" in run.base ? `from run ${run.base.run}` : `from ${hostOf(run.base.url)}`}</span>}
                 {run.model && <span>{run.model}</span>}
                 {(run.status === "done" || run.status === "failed") && !run.copying ? <span>{`${plural(run.files, "file")}, ${plural(run.lines, "line")}`}</span> : null}

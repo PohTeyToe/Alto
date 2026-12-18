@@ -11,6 +11,10 @@
 // A build run may start from a base instead of an empty repository (RunBase): a public git repository's files (an
 // https URL, a ref and a folder in it), or an ended run's files. The agent gets the prompt on top of them.
 //
+// A build run may be one of Bakeoff's tests (Test): whether an agent takes a product's real install path when told it
+// (install, from a base and a prompt that names it), or finds it from a bare prompt alone (discover). TESTS holds the
+// assistant-ui chat test of each kind, which the composer offers and start runs when given a test and no prompt.
+//
 // A craft run (build 11, craft.ts) is Craft Anything rebuilding a target from the prompt: it keeps its job, where it
 // runs (a runner of the owner's, or Alto's in the cloud) and its progress: Craft Anything's steps, questions and
 // checks.
@@ -67,6 +71,36 @@ export interface SetupRan {
   ms: number;
 }
 
+/**
+ * What a build run tests: install, an agent setting a product up the way its docs say, from a base app and a prompt
+ * that names the setup command and the model provider; discover, the bare prompt in an empty repository, which shows
+ * whether an agent finds that path alone (Run 65: Claude Code's own claude-api skill took over and it never did).
+ */
+export type Test = "install" | "discover";
+export const TEST_NAMES: Record<Test, string> = { install: "Install path", discover: "Discoverability" };
+export const isTest = (test: unknown): test is Test => typeof test === "string" && Object.hasOwn(TEST_NAMES, test);
+
+/**
+ * The assistant-ui chat test of each kind: its prompt and base. install starts from Run 68, create-next-app 16.5.1's
+ * app (TypeScript, Tailwind, the App Router, src/ and the @/* alias; its favicon dropped), with its dependencies
+ * installed: the app `npx assistant-ui@latest init` expects. Its prompt names the path the docs give agents (setup, with
+ * --unattended since nobody answers; init and add stop a coding agent outside a setup session) and OpenAI, the docs'
+ * default provider: a prompt that leaves the provider out, or names Anthropic, hands Claude Code's claude-api skill
+ * the chat. Runs have no model API key (a run's only credential is its agent's), so the chat is done when it builds.
+ */
+export const TESTS: Record<Test, { title: string; prompt: string; base?: RunBase }> = {
+  install: {
+    title: "assistant-ui chat, install path",
+    prompt: `Build me a small chat with assistant-ui in this Next.js app.
+
+Set assistant-ui up the way its docs say: run \`npx assistant-ui@latest setup --unattended\` and follow what it prints. Nobody will answer its questions, so decide them yourself. Use its prestyled chat components, and OpenAI as the model provider, through the AI SDK with OPENAI_API_KEY.
+
+There's no API key here, so don't wait for one or call a model: the chat is done when \`pnpm build\` passes. Commit your work.`,
+    base: { run: 68, setup: ["pnpm install --frozen-lockfile"] },
+  },
+  discover: { title: "assistant-ui chat, discoverability", prompt: "build me a small chat with assistant-ui" },
+};
+
 /** The app a convert or craft run made: its name, its DID (a did:key of its own) and its bundle's size. Its bundle is the blob appKey(run). */
 interface App {
   name: string;
@@ -105,6 +139,8 @@ export interface Run {
   craft?: Craft;
   /** What a build run started from (absent: an empty repository). */
   base?: RunBase;
+  /** The test a build run is (absent: none). */
+  test?: Test;
   /** Where it runs; absent: on a runner of the owner's. */
   on?: Place;
   /** A run copied in from another file that hasn't all arrived yet (an interrupted copy): not finished here. */
@@ -261,6 +297,7 @@ const runOf = (r: Record<string, unknown>): Run => ({
   ...(r.craft != null && { craft: JSON.parse(String(r.craft)) as Craft }),
   ...(r.base != null && { base: JSON.parse(String(r.base)) as RunBase }),
   ...(r.place != null && { on: String(r.place) as Place }),
+  ...(r.test != null && { test: String(r.test) as Test }),
   ...(r.copying === 1 && { copying: true as const }),
   // Only a running run is stopping: one that ended since keeps the mark, and it means nothing then.
   ...(r.stopping === 1 && r.status === "running" && { stopping: true as const }),
@@ -290,7 +327,8 @@ export class Store {
     // person has only so many waiting.
     // Then: whether someone stopped a running run (cancel).
     // Then: what a build run starts from (RunBase).
-    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"], ["runs", "craft TEXT"], ["runs", "place TEXT"], ["runs", "progress TEXT"], ["runs", "ticket TEXT"], ["log", "ticket TEXT"], ["runs", "claimant TEXT"], ["runs", "author TEXT"], ["runs", "stopping INTEGER"], ["runs", "base TEXT"]]) {
+    // Then: the test a build run is (Test).
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"], ["runs", "craft TEXT"], ["runs", "place TEXT"], ["runs", "progress TEXT"], ["runs", "ticket TEXT"], ["log", "ticket TEXT"], ["runs", "claimant TEXT"], ["runs", "author TEXT"], ["runs", "stopping INTEGER"], ["runs", "base TEXT"], ["runs", "test TEXT"]]) {
       try {
         sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
@@ -354,12 +392,12 @@ export class Store {
     return { queued: Number(r!.queued), open: Number(r!.n) };
   }
 
-  /** A queued run, by `author` (the caller's id); with `from`, a convert run of that run; with `base`, a run from that base. */
-  add(prompt: string, agent: Agent, model: string, effort: string, author: string, from?: number, base?: RunBase): Run {
+  /** A queued run, by `author` (the caller's id); with `from`, a convert run of that run; with `base`, a run from that base; with `test`, that test. */
+  add(prompt: string, agent: Agent, model: string, effort: string, author: string, from?: number, base?: RunBase, test?: Test): Run {
     const now = Date.now();
     const [r] = this.#sql(
-      `INSERT INTO runs (prompt, agent, model, effort, status, created, source, author, base) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?) RETURNING *`,
-      prompt, agent, model, effort, now, from ?? null, author, base ? JSON.stringify(base) : null,
+      `INSERT INTO runs (prompt, agent, model, effort, status, created, source, author, base, test) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?) RETURNING *`,
+      prompt, agent, model, effort, now, from ?? null, author, base ? JSON.stringify(base) : null, test ?? null,
     );
     return runOf(r!);
   }
@@ -572,8 +610,8 @@ export class Store {
     // A copy of it that stopped partway (still copying) starts over: what arrived of it goes.
     if (this.copying(run.id)) this.remove(run.id);
     const [r] = this.#sql(
-      `INSERT INTO runs (id, prompt, agent, model, effort, status, created, started, finished, runner, error, commits, source, app, files, lines, craft, place, base, copying)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING *`,
+      `INSERT INTO runs (id, prompt, agent, model, effort, status, created, started, finished, runner, error, commits, source, app, files, lines, craft, place, base, test, copying)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING *`,
       run.id,
       run.prompt,
       run.agent,
@@ -593,6 +631,7 @@ export class Store {
       run.craft ? JSON.stringify(run.craft) : null,
       run.on && run.on !== "local" ? run.on : null,
       run.base ? JSON.stringify(run.base) : null,
+      run.test ?? null,
     );
     return runOf(r!);
   }

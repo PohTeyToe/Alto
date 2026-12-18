@@ -8,10 +8,11 @@
 //   Tools      list {}                               anyone on the file: the runs
 //              get { id, include?, path? }           anyone: one run with the parts include names (log, files, commits,
 //                                                    trace, craft; all but trace if none), path: files holds only it
-//              start { prompt, agent?, model?, effort?, base? }   owner, editor: queues a run, from an empty repository
-//                                                    or from base (store.ts RunBase: { url, ref?, path? }, a public
-//                                                    git repository over https, or { run }, an ended run's files);
-//                                                    answers its id. start, craft
+//              start { prompt?, agent?, model?, effort?, base?, test? }   owner, editor: queues a run, from an empty
+//                                                    repository or from base (store.ts RunBase: { url, ref?, path? }, a
+//                                                    public git repository over https, or { run }, an ended run's
+//                                                    files), labeled test (store.ts Test); with test and no prompt,
+//                                                    TESTS' prompt and base for it; answers its id. start, craft
 //                                                    and play refuse past LIMITS.queued of the caller's runs waiting,
 //                                                    or LIMITS.runs queued or running in the file
 //              craft { request, target?, mode?, on? }   owner, editor: queues a craft run (craft.ts): Craft Anything
@@ -66,12 +67,12 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { CRAFT_LIMITS, IMAGE_NAME, MODES, OFFERED, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "./craft";
-import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TRACE_RECORD, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Store, type TraceChunk, type TracePart } from "./store";
+import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TESTS, TEST_NAMES, TRACE_RECORD, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, isTest, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type RunBase, type SetupRan, type Store, type Test, type TraceChunk, type TracePart } from "./store";
 
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };
 export type Commands = {
-  start(prompt: string, agent?: Agent, model?: string, effort?: string, base?: RunBase): { id: number };
+  start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase, test?: Test): { id: number };
   open(id: number): Record<string, never>;
   play(id: number): { id: number };
   cancel(id: number): Run;
@@ -167,6 +168,7 @@ const RUN = {
     craft: { type: "object", properties: { target: { type: "string" }, mode: { type: "string", enum: Object.keys(MODES) } } },
     on: { type: "string", enum: Object.keys(PLACES) },
     base: { ...BASE, properties: { ...BASE.properties, commit: { type: "string" }, ran: SETUP_RAN } },
+    test: { type: "string", enum: Object.keys(TEST_NAMES) },
   },
   required: ["id", "prompt", "agent", "status", "created", "files", "lines"],
 } as const;
@@ -409,6 +411,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       ...(run.craft !== undefined && { craft: cleanCraft(run.craft, run.on ?? "local") }),
       ...(run.on !== undefined && { on: isPlace(run.on) ? run.on : reject(`A run runs on ${Object.keys(PLACES).join(" or ")}.`, "bad-place") }),
       ...(run.base !== undefined && { base: cleanBase(run.base, true) }),
+      ...(run.test !== undefined && { test: isTest(run.test) ? run.test : reject(`A run's test is ${Object.keys(TEST_NAMES).join(" or ")}.`, "bad-test") }),
     };
   };
 
@@ -462,15 +465,22 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   };
 
   const commands = useStatewireCommands({
-    start(prompt: string, agent: Agent = "claude-code", model?: string, effort?: string, base?: RunBase | null) {
+    start(prompt: string | undefined, agent: Agent = "claude-code", model?: string, effort?: string, base?: RunBase | null, test?: Test | null) {
       writer(this, "start runs");
+      if (test != null && !isTest(test)) reject(`No test ${String(test)}: ${Object.keys(TEST_NAMES).join(", ")}.`, "bad-test");
+      // A test with no prompt is the test itself: its prompt, and its base unless another is given.
+      if (test != null && prompt == null) {
+        prompt = TESTS[test].prompt;
+        base ??= TESTS[test].base;
+      }
+      if (prompt == null) return reject("Write a prompt, or name a test.", "empty");
       text(prompt, LIMITS.prompt, "A prompt");
       if (!prompt.trim()) reject("Write a prompt.", "empty");
       if (!isAgent(agent)) reject(`No agent ${String(agent)}. Bakeoff runs ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
       if (model !== undefined && !isModel(agent, model)) reject(`No model ${String(model)} for ${AGENTS[agent]}: ${Object.keys(MODELS[agent]).join(", ")}.`, "bad-model");
       if (effort !== undefined && !isEffort(agent, effort)) reject(`No effort ${String(effort)} for ${AGENTS[agent]}: ${EFFORTS[agent].levels.join(", ")}.`, "bad-effort");
       const from = base == null ? undefined : cleanBase(base);
-      const run = file.runs.add(prompt, agent, model ?? defaultModel(agent), effort ?? EFFORTS[agent].default, author(this), undefined, from);
+      const run = file.runs.add(prompt, agent, model ?? defaultModel(agent), effort ?? EFFORTS[agent].default, author(this), undefined, from, test ?? undefined);
       show(run);
       file.events.emit("queued", { ...run }, this.caller);
       return { id: run.id };
@@ -726,7 +736,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         execute: ({ id, include = PARTS.filter((p) => p !== "trace"), path }) => ({ run: runOf(id), ...file.runs.detail(id, path === undefined ? include : [...include, "files"], path) }),
       }),
       start: tool({
-        description: `Queues a run: the agent (claude-code if none) gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, or with base, in a repository whose first commit holds the base's files (a public git repository over https: url, then ref and path; or an ended run's: run), on the model and effort asked for (${(Object.keys(AGENTS) as Agent[]).map((a) => `${AGENTS[a]}: ${Object.keys(MODELS[a]).join(", ")}, ${defaultModel(a)} if none; effort ${EFFORTS[a].levels.join(", ")}, ${EFFORTS[a].default} if none`).join(". ")}). A runner takes it only if it runs that agent: list's agents says which do. Answers its id.`,
+        description: `Queues a run: the agent (claude-code if none) gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, or with base, in a repository whose first commit holds the base's files (a public git repository over https: url, then ref and path; or an ended run's: run), labeled test if it is one (${(Object.keys(TEST_NAMES) as Test[]).map((t) => `${t}: ${TEST_NAMES[t]}`).join("; ")}; given a test and no prompt, it runs ${(Object.keys(TESTS) as Test[]).map((t) => `${t}: ${TESTS[t].title}${TESTS[t].base ? ", from its base" : ", from an empty repository"}`).join("; ")}), on the model and effort asked for (${(Object.keys(AGENTS) as Agent[]).map((a) => `${AGENTS[a]}: ${Object.keys(MODELS[a]).join(", ")}, ${defaultModel(a)} if none; effort ${EFFORTS[a].levels.join(", ")}, ${EFFORTS[a].default} if none`).join(". ")}). A runner takes it only if it runs that agent: list's agents says which do. Answers its id.`,
         parameters: {
           type: "object",
           properties: {
@@ -735,10 +745,10 @@ const BakeoffHost = resource((file: BakeoffFile) => {
             model: { type: "string", enum: [...new Set(Object.values(MODELS).flatMap(Object.keys))] },
             effort: { type: "string", enum: [...new Set(Object.values(EFFORTS).flatMap((e) => e.levels))] },
             base: BASE,
+            test: { type: "string", enum: Object.keys(TEST_NAMES), description: "What the run tests: install, an agent taking the product's install path when the prompt names it; discover, whether it finds that path from a bare prompt." },
           },
-          required: ["prompt"],
         },
-        execute: ({ prompt, agent, model, effort, base }, { caller }) => commands.as(caller).start(prompt, agent as Agent | undefined, model, effort, base as RunBase | undefined),
+        execute: ({ prompt, agent, model, effort, base, test }, { caller }) => commands.as(caller).start(prompt, agent as Agent | undefined, model, effort, base as RunBase | undefined, test as Test | undefined),
       }),
       play: tool({
         description: "Makes a finished build run's output an app you can play (a convert or craft run made one already): queues a convert run, in which an agent turns the output into an Alto app and the runner packs and signs it. Answers the convert run's id; a run that has one already (not failed) answers that one.",

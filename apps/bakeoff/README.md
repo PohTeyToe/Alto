@@ -33,6 +33,13 @@ own trace read as ATIF, or for a run without one, its log made into ATIF.
   killed after 5 minutes by a timer the run can't reach, since a run's files can make one wait for good (a git filter's
   command on `git add`). A run someone stopped (`cancel`) is stopped at its next `log` or `progress` call, which answers
   `stop`. `bakeoff-runner copy <from> <to>` copies one file's ended runs into another.
+- **Tests** (`backend/src/store.ts`, TESTS): a build run can be labeled a test, and its page and row say which.
+  Install path: does an agent set the product up the way our docs say when the prompt names that path? Its
+  assistant-ui chat starts from Run 68 (create-next-app's app, dependencies installed) with a prompt naming
+  `npx assistant-ui@latest setup --unattended` and OpenAI. Discoverability: the bare prompt ("build me a small chat
+  with assistant-ui") in an empty repository: does it find that path alone? The composer offers both while it's empty;
+  `start` with `test` and no prompt runs one (`alto bakeoff start --test install`, `--test discover`). Runs have no
+  model API key, so an install-path run ends when the app builds.
 - **A base** (`runner/base.sh`): a repository base is untrusted like any run's files. It is fetched in a container of
   the run's own, behind its firewall, as `node` with no capabilities and no token, under the same 5-minute timer: git
   speaks https alone, fetches the one commit with no tags or submodules, runs no hook, and writes the files from a tar
