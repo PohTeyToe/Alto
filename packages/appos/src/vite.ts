@@ -27,7 +27,6 @@ import { ApiUses } from "./apis.ts";
 import { bundleBackend } from "./backend-build.ts";
 import { SERVER_MAIN, declareServer, defaultManifest } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
-import { platformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 import { startupInput } from "./startup.ts";
 
 /** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */
@@ -236,7 +235,7 @@ async function buildActors(config: ResolvedConfig, outDir: string): Promise<void
   const manifestFile = linkedManifest(outDir);
   if (!manifestFile) return;
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-  const actors = platformFields(manifest)?.actors as Record<string, { main?: unknown }> | undefined;
+  const actors: Record<string, { main?: unknown }> | undefined = manifest.alto?.actors;
   if (!actors || typeof actors !== "object") return;
   const built = new Map<string, string>();
   for (const [name, actor] of Object.entries(actors)) {

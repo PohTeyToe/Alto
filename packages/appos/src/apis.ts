@@ -8,10 +8,9 @@ import { fileURLToPath } from "node:url";
 import { APIS, type Api } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { AI_GATEWAY_HOST } from "../../../workers/dashboard/src/lib/ai-gateway.ts";
 import { FILES_CALLS } from "./files-calls.ts";
-import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 
-/** env.alto.notify in a LiveWorker's code, as written or minified (`e.alto.notify(`), or a build's from before the rename (`env.alto`). */
-const NOTIFY = /\b(?:alto|appos)\s*\.\s*notify\s*\(/;
+/** env.alto.notify in a LiveWorker's code, as written or minified (`e.alto.notify(`). */
+const NOTIFY = /\balto\s*\.\s*notify\s*\(/;
 
 /** Each API, the calls that use it, and how the build names them. */
 const USES: [Api, RegExp, string][] = [
@@ -19,10 +18,10 @@ const USES: [Api, RegExp, string][] = [
   ["microphone", /\bvoice\s*\.\s*transcribe\b/, "alto.voice"],
   [
     "files",
-    new RegExp(`\\b(?:alto|appos)\\s*\\.\\s*files\\s*\\.\\s*(?:${FILES_CALLS.join("|")})\\b|\\b(?:newLiveFile|openLiveFile|shareFile)\\s*\\(`),
+    new RegExp(`\\balto\\s*\\.\\s*files\\s*\\.\\s*(?:${FILES_CALLS.join("|")})\\b|\\b(?:newLiveFile|openLiveFile|shareFile)\\s*\\(`),
     "alto.files",
   ],
-  ["install", /\b(?:alto|appos)\s*\.\s*install\s*\(/, "alto.install"],
+  ["install", /\balto\s*\.\s*install\s*\(/, "alto.install"],
   ["sign-in", /\.\s*oauth\s*\(/, "liveWorker.oauth"],
   // A LiveWorker's notices, pushed once the person allows the app (the build reads its built module too: declare).
   ["notifications", NOTIFY, "env.alto.notify"],
@@ -79,7 +78,7 @@ export class ApiUses {
    */
   declare(manifestFile: string, bundleDir: string): string | undefined {
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-    const appos = platformFields(manifest) ?? {};
+    const alto: Record<string, unknown> = manifest.alto && typeof manifest.alto === "object" ? manifest.alto : {};
     const main: unknown = alto.server && typeof alto.server === "object" ? (alto.server as { main?: unknown }).main : undefined;
     if (typeof main === "string" && !this.found.has("ai")) {
       const file = join(bundleDir, main.replace(/^\/+/, ""));
@@ -101,7 +100,7 @@ export class ApiUses {
     const add = this.missing(had);
     if (had && !add.length) return undefined;
     const apis = [...(had ?? []), ...add];
-    writeFileSync(manifestFile, JSON.stringify(withPlatformFields(manifest, { ...appos, apis })));
+    writeFileSync(manifestFile, JSON.stringify({ ...manifest, alto: { ...alto, apis } }));
     const after = 'A call to an API it doesn\'t list fails in appOS with "not-declared", naming the entry to add.';
     if (!had) {
       return `the manifest has no alto.apis, so the build lists ${JSON.stringify(apis)} (${add.length ? this.why(add) : "the code calls none of them"}). Put it in the manifest to keep it there. ${after}`;

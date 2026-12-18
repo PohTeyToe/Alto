@@ -1,6 +1,8 @@
 // The manifest member that holds Alto's own fields (did, build, actors, server, …): "alto". A build made before the
-// rename (Dec 2026) names it "appos", and stays signed as it was, so every reader takes that too. A manifest that has
-// "alto" reads it alone, whatever its "appos" says. Writers write "alto" and drop "appos".
+// rename (Dec 2026) names it "appos" and stays signed as it was, so whatever reads a stored or installed build (the
+// shell, the sandbox, the cloud, Mint, the CLI's resign) takes that too. A manifest that has "alto" reads it alone,
+// whatever its "appos" says. Writers write "alto" and drop "appos". The build tools read a source manifest's "alto"
+// only: no shim for the old name there (Simon, Dec 17).
 //
 // Plain TypeScript with no imports: the shell, the sandbox, the cloud, the SDK and the CLI's bundle all read it.
 

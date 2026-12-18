@@ -45,7 +45,7 @@ const local = () => (server ??= import(SERVER_URL).then((m: { default: Server })
  */
 let shell: Promise<boolean> | undefined;
 const inShell = () =>
-  (shell ??= window.parent === window ? Promise.resolve(false) : client().then(async ({ appos }) => !(await appos.onSite())));
+  (shell ??= window.parent === window ? Promise.resolve(false) : client().then(async ({ alto }) => !(await alto.onSite())));
 
 /** A route handler request: the app's server Worker in the cloud inside appOS, else the module in this page. */
 async function serverFetch(request: Request, signal: AbortSignal): Promise<Response> {

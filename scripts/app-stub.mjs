@@ -56,8 +56,6 @@ const OWNER = "simon";
 export async function startStub(app, { env = {}, platform: more = {}, files = {} } = {}) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
-  // Alto's fields: "alto", or "appos" in an app not yet moved to the new name (swbn/platform-key.ts).
-  manifest.alto = Object.hasOwn(manifest, "alto") ? manifest.alto : manifest.appos;
   // An app with no LiveWorker (alto.actors) is its page alone, on a local file of its own.
   const [className] = Object.keys(manifest.alto.actors ?? {});
   const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));

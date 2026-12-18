@@ -48,17 +48,15 @@ try {
 } catch (e) {
   fail(`The manifest isn't JSON: ${e.message}`);
 }
-// Alto's fields: "alto", or "appos" from an agent that wrote the older name; signed as "alto".
-const appos = { ...((Object.hasOwn(manifest, "alto") ? manifest.alto : manifest.appos) ?? {}) };
+const appos = { ...(manifest.alto ?? {}) };
 // An older manifest's "none" lists no host, as no alto.network does.
-if (appos.network !== undefined && appos.network !== "none") fail(`The manifest asks for alto.network ${JSON.stringify(alto.network)}; Bakeoff signs only apps whose backend lists no host (no alto.network).`);
+if (appos.network !== undefined && appos.network !== "none") fail(`The manifest asks for alto.network ${JSON.stringify(appos.network)}; Bakeoff signs only apps whose backend lists no host (no alto.network).`);
 delete appos.did;
 delete appos.update;
 delete appos.channels;
 delete appos.build;
 delete appos.minimumBuild;
 delete appos.network;
-delete manifest.appos;
 manifest.alto = appos;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 

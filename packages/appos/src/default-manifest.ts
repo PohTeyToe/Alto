@@ -6,7 +6,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { liveHtml } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
-import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 
 interface DefaultManifest {
   name: string;
@@ -48,5 +47,6 @@ export const SERVER_MAIN = "_appos/server.js";
 /** Adds alto.server ({ main: SERVER_MAIN, routes }) to the manifest file, keeping what it declares. */
 export function declareServer(manifestFile: string, routes: string[]): void {
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-  writeFileSync(manifestFile, JSON.stringify(withPlatformFields(manifest, { ...platformFields(manifest), server: { main: SERVER_MAIN, routes } })));
+  manifest.alto = { ...manifest.alto, server: { main: SERVER_MAIN, routes } };
+  writeFileSync(manifestFile, JSON.stringify(manifest));
 }
