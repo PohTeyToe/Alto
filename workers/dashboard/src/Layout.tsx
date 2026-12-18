@@ -186,7 +186,7 @@ export function Layout() {
         {onHome && <Wallpaper />}
         <header className="header">
           {!sidebar.open && <SidebarToggle onOpen={sidebar.toggle} />}
-          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}
+          {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs and New app at the start; Search and the account (HeaderMenus) at the end. */}
           <HistoryButtons />
           <div className="float-bar">
             <HomeTab />
