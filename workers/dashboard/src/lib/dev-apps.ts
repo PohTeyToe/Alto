@@ -8,6 +8,7 @@ import { innerBundle } from "./swbn/integrity";
 import { readWbn } from "./swbn/wbn";
 import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { forgetKept } from "./use-kept";
+import { platformFields } from "./swbn/platform-key.ts";
 
 /** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */
 const ZIP_MAX_BYTES = 32 * 1024 * 1024;
@@ -52,7 +53,6 @@ async function templateFiles(name: string, template: Template): Promise<Record<s
 `,
       "/main.js": `import { createElement as h, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { platformFields } from "./swbn/platform-key.ts";
 
 function App() {
   const [count, setCount] = useState(0);
