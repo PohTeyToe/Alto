@@ -1,6 +1,6 @@
 // AppEntry: the Worker entrypoint for an app's own origin and a file's address: who calls, and the way to its
 // LiveWorker (AppRunner). Moved out of worker.ts as it was.
-import { storageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -12,7 +12,7 @@ import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, SHELL_CALL_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { isDisplayVersion, parseBuild } from "../dashboard/src/lib/swbn/release";
 import { hostsText } from "../dashboard/src/lib/swbn/network";
-import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, OriginError, bearerOf, checkShell, instanceName, parseTarget, type InstanceTarget } from "./routing";
+import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, type InstanceTarget } from "./routing";
 import { liveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { parseResource, parseResourcePath, resourceMetadataUrl, underResource } from "./oauth";
 import { COMPATIBILITY_DATE, configVersion } from "./runtime";
@@ -195,7 +195,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (target.kind === "whoami") return json({ user: claims.sub, app: claims.aud });
     if (target.kind === "actors") {
       if (request.method !== "GET") return fail("method", "GET.", 405);
-      const liveWorkers: ReturnType<AppStore["liveWorkersOf"]> = await this.ctx.exports.AppStore.getByName(app).liveWorkersOf(claims.sub);
+      const liveWorkers: ReturnType<AppStore["liveWorkersOf"]> = await appStore(this.ctx.exports, app).liveWorkersOf(claims.sub);
       // So the user's other devices list them without the app (ShellEntry GET /actors).
       if (liveWorkers.length) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(app);
       // Whose a shared one is stays the shell's (it names the file from their Drive).
@@ -203,7 +203,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     }
     if (target.kind === "trash") {
       if (request.method !== "GET") return fail("method", "GET.", 405);
-      return json({ actors: await this.ctx.exports.AppStore.getByName(app).trashOf(claims.sub) });
+      return json({ actors: await appStore(this.ctx.exports, app).trashOf(claims.sub) });
     }
     if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) {
       return fail("too-big", "Request bodies are capped at 1 MB.", 413);
@@ -220,7 +220,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // The shell runs this build on the person's device: what it may reach is theirs to allow (server-network.ts).
       if (claims.via === "cli") return fail("shell-only", "Only Alto itself says which build a person runs.", 403);
       if (request.method !== "POST") return fail("method", "POST.", 405);
-      const store = this.ctx.exports.AppStore.getByName(app);
+      const store = appStore(this.ctx.exports, app);
       const record: Deployed | null = BUNDLE_HASH.test(hash) ? await store.get(hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
       await store.allowServerNetwork(claims.sub, record.network);
@@ -230,7 +230,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (target.kind === "create") {
       // A new LiveWorker in the cloud with a fresh key, owned by the caller.
       if (request.method !== "POST") return fail("method", "POST.", 405);
-      const record: Deployed | null = BUNDLE_HASH.test(hash) ? await this.ctx.exports.AppStore.getByName(app).get(hash) : null;
+      const record: Deployed | null = BUNDLE_HASH.test(hash) ? await appStore(this.ctx.exports, app).get(hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
       if (!record.backend?.classes.includes(target.className)) {
         return fail("no-class", `This app declares no LiveWorker ${target.className}.`, 404);
@@ -238,7 +238,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       // ?home: the user's home file of this app, the one there is or a new one (marked once it exists). ?home=if-free
       // (New): always a new file, marked the home file only while there is none.
       if (url.searchParams.has("home") && url.searchParams.get("home") !== "if-free") {
-        const home = await this.ctx.exports.AppStore.getByName(app).homeOf(claims.sub);
+        const home = await appStore(this.ctx.exports, app).homeOf(claims.sub);
         if (home) return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
       }
       instance = { kind: "actor", className: target.className, name: randomId(16), call: "_create", path: "/" };
@@ -273,7 +273,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // No file after all (the runner wrote no room): its Drive entry goes, so the name is free again.
     const unmake = async () => {
       if (target.kind !== "create") return;
-      const made: Role | null = await this.ctx.exports.AppStore.getByName(app).roleOf(instance.className, instance.name, claims.sub).catch(() => "owner" as const);
+      const made: Role | null = await appStore(this.ctx.exports, app).roleOf(instance.className, instance.name, claims.sub).catch(() => "owner" as const);
       if (made) return;
       await this.ctx.exports.Drive.getByName(claims.sub)
         .forget(app, liveWorkerId({ host: "cloud", name: instance.className, key: instance.name }))
@@ -282,7 +282,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     let res: Response;
     try {
       res = await toRunner(
-        () => this.ctx.exports.AppRunner.getByName(instanceName(app, instance)),
+        () => appRunner(this.ctx.exports, app, instance),
         () => new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
       );
     } catch (e) {
@@ -293,7 +293,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(app);
     if (target.kind === "create" && url.searchParams.has("home") && res.status === 201) {
       // Two first opens at once: the one marked first is the home file.
-      const home = await this.ctx.exports.AppStore.getByName(app).setHome(claims.sub, instance.className, instance.name);
+      const home = await appStore(this.ctx.exports, app).setHome(claims.sub, instance.className, instance.name);
       const status = home.name === instance.name ? 201 : 200;
       // New (?home=if-free) asked for a new file: with another already the home file, this one is a plain file.
       if (status === 201 || url.searchParams.get("home") !== "if-free") {
@@ -350,7 +350,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) streamedOn.add(request);
     const res: Response = await toRunner(
-      () => this.ctx.exports.AppRunner.getByName(instanceName(hit.app, target)),
+      () => appRunner(this.ctx.exports, keptDid(hit.app), target),
       () => new Request(url, { method: request.method, headers, body: write ? request.body : null, redirect: "manual" }),
     );
     // Not open, the rate limit, the body limit, no token, a wrong one, someone without a role: one answer.
@@ -448,7 +448,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const headers = forwardedHeaders(request);
     headers.set("x-appos-call", JSON.stringify(call));
     const res: Response = await toRunner(
-      () => this.ctx.exports.AppRunner.getByName(instanceName(hit.app, target)),
+      () => appRunner(this.ctx.exports, keptDid(hit.app), target),
       () => new Request(url, { method: request.method, headers, redirect: "manual" }),
     );
     // A LiveWorker gone or not running the app any more: the same answer as for nothing.
@@ -522,7 +522,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // A body read here goes on with its own length.
     if (body instanceof Uint8Array) for (const k of ["content-length", "transfer-encoding"]) headers.delete(k);
     const res: Response = await toRunner(
-      () => this.ctx.exports.AppRunner.getByName(instanceName(hit.app, target)),
+      () => appRunner(this.ctx.exports, keptDid(hit.app), target),
       () => new Request(url, { method: request.method, headers, body, redirect: "manual" }),
     );
     if (res.headers.get(AGENT_REFUSED) !== null) {
@@ -544,7 +544,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    */
   async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string, fromShell: boolean): Promise<Response> {
     const started = Date.now();
-    const store = this.ctx.exports.AppStore.getByName(await storageDid(this.ctx.exports, claims.aud));
+    const store = appStore(this.ctx.exports, await storageDid(this.ctx.exports, claims.aud));
     const stored: { record: Deployed; code: string } | { retired: number } | { refused: KeysRefusal } | null = BUNDLE_HASH.test(hash) ? await store.serverCode(hash) : null;
     if (stored && "retired" in stored) return fail("build-retired", `The publisher retired this build's server: update the app to build ${stored.retired} or later.`, 409);
     if (stored && "refused" in stored) return fail(stored.refused.error, stored.refused.message, stored.refused.status);

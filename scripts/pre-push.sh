@@ -2,7 +2,8 @@
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
 # whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify), or where two
-# apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start). No
+# apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
+# where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
 # the moment GitHub has it; never waited on, and a runner that isn't there changes nothing.
@@ -50,6 +51,14 @@ while read -r _ local_sha remote_ref _; do
     echo "pre-push: dev port $port is in more than one app: $(grep -lE "\b$port\b" apps/*/vite.config.ts | tr '\n' ' ')" >&2
     status=1
   done
+  # An app's store and files are named only through workers/cloud/did-alias.ts (appStore, appRunner), so a DID from
+  # outside is always mapped to the one a moved app's data is kept under.
+  raw=$(grep -rnE 'AppStore\.getByName\(|getByName\(instanceName\(' workers/cloud --include='*.ts' | grep -v '^workers/cloud/did-alias\.ts:' | grep -v 'getByName(STORE_CATALOG)')
+  if [ -n "$raw" ]; then
+    echo "pre-push: name an app's AppStore or AppRunner through workers/cloud/did-alias.ts (appStore, appRunner):" >&2
+    echo "$raw" >&2
+    status=1
+  fi
   wait "$exports" || status=1
   wait "$board" || status=1
   wait "$coverage" || status=1

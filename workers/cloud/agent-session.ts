@@ -20,10 +20,10 @@
 // was opened with: the app sees an agent of the person, never the token. Events come from one events/stream per event
 // the file lists, opened here with the cursor kept here, so a restart resumes; an alarm every 30 s reopens any that
 // ended while a file is open.
+import { appRunner, keptDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView } from "./agents";
 import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
-import { instanceName } from "./routing";
 import { toRunner } from "./runner-reset";
 import { ROOT } from "./drive";
 import { addressPath } from "../dashboard/src/lib/address";
@@ -598,7 +598,8 @@ export class AgentSession extends DurableObject<Env> {
     };
     const body = JSON.stringify(message);
     return toRunner(
-      () => this.ctx.exports.AppRunner.getByName(instanceName(f.app, target)),
+      // The file's app as fileToOpen mapped it (did-alias.ts) when the session opened it.
+      () => appRunner(this.ctx.exports, keptDid(f.app), target),
       () =>
         new Request(`https://appos-cloud.internal/v1/actor/${f.lw}/mcp`, {
           method: "POST",

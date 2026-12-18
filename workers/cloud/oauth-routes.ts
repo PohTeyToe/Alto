@@ -18,7 +18,7 @@
 //
 // A resource is a file's address, or a URL under it: its grants live on the file's runner. Or an agent session's MCP
 // server (/agents/<id>/mcp, agent-sessions.ts): its grants live on the session (AgentSession), which answers the same calls.
-import { storageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import {
   APPOS_CLIENTS,
@@ -49,7 +49,6 @@ import {
   type Via,
 } from "./oauth";
 import { readJson, readRequestCapped } from "./bodies";
-import { instanceName } from "./routing";
 import { fileAt } from "./drive";
 import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
 import {
@@ -104,7 +103,7 @@ async function runnerOf(exports: any, app: string, id: string) {
   const ref = parseLiveWorkerId(id);
   if (!ref || ref.host !== "cloud") return undefined;
   // Named by the DID the file's data is kept under (did-alias.ts); the runner maps the app it is asked about the same way.
-  return { stub: exports.AppRunner.getByName(instanceName(await storageDid(exports, app), { className: ref.name, name: ref.key })), className: ref.name };
+  return { stub: appRunner(exports, await storageDid(exports, app), { className: ref.name, name: ref.key }), className: ref.name };
 }
 
 /** A body as text, at most `max` bytes of it, capped as it arrives (a chunked body declares no length). */
@@ -361,7 +360,7 @@ async function fileFor(resource: { handle: string; segments: string[] }, user: s
   const at = await fileAt(exports, resource.handle, resource.segments);
   if (!at || at.ref.host !== "cloud" || at.hit.rest[0]?.startsWith("_")) return undefined;
   const { hit, ref } = at;
-  const role: Role | null = await exports.AppStore.getByName(hit.app).roleOf(ref.name, ref.key, user);
+  const role: Role | null = await appStore(exports, keptDid(hit.app)).roleOf(ref.name, ref.key, user);
   return role ? { hit, role } : undefined;
 }
 

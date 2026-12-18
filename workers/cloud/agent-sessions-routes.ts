@@ -13,7 +13,7 @@
 //   GET    /agents/<id>/log[?before=|?after=]           the call log, newest first (only theirs: arguments may be private)
 //   DELETE /agents/<id>/agents/<grant>      Disconnect: revokes one agent's grant
 //   POST   /cli/agents/<id>/grant { device? }  the CLI only: a grant for appos-cli and its refresh token
-import { storageDid } from "./did-alias";
+import { appStore, storageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { fail, json } from "./answers";
 import { jsonBody, log } from "./worker";
@@ -143,8 +143,9 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
   const ref = lw ? parseLiveWorkerId(lw) : undefined;
   if (!app || !lw || !ref || ref.host !== "cloud") return undefined;
   // The DID the file's data is kept under (did-alias.ts): the session calls its runner by it.
-  app = await storageDid(exports, app);
-  const mine: Role | null = await exports.AppStore.getByName(app).roleOf(ref.name, ref.key, user);
+  const kept = await storageDid(exports, app);
+  app = kept;
+  const mine: Role | null = await appStore(exports, kept).roleOf(ref.name, ref.key, user);
   if (!mine) return undefined;
   const asked = ask.role === "viewer" || ask.role === "editor" || ask.role === "owner" ? (ask.role as Role) : mine;
   const role = RANK[asked] <= RANK[mine] ? asked : mine;

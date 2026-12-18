@@ -11,10 +11,9 @@
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
-import { storageDid } from "./did-alias";
+import { appRunner, appStore, storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
-import { instanceName } from "./routing";
 import { type Call, log } from "./worker";
 import { AI_GATEWAY_PATH, isRole, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -37,7 +36,7 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   if (app === null) return workspace.setRole(role, null);
   if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID, or null for Alto's own.", 400);
   if (!mayHoldRole(role, app)) return fail("not-allowed", "Only apps Alto lists for this role can hold it.", 403);
-  const latest: Deployed | null = await exports.AppStore.getByName(app).latest();
+  const latest: Deployed | null = await appStore(exports, await storageDid(exports, app)).latest();
   if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
   if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (alto.roles).", 403);
   return workspace.setRole(role, app);
@@ -57,13 +56,13 @@ export async function toHome(
   const { user } = opts;
   // The role's app, by the DID its data is kept under (did-alias.ts).
   const holder = await storageDid(exports, opts.holder);
-  const home: { className: string; name: string } | null = await exports.AppStore.getByName(holder).homeOf(user);
+  const home: { className: string; name: string } | null = await appStore(exports, holder).homeOf(user);
   if (!home) return undefined;
   const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: opts.serving };
   const headers = new Headers();
   for (const [k, v] of opts.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
   headers.set("x-appos-call", JSON.stringify(call));
-  const res: Response = await exports.AppRunner.getByName(instanceName(holder, home)).fetch(
+  const res: Response = await appRunner(exports, holder, home).fetch(
     new Request(`https://cloud.invalid${opts.path}`, { method: "POST", headers, body: opts.body, signal: opts.signal }),
   );
   const out = new Headers();

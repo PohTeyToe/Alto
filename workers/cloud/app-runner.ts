@@ -1,6 +1,6 @@
 // AppRunner: the Durable Object that runs one LiveWorker (a file of an app): its version gate, facet, sharing,
 // no-sign-in paths, connections, agents, blobs and storage. Moved out of worker.ts as it was.
-import { publicDid, storageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, publicDid, storageDid } from "./did-alias";
 import { randomId, timingSafeEqual } from "./b64";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
@@ -302,8 +302,9 @@ export class AppRunner extends DurableObject<Env> {
   #setGrants(g: Grants) {
     this.#kv.put("grants", g.grants);
   }
+  /** The app's store: `app` is this runner's own meta.app, or a call's, mapped in #answer (did-alias.ts). */
   #store(app: string) {
-    return this.ctx.exports.AppStore.getByName(app);
+    return appStore(this.ctx.exports, keptDid(app));
   }
   #name() {
     const m = this.#meta()!;
@@ -1080,8 +1081,9 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
+  /** Another file: of this app (meta.app), or of the app a fork goes to, mapped in #forkCall (did-alias.ts). */
   #runner(file: FileName) {
-    return this.ctx.exports.AppRunner.getByName(instanceName(file.app, file));
+    return appRunner(this.ctx.exports, keptDid(file.app), file);
   }
 
   /**
@@ -1746,7 +1748,7 @@ export class AppRunner extends DurableObject<Env> {
       this.ctx.exports.Inbox.getByName(who).apps(),
     ]);
     if (org) return true;
-    const has: boolean[] = await Promise.all([...new Set([meta.app, ...apps])].map((did) => this.ctx.exports.AppStore.getByName(did).acceptedFrom(meta.owner, who)));
+    const has: boolean[] = await Promise.all([...new Set([meta.app, ...apps])].map((did) => appStore(this.ctx.exports, keptDid(did)).acceptedFrom(meta.owner, who)));
     return has.includes(true);
   }
 
@@ -1779,7 +1781,7 @@ export class AppRunner extends DurableObject<Env> {
         theirs.map(async (i): Promise<boolean> => {
           const ref = parseLiveWorkerId(i.id);
           if (!ref || ref.host !== "cloud") return false;
-          return this.ctx.exports.AppRunner.getByName(instanceName(i.app, { className: ref.name, name: ref.key }))
+          return appRunner(this.ctx.exports, keptDid(i.app), { className: ref.name, name: ref.key })
             .platformInviteOpen(who)
             .catch(() => true);
         }),

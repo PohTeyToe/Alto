@@ -4,9 +4,10 @@
 // and notices. Nothing is copied, so nothing is left behind or written twice: devices still on the old DID and devices
 // that switched use the same data, through the whole rollout, and the old DID's data is the app's data from then on.
 //
-// storageDid maps any app DID to the root of its chain of committed moves: the DID its storage was made under. Every
-// place that turns a DID from outside (an app token's aud, a DID in a URL or body, a role's holder) into a storage
-// name maps it first. Mapping is idempotent, so a DID read back from storage maps to itself. What goes back to devices
+// storageDid maps any app DID to the root of its chain of committed moves: the DID its storage was made under, typed
+// StorageDid. An app's store and its files are reached only through appStore and appRunner, which take only that
+// type: a DID from outside (an app token's aud, a DID in a URL or body, a role's holder) is mapped first, and a DID read
+// back from storage is one already (keptDid). scripts/pre-push.sh refuses AppStore or AppRunner named any other way. What goes back to devices
 // names the app by publicDid, the newest DID of its chain. Account grants (AI, connections, notifications) stay
 // with the DID the person granted them to.
 //
@@ -15,6 +16,30 @@
 // runs it. If DidMoves can't be read and this isolate never read it, the call fails (and is retried), rather than put
 // a moved app's data under the wrong name.
 import type { DidMove } from "./did-moves";
+import { instanceName } from "./routing";
+
+declare const kept: unique symbol;
+/**
+ * A DID as the cloud names an app's storage by: storageDid's answer, or one read back from that storage (keptDid).
+ * appStore and appRunner take only this, so a DID from outside can't name storage without being mapped.
+ */
+export type StorageDid = string & { readonly [kept]: true };
+
+/**
+ * A DID read back from the cloud's own storage (a runner's meta.app, a Drive row, an Inbox note, a store's own record):
+ * it was mapped before it was written, so it names that storage already.
+ */
+export const keptDid = (did: string): StorageDid => did as StorageDid;
+
+/** The app's store (AppStore: deployments, rooms, grants, home files, trash, secrets). The one way to it. */
+export function appStore(exports: any, did: StorageDid): any {
+  return exports.AppStore.getByName(did);
+}
+
+/** One of the app's files (an AppRunner). The one way to it: a fresh stub each call, as toRunner takes it. */
+export function appRunner(exports: any, did: StorageDid, file: { className: string; name: string }): any {
+  return exports.AppRunner.getByName(instanceName(did, file));
+}
 
 /** How long an isolate trusts its read of the committed moves. */
 export const FRESH_MS = 30_000;
@@ -50,9 +75,9 @@ function follow(map: Map<string, string>, did: string): string {
 }
 
 /** The DID `did`'s app keeps its storage under: itself, unless it is a committed move's target. */
-export async function storageDid(exports: any, did: string): Promise<string> {
-  if (!did.startsWith("did:")) return did;
-  return follow((await moves(exports)).back, did);
+export async function storageDid(exports: any, did: string): Promise<StorageDid> {
+  if (!did.startsWith("did:")) return keptDid(did);
+  return keptDid(follow((await moves(exports)).back, did));
 }
 
 /** The newest DID of `did`'s app: itself, unless it moved. What devices are told. */

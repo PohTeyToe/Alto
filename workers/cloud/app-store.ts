@@ -1,5 +1,6 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
+import { appRunner, appStore, keptDid, storageDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
@@ -25,7 +26,7 @@ import { hex } from "../dashboard/src/lib/swbn/digest";
 import { compareReleases, releaseLabel } from "../dashboard/src/lib/swbn/release";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { allowNetwork, unallowedHosts } from "./server-network";
-import { instanceName, type InstanceTarget } from "./routing";
+import { type InstanceTarget } from "./routing";
 import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
 import { keysKey, openKey, sealKey } from "./ai-keys";
@@ -167,7 +168,7 @@ export class AppStore extends DurableObject<Env> {
     for (const r of rows) {
       if (!did || !trashExpired(r.deleted as number, now)) continue;
       const target: InstanceTarget = { kind: "actor", className: r.class as string, name: r.name as string, path: "/" };
-      await this.ctx.exports.AppRunner.getByName(instanceName(did, target)).platformPurge();
+      await appRunner(this.ctx.exports, keptDid(did), target).platformPurge();
       this.forget(target.className, target.name);
       await this.ctx.exports.Drive.getByName(r.owner as string).forget(did, liveWorkerId({ host: "cloud", name: target.className, key: target.name }));
       n++;
@@ -258,7 +259,7 @@ export class AppStore extends DurableObject<Env> {
       const batch = asks.slice(i, i + 8);
       const results = await Promise.allSettled(
         batch.map((a) =>
-          this.ctx.exports.AppRunner.getByName(instanceName(did, { className: a.className, name: a.name })).platformFeedCheck(),
+          appRunner(this.ctx.exports, keptDid(did), { className: a.className, name: a.name }).platformFeedCheck(),
         ),
       );
       results.forEach((r, j) => {
@@ -846,7 +847,7 @@ export class AppStore extends DurableObject<Env> {
       }
       let read = this.#readingHeads.get(did);
       if (!read) {
-        const feed: Promise<Upload[]> = this.ctx.exports.AppStore.getByName(did).published();
+        const feed: Promise<Upload[]> = storageDid(this.ctx.exports, did).then((kept) => appStore(this.ctx.exports, kept).published());
         read = feed.then((feed) => {
           if (this.#readingHeads.get(did) === read) kv.put(key, { at: Date.now(), head: feed[0] });
         }).finally(() => {
@@ -939,6 +940,8 @@ export class AppStore extends DurableObject<Env> {
    */
   async #makeRoom(did: string): Promise<void> {
     const sql = this.ctx.storage.sql;
+    // The build's DID, which after a move is the app's new one: its files are under the DID its data is kept by.
+    const kept = await storageDid(this.ctx.exports, did);
     const inUse = new Set<string>();
     const rooms = sql.exec(`SELECT class, name FROM rooms`).toArray();
     try {
@@ -946,7 +949,7 @@ export class AppStore extends DurableObject<Env> {
         const hashes = await Promise.all(
           rooms.slice(i, i + 8).map((r): Promise<string[]> => {
             const target: InstanceTarget = { kind: "actor", className: r.class as string, name: r.name as string, path: "/" };
-            return this.ctx.exports.AppRunner.getByName(instanceName(did, target)).platformBundlesInUse();
+            return appRunner(this.ctx.exports, kept, target).platformBundlesInUse();
           }),
         );
         for (const h of hashes.flat()) inUse.add(h);
