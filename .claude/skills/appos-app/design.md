@@ -58,6 +58,7 @@ look. Its modules without one (`appos-ui/live`'s `useCanWrite`, `keys`, `clipboa
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`. One at a time where you can |
 | give an assistant a face | `Orb` from `appos-ui/kit/orb`, with its name as the `seed` and half its size as the `radius`. One large one to a page |
+| put color behind a page, as a wallpaper | `Bg` from `appos-ui/kit/bg`, with its `name` (one of `BACKGROUNDS`, or any name) and `dark` for its dark look. It fills what it is put in. `motion` off holds it still. One to a page; `swatch` for a small picture of it |
 | scroll a part of the page | `ScrollFade`, which fades an edge while there is more |
 | let a person choose light or dark | `ThemeToggle` from `appos-ui/kit/theme`. Only where an app needs its own: without it an app follows the system |
 | change an icon as it is pressed | `IconButton` with `swap` |

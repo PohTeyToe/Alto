@@ -761,42 +761,20 @@ select:disabled {
   }
 }
 
-/* Home's wallpaper, as a phone's: soft colour washed across the ground. On the pane, so it stays put while Home
-   scrolls over it. Which one is the person's pick in Settings' Appearance (src/lib/theme.ts), on <html
-   data-background>: three washes, each a light colour and a dark one. A swatch there wears the same attribute. */
-:root,
-[data-background="dawn"] {
-  --wash-1: light-dark(#c7e8fbb3, #58b8f438);
-  --wash-2: light-dark(#d378d838, #d378d829);
-  --wash-3: light-dark(#f9eda199, #ec9b8024);
+/* A change of theme or of Home's background (src/lib/theme.ts): the page fades from the one to the other. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: ease-in-out;
 }
-[data-background="sky"] {
-  --wash-1: light-dark(#c7e8fbb3, #58b8f438);
-  --wash-2: light-dark(#7fa8f538, #6f7ff029);
-  --wash-3: light-dark(#c9f3ee99, #4fc7c024);
-}
-[data-background="meadow"] {
-  --wash-1: light-dark(#cdeecbb3, #4fbf7a38);
-  --wash-2: light-dark(#5fc08a38, #2fa89a29);
-  --wash-3: light-dark(#f4efa699, #c9c15a24);
-}
-[data-background="dusk"] {
-  --wash-1: light-dark(#dccbfbb3, #8e6cf038);
-  --wash-2: light-dark(#f08fb438, #e0609a29);
-  --wash-3: light-dark(#ffd7ae99, #f09a5524);
-}
-[data-background="none"] {
-  --wash-1: transparent;
-  --wash-2: transparent;
-  --wash-3: transparent;
-}
-.main:has(> .home),
-.background-swatch {
-  background:
-    radial-gradient(120% 80% at 10% 0%, var(--wash-1), transparent 60%),
-    radial-gradient(100% 70% at 100% 20%, var(--wash-2), transparent 60%),
-    radial-gradient(120% 80% at 50% 110%, var(--wash-3), transparent 60%),
-    var(--bg);
+
+/* Home's wallpaper (components/Wallpaper.tsx): colour that flows slowly, the person's pick in Settings' Appearance.
+   On the pane, behind the header and the page, so it stays put while Home scrolls over it; a press goes through it. */
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* The dock, and on a phone Home's pages over it: at the bottom of the pane while Home scrolls behind them. */
@@ -3486,9 +3464,14 @@ button.icon-button.panel-toggle[data-filled] {
   height: 4px;
 }
 
+/* A closed panel's line takes no room: nothing of it is left at the edge. */
 .panel-handle-off {
+  width: 0;
   visibility: hidden;
   pointer-events: none;
+}
+.panel-handle-off[aria-orientation="horizontal"] {
+  height: 0;
 }
 
 /* A frame would take the pointer from a drag that crosses it. */
@@ -6403,6 +6386,7 @@ button.settings-close {
   color: var(--ink);
 }
 .background-swatch {
+  background: var(--bg);
   aspect-ratio: 16 / 10;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -7845,7 +7829,7 @@ a.agents-row:hover {
   color: var(--muted);
   font-size: var(--text-ui);
 }
-.agents-switch {
+.switch {
   appearance: none;
   flex: none;
   position: relative;
@@ -7857,7 +7841,7 @@ a.agents-row:hover {
   cursor: pointer;
   transition: background-color 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.agents-switch::after {
+.switch::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -7869,13 +7853,13 @@ a.agents-row:hover {
   box-shadow: var(--thumb-shadow);
   transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.agents-switch:checked {
+.switch:checked {
   background: var(--solid);
 }
-.agents-switch:checked::after {
+.switch:checked::after {
   transform: translateX(12px);
 }
-.agents-switch:focus-visible {
+.switch:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }

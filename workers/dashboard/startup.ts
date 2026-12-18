@@ -10,7 +10,7 @@ export const SESSION_ANSWER_MS = 3_000;
 
 /** Where the shell keeps its Light / Dark choice (src/lib/theme.ts); none is System. */
 export const THEME_KEY = "appos:theme";
-/** Where the shell keeps Home's background (src/lib/theme.ts); none is the first one. */
+/** Where the shell keeps Home's background (src/lib/theme.ts); none is its default. */
 export const BACKGROUND_KEY = "appos:background";
 
 // The build inlines this before the modules.

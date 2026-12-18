@@ -300,7 +300,7 @@ function SessionPage({ id }: { id: string }) {
               Agents can open files
               <span className="agents-setting-hint">Any of yours, read-only unless they ask for more, never beyond your own access.</span>
             </span>
-            <input type="checkbox" role="switch" className="agents-switch" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(id, e.target.checked))} />
+            <input type="checkbox" role="switch" className="switch" checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(id, e.target.checked))} />
           </label>
         )}
       </section>

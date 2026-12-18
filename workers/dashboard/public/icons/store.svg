@@ -1,17 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-label="Store">
   <defs>
-    <linearGradient id="store-back" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="store-5-back" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#98F3DD"/>
       <stop offset="1" stop-color="#2BD2AC"/>
     </linearGradient>
-    <linearGradient id="store-front" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="store-5-front" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2BD2AC"/>
       <stop offset="1" stop-color="#019281"/>
     </linearGradient>
   </defs>
-  <path d="M91 90V69C91 19 165 19 165 69V90" fill="none" stroke="url(#store-back)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M43 94Q44 74 63 74H193Q212 74 213 94L223 197Q225 224 198 224H58Q31 224 33 197Z" fill="url(#store-back)" opacity="0.98"/>
-  <rect x="66" y="71" width="126" height="117" rx="17" fill="#98F3DD" opacity="0.95" transform="rotate(-9 129 129)"/>
-  <path d="M41 119Q43 100 62 100H194Q213 100 215 119L224 197Q227 224 198 224H58Q29 224 32 197Z" fill="url(#store-front)" opacity="0.87"/>
-  <path d="M95 192 135 127 M121 127 163 196 M84 170H172" fill="none" stroke="#98F3DD" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.97"/>
+  <path d="M24 47H38Q50 47 54 63L71 119" fill="none" stroke="url(#store-5-back)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity="0.99"/>
+  <path d="M51 85Q49 76 61 76H212Q232 76 227 96L210 156Q207 165 193 165H76Z" fill="url(#store-5-back)" opacity="0.97"/>
+  <rect x="80" y="44" width="72" height="72" rx="19" fill="url(#store-5-back)" opacity="0.98" transform="rotate(-13 116.0 80.0)"/>
+  <rect x="137" y="33" width="74" height="74" rx="19" fill="#98F3DD" opacity="0.98" transform="rotate(10 174.0 70.0)"/>
+  <path d="M53.7 96H219Q240 96 234 116L221 158Q215 179 194 179H101Q77 179 71 156Z" fill="url(#store-5-front)" opacity="0.87"/>
+  <path d="M146 118V156M127 137H165" fill="none" stroke="#98F3DD" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.99"/>
+  <circle cx="99" cy="208" r="17" fill="url(#store-5-front)" opacity="0.99"/>
+  <circle cx="193" cy="208" r="17" fill="url(#store-5-front)" opacity="0.99"/>
 </svg>

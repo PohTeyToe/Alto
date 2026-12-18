@@ -1,7 +1,8 @@
 // A moving orb of color, its own for every seed: an assistant's face, or somebody's without a picture. An entry of its own,
 // as it brings Paper's shaders. It rests while it is off the page, and stays still for who asked for less motion.
 import { Warp } from "@paper-design/shaders-react";
-import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
+import { hasWebGL, useCalm } from "./shader";
 
 type Shape = "checks" | "stripes" | "edge";
 type Aspect = `${number}:${number}`;
@@ -148,23 +149,6 @@ function decodeSeed(seed: string) {
   }
 }
 
-const CALM = matchMedia("(prefers-reduced-motion: reduce)");
-const onCalm = (changed: () => void) => {
-  CALM.addEventListener("change", changed);
-  return () => CALM.removeEventListener("change", changed);
-};
-
-let webgl: boolean | undefined;
-/** Asked once: a page can have only so many of them, so the one it asks with is let go. */
-function hasWebGL() {
-  if (webgl === undefined) {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    webgl = !!gl;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  }
-  return webgl;
-}
-
 export type OrbProps = {
   /** A name, an id, or what the orb's editor wrote. The same one is the same orb everywhere. */
   seed: string;
@@ -182,7 +166,7 @@ export type OrbProps = {
 export function Orb({ seed, size = 280, width: widthProp, height: heightProp, radius: radiusProp, className, style }: OrbProps) {
   const decoded = useMemo(() => decodeSeed(seed), [seed]);
   const config = useMemo(() => decoded?.config ?? generatedConfig(seed), [decoded, seed]);
-  const calm = useSyncExternalStore(onCalm, () => CALM.matches);
+  const calm = useCalm();
   const [aspectWidth, aspectHeight] = (decoded?.aspect ?? "1:1").split(":").map(Number) as [number, number];
   const ratio = aspectWidth / aspectHeight;
   const width = widthProp ?? (ratio >= 1 ? Math.round(size * ratio) : size);

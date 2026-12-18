@@ -12,11 +12,13 @@ import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIs
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { SidebarToggle, WithSidebar, useSidebar } from "./components/Sidebar";
+import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { NewAppMenu } from "./components/NewApp";
 import { OPEN_LIVE_FILE, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type SettingsPane } from "./lib/sandbox";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
+import { toggleTheme } from "./lib/theme";
 import { currentPick, onPicks } from "./lib/picker";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
@@ -46,6 +48,8 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
+  // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the header and the page.
+  const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
   // The windows (src/lib/windows.ts): the route is the main window; on a wide
   // screen, a file an app opened shows beside it.
   const windows = useWindows();
@@ -140,6 +144,18 @@ export function Layout() {
       window.removeEventListener(OPEN_QUICK, asked);
     };
   }, []);
+  // D: the other theme, light or dark. Not with a modifier, held down, or while typing. Only keys the shell's own page
+  // gets: one pressed in an app's frame is the app's.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== "d" && e.key !== "D") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
+      const at = e.target instanceof Element ? e.target : null;
+      if (at?.closest("input, textarea, select, [contenteditable]")) return;
+      toggleTheme();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const [settings, setSettings] = useState<SettingsPane | null>(null);
   useEffect(() => {
     const pane = paneAt(location.pathname);
@@ -166,6 +182,7 @@ export function Layout() {
     <div className="shell">
       {/* The shell in panels: the sidebar, and beside it the header and the page. */}
       <WithSidebar sidebar={sidebar}>
+        {onHome && <Wallpaper />}
         <header className="header">
           {!sidebar.open && <SidebarToggle onOpen={sidebar.toggle} />}
           {/* Bars that float over the page: Back and Forward, Home, the open apps' tabs, then New app, Search and the account (HeaderMenus). */}

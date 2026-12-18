@@ -35,7 +35,8 @@ import { stopVoice } from "../lib/capabilities/voice";
 import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import type { SettingsPane } from "../lib/sandbox";
-import { BACKGROUNDS, THEMES, background, onThemeChanged, setBackground, setTheme, theme } from "../lib/theme";
+import { bgColors, bgGradient } from "appos-ui/kit/bg-colors";
+import { BACKGROUNDS, THEMES, background, backgroundMotion, onThemeChanged, setBackground, setBackgroundMotion, setTheme, shellScheme, theme } from "../lib/theme";
 import { Icon, type IconName } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
@@ -193,12 +194,15 @@ function NotificationsSection() {
 }
 
 /**
- * Appearance (src/lib/theme.ts): the shell's theme and Home's background, kept in this browser. Each is a group of
- * radios, so the arrow keys move the choice, and it shows at once behind the dialog.
+ * Appearance (src/lib/theme.ts): the shell's theme, Home's background and whether it moves, kept in this browser. The
+ * theme and the background are each a group of radios, so the arrow keys move the choice, and it shows at once behind
+ * the dialog. A background's swatch is its colours, still, in the theme's look.
  */
 function AppearanceSection() {
   const shown = useSyncExternalStore(onThemeChanged, theme);
   const picked = useSyncExternalStore(onThemeChanged, background);
+  const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
+  const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   return (
     <section aria-labelledby="appearance">
       <header className="settings-head">
@@ -225,12 +229,18 @@ function AppearanceSection() {
           {BACKGROUNDS.map((b) => (
             <label key={b.value}>
               <input type="radio" name="background" checked={picked === b.value} onChange={() => setBackground(b.value)} />
-              <span className="background-swatch" data-background={b.value} />
+              <span className="background-swatch" style={b.value === "none" ? undefined : { background: bgGradient(bgColors(b.value, dark)) }} />
               {b.label}
             </label>
           ))}
         </div>
       </div>
+      <label className="settings-row">
+        <span>
+          Motion <span className="settings-hint">The background flows slowly.</span>
+        </span>
+        <input type="checkbox" role="switch" className="switch" checked={motion} onChange={(e) => setBackgroundMotion(e.target.checked)} />
+      </label>
     </section>
   );
 }

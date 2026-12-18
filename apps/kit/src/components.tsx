@@ -45,6 +45,7 @@ const MOTION: Pieces = [
   ["error-shake", "Error shake", "A field that shakes when what was typed can't be taken, with why under it."],
   ["card-stack", "Card stack", "A pile that fans out, for two to five cards. Point at it."],
   ["orb", "Orb", "A moving orb of color for an assistant, or for somebody without a picture. The same name is always the same orb."],
+  ["bg", "Wallpaper", "Color that flows slowly behind a page, as a phone's moving wallpaper, or holds still. A light look and a dark one, some of them close to grey. Pick one, or type a name of your own.", "layout"],
   ["avatar-group", "Avatar group", "Who is here. The one you point at lifts and says their name."],
 ];
 
