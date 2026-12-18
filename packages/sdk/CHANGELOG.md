@@ -14,6 +14,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - Breaking: `alto.dbat` is gone: `alto.dbat.token()` is `alto.backend.token()`, `alto.dbat.fetch(path, init)` is
   `alto.backend.fetch(path, init)` and `alto.dbat.connect(path, protocols)` is `alto.backend.connect(path, protocols)`.
 - Breaking: the `BackendSocket` type is gone; use `WebSocket`, which `backend.connect` answers.
+- Breaking: `alto.launchData()` is gone, with `#d=` file links; share a live file (`alto.shareFile` or `alto.share`)
+  instead.
 
 ## 0.0.2
 

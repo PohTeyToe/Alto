@@ -23,8 +23,6 @@ export interface LiveFile {
   actor?: string;
   /** A workspace (apps with alto.multiple): the LiveWorkers it names, on any hosts. Home shows it instead of them. */
   actors?: string[];
-  /** Local live files made from a file link (/a/<did>/<name>#d=…): the link's name. */
-  link?: string;
   /**
    * A live file in the Alto cloud (/f/<id>#k=<key>): its data lives there and
    * syncs with everyone who has the link. No owner; the key is the capability.
@@ -94,7 +92,6 @@ type NewLiveFile = {
   kind?: "local" | "cloud";
   actor?: string;
   actors?: string[];
-  link?: string;
   live?: { id: string; key: string };
   from: LiveFile["from"];
   title?: string;
@@ -127,7 +124,7 @@ export async function findOrCreateLiveFile(
     app: app.id,
     did: app.bundleId,
     kind,
-    ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : opts.link ? { link: opts.link } : {}),
+    ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
     from: opts.from,
@@ -170,8 +167,7 @@ export async function updateLiveFile(id: string, patch: Partial<Pick<LiveFile, "
 export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFile | undefined> {
   const g = await getLiveFile(id);
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
-  const { link: _link, ...rest } = g;
-  const moved: LiveFile = { ...rest, kind: "cloud", actor };
+  const moved: LiveFile = { ...g, kind: "cloud", actor };
   await putLiveFile(moved);
   notifyLiveFilesChanged();
   return moved;

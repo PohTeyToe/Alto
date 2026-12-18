@@ -16,7 +16,6 @@ import { useCanWrite } from "alto-ui/live";
 import { rebase } from "alto-ui/rebase";
 import { useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { decodeDoc } from "./link";
 import { render, titleOf } from "./render";
 import { channel, currentFile, deleteDoc, loadDoc, saveDoc } from "./store";
 
@@ -429,18 +428,6 @@ async function start() {
       });
     }
   } else if (rec) text = rec.text;
-  else {
-    // A file link (/a/<did>/<name>#d=…) fills a new file once.
-    const data = alto.launchData();
-    if (data) {
-      try {
-        text = await decodeDoc(data);
-        await saveDoc(id, text);
-      } catch {
-        say("This link's document could not be read.", 0);
-      }
-    }
-  }
   nameFile();
   started = true;
   setEditing(!text.trim());

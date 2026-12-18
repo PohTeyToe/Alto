@@ -313,13 +313,3 @@ export function normalizeUrl(raw: string): string | undefined {
   if (!url.pathname.endsWith("/")) url.pathname += "/";
   return url.href;
 }
-
-/** A file link's data: the source URL, base64url. */
-export function decodeLaunch(data: string | undefined): string | undefined {
-  if (!data) return undefined;
-  try {
-    return normalizeUrl(new TextDecoder().decode(Uint8Array.from(atob(data.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
-  } catch {
-    return undefined;
-  }
-}

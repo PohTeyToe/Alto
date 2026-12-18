@@ -24,6 +24,4 @@ still at `rev`, else it is refused as a conflict and the agent reads again.
 
 Live files shared by link, `/f/<id>#k=<key>`, have no owner and need no
 account: the link is the capability, and anyone who has it opens the document
-and edits it live (`alto.shareFile()`, `alto.liveText()`). The key stays in the fragment, so no server sees it. Old file links,
-`/a/<app DID>/<name>#d=<data>`, still open (`alto.launchData()`), but
-Markdown no longer makes them.
+and edits it live (`alto.shareFile()`, `alto.liveText()`). The key stays in the fragment, so no server sees it.

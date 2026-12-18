@@ -4,12 +4,9 @@ import { getApp, listApps, type AppSummary } from "../lib/apps";
 import {
   CloudError,
   cloudBundleInfo,
-  dataStartPath,
   fetchCloudBundle,
-  FILE_LINK_DATA,
   latestCloudBundle,
   liveWorkerStartPath,
-  LINK_ID,
 } from "../lib/cloud";
 import { findOrCreateLiveFile } from "../lib/live-files";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
@@ -39,10 +36,6 @@ import { BUNDLE_HASH } from "../lib/swbn/integrity";
 // cloud holds wins when it is higher. Whatever the bundle's source, it is
 // verified like any app (signature, the DID's keys, label, alto.did), and
 // the sandbox never runs a version older than one its origin ran.
-//
-// A file link, /a/<app DID>/<name>#d=<data>, is a local file instead of an
-// LiveWorker: this device's file for <name> (made on first open, in Recent), and
-// the app gets <data> at launch to fill it (alto.launchData()).
 //
 // An app link, /a/<app DID>, opens the app on this device's file for it (made on first open); with #/<page>, on that
 // page of the app (its own hash route: /a/<gallery's DID>#/agents opens the examples gallery's Agents page).
@@ -145,10 +138,9 @@ export function ShareOpen() {
     return page ? { address: true as const, page } : null;
   });
   // Back from sign-in, main.tsx has already put back the #k the redirect dropped.
-  const [{ key, data, link }] = useState(() => {
+  const [{ key, link }] = useState(() => {
     return {
       key: /^#k=([A-Za-z0-9_-]{16,64})$/.exec(window.location.hash)?.[1],
-      data: FILE_LINK_DATA.exec(window.location.hash)?.[1],
       link: window.location.href,
     };
   });
@@ -158,13 +150,9 @@ export function ShareOpen() {
     (async () => {
       if (!parseDid(did)) throw new Error("This link is broken. Ask for it again.");
       if (hint !== undefined && !BUNDLE_HASH.test(hint)) throw new Error("This link is broken. Ask for it again.");
-      // A file link's id is its name; any other id is a LiveWorker's (a share link, or a link for someone who holds
-      // a role), on the cloud or another host.
-      const fileLink = data && id ? id : undefined;
-      if (fileLink && !LINK_ID.test(fileLink)) throw new Error("This link is broken. Ask for it again.");
-      if (!fileLink && id && !parseLiveWorkerId(id)) throw new Error("This link is broken. Ask for it again.");
+      if (id && !parseLiveWorkerId(id)) throw new Error("This link is broken. Ask for it again.");
       const app = await appForLink(did, hint, link);
-      if (key && id && !fileLink) {
+      if (key && id) {
         if (dead) return;
         const yes = await new Promise<boolean>((answer) => setAsking({ app: app.name ?? "this app", answer }));
         setAsking(null);
@@ -178,14 +166,11 @@ export function ShareOpen() {
         noteShellJoin(id, key);
       }
       // Found or made in one step: this effect runs twice in development, and two at once made two files of one link.
-      const liveFile = fileLink
-        ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "local" && g.link === fileLink), { link: fileLink, from: "link" })
-        : id
-          ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "cloud" && g.actor === id), { kind: "cloud", actor: id, from: "link" })
-          : await findOrCreateLiveFile(app, (files) => files[0], { from: "link" });
+      const liveFile = id
+        ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "cloud" && g.actor === id), { kind: "cloud", actor: id, from: "link" })
+        : await findOrCreateLiveFile(app, (files) => files[0], { from: "link" });
       if (dead) return;
-      if (fileLink && data) setStartPath(liveFile.id, dataStartPath(data));
-      else if (key && id) setStartPath(liveFile.id, liveWorkerStartPath(id, key));
+      if (key && id) setStartPath(liveFile.id, liveWorkerStartPath(id, key));
       launchLinks.set(liveFile.id, link);
       if (fromAddress?.address && !key) {
         // A file's address: its open tab (a reload, a copied link on this device) stays and goes to the page; else the

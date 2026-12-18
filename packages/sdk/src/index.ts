@@ -1076,15 +1076,6 @@ async function errorOf(res: Response): Promise<CloudError | undefined> {
   return undefined;
 }
 
-/** A file link's data (/a/<did>/<name>#d=<data>), as the shell passes it: base64url text. */
-function launchDataOnce(): string | undefined {
-  if (typeof location === "undefined") return undefined;
-  const m = /^#alto-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
-  if (!m) return undefined;
-  history.replaceState(history.state, "", location.pathname + location.search);
-  return m[1];
-}
-
 /** The LiveWorker a share link opened this app on, and the link's key, as the shell passes them. */
 function launchLinkOnce(): { actor: string; key: string } | undefined {
   if (typeof location === "undefined") return undefined;
@@ -1756,7 +1747,6 @@ const github = { fetch: githubFetch, permission: githubPermission };
 let launchLink = launchLinkOnce();
 /** The share link's join while it runs or once it has (liveWorkers.launched). */
 let joining: Promise<LiveWorker> | undefined;
-let launchedData = launchDataOnce();
 
 export const alto = {
   /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
@@ -1810,20 +1800,6 @@ export const alto = {
     upgradeListeners.push(fn);
     if (current?.upgrade) void fn(current.upgrade.from, current.upgrade.to);
     else void ready().catch(() => {});
-  },
-  /**
-   * The data a file link opened this app with (/a/<did>/<name>#d=<data>),
-   * the first time it is asked: the link's <data> as it is, base64url, for
-   * the app to decode into its own format. The file is local and the link
-   * reopens it, so fill the file only when it is new. It came from a link:
-   * treat it as untrusted input.
-   * @deprecated Nothing makes file links any more (a live file's link, alto.shareFile, replaced them). It goes in the
-   * release after 0.0.24, with the shell's #d= and bare /a/<did> branches (ShareOpen, FILE_LINK_DATA, dataStartPath).
-   */
-  launchData() {
-    const d = launchedData;
-    launchedData = undefined;
-    return d;
   },
   /**
    * The live file this frame runs, connected: load with loaded(), write with

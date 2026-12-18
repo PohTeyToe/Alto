@@ -5,10 +5,9 @@
 // - A LiveWorker a host serves for this app (nomOS's `Lightbox-nomos`): its
 //   `/source` answers the URL, signed for a while. Opened from Home, or found
 //   with alto.liveWorkers.list() when the app opens on a file of its own.
-// - A URL kept with a file on this device: typed into the app, or brought by
-//   a file link (/a/<did>/<name>#d=<base64url of the URL>).
+// - A URL kept with a file on this device: typed into the app.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
-import { decodeLaunch, normalizeUrl } from "./model";
+import { normalizeUrl } from "./model";
 
 export interface Source {
   name: string;
@@ -55,11 +54,6 @@ export async function openSource(): Promise<Opened> {
       /* private mode: this launch only */
     }
   };
-  const launched = decodeLaunch(alto.launchData());
-  if (launched) {
-    save(launched);
-    return { source: fromUrl(launched), save };
-  }
   if (liveFile?.actor) return { source: await fromLiveWorker(await alto.liveWorkers.open(liveFile.actor)), save };
   let kept: string | null = null;
   try {
