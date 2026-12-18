@@ -15,7 +15,7 @@ import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboar
 import { Hono } from "hono";
 import { codePath, keptBuild } from "./bundles.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
-import { BOX_PLATFORM, Blobs, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, type BoxedLiveWorker, type Deployed } from "./kit.ts";
+import { BOX_PLATFORM, Blobs, NoMethodError, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed } from "./kit.ts";
 import type { FileRow, Store } from "./store.ts";
 
 export interface BoxLimits {
@@ -165,7 +165,11 @@ export function fileObject(o: FilesOptions) {
     const own = hostDir(o.dataDir, id);
     mkdirSync(own, { recursive: true, mode: 0o700 });
     const db = new DatabaseSync(join(own, "host.sqlite"));
-    db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL");
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      CREATE TABLE IF NOT EXISTS pending_upgrade (id INTEGER PRIMARY KEY CHECK (id = 1), previous TEXT NOT NULL, build TEXT NOT NULL);
+    `);
     let dbOpen = true;
     const closeDb = () => {
       if (dbOpen) db.close();
@@ -234,10 +238,29 @@ export function fileObject(o: FilesOptions) {
       return run;
     };
 
+    // A completed hook outlives its box, even when apposd.sqlite won't take the write. Finish it before
+    // deciding which hook to run next. A crash after setRan can leave just the delete to do.
+    let pending = db.prepare("SELECT previous, build FROM pending_upgrade").get() as { previous: string; build: string } | undefined;
+    const finishUpgrade = (row: FileRow) => {
+      if (!pending) return;
+      if (row.ran === pending.previous) {
+        o.store.setRan(id, pending.build);
+        row.ran = pending.build;
+      }
+      db.exec("DELETE FROM pending_upgrade");
+      pending = undefined;
+    };
+
     const start = async (row: FileRow): Promise<Live> => {
       const build = keptBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
+      const previous = row.ran && row.ran !== row.build ? o.store.build(row.ran) : undefined;
+      // A missing bundle can make gate choose an older build before it knows which upgrade finished.
+      if (previous && releaseLess(releaseOf(record), releaseOf(previous.record))) {
+        o.store.setBuild(id, previous.hash, row.updated);
+        throw new FileError("build-gone", "This file ran a newer build. Open it from an appOS that runs that build to send it again.", 409);
+      }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       const box = await createSandbox({
         ...boxModules(code, row.className),
@@ -247,28 +270,34 @@ export function fileObject(o: FilesOptions) {
         limits: o.limits,
         onLog: (line) => o.onLog?.(id, line),
       });
-      const origins = originsOf(row.did);
-      const live: Live = { box, build: row.build, origins: origins.join(" "), dead: false, worker: undefined as unknown as BoxedLiveWorker };
-      void box.stopped.then(() => (live.dead = true));
-      // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
-      const fetch = (r: Request) =>
-        box.fetch(r).catch((e: unknown) => {
-          if (e instanceof SandboxError && e.code !== "handler-error") live.dead = true;
-          throw e;
-        });
-      live.worker = boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins));
-      // A file that ran another build runs this one's onUpgrade before anything else reaches it.
-      if (row.ran && row.ran !== row.build) {
-        const from = o.store.build(row.ran)?.record.version ?? "";
-        try {
-          await live.worker.upgrade(from, record.version);
-        } catch (e) {
-          await box.stop();
-          throw new FileError("upgrade-failed", `This file's onUpgrade(${from}, ${record.version}) failed: ${messageOf(e)}`, 503);
+      try {
+        const origins = originsOf(row.did);
+        // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
+        const fetch = (r: Request) =>
+          box.fetch(r).catch((e: unknown) => {
+            if (e instanceof SandboxError && e.code !== "handler-error") live.dead = true;
+            throw e;
+          });
+        const worker = boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins));
+        const live: Live = { box, build: row.build, origins: origins.join(" "), dead: false, worker };
+        void box.stopped.then(() => (live.dead = true));
+        if (!row.ran) {
+          o.store.setRan(id, row.build);
+        } else if (row.ran !== row.build) {
+          const from = previous?.record.version ?? "";
+          try {
+            await worker.upgrade(from, record.version);
+          } catch (e) {
+            throw new FileError("upgrade-failed", `This file's onUpgrade(${from}, ${record.version}) failed: ${messageOf(e)}`, 503);
+          }
+          pending = { previous: row.ran, build: row.build };
+          db.prepare("INSERT INTO pending_upgrade (id, previous, build) VALUES (1, ?, ?)").run(row.ran, row.build);
         }
+        return live;
+      } catch (e) {
+        await box.stop();
+        throw e;
       }
-      if (row.ran !== row.build) o.store.setRan(id, row.build);
-      return live;
     };
 
     const file = () => {
@@ -283,6 +312,7 @@ export function fileObject(o: FilesOptions) {
     const withWorker = async <T>(run: (worker: BoxedLiveWorker) => Promise<T>): Promise<T> => {
       const worker = await inTurn(async () => {
         let row = file();
+        finishUpgrade(row);
         if (current && !current.dead && current.build !== row.build && calls > 0) {
           await new Promise<void>((resolve) => (drained = resolve));
           drained = undefined;
@@ -294,7 +324,11 @@ export function fileObject(o: FilesOptions) {
           current = undefined;
           row = file();
         }
-        current ??= await start(row);
+        if (!current) {
+          // Own the box before recording the upgrade so a failed write leaves it available for retry and shutdown.
+          current = await start(row);
+          finishUpgrade(row);
+        }
         calls++;
         return current.worker;
       });

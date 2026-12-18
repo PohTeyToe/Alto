@@ -81,8 +81,8 @@ Anything else is refused at `start`, before apposd serves.
   streams reconnect.
 - **Moves a file to a newer build** when the shell runs one. Calls already in the box get until their usual deadline
   to finish. A streamed answer counts as finished at its headers, so an open stream can disconnect at the switch.
-  New calls wait for the switch and the class's `onUpgrade(from, to)`, which runs once. Even an older shell then
-  gets the newer build.
+  New calls wait for the switch and the class's `onUpgrade(from, to)`. Even an older shell then gets the newer
+  build. See [Recovering an upgrade](#recovering-an-upgrade) if the switch fails.
 - **Hands each app a token of its own** (the spec's "App tokens", with the kit's broker and record). An app's frame
   asks apposd's broker page, framed by the shell, for a 10-minute token. It then calls its file at
   `/api/cloud/app/v1/actor/…` itself, so its data never passes through the shell. A token names one app and the origin
@@ -98,6 +98,17 @@ app's frame ──/api/cloud/app/v1 (its app token)──▶ ┘
                                          ├─ builds/        (kept signed bundles, their LiveWorker modules)
                                          └─ host/Doc-…/    (its blobs, its sealing key: never the box's)
 ```
+
+### Recovering an upgrade
+
+An app can finish `onUpgrade` before apposd can record the build in `apposd.sqlite`. To keep a retry from repeating
+the app's writes, apposd saves the completed build in the file's own host-side `host.sqlite` first. If recording
+it in `apposd.sqlite` fails, the call fails. Fix the storage error and retry. Even after a restart, the next call
+finishes recording that build before it reaches the app or upgrades to a newer build.
+
+If the hook throws, the call fails with `upgrade-failed` and the next attempt runs the hook again. The app's writes
+and the host's record are separate commits. If the host stops after an app write but before saving completion in
+`host.sqlite`, or that save itself fails, the hook can run again. Write hooks so repeating a step is safe.
 
 ### Attachment storage and backups
 
