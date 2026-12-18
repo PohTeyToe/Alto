@@ -829,8 +829,8 @@ const hang = (p: Piece) =>
     })
     .join(" ");
 
-/** Marks the tokens that make up `<<'EOF'` on the piece's last line, by where it is on the line, for DELIMITER. */
-function markDelimiter(root: ShadowRoot, opens: { at: number; length: number }) {
+/** Marks the tokens that make up each `<<'EOF'` on the piece's last line, by where it is on the line, for DELIMITER. */
+function markDelimiter(root: ShadowRoot, opens: readonly { at: number; length: number }[]) {
   const line = [...root.querySelectorAll("[data-line]")].pop();
   if (!line) return;
   let offset = 0;
@@ -838,7 +838,8 @@ function markDelimiter(root: ShadowRoot, opens: { at: number; length: number }) 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const end = offset + plain(node.textContent ?? "").length;
     const span = node.parentElement;
-    if (span && span !== line && end > opens.at && offset < opens.at + opens.length && plain(node.textContent ?? "").trim() && !span.hasAttribute("data-delimiter")) span.setAttribute("data-delimiter", "");
+    const inOpen = opens.some((open) => end > open.at && offset < open.at + open.length);
+    if (span && span !== line && inOpen && plain(node.textContent ?? "").trim() && !span.hasAttribute("data-delimiter")) span.setAttribute("data-delimiter", "");
     offset = end;
   }
 }
@@ -876,6 +877,7 @@ const DIFF_CSS = `${CLEAR} pre, code { margin-block: 0; padding-block: 0; } code
 
 function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
   const el = useRef<HTMLSpanElement>(null);
+  const opensKey = p.opens?.map((open) => `${open.at}:${open.length}`).join(",");
   useLayoutEffect(() => {
     const host = el.current?.querySelector("diffs-container");
     if (!(host instanceof HTMLElement)) return;
@@ -902,7 +904,7 @@ function CommandPiece({ piece: p, marks }: { piece: Piece; marks?: string }) {
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [p.opens?.at, p.opens?.length, p.before]);
+  }, [opensKey, p.before]);
   const outer = p.body ? Math.max(0, (p.shift ?? 2) - 2) : 0;
   if (p.before !== undefined) {
     const afterText = writtenText(p);
