@@ -7,12 +7,12 @@
 //   new boot page                       frames CARRY_PATH on the old origin: the parent's copy of `from`
 //   old (carry-page.ts)  -> new         appos:carry-ready
 //   new                  -> old         appos:carry-out { from, to, toKey?, proof? }
-//   old                  -> new         appos:carry-out { data? } (none once carried to `to`, or no app ran there),
+//   old                  -> new         appos:carry-out { data? } (none when no app ever ran there),
 //                                       appos:carry-refused { why }, appos:carry-busy (a page of it is open: later),
 //                                       appos:carry-failed (try again)
 //   new: empties itself, stores it, then checks every record, item and file is here (copy, then verify)
-//   new                  -> old         appos:carry-done; old checks again that no page of it opened meanwhile, marks
-//                                       itself carried (its data stays) -> appos:carry-noted, or appos:carry-busy
+//   new                  -> old         appos:carry-done; old checks again that no page of it opened meanwhile
+//                                       -> appos:carry-noted, or appos:carry-busy
 //   new boot page -> parent             appos:carried { records, items, files }: what the old copy held, all here now
 //
 // Only then does the parent switch the app to the new copy. Nothing the app writes may be left behind, so the old copy
@@ -21,8 +21,10 @@
 // opened in between fails the carry, to be tried again. Alto keeps its own tabs and windows from opening the app while
 // it follows a move (the appos:did-move:<app id> lock, workers/dashboard/src/lib/did-moves.ts), so that is rare.
 // The new copy has never run (the parent switches to it only after this), so it takes an exact copy: what it held from
-// an earlier try goes first, and asking again brings the old copy's data as it is then. Anything that fails before the
-// switch leaves the old copy as it was and the app on it.
+// an earlier try goes first, and asking again brings the old copy's data as it is then. So the old copy keeps no mark
+// of having handed its data over: every try gets all of it, and a try that was given up on (an answer too late, a
+// parent gone) leaves nothing behind that a later one would trust. Anything that fails before the switch leaves the old
+// copy as it was and the app on it; its data stays there after the switch too, until the app is removed.
 //
 // The sandbox trusts no page (frame-policy.md), the parent included, so each side checks the move itself:
 // - The new origin takes data only for its own DID, whose document must name `from` (AltoMovedFrom), and only from
@@ -35,7 +37,7 @@
 //   that names another `to` gets nothing.
 import { chainOf, isChain, labelIn, labelInChain, movedFromDidDocument, movedToFromDidDocument, readDidDocument, verifyMoveProof } from "../../dashboard/src/lib/swbn/identity";
 import { CARRY_PATH, originLabel, withLabel } from "./config";
-import { readCarried, readOriginMeta, writeCarried } from "./store";
+import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";
 
 /** An app's key from the parent's salt (copyKey): 43 base64url characters, like a chain. */
@@ -121,14 +123,10 @@ async function answer(asker: string, raw: unknown): Promise<void> {
     if (!db) return reply({ type: ask.type === "appos:carry-done" ? "appos:carry-noted" : "appos:carry-out" });
     const why = await refusal(db, asker, ask);
     if (why) return reply({ type: "appos:carry-refused", why });
-    if ((await readCarried(db)) === ask.to) return reply({ type: ask.type === "appos:carry-done" ? "appos:carry-noted" : "appos:carry-out" });
     // A page of the app open now could write what the carry leaves behind: asked before the data goes, and again once
     // it is in, so one opened in between fails this carry.
     if ((await openPages()) !== 0) return reply({ type: "appos:carry-busy" });
-    if (ask.type === "appos:carry-done") {
-      await writeCarried(db, ask.to as string);
-      return reply({ type: "appos:carry-noted" });
-    }
+    if (ask.type === "appos:carry-done") return reply({ type: "appos:carry-noted" });
     reply({ type: "appos:carry-out", data: await packOrigin() });
   } catch {
     reply({ type: "appos:carry-failed" });
@@ -158,7 +156,7 @@ export class CarryError extends Error {
 /** How long the old origin's page may take to load, then to hand over everything, then to note it. */
 const READY_MS = 15_000;
 const DATA_MS = 120_000;
-const NOTED_MS = 10_000;
+const NOTED_MS = 30_000;
 
 /**
  * Carries the parent's copy of `from` to this origin, the parent's copy of `to` (its key `toKey` when salted, the
@@ -213,8 +211,8 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
             (missing) => {
               const lost = missing.records + missing.items + missing.files;
               if (lost) return finish(new CarryError(`${lost} of the app's records didn't come over: its old copy keeps them.`, "carry-failed"));
-              // All of it is here: the old copy checks no page of it opened meanwhile, and marks itself carried. No
-              // answer is a failure: asked again, an old copy marked carried hands over nothing and is settled.
+              // All of it is here: the old copy checks no page of it opened meanwhile. No answer is a failure, and
+              // harmless: the next try brings all of it again.
               clearTimeout(timer);
               timer = setTimeout(() => finish(new CarryError("The app's old copy didn't confirm the carry.", "carry-failed")), NOTED_MS);
               post("appos:carry-done");

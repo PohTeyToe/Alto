@@ -536,20 +536,3 @@ export function toResponse(record: StoredResponse, range: string | null = null):
   const body = answer.body ? ((part ? record.body.slice(part.start, part.end) : record.body) as BodyInit) : null;
   return new Response(body, { status: answer.status, headers });
 }
-
-/**
- * carry.ts, on an app's copy on its old DID's origin: the DID it carried its data to (AUI-1063), once the new origin
- * said it holds all of it. The data stays here; it is handed over once.
- */
-const CARRIED_KEY = "carried";
-
-export async function readCarried(db: IDBDatabase): Promise<string | undefined> {
-  const v = await req(db.transaction(META).objectStore(META).get(CARRIED_KEY));
-  return typeof v === "string" ? v : undefined;
-}
-
-export async function writeCarried(db: IDBDatabase, to: string): Promise<void> {
-  const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(to, CARRIED_KEY);
-  return commit(db, tx);
-}
