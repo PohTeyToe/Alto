@@ -7,12 +7,13 @@
 //   - anything else is a system step whose first line says what came (`board · step.outcome: …`,
 //     `github · pr.merged: …`) and whose later lines are the rest of the body.
 //
-// The block's source and attributes go in the step's extensions (`channel`), so nothing of it is lost.
+// The block's source, attributes and whole body (a JSON event as it came) go in the step's extensions (`channel`), so
+// nothing of it is lost: the step's text is only what a transcript shows of it.
 
 export interface ChannelStep {
   source: "user" | "system";
   text: string;
-  channel: { source: string; attributes: Record<string, string> };
+  channel: { source: string; attributes: Record<string, string>; body: string };
 }
 
 const BLOCK = /<channel source="([^"]*)"([^>]*)>([\s\S]*?)<\/channel>/g;
@@ -33,8 +34,9 @@ export function channelSteps(text: string): ChannelStep[] | undefined {
     rest = rest.replace(whole, "");
     const attributes: Record<string, string> = {};
     for (const [, name, value] of attrs.matchAll(ATTR)) attributes[name!] = unescape(value!);
-    const step = stepOf(source.replace(/^plugin:/, "").split(":").at(-1) ?? source, attributes, raw.trim());
-    steps.push({ ...step, channel: { source, attributes } });
+    const body = raw.trim();
+    const step = stepOf(source.replace(/^plugin:/, "").split(":").at(-1) ?? source, attributes, body);
+    steps.push({ ...step, channel: { source, attributes, body } });
   }
   return steps.length && !rest.trim() ? steps : undefined;
 }
