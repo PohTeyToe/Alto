@@ -558,10 +558,8 @@ const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 // ---- GitHub: each deploy as a check run named "Deploy" on its commit, from GitHub having the push (its pushed_at, or
 // a pre-push's confirmation) to live. Posted as a GitHub App (github_app_id and
 // github_app_key in /run/secrets; the App needs Checks: write on appOS), with a token of checks: write alone.
-// Its name is only looked up (GitHub redirects a renamed repo's GETs): tokens and checks name it by id, so a rename
-// (appOS to alto) changes nothing here.
-const GITHUB_REPO = "assistant-ui/appOS";
-let repoId; // GitHub's id of GITHUB_REPO, which a rename keeps
+// By GitHub's id, which a rename (appOS to alto) keeps: the token, the installation and the checks never name the repo.
+const GITHUB_REPO_ID = 1459748389;
 const LIVE_URL = "https://appos.assistant-ui.workers.dev";
 const appId = secret("github_app_id");
 const appKey = secret("github_app_key");
@@ -586,11 +584,9 @@ async function checksToken() {
   const now = Math.floor(Date.now() / 1000);
   const head = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iat: now - 60, exp: now + 540, iss: appId })}`;
   const jwt = `${head}.${createSign("RSA-SHA256").update(head).sign(appKey).toString("base64url")}`;
-  const { id } = await github(`/repos/${GITHUB_REPO}/installation`, { token: jwt });
-  const t = await github(`/app/installations/${id}/access_tokens`, { method: "POST", token: jwt, body: { permissions: { checks: "write" } } });
-  repoId ??= (await github(`/repos/${GITHUB_REPO}`, { token: t.token })).id;
-  const scoped = await github(`/app/installations/${id}/access_tokens`, { method: "POST", token: jwt, body: { repository_ids: [repoId], permissions: { checks: "write" } } });
-  appToken = { token: scoped.token, until: Date.parse(scoped.expires_at) - 5 * 60_000 };
+  const { id } = await github(`/repositories/${GITHUB_REPO_ID}/installation`, { token: jwt });
+  const t = await github(`/app/installations/${id}/access_tokens`, { method: "POST", token: jwt, body: { repository_ids: [GITHUB_REPO_ID], permissions: { checks: "write" } } });
+  appToken = { token: t.token, until: Date.parse(t.expires_at) - 5 * 60_000 };
   return appToken.token;
 }
 
@@ -604,7 +600,7 @@ async function report(record, reasons) {
     return times.length ? Math.min(...times) : Date.parse(record.startedAt);
   };
   const post = (sha, conclusion, title, summary, end = Date.now()) =>
-    github(`/repositories/${repoId}/check-runs`, {
+    github(`/repositories/${GITHUB_REPO_ID}/check-runs`, {
       method: "POST",
       token,
       body: { name: "Deploy", head_sha: sha, status: "completed", conclusion, started_at: new Date(Math.min(at(sha), end)).toISOString(), completed_at: new Date(end).toISOString(), details_url: LIVE_URL, output: { title, summary } },
