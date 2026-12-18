@@ -1,7 +1,7 @@
 // The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves, all kept
-// per browser and picked in Settings' Appearance. startup.ts applies the kept choices before the first paint as
-// <html data-theme="light|dark" data-background="…">, which styles.css keys its dark set and Home's wallpaper on; this
-// keeps them current when a choice changes (here or in another tab) and, on System, when the system's does. The
+// per browser and picked in Settings' Appearance. startup.ts applies the kept theme before the first paint as
+// <html data-theme="light|dark">, which styles.css keys its dark set on; this keeps it current when a choice changes
+// (here or in another tab) and, on System, when the system's does. Home's wallpaper is components/Wallpaper.tsx. The
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing appos-host
 // ships may import it.
 import { BACKGROUND_KEY, THEME_KEY } from "../../startup";
@@ -87,7 +87,6 @@ export function shellScheme(): ColorScheme {
 function apply() {
   const scheme = shellScheme();
   document.documentElement.dataset.theme = scheme;
-  document.documentElement.dataset.background = current.background;
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) meta.content = scheme === "dark" ? "#0a0a0a" : "#ffffff";
   for (const listener of listeners) listener();
 }

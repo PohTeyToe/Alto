@@ -34,7 +34,7 @@ function seeded(name: string): Look {
 /** A wallpaper's colors: one of BACKGROUNDS by its name, whatever its case, or the name's own. */
 export function bgColors(name: string, dark = false) {
   const key = name.trim().toLowerCase();
-  const look = (BACKGROUNDS as Record<string, Look>)[key] ?? seeded(key);
+  const look = Object.hasOwn(BACKGROUNDS, key) ? (BACKGROUNDS as Record<string, Look>)[key] : seeded(key);
   return dark ? look.dark : look.light;
 }
 

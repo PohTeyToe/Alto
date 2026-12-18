@@ -14,8 +14,8 @@ export const THEME_KEY = "appos:theme";
 export const BACKGROUND_KEY = "appos:background";
 
 // The build inlines this before the modules.
-// First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's, and
-// <html data-background> the kept background. csp.ts permits its exact hash.
+// First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. csp.ts
+// permits its exact hash.
 // On Home start the session, then the Store access check once its cookies are renewed. Until cloud.ts takes
 // the account channel, a change of sign-in in another tab discards both answers.
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
@@ -23,13 +23,10 @@ export const BACKGROUND_KEY = "appos:background";
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
 export const STARTUP = `{
   let theme = null;
-  let background = null;
   try {
     theme = localStorage.getItem(${JSON.stringify(THEME_KEY)});
-    background = localStorage.getItem(${JSON.stringify(BACKGROUND_KEY)});
   } catch {}
   document.documentElement.dataset.theme = theme === "light" || theme === "dark" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  if (background) document.documentElement.dataset.background = background;
 }
 if (location.pathname === "/" && !("apposDesktop" in window)) {
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
