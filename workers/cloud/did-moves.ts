@@ -14,7 +14,7 @@
 // Every pending move is checked each hour (the alarm), and whenever anyone watches it (App info does, for the app it
 // shows; a publisher can GET /api/cloud/did-moves?from=<DID>): so a document that stops pointing cancels within the hour.
 // One object for the host: moves are few, and the committed list is one read.
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, checkMove, movedToFromDidDocument, readDidDocument } from "../dashboard/src/lib/swbn/identity";
 import { didFetcher, log, type Env } from "./worker";
 
@@ -46,7 +46,7 @@ export interface DidMove {
   why?: string;
 }
 
-type Row = Record<string, SqlStorageValue>;
+type Row = Record<string, unknown>;
 
 const asMove = (r: Row): DidMove => ({
   from: String(r.from_did),
