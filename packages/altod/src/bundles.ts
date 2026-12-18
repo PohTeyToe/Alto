@@ -111,6 +111,17 @@ export async function keepBundle(
 async function writeAtomic(path: string, data: Uint8Array | string) {
   // A name of its own: two shells sending the same build at once each write their own copy, and either rename wins.
   const tmp = `${path}.${randomBytes(8).toString("hex")}.tmp`;
-  await writeFile(tmp, data, { mode: 0o600 });
-  await rename(tmp, path);
+  try {
+    await writeFile(tmp, data, { mode: 0o600, flag: "wx" });
+    await rename(tmp, path);
+  } catch (e) {
+    // If the exclusive open failed, the file may belong to another install.
+    if ((e as NodeJS.ErrnoException).syscall === "open") throw e;
+    try {
+      await rm(tmp, { force: true });
+    } catch (cause) {
+      Object.defineProperty(e, "cause", { value: cause });
+    }
+    throw e;
+  }
 }
