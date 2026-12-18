@@ -762,10 +762,10 @@ function makeAppos(state) {
     /**
      * Blob storage: this LiveWorker's files (what doesn't belong in its SQLite). Keys are the LiveWorker's own names
      * (letters, digits, . _ -, up to 128). A put is at most 1 MB; larger files are appended part by part, up to
-     * 1 GB a blob. get() answers { key, size, type, body } or null. Its stream stops at the parts present at open
-     * and errors if a replacement or deletion takes a part it still needs. list({ after?, limit? })
-     * answers a page of up to 1,000, oldest first; pass its last blob as after for the next. Undefined on a host without
-     * blob storage.
+     * 1 GB a blob. get() answers { key, size, type, body } or null. Its stream reads the parts indexed at open
+     * and errors if a part is missing, the total size differs, or a replacement or deletion takes a part it still needs.
+     * list({ after?, limit? }) answers a page of up to 1,000, oldest first. Pass its last blob as after for the next.
+     * Undefined on a host without blob storage.
      */
     get blobs() {
       const p = platform();
@@ -790,12 +790,21 @@ function makeAppos(state) {
           const { version, ...info } = opened;
           const read = { read: key, version };
           let n = 0;
+          let size = 0;
           const body = new ReadableStream({
             async pull(controller) {
-              if (n >= info.parts) return controller.close();
-              const part = await p.blobPart(read, n++);
-              if (!part) return controller.close();
-              controller.enqueue(new Uint8Array(part));
+              let part;
+              if (n < info.parts) {
+                part = await p.blobPart(read, n++);
+                if (!part) throw new Error("An attachment part is missing. Restore it and try again.");
+                size += part.byteLength;
+              }
+              const done = n >= info.parts;
+              if (size > info.size || (done && size !== info.size)) {
+                throw new Error("The attachment doesn't match its recorded size. Restore it and try again.");
+              }
+              if (part) controller.enqueue(new Uint8Array(part));
+              if (done) controller.close();
             },
           });
           return { ...info, body };
