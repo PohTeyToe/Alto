@@ -29,12 +29,19 @@ a session is read, so a better converter needs no re-import.
   first, and `session { machine, agent, session, from?, limit? }` answers one as an ATIF document, steps from `from`,
   at most `limit` (50 unless given) and about 80 KB of them, with `more` and `next` to continue. Sub-agents' logs are
   read only once the window passes the session's own steps; a session over 16 MB raw is refused. Anyone on the file
-  lists the sessions; only the owner and editors read one.
+  lists the sessions and reads one; a viewer's is redacted.
+- **Viewers read redacted** (`backend/src/redact.ts`): the owner and editors read a session as the agent wrote it. A
+  viewer (someone added as one, or anyone who opens a "can view" link) reads it with secrets and personal details
+  taken out as the file answers, by TraceHub's rules (`apps/tracehub/upstream`): tokens, keys, passwords, cookies,
+  emails, phone numbers, street addresses and home folders become placeholders such as `[secret:github-token]`. The
+  stored files don't change. The rules are patterns, so a secret that looks like nothing gets through, and the rest of
+  what the agents saw (prompts, code, tool output) is shown: share a file with people who may read that. The session
+  list (titles, folders) is the same for everyone on the file.
 - **Routes** (the file's `/api`; `backend/src/index.ts`):
   - `GET /api/files?machine=<m>`: what the file holds from that machine (the CLI's resume point). Anyone on the file.
   - `POST /api/append?machine&agent&path&offset`: one zstd frame of a file's bytes (owner and editors).
-  - `GET /api/session?machine&agent&session`: a session's files (`key`, `path`, `size`, `stored`). Owner and editors only.
-  - `GET /api/raw/<key>`: one file's blob, as zstd frames. Owner and editors only.
+  - `GET /api/session?machine&agent&session`: a session's files (`key`, `path`, `size`, `stored`), and `redacted` for a viewer. Anyone on the file.
+  - `GET /api/raw/<key>`: one file's blob, as zstd frames; for a viewer, its redacted text (`text/plain`). Anyone on the file.
 
 Release: `pnpm app publish tracelake` (key `~/.config/appos/keys/appos-tracelake.pem`), which puts the CLI in the build and
 uploads it to the App Store.

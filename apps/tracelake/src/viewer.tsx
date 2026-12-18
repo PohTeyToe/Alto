@@ -3,7 +3,9 @@
 // was said, each tool call with its response a click away, sub-agents under the call that started them, and the
 // run's totals). The session's own log and its small parts draw first; its sub-agents' logs, which can be most of a
 // long session's bytes, load after and the page draws again with them. Leaving the page stops it all: the downloads
-// are aborted and nothing more is converted. Nothing here reads the raw files. Its machine's importer or the owner can delete it, after a confirm.
+// are aborted and nothing more is converted. Nothing here reads the raw files. A viewer gets the files with secrets and
+// personal details taken out by the file (backend/src/redact.ts), as text, and the page says so. Its machine's
+// importer or the owner can delete it, after a confirm.
 import type { AtifTrajectoriesDocument } from "atif-ui/atif";
 import { AtifTranscript } from "atif-ui/transcript";
 import { CloudError, type LiveWorker } from "@assistant-ui/appos";
@@ -19,10 +21,11 @@ async function fetchJson<T>(worker: LiveWorker, path: string, signal: AbortSigna
   return (await res.json()) as T;
 }
 
-/** One raw file's text: its blob's frames, decompressed. */
+/** One raw file's text: its blob's frames, decompressed; for a viewer, the redacted text the file answers. */
 async function raw(worker: LiveWorker, part: Part, signal: AbortSignal): Promise<string> {
   const res = await worker.fetch(`/api/raw/${part.key}`, { signal });
   if (!res.ok) throw new Error(`Couldn't load ${part.path} (${res.status}). Reload to try again.`);
+  if (res.headers.get("content-type")?.startsWith("text/plain")) return res.text();
   const bytes = new Uint8Array(await res.arrayBuffer());
   signal.throwIfAborted();
   return rawText(bytes);
@@ -42,12 +45,13 @@ async function fetchAll(worker: LiveWorker, parts: Part[], texts: Map<string, st
  * The session's ATIF document, shown twice: from its own log and every part that isn't another log or a database,
  * with how many sub-agents' logs are still to come, then from all of them. A sub-agent's log that fails to load leaves
  * the first one shown, with the problem above it. Once `signal` aborts, its downloads stop and nothing more is converted
- * or shown: it rejects with the signal's reason. `deletable` hears, with the files, whether this person may delete it.
+ * or shown: it rejects with the signal's reason. `says` hears, with the files, whether this person may delete it and
+ * whether they read it redacted.
  */
-async function load(worker: LiveWorker, session: Session, signal: AbortSignal, show: (document: AtifTrajectoriesDocument, pending: number) => void, deletable: (yes: boolean) => void) {
+async function load(worker: LiveWorker, session: Session, signal: AbortSignal, show: (document: AtifTrajectoriesDocument, pending: number) => void, says: (may: { deletable: boolean; redacted: boolean }) => void) {
   const q = new URLSearchParams({ machine: session.machine, agent: session.agent, session: session.session });
-  const { files: parts, deletable: may } = await fetchJson<{ files: Part[]; deletable: boolean }>(worker, `/api/session?${q}`, signal);
-  deletable(may);
+  const { files: parts, deletable, redacted = false } = await fetchJson<{ files: Part[]; deletable: boolean; redacted?: boolean }>(worker, `/api/session?${q}`, signal);
+  says({ deletable, redacted });
   const files = sessionFiles(session.agent, parts);
   if (!files) throw new Error(`Tracelake has no converter for ${session.agent}.`);
   const { converter, first, later } = files;
@@ -67,6 +71,8 @@ export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker
   const [problem, setProblem] = useState<string>();
   /** Whether this person may delete it: its machine's importer, or the owner (the file says, with its files). */
   const [canDelete, setCanDelete] = useState(false);
+  /** Whether this person reads it redacted: a viewer (the file says, with its files). */
+  const [redacted, setRedacted] = useState(false);
   const [deleting, setDeleting] = useState(false);
   async function remove() {
     if (!(await confirm({ title: "Delete this session?", text: "Its files leave this file for everyone, and imports won't bring it back.", action: "Delete" }))) return;
@@ -86,7 +92,7 @@ export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker
   useEffect(() => {
     const gone = new AbortController();
     setProblem(undefined);
-    load(worker, session, gone.signal, (document, pending) => setShown({ document, pending }), setCanDelete).catch((e) => !gone.signal.aborted && setProblem(errorText(e)));
+    load(worker, session, gone.signal, (document, pending) => setShown({ document, pending }), (may) => (setCanDelete(may.deletable), setRedacted(may.redacted))).catch((e) => !gone.signal.aborted && setProblem(errorText(e)));
     return () => gone.abort();
   }, [worker, session.machine, session.agent, session.session, session.bytes, session.stored, session.input, session.output, session.title, session.first, session.last, session.updated]);
 
@@ -107,6 +113,7 @@ export function SessionPage({ worker, session, onDeleted }: { worker: LiveWorker
           <span>{`${size(session.bytes)} in ${count(session.files, "file")}`}</span>
         </p>
         {session.cwd && <p className="truncate font-mono text-meta text-muted-foreground">{session.cwd}</p>}
+        {redacted && <p className="text-meta text-muted-foreground">You're a viewer of this file: secrets and personal details it finds are hidden, shown as [secret:…].</p>}
       </div>
       {problem && <p className="py-5 text-center text-destructive">{problem}</p>}
       {!shown ? (

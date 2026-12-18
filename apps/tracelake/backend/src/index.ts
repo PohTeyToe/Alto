@@ -10,21 +10,26 @@
 //                                                 dropped when its session was deleted (the CLI skips it)
 //   The page:
 //     /sw/stream, /sw/frames                      the sessions over Statewire (host.ts)
-//     GET  /api/session?machine&agent&session     a session's files, and whether the caller may delete it:
-//                                                 { files: Part[], deletable } (owner, editor)
+//     GET  /api/session?machine&agent&session     a session's files, whether the caller may delete it, and whether
+//                                                 they read it redacted (a viewer): { files: Part[], deletable,
+//                                                 redacted }
 //     DELETE /api/session?machine&agent&session   deletes it (its machine's importer, or the owner), for good: an
 //                                                 import never brings it back; answers { files }
-//     GET  /api/raw/<key>                         one file's blob as it is stored: zstd frames, which the page
-//                                                 decompresses and converts to ATIF (packages/atif) (owner, editor)
+//     GET  /api/raw/<key>                         one file, which the page converts to ATIF (packages/atif): for
+//                                                 the owner and editors its blob as it is stored (zstd frames,
+//                                                 which the page decompresses); for a viewer its text with secrets
+//                                                 and personal details taken out (redact.ts), text/plain
 //   Agents: the file's address + /mcp, the host's MCP server (alto.mcp), which the platform hands to onMcp(): the
 //           sessions, and one session as ATIF (host.ts).
 //
 // Who calls is the person the platform verified, with their role on the file (env.alto.caller()). Anyone on the file
-// reads the session list; only its owner and editors read sessions (raw and unredacted: whatever the agents saw),
-// append or delete (canWrite), an editor only under the machines they import (store.ts).
+// reads the session list and the sessions: the owner and editors raw (whatever the agents saw), a viewer redacted
+// (redact.ts). Only the owner and editors append or delete (canWrite), an editor only under the machines they import
+// (store.ts).
 import { DurableObject } from "cloudflare:workers";
 import { canWrite } from "@assistant-ui/appos/statewire";
 import { tracelakeHost } from "./host";
+import { redactedFile } from "./redact";
 import { Refusal, Store, type Blobs } from "./store";
 
 const KEY = /^f[0-9a-f]{40}$/;
@@ -61,19 +66,19 @@ export class Tracelake extends DurableObject<Env> {
     const roles = caller?.roles ?? [];
     if (!roles.length) return json({ error: "forbidden", message: "Only people on this file read it." }, 403);
     const q = (k: string) => url.searchParams.get(k) ?? "";
-    const isSession = url.pathname === "/api/session" || url.pathname.startsWith("/api/raw/");
-    if (isSession && !canWrite(roles)) return json({ error: "forbidden", message: "Only the file's owner and editors can open sessions." }, 403);
     try {
       if (url.pathname === "/api/files" && request.method === "GET") return json({ files: this.#store.held(q("machine")), dropped: this.#store.dropped(q("machine")), ...this.#store.usage() });
       if (url.pathname === "/api/session" && request.method === "GET") {
         const deletable = canWrite(roles) && !!caller?.user && this.#store.mayDrop(q("machine"), { user: caller.user, owner: roles.includes("owner") });
-        return json({ files: this.#store.parts(q("machine"), q("agent"), q("session")), deletable });
+        return json({ files: this.#store.parts(q("machine"), q("agent"), q("session")), deletable, redacted: !canWrite(roles) });
       }
       if (url.pathname.startsWith("/api/raw/") && request.method === "GET") {
         const key = url.pathname.slice("/api/raw/".length);
-        if (!KEY.test(key) || !this.#store.hasKey(key)) return json({ error: "not-found", message: "No such file." }, 404);
+        const file = KEY.test(key) ? this.#store.fileOf(key) : undefined;
+        if (!file) return json({ error: "not-found", message: "No such file." }, 404);
         const blob = await this.#blobs.get(key);
         if (!blob) return json({ error: "not-found", message: "No such file." }, 404);
+        if (!canWrite(roles)) return new Response(redactedFile(file.path, file.size, blob.body), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
         return new Response(blob.body, { headers: { "content-type": "application/zstd", "cache-control": "no-store" } });
       }
       if ((url.pathname === "/api/append" && request.method === "POST") || (url.pathname === "/api/session" && request.method === "DELETE")) {

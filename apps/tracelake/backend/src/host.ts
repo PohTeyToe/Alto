@@ -5,10 +5,11 @@
 //
 //   State   { sessions: Session[], stored, blobs }   newest activity first; what the blobs take, and how many
 //   Tools   sessions { limit? }                      anyone on the file: the sessions, newest activity first
-//           session { machine, agent, session,       owner, editor: one session as the page reads it, an ATIF
+//           session { machine, agent, session,       anyone on the file: one session as the page reads it, an ATIF
 //                     from?, limit? }                document (read.ts) with its steps from `from`, at most `limit`
 //                                                    and about STEP_CHARS of them; sub-agents' logs read only when
-//                                                    the window gets past the session's own steps
+//                                                    the window gets past the session's own steps. A viewer's is
+//                                                    redacted (redact.ts), as on the page
 //
 // The bytes don't go through Statewire: the CLI appends them, and the page reads them, through the LiveWorker's own
 // routes (index.ts). The session tool reads them from the blobs itself, so an agent gets the document, not zstd.
@@ -19,6 +20,7 @@ import { useEffect } from "react";
 import { tool, useMcpServer } from "statewire/mcp";
 import { rolesOf } from "../../../shared/mcp.ts";
 import { rawText, sessionFiles } from "./read";
+import { redacted } from "./redact";
 import type { Converter } from "atif";
 import type { Blobs, Part, Session, Store } from "./store";
 
@@ -105,7 +107,7 @@ const TracelakeHost = resource((file: TracelakeFile) => {
         execute: ({ limit }) => ({ sessions: state.sessions.slice(0, typeof limit === "number" ? limit : 100), stored: state.stored, blobs: state.blobs }),
       }),
       session: tool({
-        description: `One session as an ATIF v2.0 document: its own trajectory, then its sub-agents'. Steps are counted across them in that order; the answer holds steps from \`from\` on, at most \`limit\` and about ${STEP_CHARS / 1000} KB of them, and only the trajectories they are in. more: read again from next. total: all its steps, when the answer read every log.`,
+        description: `One session as an ATIF v2.0 document: its own trajectory, then its sub-agents'. Steps are counted across them in that order; the answer holds steps from \`from\` on, at most \`limit\` and about ${STEP_CHARS / 1000} KB of them, and only the trajectories they are in. more: read again from next. total: all its steps, when the answer read every log. redacted: you are a viewer of the file, so secrets and personal details are placeholders ([secret:github-token]).`,
         parameters: {
           type: "object",
           properties: {
@@ -119,8 +121,8 @@ const TracelakeHost = resource((file: TracelakeFile) => {
         },
         annotations: { readOnlyHint: true },
         execute: async ({ machine, agent, session, from = 0, limit = STEPS }, { caller }) => {
-          // The page's rule (index.ts's /api/session): sessions are raw and unredacted, so owner and editors only.
-          if (!canWrite(rolesOf(caller))) throw new StatewireReject("Only the file's owner and editors can open sessions.", { code: "forbidden" });
+          // The page's rule (index.ts's /api/raw): the owner and editors read it raw, a viewer redacted.
+          const viewer = !canWrite(rolesOf(caller));
           const files = sessionFiles(agent, file.store.parts(machine, agent, session));
           if (!files || !(files.first.length + files.later.length)) throw new StatewireReject(`No session ${session} from ${agent} on ${machine}.`, { code: "not-found" });
           const blobs = file.blobs();
@@ -147,7 +149,7 @@ const TracelakeHost = resource((file: TracelakeFile) => {
           const every = !files.later.length || texts.has(files.later[0]!.path);
           const total = every ? document.trajectories.reduce((n, t) => n + t.steps.length, 0) : undefined;
           const more = total === undefined || from + w.taken < total;
-          return { document: w.document, more, ...(more && { next: from + w.taken }), ...(total !== undefined && { total }) };
+          return { document: viewer ? redacted(w.document) : w.document, ...(viewer && { redacted: true }), more, ...(more && { next: from + w.taken }), ...(total !== undefined && { total }) };
         },
       }),
     },

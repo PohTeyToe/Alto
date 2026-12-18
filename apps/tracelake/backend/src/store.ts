@@ -192,8 +192,10 @@ export class Store {
     return this.#sql(`SELECT key, path, size, stored FROM files WHERE machine = ? AND agent = ? AND session = ? ORDER BY path`, machine, agent, session).map((r) => ({ key: String(r.key), path: String(r.path), size: Number(r.size), stored: Number(r.stored) }));
   }
 
-  hasKey(key: string): boolean {
-    return this.#sql(`SELECT 1 FROM files WHERE key = ?`, key).length > 0;
+  /** The file a blob key holds: its path in the agent's store and its raw size. */
+  fileOf(key: string): { path: string; size: number } | undefined {
+    const [r] = this.#sql(`SELECT path, size FROM files WHERE key = ?`, key);
+    return r && { path: String(r.path), size: Number(r.size) };
   }
 
   /**
