@@ -1,7 +1,7 @@
 // Errors in app pages and in the shell, filed where someone can see them.
 // An app's page sends alto:error-report (the sandbox's script does it for every uncaught error, rejection and
 // resource that failed to load); the shell files each report with the host of the file the app has open, or with
-// the Alto cloud's log for an app with no file there and for the shell's own errors (app "appos-shell").
+// the Alto cloud's log for an app with no file there and for the shell's own errors (app "alto-shell").
 //
 // Only what an error is, never what people wrote: a code, the error's message clipped, the route's path.
 //
@@ -29,9 +29,9 @@ export interface ErrorDest {
   version?: string;
 }
 
-export const SHELL_APP = "appos-shell"; // from before the Alto rename: nomOS's error feed and filed reports know the shell by it
-/** The shell's own name in a report: SHELL_APP until every cloud reads this one too. */
-export const NEW_SHELL_APP = "alto-shell";
+export const SHELL_APP = "alto-shell";
+/** The shell's name in a report before the Alto rename, which tabs on an older shell still send. */
+const OLD_SHELL_APP = "appos-shell";
 
 /**
  * What a report names an app from a URL by (src/lib/remote.ts), which has no DID: its URL's origin and its origin
@@ -42,7 +42,7 @@ export const urlAppReportId = (base: string, label: string): string => `${new UR
 const URL_APP_RE = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?#[a-z2-7]{52}$/;
 /** True for an app as a report may name it: a DID, an app from a URL's urlAppReportId, or SHELL_APP. */
 export const isReportApp = (app: unknown): app is string =>
-  typeof app === "string" && (app === SHELL_APP || app === NEW_SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
+  typeof app === "string" && (app === SHELL_APP || app === OLD_SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
 export const MAX_REPORTS = 20;
 const MAX_CODE = 60;
 const MAX_MESSAGE = 300;

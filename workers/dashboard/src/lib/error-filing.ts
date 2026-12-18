@@ -1,6 +1,6 @@
 // The shell's side of error reports (src/lib/error-reports.ts): an app page's go to the host of the file the app has
 // open (POST /alto-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
-// or there is no file; the shell's own go to the cloud as app "appos-shell". Nothing is sent signed out of the cloud
+// or there is no file; the shell's own go to the cloud as app "alto-shell". Nothing is sent signed out of the cloud
 // or to a host the shell isn't signed in to; a host without the path (404) or no connection drops the batch.
 import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import type { InstalledApp } from "./apps";
@@ -122,7 +122,7 @@ export function fileRemoveFailed(what: string, e: unknown, seconds: number): voi
   fileShellError("remove-failed", `Removing ${what} failed (${why}) after ${seconds} s`);
 }
 
-/** One of the shell's own errors, filed as app "appos-shell" with the shell's route. */
+/** One of the shell's own errors, filed as app "alto-shell" with the shell's route. */
 export function fileShellError(code: string, message: string): void {
   fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route: location.pathname });
 }
@@ -140,7 +140,7 @@ export function fileShellTiming(target: string, ms: number): void {
 
 /**
  * The shell's own uncaught errors and rejections, console.error and .warn, CSP violations, resources that didn't load
- * and slow spots, filed as app "appos-shell" (another site's script's and a browser extension's are noise, not filed);
+ * and slow spots, filed as app "alto-shell" (another site's script's and a browser extension's are noise, not filed);
  * and every report still held, sent when the page hides (another tab, the app in the background) or goes away, so
  * closing it within the wait loses none.
  */

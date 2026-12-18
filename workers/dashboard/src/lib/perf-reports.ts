@@ -1,7 +1,7 @@
 // Slow spots in app pages and in the shell, filed where someone can see them: an app's page sends alto:perf-report
 // (the sandbox's script does: long animation frames or long tasks of 50 ms or more, and its web vitals past good), and
 // the shell sends its own; the shell files each with the Alto cloud's log under the app it ran in that frame (its DID
-// and the version it ran, never what the page says it is), or "appos-shell". Times, element shapes, script URLs
+// and the version it ran, never what the page says it is), or "alto-shell". Times, element shapes, script URLs
 // without queries and the page's path: never what people wrote.
 //
 // The wire (POST /api/cloud/perf-reports): { app, version?, reports: [PerfReport] } at most MAX_PERF → 202 { kept }.

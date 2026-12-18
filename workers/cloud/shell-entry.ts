@@ -721,7 +721,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/error-reports.ts): { app, reports }, `app` a
-   * DID, an app from a URL's urlAppReportId or "appos-shell", each report one client-error line in Workers Logs. Who
+   * DID, an app from a URL's urlAppReportId or "alto-shell" ("appos-shell" from an older shell), each report one client-error line in Workers Logs. Who
    * sent it isn't logged.
    */
   async #errorReports(request: Request): Promise<Response> {
