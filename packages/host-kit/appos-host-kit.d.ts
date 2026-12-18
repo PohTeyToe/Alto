@@ -471,6 +471,8 @@ export declare const AGENT_NAME: RegExp;
 export declare const AGENT_SCOPES: {
   readonly "apps:list": string;
   readonly "files:create": string;
+  /** Kit 34: agent sessions on the host (its /cli/agents calls and a grant on one). */
+  readonly "sessions:use": string;
 };
 export type AgentScope = keyof typeof AGENT_SCOPES;
 /** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
