@@ -9,7 +9,7 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
 …/commits/<sha>/traces/<id>`, `DELETE …/traces/<id>`, and `GET /t/…` and `/c/…` with `.json`.
 
 - **Who:** as on tracehub.aui.dev, a repository's traces are for people with write, maintain or admin access to it on
-  GitHub (`backend/access.ts`), asked as each caller through Alto's GitHub (`appos.connections.github` in the manifest), among
+  GitHub (`backend/access.ts`), asked as each caller through Alto's GitHub (`alto.connections.github` in the manifest), among
   the people the file is shared with. Uploading also needs the owner or editor role in the file, and only who uploaded a session replaces or retracts it. When the page opens, Alto
   asks you to connect GitHub if you haven't, and asks once whether TraceHub may use it. Without a GitHub App there are no pull request pages, checks or attached context.
 - **Room:** traces are kept in the file's own storage, which the cloud caps at 256 MB. A full host refuses every
@@ -20,7 +20,7 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
   uploader may upload it again. In a repository the owner can't read, they see each trace's id, uploader and date, not
   its title or sessions. The CLI's retraction is narrower: it replaces only the caller's own sessions, each with a
   tombstone that keeps its place.
-- **The CLI:** the app serves the tracehub CLI (`appos.cli`) at
+- **The CLI:** the app serves the tracehub CLI (`alto.cli`) at
   `https://appos.assistant-ui.workers.dev/apps/tracehub/tracehub.mjs`, and the page shows the line that installs it
   and runs `tracehub setup --host <the file's address>`. `cli/vite.config.ts` builds it into one file from
   assistant-ui/tracehub's src/ at the commit `upstream/` is copied from (it needs that checkout, `TRACEHUB_REPO`,

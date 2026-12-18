@@ -57,7 +57,7 @@ export async function keepBundle(
   });
   if (record.bundleHash !== hash) throw new DeployError(`That bundle's hash is ${record.bundleHash}, not the ${hash} it was sent as.`, "hash-mismatch", 422);
   if (record.did !== did) throw new DeployError(`That bundle is ${record.did}, not ${did}, the app this request is for.`, "wrong-app", 422);
-  if (!record.backend) throw new DeployError("That app has no LiveWorkers (appos.actors), so it has nothing to run here.", "no-backend", 422);
+  if (!record.backend) throw new DeployError("That app has no LiveWorkers (alto.actors), so it has nothing to run here.", "no-backend", 422);
   await mkdir(join(o.dataDir, "builds"), { recursive: true });
   if (!hasBundle) await writeAtomic(bundle, swbn);
   if (!hasModule) await writeAtomic(module, code);

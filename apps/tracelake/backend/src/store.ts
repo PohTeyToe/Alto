@@ -1,4 +1,4 @@
-// Tracelake's store: agents' session files kept byte for byte, each as one blob (env.appos.blobs), and the index the
+// Tracelake's store: agents' session files kept byte for byte, each as one blob (env.alto.blobs), and the index the
 // page lists sessions by, in the file's SQLite.
 //
 // A file arrives as zstd frames, in order, each one request (at most 1 MB, a blob part): the CLI reads only the bytes
@@ -41,7 +41,7 @@ const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-/** What a blob store does for the store: env.appos.blobs's calls it uses. */
+/** What a blob store does for the store: env.alto.blobs's calls it uses. */
 export interface Blobs {
   put(key: string, bytes: Uint8Array, options?: { type?: string; append?: boolean }): Promise<{ size: number; parts: number }>;
   head(key: string): { size: number; parts: number } | null | Promise<{ size: number; parts: number } | null>;

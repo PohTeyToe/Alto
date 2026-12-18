@@ -1,6 +1,6 @@
 import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
 // Signed URLs: an app's LiveWorker asks for a URL of one path under its own file's
-// address (env.appos.signUrl), and the edge lets GET and HEAD of exactly that path through until it expires, with no
+// address (env.alto.signUrl), and the edge lets GET and HEAD of exactly that path through until it expires, with no
 // sign-in: for a program that can't sign in, such as `npm i '<signed URL of <address>/pkg.tgz>'`.
 // Pure: the HMAC, the rules and the headers an answer goes out with. The key is the deployment's own (KeyStore
 // urlSecret), and the signed message names the deployment's origin, the file (its app and LiveWorker id), the path

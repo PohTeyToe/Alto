@@ -1,4 +1,4 @@
-// Blob storage for LiveWorkers: env.appos.blobs, the same on every host.
+// Blob storage for LiveWorkers: env.alto.blobs, the same on every host.
 //
 // For what doesn't belong in a LiveWorker's SQLite: files people attach. One implementation of the rules, used by the
 // cloud's supervisor (worker.ts) and, through the host kit, by any other host. A host gives it two things:

@@ -27,6 +27,7 @@ import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, signed
 import { sha256Sync } from "./sha256.ts";
 import { bootManifestInfo, findManifestAt, type ManifestJson } from "./boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
+import { platformFields, withPlatformFields } from "./platform-key";
 
 export { FormatError };
 
@@ -62,7 +63,7 @@ export interface AppHead extends AppBundleHead {
 export interface SignedBundle {
   /** "swbn": Chrome's integrity block in front of a .wbn. "wbn": an appOS bundle, signed in its own sections. */
   format: "swbn" | "wbn";
-  /** The DID it is signed as: a .swbn's webBundleId, an appOS bundle's manifest's appos.did. */
+  /** The DID it is signed as: a .swbn's webBundleId, an appOS bundle's manifest's alto.did. */
   webBundleId: string;
   signatures: BundleSignature[];
   /** The integrity block with an empty signature list: part of what's signed (.swbn). */
@@ -134,7 +135,7 @@ function parseAppSigned(bytes: Uint8Array): SignedBundle {
   });
   if (!signatures.length) throw new FormatError("no signature Alto can check");
   const did = bootManifestInfo(app.manifest).did;
-  if (!did) throw new FormatError("its manifest names no appos.did");
+  if (!did) throw new FormatError("its manifest names no alto.did");
   return { format: "wbn", webBundleId: did, signatures, stripped: new Uint8Array(), bundle: bytes, blockAttributes: new Map(), blockLength: 0, app };
 }
 
@@ -331,7 +332,7 @@ function sectionPrimary(wbn: Uint8Array): string | undefined {
 
 /**
  * Signs `bytes` (an appOS bundle, a .wbn, or a signed bundle's contents) as an appOS bundle signed by `signers`, as
- * `did`: the bundle names who it is in its manifest's appos.did, so a manifest without one gets it here (its file
+ * `did`: the bundle names who it is in its manifest's alto.did, so a manifest without one gets it here (its file
  * written again), and one naming another DID is refused. One with no manifest is signed as a .swbn, as before.
  *
  * A build with a file of CHUNK_CUTOFF bytes or more is signed as a .swbn instead, as `did` (its webBundleId), its
@@ -348,8 +349,7 @@ export async function signBundle(bytes: Uint8Array, did: string, signers: Signer
     const found = findManifestAt(wbnText(readWbn(unsigned)), app.primaryPath);
     // No manifest to name the app in: signed as a .swbn, which names it in its integrity block.
     if (!found) return signSwbn(bytes, did, signers);
-    const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
-    const json = new TextEncoder().encode(`${JSON.stringify({ ...found.manifest, appos: { ...appos, did } }, null, 2)}\n`);
+    const json = new TextEncoder().encode(`${JSON.stringify(withPlatformFields(found.manifest, { ...platformFields(found.manifest), did }), null, 2)}\n`);
     unsigned = rewritten(unsigned, (path, b) => (path === found.path ? json : b));
     app = parseAppHead(unsigned);
   }

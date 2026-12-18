@@ -3,7 +3,7 @@
 // folder in ?folder= instead (File > Open Recent sets it). Framed by another site (appos-host), it first asks that page
 // for its workspace (seed.ts) and opens that, or the folder in ?folder=. In a frame of its own page with ?devhost=, it's the runner's Extension
 // Development Host (devhost.ts).
-import { appos, type LiveFile } from "@assistant-ui/appos";
+import { alto, type LiveFile } from "@assistant-ui/appos";
 import { parentOrigin } from "../../../packages/appos/src/parent-origin.ts";
 import { askForClipboardOnPaste } from "./clipboard";
 import { devHostOf } from "./devhost";
@@ -15,16 +15,16 @@ import { startWorkbench, type Workbench } from "./workbench";
 const DEFAULT_FOLDER = "Workspace";
 
 /**
- * Who runs this page: "site" when a site frames it (appos.onSite), else the appOS file it runs, which is undefined in a
+ * Who runs this page: "site" when a site frames it (alto.onSite), else the appOS file it runs, which is undefined in a
  * tab of its own and in appOS from before live files.
  */
 async function shell(): Promise<"site" | LiveFile | undefined> {
   if (window.parent === window) return undefined;
-  if (await appos.onSite()) return "site";
-  return appos.liveFile().catch(() => undefined);
+  if (await alto.onSite()) return "site";
+  return alto.liveFile().catch(() => undefined);
 }
 
-/** Framed by a site (appos.onSite), once that's known: it hears of a start that failed, as of a seed (seed.ts). */
+/** Framed by a site (alto.onSite), once that's known: it hears of a start that failed, as of a seed (seed.ts). */
 let site = false;
 // The parent's origin by the SDK's rule (parent-origin.ts), never "*": a page that frames this one now could be any
 // page. Without one, no message goes.
@@ -47,7 +47,7 @@ const opening = openStore();
 opening.catch(() => {});
 // A file deleted in appOS takes its workspace with it. Deleting the app's last file erases the whole origin anyway.
 // Set before any other appOS call, so the shell keeps the ids until these deletes are done (onLiveFileRemoved).
-appos.onLiveFileRemoved(async (ids) => {
+alto.onLiveFileRemoved(async (ids) => {
   const store = await opening;
   for (const id of ids) await remove(store, `/${id}`).catch(() => {});
 });

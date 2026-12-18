@@ -2,14 +2,14 @@
 
 `apps/codestorage` (did:web:appos.assistant-ui.workers.dev:apps:codestorage,
 DID document `workers/dashboard/public/apps/codestorage/did.json`) is git in Alto: each file
-is one repository, and the file's LiveWorker (`appos.actors.Repo`,
+is one repository, and the file's LiveWorker (`alto.actors.Repo`,
 `apps/codestorage/backend/`) is its git server. The repository is a bare git
 repo whose files (refs, objects, packs) live in the LiveWorker's own SQLite
 in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
 (`src/git.ts`).
 
 - **Git from anywhere:** once the file's owner opens it to the web
-  (`appos.openWeb`, Alto's own prompt),
+  (`alto.openWeb`, Alto's own prompt),
   stock git reaches `fetch()` at the file's address plus `.git`:
   `git clone https://appos.assistant-ui.workers.dev/simon/new-repository.git`
   (folders and spaces percent-encoded: `…/simon/My%20Work/Engine%20room.git`;

@@ -5,7 +5,7 @@
 //
 // Registering that URL on an OAuth client allows exactly that app on that host: the provider's redirect list is the
 // trust list, so the host keeps no allowlist of its own. The host only routes the code: the file's runtime (runtime.ts,
-// env.appos inside the app's backend) made the PKCE verifier, keeps it sealed in the file, and redeems the code at the
+// env.alto inside the app's backend) made the PKCE verifier, keeps it sealed in the file, and redeems the code at the
 // app's token endpoint itself. The code never passes through a page or a shell, and the shell never sees the provider's
 // page address (its state and challenge): the page gets only the host's /dbcr/<DID>/start?flow=…, which redirects there.
 //
@@ -93,13 +93,13 @@ export function oauthDefinition(raw: unknown): OAuthDefinition | string {
 
 /**
  * Why the app may not use this definition here, or undefined: its token and revoke URLs (which get the code, the
- * client's secret and the tokens) must be https on the default port, on a host the running build lists in appos.network ("public": any).
+ * client's secret and the tokens) must be https on the default port, on a host the running build lists in alto.network ("public": any).
  */
 export function networkRefusal(def: OAuthDefinition, network: "public" | readonly string[] | undefined): string | undefined {
   for (const raw of [def.token, ...(def.revoke ? [def.revoke] : [])]) {
     const u = new URL(raw);
     if (u.protocol !== "https:" || u.port !== "") return `${u.host}: a client's token and revoke URLs must be https on the default port.`;
-    if (network !== "public" && !(network ?? []).includes(u.hostname)) return `${u.hostname} is not in this app's appos.network: list it to sign in there.`;
+    if (network !== "public" && !(network ?? []).includes(u.hostname)) return `${u.hostname} is not in this app's alto.network: list it to sign in there.`;
   }
   return undefined;
 }

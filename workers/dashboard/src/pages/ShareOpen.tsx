@@ -37,12 +37,12 @@ import { BUNDLE_HASH } from "../lib/swbn/integrity";
 // install step. `h` names the build to fetch when this device has no copy
 // of the app; it is a hint, never a requirement, and the newest build the
 // cloud holds wins when it is higher. Whatever the bundle's source, it is
-// verified like any app (signature, the DID's keys, label, appos.did), and
+// verified like any app (signature, the DID's keys, label, alto.did), and
 // the sandbox never runs a version older than one its origin ran.
 //
 // A file link, /a/<app DID>/<name>#d=<data>, is a local file instead of an
 // LiveWorker: this device's file for <name> (made on first open, in Recent), and
-// the app gets <data> at launch to fill it (appos.launchData()).
+// the app gets <data> at launch to fill it (alto.launchData()).
 //
 // An app link, /a/<app DID>, opens the app on this device's file for it (made on first open); with #/<page>, on that
 // page of the app (its own hash route: /a/<gallery's DID>#/agents opens the examples gallery's Agents page).

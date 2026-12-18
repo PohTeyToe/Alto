@@ -1,8 +1,8 @@
-// Mail's LiveWorker (appos.actors.Mail): the person's home file, and the page's only door to their mail. Read-only:
+// Mail's LiveWorker (alto.actors.Mail): the person's home file, and the page's only door to their mail. Read-only:
 // nothing here sends, drafts, labels, archives, deletes or marks mail read.
 //
 // Where the mail comes from (types.ts MailSource): the person's Gmail (google.ts), signed in from this file with the
-// host's sign-in (env.appos.oauth(gmail), apps/shared/google/clients.ts): the page signs in with liveWorker.oauth(gmail),
+// host's sign-in (env.alto.oauth(gmail), apps/shared/google/clients.ts): the page signs in with liveWorker.oauth(gmail),
 // the runtime keeps the tokens sealed in this file, and this code only asks for a token. The Google OAuth client is the
 // publisher's (its secrets GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) or the one the file's owner gave the host. Until a
 // sign-in, none: the page asks for it.
@@ -49,7 +49,7 @@ export class Mail extends DurableObject {
   })();
 
   get #appos(): Appos | undefined {
-    return (this.env as { appos?: Appos }).appos;
+    return (this.env as { alto?: Appos }).alto;
   }
 
   /** The person themself, in this app: not an agent's CLI, not the open web. */

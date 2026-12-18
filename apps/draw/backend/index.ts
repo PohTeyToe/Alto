@@ -3,7 +3,7 @@
 //
 //   Through appOS, signed in (the page): /sw/stream and /sw/frames, the board's state over Statewire, and its commands
 //   Through appOS, signed in, for agents: the board's address + /mcp, the host's MCP server, which the manifest declares
-//     (appos.mcp) and the platform hands to onMcp(). `appos attach <link>`, then `appos draw <tool>`, reaches the same.
+//     (alto.mcp) and the platform hands to onMcp(). `appos attach <link>`, then `appos draw <tool>`, reaches the same.
 //
 //   Tools   list_strokes { from? }             anyone on the board: a page of its finished strokes, oldest first
 //           add_stroke { points, color?, size? }   owner, editor: one finished stroke, as the page commits one
@@ -16,7 +16,7 @@
 // statewire:snapshot). The first start of this code copies them into the table once (Strokes.migrate) and leaves the
 // snapshot where it was, untouched, as the board's backup.
 //
-// Built to dist/backend.js and declared in the manifest's appos.actors.
+// Built to dist/backend.js and declared in the manifest's alto.actors.
 import { DurableObject } from "cloudflare:workers";
 import { resource } from "@assistant-ui/tap";
 import { useEffect, useRef } from "react";
@@ -235,7 +235,7 @@ export class Board extends DurableObject {
     return this.#strokes.page(from);
   }
 
-  /** The board's Statewire host, built on its first request (env.appos is ready then). */
+  /** The board's Statewire host, built on its first request (env.alto is ready then). */
   #serve(request: Request): Promise<Response> {
     this.#host ??= statewireFile(() => BoardHost(this.#strokes), this.env, this.ctx.storage.sql);
     return this.#host(request);

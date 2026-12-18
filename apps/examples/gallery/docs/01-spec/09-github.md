@@ -2,14 +2,14 @@
 
 Alto gives apps the user's GitHub as a service, the way it gives them AI. The user connects GitHub once, in Alto Settings. An app declares that it uses GitHub and asks the user once. Alto holds the token and makes each call for the app, so no app ever sees it.
 
-GitHub is the first provider of [Connections](10-connections.md): everything here is the `"github"` connection, and `appos.github.fetch(path)` is `appos.connections.fetch("github", "https://api.github.com" + path)`.
+GitHub is the first provider of [Connections](10-connections.md): everything here is the `"github"` connection, and `alto.github.fetch(path)` is `alto.connections.fetch("github", "https://api.github.com" + path)`.
 
 ## Declare it
 
 ```json
 {
   "name": "PR Summaries",
-  "appos": {
+  "alto": {
     "did": "did:key:z6Mk…",
     "connections": { "github": { "scopes": ["read"] } }
   }
@@ -25,18 +25,18 @@ GitHub is the first provider of [Connections](10-connections.md): everything her
 The first call asks: "PR Summaries wants to use your GitHub". The prompt says when the app may also change things (`"write"`). The answer is kept per app DID, in the user's Alto account, so every device and the app's LiveWorkers follow it. The user changes it in Settings or App info.
 
 ```js
-await appos.permissions.request("github"); // "granted" | "denied"
+await alto.permissions.request("github"); // "granted" | "denied"
 ```
 
 ## From the app's page
 
 ```js
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 
-const res = await appos.github.fetch("/repos/assistant-ui/assistant-ui/pulls/1");
+const res = await alto.github.fetch("/repos/assistant-ui/assistant-ui/pulls/1");
 const pr = await res.json();
 
-const level = await appos.github.permission("assistant-ui", "assistant-ui");
+const level = await alto.github.permission("assistant-ui", "assistant-ui");
 // "admin" | "maintain" | "write" | "triage" | "read" | null
 ```
 
@@ -50,24 +50,24 @@ const level = await appos.github.permission("assistant-ui", "assistant-ui");
 ```js
 export class Host extends DurableObject {
   async fetch(request) {
-    const level = await this.env.appos.github.permission("acme", "web");
+    const level = await this.env.alto.github.permission("acme", "web");
     if (!["write", "maintain", "admin"].includes(level)) return new Response("Not yours.", { status: 403 });
     // …
   }
 }
 ```
 
-- `env.appos.github` has the same `fetch` and `permission` (and `env.appos.connections.fetch("github", url)` is the same call), as the person the current request or RPC comes from ([Claims](08-live-workers.md#claims)), with their token and their decision for this app.
+- `env.alto.github` has the same `fetch` and `permission` (and `env.alto.connections.fetch("github", url)` is the same call), as the person the current request or RPC comes from ([Claims](08-live-workers.md#claims)), with their token and their decision for this app.
 - Only while that request runs. With no one calling (`onSchedule`, a webhook, the open web, a URL the LiveWorker signed) it fails with `no-caller`: a LiveWorker never acts on GitHub as its owner on its own. It fails the same way in `webSocketMessage` and `webSocketClose`, even though a person opened the socket.
 - A CLI's or an agent's request is its person's: their GitHub, their decision.
-- `env.appos.github` is undefined on a host without the service.
+- `env.alto.github` is undefined on a host without the service.
 
 ## Errors
 
 Calls that Alto won't make throw with a `code`:
 
 - `not-connected`: the user hasn't connected GitHub, or isn't signed in to Alto. On the page, Alto itself offers "Connect GitHub", which opens Settings.
-- `ask`: the user hasn't answered for this app yet (a LiveWorker can't ask; the app's page asks with `appos.permissions.request("github")`).
+- `ask`: the user hasn't answered for this app yet (a LiveWorker can't ask; the app's page asks with `alto.permissions.request("github")`).
 - `denied`: the user turned GitHub off for this app.
 - `scope`: a write the app doesn't declare, or the user allowed only reads.
 - `not-declared`, `no-caller`, `reconnect` (GitHub no longer accepts the sign-in: connect again), `bad-request`.

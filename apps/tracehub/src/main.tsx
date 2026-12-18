@@ -1,9 +1,9 @@
 // TraceHub's page: one host's repositories, each repository's traces, and a trace: each of its sessions turned into
 // ATIF (packages/atif) and drawn with atif-ui, as Tracelake draws one. The host is the file's LiveWorker (backend/index.ts); the tracehub CLI uploads to the file's address.
-// The app serves that CLI (manifest appos.cli, cli/vite.config.ts), and the page shows the line that installs it.
+// The app serves that CLI (manifest alto.cli, cli/vite.config.ts), and the page shows the line that installs it.
 // Drawn with appos-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { fromTracehub } from "atif";
 import { AtifTranscript } from "atif-ui/transcript";
 import {
@@ -55,7 +55,7 @@ let githubAsked: Promise<unknown> | undefined;
  * and ask whether TraceHub may use it, an answer the host and the CLI follow from then on.
  */
 async function hostOf(worker: LiveWorker): Promise<HostSummary> {
-  await (githubAsked ??= appos.github.fetch("/user").catch((e: unknown) => {
+  await (githubAsked ??= alto.github.fetch("/user").catch((e: unknown) => {
     githubAsked = undefined;
     throw e;
   }));
@@ -268,7 +268,7 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
 async function setupLine(worker: LiveWorker): Promise<string | null> {
   const address = (await worker.info().catch(() => undefined))?.address;
   if (!address) return null;
-  return (await appos.cliLine("tracehub", ["setup", "--host", address])) ?? `tracehub setup --host ${address}`;
+  return (await alto.cliLine("tracehub", ["setup", "--host", address])) ?? `tracehub setup --host ${address}`;
 }
 
 function Host({ worker }: { worker: LiveWorker }) {
@@ -338,7 +338,7 @@ function Start({ problem }: { problem: string }) {
     <div className="mx-auto max-w-3xl px-gutter py-10 text-body">
       <h1 className="text-title">TraceHub</h1>
       <p className={`py-3 ${MUTED}`}>{problem}</p>
-      <Button variant="secondary" onClick={() => void appos.newLiveFile()}>
+      <Button variant="secondary" onClick={() => void alto.newLiveFile()}>
         New TraceHub host
       </Button>
     </div>
@@ -349,13 +349,13 @@ function Start({ problem }: { problem: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Host" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Host" }))?.ids[0];
   } catch (e) {
     return { problem: `Open TraceHub from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Each TraceHub host is a file in Alto, on a server: make one, or open one shared with you." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

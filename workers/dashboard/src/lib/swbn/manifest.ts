@@ -1,6 +1,6 @@
 // An app can declare its DID in its web app manifest, in a namespaced
 // member (the standard "id" must stay a same-origin URL):
-//   "appos": { "did": "did:web:simonfarshid.com:apps:todo",
+//   "alto": { "did": "did:web:simonfarshid.com:apps:todo",
 //              "update": "https://simonfarshid.com/apps/todo/updates.json" }
 // When present, the signed bundle's webBundleId must equal the did.
 // "update" is where appOS looks for newer versions (src/lib/updates.ts).
@@ -10,12 +10,12 @@
 // "version" is what App info shows. "appos.build" (a positive integer that
 // goes up with every published build) orders builds: the sandbox remembers
 // the highest build each copy ran and refuses lower ones (release.ts RanBuilds).
-// A bundle without appos.build (from before builds) orders as build 0.
-// "appos.minimumBuild" (from 1 up to appos.build): a copy that has run this
+// A bundle without alto.build (from before builds) orders as build 0.
+// "appos.minimumBuild" (from 1 up to alto.build): a copy that has run this
 // build may be replaced by any build from minimumBuild up, the publisher's
 // way to roll a bad build back. Without it, the build itself is the floor.
 // "appos.channels" names more update feeds, like { "beta": "https://…" };
-// the default feed (appos.update) is the "stable" channel.
+// the default feed (alto.update) is the "stable" channel.
 // "appos.permissions" lists what the app's frame needs from the browser,
 // delegated when the frame is made (an iframe's allow is fixed then):
 // "local-network" lets it reach private addresses (Chrome's Local Network
@@ -35,6 +35,7 @@
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../roles.ts";
+import { platformFields } from "./platform-key";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
 
@@ -47,7 +48,7 @@ export interface BackendInfo {
 }
 
 /**
- * appos.server: one fetch handler (`export default { fetch }`) for the paths
+ * alto.server: one fetch handler (`export default { fetch }`) for the paths
  * it serves, such as a Next.js app's route handlers. The
  * cloud runs it as the app's server Worker; without a cloud the page runs it.
  */
@@ -61,78 +62,78 @@ export interface ServerInfo {
 export interface ManifestInfo extends BootManifestInfo {
   /** "description": what the app is, in a line (its start page shows it), at most DESCRIPTION_MAX characters. */
   description?: string;
-  /** appos.channels: more update feeds by name (the default is appos.update). */
+  /** alto.channels: more update feeds by name (the default is alto.update). */
   channels?: Record<string, string>;
-  /** appos.update: the update manifest URL, if it is a string. */
+  /** alto.update: the update manifest URL, if it is a string. */
   update?: string;
-  /** appos.heritage: the apps this one was forked from, oldest first. Credit only (Heritage). */
+  /** alto.heritage: the apps this one was forked from, oldest first. Credit only (Heritage). */
   heritage?: Heritage[];
-  /** appos.home: true when the app has a home file (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"). */
+  /** alto.home: true when the app has a home file (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"). */
   home?: true;
-  /** appos.multiple: true when the app opens several files at once (a workspace). */
+  /** alto.multiple: true when the app opens several files at once (a workspace). */
   multiple?: true;
   /**
-   * appos.extension: what the app's files show after their name ("md", "board"), for show only: a file's app (its
+   * alto.extension: what the app's files show after their name ("md", "board"), for show only: a file's app (its
    * DID) is its type, and its path is the same with or without it.
    */
   extension?: string;
   /**
-   * appos.placement "server": the app's files work best on an always-on server host (a git server, an MCP server), so
+   * alto.placement "server": the app's files work best on an always-on server host (a git server, an MCP server), so
    * the New dialog warns before one goes on a device. Absent: no preference.
    */
   placement?: "server";
   /**
-   * appos.apis: the appOS APIs the app may use (APIS), in a manifest that declares them; undefined for one from before
-   * appos.apis, which every API stays open to.
+   * alto.apis: the appOS APIs the app may use (APIS), in a manifest that declares them; undefined for one from before
+   * alto.apis, which every API stays open to.
    */
   apis?: Api[];
-  /** appos.permissions: browser features the app's frame gets (FRAME_PERMISSIONS). */
+  /** alto.permissions: browser features the app's frame gets (FRAME_PERMISSIONS). */
   permissions?: FramePermission[];
-  /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
+  /** alto.embeddable: the pages of the app other apps may show inside theirs (alto.embed), by path. */
   embeddable?: string[];
   /**
-   * appos.startPage: true, a file-based app draws its own start page: opened without a file it runs, and lists its
-   * files itself (appos.files.list(), open(address), appos.newLiveFile()), where the shell would draw its own page.
+   * alto.startPage: true, a file-based app draws its own start page: opened without a file it runs, and lists its
+   * files itself (alto.files.list(), open(address), alto.newLiveFile()), where the shell would draw its own page.
    */
   startPage?: true;
-  /** appos.embeddableFiles: true, other apps may show its files inside theirs, read-only (appos.embedFile). */
+  /** alto.embeddableFiles: true, other apps may show its files inside theirs, read-only (alto.embedFile). */
   embeddableFiles?: true;
   /**
-   * appos.movesIn: true when this build moves what its frame kept for a file on this device into the file's
+   * alto.movesIn: true when this build moves what its frame kept for a file on this device into the file's
    * LiveWorker once the file is on a host, so the shell may move the file there (src/lib/moves-in.ts).
    */
   movesIn?: true;
-  /** appos.roles: the OS roles the app can fill (src/lib/roles.ts), which the person may give it in Settings. */
+  /** alto.roles: the OS roles the app can fill (src/lib/roles.ts), which the person may give it in Settings. */
   roles?: RoleName[];
   /**
-   * appos.connections: the person's accounts at other services the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md),
+   * alto.connections: the person's accounts at other services the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md),
    * which holds each credential and makes the calls; the app never sees one. `github`: their GitHub, with these
    * scopes ("read", and "write" for an app that changes things). `atproto`: their Atmosphere account, to publish
    * records of the kinds it names. `custom`: servers the person chooses.
    */
   connections?: ConnectionsInfo;
-  /** appos.actors as the code to run (module and classes), when well formed. */
+  /** alto.actors as the code to run (module and classes), when well formed. */
   backend?: BackendInfo;
-  /** appos.server, when well formed. */
+  /** alto.server, when well formed. */
   server?: ServerInfo;
   /**
-   * appos.openWeb: the app may ask its files' owners to open a file to the open web, with the largest request body such a request may carry. Declaring it opens nothing.
+   * alto.openWeb: the app may ask its files' owners to open a file to the open web, with the largest request body such a request may carry. Declaring it opens nothing.
    */
   openWeb?: OpenWebInfo;
   /**
-   * appos.mcp: true when each of the app's files serves an MCP server for agents at its address + /mcp, the
+   * alto.mcp: true when each of the app's files serves an MCP server for agents at its address + /mcp, the
    * LiveWorker's onMcp(request). The manifest is the registration.
    */
   mcp?: true;
   /**
-   * appos.storage: true when the app may ask its files' owners for more room for a file's blobs than the 1 GB every
+   * alto.storage: true when the app may ask its files' owners for more room for a file's blobs than the 1 GB every
    * file has. Declaring it gives nothing.
    */
   storage?: true;
-  /** Why appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp or appos.storage was refused. */
+  /** Why alto.actors, alto.server, alto.network, alto.openWeb, alto.mcp or alto.storage was refused. */
   backendError?: string;
   /**
-   * appos.network: the hosts the LiveWorkers may fetch (https only), or "public" for any public host (an app that
+   * alto.network: the hosts the LiveWorkers may fetch (https only), or "public" for any public host (an app that
    * fetches URLs its user gives it). Missing means no host: a LiveWorker reaches nothing it did not declare. The
    * Gateway's rules: workers/cloud/egress.ts.
    */
@@ -140,54 +141,54 @@ export interface ManifestInfo extends BootManifestInfo {
 }
 
 /**
- * What appos.apis may list: the appOS APIs an app uses that no other manifest field declares. The list is a ceiling,
+ * What alto.apis may list: the appOS APIs an app uses that no other manifest field declares. The list is a ceiling,
  * not a grant: a call to an API it doesn't list fails at once with code "not-declared" (notDeclared), and the shell
  * asks nothing. Each is one of two kinds, by whether there is anything for the person to judge:
- *   "declared"  a capability the app has once it lists it, with no prompt, as appos.network, appos.actors,
- *               appos.server and appos.storage are: "sign-in" (liveWorker.oauth's signIn: the tab to the file's host's sign-in start,
+ *   "declared"  a capability the app has once it lists it, with no prompt, as alto.network, alto.actors,
+ *               alto.server and alto.storage are: "sign-in" (liveWorker.oauth's signIn: the tab to the file's host's sign-in start,
  *               after appOS's question naming the app and the file), "files" (the Open and New dialogs, the app's own list of its
  *               files, the Files app's every-file calls) and "install" (handing appOS an app to install, which asks
  *               the person itself).
- *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (appos.LanguageModel, and the app's
- *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (appos.voice) and
+ *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
+ *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
  *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: appOS asks as the app
  *               opens, signed in; src/lib/push.ts). "notifications" counts only where listed: a manifest from before
- *               appos.apis doesn't have it (declares).
- * What other fields declare stays theirs: appos.network, appos.actors (and sharing a file), appos.server,
- * appos.connections, appos.storage, appos.openWeb, appos.mcp, and appos.permissions' clipboard-read and local-network.
- * What every app has needs no entry: its own file (appos.liveFile, liveText), its title, errors, updates, restart,
+ *               alto.apis doesn't have it (declares).
+ * What other fields declare stays theirs: alto.network, alto.actors (and sharing a file), alto.server,
+ * alto.connections, alto.storage, alto.openWeb, alto.mcp, and alto.permissions' clipboard-read and local-network.
+ * What every app has needs no entry: its own file (alto.liveFile, liveText), its title, errors, updates, restart,
  * Settings, external links and embeds.
  */
 export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", files: "declared", install: "declared", "sign-in": "declared" } as const;
 export type Api = keyof typeof APIS;
 
-/** appos.apis: the names it knows, once each; anything else is ignored (a newer appOS may know it). One that isn't a list declares none. */
+/** alto.apis: the names it knows, once each; anything else is ignored (a newer appOS may know it). One that isn't a list declares none. */
 export function parseApis(v: unknown): Api[] {
   return Array.isArray(v) ? [...new Set(v.filter((a): a is Api => typeof a === "string" && Object.hasOwn(APIS, a)))] : [];
 }
 
 /**
- * Whether an app whose manifest lists `apis` (undefined: from before appos.apis: every API but "notifications", which
+ * Whether an app whose manifest lists `apis` (undefined: from before alto.apis: every API but "notifications", which
  * an app has only by listing it) may use `api`.
  */
 export const declares = (apis: readonly Api[] | undefined, api: Api): boolean => (!apis && api !== "notifications") || !!apis?.includes(api);
 
 /** What a call to an API the manifest doesn't list answers ("not-declared"): the entry to add. */
 export const notDeclared = (api: Api): string =>
-  `This app's manifest doesn't list "${api}" in appos.apis, so Alto refuses the call. Add "${api}" to appos.apis in its manifest.`;
+  `This app's manifest doesn't list "${api}" in alto.apis, so Alto refuses the call. Add "${api}" to alto.apis in its manifest.`;
 
-/** What appos.permissions may list, and the iframe allow feature each delegates. */
+/** What alto.permissions may list, and the iframe allow feature each delegates. */
 const FRAME_PERMISSIONS = { "local-network": "local-network-access", "clipboard-read": "clipboard-read" } as const;
 export type FramePermission = keyof typeof FRAME_PERMISSIONS;
 
-/** appos.permissions: the known names, once each; anything else is ignored (a newer appOS may know it). */
+/** alto.permissions: the known names, once each; anything else is ignored (a newer appOS may know it). */
 function parsePermissions(v: unknown): FramePermission[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter((p): p is FramePermission => typeof p === "string" && Object.hasOwn(FRAME_PERMISSIONS, p)))];
   return out.length ? out : undefined;
 }
 
-/** What appos.connections.github may ask for: "read" (GET, HEAD and GraphQL queries) and "write" (every other call). */
+/** What alto.connections.github may ask for: "read" (GET, HEAD and GraphQL queries) and "write" (every other call). */
 const GITHUB_SCOPES = ["read", "write"] as const;
 export type GithubScope = (typeof GITHUB_SCOPES)[number];
 export interface GithubInfo {
@@ -195,7 +196,7 @@ export interface GithubInfo {
 }
 
 /**
- * appos.connections.github: { "scopes": ["read"] } (or true, the same). "write" implies "read". Unknown scopes are ignored (a
+ * alto.connections.github: { "scopes": ["read"] } (or true, the same). "write" implies "read". Unknown scopes are ignored (a
  * newer appOS may know them); a declaration with none it knows, or of another shape, is no declaration.
  */
 export function parseGithub(v: unknown): GithubInfo | undefined {
@@ -218,7 +219,7 @@ const ATPROTO_SCOPE = /^repo:(?=.{1,317}$)[a-zA-Z](?:[a-zA-Z0-9-]{0,62})(?:\.[a-
 const MAX_ATPROTO_SCOPES = 32;
 
 /**
- * appos.connections.atproto: { "scopes": ["repo:app.bsky.feed.post"] }, in atproto's own spelling of "records of
+ * alto.connections.atproto: { "scopes": ["repo:app.bsky.feed.post"] }, in atproto's own spelling of "records of
  * this collection". Anything else (a wildcard, another kind of scope) is ignored: appOS only publishes for apps. A
  * declaration with none it knows is no declaration.
  */
@@ -232,12 +233,12 @@ export function parseAtproto(v: unknown): AtprotoInfo | undefined {
 export interface ConnectionsInfo {
   github?: GithubInfo;
   atproto?: AtprotoInfo;
-  /** The app may ask the person to add connections to servers they choose (appos.connections.add). */
+  /** The app may ask the person to add connections to servers they choose (alto.connections.add). */
   custom?: true;
 }
 
 /**
- * appos.connections: { "github": { "scopes": ["read"] }, "atproto": { "scopes": ["repo:app.bsky.feed.post"] },
+ * alto.connections: { "github": { "scopes": ["read"] }, "atproto": { "scopes": ["repo:app.bsky.feed.post"] },
  * "custom": true }. Each name is a provider appOS knows, or
  * "custom"; unknown names are ignored (a newer appOS may know them).
  */
@@ -249,10 +250,10 @@ export function parseConnections(v: unknown): ConnectionsInfo | undefined {
   return out.github || out.atproto || out.custom ? out : undefined;
 }
 
-/** A page's path as appos.embeddable lists it: on the app's origin, never the sandbox's own (/__appos/). */
+/** A page's path as alto.embeddable lists it: on the app's origin, never the sandbox's own (/__appos/). */
 const EMBEDDABLE_PATH = /^\/(?!\/|\\|__appos\/)[^?#\s]{0,255}$/;
 
-/** appos.embeddable: the paths it lists, once each, at most 16; anything else is ignored. */
+/** alto.embeddable: the paths it lists, once each, at most 16; anything else is ignored. */
 function parseEmbeddable(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter((p): p is string => typeof p === "string" && EMBEDDABLE_PATH.test(p)))].slice(0, 16);
@@ -262,7 +263,7 @@ function parseEmbeddable(v: unknown): string[] | undefined {
 /** The longest app description kept from a manifest; the rest is cut. */
 const DESCRIPTION_MAX = 300;
 
-/** appos.extension: 1 to 16 lowercase letters or digits, no dot. */
+/** alto.extension: 1 to 16 lowercase letters or digits, no dot. */
 const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
 
 /**
@@ -298,22 +299,22 @@ const cleanMain = (m: unknown) => {
 };
 
 /**
- * appos.actors: { Name: { main } }, the app's LiveWorkers. v1 runs one bundled module per app, so every LiveWorker
+ * alto.actors: { Name: { main } }, the app's LiveWorkers. v1 runs one bundled module per app, so every LiveWorker
  * names the same main. Returns it and the class names, in manifest order, or an error.
  */
 function parseLiveWorkers(v: unknown): BackendInfo | { error: string } {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return { error: 'appos.actors must be { "Name": { "main": "worker.js" } }.' };
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { error: 'alto.actors must be { "Name": { "main": "worker.js" } }.' };
   const entries = Object.entries(v as Record<string, unknown>);
   if (entries.length === 0 || entries.length > MAX_BACKEND_CLASSES) {
-    return { error: `appos.actors must list 1 to ${MAX_BACKEND_CLASSES} LiveWorker classes.` };
+    return { error: `alto.actors must list 1 to ${MAX_BACKEND_CLASSES} LiveWorker classes.` };
   }
   const classes: string[] = [];
   let main: string | undefined;
   for (const [name, a] of entries) {
-    if (!CLASS_NAME.test(name)) return { error: `appos.actors: "${name}" is not a class name, like Board.` };
+    if (!CLASS_NAME.test(name)) return { error: `alto.actors: "${name}" is not a class name, like Board.` };
     const m = cleanMain(a && typeof a === "object" ? (a as { main?: unknown }).main : undefined);
-    if (!m) return { error: `appos.actors.${name}.main must be a .js path inside the bundle, like worker.js.` };
-    if (main !== undefined && m !== main) return { error: "appos.actors: every LiveWorker class must name the same main module for now." };
+    if (!m) return { error: `alto.actors.${name}.main must be a .js path inside the bundle, like worker.js.` };
+    if (main !== undefined && m !== main) return { error: "alto.actors: every LiveWorker class must name the same main module for now." };
     main = m;
     classes.push(name);
   }
@@ -323,19 +324,19 @@ function parseLiveWorkers(v: unknown): BackendInfo | { error: string } {
 const MAX_SERVER_ROUTES = 256;
 const ROUTE = /^\/[A-Za-z0-9._~!$&'()*+,;=:@%\[\]\/-]{0,255}$/;
 
-/** appos.server: { main, routes }. Returns it normalized, or an error. */
+/** alto.server: { main, routes }. Returns it normalized, or an error. */
 export function parseServer(v: unknown): ServerInfo | { error: string } {
   const s = v && typeof v === "object" && !Array.isArray(v) ? (v as { main?: unknown; routes?: unknown }) : undefined;
   const main = cleanMain(s?.main);
-  if (!main) return { error: 'appos.server must be { "main": "server.js", "routes": ["/api/chat"] }.' };
+  if (!main) return { error: 'alto.server must be { "main": "server.js", "routes": ["/api/chat"] }.' };
   const routes = s!.routes;
   if (!Array.isArray(routes) || routes.length === 0 || routes.length > MAX_SERVER_ROUTES || !routes.every((r) => typeof r === "string" && ROUTE.test(r) && !r.split("/").includes(".."))) {
-    return { error: `appos.server.routes must list 1 to ${MAX_SERVER_ROUTES} paths, like "/api/chat".` };
+    return { error: `alto.server.routes must list 1 to ${MAX_SERVER_ROUTES} paths, like "/api/chat".` };
   }
   return { main, routes: [...new Set(routes as string[])] };
 }
 
-/** appos.openWeb: { maxBody } in bytes; the default and the most a request from the open web may carry. */
+/** alto.openWeb: { maxBody } in bytes; the default and the most a request from the open web may carry. */
 export interface OpenWebInfo {
   maxBody: number;
 }
@@ -343,19 +344,19 @@ const OPEN_WEB_DEFAULT_BODY = 1024 * 1024;
 /** The most the platform streams to a LiveWorker in one request from the open web (the Workers runtime's own cap). */
 const OPEN_WEB_MAX_BODY = 100 * 1024 * 1024;
 
-/** appos.openWeb: true, {} or { maxBody: <bytes> }, the body capped at OPEN_WEB_MAX_BODY. */
+/** alto.openWeb: true, {} or { maxBody: <bytes> }, the body capped at OPEN_WEB_MAX_BODY. */
 function parseOpenWeb(v: unknown): OpenWebInfo | { error: string } {
   if (v === true) return { maxBody: OPEN_WEB_DEFAULT_BODY };
-  if (!v || typeof v !== "object" || Array.isArray(v)) return { error: 'appos.openWeb must be { "maxBody": <bytes> }.' };
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { error: 'alto.openWeb must be { "maxBody": <bytes> }.' };
   const max = (v as { maxBody?: unknown }).maxBody;
   if (max === undefined) return { maxBody: OPEN_WEB_DEFAULT_BODY };
-  if (!Number.isSafeInteger(max) || (max as number) < 1) return { error: "appos.openWeb.maxBody must be a whole number of bytes." };
+  if (!Number.isSafeInteger(max) || (max as number) < 1) return { error: "alto.openWeb.maxBody must be a whole number of bytes." };
   return { maxBody: Math.min(max as number, OPEN_WEB_MAX_BODY) };
 }
 
 type BackendFields = "backend" | "backendError" | "network" | "server" | "openWeb" | "mcp" | "storage";
 
-/** Validates appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp and appos.storage; never throws. */
+/** Validates alto.actors, alto.server, alto.network, alto.openWeb, alto.mcp and alto.storage; never throws. */
 function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
   const out: Pick<ManifestInfo, BackendFields> = {};
   const net = appos.network;
@@ -367,8 +368,8 @@ function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, Backen
   ) {
     out.network = [...new Set(net as string[])];
   } else if (net !== undefined && net !== "none") {
-    // An older manifest's "none" lists no host, as a missing appos.network does: every app has the network.
-    out.backendError = `appos.network must be "public" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
+    // An older manifest's "none" lists no host, as a missing alto.network does: every app has the network.
+    out.backendError = `alto.network must be "public" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
   }
   if ("server" in appos) {
     const server = parseServer(appos.server);
@@ -394,18 +395,18 @@ function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, Backen
   // Only LiveWorkers serve MCP: each file's own, at its address.
   if ("mcp" in appos && !out.backendError) {
     if (appos.mcp === true) out.mcp = true;
-    else out.backendError = "appos.mcp must be true: each file serves MCP at its address + /mcp (onMcp).";
+    else out.backendError = "alto.mcp must be true: each file serves MCP at its address + /mcp (onMcp).";
   }
   // Only LiveWorkers keep blobs: room is asked for one file at a time.
   if ("storage" in appos && !out.backendError) {
     if (appos.storage === true) out.storage = true;
-    else out.backendError = "appos.storage must be true: the app may ask a file's owner for more room (appos.requestStorage).";
+    else out.backendError = "alto.storage must be true: the app may ask a file's owner for more room (alto.requestStorage).";
   }
   return out;
 }
 
 /**
- * appos.companion: the pages (paths in the bundle) the app opens on its companion origin, for code it runs but doesn't
+ * alto.companion: the pages (paths in the bundle) the app opens on its companion origin, for code it runs but doesn't
  * trust (workers/sandbox/src/config.ts; the sandbox's service worker reads it). That origin's service worker opens no
  * other page. Up to 16 absolute paths ("/a/page.html"); undefined if malformed or empty.
  */
@@ -416,13 +417,13 @@ export function parseCompanion(v: unknown): string[] | undefined {
 
 /** A channel name: lowercase, like "beta" or "dev". */
 export const CHANNEL_NAME = /^[a-z][a-z0-9-]{0,31}$/;
-/** The channel appos.update is. */
+/** The channel alto.update is. */
 export const DEFAULT_CHANNEL = "stable";
 const MAX_CHANNELS = 8;
 
 /**
- * appos.channels: { name: feed URL }. Malformed entries, and "stable" (that
- * is appos.update), are dropped; the URLs are checked when used.
+ * alto.channels: { name: feed URL }. Malformed entries, and "stable" (that
+ * is alto.update), are dropped; the URLs are checked when used.
  */
 function parseChannels(v: unknown): Record<string, string> | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
@@ -437,7 +438,7 @@ function parseChannels(v: unknown): Record<string, string> | undefined {
 }
 
 /**
- * One entry of appos.heritage: an app this one was forked from. Whoever signs a bundle writes its
+ * One entry of alto.heritage: an app this one was forked from. Whoever signs a bundle writes its
  * heritage, and anyone can write any, so it is credit only: nothing is granted on it, no check reads it to decide
  * anything about the app's identity, and it never shows a check mark.
  */
@@ -451,10 +452,10 @@ export interface Heritage {
   forked?: string;
 }
 
-/** The most entries of appos.heritage that are read: the newest ones. */
+/** The most entries of alto.heritage that are read: the newest ones. */
 export const MAX_HERITAGE = 32;
 
-/** appos.heritage as written: its well-formed entries, the last MAX_HERITAGE. Undefined when there are none. */
+/** alto.heritage as written: its well-formed entries, the last MAX_HERITAGE. Undefined when there are none. */
 export function parseHeritage(v: unknown): Heritage[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const text = (x: unknown, max: number) => (typeof x === "string" && x.length > 0 && x.length <= max ? x : undefined);
@@ -491,7 +492,7 @@ export function heritageLine(heritage: Heritage[] | undefined): string | undefin
 export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
   const out: ManifestInfo = bootManifestInfo(m);
   if (!m) return out;
-  const appos = m.appos && typeof m.appos === "object" ? (m.appos as Record<string, unknown>) : undefined;
+  const appos = platformFields(m);
   if (typeof appos?.update === "string") out.update = appos.update;
   const heritage = parseHeritage(appos?.heritage);
   if (heritage) out.heritage = heritage;
@@ -528,7 +529,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   return manifestInfo(findWbnManifest(wbn));
 }
 
-/** The manifest's appos.did, read from a .wbn. */
+/** The manifest's alto.did, read from a .wbn. */
 export function manifestDid(wbn: Uint8Array): string | undefined {
   return readManifest(wbn).did;
 }

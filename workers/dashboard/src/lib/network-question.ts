@@ -1,4 +1,4 @@
-// "Mail's update wants to reach: api.example.com": a newer build whose appos.network lists hosts the installed one
+// "Mail's update wants to reach: api.example.com": a newer build whose alto.network lists hosts the installed one
 // doesn't waits for this answer (updates.ts askHeld). appOS's own dialog (PermissionPrompts' NetworkUpdateDialog).
 
 import { promptQueue } from "./prompt-queue.ts";

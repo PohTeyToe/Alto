@@ -41,7 +41,7 @@ export interface DriveFile {
   name: string;
   /** ROOT ("") at the top. */
   folder: string;
-  /** Someone gave it this name (a rename); until then the app may name it (appos.setTitle). */
+  /** Someone gave it this name (a rename); until then the app may name it (alto.setTitle). */
   named?: true;
   /** In Trash since then (ms). */
   trashed?: number;
@@ -192,7 +192,7 @@ export class Tree {
 
   /**
    * Renames a file. A person's name (`auto` false) is refused on a taken name and sticks; an app's
-   * (appos.setTitle, `auto`) takes the next free one, and only while nobody renamed the file.
+   * (alto.setTitle, `auto`) takes the next free one, and only while nobody renamed the file.
    */
   rename(app: string, id: string, raw: unknown, { auto = false, from }: { auto?: boolean; from?: string } = {}): DriveFile {
     const f = this.#needFile(app, id, from);

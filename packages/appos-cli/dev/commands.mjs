@@ -14,7 +14,7 @@
 // key kept per folder in ~/.config/appos/keys/, so the app keeps its
 // did:key, origin and data across pushes.
 //
-// Every bundle signed here has a build (appos.build; workers/dashboard/src/lib/swbn/release.ts): a copy runs no build
+// Every bundle signed here has a build (alto.build; workers/dashboard/src/lib/swbn/release.ts): a copy runs no build
 // below its floor, and a build number names one bundle. A manifest's own build stays; one without gets the next:
 // publish takes 1 + the highest its live feeds and --out list, sign the same from the feeds the manifest names (else
 // --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
@@ -36,6 +36,7 @@ import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFro
 import { bytesHash, isSigned, isSwbn, isWebBundle, parseSignedBundle, signBundle as signApp, signSwbn } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { SignedOut } from "../src/auth.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
@@ -68,14 +69,14 @@ const USAGE =
   "             push, open it in appOS, then rebuild and push again on every change; a manifest's did:web or\n" +
   "             did:plc runs there as the dev key's did:key\n" +
   "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
-  "             --build: the build, for a manifest with no appos.build and no update feed\n" +
+  "             --build: the build, for a manifest with no alto.build and no update feed\n" +
   "  appos resign <file.swbn> --key <keyfile> [--out <file.swbn>]\n" +
   "             sign a published bundle again with the key that signed it, adding its signed file list\n" +
   "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
   "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
   "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
   "                [--keep <n>] [--no-build]\n" +
-  "             a manifest without appos.build gets 1 + the highest build its feeds list\n" +
+  "             a manifest without alto.build gets 1 + the highest build its feeds list\n" +
   "  appos prune <dir|feed.json> --keep <n>\n" +
   "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
   "             unless another .json feed in the folder lists them\n" +
@@ -98,7 +99,7 @@ const USAGE =
   "  cloud: secrets' --cloud or git-setup's origin, else $APPOS_SITE, else https://appos.assistant-ui.workers.dev\n" +
   "  APPOS_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
   "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
-  "  build: appos.build in the manifest, one number per bundle. appos.minimumBuild (1 up to the build) is the\n" +
+  "  build: alto.build in the manifest, one number per bundle. alto.minimumBuild (1 up to the build) is the\n" +
   "         oldest build a copy that ran this one may go back to";
 
 function usage(code = 1) {
@@ -286,11 +287,11 @@ function slotFor(dir, manifest) {
   return m?.short_name || m?.name ? String(m.short_name || m.name) : basename(dir);
 }
 
-/** manifest.appos.did of a manifest wbnManifest found, if set. */
+/** manifest.alto.did of a manifest wbnManifest found, if set. */
 function declaredDid(manifest) {
-  const did = manifest?.json.appos?.did;
+  const did = platformFields(manifest?.json)?.did;
   if (did === undefined) return undefined;
-  if (typeof did !== "string") die(`${manifest.path}: appos.did must be a string.`);
+  if (typeof did !== "string") die(`${manifest.path}: alto.did must be a string.`);
   return did;
 }
 
@@ -333,11 +334,11 @@ async function signBundle(wbn, privateKey, id, swbn = false) {
   }
 }
 
-/** --did, else the manifest's appos.did, else the key's own did:key. */
+/** --did, else the manifest's alto.did, else the key's own did:key. */
 function resolveDid(flag, privateKey, declared) {
   const own = didKeyFor(rawPublicKey(privateKey));
   if (flag && declared && flag !== declared) {
-    die(`The manifest's appos.did is ${declared} but --did is ${flag}; appOS refuses bundles where they differ.`);
+    die(`The manifest's alto.did is ${declared} but --did is ${flag}; appOS refuses bundles where they differ.`);
   }
   const did = flag ?? declared ?? own;
   if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
@@ -369,7 +370,7 @@ function devKey(path, variant) {
   return writeKey(file);
 }
 
-// --- Builds: every bundle signed here has one (appos.build)
+// --- Builds: every bundle signed here has one (alto.build)
 
 /**
  * The manifest of a .wbn, as { path, json }, or undefined: the file its primary page links (boot-manifest.ts
@@ -392,21 +393,21 @@ function wbnManifest(wbn) {
 }
 
 /**
- * Refuses a manifest whose appos.build or appos.minimumBuild appOS would refuse (release.ts): before anything is
+ * Refuses a manifest whose alto.build or alto.minimumBuild appOS would refuse (release.ts): before anything is
  * signed, as the sandbox would after.
  */
 function checkBuilds(json, where) {
-  const build = json?.appos?.build;
-  if (build !== undefined && !isBuild(build)) die(`${where}: appos.build must be a whole number from 1 to ${MAX_BUILD}, got ${JSON.stringify(build)}.`);
-  const problem = minimumBuildError(json?.appos?.minimumBuild, build);
+  const build = platformFields(json)?.build;
+  if (build !== undefined && !isBuild(build)) die(`${where}: alto.build must be a whole number from 1 to ${MAX_BUILD}, got ${JSON.stringify(build)}.`);
+  const problem = minimumBuildError(platformFields(json)?.minimumBuild, build);
   if (problem) die(`${where}: ${problem}`);
 }
 
-/** The .wbn `wbn` with its manifest's appos.build set to `build` (pack.ts withBuild); dies for one appos didn't pack. */
+/** The .wbn `wbn` with its manifest's alto.build set to `build` (pack.ts withBuild); dies for one appos didn't pack. */
 function stamped(wbn, build) {
   if (!wbnManifest(wbn)) die("The app has no web app manifest (the file its index.html links), so it can't take a build.");
   const out = withBuild(wbn, build);
-  if (!out) die("This .wbn wasn't packed by appos, so its manifest can't be given a build here. Put appos.build in its manifest, or sign its folder.");
+  if (!out) die("This .wbn wasn't packed by appos, so its manifest can't be given a build here. Put alto.build in its manifest, or sign its folder.");
   const found = wbnManifest(out);
   checkBuilds(found.json, found.path);
   return Buffer.from(out);
@@ -436,10 +437,11 @@ async function liveFeedTop(url, what) {
   return Math.max(0, ...list.versions.map((v) => (isBuild(v?.build) ? v.build : 0)));
 }
 
-/** The feeds a manifest names (appos.update, appos.channels), as [what, url]. */
+/** The feeds a manifest names (alto.update, alto.channels), as [what, url]. */
 function feedUrls(json) {
-  const channels = json?.appos?.channels && typeof json.appos.channels === "object" ? json.appos.channels : {};
-  return [["appos.update", json?.appos?.update], ...Object.entries(channels).map(([n, u]) => [`appos.channels.${n}`, u])].filter(([, u]) => typeof u === "string");
+  const alto = platformFields(json);
+  const channels = alto?.channels && typeof alto.channels === "object" ? alto.channels : {};
+  return [["alto.update", alto?.update], ...Object.entries(channels).map(([n, u]) => [`alto.channels.${n}`, u])].filter(([, u]) => typeof u === "string");
 }
 
 /** 1 + the highest build the manifest's live feeds list (and `local`, more already known), or undefined when it names none. */
@@ -514,14 +516,14 @@ async function sign(target, opts) {
   const key = readKey(pathArg(opts.key));
   const did = resolveDid(opts.did, key, declared);
   checkBuilds(manifest?.json, manifest?.path ?? target);
-  const own = manifest?.json.appos?.build;
+  const own = platformFields(manifest?.json)?.build;
   const given = opts.buildNumber === undefined ? undefined : Number(opts.buildNumber);
   if (given !== undefined && !isBuild(given)) die(`--build must be a whole number from 1 to ${MAX_BUILD}, got ${opts.buildNumber}.`);
-  if (given !== undefined && own !== undefined && given !== own) die(`The manifest's appos.build is ${own}; --build ${given} differs.`);
+  if (given !== undefined && own !== undefined && given !== own) die(`The manifest's alto.build is ${own}; --build ${given} differs.`);
   if (own === undefined) {
     // The manifest's own build stays; one without takes --build, else 1 + what its feeds list.
     const build = given ?? (await nextFromFeeds(manifest?.json));
-    if (build === undefined) die(`${target} has no appos.build and names no update feed: pass --build <n>, a whole number above every build of it before.`);
+    if (build === undefined) die(`${target} has no alto.build and names no update feed: pass --build <n>, a whole number above every build of it before.`);
     bytes = stamped(bytes, build);
     console.error(`Build ${build}`);
   }
@@ -578,7 +580,7 @@ async function packCmd(target, opts) {
 
 // --- Publishing updates (see workers/dashboard/src/lib/swbn/updates.ts for the format)
 
-// workers/dashboard/src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer appos.build
+// workers/dashboard/src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer alto.build
 // orders them.
 
 const isBuild = (v) => parseBuild(v) !== undefined;
@@ -610,8 +612,8 @@ function feedsIn(dir) {
 /**
  * Signs a folder as `<name>-<version>-<build>.wbn` (.swbn for a build with a big file) in --out and adds it to
  * the channel's feed there (made if missing): updates.json for stable (the
- * manifest's appos.update), updates-<channel>.json for --channel <name>
- * (or the file name of appos.channels[<name>]). Upload the folder's
+ * manifest's alto.update), updates-<channel>.json for --channel <name>
+ * (or the file name of alto.channels[<name>]). Upload the folder's
  * contents to where those URLs point. With --keep <n>, the feed is then
  * pruned to its newest n builds (pruneFeeds).
  */
@@ -626,33 +628,33 @@ async function publish(target, opts) {
   if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
   const version = manifest.json.version;
   checkBuilds(manifest.json, manifest.path);
-  let build = manifest.json.appos?.build;
+  let build = platformFields(manifest.json)?.build;
   if (!isDisplayVersion(version)) {
     die(`${manifest.path}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
   }
   const channel = opts.channel ?? "stable";
   if (!CHANNEL_NAME.test(channel)) die(`--channel must be a name like beta, got ${channel}.`);
-  const update = manifest.json.appos?.update;
-  const channels = manifest.json.appos?.channels ?? {};
+  const update = platformFields(manifest.json)?.update;
+  const channels = platformFields(manifest.json)?.channels ?? {};
   const feedUrl = channel === "stable" ? update : channels[channel];
   if (update === undefined) {
-    console.error(`Warning: ${manifest.path} has no appos.update, so installed copies won't look for updates.`);
+    console.error(`Warning: ${manifest.path} has no alto.update, so installed copies won't look for updates.`);
   }
-  for (const [what, url] of [["appos.update", update], ...Object.entries(channels).map(([n, u]) => [`appos.channels.${n}`, u])]) {
+  for (const [what, url] of [["alto.update", update], ...Object.entries(channels).map(([n, u]) => [`alto.channels.${n}`, u])]) {
     // http only for local feeds (VITE_APPOS_DEV_UPDATE_ORIGINS in a dev dashboard).
     if (url !== undefined && (typeof url !== "string" || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url))) {
       die(`${manifest.path}: ${what} must be an https URL.`);
     }
   }
   if (channel !== "stable" && feedUrl === undefined) {
-    console.error(`Warning: ${manifest.path} lists no appos.channels.${channel}, so App info won't offer it (a custom feed URL still works).`);
+    console.error(`Warning: ${manifest.path} lists no alto.channels.${channel}, so App info won't offer it (a custom feed URL still works).`);
   }
   const key = readKey(pathArg(opts.key));
   const did = resolveDid(opts.did, key, declared);
   const { floor, feeds = [] } = (await checkDidCors(did)) ?? {};
-  // Copies follow the DID document's feed (identity.ts followedFeed): appos.update only when it names none.
+  // Copies follow the DID document's feed (identity.ts followedFeed): alto.update only when it names none.
   if (feeds.length && update !== undefined && feeds[0] !== update) {
-    console.error(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not appos.update (${update}). List the same one in both, or upload to the DID's.`);
+    console.error(`Warning: ${did}'s DID document names the feed ${feeds[0]}, which copies follow, not alto.update (${update}). List the same one in both, or upload to the DID's.`);
   }
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const outDir = pathArg(opts.out);
@@ -684,7 +686,7 @@ async function publish(target, opts) {
   const signed = await signBundle(bytes, key, did);
   const file = `${name}-${safe}-${build}.${ext(signed)}`;
   const out = join(outDir, file);
-  if (existsSync(out)) die(`${out} exists. Raise appos.build (installed copies only take higher builds).`);
+  if (existsSync(out)) die(`${out} exists. Raise alto.build (installed copies only take higher builds).`);
   writeFileSync(out, signed);
 
   list.versions = sortEntries([
@@ -961,7 +963,7 @@ async function signFor(path, bytes, declared, opts, variant) {
   if (!corsChecked.has(did)) corsChecked.set(did, await checkDidCors(did));
   const manifest = wbnManifest(bytes);
   checkBuilds(manifest?.json, manifest?.path ?? path);
-  const own = manifest?.json.appos?.build;
+  const own = platformFields(manifest?.json)?.build;
   // The next build from the counter: when the manifest has none, and with the dev key on every signing (its saves
   // would share the manifest's own otherwise, and a copy refuses a second bundle under a build it ran).
   if (manifest && (own === undefined || !opts.key)) {
@@ -1096,7 +1098,7 @@ async function dev(target, opts) {
         const did = didKeyFor(rawPublicKey(devKey(dir, "-dev")));
         const rewrite = manifestRewriter(wbn);
         if (!rewrite) die(`The manifest names ${declared}, which the dev key can't sign as, and it can't be changed in this bundle.`);
-        wbn = Buffer.from(rewrite((manifest) => ({ ...manifest, appos: { ...manifest.appos, did } })));
+        wbn = Buffer.from(rewrite((manifest) => withPlatformFields(manifest, { ...platformFields(manifest), did })));
         console.error(`${declared} runs in the dev slot as ${did}.`);
         declared = did;
       }
@@ -1210,7 +1212,7 @@ async function secrets(target, opts) {
   const built = findBuilt(dir);
   if (!built && !(opts.did)) die(`appos secrets found no build of ${dir} to read the app's DID from its manifest: build it (appos pack ${target}), or name the DID with --did.`);
   const declared = built ? declaredDid(wbnManifest(pack(built, true))) : undefined;
-  if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's appos.did is ${declared} but --did is ${opts.did}.`);
+  if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's alto.did is ${declared} but --did is ${opts.did}.`);
   const did = key ? resolveDid(opts.did, key, declared) : (opts.did ?? declared);
   if (!key && !parseDid(did)) die(`"${did}" is not a supported DID.`);
   const cloud = (opts.cloud ?? siteOf()).replace(/\/+$/, "");

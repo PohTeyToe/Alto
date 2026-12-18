@@ -4,7 +4,7 @@
 // controls floating over them.
 import "./styles.css";
 import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Confirm, Icon, IconButton, Toasts, Waiting, type Toast } from "appos-ui/kit";
 import { useCanWrite } from "appos-ui/live";
@@ -75,7 +75,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
               </ul>
             )}
             {!canEdit && !state.notes.length && <p className="quiet">No notes yet.</p>}
-            <p className="quiet">Agents reach this file with the Alto CLI: appos attach &lt;this file's link, from Share&gt;.</p>
+            <p className="quiet">Agents reach this file with the Alto CLI: alto attach &lt;this file's link, from Share&gt;.</p>
           </div>
         </main>
       )}
@@ -123,13 +123,13 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Baseline" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Baseline" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Baseline from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a Baseline file from Alto's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

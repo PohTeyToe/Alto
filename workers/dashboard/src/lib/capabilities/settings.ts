@@ -10,7 +10,7 @@ export type VoiceChoice = "device" | "elevenlabs";
 export interface AiSettings {
   anthropicKey?: string;
   elevenlabsKey?: string;
-  /** Which provider serves appos.voice. Default: on this device. */
+  /** Which provider serves alto.voice. Default: on this device. */
   voice?: VoiceChoice;
 }
 

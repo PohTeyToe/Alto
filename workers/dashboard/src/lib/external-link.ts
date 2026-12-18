@@ -1,4 +1,4 @@
-// appos.openExternal(url): the shell opens a web page for an app, as a new top-level page with no opener.
+// alto.openExternal(url): the shell opens a web page for an app, as a new top-level page with no opener.
 //
 // An app's frame is sandboxed. A popup it opens inherits that sandbox, and browsers refuse to show a page
 // that sends Cross-Origin-Opener-Policy in a sandboxed popup ("Navigation was blocked by

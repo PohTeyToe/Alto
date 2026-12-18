@@ -40,7 +40,7 @@ const WRITERS = ["owner", "editor"];
 const MAY_MS = 60_000;
 
 interface Env {
-  appos: {
+  alto: {
     caller(): { user?: string; roles?: readonly string[] } | undefined;
     profiles(): Promise<{ id: string; name?: string; image?: string }[]>;
     github?: Github;
@@ -152,7 +152,7 @@ export class Host extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     this.#setup();
-    const caller = this.env.appos.caller();
+    const caller = this.env.alto.caller();
     if (!caller?.user) return error(401, "Sign in to Alto with a role in this TraceHub host.");
     const roles = caller.roles ?? [];
     if (!roles.length) return error(403, "Only people with a role in this TraceHub host read or upload here.");
@@ -230,7 +230,7 @@ export class Host extends DurableObject<Env> {
   }
 
   async #uploader(user: string): Promise<Uploader> {
-    const me = (await this.env.appos.profiles().catch(() => [])).find((p) => p.id === user);
+    const me = (await this.env.alto.profiles().catch(() => [])).find((p) => p.id === user);
     // `login` names the person on GitHub on the hosted pages; here it is their appOS id, and the page shows their name.
     return { id: user, login: user, name: me?.name ?? "Someone" };
   }
@@ -245,7 +245,7 @@ export class Host extends DurableObject<Env> {
     const kept = this.#answers.get(key);
     if (kept && now - kept.at < MAY_MS) return kept.may;
     for (const [k, a] of this.#answers) if (now - a.at >= MAY_MS) this.#answers.delete(k);
-    const may = mayAccess(this.env.appos.github, scope);
+    const may = mayAccess(this.env.alto.github, scope);
     this.#answers.set(key, { at: now, may });
     // A refusal to ask (no GitHub, a sign-in to redo) isn't kept: the next request asks again.
     may.catch(() => this.#answers.get(key)?.may === may && this.#answers.delete(key));
@@ -314,7 +314,7 @@ export class Host extends DurableObject<Env> {
           FROM sessions WHERE retracted = 0 GROUP BY owner, repo) ORDER BY at DESC`,
       );
       const may = await Promise.all(repos.map((r) => this.#may(r, caller)));
-      const people = (await this.env.appos.profiles().catch(() => [])).map(({ id, name, image }) => ({ id, name, image }));
+      const people = (await this.env.alto.profiles().catch(() => [])).map(({ id, name, image }) => ({ id, name, image }));
       // What each repository's sessions take of the file, gzipped, tombstones too.
       const bytes = new Map(
         this.#sql<{ owner: string; repo: string; bytes: number }>(

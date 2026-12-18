@@ -2,7 +2,7 @@
 // adapter puts first in every page's <head>. appOS serves the bundle's files
 // (GET only), so this answers what a Next server would:
 // - The sandbox's service worker hands this page every request to a route
-//   handler (the manifest's appos.server.routes). Inside appOS they go to the
+//   handler (the manifest's alto.server.routes). Inside appOS they go to the
 //   app's server Worker in the appOS cloud through the backend handle, and
 //   only there: signed out they answer 401 sign-in-required (the shell shows
 //   "Sign in to use this app"), and with the cloud down or absent 503

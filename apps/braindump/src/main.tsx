@@ -1,9 +1,9 @@
 // Brain Dump's page, kept to one thing: a box that takes what you say or type, a Format button with four shapes to
 // pick from, and the result beside it (one at a time: a new one replaces the last). The dump and its formatted versions are the file's Statewire host's (backend/src/host.ts), live for
-// everyone on the file. Speech comes as text from appOS (appos.voice), and the formatting from appOS's AI (format.ts).
+// everyone on the file. Speech comes as text from appOS (alto.voice), and the formatting from appOS's AI (format.ts).
 // Drawn with appos-ui, as the other apps are. A prototype.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, cn, confirm } from "appos-ui";
 import { Offline, useCanWrite, Waiting } from "appos-ui/live";
@@ -524,7 +524,7 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
     if (stopVoice.current) return;
     setProblem(undefined);
     let failed: string | undefined;
-    const session = appos.voice.transcribe(
+    const session = alto.voice.transcribe(
       { language: navigator.language || "en-US" },
       (e) => {
         if (e.event === "listening") setListening(true);
@@ -796,11 +796,11 @@ async function start(): Promise<{
   let id: string | undefined;
   const moveIn: string[] = [];
   try {
-    const file = await appos.liveFile();
+    const file = await alto.liveFile();
     // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: appOS moves it to the person's
     // host when one takes it, and its dump goes with it (below). Until then its dump stays in this browser.
     if (file && !file.actor) return { local: localKey(file.id) };
-    id = file?.actor ?? (await appos.files.open({ kind: "BrainDump" }))?.ids[0];
+    id = file?.actor ?? (await alto.files.open({ kind: "BrainDump" }))?.ids[0];
     // What this browser kept for the file while it was on this device: moved in now, or on a later open when a move
     // failed or was cut short. It stays here until it is in the file.
     if (file) moveIn.push(localKey(file.id));
@@ -810,7 +810,7 @@ async function start(): Promise<{
   }
   if (!id) return { problem: "Open a Brain Dump file from Alto's Home." };
   try {
-    const worker = await appos.liveWorkers.open(id);
+    const worker = await alto.liveWorkers.open(id);
     // The dump made signed out with no file goes into the person's own file, never one shared with them.
     if (worker.roles.includes("owner")) moveIn.push(localKey());
     return { worker, moveIn };

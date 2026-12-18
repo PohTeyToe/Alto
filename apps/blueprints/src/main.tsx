@@ -17,7 +17,7 @@
 //   /r                   hunch reviews: trust per principle, the philosophy edits waiting, the reviews (reviews.tsx)
 //   /r/<n>               one review: its hunches, your agree or disagree on each, and the hunches it missed
 import "./styles.css";
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, confirm, Textarea } from "appos-ui";
 import { History } from "lucide-react";
@@ -862,21 +862,21 @@ async function start() {
   const root = { render: (node: ReactNode) => reactRoot.render(<Page>{node}</Page>) };
   reportSelection();
   try {
-    setMarkSpace(await appos.markSpace());
+    setMarkSpace(await alto.markSpace());
   } catch {
     setMarkSpace(0);
   }
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor;
-    if (!id) id = (await appos.files.open({ kind: "Blueprints" }))?.ids[0];
+    id = (await alto.liveFile())?.actor;
+    if (!id) id = (await alto.files.open({ kind: "Blueprints" }))?.ids[0];
   } catch (e) {
     return root.render(<Problem text={`Open Blueprints from Alto. (${errorText(e)})`} />);
   }
   if (!id) return root.render(<Problem text="Open a Blueprints file from Alto's Home." />);
   fileId = id;
   try {
-    setWorker(await appos.liveWorkers.open(id));
+    setWorker(await alto.liveWorkers.open(id));
   } catch (e) {
     return root.render(<Problem text={errorText(e)} />);
   }

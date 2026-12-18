@@ -1,7 +1,7 @@
 // OS roles, like Android's RoleManager: a job the OS hands to one app per person, such as serving every other app's AI
 // calls. The shell, the cloud and the App Store's checks share this file.
 //
-// - An app says it can fill a role in its signed manifest: "appos": { "roles": ["ai-gateway"] }. Saying so grants
+// - An app says it can fill a role in its signed manifest: "alto": { "roles": ["ai-gateway"] }. Saying so grants
 //   nothing.
 // - One app holds each role per person, or none, and then appOS's built-in one serves it. The person picks it in
 //   appOS's Settings, under Roles, and nowhere else: no app can ask for a role or prompt for one.
@@ -47,7 +47,7 @@ export function listedHolders(stored: unknown): RolesState["holders"] {
   return out;
 }
 
-/** appos.roles: the roles it names that appOS knows, once each; anything else is ignored (a newer appOS may know it). */
+/** alto.roles: the roles it names that appOS knows, once each; anything else is ignored (a newer appOS may know it). */
 export function parseRoles(v: unknown): RoleName[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter(isRole))];

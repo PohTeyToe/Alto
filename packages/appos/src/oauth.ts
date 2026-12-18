@@ -4,7 +4,7 @@
 
 /**
  * Experimental. A provider an app signs in to, described once and passed by the page (liveWorker.oauth(client)) and the
- * backend (env.appos.oauth(client).token()) alike. No id or secret in it: clientId and clientSecret NAME config values
+ * backend (env.alto.oauth(client).token()) alike. No id or secret in it: clientId and clientSecret NAME config values
  * (the publisher's secrets, `appos secrets`, else the client the file's owner gives this host).
  */
 export interface OAuthClient {
@@ -29,7 +29,7 @@ export interface OAuthClient {
  *     to register on an OAuth client, and give its id (and secret) with setClient.
  *   - signed-out: signIn() from a tap takes the tab to the provider and back (rejects "declined" when the person
  *     stays). `error` is how the last try ended, told once. forgetClient() when the client is the owner's own.
- *   - signed-in: the backend's env.appos.oauth(client).token() answers a token.
+ *   - signed-in: the backend's env.alto.oauth(client).token() answers a token.
  */
 export type OAuthState<C extends OAuthClient = OAuthClient> =
   | { status: "needs-client"; redirectUri: string; setClient(client: C extends { clientSecret: string } ? { id: string; secret: string } : { id: string }): Promise<OAuthState<C>> }

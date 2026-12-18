@@ -29,8 +29,8 @@
 // The routes are the LiveWorker's (backend/src/index.ts).
 //
 // Built into one file with `pnpm exec vite build -c apps/tracelake/cli/vite.config.ts`: dist/tracelake.mjs, which runs from anywhere. The app
-// publishes it beside its DID document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the one line
-// that installs it and signs in (appos.cliLine).
+// publishes it beside its DID document (manifest alto.cli, scripts/app-publish.mjs), and its page shows the one line
+// that installs it and signs in (alto.cliLine).
 import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";

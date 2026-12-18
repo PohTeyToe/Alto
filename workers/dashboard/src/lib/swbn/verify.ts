@@ -1,7 +1,7 @@
 // The check every bundle passes before this origin stores it, and again
 // before it is served:
 //   1. a valid integrity block (version 2b), every signature valid;
-//   2. if the manifest has appos.did, it equals the webBundleId;
+//   2. if the manifest has alto.did, it equals the webBundleId;
 //   3. the webBundleId is a DID whose current keys include a signer
 //      (identity.ts);
 //   4. the DID runs on this origin: each caller checks that before it asks
@@ -52,7 +52,7 @@ export interface VerifiedBundle {
   identity: VerifiedIdentity;
   /** The bundle's hash, hex (bundleHash). */
   bundleHash: string;
-  /** The manifest's version ("0" if none: display text when it has a build) and appos.build, if it has one. */
+  /** The manifest's version ("0" if none: display text when it has a build) and alto.build, if it has one. */
   release: Release & { version: string };
   /** max(this release, previous highest) — see release.ts. */
   highest: Release;
@@ -74,7 +74,7 @@ export class VerifyError extends Error {
   }
 }
 
-/** Check 2: appos.did matches. */
+/** Check 2: alto.did matches. */
 function checkDid(signed: SignedBundle, manifest: BootManifestInfo) {
   if (manifest.did !== undefined && manifest.did !== signed.webBundleId) {
     throw new VerifyError(`The app's manifest says it is ${manifest.did}, but it is signed as ${signed.webBundleId}.`);
@@ -164,7 +164,7 @@ interface VerifiedRange<M extends BootManifestInfo = BootManifestInfo> extends O
 
 /**
  * The install checks for a bundle read by ranges: every signature over the
- * head (with the .wbn hash its signed list carries), appos.did, the release against the highest this origin ran, and the DID's keys.
+ * head (with the .wbn hash its signed list carries), alto.did, the release against the highest this origin ran, and the DID's keys.
  * `manifest` is read from files already checked against the list; the list's
  * own release must be the manifest's, so the version that orders updates is
  * the one that was signed.

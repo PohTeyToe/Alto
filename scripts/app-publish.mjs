@@ -17,9 +17,9 @@
 //                                   An app the cloud has no build of isn't released (its first release is --first).
 //   pnpm app publish <app> --check  only says whether it differs (exit 0 either way), releasing nothing
 //
-// An app with a command-line tool names it in its manifest (`appos.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
+// An app with a command-line tool names it in its manifest (`alto.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
-// appos.cliLine's one line fetches it.
+// alto.cliLine's one line fetches it.
 //
 //   pnpm app publish <app> --local-key
 //                                   signs on this machine instead, with ~/.config/appos/keys/<owner>-<app>.pem, named
@@ -54,12 +54,12 @@ const ENV = `APPOS_${name.toUpperCase()}`;
 const app = join(repo, "apps", name);
 const manifest = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8"));
 const title = manifest.name;
-const clis = manifest.appos?.cli ?? [];
+const clis = manifest.alto?.cli ?? [];
 if (!Array.isArray(clis) || clis.some((c) => typeof c !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(c))) {
-  console.error(`app publish ${name}: appos.cli lists commands by name (["${name}"]).`);
+  console.error(`app publish ${name}: alto.cli lists commands by name (["${name}"]).`);
   process.exit(1);
 }
-const did = manifest.appos?.did;
+const did = manifest.alto?.did;
 
 const flag = (flagName) => {
   const i = args.indexOf(flagName);
@@ -83,7 +83,7 @@ function buildAs(version, build) {
     node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "cli/vite.config.ts"), "--logLevel", "warn"]);
     for (const command of clis) {
       const built = join(app, "cli/dist", `${command}.mjs`);
-      if (!existsSync(built)) throw new Error(`${built} isn't there: apps/${name}/cli/vite.config.ts builds appos.cli's ${command}.`);
+      if (!existsSync(built)) throw new Error(`${built} isn't there: apps/${name}/cli/vite.config.ts builds alto.cli's ${command}.`);
       copyFileSync(built, join(app, "dist", `${command}.mjs`));
     }
   }

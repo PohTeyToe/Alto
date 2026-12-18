@@ -1,0 +1,23 @@
+// The manifest member that holds Alto's own fields (did, build, actors, server, …): "alto". A build made before the
+// rename (Dec 2026) names it "appos", and stays signed as it was, so every reader takes that too. A manifest that has
+// "alto" reads it alone, whatever its "appos" says. Writers write "alto" and drop "appos".
+//
+// Plain TypeScript with no imports: the shell, the sandbox, the cloud, the SDK and the CLI's bundle all read it.
+
+export const PLATFORM_KEY = "alto";
+
+type Fields = Record<string, unknown>;
+const isObject = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The manifest's Alto fields: its "alto" member when it has one, else an older build's "appos". Undefined if neither is an object. */
+export function platformFields(m: unknown): Fields | undefined {
+  if (!isObject(m)) return undefined;
+  const v = Object.hasOwn(m, "alto") ? m.alto : m.appos;
+  return isObject(v) ? v : undefined;
+}
+
+/** `m` with `fields` as its Alto fields, under "alto", with no "appos" left. */
+export function withPlatformFields<M extends Fields>(m: M, fields: Fields): Omit<M, "appos" | "alto"> & { alto: Fields } {
+  const { appos: _old, alto: _new, ...rest } = m;
+  return { ...rest, alto: fields };
+}

@@ -23,7 +23,7 @@ export function upgradeSheet(
   }
   const runs = releaseText({ version: details.running, build: details.runningBuild });
   const wants = releaseText({ version: details.requested, build: details.requestedBuild }) ?? "the newer version";
-  // The hosts the newer build's backend may reach that this one's may not (appos.network).
+  // The hosts the newer build's backend may reach that this one's may not (alto.network).
   const reaches = Array.isArray(details.reaches) ? details.reaches.filter((h): h is string => typeof h === "string") : [];
   const reach = reaches.length ? ` The new version wants to reach ${reaches.includes("public") ? "any public website" : reaches.join(", ")}.` : "";
   return {

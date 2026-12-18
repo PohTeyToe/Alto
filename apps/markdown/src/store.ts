@@ -2,7 +2,7 @@
 // this device (signed out) keeps it as one record in this origin's IndexedDB, keyed by the live file's id, since every
 // file of the app shares the origin. That storage is only a cache (Safari wipes it at every quit): a file here moves to
 // the person's host as soon as one takes it, and its record moves into the file (main.tsx moveIn).
-import { appos, CloudError, type LiveFile } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveFile } from "@assistant-ui/appos";
 
 const DB = "markdown";
 const STORE = "docs";
@@ -56,7 +56,7 @@ export async function saveDoc(id: string, text: string) {
 export const channel = new BroadcastChannel("markdown");
 
 /** Deletes the documents the user deleted in appOS. */
-appos.onLiveFileRemoved(async (ids) => {
+alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) await tx("readwrite", (s) => s.delete(id)).catch(() => {});
 });
 
@@ -64,10 +64,10 @@ appos.onLiveFileRemoved(async (ids) => {
 export async function currentFile(): Promise<Pick<LiveFile, "id"> & Partial<Pick<LiveFile, "kind" | "actor">>> {
   const of = (file: LiveFile | undefined) => ({ id: file?.id ?? "primary", ...(file && { kind: file.kind }), ...(file?.actor && { actor: file.actor }) });
   try {
-    return of(await appos.liveFile());
+    return of(await alto.liveFile());
   } catch (e) {
     if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
     // A lookup that failed inside appOS is asked again; another failure shows, never another file's document.
-    return of(await appos.liveFile());
+    return of(await alto.liveFile());
   }
 }

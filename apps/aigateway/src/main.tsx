@@ -3,7 +3,7 @@
 // Becoming the person's AI gateway is appOS's choice, in its Settings under Roles: the page only says so. Drawn with
 // appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, confirm, Input } from "appos-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -129,13 +129,13 @@ function Page({ problem }: { problem?: string }) {
 async function start(): Promise<{ problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Gateway" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Gateway" }))?.ids[0];
   } catch (e) {
     return { problem: `Open AI Gateway from Alto, signed in. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open AI Gateway from Alto's Home." };
   try {
-    worker = await appos.liveWorkers.open(id);
+    worker = await alto.liveWorkers.open(id);
     return {};
   } catch (e) {
     return { problem: errorText(e) };

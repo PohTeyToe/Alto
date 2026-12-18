@@ -1,11 +1,11 @@
-// CodeStorage's LiveWorker (appos.actors.Repo): each file is one git
+// CodeStorage's LiveWorker (alto.actors.Repo): each file is one git
 // repository, held in this LiveWorker's own SQLite (sqlfs.ts), and this
 // class's fetch() is its git server.
 //
 //   /info/refs, /git-upload-pack, /git-receive-pack
 //       stock git: clone, fetch, pull, push (smart-http.ts). From the open web
 //       at the file's address plus .git (its owner opened the file:
-//       appos.requestOpenWeb()), with a token this repository gave out as the
+//       alto.requestOpenWeb()), with a token this repository gave out as the
 //       HTTP password; from a CLI at its CLI URL (…/[<name>.git/]info/refs)
 //       as its signed-in user. Owners and editors push; viewers fetch. At an
 //       address, appOS answers every refusal as it answers an address that
@@ -58,7 +58,7 @@ interface Caller {
   agent?: string;
 }
 interface Env {
-  appos: {
+  alto: {
     caller(): Caller | undefined;
     members(): Promise<{ owner: string; members: string[]; roles: Record<string, "editor" | "viewer"> }>;
     /** This LiveWorker: name is the file's own id, a new one for a duplicate. */
@@ -278,7 +278,7 @@ export class Repo extends DurableObject<Env> {
 
   /** This file's own id, which its tokens carry: a duplicate has another, so it takes none of the original's. */
   #file(): string {
-    return this.env.appos.instance.name;
+    return this.env.alto.instance.name;
   }
 
   /** The file's name, as Home, the picker and the Files app show it. */
@@ -303,7 +303,7 @@ export class Repo extends DurableObject<Env> {
     // A clone URL may end in <name>.git, so `git clone` names the folder.
     const path = url.pathname.replace(/^\/[^/]+\.git(?=\/|$)/, "") || "/";
     if (path === "/info/refs" || path === "/git-upload-pack" || path === "/git-receive-pack") return this.#gitRoute(request, url, path);
-    const caller = this.env.appos.caller();
+    const caller = this.env.alto.caller();
     // The open web reaches git, nothing else.
     if (!caller?.user) return error(404, "not-found", "Not found.");
     if (path.startsWith("/api/")) {
@@ -327,7 +327,7 @@ export class Repo extends DurableObject<Env> {
 
   /** Who may use git here, and as whom: a signed-in caller as themselves, else a token's person while they still have a role. */
   async #gitAccess(request: Request, write: boolean): Promise<Response | { role: Role | undefined; user: string }> {
-    const caller = this.env.appos.caller();
+    const caller = this.env.alto.caller();
     let role: Role | undefined = caller?.user ? caller.roles[0] : undefined;
     let user = caller?.user ?? "";
     if (!caller?.user) {
@@ -339,7 +339,7 @@ export class Repo extends DurableObject<Env> {
           headers: { "www-authenticate": 'Basic realm="CodeStorage", charset="UTF-8"', "content-type": "text/plain" },
         });
       }
-      const m = await this.env.appos.members();
+      const m = await this.env.alto.members();
       user = row.user as string;
       role = user === m.owner ? "owner" : m.roles[user];
       if (!role) return new Response("This token's person no longer has access to this repository.\n", { status: 403 });
@@ -373,7 +373,7 @@ export class Repo extends DurableObject<Env> {
     // Capped as it is read, gunzipped or not: a push at GIT_PUSH_MAX, its pack into storage as it comes (`sink`,
     // smart-http.ts PushBody), a fetch's negotiation far below it (past a few KB, only in a place for it); and never
     // slower than `deadline`. A push refused for its size is told so in git's words ("! [remote rejected] … (too big)"):
-    // the platform lets a little more than GIT_PUSH_MAX through (manifest.json, appos.openWeb.maxBody), so it's this
+    // the platform lets a little more than GIT_PUSH_MAX through (manifest.json, alto.openWeb.maxBody), so it's this
     // that refuses it, not the platform's cut, which reads to git as a wrong token.
     const read = async (sink?: (part: Uint8Array) => void): Promise<Uint8Array | Response> => {
       try {

@@ -15,7 +15,7 @@
 // the key sealed with the cloud's at-rest secret (ai-keys.ts); only its owner and the accounts they share it with sign.
 //
 // Reached from three doors, all in workers/cloud/worker.ts: a CLI on its device login (/api/cloud/cli/mint/…), the Mint app's
-// LiveWorker (env.appos.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
+// LiveWorker (env.alto.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { signBundle, signHead, webCryptoSigner, innerBundle } from "../dashboard/src/lib/swbn/integrity";
@@ -283,8 +283,8 @@ export async function mintSign(exports: any, user: string, bytes: Uint8Array): P
   } catch {
     throw new MintError("not-a-bundle", "That isn't a Web Bundle (.wbn) or a signed one (.swbn).");
   }
-  if (!did) throw new MintError("no-did", "The bundle's manifest names no app (appos.did): Mint signs as the app its manifest names.");
-  if (!parseDid(did)) throw new MintError("bad-did", `The manifest's appos.did isn't a DID: ${JSON.stringify(did)}.`);
+  if (!did) throw new MintError("no-did", "The bundle's manifest names no app (alto.did): Mint signs as the app its manifest names.");
+  if (!parseDid(did)) throw new MintError("bad-did", `The manifest's alto.did isn't a DID: ${JSON.stringify(did)}.`);
   return unwrap(exports.MintStore.getByName(heldName(did)).heldSign(user, did, wbn));
 }
 

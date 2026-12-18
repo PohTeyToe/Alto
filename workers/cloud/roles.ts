@@ -4,7 +4,7 @@
 // A call for a role goes from the calling app to the host (this cloud) to the holder's LiveWorker, the person's home
 // file of the holder app, never through the shell: the host names the caller in Call.serving, from what it knows
 // itself (the app whose server made the call, Gateway's props), and the runner hands it to the holder as
-// env.appos.caller().serving. The shell's own AI calls for an app's page name that app, as they did before roles; the
+// env.alto.caller().serving. The shell's own AI calls for an app's page name that app, as they did before roles; the
 // sign-in work's origin proof is what will prove a page's app (the federation notes).
 //
 // AI gateway: with no holder, appOS's built-in gateway serves the call (workers/cloud/ai.ts, the person's key in
@@ -27,7 +27,7 @@ export function rolesOf(exports: any, user: string): Promise<RolesState> {
 
 /**
  * Settings' PUT /roles { role, app } (app null: the built-in one): `app` must be a DID whose newest build in the cloud
- * declares the role (appos.roles), and one appOS lists for the role (mayHoldRole). Answers the roles after, or a
+ * declares the role (alto.roles), and one appOS lists for the role (mayHoldRole). Answers the roles after, or a
  * refusal.
  */
 export async function pickHolder(exports: any, user: string, role: unknown, app: unknown): Promise<RolesState | Response> {
@@ -38,7 +38,7 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   if (!mayHoldRole(role, app)) return fail("not-allowed", "Only apps Alto lists for this role can hold it.", 403);
   const latest: Deployed | null = await exports.AppStore.getByName(app).latest();
   if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
-  if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (appos.roles).", 403);
+  if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (alto.roles).", 403);
   return workspace.setRole(role, app);
 }
 

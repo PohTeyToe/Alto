@@ -33,42 +33,42 @@ export interface Deployed {
   bundleHash: string;
   /** Display version ("0" if none). */
   version: string;
-  /** appos.build: what orders this app's bundles (workers/dashboard/src/lib/swbn/release.ts). */
+  /** alto.build: what orders this app's bundles (workers/dashboard/src/lib/swbn/release.ts). */
   build?: number;
-  /** appos.minimumBuild: no server below it runs once this build is stored (AppStore.serverCode). */
+  /** alto.minimumBuild: no server below it runs once this build is stored (AppStore.serverCode). */
   minimumBuild?: number;
   /** The highest release this instance ever ran (never goes down). */
   highest: Release;
   identity: VerifiedIdentity;
-  /** appos.actors, if the app has LiveWorkers. */
+  /** alto.actors, if the app has LiveWorkers. */
   backend?: BackendInfo;
-  /** appos.server, if the app has one: its module runs as the app's server Worker. */
+  /** alto.server, if the app has one: its module runs as the app's server Worker. */
   server?: ServerInfo & { codeHash: string };
-  /** appos.update of this version: the feed the host reads for upgrades. */
+  /** alto.update of this version: the feed the host reads for upgrades. */
   update?: string;
-  /** appos.heritage: the apps this one says it was forked from. Credit only; a file's fork into it also asks its owner (AppRunner #forkCall). */
+  /** alto.heritage: the apps this one says it was forked from. Credit only; a file's fork into it also asks its owner (AppRunner #forkCall). */
   heritage?: Heritage[];
-  /** appos.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
+  /** alto.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
   network: "public" | string[];
   /**
-   * appos.apis: the appOS APIs the build may use (workers/dashboard/src/lib/swbn/manifest.ts APIS); its server's model
+   * alto.apis: the appOS APIs the build may use (workers/dashboard/src/lib/swbn/manifest.ts APIS); its server's model
    * calls are refused without "ai" (Gateway). Absent for a manifest without the field, and for a build kept before it:
    * every API.
    */
   apis?: Api[];
-  /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
+  /** alto.openWeb: its files' owners may open one to the open web, with this largest body. */
   openWeb?: OpenWebInfo;
-  /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
+  /** alto.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
   mcp?: true;
-  /** appos.storage: its files' owners may give a file more room for blobs. */
+  /** alto.storage: its files' owners may give a file more room for blobs. */
   storage?: true;
-  /** appos.home: the app has a home file (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"), its first class's. Kit 17; a build kept before reads as none. */
+  /** alto.home: the app has a home file (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"), its first class's. Kit 17; a build kept before reads as none. */
   home?: true;
-  /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path (workers/dashboard/src/lib/embeds.ts). */
+  /** alto.embeddable: the pages of the app other apps may show inside theirs (alto.embed), by path (workers/dashboard/src/lib/embeds.ts). */
   embeddable?: string[];
-  /** appos.connections: what the build uses through env.appos.connections (workers/cloud/connections.ts, apps/examples/gallery/docs/01-spec/10-connections.md). */
+  /** alto.connections: what the build uses through env.alto.connections (workers/cloud/connections.ts, apps/examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
-  /** appos.roles: the OS roles the build can fill (workers/dashboard/src/lib/roles.ts). */
+  /** alto.roles: the OS roles the build can fill (workers/dashboard/src/lib/roles.ts). */
   roles?: RoleName[];
   /** SHA-256 of the LiveWorkers' module text, hex; checked again before it runs ("" without LiveWorkers). */
   codeHash: string;
@@ -79,7 +79,7 @@ export interface DeployResult {
   record: Deployed;
   /** The LiveWorkers' module ("" without LiveWorkers). */
   code: string;
-  /** appos.server's module, if any. */
+  /** alto.server's module, if any. */
   serverCode?: string;
   /** The .swbn as uploaded, for serving by hash. */
   swbn: Uint8Array;
@@ -98,8 +98,8 @@ export class DeployError extends Error {
 
 /**
  * Verifies a signed bundle for deployment: integrity block and every
- * signature, appos.did === webBundleId, label(DID) and the DID's current
- * keys. The bundle must declare well-formed appos.actors or appos.server
+ * signature, alto.did === webBundleId, label(DID) and the DID's current
+ * keys. The bundle must declare well-formed alto.actors or alto.server
  * whose main module exists (unless `frontendOnly`).
  *
  * With `previous` (a personal host's one deployed build, through
@@ -276,7 +276,7 @@ async function deployed(
 ): Promise<Omit<DeployResult, "swbn">> {
   const { manifest } = verified;
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
-  if (!manifest.backend && !manifest.server && !frontendOnly) throw new DeployError("This app declares no appos.actors or appos.server.", "no-backend");
+  if (!manifest.backend && !manifest.server && !frontendOnly) throw new DeployError("This app declares no alto.actors or alto.server.", "no-backend");
   const moduleText = async (main: string) => {
     const length = await size(main);
     if (length === undefined) throw new DeployError(`The bundle has no ${main}.`, "backend");
@@ -321,7 +321,7 @@ async function deployed(
   };
 }
 
-/** A stored record as read: one kept before appos.network lost "none" may hold it, which lists no host. */
+/** A stored record as read: one kept before alto.network lost "none" may hold it, which lists no host. */
 export const storedDeployed = (record: Deployed): Deployed =>
   (record.network as unknown) === "none" ? { ...record, network: [] } : record;
 

@@ -1,5 +1,5 @@
 // The Share sheet's one link control (src/components/ShareSheet.tsx) over a file's links (workers/cloud/acl.ts). A file
-// can hold several live links at once (apps' own appos.share() keeps a standing one per role), so the sheet shows
+// can hold several live links at once (apps' own alto.share() keeps a standing one per role), so the sheet shows
 // the broadest live one and changes only what the choice needs: viewer links stay live under "can edit".
 
 import type { GrantRole } from "./live-workers/model";

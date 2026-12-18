@@ -1,4 +1,4 @@
-// An app's own files (apps/examples/gallery/docs/01-spec/01-app-files.md, "List and Recent"): appos.files.list(), recent() and
+// An app's own files (apps/examples/gallery/docs/01-spec/01-app-files.md, "List and Recent"): alto.files.list(), recent() and
 // open(address). An app may list the files of its own type (its DID) that the person can reach, on every host and
 // this device, and only what they are: name, folder, host, when it changed and was opened here, whether it is
 // shared, and its address. Never their data, and never a LiveWorker's id or a live file's id: the shell opens one,
@@ -62,7 +62,7 @@ async function ownFiles(did: string, files: readonly HomeFile[], folders: readon
 /** A folder path as the app may write it ("/Work/Plans/"): its names, "/" between; case doesn't count. */
 const cleanFolder = (p: string) => p.split("/").map((s) => s.trim()).filter(Boolean).join("/").toLowerCase();
 
-/** appos.files.list(): every one, or those in `folder` ("" the top), by name. */
+/** alto.files.list(): every one, or those in `folder` ("" the top), by name. */
 export function listOwn(own: readonly Own[], folder?: string): AppFile[] {
   const want = folder === undefined ? undefined : cleanFolder(folder);
   return own
@@ -73,7 +73,7 @@ export function listOwn(own: readonly Own[], folder?: string): AppFile[] {
 
 const RECENT_LIMIT = { default: 10, max: 50 };
 
-/** appos.files.recent(): those opened on this device, newest first, at most `limit`. */
+/** alto.files.recent(): those opened on this device, newest first, at most `limit`. */
 export function recentOwn(own: readonly Own[], limit: unknown = RECENT_LIMIT.default): AppFile[] {
   const n = typeof limit === "number" && Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), RECENT_LIMIT.max) : RECENT_LIMIT.default;
   return own
@@ -88,7 +88,7 @@ const START_RECENT = 8;
 
 /**
  * An app's start page (src/start): Recent, the files opened on this device, newest first, at most START_RECENT; and
- * All files, by name. In each, a home file (appos.home) comes first.
+ * All files, by name. In each, a home file (alto.home) comes first.
  */
 export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
   const at = new Map(own.map((o) => [o.entry.address, o]));
@@ -99,7 +99,7 @@ export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
   return { recent: homeFirst(recentOwn(own, START_RECENT)), all: homeFirst(listOwn(own)) };
 }
 
-/** appos.files.open(address): the app's own file there, or undefined (another app's, one they can't reach, nothing). */
+/** alto.files.open(address): the app's own file there, or undefined (another app's, one they can't reach, nothing). */
 export function ownAt(own: readonly Own[], address: unknown): HomeFile | undefined {
   return typeof address === "string" ? own.find((o) => o.entry.address === address)?.file : undefined;
 }

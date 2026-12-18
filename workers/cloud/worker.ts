@@ -65,7 +65,7 @@ import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidKey, typ
 export interface Env {
   LOADER: WorkerLoader;
   /**
-   * An R2 bucket: blob storage for LiveWorkers (env.appos.blobs), and the bundles sent in parts while they are checked (AppStore.putParts).
+   * An R2 bucket: blob storage for LiveWorkers (env.alto.blobs), and the bundles sent in parts while they are checked (AppStore.putParts).
    */
   BLOBS: R2BucketLike;
   /**
@@ -102,7 +102,7 @@ export interface Env {
   STORE_FILES: { fetch(request: Request): Promise<Response> };
   /** "delete": the scheduled cleanup deletes what it finds; anything else, unset included, is a dry run that only counts. */
   OAUTH_RETENTION?: string;
-  /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
+  /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.alto.host.call("mint", …). */
   MINT_APP?: string;
   /**
    * Secret: appOS's VAPID key, a P-256 private key as a JWK, which signs every web push (workers/cloud/push.ts).
@@ -724,9 +724,9 @@ export function aiBudget(exports: any, user: string, app: string, waitUntil: (p:
 // --- What app code may reach
 
 /**
- * globalOutbound for app code: https to the hosts its appos.network lists, or to any public host ("public").
+ * globalOutbound for app code: https to the hosts its alto.network lists, or to any public host ("public").
  * An app server's (props.user, the signed-in caller) also reaches appOS's AI gateway: requests to
- * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts), unless its build's appos.apis (props.apis) leaves
+ * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts), unless its build's alto.apis (props.apis) leaves
  * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read.
  */
 export class Gateway extends WorkerEntrypoint<Env> {
@@ -754,7 +754,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
       return res;
     }
     // The rules (workers/cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
-    // name that resolves to a private address. Backends reach appOS services only through env.appos (bindings).
+    // name that resolves to a private address. Backends reach appOS services only through env.alto (bindings).
     const verdict = await checkEgress(url, allow);
     if (!verdict.ok) {
       log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
@@ -795,7 +795,7 @@ export class Tail extends WorkerEntrypoint<Env> {
   }
 }
 
-/** env.appos's link back to its instance: props name the instance, so app code can't name another. */
+/** env.alto's link back to its instance: props name the instance, so app code can't name another. */
 export class InstanceApi extends WorkerEntrypoint<Env> {
   #runner() {
     return this.ctx.exports.AppRunner.getByName((this.ctx.props as { name: string }).name);
@@ -885,7 +885,7 @@ export interface Call {
   /** A request from the open web: no user, no token (AppEntry #atAddress). */
   open?: true;
   /**
-   * The highest role the call runs with (ROLE_CAP_HEADER): a file another app shows (appos.embedFile) is a viewer's,
+   * The highest role the call runs with (ROLE_CAP_HEADER): a file another app shows (alto.embedFile) is a viewer's,
    * whatever the person's role. Only lowers: the app, _info and the shell all see the capped role.
    */
   cap?: "viewer";
@@ -903,7 +903,7 @@ export interface Call {
   agent?: { grant: string; client: string; role: Role; resource: string; exp: number; gitPush?: true };
   /**
    * The host's own call to the person's holder of an OS role (roles.ts toHolder), for `app`, the caller the host vouches for: the home file sees it as
-   * env.appos.caller().serving. Never from a client.
+   * env.alto.caller().serving. Never from a client.
    */
   serving?: { role: RoleName; app: string };
   /**

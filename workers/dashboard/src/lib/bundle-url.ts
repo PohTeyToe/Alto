@@ -6,7 +6,7 @@
 export const BUNDLES_ORIGIN = "https://bundles.cdn.auiusercontent.com";
 
 /**
- * A build's object in the bucket: under its app's DID, because the hash alone doesn't name the app (appos.did is
+ * A build's object in the bucket: under its app's DID, because the hash alone doesn't name the app (alto.did is
  * optional in a manifest, so the same .wbn can be signed as two DIDs). So one app's publish or prune never reaches
  * another's copy.
  */

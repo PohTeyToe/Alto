@@ -8,7 +8,7 @@
 //
 // What is copied: every table, index, trigger and view the app made, every row, and the KV API's entries. Never the
 // vault: _appos_oauth, where the host keeps the file's sign-ins (runtime.ts), stays behind, and so does anything else
-// of the platform's (_cf_*). What the app itself sealed (env.appos.sealKey()) is copied as bytes, and opens only under
+// of the platform's (_cf_*). What the app itself sealed (env.alto.sealKey()) is copied as bytes, and opens only under
 // the same app's key.
 //
 // Limits: a virtual table (FTS5) is copied through the table itself, so a contentless one comes out empty; alarms the

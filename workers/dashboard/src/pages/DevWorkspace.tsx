@@ -724,7 +724,7 @@ export function AppCode({ app }: { app: InstalledApp }) {
 
 /**
  * Runs an installed app as Home does: itself, on its own origin with its own data, at the page it starts on. A
- * file-based app (appos.extension) shows its start page first, as it does from Home (src/start): its files as a grid,
+ * file-based app (alto.extension) shows its start page first, as it does from Home (src/start): its files as a grid,
  * and the one picked or made there is what it runs on. `onFile` hears which, and `file` undefined is the start page again.
  */
 export function AppPreview({ app, restart, file, onFile }: { app: InstalledApp; restart: number; file: LiveFile | undefined; onFile: (file: LiveFile | undefined) => void }) {

@@ -9,7 +9,7 @@ An app file is a Web Bundle (`.wbn`, version b2) with two more sections, which o
 - `integrity`: `[ { "index" => SHA-256, "primary" => SHA-256 }, responses ]`, where `responses` is one 32-byte SHA-256 per index entry, in index order, each over the bytes the index points at (the response, `[headers, body]`). The SHA-256 of this section is the build hash: the build's name, the same whether it is signed or not.
 - `signature`: `[ [ key, sig ], … ]`. `key` is a multikey (`z6Mk…`, Ed25519); `sig` signs the line `appos-bundle-integrity` and a newline, then the build hash. A key type Alto doesn't know is skipped and doesn't count as a signer.
 
-The app's DID is its manifest's `appos.did`. Each file checks on its own, so a bundle on any static host that answers Range requests opens file by file.
+The app's DID is its manifest's `alto.did`. Each file checks on its own, so a bundle on any static host that answers Range requests opens file by file.
 
 A build with a file of 4 MiB or more is still a Signed Web Bundle (`.swbn`), until Alto bundles hash big files in pieces: an integrity block in front of a `.wbn`, as in the [integrity signature explainer](https://github.com/WICG/webpackage/blob/main/explainers/integrity-signature.md), in the form Chrome and wbn-sign write.
 
@@ -81,12 +81,12 @@ The sandbox checks the label against the page's origin either way, so every page
 {
   "name": "Todo",
   "version": "1.4.0",
-  "appos": { "did": "did:web:simonfarshid.com:apps:todo", "build": 14 }
+  "alto": { "did": "did:web:simonfarshid.com:apps:todo", "build": 14 }
 }
 ```
 
-- `appos.did` is optional. When it is there, it must equal the bundle's `webBundleId`. `appos sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
-- `appos.build` (a whole number that goes up with every build) stops rollbacks. Each origin keeps a floor that only rises: every build it runs raises it to that build, or to the build's `appos.minimumBuild` when the publisher set one to allow a rollback. It refuses any build below the floor. `version` is only shown to people. See [Updates](03-updates.md#version-and-build).
+- `alto.did` is optional. When it is there, it must equal the bundle's `webBundleId`. `appos sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
+- `alto.build` (a whole number that goes up with every build) stops rollbacks. Each origin keeps a floor that only rises: every build it runs raises it to that build, or to the build's `alto.minimumBuild` when the publisher set one to allow a rollback. It refuses any build below the floor. `version` is only shown to people. See [Updates](03-updates.md#version-and-build).
 - Apps without a build are ordered by `version`, which must then be one to four dot-separated numbers. No version counts as 0, so such an app can always be replaced and gets no rollback protection.
 
 ## What the sandbox checks
@@ -95,7 +95,7 @@ The app's own origin checks every bundle before it runs it: one Alto hands over,
 
 1. The file is signed: a signature section, or a version 2b integrity block. Unsigned bundles are refused.
 2. Every signature matches the contents, and each file its hash before it is used.
-3. The manifest's `appos.did` names the app (a `.swbn`: if it has one, it equals the `webBundleId`).
+3. The manifest's `alto.did` names the app (a `.swbn`: if it has one, it equals the `webBundleId`).
 4. The DID is resolved again, and its keys include a key that signed the bundle.
 5. The label of the DID equals this origin's label.
 6. The build is not below this origin's floor.
@@ -157,9 +157,9 @@ Alto also offers Fork, after one confirm, when an app won't open: its DID no lon
 
 **What a fork is made of.** The bundle's files, unchanged, and its manifest with three fields removed and one added:
 
-- `appos.did`, `appos.update` and `appos.channels` go. A fork has no publisher's DID and follows nobody's feed.
-- `appos.heritage` is added (below).
-- `appos.build` is the next one after the original's, as for any bundle signed on a device.
+- `alto.did`, `alto.update` and `alto.channels` go. A fork has no publisher's DID and follows nobody's feed.
+- `alto.heritage` is added (below).
+- `alto.build` is the next one after the original's, as for any bundle signed on a device.
 
 Only a bundle packed by Alto's packer (`appos sign`, `appos push`, `@assistant-ui/appos/pack`) can be forked, and only when the whole build can be had: kept on the device, or still at the URL it loads from. An app that runs from a website has no bundle to fork.
 
@@ -167,16 +167,16 @@ Only a bundle packed by Alto's packer (`appos sign`, `appos push`, `@assistant-u
 
 - **Storage.** Its origin is another one ([Origins](#origins)), so it starts empty. What the original kept on this device stays with the original.
 - **Tokens on hosts.** A host hands out a token for a DID only to the origin that proves it is that DID's.
-- **Sign-ins and the vault.** Sign-in redirects are registered per DID, and what an app seals on a host (`env.appos.sealKey()`) is sealed with a key derived from its DID. A fork starts signed out, and can't open what the original sealed.
+- **Sign-ins and the vault.** Sign-in redirects are registered per DID, and what an app seals on a host (`env.alto.sealKey()`) is sealed with a key derived from its DID. A fork starts signed out, and can't open what the original sealed.
 - **Permissions and grants.** The fork asks again.
 - **Publisher secrets and connections.** They are kept per app.
 
-### `appos.heritage`
+### `alto.heritage`
 
 Where a fork came from, in its signed manifest, so it travels with the bundle:
 
 ```json
-"appos": {
+"alto": {
   "heritage": [
     { "did": "did:web:example.com:apps:mail", "name": "Mail", "version": "2.3.1", "build": 42, "forked": "2026-12-14" }
   ]

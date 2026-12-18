@@ -27,7 +27,7 @@
     { "tag": "v14", "new_sqlite_classes": ["AgentSession"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
-  // Blob storage for actors (env.appos.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.
+  // Blob storage for actors (env.alto.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.
   // Signed bundles by DID and hash (BUNDLES): public at https://bundles.cdn.auiusercontent.com/<DID>/<hash>, its custom domain. Never
   // BLOBS, which is private.
   "r2_buckets": [

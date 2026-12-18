@@ -30,39 +30,39 @@ export interface Deployed {
   bundleHash: string;
   version: string;
   build?: number;
-  /** appos.minimumBuild: no server below it runs once this build is stored. */
+  /** alto.minimumBuild: no server below it runs once this build is stored. */
   minimumBuild?: number;
   /** Kit 19: a Release only (a bare version string from before builds is gone). */
   highest: Release;
   identity: VerifiedIdentity;
-  /** appos.actors, if the app has LiveWorkers. */
+  /** alto.actors, if the app has LiveWorkers. */
   backend?: { main: string; classes: string[] };
-  /** appos.server, if the app has one. */
+  /** alto.server, if the app has one. */
   server?: { main: string; routes: string[]; codeHash: string };
   update?: string;
-  /** appos.heritage: the apps this one says it was forked from. Credit only. */
+  /** alto.heritage: the apps this one says it was forked from. Credit only. */
   heritage?: { did: string; name?: string; version?: string; build?: number; forked?: string }[];
-  /** appos.network: the hosts listed, or "public" (any public host). */
+  /** alto.network: the hosts listed, or "public" (any public host). */
   network: "public" | string[];
-  /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
+  /** alto.openWeb: its files' owners may open one to the open web, with this largest body. */
   openWeb?: OpenWebInfo;
-  /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
+  /** alto.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
   mcp?: true;
-  /** appos.storage: its files' owners may give a file more room for blobs (the host's own prompt; Blobs.setRoom). */
+  /** alto.storage: its files' owners may give a file more room for blobs (the host's own prompt; Blobs.setRoom). */
   storage?: true;
-  /** appos.home: the app has a home file, its first class's. Kit 17; a build kept before reads as none. */
+  /** alto.home: the app has a home file, its first class's. Kit 17; a build kept before reads as none. */
   home?: true;
-  /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
+  /** alto.embeddable: the pages of the app other apps may show inside theirs (alto.embed), by path. */
   embeddable?: string[];
   /**
-   * appos.connections: the person's accounts at other services through env.appos.connections (their GitHub with these
+   * alto.connections: the person's accounts at other services through env.alto.connections (their GitHub with these
    * scopes; their Atmosphere account, to publish records of these collections; servers they choose). A host without
    * the service ignores it.
    */
   connections?: { github?: { scopes: ("read" | "write")[] }; atproto?: { scopes: string[] }; custom?: true };
-  /** appos.apis: the appOS APIs the build may use; absent means every API. */
+  /** alto.apis: the appOS APIs the build may use; absent means every API. */
   apis?: ("ai" | "microphone" | "notifications" | "files" | "install" | "sign-in")[];
-  /** appos.roles: the OS roles the build can fill. */
+  /** alto.roles: the OS roles the build can fill. */
   roles?: "ai-gateway"[];
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */
   codeHash: string;
@@ -86,7 +86,7 @@ export declare class DeployError extends Error {
   constructor(message: string, code?: string, status?: number);
 }
 /**
- * The cloud's deploy checks: signatures, appos.did, label, the DID's keys
+ * The cloud's deploy checks: signatures, alto.did, label, the DID's keys
  * (as its DID lists them now), no downgrade over `previous`, and the actor module's text. A host
  * also refuses an app whose network is "public" (DeployError "network-public"):
  * only the cloud runs those.
@@ -128,7 +128,7 @@ export declare function backendModules(
 export declare function noMethod(answer: unknown): string | undefined;
 
 // --- A LiveWorker in a box (packages/host-kit/box.ts)
-/** What a boxed LiveWorker is, as the cloud attaches a facet: env.appos's identity, instance, version and origins. */
+/** What a boxed LiveWorker is, as the cloud attaches a facet: env.alto's identity, instance, version and origins. */
 export interface BoxAttach {
   app: string;
   owner: string;
@@ -136,14 +136,14 @@ export interface BoxAttach {
   instance: { className: string; name: string; owner: string };
   origins: readonly string[];
   /**
-   * Whether env.appos.host is there: true if the platform's hostCall(name, payload, ticket) answers the host's JSON,
+   * Whether env.alto.host is there: true if the platform's hostCall(name, payload, ticket) answers the host's JSON,
    * "answers" if it answers { ok } or { refused: { code, message } }, as the cloud's does.
    */
   hostCalls?: true | "answers";
 }
 /**
  * Who an RPC is for, as the host verified them: what a fetch's x-appos-user, x-appos-roles and x-appos-ticket say.
- * `ticket` (16 to 64 of A-Z, a-z, 0-9, _ and -) is the host's handle on the caller, which env.appos hands back with
+ * `ticket` (16 to 64 of A-Z, a-z, 0-9, _ and -) is the host's handle on the caller, which env.alto hands back with
  * their connections and hostCall calls. The app's code can read it, as it can read all the host sends the box, so make
  * one good only for this LiveWorker's platform calls while the caller's call runs.
  */
@@ -182,25 +182,25 @@ export declare function boxedLiveWorker(fetch: (request: Request) => Promise<Res
 /** The name of the binding (a box's `env.<name>.fetch`, answered by the host) that boxPlatform answers. */
 export declare const BOX_PLATFORM: "APPOS_PLATFORM";
 /**
- * The platform a host gives one boxed LiveWorker: env.appos's calls, by name, answered for that LiveWorker alone, as
- * the cloud's InstanceApi answers a facet's. Each takes what env.appos passes and answers JSON, bytes or dates; what it
+ * The platform a host gives one boxed LiveWorker: env.alto's calls, by name, answered for that LiveWorker alone, as
+ * the cloud's InstanceApi answers a facet's. Each takes what env.alto passes and answers JSON, bytes or dates; what it
  * throws reaches the app with its message. A call left out is one the app can't make on this host: blobs, people,
- * sealKey, signUrl, oauthClient, removeNotification, connections and hostCall are then absent, as env.appos documents,
+ * sealKey, signUrl, oauthClient, removeNotification, connections and hostCall are then absent, as env.alto documents,
  * and the others say "unsupported". Bytes come as an ArrayBuffer or a Uint8Array (any other view as a Uint8Array).
  *
- * The box makes these calls itself. env.appos's own checks run in the box beside the app's code, which can skip them,
+ * The box makes these calls itself. env.alto's own checks run in the box beside the app's code, which can skip them,
  * so check every argument as the cloud's InstanceApi does: a blob's key and size, a schedule's time, a notification.
  */
 export type BoxPlatform = { [call: string]: ((...args: never[]) => unknown) | undefined };
 /**
- * The binding a host gives a box as BOX_PLATFORM: it answers the box's env.appos calls with `platform`'s. The box is
- * the app's code, so every call is taken as untrusted: only env.appos's calls that `platform` has, with arguments
+ * The binding a host gives a box as BOX_PLATFORM: it answers the box's env.alto calls with `platform`'s. The box is
+ * the app's code, so every call is taken as untrusted: only env.alto's calls that `platform` has, with arguments
  * that are JSON, bytes or dates, at most 4 MiB of them.
  */
 export declare function boxPlatform(platform: BoxPlatform): (request: Request) => Promise<Response>;
 
 // --- Egress (workers/cloud/egress.ts): the cloud Gateway's rule for what a LiveWorker may fetch
-/** appos.network: the hosts listed, or "public" (any public host). */
+/** alto.network: the hosts listed, or "public" (any public host). */
 export type Network = "public" | readonly string[];
 /** checkEgress's answer: the addresses to connect to, or the refusal the app gets (its status and message). */
 export type EgressVerdict =
@@ -409,7 +409,7 @@ export declare const BUNDLE_HASH: RegExp;
 export declare function sha512Hex(bytes: Uint8Array): Promise<string>;
 export declare function packFiles(files: { path: string; body: Uint8Array | string }[]): Uint8Array;
 
-// --- Schedules (workers/cloud/schedules.ts): env.appos.schedule() and onSchedule(), the same on every host
+// --- Schedules (workers/cloud/schedules.ts): env.alto.schedule() and onSchedule(), the same on every host
 export type ScheduleExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 export interface ScheduleRuntime {
   /** The supervisor's own SQLite, never the app's. */
@@ -568,7 +568,7 @@ export declare function relayClient(options: {
   fetch?: typeof fetch;
   onDropped?: (delivery: RelayDelivery, error: unknown) => void | Promise<void>;
 }): {
-  /** A new relay: `url` is what env.appos.webhookUrl() answers. */
+  /** A new relay: `url` is what env.alto.webhookUrl() answers. */
   register(): Promise<{ id: string; url: string; pull: string }>;
   /** One round: hands each delivery over in order, acknowledges what was handled or dropped and puts aside what threw. Returns how many were handled. */
   once(relay: { pull: string }, onDelivery: (d: RelayDelivery) => Promise<unknown>, waitS?: number, signal?: AbortSignal): Promise<number>;
@@ -577,7 +577,7 @@ export declare function relayClient(options: {
   remove(relay: { id: string }): Promise<void>;
 };
 
-// --- Blobs (workers/cloud/blobs.ts): env.appos.blobs, the same on every host
+// --- Blobs (workers/cloud/blobs.ts): env.alto.blobs, the same on every host
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 /** Where the bytes go: named objects, written whole, scoped by the host to one actor. */
 export interface BlobObjects {
@@ -781,7 +781,7 @@ export interface FlowStore {
 }
 /** The definition a call carries, checked; a string says what's wrong. */
 export declare function oauthDefinition(raw: unknown): OAuthDefinition | string;
-/** Why the app may not use this definition (its token and revoke hosts are https and in appos.network), or undefined. */
+/** Why the app may not use this definition (its token and revoke hosts are https and in alto.network), or undefined. */
 export declare function networkRefusal(def: OAuthDefinition, network: "public" | readonly string[] | undefined): string | undefined;
 export declare const keptClient: (def: OAuthDefinition, client: { id: string; secret?: string }) => KeptClient;
 export declare function clientInput(def: OAuthDefinition, raw: unknown): { id: string; secret?: string } | string;

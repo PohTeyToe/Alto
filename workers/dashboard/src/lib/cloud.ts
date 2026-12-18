@@ -580,7 +580,7 @@ export function liveWorkerLink(did: string, id: string, hash: string): string {
 /** A link's last segment: a LiveWorker id (src/lib/live-workers/model.ts), or a file link's name. */
 export const LINK_ID = /^[A-Za-z0-9_-]{1,147}$/;
 
-/** The app path a share link lands on: the SDK reads it (appos.liveWorkers.launched()). */
+/** The app path a share link lands on: the SDK reads it (alto.liveWorkers.launched()). */
 export function liveWorkerStartPath(liveWorker: string, key: string): string {
   return `/#appos-actor=${encodeURIComponent(liveWorker)}&k=${key}`;
 }
@@ -589,14 +589,14 @@ export function liveWorkerStartPath(liveWorker: string, key: string): string {
 //
 // A local file that travels in its link: opening it makes this device's file
 // for <name> (or reopens it) and hands the app <data> at launch
-// (appos.launchData()). The data stays in the fragment, so no server sees it.
+// (alto.launchData()). The data stays in the fragment, so no server sees it.
 
 // Dec 12 2026: file links (#d=) have no maker left. This, dataStartPath, ShareOpen's #d= and bare /a/<did> branches
-// and appos.launchData() go in the client release after 0.0.24, which deprecates launchData.
+// and alto.launchData() go in the client release after 0.0.24, which deprecates launchData.
 /** What a file link's #d may carry: base64url, up to 256 KB of it. */
 export const FILE_LINK_DATA = /^#d=([A-Za-z0-9_-]{1,262144})$/;
 
-/** The app path a file link lands on: the SDK reads it (appos.launchData()). */
+/** The app path a file link lands on: the SDK reads it (alto.launchData()). */
 export function dataStartPath(data: string): string {
   return `/#appos-data=${data}`;
 }

@@ -60,7 +60,7 @@ function deleteAsk(files: readonly Own[]): { title: string; text: string; action
 const deleteGuards = (o: Own) => ({ expect: deleteKind(o.file), ...(o.file.at !== undefined ? { at: o.file.at } : {}) });
 
 /**
- * An app's own start page (appos.startPage): the app itself, run without a file. It lists its files and asks the
+ * An app's own start page (alto.startPage): the app itself, run without a file. It lists its files and asks the
  * shell to open or make one, which opens in a tab of its own; this one stays, the app's home.
  */
 function OwnStart({ app }: { app: InstalledApp }) {
@@ -118,7 +118,7 @@ async function newPlace(app: InstalledApp): Promise<string> {
  * tab into the file, in its place. Under the pointer a card has a box to select it and More: Share, Rename, Move to
  * folder and Delete (which asks first), as the Files app does them; selected cards are moved or deleted together, from the bar that shows
  * then. `onPick`: the page is shown outside a tab (Developer's preview), which gets the
- * file picked instead. An app that draws its own start page (appos.startPage) runs here instead, without a file.
+ * file picked instead. An app that draws its own start page (alto.startPage) runs here instead, without a file.
  */
 export function StartPane({ id, active, side, onPick }: { id: string; active: boolean; side?: boolean; onPick?: (file: string) => void }) {
   const appId = startAppId(id);

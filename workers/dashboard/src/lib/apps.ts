@@ -50,39 +50,39 @@ export interface InstalledApp {
   problem?: string;
   /** The signed manifest's "version" (display text when `build` is set). */
   version?: string;
-  /** The signed manifest's appos.build: what orders updates. */
+  /** The signed manifest's alto.build: what orders updates. */
   build?: number;
-  /** The signed manifest's appos.update: where newer builds are listed (the "stable" channel). */
+  /** The signed manifest's alto.update: where newer builds are listed (the "stable" channel). */
   updateUrl?: string;
-  /** The signed manifest's appos.home: the app opens on its home file (src/lib/files.ts). */
+  /** The signed manifest's alto.home: the app opens on its home file (src/lib/files.ts). */
   home?: true;
-  /** The signed manifest's appos.permissions: what its frame is delegated (swbn/manifest.ts). */
+  /** The signed manifest's alto.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
-  /** The signed manifest's appos.apis: the appOS APIs it may use. Undefined for a manifest from before it: all of them. */
+  /** The signed manifest's alto.apis: the appOS APIs it may use. Undefined for a manifest from before it: all of them. */
   apis?: Api[];
-  /** The signed manifest's appos.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
+  /** The signed manifest's alto.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
   network?: "public" | string[];
-  /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
+  /** The signed manifest's alto.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
   embeddable?: string[];
-  /** The signed manifest's appos.embeddableFiles: other apps may show its files inside theirs, read-only (src/lib/embed-file.ts). */
+  /** The signed manifest's alto.embeddableFiles: other apps may show its files inside theirs, read-only (src/lib/embed-file.ts). */
   embeddableFiles?: true;
-  /** The signed manifest's appos.movesIn: this build moves in what its frame kept for a device file (src/lib/moves-in.ts). */
+  /** The signed manifest's alto.movesIn: this build moves in what its frame kept for a device file (src/lib/moves-in.ts). */
   movesIn?: true;
-  /** The signed manifest's appos.connections: what the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md). */
+  /** The signed manifest's alto.connections: what the app uses through appOS (apps/examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
-  /** The signed manifest's appos.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
+  /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
   roles?: RoleName[];
-  /** The signed manifest's appos.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
+  /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
   multiple?: true;
-  /** The signed manifest's appos.extension: shown after its files' names, never part of them. */
+  /** The signed manifest's alto.extension: shown after its files' names, never part of them. */
   extension?: string;
-  /** The signed manifest's appos.startPage: it draws its own start page, so without a file it runs (src/start). */
+  /** The signed manifest's alto.startPage: it draws its own start page, so without a file it runs (src/start). */
   startPage?: true;
-  /** The signed manifest's appos.placement: "server" when its files work best on an always-on host (the New dialog warns on a device). */
+  /** The signed manifest's alto.placement: "server" when its files work best on an always-on host (the New dialog warns on a device). */
   placement?: "server";
-  /** The signed manifest's appos.channels: more feeds by name, like beta. */
+  /** The signed manifest's alto.channels: more feeds by name, like beta. */
   channels?: Record<string, string>;
-  /** The signed manifest's appos.heritage: the apps it was forked from, oldest first. Shown as credit, nothing more. */
+  /** The signed manifest's alto.heritage: the apps it was forked from, oldest first. Shown as credit, nothing more. */
   heritage?: Heritage[];
   /** OS updates for this app (src/lib/updates.ts). */
   updates?: UpdateState;
@@ -151,7 +151,7 @@ export interface UpdateState {
   lastError?: string;
   /**
    * The channel this device follows: a name from the manifest's
-   * appos.channels. Missing (or "stable") is appos.update.
+   * alto.channels. Missing (or "stable") is alto.update.
    */
   channel?: string;
   /** A feed URL typed in App info ("Custom feed URL…"); wins over `channel`. */
@@ -163,7 +163,7 @@ export interface UpdateState {
   /** The last update that was applied. */
   updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };
   /**
-   * A newer build whose appos.network lists hosts the installed one doesn't (`hosts`, "public" for any): held until
+   * A newer build whose alto.network lists hosts the installed one doesn't (`hosts`, "public" for any): held until
    * the person allows it as the app opens (updates.ts askHeld). `from` and `src` say where it is installed from then.
    */
   held?: { version: string; build?: number; hash: string; hosts: string[]; from: "feed" | "host" | "cloud"; src: string; allowed?: true };
@@ -198,7 +198,7 @@ export interface AppSource {
   value: string;
   /**
    * A fork made here: the DID of the app it was forked from, as the shell wrote it down when it made the fork
-   * (src/lib/fork.ts). This record, never the bundle's own appos.heritage, says whose fork an app is (file-fork.ts).
+   * (src/lib/fork.ts). This record, never the bundle's own alto.heritage, says whose fork an app is (file-fork.ts).
    */
   of?: string;
 }
@@ -272,7 +272,7 @@ function readMetaOrThrow(bundle: Uint8Array) {
 
 /**
  * The sandbox's install checks (verifyBundle, swbn/verify.ts), run by the shell on a signed bundle before it is stored
- * or offered in a prompt: every signature valid, appos.did its DID, a release a sandbox runs, and a signer among the
+ * or offered in a prompt: every signature valid, alto.did its DID, a release a sandbox runs, and a signer among the
  * keys its DID lists now (the did:key itself, or the did:web or did:plc document). The sandbox checks again, against
  * the keys its DID lists then, before it runs anything.
  */
@@ -297,11 +297,11 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
   if (!isSigned(bytes)) {
     if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.swbn or .wbn).");
     // An unsigned bundle names a key this device holds only as the update of that key's app (reuseKey): anyone can
-    // write any appos.did, and signed here it would run as that app, with its data and grants (AUI-888).
+    // write any alto.did, and signed here it would run as that app, with its data and grants (AUI-888).
     const declared = manifestDid(bytes);
     if (declared && declared !== reuseKey) {
       throw new Error(
-        `This app's manifest says it is ${declared} (appos.did). Install the .swbn its publisher signed, or remove appos.did to install it as your own app.`,
+        `This app's manifest says it is ${declared} (alto.did). Install the .swbn its publisher signed, or remove alto.did to install it as your own app.`,
       );
     }
     // Each bundle signed here is the next build of its key (signBuild), as `appos dev` does.
@@ -394,7 +394,7 @@ export async function addApp(app: InstalledApp): Promise<InstalledApp | undefine
 
 /**
  * Keeps an app on the feed it was following when a new build moves that
- * feed into appos.channels: an app installed from a feed that is now the
+ * feed into alto.channels: an app installed from a feed that is now the
  * "dev" channel stays on "dev". Undefined when nothing changes.
  */
 function followChannel(
@@ -413,7 +413,7 @@ function followChannel(
  * screen. An unsigned bundle is signed with the app's own key, so a key app
  * keeps its origin and data. Open copies of the app reload. A build of the
  * same DID no newer than the installed one goes in only when the app's copy
- * would run it (updates.ts copyTakes: its floor, appos.minimumBuild): else it
+ * would run it (updates.ts copyTakes: its floor, alto.minimumBuild): else it
  * would only break the app.
  * `staged`: a bundle the app's copy took already (updates.ts stage, which checks it against its floor and stores it),
  * with verifySigned's answer for it: neither verified nor put to the copy again.
@@ -437,7 +437,7 @@ export async function replaceBundle(
   if (refused) throw new Error(refused);
   const ready = await prepare(input, existing.signedHere, staged);
   if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
-    // Another build of the app: only one its copy may run (its floor, from appos.minimumBuild, and one bundle per build
+    // Another build of the app: only one its copy may run (its floor, from alto.minimumBuild, and one bundle per build
     // number that ran there), which the copy says; the Dev page's promotions, each a new build, and a feed update the
     // copy staged go in without asking again. One installed before builds (build 0) takes any build.
     if (existing.build !== undefined && source?.kind !== "dev" && !staged) {
@@ -546,7 +546,7 @@ export async function openFile(file: File): Promise<string> {
 }
 
 /**
- * A stored app as read: one installed before appos.network lost "none" may hold it, which lists no host; one installed
+ * A stored app as read: one installed before alto.network lost "none" may hold it, which lists no host; one installed
  * before AUI-964 holds the URL or file name it came from, which is its DID where it follows a feed (asDidSource).
  */
 const stored = (app: InstalledApp): InstalledApp => {

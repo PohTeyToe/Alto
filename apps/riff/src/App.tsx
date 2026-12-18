@@ -1,6 +1,6 @@
 import { Mic, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { appos, type LiveWorker } from "@assistant-ui/appos";
+import { alto, type LiveWorker } from "@assistant-ui/appos";
 import { useCanWrite } from "appos-ui/live";
 import { DEFAULT_SPEAKER_NAME, type Utterance } from "@shared/protocol";
 import { subjectsFromFile } from "@shared/timeline";
@@ -121,7 +121,7 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
   useEffect(() => {
     if (!title) return;
     document.title = `${title} · Riff`;
-    const timer = setTimeout(() => void appos.setTitle(title).catch(() => {}), 2000);
+    const timer = setTimeout(() => void alto.setTitle(title).catch(() => {}), 2000);
     return () => clearTimeout(timer);
   }, [title]);
 
@@ -147,7 +147,7 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
         controls={
           <>
             <RecordingMenu
-              onNew={() => void appos.newLiveFile().catch((e: unknown) => console.warn(e))}
+              onNew={() => void alto.newLiveFile().catch((e: unknown) => console.warn(e))}
               onVocabulary={() => setVocabularyOpen(true)}
               onExport={() => setExporting({})}
               canExport={subjects.length > 0}

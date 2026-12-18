@@ -1,8 +1,8 @@
-// PR Summaries' LiveWorker (appos.actors.Summaries): the person's summaries (newest first, at most MAX), each under a
+// PR Summaries' LiveWorker (alto.actors.Summaries): the person's summaries (newest first, at most MAX), each under a
 // key of its own in the file's storage, and the GitHub token they pasted, if any (the fallback while appOS has no
 // GitHub), sealed with the file's vault (apps/shared/google/vault.ts): never readable at rest, and only its owner reads it.
 // The page writes each summary (it reads the PR and runs Claude); agents read them at the file's address + /mcp, which
-// the manifest declares (appos.mcp) and the platform hands to onMcp() (apps/shared/mcp.ts):
+// the manifest declares (alto.mcp) and the platform hands to onMcp() (apps/shared/mcp.ts):
 //
 //   Tools   list_summaries {}    anyone on the file: every summary, newest first, without its Markdown
 //           get_summary { ref }  anyone on the file: one PR's summary, whole (owner/repo#123 or its link)
@@ -19,7 +19,7 @@ const TOKEN = "token";
 const at = (key: string) => `summary:${key}`;
 
 type Env = {
-  appos: {
+  alto: {
     identity: { roles: readonly string[] };
     instance: { name: string };
     sealKey?: () => Promise<string | undefined>;
@@ -35,14 +35,14 @@ const isSaved = (s: unknown): s is Saved => {
 };
 
 export class Summaries extends DurableObject<Env> {
-  #vault = Vault.kept(() => Vault.forApp(undefined, this.env.appos, this.env.appos.instance.name, "appos-prsummary-vault-v1"));
+  #vault = Vault.kept(() => Vault.forApp(undefined, this.env.alto, this.env.alto.instance.name, "appos-prsummary-vault-v1"));
 
   #order(): string[] {
     return this.ctx.storage.kv.get<string[]>(ORDER) ?? [];
   }
 
   #writer() {
-    const roles = this.env.appos.identity.roles;
+    const roles = this.env.alto.identity.roles;
     if (!roles.includes("owner") && !roles.includes("editor")) throw new Error("Only the file's owner and editors change its summaries.");
   }
 
@@ -80,7 +80,7 @@ export class Summaries extends DurableObject<Env> {
   }
 
   #owner() {
-    if (!this.env.appos.identity.roles.includes("owner")) throw new Error("Only the file's owner has its GitHub token.");
+    if (!this.env.alto.identity.roles.includes("owner")) throw new Error("Only the file's owner has its GitHub token.");
   }
 
   /** The owner's pasted GitHub token, "" when none. */

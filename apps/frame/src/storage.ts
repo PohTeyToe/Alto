@@ -1,7 +1,7 @@
 // One design = one appOS live file. A local file's document is one JSON record in this origin's IndexedDB, keyed by the
 // live file's id; every file of the app shares the origin, so the id keeps them apart (as Markdown's store does). A
 // cloud file's document is its LiveWorker's (SharedFile.tsx), and only its viewport is kept here, beside it.
-import { appos, CloudError, type LiveFile } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveFile } from "@assistant-ui/appos";
 
 const DB = "frame";
 const STORE = "docs";
@@ -78,7 +78,7 @@ export const forgetDesign = (id: string) => tx("readwrite", (s) => s.delete(id))
 export const keepUnreadable = (id: string, json: string) => fileStorage(`${id}:unreadable:${Date.now()}`).save(json);
 
 /** Deletes the designs the person deleted in appOS, with the unreadable copies kept beside them. */
-appos.onLiveFileRemoved(async (ids) => {
+alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) {
     await tx("readwrite", (s) => s.delete(id)).catch(() => {});
     await tx("readwrite", (s) => s.delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`))).catch(() => {});
@@ -92,10 +92,10 @@ appos.onLiveFileRemoved(async (ids) => {
 export async function currentFile(): Promise<{ id: string; actor?: string; local?: true }> {
   const of = (file: LiveFile | undefined) => ({ id: file?.id ?? "primary", ...(file?.actor && { actor: file.actor }), ...(file?.kind === "local" && { local: true as const }) });
   try {
-    return of(await appos.liveFile());
+    return of(await alto.liveFile());
   } catch (e) {
     if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
     // A lookup that failed inside appOS is asked again; another failure shows, never another file's design.
-    return of(await appos.liveFile());
+    return of(await alto.liveFile());
   }
 }

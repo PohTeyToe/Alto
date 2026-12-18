@@ -1,4 +1,4 @@
-// Harvest's LiveWorker (appos.actors.Harvest): one file of feedback that
+// Harvest's LiveWorker (alto.actors.Harvest): one file of feedback that
 // agents post to and a person triages. Its items live in this LiveWorker's
 // own SQLite (items.ts). Every door needs a sign-in: the file has no webhook
 // URL and no URL it signs, so nobody who isn't on the file posts, reads or
@@ -13,7 +13,7 @@
 //     /sw/stream, /sw/frames                 the file's state ({ head }, mcp.ts) over Statewire: it moves with every
 //                                            change, and the page reads again when it does
 //   Through appOS, signed in, for agents: the file's address + /mcp, its MCP
-//     server (backend/src/mcp.ts), which the manifest declares (appos.mcp) and the
+//     server (backend/src/mcp.ts), which the manifest declares (alto.mcp) and the
 //     platform hands to onMcp(): post, list and mark as tools; `posted`, an
 //     event for each new item, and `marked`, one for each status change
 //     through any door (the page too, and the returns to New). The `harvest`
@@ -36,7 +36,7 @@ import { harvestHost } from "./mcp";
 type Caller = StatewireHost.Caller;
 
 interface Env {
-  appos: {
+  alto: {
     /** The verified caller (the runtime reads the platform's x-appos-* stamp): undefined for nobody. */
     caller(): { user?: string; roles: string[]; via?: string } | undefined;
     /** Runs onSchedule later; a pending one with the same key is replaced. */
@@ -128,7 +128,7 @@ export class Harvest extends DurableObject<Env> {
     const at = this.#items.nextBack();
     if (at === undefined) return;
     try {
-      await this.env.appos.schedule(new Date(at), null, { key: "back" });
+      await this.env.alto.schedule(new Date(at), null, { key: "back" });
       this.#unarmed = false;
     } catch (e) {
       this.#unarmed = true;
@@ -176,7 +176,7 @@ export class Harvest extends DurableObject<Env> {
     const url = new URL(request.url);
     const path = url.pathname;
     // The platform names the caller; nothing else reaches fetch() (agents' MCP comes through onMcp).
-    const caller = this.env.appos.caller();
+    const caller = this.env.alto.caller();
     this.#rearm();
     if (!caller?.user) return error(401, "signed-out", "Sign in through Alto.");
     if (path.startsWith("/sw/")) return this.#serve(request);

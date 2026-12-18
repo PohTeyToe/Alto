@@ -1,13 +1,13 @@
-// AI Gateway's LiveWorker (appos.actors.Gateway): the person's home file, holding their AI provider keys, and the app
+// AI Gateway's LiveWorker (alto.actors.Gateway): the person's home file, holding their AI provider keys, and the app
 // that serves every other app's AI calls once the person makes it their AI gateway (appOS Settings, Roles; the
-// manifest's appos.roles: ["ai-gateway"]).
+// manifest's alto.roles: ["ai-gateway"]).
 //
 //   The host's calls (POST /appos/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as appOS's own
-//   gateway answers it: workers/cloud/ai.ts): only with env.appos.caller().serving, which the host sets on its own call
+//   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served with the key of the provider the model names,
 //   or the first provider with a key.
 //   The page's calls (RPC, the owner's only): keys() (each provider's hint, never a key), setKey, removeKey, usage().
-//   Agents (MCP, the file's address + /mcp; manifest appos.mcp): usage {}, the owner's only, as the page's usage().
+//   Agents (MCP, the file's address + /mcp; manifest alto.mcp): usage {}, the owner's only, as the page's usage().
 //   Keys have no tool: they stay on the page's RPC, so no agent ever handles one.
 //
 // Keys live in this file's SQLite and leave it only as the apiKey of a model call; nothing returns or logs one.
@@ -75,7 +75,7 @@ export class Gateway extends DurableObject {
   })();
 
   #caller(): Caller | undefined {
-    return (this.env as { appos?: Appos }).appos?.caller();
+    return (this.env as { alto?: Appos }).alto?.caller();
   }
 
   #owner() {

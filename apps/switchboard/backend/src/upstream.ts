@@ -36,7 +36,7 @@ export class UpstreamError extends Error {
   }
 }
 
-/** The part of the LiveWorker's env.appos.connections Switchboard uses. */
+/** The part of the LiveWorker's env.alto.connections Switchboard uses. */
 export interface Connections {
   /** One request through connection `id` to a URL on its own server; throws an Error with a `code` when appOS won't make it. */
   fetch(id: string, url: string, init?: { method?: string; headers?: Record<string, string> | Headers; body?: string | null }): Promise<Response>;

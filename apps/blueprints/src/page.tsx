@@ -1,7 +1,7 @@
 // What every screen of Blueprints' page draws with (main.tsx, reviews.tsx): the file's LiveWorker, links that route
 // inside the page, times, the header, lists of rows, and the foot every screen shares: its review bar and the Board's
 // composer. The look is appos-ui's, as nomOS's and the Board's.
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, cn } from "appos-ui";
 import { ChevronLeft } from "lucide-react";
 import { createContext, use, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -82,7 +82,7 @@ export const Time = ({ at }: { at: number }) => (
 );
 
 let markSpace = 0;
-/** The shell's chrome over the header's start (appos.markSpace()), which the header keeps clear of. */
+/** The shell's chrome over the header's start (alto.markSpace()), which the header keeps clear of. */
 export const setMarkSpace = (px: number) => void (markSpace = px);
 
 /** A line under every screen's header while it holds: the connection's, when it is down (main.tsx). */
@@ -113,7 +113,7 @@ export function Header({ title, back, extra }: { title: string; back?: string; e
 /**
  * The Board's app (did:web:assistant-ui.com:apps:board). Its composer sits at the foot of every screen (AUI-530; Simon,
  * Nov 28: "I can select something in the writing tab, and then comment on it in the composer directly, and you will know
- * exactly which line range and text I'm in"): appOS shows the Board's page /composer there (appos.embed), and it quotes
+ * exactly which line range and text I'm in"): appOS shows the Board's page /composer there (alto.embed), and it quotes
  * what is selected here (reportSelection). A shell that shows no other app's pages shows nothing in its place.
  */
 const BOARD = "did:web:assistant-ui.com:apps:board";
@@ -143,7 +143,7 @@ function Composer() {
   const slot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     slot.current!.style.height = "0px";
-    const shown = appos.embed(slot.current!, BOARD, "/composer");
+    const shown = alto.embed(slot.current!, BOARD, "/composer");
     return () => shown.remove();
   }, []);
   return <div ref={slot} data-composer-slot className="border-t" />;
@@ -162,7 +162,7 @@ export function Screen({ header, foot, children }: { header: ReactNode; foot?: R
 }
 
 /**
- * Tells appOS what is selected in a screen's text as it changes (appos.setSelection), for the composer at the foot: the
+ * Tells appOS what is selected in a screen's text as it changes (alto.setSelection), for the composer at the foot: the
  * words, the screen's own address (`/b/writing?p=14`: the blueprint, the change in front) and the lines of its text they
  * are on. A blueprint read whole numbers its source's lines, a diff its new text's (markdown.tsx, appos-ui/diff's DiffRows:
  * data-line, data-last). Anything else selected, or nothing, is null.
@@ -180,7 +180,7 @@ export function reportSelection() {
     const key = JSON.stringify(selection);
     if (key === said) return;
     said = key;
-    appos.setSelection(selection);
+    alto.setSelection(selection);
   });
 }
 

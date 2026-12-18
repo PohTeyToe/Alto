@@ -57,12 +57,12 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
   };
 }
 
-/** The longest a request's env.appos.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */
+/** The longest a request's env.alto.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */
 const CALLER_TICKET_MS = 5 * 60_000;
 
-/** What env.appos.webhookUrl() and signUrl() throw for a file its owner hasn't opened to the web (AppRunner #openWebGrant). */
+/** What env.alto.webhookUrl() and signUrl() throw for a file its owner hasn't opened to the web (AppRunner #openWebGrant). */
 const NOT_OPEN =
-  "not-allowed: the file's owner hasn't allowed connections from the open web to it. The app asks with appos.requestOpenWeb() on its page.";
+  "not-allowed: the file's owner hasn't allowed connections from the open web to it. The app asks with alto.requestOpenWeb() on its page.";
 
 
 function agentRefused(): Response {
@@ -93,7 +93,7 @@ const SECRETS_RETRY_MAX_MS = 60 * 60_000;
 
 /**
  * The feeds a build follows: its DID document's AppOSUpdates entries, the publisher's say now (identity.ts
- * followedFeed), else its own appos.update (a did:key app, or a document that names none). `strict`: a DID document
+ * followedFeed), else its own alto.update (a did:key app, or a document that names none). `strict`: a DID document
  * that can't be read throws (the caller tries again later) instead of counting as no feed.
  */
 async function trustedFeeds(env: Env, exports: any, record: Deployed, strict = false): Promise<string[]> {
@@ -202,7 +202,7 @@ interface Pending {
   build?: number;
   by: string;
   denied?: boolean;
-  /** The hosts it may reach that the running build may not (appos.network): the owner's approval names them. */
+  /** The hosts it may reach that the running build may not (alto.network): the owner's approval names them. */
   reaches?: string[];
 }
 
@@ -249,11 +249,11 @@ export class AppRunner extends DurableObject<Env> {
   #keysHeld?: { hash: string; until: number };
   /** Made on first use, as Blobs is: most files never schedule, and its constructor checks its table. */
   #schedulesOnce?: Schedules;
-  /** What the running facet called through env.appos, and when to restart it (workers/cloud/facet-budget.ts). */
+  /** What the running facet called through env.alto, and when to restart it (workers/cloud/facet-budget.ts). */
   #budget: FacetBudget;
   /**
-   * env.appos.connections' link to the person a request runs for: a random ticket per request into the facet, for a
-   * build that declares appos.connections, kept here only until the facet answers (its headers; never past
+   * env.alto.connections' link to the person a request runs for: a random ticket per request into the facet, for a
+   * build that declares alto.connections, kept here only until the facet answers (its headers; never past
    * CALLER_TICKET_MS): what a streamed body or a WebSocket's later messages do runs with no caller (no-caller).
    * The facet names the ticket, never a user, so app code can use a connection only as someone whose request is in
    * flight here (the app's code can read the ticket: it can replace the wrapper's methods). `role` is the request's: an agent's is the capped one #handle sends as x-appos-roles.
@@ -336,7 +336,7 @@ export class AppRunner extends DurableObject<Env> {
       return fail(e instanceof UpgradeFailed ? "upgrade-failed" : "backend-error", e instanceof Error ? e.message : String(e), 500);
     });
     // A person's call hears their role now (none: not on it), whatever the app's answer says: the shell tells the app's
-    // page when it changed (appos.onAccess). An agent's, the open web's and a signed URL's don't.
+    // page when it changed (alto.onAccess). An agent's, the open web's and a signed URL's don't.
     const now = call.open || call.signed || call.agent ? null : this.#roleNow(call.user);
     const answer = call.open || call.signed ? res : withRole(res, now && call.cap ? capRole(call.cap, now) : now);
     log("request", {
@@ -361,7 +361,7 @@ export class AppRunner extends DurableObject<Env> {
     if (call.agent && (!meta || meta.app !== call.app || meta.className !== target.className || target.call !== undefined)) return agentRefused();
     if (target.call === "_create" && meta) return fail("exists", "This live file exists already.", 409);
     if (!meta) {
-      // Only appos.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
+      // Only alto.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
       if (target.call !== "_create") return fail("no-actor", "This live file does not exist.", 404);
       // It starts on the build that made it, as on a personal host, so a CLI that made it can call it at once.
       const store = this.#store(call.app);
@@ -406,7 +406,7 @@ export class AppRunner extends DurableObject<Env> {
       if (isMember) roles = [capRole(call.session.role, roles[0]!)];
       isOwner = false;
     }
-    // A file another app shows (appos.embedFile): a viewer at most, so nothing done in its frame changes it. Not its
+    // A file another app shows (alto.embedFile): a viewer at most, so nothing done in its frame changes it. Not its
     // owner either, for the platform's own calls (Trash, sharing, the web, room, upgrade).
     if (call.cap && isMember) {
       roles = [capRole(call.cap, roles[0]!)];
@@ -486,13 +486,13 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#running()!.backend?.classes.includes(meta.className)) {
       return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
     }
-    // The file's MCP server (appos.mcp): /mcp is the platform's. The runtime hands it to the
+    // The file's MCP server (alto.mcp): /mcp is the platform's. The runtime hands it to the
     // class's onMcp(request), and only for a build that declares it; GET /agent says where it is.
     // Every spelling of that first segment, and what is under it, is the platform's too: only /mcp itself, in a
     // build that declares it, goes on; nothing reaches fetch() there.
     if (target.call === undefined && (isMcpPath(target.path) || target.path === "/agent")) {
       const mcp = this.#running()!.mcp === true;
-      if (isMcpPath(target.path) && !(mcp && target.path === "/mcp")) return fail("no-mcp", "This app serves no MCP here (appos.mcp, at /mcp).", 404);
+      if (isMcpPath(target.path) && !(mcp && target.path === "/mcp")) return fail("no-mcp", "This app serves no MCP here (alto.mcp, at /mcp).", 404);
       if (target.path === "/agent" && mcp) {
         if (request.method !== "GET") return fail("method", "GET.", 405);
         const address = await this.#addressOf(meta);
@@ -541,21 +541,21 @@ export class AppRunner extends DurableObject<Env> {
     if (agent) headers.set("x-appos-grant", agent.id);
     else headers.delete("x-appos-grant");
     // The app's own call from its page (Call.direct): AppEntry let it in only from the origin its token was handed to,
-    // so env.appos.origins admits that page for this request (runtime.ts), as it does the shell's.
+    // so env.alto.origins admits that page for this request (runtime.ts), as it does the shell's.
     const page = call.direct ? request.headers.get("origin") : null;
     if (page) headers.set("x-appos-origin", page);
     else headers.delete("x-appos-origin");
     // Only a personal host's sign-in names an agent (x-appos-agent); the cloud's never does.
     headers.delete("x-appos-agent");
-    // The OS role this call serves and the app it serves (Call.serving): env.appos.caller().serving.
+    // The OS role this call serves and the app it serves (Call.serving): env.alto.caller().serving.
     if (call.serving) headers.set("x-appos-serving", `${call.serving.role} ${call.serving.app}`);
     else headers.delete("x-appos-serving");
-    // env.appos.connections' ticket for this request (#callerTicket), for a build that declares appos.connections.
+    // env.alto.connections' ticket for this request (#callerTicket), for a build that declares alto.connections.
     const ticket = this.#callerTicket(user, roles[0]!);
     if (ticket) headers.set("x-appos-ticket", ticket);
     else headers.delete("x-appos-ticket");
     // An agent's git push (AppEntry #asAgent) streams in up to the limit the build declares for git
-    // (appos.openWeb.maxBody, as the open web's does), whether or not the file is open to the web, but only when its
+    // (alto.openWeb.maxBody, as the open web's does), whether or not the file is open to the web, but only when its
     // capped role may write (owner or editor): a viewer's token stays at 1 MB, so it can't stream a large body into an
     // app that reads the body before it checks the role. Every other body is read whole, up to 1 MB.
     const writer = roles.some((r) => r === "owner" || r === "editor");
@@ -956,7 +956,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Switches the instance to a stored bundle: the DID's current keys must
-   * include a signer, and the version must be higher. A build whose appos.network lists a host the running one doesn't
+   * include a signer, and the version must be higher. A build whose alto.network lists a host the running one doesn't
    * moves it only when the owner said so (`ownerSaid`: their own newer client, which their device installed only once
    * they allowed those hosts, or their approval): a feed alone never widens what the file's backend may reach. Its
    * onUpgrade runs before the next call into the facet (#upgraded), whichever call that is. False when refused; throws
@@ -1396,7 +1396,7 @@ export class AppRunner extends DurableObject<Env> {
   /** The attach in flight (#attach): one at a time, whoever asked first. */
   #attaching?: Promise<void>;
 
-  /** Attaches the facet: the platform its env.appos calls, and what it is (__apposAttach). */
+  /** Attaches the facet: the platform its env.alto calls, and what it is (__apposAttach). */
   #attach(facet: FacetStub): Promise<void> {
     if (!this.#attaching) {
       const running = this.#running()!;
@@ -1407,10 +1407,10 @@ export class AppRunner extends DurableObject<Env> {
           owner: meta.owner,
           version: running.version,
           instance: { className: meta.className, name: meta.name, owner: meta.owner },
-          // env.appos.origins: the shell pages whose requests reach this file (the runtime adds an app's own page
+          // env.alto.origins: the shell pages whose requests reach this file (the runtime adds an app's own page
           // while its direct call runs: x-appos-origin).
           origins: shellOrigins(this.env),
-          // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
+          // env.alto.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
         });
         this.#attached = true;
@@ -1508,7 +1508,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * After a call that may have written (an RPC, a request other than GET or HEAD): whether the facet wrote rows since the
-   * last such call. If so, AppStore hears when the file changed, at most once a minute (appos.files.list() shows it).
+   * last such call. If so, AppStore hears when the file changed, at most once a minute (alto.files.list() shows it).
    * After the answer, best effort. A write no such call made (a schedule, a socket message) shows from the next one's
    * time.
    */
@@ -1703,7 +1703,7 @@ export class AppRunner extends DurableObject<Env> {
       // Out: the agents they let in go with them.
       if (role === null) this.#agents().revokeUser(user);
       // Out or a new role: their open connections end now, since each was let in under the old one. The page's next
-      // request, a stream's redial too, finds the new role (x-appos-role), and the shell tells the page (appos.onAccess).
+      // request, a stream's redial too, finds the new role (x-appos-role), and the shell tells the page (alto.onAccess).
       if (was) await this.#closeConnections(user);
       this.#queueAccess({ type, user, ...(role ? { role } : {}), ...(was ? { was } : {}), rev, at: Date.now() });
       // Out, whether they left or were removed: each adder of the file's connections now keeps only a count of their
@@ -1845,7 +1845,7 @@ export class AppRunner extends DurableObject<Env> {
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
     const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
     // DELETE { user: <self> }: anyone but the owner leaves (the file's owner, not isOwner: a cap makes that false for them
-    // too), and never from a file another app shows (appos.embedFile), where nothing changes the file.
+    // too), and never from a file another app shows (alto.embedFile), where nothing changes the file.
     if (request.method === "DELETE" && meta.owner !== user && !call.cap && body?.user === user) {
       await this.#setRole(meta, user, null, { type: "left" });
       return json({ left: true });
@@ -1966,11 +1966,11 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The app's own share sheet (appos.share(id, role) before the shell's Share sheet): the role's standing link.
+   * The app's own share sheet (alto.share(id, role) before the shell's Share sheet): the role's standing link.
    * A key from before links keeps working until revoked or rotated; with none live, the owner gets a new one
    * (7 days) and anyone else a refusal, since only the owner makes links. Viewers get only the viewer link.
    */
-  // Only SDKs before 0.0.24 call it (their appos.share made the link; 0.0.24's opens the Share sheet). It goes, with the
+  // Only SDKs before 0.0.24 call it (their alto.share made the link; 0.0.24's opens the Share sheet). It goes, with the
   // invite-link slots (#revokeLink's wasInvite, #membersCall's standing links), once no live app build is on one:
   // Draw's re-signed release is the last.
   async #invite(request: Request, roles: Role[], user: string): Promise<Response> {
@@ -2137,9 +2137,9 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
-  // --- env.appos, through InstanceApi
+  // --- env.alto, through InstanceApi
 
-  // --- env.appos.blobs (workers/cloud/blobs.ts): this LiveWorker's files, in R2 under a prefix of its own.
+  // --- env.alto.blobs (workers/cloud/blobs.ts): this LiveWorker's files, in R2 under a prefix of its own.
 
   #blobStore?: Blobs;
   async #blobs(): Promise<Blobs> {
@@ -2165,7 +2165,7 @@ export class AppRunner extends DurableObject<Env> {
    * The shell's _storage { bytes }: appOS's prompt gave this file room for that many bytes of blobs, or App info took
    * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
    * a frame (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly). More room needs a build that declares
-   * appos.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
+   * alto.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
    */
   async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
@@ -2175,7 +2175,7 @@ export class AppRunner extends DurableObject<Env> {
     const bytes = body?.bytes;
     if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return fail("bad-request", "Send { bytes: <a whole number> }.", 400);
     const blobs = await this.#blobs();
-    if (bytes > blobs.room().bytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare appos.storage.", 409);
+    if (bytes > blobs.room().bytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare alto.storage.", 409);
     let room: BlobRoom;
     try {
       room = blobs.setRoom(bytes);
@@ -2225,7 +2225,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.notify({ title, body?, user?, key? }): a notice in the Inbox of the file's owner or a member
+   * env.alto.notify({ title, body?, user?, key? }): a notice in the Inbox of the file's owner or a member
    * (noticeRecipient), which opens this file when tapped, and is pushed to their devices if they allowed the app
    * notifications (Inbox add). A newer notice with the same key from this file replaces it (appNoticeKey).
    */
@@ -2254,7 +2254,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.removeNotification({ key, user? }): takes this file's notice with that key out of the person's Inbox
+   * env.alto.removeNotification({ key, user? }): takes this file's notice with that key out of the person's Inbox
    * (Inbox remove); each device closes its notification as appOS next opens or comes into view there. No push.
    */
   async platformRemoveNotification(message: unknown): Promise<boolean> {
@@ -2275,7 +2275,7 @@ export class AppRunner extends DurableObject<Env> {
     return { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants };
   }
 
-  /** A ticket for env.appos.connections in a request `user` makes as `role`, when the running build declares appos.connections. */
+  /** A ticket for env.alto.connections in a request `user` makes as `role`, when the running build declares alto.connections. */
   #callerTicket(user: string, role: Role): string | undefined {
     const running = this.#running();
     if (!running?.connections && !(running && this.#isMint(running.did))) return undefined;
@@ -2396,7 +2396,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.connections, for the person whose request holds `ticket` (#callerTicket). No ticket (a schedule, a
+   * env.alto.connections, for the person whose request holds `ticket` (#callerTicket). No ticket (a schedule, a
    * webhook, the open web): "no-caller".
    *
    * - fetch { id, request }: one call through a connection, made by its owner's account with their credential
@@ -2415,7 +2415,7 @@ export class AppRunner extends DurableObject<Env> {
     const refused = (code: RefusalCode, message = CUSTOM_REFUSALS[code]) => ({ refused: code, message });
     const meta = this.#meta();
     const declared = this.#running()?.connections;
-    if (!meta || !declared) return refused("not-declared", "This app doesn't declare appos.connections in its manifest, so Alto keeps no connections for it.");
+    if (!meta || !declared) return refused("not-declared", "This app doesn't declare alto.connections in its manifest, so Alto keeps no connections for it.");
     const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
     if (!held || held.exp < Date.now()) return refused("no-caller");
     const liveWorker = this.#id(meta);
@@ -2451,7 +2451,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.host.call(name, payload): the cloud offers one, "mint", to the Mint app only (workers/cloud/mint.ts). It acts for
+   * env.alto.host.call(name, payload): the cloud offers one, "mint", to the Mint app only (workers/cloud/mint.ts). It acts for
    * the person whose request holds `ticket` (#callerTicket), never for the file's owner by default: a store is its
    * owner's, whoever's file the call came through. Answers { ok } or { refused: { code, message } }.
    */
@@ -2560,7 +2560,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.oauth(): the client the file's owner gave this app on this host under the config name `name`, with the
+   * env.alto.oauth(): the client the file's owner gave this app on this host under the config name `name`, with the
    * token URL and authorize origin it was given for (the runtime uses it for those only).
    */
   async platformOauthClient(name: unknown): Promise<KeptClient | undefined> {
@@ -2570,7 +2570,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.sealKey(): this app's sealing key for its owner's files here (seal-key.ts), from the cloud's
+   * env.alto.sealKey(): this app's sealing key for its owner's files here (seal-key.ts), from the cloud's
    * APPOS_AI_KEYS_SECRET; undefined while that isn't set.
    */
   async platformSealKey(): Promise<string | undefined> {
@@ -2582,7 +2582,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.webhookUrl(): <shell origin>/api/cloud/hook/<app DID>/<LiveWorker id>/<key>, only while the file's owner
+   * env.alto.webhookUrl(): <shell origin>/api/cloud/hook/<app DID>/<LiveWorker id>/<key>, only while the file's owner
    * has it open to the web (#openWebGrant); otherwise it throws NOT_OPEN. The key is made on first use and lasts until
    * the owner closes the file; it is in the path because a webhook sender can't carry a fragment or a header of ours,
    * so it reaches request logs. It only says "deliver to this LiveWorker": onWebhook checks who sent it.
@@ -2620,7 +2620,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * env.appos.signUrl(path, { ttlSeconds }): a URL of `path` under this file's address that GET and HEAD reach with
+   * env.alto.signUrl(path, { ttlSeconds }): a URL of `path` under this file's address that GET and HEAD reach with
    * no sign-in until it expires (15 minutes unless asked, an hour at most): the edge checks the signature and lets
    * that one path through (AppEntry #atAddress) at any address the file has until then. Only while the file's owner
    * has it open to the web (#openWebGrant), else it throws NOT_OPEN; undefined while the file has no address. It is
@@ -2757,7 +2757,7 @@ export class AppRunner extends DurableObject<Env> {
     const body = (await jsonBody(request)) as { open?: unknown } | null;
     if (typeof body?.open !== "boolean") return fail("bad-request", "Send { open: true } or { open: false }.", 400);
     if (body.open) {
-      if (!this.#running()?.openWeb) return fail("not-declared", "This app's build doesn't declare appos.openWeb.", 409);
+      if (!this.#running()?.openWeb) return fail("not-declared", "This app's build doesn't declare alto.openWeb.", 409);
       if (!(await this.#openWebGrant())) this.#kv.put("open-web", { at: Date.now() });
     } else {
       this.#kv.delete("open-web");
@@ -2772,10 +2772,10 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * A request from the open web (AppEntry #atAddress: no platform sign-in). It reaches the app's fetch() only when the
-   * owner opened this file and the running build declares appos.openWeb; anything else gets the same 401 as before.
+   * owner opened this file and the running build declares alto.openWeb; anything else gets the same 401 as before.
    * It carries no identity header, so the app sees nobody the platform vouches for (runtime.ts: caller() is
    * { roles: [], web: true }), and Authorization arrives untouched for the app to check. The body streams through
-   * up to the build's appos.openWeb.maxBody.
+   * up to the build's alto.openWeb.maxBody.
    */
   async #openWebRequest(request: Request, call: Call): Promise<Response> {
     const meta = this.#meta();
@@ -2961,7 +2961,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The owner and every member as { id, role, name?, image? }: env.appos.profiles()
+   * The owner and every member as { id, role, name?, image? }: env.alto.profiles()
    * and a frame's _profiles. Names and avatars come from each person's own
    * requests here (their app token carries them); for a member who has never
    * opened this LiveWorker, from what appOS last saw of them (their Inbox). Someone
@@ -2972,7 +2972,7 @@ export class AppRunner extends DurableObject<Env> {
     return this.#profiles();
   }
 
-  /** env.appos.people(): profiles(), plus everyone who held a role here once, with role null. */
+  /** env.alto.people(): profiles(), plus everyone who held a role here once, with role null. */
   platformPeople(): Promise<{ id: string; role: Role | null; name?: string; image?: string }[]> {
     this.#budget.charge();
     return this.#people();

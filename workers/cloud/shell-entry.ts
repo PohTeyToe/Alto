@@ -933,7 +933,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const relayed = await relayRoute(request, path, owner, shellOrigins(this.env)[0] ?? "", this.ctx.exports);
       if (relayed) return relayed;
     }
-    // A webhook delivery to a LiveWorker (env.appos.webhookUrl()): no sign-in; the path's key names the LiveWorker.
+    // A webhook delivery to a LiveWorker (env.alto.webhookUrl()): no sign-in; the path's key names the LiveWorker.
     const hook = /^\/hook\/([^/]+)\/([^/]+)\/([A-Za-z0-9_-]{16,64})$/.exec(path);
     if (hook) {
       if (request.method !== "POST") return fail("method", "POST.", 405);

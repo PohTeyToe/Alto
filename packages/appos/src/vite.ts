@@ -14,9 +14,9 @@
 // holds). An app with a server names it (`server`), as withAppOS finds a
 // Next app's route handlers: the build bundles it into _appos/server.js and
 // declares it in the manifest. A LiveWorker whose manifest names its source
-// (`"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`) is
+// (`"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`) is
 // bundled into the app as one module (backend/Game.js), and the manifest names that. The build also lists the appOS APIs the app's
-// code calls in the manifest's appos.apis (apis.ts). Imports carry .ts so Node can run this file
+// code calls in the manifest's alto.apis (apis.ts). Imports carry .ts so Node can run this file
 // with type stripping.
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -27,6 +27,7 @@ import { ApiUses } from "./apis.ts";
 import { bundleBackend } from "./backend-build.ts";
 import { SERVER_MAIN, declareServer, defaultManifest } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
+import { platformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
 import { startupInput } from "./startup.ts";
 
 /** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */
@@ -62,7 +63,7 @@ export interface AppOSPluginOptions {
    * The app's server, as withAppOS makes one of a Next app's route handlers. `main`, relative to the Vite root, is a
    * module whose default export is `{ fetch(request) }` (a WinterTC module; it may use import.meta.glob and the app's
    * aliases); `routes` are the paths it answers, Next-style ("/api/chat", "/api/items/[id]", "/docs/[...slug]"), 1 to
-   * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's appos.server, and puts a
+   * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's alto.server, and puts a
    * small script in the page. Inside appOS, the app's requests to those paths then go to its server in the appOS
    * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.
    * Every file of a bundle is public, the server's too: secrets go in `appos secrets`, never in its code.
@@ -88,7 +89,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
   let written = false;
   // The manifest this build writes, when index.html (as the build read it) and public/ have none.
   let generated: string | undefined;
-  // The appOS APIs the app's modules call, for the manifest's appos.apis.
+  // The appOS APIs the app's modules call, for the manifest's alto.apis.
   let uses: ApiUses | undefined;
   /**
    * What index.html (`html`) is missing: undefined when it links a manifest (the author's link wins) or with
@@ -182,7 +183,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
       if (inside(dir, target) && inside(root, dir) && emptyBundleDir !== false) rmSync(dir, { recursive: true, force: true });
       if (server) await buildServer(config, server, outDir);
       await buildActors(config, outDir);
-      // The APIs the code calls, in the manifest's appos.apis: what it adds, said.
+      // The APIs the code calls, in the manifest's alto.apis: what it adds, said.
       const manifestFile = linkedManifest(outDir);
       const said = manifestFile && uses?.declare(manifestFile, outDir);
       if (said) config.logger.warn(`appos: ${said}`);
@@ -194,7 +195,7 @@ export function appos({ out, manifest: writeManifest = true, server }: AppOSPlug
 
 /**
  * Bundles the app's server into `outDir`/_appos/server.js with Vite (the app's aliases and defines, import.meta.glob),
- * one module with nothing to import, and declares it, with its routes, as the manifest's appos.server.
+ * one module with nothing to import, and declares it, with its routes, as the manifest's alto.server.
  */
 async function buildServer(config: ResolvedConfig, server: { main: string; routes: string[] }, outDir: string): Promise<void> {
   const { build } = await import("vite");
@@ -225,7 +226,7 @@ async function buildServer(config: ResolvedConfig, server: { main: string; route
 }
 
 /**
- * The app's LiveWorkers whose manifest names their source rather than a built module (appos.actors' `main` is a file
+ * The app's LiveWorkers whose manifest names their source rather than a built module (alto.actors' `main` is a file
  * under the Vite root, not in the build): each source bundled into `outDir` as one ES module (bundleBackend, as appOS's
  * own apps build theirs), at backend/<the first class that names it>.js, and the built manifest's `main` names that. A
  * file the build already has at that path fails the build rather than being written over. In the app's own code (not a
@@ -235,19 +236,19 @@ async function buildActors(config: ResolvedConfig, outDir: string): Promise<void
   const manifestFile = linkedManifest(outDir);
   if (!manifestFile) return;
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-  const actors: Record<string, { main?: unknown }> | undefined = manifest.appos?.actors;
+  const actors = platformFields(manifest)?.actors as Record<string, { main?: unknown }> | undefined;
   if (!actors || typeof actors !== "object") return;
   const built = new Map<string, string>();
   for (const [name, actor] of Object.entries(actors)) {
     const main = typeof actor?.main === "string" ? actor.main.replace(/^\/+/, "") : undefined;
     if (!main || existsSync(join(outDir, main))) continue;
     const entry = resolve(config.root, main);
-    if (!existsSync(entry) || statSync(entry).isDirectory()) throw new Error(`appos(): appos.actors.${name}.main is ${main}, which is neither in the build nor a file under the Vite root (${config.root}).`);
+    if (!existsSync(entry) || statSync(entry).isDirectory()) throw new Error(`appos(): alto.actors.${name}.main is ${main}, which is neither in the build nor a file under the Vite root (${config.root}).`);
     let file = built.get(entry);
     if (!file) {
       // Class names are the manifest's keys, so no two sources get one path; the page's own files are checked.
       file = `backend/${name}.js`;
-      if (existsSync(join(outDir, file))) throw new Error(`appos(): the build already has ${file}, where appos.actors.${name}'s module would go. Rename that file.`);
+      if (existsSync(join(outDir, file))) throw new Error(`appos(): the build already has ${file}, where alto.actors.${name}'s module would go. Rename that file.`);
       await bundleBackend({ root: config.root, entry, outDir, fileName: file, shimIn: (id) => !/[\\/]node_modules[\\/]/.test(id), mode: config.mode, alias: config.resolve.alias, define: config.define, minify: config.build.minify });
       built.set(entry, file);
     }

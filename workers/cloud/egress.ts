@@ -126,7 +126,7 @@ export async function checkEgress(url: URL, network: Network, lookup: (host: str
   const host = url.hostname;
   if (url.protocol !== "https:" || url.port !== "") return { ok: false, status: 403, reason: "not-https", message: `Alto: backends fetch https on port 443 only, not ${url.protocol}//${url.host}.` };
   if (network !== "public" && !network.includes(host)) {
-    return { ok: false, status: 403, reason: "not-listed", message: `Alto: ${url.host} is not in this app's appos.network.` };
+    return { ok: false, status: 403, reason: "not-listed", message: `Alto: ${url.host} is not in this app's alto.network.` };
   }
   if (isIpLiteral(host) || !isPublicHost(host) || isPlatformHost(host)) {
     return { ok: false, status: 403, reason: "platform", message: `Alto: ${url.host} is an Alto or private host; backends can't fetch it.` };

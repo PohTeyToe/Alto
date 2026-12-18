@@ -3,7 +3,7 @@
 ```json
 {
   "name": "Draw",
-  "appos": {
+  "alto": {
     "actors": {
       "Board": { "main": "board.js" }
     }
@@ -18,27 +18,27 @@
 - One authoritative LiveWorker per file. Clients talk to it; it orders every change.
 - An app can be a viewer over several LiveWorkers at once, e.g. a private board and a team board.
 - Auth lives outside the app. The platform assigns roles and claims; the app decides what each claim may do.
-- Sharing is Alto's: the app calls `appos.share(id)` and Alto shows its Share sheet.
+- Sharing is Alto's: the app calls `alto.share(id)` and Alto shows its Share sheet.
 
 ## Declare them
 
 - The name is the class the module exports, like `Board`.
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*` ([Cloud backends](04-cloud.md)).
 - For now every LiveWorker names the same `main`.
-- `appos.actors` is the only form. A manifest without it has no LiveWorkers.
-- `appos.home: true` gives the app a home file: a LiveWorker of the first class, made by the shell on first open ([Home files](01-app-files.md#home-files)).
+- `alto.actors` is the only form. A manifest without it has no LiveWorkers.
+- `alto.home: true` gives the app a home file: a LiveWorker of the first class, made by the shell on first open ([Home files](01-app-files.md#home-files)).
 - An app without it has no LiveWorkers in the cloud. Another host may still serve it LiveWorkers of its own, and `list()` finds them there.
 
 ## Use them
 
 ```js
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 
-const { id, url } = await appos.liveWorkers.create("Board"); // the user owns it
-const board = await appos.liveWorkers.open(id);
+const { id, url } = await alto.liveWorkers.create("Board"); // the user owns it
+const board = await alto.liveWorkers.open(id);
 await board.call("add", stroke);
 
-const mine = await appos.liveWorkers.list(); // [{ id, name, role, url, home? }]
+const mine = await alto.liveWorkers.list(); // [{ id, name, role, url, home? }]
 ```
 
 - `create(name)` puts the LiveWorker on the user's default host. The app has no say. The answer's `host` says where it went.
@@ -47,7 +47,7 @@ const mine = await appos.liveWorkers.list(); // [{ id, name, role, url, home? }]
 - An id on a host the shell isn't signed in to fails with `no-host`.
 - Only `create` makes a LiveWorker. An id that names none is `no-actor`.
 - `url` opens the app on the LiveWorker, for anyone who holds a role in it.
-- A connection has `call(method, ...args)`, `fetch(path)`, `oauth(client)` ([Sign in to a provider](04-cloud.md#sign-in-to-a-provider-experimental)), `profiles()` and `info()`. Live sockets go through `appos.backend.connect(path)` ([Cloud backends](04-cloud.md#the-backend-has-no-url)).
+- A connection has `call(method, ...args)`, `fetch(path)`, `oauth(client)` ([Sign in to a provider](04-cloud.md#sign-in-to-a-provider-experimental)), `profiles()` and `info()`. Live sockets go through `alto.backend.connect(path)` ([Cloud backends](04-cloud.md#the-backend-has-no-url)).
 - Open several ids to view several LiveWorkers at once.
 
 ## Hosts
@@ -141,11 +141,11 @@ Every host, the cloud too, hands each app a short token of its own, so an app's 
 `POST /actor/<id>/_fork` copies a file into a new one, on the same host. It is a copy, never a move: the file forked from doesn't change, and keeps working for everyone in it.
 
 - `{}`: a duplicate, a file of the same app.
-- `{ app, hash }`: a copy that belongs to another app, a [fork](02-signing.md#forks) of this one. `hash` is the build of it the copy starts on, which the host must hold already (409 `bundle-unknown` otherwise). The app's signed `appos.heritage` must name this file's app, and its backend must have the file's class (409 `not-a-fork`, `no-class`).
+- `{ app, hash }`: a copy that belongs to another app, a [fork](02-signing.md#forks) of this one. `hash` is the build of it the copy starts on, which the host must hold already (409 `bundle-unknown` otherwise). The app's signed `alto.heritage` must name this file's app, and its backend must have the file's class (409 `not-a-fork`, `no-class`).
 - The host answers 201 `{ id, name, app, role: "owner", title }` once the copy is whole. A big file takes several calls: the host answers 202 `{ fork }`, and the same call with `{ app?, fork }` goes on with it. Until it is whole the copy is no file: nothing lists or opens it, and one left unfinished for a day is deleted.
-- **Only the owner, and only from the host's own page.** A file's data can hold more than its app shows an editor or a viewer, so anyone else gets 403 `forbidden`. An app frame, a CLI or an agent gets 403 `shell-only`. For a copy into another app, the host's page asks the owner first and names that app: a page that isn't the host's must not hand a file to code it picked. `appos.heritage` is anyone's to write, so it allows nothing here. The owner's yes does.
+- **Only the owner, and only from the host's own page.** A file's data can hold more than its app shows an editor or a viewer, so anyone else gets 403 `forbidden`. An app frame, a CLI or an agent gets 403 `shell-only`. For a copy into another app, the host's page asks the owner first and names that app: a page that isn't the host's must not hand a file to code it picked. `alto.heritage` is anyone's to write, so it allows nothing here. The owner's yes does.
 - **What is copied:** the file's database (its SQLite tables, indexes, triggers and views, and its key-value storage) and its blobs, with the room for blobs its owner gave it.
-- **What is never copied:** the vault (the host's record of the file's sign-ins; what the app sealed with `env.appos.sealKey()` arrives as bytes that only the original app's key opens), who the file is shared with, its links and invites, its place on the open web, its webhook address, its schedules, its connections and the agents allowed on it. The copy has one member, its owner.
+- **What is never copied:** the vault (the host's record of the file's sign-ins; what the app sealed with `env.alto.sealKey()` arrives as bytes that only the original app's key opens), who the file is shared with, its links and invites, its place on the open web, its webhook address, its schedules, its connections and the agents allowed on it. The copy has one member, its owner.
 - The copy is named as the host names a second file of that name ("Plan (2)"), in the original's folder. The app's code doesn't run during the copy, and the original doesn't answer while its database is read.
 
 ## Claims
@@ -155,7 +155,7 @@ import { DurableObject } from "cloudflare:workers";
 
 export class Board extends DurableObject {
   add(stroke) {
-    const { user, roles } = this.env.appos.identity;
+    const { user, roles } = this.env.alto.identity;
     if (roles.includes("viewer")) throw new Error("Viewers can't draw.");
     const strokes = [...(this.ctx.storage.kv.get("strokes") ?? []), { ...stroke, by: user }];
     this.ctx.storage.kv.put("strokes", strokes);
@@ -166,13 +166,13 @@ export class Board extends DurableObject {
 - Every call carries `{ app, user, roles }`. The platform verifies the user and assigns the role. The app never sees a token.
 - Roles: `owner` (whoever created it), `editor`, `viewer`.
 - The platform lets in anyone with a role. What each role may do is the app's call.
-- A `fetch()` handler gets the same claims, and `x-appos-user` and `x-appos-roles` headers. `env.appos.passport.validate(request)` answers them as a Passport principal (`sub`, `scopes` = roles, `claims: { app, roles, via?, agent? }`), or `null` for a request nobody the platform vouches for sent. Statewire commands read the user's id as `this.caller.auth` and their roles as `this.caller.claims.roles`.
+- A `fetch()` handler gets the same claims, and `x-appos-user` and `x-appos-roles` headers. `env.alto.passport.validate(request)` answers them as a Passport principal (`sub`, `scopes` = roles, `claims: { app, roles, via?, agent? }`), or `null` for a request nobody the platform vouches for sent. Statewire commands read the user's id as `this.caller.auth` and their roles as `this.caller.claims.roles`.
 - Outside a request there is no caller. In `onSchedule`, and in a hibernated WebSocket's message handler, the code acts as the owner. Keep who a socket belongs to in its attachment; Statewire's `this.caller.auth` already does.
 
 ## Profiles
 
 ```js
-const people = await this.env.appos.profiles(); // in the LiveWorker
+const people = await this.env.alto.profiles(); // in the LiveWorker
 const same = await board.profiles();            // in the app
 // [{ id, role: "owner", name: "Ada", image: "https://…" }, { id, role: "editor" }]
 ```
@@ -184,7 +184,7 @@ const same = await board.profiles();            // in the app
 
 ## Schedules
 
-- `env.appos.schedule(delayMs | Date, data)` runs `onSchedule(data, { id, attempt })` later.
+- `env.alto.schedule(delayMs | Date, data)` runs `onSchedule(data, { id, attempt })` later.
 - Delivered at least once: a handler that throws runs again (5 s, doubling up to 5 min, for about a day).
 - Handlers must be idempotent. `id` is the same on every try.
 - At most 100 pending. The one being delivered doesn't count, so a handler can always schedule its next run.
@@ -193,19 +193,19 @@ const same = await board.profiles();            // in the app
 
 ## Notifications
 
-- `await env.appos.notify({ title, body?, user?, key? })` puts a notice in the Inbox of the file's owner (by default) or of `user`, a member. Anyone else is refused. Tapped, in the account menu or on a device, it opens the file. The app never gives a URL.
+- `await env.alto.notify({ title, body?, user?, key? })` puts a notice in the Inbox of the file's owner (by default) or of `user`, a member. Anyone else is refused. Tapped, in the account menu or on a device, it opens the file. The app never gives a URL.
 - `key` (1 to 64 printable ASCII characters): a newer notice with the same key from this file replaces the older one, in the Inbox and on the person's devices. Keys are per app and file, so an app never replaces another app's notice.
-- `await env.appos.removeNotification({ key, user? })` takes that notice out of the Inbox. Each device closes it the next time Alto opens or comes back into view there; removing never sends a push.
+- `await env.alto.removeNotification({ key, user? })` takes that notice out of the Inbox. Each device closes it the next time Alto opens or comes back into view there; removing never sends a push.
 - At most 30 notices per file per hour, pushed or not.
-- Pushes: an app that lists `"notifications"` in its manifest's `appos.apis` gets its notices pushed to the person's devices, even with Alto closed. A manifest without `appos.apis` doesn't get pushes; it has to list it. Alto asks the person as the app opens, or from its newest notice in the account menu. It only asks someone signed in, and the app's page can't raise the question or read the answer. Each person allows each app once, on any device; the later decision wins. They turn notifications on for each device in Settings, Notifications.
+- Pushes: an app that lists `"notifications"` in its manifest's `alto.apis` gets its notices pushed to the person's devices, even with Alto closed. A manifest without `alto.apis` doesn't get pushes; it has to list it. Alto asks the person as the app opens, or from its newest notice in the account menu. It only asks someone signed in, and the app's page can't raise the question or read the answer. Each person allows each app once, on any device; the later decision wins. They turn notifications on for each device in Settings, Notifications.
 - A push shows the app's name, as it was when the person allowed it, as its title, with the notice's title and body under it.
 - Settings, Notifications also lists every device the person turned notifications on for, by its browser and system ("Chrome on Mac"; "Unknown device" for one turned on before devices were named) and the day it was added, and marks this one. Removing a device there, from any other, stops its pushes: a lost or stolen one too. Turning on an 11th device ends the oldest's.
 - In the cloud only, for now.
 
 ## Webhooks
 
-- `await env.appos.webhookUrl()` gives a public URL for this LiveWorker. A `POST` to it runs `onWebhook(request)`.
-- Only once the file's owner opened it to the web: the app's page asks with `appos.requestOpenWeb()`, and its manifest declares `"openWeb": true` ([Cloud backends](04-cloud.md#open-a-file-to-the-web)). Before that, `webhookUrl()` throws `not-allowed: the file's owner hasn't allowed connections from the open web to it…`.
+- `await env.alto.webhookUrl()` gives a public URL for this LiveWorker. A `POST` to it runs `onWebhook(request)`.
+- Only once the file's owner opened it to the web: the app's page asks with `alto.requestOpenWeb()`, and its manifest declares `"openWeb": true` ([Cloud backends](04-cloud.md#open-a-file-to-the-web)). Before that, `webhookUrl()` throws `not-allowed: the file's owner hasn't allowed connections from the open web to it…`.
 - Closing the file to the web, or moving it to Trash, ends the URL for good. Opened again, the file gets a new one.
 - No user stands behind a delivery. The handler checks the sender itself, for example GitHub's signature.
 - On a personal host, the URL is a relay in the Alto cloud that the host pulls from. A relay the host hasn't pulled for 30 days is gone, and its URL answers 404; an account has at most 100 relays at once.
@@ -214,7 +214,7 @@ const same = await board.profiles();            // in the app
 ## MCP
 
 ```json
-{ "appos": { "actors": { "Notes": { "main": "backend.js" } }, "mcp": true } }
+{ "alto": { "actors": { "Notes": { "main": "backend.js" } }, "mcp": true } }
 ```
 
 ```js
@@ -230,7 +230,7 @@ export class Notes extends DurableObject {
 
 - `"mcp": true` makes each of the app's files an MCP server at its address plus `/mcp`: `https://…/<handle>/<file>/mcp`. The manifest is the registration.
 - Standard MCP (streamable HTTP), from any MCP server library. `statewireFile` serves a Statewire host's MCP endpoint (`statewire/mcp`), and the same host's state to the page at `/sw`.
-- Alto does the rest: the agent signs in to that one file (the 401 and the metadata MCP clients read), the token is checked for that file, bodies are capped at 1 MB, and `onMcp` runs with the person in `env.appos.caller()`. The app never sees a token.
+- Alto does the rest: the agent signs in to that one file (the 401 and the metadata MCP clients read), the token is checked for that file, bodies are capped at 1 MB, and `onMcp` runs with the person in `env.alto.caller()`. The app never sees a token.
 - `/mcp` reaches `onMcp`, never `fetch()`, and only with someone signed in. A build without `mcp` has no `/mcp`. The platform keeps that segment in every spelling (`/MCP`, `/mcp/x`): `fetch()` never sees it, and an agent's token for `…/mcp` reaches `/mcp` alone.
 - `GET <file>/agent`, with a token for the file, answers `{ "surface": "mcp", "mcp": "<file address>/mcp" }`, without `mcp` when the file has no address.
 
@@ -242,29 +242,29 @@ export class Notes extends DurableObject {
 An app can give people its own command-line tool, with nothing to install but Node:
 
 ```js
-const line = await appos.cliLine("tracelake", ["login", address]);
+const line = await alto.cliLine("tracelake", ["login", address]);
 // mkdir -p ~/.local/bin && curl -fsSL https://…/apps/tracelake/tracelake.mjs -o ~/.local/bin/tracelake && … login '…'
 ```
 
-- `appos.cliLine(command, args?)` answers the one line a person pastes into a terminal: it downloads `<command>.mjs` from beside the app's DID document (`did:web:example.com:apps:notes` → `https://example.com/apps/notes/<command>.mjs`) to `~/.local/bin/<command>`, makes it runnable, and runs it with `args`, each quoted for the shell. Running the line again updates the tool.
-- The app publishes that file itself, one module that runs on Node. Alto's own apps list theirs in the manifest's `appos.cli` (`["tracelake"]`), and `pnpm app publish <app>` puts it there.
+- `alto.cliLine(command, args?)` answers the one line a person pastes into a terminal: it downloads `<command>.mjs` from beside the app's DID document (`did:web:example.com:apps:notes` → `https://example.com/apps/notes/<command>.mjs`) to `~/.local/bin/<command>`, makes it runnable, and runs it with `args`, each quoted for the shell. Running the line again updates the tool.
+- The app publishes that file itself, one module that runs on Node. Alto's own apps list theirs in the manifest's `alto.cli` (`["tracelake"]`), and `pnpm app publish <app>` puts it there.
 - Undefined when the app's DID isn't `did:web`, or `command` isn't a lowercase name (a letter, then letters, digits and `-`, up to 32).
 
 ## Share
 
 ```js
-await appos.share(id); // appOS's Share sheet for the file
-await appos.liveWorkers.revoke(id, appOSId);
+await alto.share(id); // appOS's Share sheet for the file
+await alto.liveWorkers.revoke(id, appOSId);
 
-const board = await appos.liveWorkers.launched(); // opened from a link: joined, with its role
-const stop = appos.onAccess(({ actor, role }) => (role === null ? closeFile(actor) : setReadOnly(actor, role === "viewer")));
+const board = await alto.liveWorkers.launched(); // opened from a link: joined, with its role
+const stop = alto.onAccess(({ actor, role }) => (role === null ? closeFile(actor) : setReadOnly(actor, role === "viewer")));
 ```
 
-- `appos.share(id)` opens Alto's Share sheet for the file (`appos.openShare(id)` is its deprecated name): who is on it and their roles; for the owner, inviting people, changing roles and the file's links; for anyone else, Leave. Each link gives a role, `editor` or `viewer`. It resolves once the sheet shows. Only files in the Alto cloud; any other id is CloudError `bad-request`.
+- `alto.share(id)` opens Alto's Share sheet for the file (`alto.openShare(id)` is its deprecated name): who is on it and their roles; for the owner, inviting people, changing roles and the file's links; for anyone else, Leave. Each link gives a role, `editor` or `viewer`. It resolves once the sheet shows. Only files in the Alto cloud; any other id is CloudError `bad-request`.
 - Only the owner gives roles (in the Share sheet) and revokes them.
 - Anyone else can leave a file: **Leave** in its Share sheet, after a confirm. Their role goes, and the file goes from that device's lists. They come back only as anyone else would: the owner adds them again, or they open a link.
 - A share link doesn't undo the owner. Someone the owner removed can't join again by a link until the owner gives them a role again in the Share sheet. Someone the owner lowered to viewer joins again by any link as a viewer, until the owner makes them an editor.
-- `appos.onAccess(fn)` calls `fn({ actor, role })` when the person's role in a LiveWorker changed: `owner`, `editor` or `viewer` when they were granted one or the owner changed theirs, `null` once they lost access (their role was taken away, or they left on another device). It returns the unsubscribe.
+- `alto.onAccess(fn)` calls `fn({ actor, role })` when the person's role in a LiveWorker changed: `owner`, `editor` or `viewer` when they were granted one or the owner changed theirs, `null` once they lost access (their role was taken away, or they left on another device). It returns the unsubscribe.
 - Alto learns it from the cloud's answers to this frame's requests, each of which says the caller's role now. A role change ends the person's open streams and WebSockets to the file. A page holding an event stream (Statewire's) hears the new role when it redials. A page holding only a WebSocket, or nothing open, hears it on its next fetch or RPC call. The first role a frame sees is no change, so `fn` doesn't run for it. A personal host that doesn't say the role gives only `null`.
 - No ownership transfer, no link rotation yet.
 

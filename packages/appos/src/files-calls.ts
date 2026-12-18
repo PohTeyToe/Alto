@@ -1,8 +1,8 @@
-// The calls of appos.files (index.ts), which the build tools look for in an app's code (apis.ts). Nothing to import:
+// The calls of alto.files (index.ts), which the build tools look for in an app's code (apis.ts). Nothing to import:
 // index.ts reads it as a type, apis.ts in Node.
 
 /**
- * Every call of appos.files, by name: index.ts fails to compile while this and appos.files differ, so a call added
+ * Every call of alto.files, by name: index.ts fails to compile while this and alto.files differ, so a call added
  * there can't be missed here.
  */
 export const FILES_CALLS = [

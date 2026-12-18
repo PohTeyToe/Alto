@@ -9,7 +9,7 @@
 //   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `appos keygen`, and its
 //     identity, workers/dashboard/public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
-//     straight there. The copy drops the baseline's appos.extension, which makes an app file-based, opening on a
+//     straight there. The copy drops the baseline's alto.extension, which makes an app file-based, opening on a
 //     start page with New file.
 //   - `pnpm app dev <name>` runs it and `pnpm app publish <name>` releases it (scripts/app.mjs). Its backend is a
 //     workspace package already (pnpm-workspace.yaml: apps/*/backend).
@@ -51,7 +51,7 @@ function newApp({ repo, name, title, key, single = false, description = "" }) {
   const manifestFile = join(app, "manifest.json");
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
   manifest.description = description;
-  if (single) delete manifest.appos.extension;
+  if (single) delete manifest.alto.extension;
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   // A dev port of its own: the highest free one below the baseline's.
   const config = join(app, "vite.config.ts");

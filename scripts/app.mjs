@@ -32,7 +32,7 @@ if (command === "publish" && name === "--changed") {
   const store = apps.filter((dir) => {
     if (skip.includes(dir)) return false;
     try {
-      return !!JSON.parse(readFileSync(join(repo, "apps", dir, "manifest.json"), "utf8")).appos?.did;
+      return !!JSON.parse(readFileSync(join(repo, "apps", dir, "manifest.json"), "utf8")).alto?.did;
     } catch {
       return false;
     }

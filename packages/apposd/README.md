@@ -65,7 +65,7 @@ Anything else is refused at `start`, before apposd serves.
     upper bound. `reverse: true` visits the highest keys first, and `limit` caps the number of pairs returned.
     Finish consuming the iterator before starting another scan.
   - It has no sockets, and its `fetch()` goes through apposd, which sends only https to hosts the app's
-    `appos.network` lists. Every address must be public, and apposd connects to the address it checked.
+    `alto.network` lists. Every address must be public, and apposd connects to the address it checked.
     For `Content-Encoding: gzip` or `Content-Encoding: br`, the box reads the decoded body and sees the original
     headers. The box's response limit applies to the decoded bytes.
   - It has memory and time limits. A box that crashes or passes a limit is started again on the next call.
@@ -73,8 +73,8 @@ Anything else is refused at `start`, before apposd serves.
   through the shell. An open stream can outlast a call's time limit, and its box makes it on a tenth of a core. A stream ends,
   in an error, at its first chunk after the sign-in it was opened with ends: `apposd revoke` or `passwd`, or for an
   app's own call, its token's 10 minutes.
-- **Gives the app `env.appos`**: who's calling (you, as the owner), people, blobs, a sealing key, and the origins its
-  pages call from (`env.appos.origins`, which Statewire's origin check reads): the shells signed in, and the app's own
+- **Gives the app `env.alto`**: who's calling (you, as the owner), people, blobs, a sealing key, and the origins its
+  pages call from (`env.alto.origins`, which Statewire's origin check reads): the shells signed in, and the app's own
   page, on each origin one of its app tokens was handed to. apposd keeps blobs and the key in a folder of its own beside
   the box's, which the box can't reach. A box learns the origins once, so when a shell signs in or out, or the app's
   page calls from an origin it hadn't, each file's box starts again on its next call, and the pages on its open
@@ -329,7 +329,7 @@ transaction. If either write fails, retrying the batch after fixing the storage 
 | --- | --- | --- |
 | A shell you approved | Act as you on this host, from its own origin, with its own key | Use its token from anywhere else, or without a fresh proof (5 minutes, once) |
 | An app's page, in that shell | Call its own files here with a 10-minute token of its own | Use the token from another origin, reach another app's files, or do what only the shell does |
-| An app's code (in a box) | Its own folder, `env.appos`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, appOS's own hosts |
+| An app's code (in a box) | Its own folder, `env.alto`, https to its listed hosts | Other files' folders, the host's records, your files, sockets, private addresses, appOS's own hosts |
 | Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make apposd fetch more than 4 client documents at once. |
 
 The token stays with the host: a file's `fetch()` never sees `authorization` or `dpop`, and an app's answer can't set

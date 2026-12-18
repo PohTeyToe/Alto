@@ -14,7 +14,7 @@
 //   /v1/actors/<Class>                 POST: a new LiveWorker in the cloud
 //   /v1/trash                          GET: the caller's deleted LiveWorkers, kept 30 days
 //   /v1/actor/cloud-<Class>-<key>/<rest>  one LiveWorker
-//   /v1/server/<rest>                  the app's appos.server module (its server Worker), as /<rest>
+//   /v1/server/<rest>                  the app's alto.server module (its server Worker), as /<rest>
 // <rest> is one of the platform's own calls (_members, _profiles, _people, _links, _invite, _join, _rpc,
 // _info, _upgrade, _oauth (the app's own sign-in, oauth-signin.ts); the shell's _delete, _restore, _purge, _openweb, _agents, _storage,
 // _fork (a copy of the file, fork.ts); a CLI's _delete and _restore) or anything else, which goes to the app's fetch() as /<rest>.

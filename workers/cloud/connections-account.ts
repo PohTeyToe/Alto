@@ -73,7 +73,7 @@ const MAX_USERS = 100;
 /** What one call of an app's carries besides the request. */
 interface Caller {
   app: string;
-  /** What the app's signed manifest declares (appos.connections). */
+  /** What the app's signed manifest declares (alto.connections). */
   declared: ConnectionsInfo | undefined;
   /** The file whose LiveWorker calls; absent for the app's page, which uses its own person's connections. */
   liveWorker?: string;

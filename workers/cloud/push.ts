@@ -1,4 +1,4 @@
-// Web push (RFC 8030) for the notices apps send people (env.appos.notify): the Inbox (worker.ts) sends each notice of
+// Web push (RFC 8030) for the notices apps send people (env.alto.notify): the Inbox (worker.ts) sends each notice of
 // an app the person allowed to every device they turned notifications on for (workers/dashboard/src/lib/push.ts), and
 // the shell's service worker shows it (workers/dashboard/src/sw.js). The payload is encrypted to its device (RFC 8291,
 // in RFC 8188's aes128gcm), so a push service carries only ciphertext, and appOS signs for it with its VAPID key
@@ -97,7 +97,7 @@ export function decidePush(held: PushGrants, patch: Record<string, PushPolicy | 
 }
 
 /**
- * Whom a file's notice (env.appos.notify) is for: `user`, else the owner. Only the file's owner or a member: an app
+ * Whom a file's notice (env.alto.notify) is for: `user`, else the owner. Only the file's owner or a member: an app
  * can't reach, or push to, anyone else's Inbox through a file.
  */
 export function noticeRecipient(file: { owner: string; members: Record<string, unknown> }, user: unknown, call = "notify"): string {

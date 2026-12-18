@@ -80,7 +80,7 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
     return { swbn: new Uint8Array(await res.arrayBuffer()), did: h.get("x-appos-did")!, hash: h.get("x-appos-bundle-hash")!, proof: h.get("x-appos-upload-proof")! };
   }
   const did = readManifest(wbn).did;
-  if (!did) throw new MintRefused("The bundle's manifest names no app (appos.did): Mint signs as the app its manifest names.", 400);
+  if (!did) throw new MintRefused("The bundle's manifest names no app (alto.did): Mint signs as the app its manifest names.", 400);
   const list = await buildFileList(wbn, await sha512(wbn));
   const q = `did=${encodeURIComponent(did)}`;
   const begun = (await (await send(host, `sign-parts?${q}&size=${wbn.length}`, { method: "POST", body: encodeCbor(list) as BodyInit })).json()) as { id: string; partBytes: number; parts: number };

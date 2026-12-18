@@ -1,7 +1,7 @@
 // The kit's components: buttons with their tooltips, menus, popovers, fields, switches, the question before something is
 // gone, and what a page says while it opens or is offline. They are drawn with kit.css. Opening, placing, the keyboard and
 // the roles of popups are UI SDK's. The Kit app (apps/kit) shows each in use.
-import { appos, type LiveWorker } from "@assistant-ui/appos";
+import { alto, type LiveWorker } from "@assistant-ui/appos";
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/react/alert-dialog";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 import { Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@ui-sdk/react/menu";
@@ -541,7 +541,7 @@ export function Waiting({ worker, connection, what }: { worker: Pick<LiveWorker,
     if (!stopped) return setWhy(undefined);
     // The stream says only its status: the file's own answer says why (it is deleted, or not shared with them).
     worker.info().then(
-      () => appos.reportError("didnt-load", connection.message),
+      () => alto.reportError("didnt-load", connection.message),
       (e: unknown) => setWhy(e instanceof Error ? e.message : String(e)),
     );
   }, [stopped, worker]);

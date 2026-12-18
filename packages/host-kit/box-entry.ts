@@ -1,6 +1,6 @@
 // The main module of a host's box for one LiveWorker (box.ts boxModules), run in the box as it is: Node strips its
 // types. It makes the app's class, wrapped as the cloud wraps it (appos.js), over the box's own SQLite file, and answers
-// the host's calls into it (box.ts boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.appos's platform
+// the host's calls into it (box.ts boxedLiveWorker), which arrive as requests carrying CALL_HEADER. env.alto's platform
 // calls go to the host through the box's PLATFORM_BINDING (box.ts boxPlatform), the facet's InstanceApi in the cloud. It
 // runs beside the app's code, so it holds nothing that code may not have: the host takes every answer from here as the
 // app's, and answers its platform calls for this LiveWorker alone.
@@ -16,7 +16,7 @@ const CALL_HEADER = "x-appos-call";
 const PLATFORM_BINDING = "APPOS_PLATFORM";
 /** The LiveWorker's storage: one SQLite file in the box's folder, its working directory. */
 const DATABASE = "liveworker.sqlite";
-/** The calls env.appos looks for before making them: one the host doesn't offer is left out, and the app sees the feature absent. */
+/** The calls env.alto looks for before making them: one the host doesn't offer is left out, and the app sees the feature absent. */
 const OPTIONAL = new Set(["people", "signUrl", "sealKey", "oauthClient", "removeNotification", "connections", "hostCall", "blobPut"]);
 
 type Binding = { fetch(input: string, init?: RequestInit): Promise<Response> };
@@ -41,7 +41,7 @@ const LiveWorker = classes[0] as new (ctx: object, env: Record<string, string>) 
 const storage = durableStorage(new DatabaseSync(join(process.cwd(), DATABASE)));
 let host: Binding | undefined;
 
-/** The platform env.appos calls: the host's answer for each call it offers, through its binding. */
+/** The platform env.alto calls: the host's answer for each call it offers, through its binding. */
 async function platformOf(binding: Binding | undefined): Promise<object> {
   const offered = new Set<string>();
   if (binding) {

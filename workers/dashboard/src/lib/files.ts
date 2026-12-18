@@ -2,9 +2,9 @@
 // every host the shell is signed in to, and the files on this device
 // (live files). Home shows apps (app-centric); the files are in each
 // app's App info and in the Files app. A file opens
-// its app bound to it. A file-based app (appos.extension) opened without a file
+// its app bound to it. A file-based app (alto.extension) opened without a file
 // opens on its start page (src/start), where the person picks or makes one.
-// Any other app follows the home rule: an app with appos.home opens its home
+// Any other app follows the home rule: an app with alto.home opens its home
 // file on the default host, made on first open; others open their last-used
 // file (or workspace), or a new one.
 import { forksOf, mayFork } from "./file-fork";
@@ -20,7 +20,7 @@ import { canMakeOnHosts, classesOf, createFile } from "./picker";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 import { movesIn } from "./moves-in";
-// What the shell answers appos.files.all(): the SDK's published types (packages/appos).
+// What the shell answers alto.files.all(): the SDK's published types (packages/appos).
 import type { FileIndex } from "../../../../packages/appos/src/index.ts";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
@@ -360,8 +360,8 @@ function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonl
 
 /**
  * What opening an app (from Home, Apps, the App Store or an install link) does: the tab id to go
- * to. A file-based app (appos.extension) goes to its open tab, else its start page (src/start), where the person picks
- * or makes a file. Any other app opens its home file (appos.home), else its last-used file or workspace, else a new one.
+ * to. A file-based app (alto.extension) goes to its open tab, else its start page (src/start), where the person picks
+ * or makes a file. Any other app opens its home file (alto.home), else its last-used file or workspace, else a new one.
  */
 export async function openApp(appId: string): Promise<string> {
   return (await whereAppOpens(appId, true))!;
@@ -442,7 +442,7 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
     const g = await getLiveFile(id);
     if (!g || g.app !== app.id) return undefined;
     if (g.actor) return g.actor;
-    // A file shared by link (appos.shareFile) and a workspace are already where they belong.
+    // A file shared by link (alto.shareFile) and a workspace are already where they belong.
     if (g.kind !== "local" || g.live || g.actors) return undefined;
     let actor: string;
     try {
@@ -457,7 +457,7 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
 }
 
 /**
- * New as the shell offers it (appos.newLiveFile(), an app's start page): the New dialog (host, folder, name) when the
+ * New as the shell offers it (alto.newLiveFile(), an app's start page): the New dialog (host, folder, name) when the
  * app has LiveWorkers and a host to make one on, else a file on this device. The live file id, or null when the
  * person cancelled.
  */
@@ -476,7 +476,7 @@ export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: stri
   return `${origin}${f.path}${ext && !f.path.toLowerCase().endsWith(`.${ext}`) ? `.${ext}` : ""}`;
 }
 
-/** What appos.files.all() answers: every file, read-only, and every host, this device first. */
+/** What alto.files.all() answers: every file, read-only, and every host, this device first. */
 export function fileIndex(files: HomeFile[], savedHosts: string[], folders: HostFolder[], apps: Pick<AppSummary, "bundleId" | "name" | "source" | "signedHere" | "heritage">[] = []): FileIndex {
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);
@@ -499,7 +499,7 @@ export function fileIndex(files: HomeFile[], savedHosts: string[], folders: Host
       ...(f.role ? { role: f.role } : {}),
       ...(f.folder ? { folder: f.folder } : {}),
       ...(fileUrl(f, location.origin) ? { url: fileUrl(f, location.origin) } : {}),
-      // The installed forks of its app, for a file that can be forked (appos.files.fork).
+      // The installed forks of its app, for a file that can be forked (alto.files.fork).
       ...(mayFork(f) && forksOf(f.app, apps).length ? { forks: forksOf(f.app, apps).map((a) => ({ did: a.bundleId, name: a.name })) } : {}),
     })),
   };

@@ -4,7 +4,7 @@
 // takes it, and what this browser kept from before moves into it, then leaves here. Signed out, the
 // summaries stay in this browser's localStorage, and a token pasted then is kept in memory only: a secret is never
 // kept in plain storage.
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { sameRef, type Saved } from "./saved";
 
 export { sameRef, type Saved };
@@ -109,7 +109,7 @@ async function moveIn(store: Store) {
 export async function openStore(): Promise<Store> {
   let file;
   try {
-    file = await appos.liveFile();
+    file = await alto.liveFile();
   } catch (e) {
     // Outside appOS (vite dev): this browser.
     if (e instanceof CloudError && e.code === "no-shell") return browserStore();
@@ -117,7 +117,7 @@ export async function openStore(): Promise<Store> {
   }
   const actor = file?.actor;
   if (!actor) return browserStore();
-  const worker = await appos.liveWorkers.open(actor);
+  const worker = await alto.liveWorkers.open(actor);
   const store = fileStore(worker);
   // Only into the person's own file, never one shared with them. Each summary stays here until the file has it, so a
   // move cut short finishes on the next open; one done leaves nothing here to move again.

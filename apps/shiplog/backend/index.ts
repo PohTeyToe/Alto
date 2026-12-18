@@ -1,13 +1,13 @@
-// Shiplog's LiveWorker (appos.actors.Shiplog), the person's home file: their index of a repository's history, so the
+// Shiplog's LiveWorker (alto.actors.Shiplog), the person's home file: their index of a repository's history, so the
 // page opens on it at once and asks GitHub only for what's new. One row per commit, and per repository the head it was
 // last brought up to, where the backfill has reached (the head it pages from and its last page) and whether it reached
 // the first commit (src/sync.ts).
-// The page reads GitHub (appos.github.fetch) and hands the commits here; nothing here calls GitHub.
+// The page reads GitHub (alto.github.fetch) and hands the commits here; nothing here calls GitHub.
 import { DurableObject } from "cloudflare:workers";
 import { MAX_NAME, MAX_SUBJECT, type Commit } from "../src/commits.ts";
 import { INDEX_PAGE, type Index, type IndexState } from "../src/sync.ts";
 
-type Env = { appos: { identity: { roles: readonly string[] } } };
+type Env = { alto: { identity: { roles: readonly string[] } } };
 type Row = Record<string, string | number | null>;
 
 const REPO = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
@@ -53,7 +53,7 @@ export class Shiplog extends DurableObject<Env> {
 
   /** Keeps `commits` (a sha already kept stays as it is), and the state given (src/sync.ts). Answers how many are kept. */
   add(repo: unknown, commits: unknown, state: IndexState = {}): number {
-    const roles = this.env.appos.identity.roles;
+    const roles = this.env.alto.identity.roles;
     if (!roles.includes("owner") && !roles.includes("editor")) throw new Error("Only the file's owner and editors add to its index.");
     const r = this.#repo(repo);
     if (!Array.isArray(commits) || commits.length > 1000 || !commits.every(isCommit)) throw new Error("Not a list of commits.");

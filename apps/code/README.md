@@ -145,7 +145,7 @@ did on the app's origin, but its storage is its own: extensions can't read
 the app origin's storage (the secrets, the sandbox's records) or change what
 the app's origin serves, and they reach the workspace only through the store
 port. The extension host page is the one page the manifest lets the
-companion origin open (`appos.companion`). Off Alto's per-app origins (`pnpm app dev code`) the extension
+companion origin open (`alto.companion`). Off Alto's per-app origins (`pnpm app dev code`) the extension
 host stays on the page's origin. The runner's Extension Development Host is a
 frame of the app's page on the app's origin, which the sandbox lets run
 (`workers/sandbox/src/frame-policy.ts`); its extensions run on the companion origin
@@ -174,8 +174,8 @@ Embedded by a site (appos-host), the app opens a workspace the page sends
 
 Only `window.parent` is heard, and anything else is ignored. In Alto each
 of the app's files is a workspace of its own, "Workspace" in a folder named by
-the file's id (`appos.liveFile()`), deleted with the file
-(`appos.onLiveFileRemoved()`); a tab of its own opens "Workspace". Either
+the file's id (`alto.liveFile()`), deleted with the file
+(`alto.onLiveFileRemoved()`); a tab of its own opens "Workspace". Either
 opens `?folder=` instead, which File > Open Recent sets (the web workbench has
 no Open Folder without a remote); embedded, `?folder=` wins over the seed
 until the page sends a seed this device doesn't hold yet.
@@ -249,12 +249,12 @@ included (Cmd+Shift+. shows dot folders in Finder), onto the Explorer's
 workspace folder. Code-OSS copies it into the workspace through the app's
 file system, and F5 then builds it and opens the Extension Development Host.
 
-The manifest declares `clipboard-read` (`appos.permissions`), so Paste in the
+The manifest declares `clipboard-read` (`alto.permissions`), so Paste in the
 workbench's menus can read the clipboard once the person allows it; extensions
 can't (`extension-no-clipboard-read.patch`). The first Paste of the person's (a
 click or key behind it) that the browser refuses asks (`src/clipboard.ts`:
-`appos.permissions.request("clipboard")`), and on a yes the app restarts
-(`appos.restart()`) so its frame gets `allow="clipboard-read"`; then the
+`alto.permissions.request("clipboard")`), and on a yes the app restarts
+(`alto.restart()`) so its frame gets `allow="clipboard-read"`; then the
 browser asks before the first read.
 
 Try it locally: `node apps/code/workbench/build.ts`, then build for a local sandbox

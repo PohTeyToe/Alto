@@ -19,27 +19,27 @@ import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 
-/** The Files app's DID: the one app the shell gives appos.files to, and Home's dock keeps. */
+/** The Files app's DID: the one app the shell gives alto.files to, and Home's dock keeps. */
 export const FILES_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:files";
 
-/** Whether the app with this DID may list every file (appos.files.all) and open one in its app. */
+/** Whether the app with this DID may list every file (alto.files.all) and open one in its app. */
 export function mayListFiles(did: string): boolean {
   return did === FILES_APP_DID;
 }
 
-/** appos.files.all(): every file on every host and the hosts' folders, read-only; not the Files app's own (`self`, its DID). */
+/** alto.files.all(): every file on every host and the hosts' folders, read-only; not the Files app's own (`self`, its DID). */
 export async function allFiles(self: string): Promise<FileIndex> {
   const [t, apps] = await Promise.all([loadFileTree(), listApps()]);
   return fileIndex(t.files.filter((f) => f.app.bundleId !== self), liveWorkerHosts().map((h) => h.id), t.folders, apps);
 }
 
-/** appos.files.openInApp(key): the live file to open, for a file appos.files.all() listed. */
+/** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed. */
 export async function liveFileToOpen(key: string): Promise<string | undefined> {
   const f = (await loadAllFiles()).find((x) => x.key === key);
   return f && openHomeFile(f);
 }
 
-/** appos.files.closeOpenWeb(key): closes a file appos.files.all() listed as open to the web. False when it's gone. */
+/** alto.files.closeOpenWeb(key): closes a file alto.files.all() listed as open to the web. False when it's gone. */
 export async function closeOpenWebOf(key: string): Promise<boolean> {
   // By the file's app's DID, whether the app is on this device or not: the cloud closes it without a build.
   const target = openWebTarget(await loadAllFiles(), key);
@@ -53,7 +53,7 @@ const DOES = { trash: "moves it to Trash", delete: "deletes it for good", remove
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const gone = () => new CloudError("no-file", "That file is gone.");
 
-/** What the Files app may do to the files it lists (appos.files.*), given the shell's eraser and Share sheet. */
+/** What the Files app may do to the files it lists (alto.files.*), given the shell's eraser and Share sheet. */
 interface FilesOps {
   erase: Eraser;
   /** Opens the shell's Share sheet on a cloud file of an app on this device. */
@@ -72,8 +72,8 @@ function owned(f: HomeFile, what: string): string {
 }
 
 /**
- * appos.files.rename / move / delete / share / fork / trash / restore / purge, and folders (mkdir, folder, rmdir), for the
- * Files app only. A file is named by the key appos.files.all() gave it. Throws a CloudError the app shows.
+ * alto.files.rename / move / delete / share / fork / trash / restore / purge, and folders (mkdir, folder, rmdir), for the
+ * Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
  * `own`: any other app, on one of its own files (src/lib/sandbox.ts gives its key): rename, move, delete and share alone.
  */
 export async function filesChange(self: string, msg: Record<string, unknown>, ops: FilesOps, own = false): Promise<Record<string, unknown>> {

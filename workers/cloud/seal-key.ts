@@ -1,4 +1,4 @@
-// env.appos.sealKey(): the key an app's backend seals what it keeps with (a person's own OAuth client secret, tokens),
+// env.alto.sealKey(): the key an app's backend seals what it keeps with (a person's own OAuth client secret, tokens),
 // on a host whose publisher set no key of its own. Derived, never stored: HKDF-SHA-256 over the host's master secret,
 // with the app's DID and the file's owner as info, so each app (and each owner's files of it) gets its own, the same on
 // every start, and no app can work out another's. The cloud's master is APPOS_AI_KEYS_SECRET (ai-keys.ts), the

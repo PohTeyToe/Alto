@@ -9,7 +9,7 @@
 // the side), its folders and files; Commits lists history by day and shows a
 // commit's diff; Branches makes, switches and deletes branches; Insights
 // shows commits over time, the people and the languages; Clone gives the git
-// address and tokens; Repositories lists your repositories and the ones you opened lately (appos.files.list(),
+// address and tokens; Repositories lists your repositories and the ones you opened lately (alto.files.list(),
 // recent()).
 // Edits, new files, uploads and deletes collect as changes until Commit
 // writes them as one commit.
@@ -18,7 +18,7 @@
 // file, counts) fill in as they come.
 import "./buffer";
 import "./styles.css";
-import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -127,7 +127,7 @@ let local: Repo<RepoFs> | undefined;
 /** A repository on the server: its LiveWorker holds it. */
 let server: ServerRepo | undefined;
 let worker: LiveWorker | undefined;
-/** Open to git from the web (appos.requestOpenWeb()), and its address once it has one. */
+/** Open to git from the web (alto.requestOpenWeb()), and its address once it has one. */
 let openWeb: { url?: string; since: number } | null = null;
 /** On a host other than the appOS cloud, which has no addresses yet. */
 let otherHost = false;
@@ -635,7 +635,7 @@ async function copy(text: string, what: string) {
 function nameFile(): Promise<void> {
   document.title = meta.name;
   redraw();
-  return appos.setTitle(meta.name).catch(() => {});
+  return alto.setTitle(meta.name).catch(() => {});
 }
 
 /** The clone address again: renaming or moving the file changes it. */
@@ -644,7 +644,7 @@ async function readOpenWeb() {
   if (info) openWeb = info.openWeb ?? null;
   if (openWeb && !openWeb.url) {
     // Open but no address yet (no handle until Home claims one): asking again claims the caller's, with no prompt.
-    const again = await appos.requestOpenWeb().catch(() => null);
+    const again = await alto.requestOpenWeb().catch(() => null);
     if (again?.url) openWeb = { ...openWeb, url: again.url };
   }
 }
@@ -2107,7 +2107,7 @@ async function insightsView(): Promise<ReactNode> {
 
 async function newRepo() {
   try {
-    await appos.newLiveFile();
+    await alto.newLiveFile();
   } catch {
     say("Open CodeStorage from Alto to make new repositories.");
   }
@@ -2118,7 +2118,7 @@ function RepoRow({ f, kind }: { f: AppFile; kind: "changed" | "opened" }) {
   const at = kind === "changed" ? f.updatedAt : f.openedAt;
   const open = async () => {
     try {
-      await appos.files.open(f.address);
+      await alto.files.open(f.address);
     } catch {
       say(`${f.name} isn't there any more, or isn't shared with you now.`, 4000);
       await render();
@@ -2164,7 +2164,7 @@ async function reposView(): Promise<ReactNode> {
   let all: AppFile[];
   let recent: AppFile[];
   try {
-    [all, recent] = await Promise.all([appos.files.list(), appos.files.recent({ limit: 5 })]);
+    [all, recent] = await Promise.all([alto.files.list(), alto.files.recent({ limit: 5 })]);
   } catch {
     return (
       <section className={NARROW}>
@@ -2367,7 +2367,7 @@ async function adopt() {
     if (named) await server!.setName(named);
   } catch (e) {
     // Only which step failed goes to appOS: an error's words can name a branch.
-    appos.reportError("move-to-server-failed", e instanceof MoveFailed ? e.step : "finish");
+    alto.reportError("move-to-server-failed", e instanceof MoveFailed ? e.step : "finish");
     return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
   }
   // Nothing of it stays on this device; its file says where it went (moved in place: it is this file).
@@ -2383,7 +2383,7 @@ const Moved = () => (
     <h2 className={PAGE_TITLE}>{`${meta.name} moved to the server`}</h2>
     <p className="text-muted-foreground">Its history and branches are in a repository on the server now. Nothing of it is left in this file: delete it in Files.</p>
     <div>
-      <Button onClick={() => void appos.openLiveFile(meta.movedTo!).catch(() => say("Open it from Home."))}>Open it</Button>
+      <Button onClick={() => void alto.openLiveFile(meta.movedTo!).catch(() => say("Open it from Home."))}>Open it</Button>
     </div>
   </section>
 );
@@ -2392,7 +2392,7 @@ const Moved = () => (
 
 async function makeClonable() {
   try {
-    const answer = await appos.requestOpenWeb();
+    const answer = await alto.requestOpenWeb();
     if (!answer.open) return say("It stays closed to git from the web.");
     openWeb = { ...(answer.url ? { url: answer.url } : {}), since: Date.now() };
     await render();
@@ -2757,7 +2757,7 @@ function openRepository() {
   });
 }
 
-appos.onLiveFileRemoved(async (ids) => {
+alto.onLiveFileRemoved(async (ids) => {
   for (const gone of ids) await deleteRepo(gone).catch(() => {});
 });
 
@@ -2794,9 +2794,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 async function start() {
-  let file: Awaited<ReturnType<typeof appos.liveFile>>;
+  let file: Awaited<ReturnType<typeof alto.liveFile>>;
   try {
-    file = await appos.liveFile();
+    file = await alto.liveFile();
     id = file?.id ?? "primary";
   } catch {
     id = "dev";
@@ -2807,7 +2807,7 @@ async function start() {
   // repository this origin kept for it moves into it below. Signed out, it stays here.
   // A file in the appOS cloud: its LiveWorker holds the repository. Anything else keeps it on this device.
   if (file?.kind === "cloud" && file.actor) {
-    worker = await appos.liveWorkers.open(file.actor);
+    worker = await alto.liveWorkers.open(file.actor);
     server = new ServerRepo(worker);
     repo = server;
     otherHost = !file.actor.startsWith("cloud-");

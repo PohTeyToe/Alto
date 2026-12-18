@@ -10,7 +10,7 @@
 // as the baseline app's page syncs), and the page reads what it shows again; a line under the tabs says when the file
 // can't be reached. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, cn, CommandLine, Input, SEGMENT, SEGMENT_ON, SEGMENTS } from "appos-ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -519,7 +519,7 @@ function Live({ worker, onChange }: { worker: LiveWorker; onChange: () => void }
 }
 
 /**
- * How agents post: the harvest CLI, which the app publishes beside its DID document (manifest appos.cli), and the one
+ * How agents post: the harvest CLI, which the app publishes beside its DID document (manifest alto.cli), and the one
  * line that installs it and signs it in to this file by its address (useCliLogin); or any MCP client, at the
  * file's address plus /mcp.
  */
@@ -545,14 +545,14 @@ function HowAgentsPost({ worker }: { worker: LiveWorker }) {
 async function start(): Promise<string | undefined> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor;
-    if (!id) id = (await appos.files.open({ kind: "Harvest" }))?.ids[0];
+    id = (await alto.liveFile())?.actor;
+    if (!id) id = (await alto.files.open({ kind: "Harvest" }))?.ids[0];
   } catch (e) {
     return `Open Harvest from Alto. (${errorText(e)})`;
   }
   if (!id) return "Open a Harvest file from Alto's Home.";
   try {
-    worker = await appos.liveWorkers.open(id);
+    worker = await alto.liveWorkers.open(id);
   } catch (e) {
     return errorText(e);
   }

@@ -1,4 +1,4 @@
-// Schedules for LiveWorkers: env.appos.schedule() and onSchedule(), the same on every host.
+// Schedules for LiveWorkers: env.alto.schedule() and onSchedule(), the same on every host.
 //
 // One implementation, used by the cloud's supervisor (worker.ts, AppRunner) and, through the host kit
 // (packages/host-kit/kit.ts), by any other appOS host. It needs two things from the runtime it runs on:
@@ -43,7 +43,7 @@ export const SCHEDULE_LIMITS = {
   keyChars: 256,
 } as const;
 
-/** env.appos.schedule(when, data, options). */
+/** env.alto.schedule(when, data, options). */
 export interface ScheduleOptions {
   /** Replaces any pending schedule of this LiveWorker with the same key. */
   key?: string;
@@ -77,7 +77,7 @@ export class Schedules {
   }
 
   /**
-   * env.appos.schedule(when, data, options): runs onSchedule(data) at `at` (ms). Returns the schedule's id. With
+   * env.alto.schedule(when, data, options): runs onSchedule(data) at `at` (ms). Returns the schedule's id. With
    * `options.key`, it replaces any pending schedule with that key.
    */
   async schedule(at: unknown, data: unknown, options?: unknown): Promise<string> {
@@ -102,7 +102,7 @@ export class Schedules {
     return id;
   }
 
-  /** env.appos.cancelSchedule(id). */
+  /** env.alto.cancelSchedule(id). */
   async cancel(id: unknown): Promise<boolean> {
     if (typeof id !== "string") return false;
     this.#rt.exec(`DELETE FROM schedules WHERE id = ?`, id);

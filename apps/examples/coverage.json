@@ -7,7 +7,7 @@
     "@assistant-ui/appos": [
       "CloudError",
       "LanguageModel",
-      "appos"
+      "alto"
     ],
     "@assistant-ui/appos/next": [
       "withAppOS"

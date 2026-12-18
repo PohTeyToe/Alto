@@ -233,7 +233,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
     }
   });
   // The page's first contentful paint: the shell shows the frame then rather than waiting on slow subresources at
-  // window.load. Sent only once DOMContentLoaded has run so startup module scripts calling appos.delayShow() queue
+  // window.load. Sent only once DOMContentLoaded has run so startup module scripts calling alto.delayShow() queue
   // their appos:hold message first (workers/dashboard/src/lib/sandbox.ts launch).
   const afterDomReady = (fn: () => void) => {
     if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", fn, { once: true });

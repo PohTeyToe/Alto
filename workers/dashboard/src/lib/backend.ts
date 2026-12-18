@@ -133,10 +133,10 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
 }
 
 const declaredCache = new WeakMap<ArrayBuffer, boolean>();
-/** Whether the app's manifest declares appos.actors. */
+/** Whether the app's manifest declares alto.actors. */
 const declares = (app: BackendApp) => app.hosted?.declares ?? declaresLiveWorkers(app.bundle);
 
-/** Whether a bundle's manifest declares appos.actors (read once per bundle). */
+/** Whether a bundle's manifest declares alto.actors (read once per bundle). */
 function declaresLiveWorkers(bundle: ArrayBuffer): boolean {
   let v = declaredCache.get(bundle);
   if (v === undefined) {
@@ -340,7 +340,7 @@ export function dropLiveWorkersCache(did: string) {
   }
 }
 
-/** The user's LiveWorkers of this app on every host, as the app's appos.liveWorkers.list() sees them; [] when none answers. */
+/** The user's LiveWorkers of this app on every host, as the app's alto.liveWorkers.list() sees them; [] when none answers. */
 export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[]> {
   const hosts = liveWorkerHosts();
   if (!declares(app) && hosts.length === 0) return [];
@@ -374,7 +374,7 @@ export type ShellCall = "_delete" | "_restore";
 /**
  * Who a file is shared with grows by the person's choice in appOS's Share sheet, never an app's (Simon, Dec 12): an
  * app frame's call to add members or make links (`_members` POST, `_links`, `_invite`) is refused and opens the Share
- * sheet instead, so an app built on an older SDK (appos.share() through _invite) still gets the person there. Its
+ * sheet instead, so an app built on an older SDK (alto.share() through _invite) still gets the person there. Its
  * LiveWorker id, else undefined.
  */
 const shareCallOf = (path: string) => /^\/actor\/([^/?]+)\/_(?:members|links|invite)(?:[/?]|$)/.exec(path)?.[1];
@@ -437,7 +437,7 @@ export interface McpEvent {
   payloadSchema?: unknown;
 }
 
-/** One JSON-RPC list call on a file's MCP server (appos.mcp, its /mcp): its result, from a JSON or an SSE answer. */
+/** One JSON-RPC list call on a file's MCP server (alto.mcp, its /mcp): its result, from a JSON or an SSE answer. */
 async function mcpList<T>(app: BackendApp, id: string, method: "tools/list" | "events/list", signal: AbortSignal): Promise<T> {
   const res = await actorCall(app, id, "mcp", "POST", { jsonrpc: "2.0", id: 1, method, params: {} }, signal, "application/json, text/event-stream");
   const text = await res.text();
@@ -623,7 +623,7 @@ async function accessOf(res: Response, path: string): Promise<Access | undefined
  * Serves one frame's handle port. `current` returns the app as it is now
  * (an update can replace the bundle while it runs). `onAccess` hears what
  * each call found about the person's access. `cap`: the frame of a file another
- * app shows (appos.embedFile), whose every call runs as a viewer at most
+ * app shows (alto.embedFile), whose every call runs as a viewer at most
  * (ROLE_CAP_HEADER). Returns a cleanup.
  */
 export function serveBackend(
@@ -692,7 +692,7 @@ export function serveBackend(
       if (refused) onAiRefused?.(refused);
       const access = await accessOf(res, path);
       if (access) onAccess?.(access);
-      // For the shell, not the app: the page hears its role through appos.onAccess.
+      // For the shell, not the app: the page hears its role through alto.onAccess.
       const headers = [...res.headers].filter(([k]) => !/^x-appos-(ai-|role$)/i.test(k));
       send({ op: "head", id: m.id, status: res.status, statusText: res.statusText, headers });
       if (res.body) {

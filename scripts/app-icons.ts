@@ -29,7 +29,7 @@ export function checkCatalog(publicDir: string) {
     const dir = app.feed.split("/")[0]!;
     const manifest = join(APPS, dir, "manifest.json");
     if (existsSync(manifest)) {
-      const { appos } = JSON.parse(readFileSync(manifest, "utf8")) as { appos?: { did?: string; update?: string } };
+      const { alto: appos } = JSON.parse(readFileSync(manifest, "utf8")) as { alto?: { did?: string; update?: string } };
       if (appos?.did !== app.id) wrong.push(`${app.name} is listed as ${app.id}; apps/${dir}/manifest.json says ${appos?.did}.`);
       if (appos?.update !== FEEDS + app.feed) wrong.push(`${app.name}'s feed is listed as ${FEEDS + app.feed}; apps/${dir}/manifest.json says ${appos?.update}.`);
     }
@@ -67,7 +67,7 @@ function unpublished(publicDir: string) {
   return readdirSync(APPS).flatMap((dir) => {
     const manifest = join(APPS, dir, "manifest.json");
     if (!existsSync(manifest)) return [];
-    const { name, description, appos } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; description?: string; appos?: { did?: string } };
+    const { name, description, alto: appos } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; description?: string; alto?: { did?: string } };
     if (appos?.did !== OWN_DID + dir || listed.has(appos.did)) return [];
     return [{ id: appos.did, name, description, icon: `${dir}/icon.svg`, publisher: "appos.assistant-ui.workers.dev", feed: `${dir}/updates.json`, bundle: `${dir}/${dir}.swbn` }];
   });

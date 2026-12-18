@@ -46,8 +46,8 @@ export { DEFAULT_SANDBOX, EmbedError, keepSalt, type KeepSaltOptions, type Stage
 
 /**
  * What a host can let an app do: "ai", served by `services.ai`, and "clipboard", reading the clipboard, for an app
- * that declares clipboard-read (appos.permissions) and asks for it (appos.permissions.request("clipboard")); the
- * frame may read once the app restarts (appos.restart()). The browser asks the visitor too, keyed on this page's origin.
+ * that declares clipboard-read (alto.permissions) and asks for it (alto.permissions.request("clipboard")); the
+ * frame may read once the app restarts (alto.restart()). The browser asks the visitor too, keyed on this page's origin.
  */
 export type Capability = "ai" | "clipboard";
 export type PermissionState = "granted" | "denied" | "prompt";
@@ -119,7 +119,7 @@ export interface EmbedOptions {
   onPermissionRequest?: (request: PermissionRequest) => boolean | Promise<boolean>;
   /** The bundle verified; the frame is booting it. */
   onVerified?: (app: EmbeddedApp) => void;
-  /** The app's page is ready to show (painted, with any appos.delayShow() holds released). */
+  /** The app's page is ready to show (painted, with any alto.delayShow() holds released). */
   onLoad?: (app: EmbeddedApp) => void;
   onError?: (error: EmbedError) => void;
   /** The app's console output and errors. */
@@ -257,7 +257,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       window.parent.postMessage({ type: "appos:permission", id: upId, cap: "ai", request }, "*");
     });
 
-  // What every app's frame gets (copying, the wake lock) and what the app declared (appos.permissions) go in before the
+  // What every app's frame gets (copying, the wake lock) and what the app declared (alto.permissions) go in before the
   // frame loads: allow is read at navigation. Reading the clipboard is the "clipboard" capability: in once granted,
   // never asked here.
   let declared: FramePermission[] | undefined;
@@ -305,7 +305,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       const declaresClipboard = !!declared?.includes("clipboard-read");
       switch (type) {
         case "appos:hello": {
-          // A site's frame: no file, no shell chrome (markSpace 0), and the app can tell where it runs (appos.onSite).
+          // A site's frame: no file, no shell chrome (markSpace 0), and the app can tell where it runs (alto.onSite).
           const reply = { type: "appos:hello:reply", id, did: current.id, ...(current.name !== "This app" && { name: current.name }), version: "0", site: true };
           // An app on this page's own app (nested) has no broker here: its token is its shell's to give, above.
           const broker = nested ? undefined : live.unstable_dbat;
@@ -384,7 +384,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       live = next;
       loader.setColorScheme(next.colorScheme ?? "system");
       // The frame may read the clipboard for as long as it holds the allow it loaded with: a page that stops granting it
-      // loads the app again without it, where it was (as appos.restart() does), or, still booting, opens it without.
+      // loads the app again without it, where it was (as alto.restart() does), or, still booting, opens it without.
       loader.recheckAllow();
     },
     erase: () => loader.erase(),

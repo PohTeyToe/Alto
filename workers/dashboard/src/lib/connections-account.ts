@@ -7,7 +7,7 @@
 //   Settings. Each app's decision is a grant like AI's (src/lib/permissions.ts), kept in the account so every device
 //   and the app's LiveWorkers follow it.
 // - Custom connections: a server the person chose, added in appOS's own dialog (ConnectionDialog) when an app asks
-//   (appos.connections.add), removed in Settings.
+//   (alto.connections.add), removed in Settings.
 import { authorLine, type PublisherOf } from "./publisher";
 import { shownName } from "./shown-name";
 import { accountResource, signedIn } from "./account-resource";
@@ -169,7 +169,7 @@ export function answerConnectionPrompt(id: number, added: { id: string } | undef
 }
 
 /**
- * appos.connections.add: asks the person, in appOS's own dialog, to connect `app` to the server at `target.url`. The
+ * alto.connections.add: asks the person, in appOS's own dialog, to connect `app` to the server at `target.url`. The
  * key they type, or the sign-in they make at the server, goes to the cloud from the dialog; the app gets the new
  * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (shell-actions.ts answerAddPrompt).
  */

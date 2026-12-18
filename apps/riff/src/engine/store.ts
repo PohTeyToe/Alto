@@ -14,7 +14,7 @@
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isRetryable } from "appos-ui/retry";
-import { appos, CloudError, type LiveFile, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveFile, type LiveWorker } from "@assistant-ui/appos";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
 import type { SessionState } from "@shared/protocol";
 import { restoreSessionState, Session } from "./session.ts";
@@ -157,7 +157,7 @@ export const openFile = () =>
     const file = await currentFile();
     const { actor } = file;
     if (!actor) return { id: file.id, kept: deviceKept(file.id) };
-    const worker = await appos.liveWorkers.open(actor);
+    const worker = await alto.liveWorkers.open(actor);
     const kept = fileKept(file.id, worker);
     const here = await deviceKept(file.id).load().catch(() => undefined);
     if (here) {
@@ -174,7 +174,7 @@ export const openFile = () =>
   })());
 
 /** Deletes the data of recordings the user deleted in appOS (they share this origin). */
-appos.onLiveFileRemoved(async (ids) => {
+alto.onLiveFileRemoved(async (ids) => {
   for (const id of ids) await tx("readwrite", (s) => s.delete(id)).catch(() => {});
 });
 
@@ -337,11 +337,11 @@ async function openRecording(readOnly: boolean): Promise<Recording> {
 async function currentFile(): Promise<Pick<LiveFile, "id"> & Partial<Pick<LiveFile, "kind" | "actor">>> {
   const of = (file: LiveFile | undefined) => ({ id: file?.id ?? "primary", ...(file && { kind: file.kind }), ...(file?.actor && { actor: file.actor }) });
   try {
-    return of(await appos.liveFile());
+    return of(await alto.liveFile());
   } catch (e) {
     if (e instanceof CloudError && e.code === "no-shell") return { id: "dev" };
     // A lookup that failed inside appOS is asked again; another failure shows, never another file's recording.
-    return of(await appos.liveFile());
+    return of(await alto.liveFile());
   }
 }
 

@@ -12,13 +12,13 @@ There is no install step. An app is code; its data is in files. Home shows your 
 - **Open a file** and its app opens on it, in a tab.
 - **Files from other devices**: a host lists every file with its app (`GET /files` on a host, `/api/cloud/actors` in the cloud: `{ did, name?, src }`, `src` the app's `.swbn` or update feed). The Files app shows them even when the app isn't on this device yet; opening one gets the app from `src` (only if it is that DID), then opens the file. Until then, its menu has only **Remove from Files**, and **Close to the web** for a file open to it.
 - **Open an app** (from Home, Apps, the canvas launcher, the App Store or an install link):
-  - A **file-based app** (one with `appos.extension`) goes to its tab when one of its files is open. Otherwise it opens its **start page** in a new tab. The shell draws the page, so apps need no code for it.
+  - A **file-based app** (one with `alto.extension`) goes to its tab when one of its files is open. Otherwise it opens its **start page** in a new tab. The shell draws the page, so apps need no code for it.
   - The start page shows the app's icon, name and description (the manifest's `description`). At the right end of that header (below it where the page is narrow) are **Open…** and **New file**, the shell's dialogs ([Open and New](#open-and-new)).
   - **Files** is a grid of cards: **New file** first, then every file of the app on every host and this device, each with its host and folder, "Shared" when someone else is in it, and when you opened it here. The ones opened on this device come first, newest first, then the rest by name. A filter appears past 10 files.
   - A home file comes first, marked Home. It has focus (else the first file does), so Enter opens it. With no files yet there is only New file, which says where a new one is stored.
   - Under the pointer a card has a box to select it and **More**: Share, Rename, Move to folder and Delete, as the Files app does them. Delete asks first, saying what it does: Trash in the Alto cloud, for good anywhere else. Selected cards are moved or deleted together, from a bar at the foot of the page.
   - Picking or making a file turns the tab into that file, in the same place (on the canvas, the same window).
-  - An app whose manifest says `"appos": { "startPage": true }` draws the page itself: it runs there without a file, lists its files (`appos.files.list()`), and opens or makes one in a tab of its own. Its page may rename, move, delete and share its own files (`appos.files`), as the Files app does any file.
+  - An app whose manifest says `"alto": { "startPage": true }` draws the page itself: it runs there without a file, lists its files (`alto.files.list()`), and opens or makes one in a tab of its own. Its page may rename, move, delete and share its own files (`alto.files`), as the Files app does any file.
   - **Any other app** opens on its home file, if it has one. Otherwise it opens the file or workspace you used last (opening or switching to its tab counts), or a new one.
   - A file opened from the Files app, App info, a link or a reload opens directly, with no start page.
 - **App info** (an app's menu) lists the app's files: name, where each is stored (this device, the Alto cloud or a host, shared with you or by link), its size when the host reports it (the Alto cloud does), and when you last opened it. Open one, or New.
@@ -28,29 +28,29 @@ There is no install step. An app is code; its data is in files. Home shows your 
   - "Installed" means it's in your apps, remembered with its URL and its own origin.
   - Updates are what its URL or feed serves, checked the same way, never older than a build that ran.
   - Offline, it opens once it has run on this device, with the files it read then. A file it never read says you're offline.
-  - Only a bundle with no URL (dragged, `appos push`, `appos.install`) or one signed without a file list is stored whole. Such an app moves to its URL, giving up the stored copy and keeping its data, as soon as it's installed or updated from one.
+  - Only a bundle with no URL (dragged, `appos push`, `alto.install`) or one signed without a file list is stored whole. Such an app moves to its URL, giving up the stored copy and keeping its data, as soon as it's installed or updated from one.
   - Saving apps whole for offline use is for desktop shells, later.
 - **Drag** a `.swbn` onto Alto to get the app. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
-- **From another app**: `await appos.install(bundle)` hands Alto a signed bundle's bytes, an `ArrayBuffer` of up to 32 MB that the call takes over. Alto asks in its own prompt, "Install <name> from <app>?". Install and open installs it and opens it in a tab, and the call answers `{ name, did }`; Cancel rejects with CloudError `declined`. Unsigned bundles are refused (`unsigned`). The new app is like any other: its own sandbox, its own data. Bakeoff's Play installs an app an agent built this way.
+- **From another app**: `await alto.install(bundle)` hands Alto a signed bundle's bytes, an `ArrayBuffer` of up to 32 MB that the call takes over. Alto asks in its own prompt, "Install <name> from <app>?". Install and open installs it and opens it in a tab, and the call answers `{ name, did }`; Cancel rejects with CloudError `declined`. Unsigned bundles are refused (`unsigned`). The new app is like any other: its own sandbox, its own data. Bakeoff's Play installs an app an agent built this way.
 - **Delete** a file: right-click it, long-press it on a phone, or press Delete on it. One confirm, Cancel first.
   - A file you own on a host is deleted there, for everyone who has access. In the Alto cloud it goes to **Trash** for 30 days (Home's dock → Trash, or Files → the host → Trash: Restore, Delete forever, Empty Trash), then for good. On other hosts it goes now.
   - A file shared with you can't be deleted: **Remove from Files** hides it on this device. Opening it again brings it back. To be off it everywhere, **Leave** it in its Share sheet ([Share](08-live-workers.md#share)).
   - A file on this device goes with its data. A workspace goes alone: its files stay.
-  - A home file can be deleted. The next file New makes of the app on that host is its home file again (an app without `appos.extension` makes it the next time it opens).
+  - A home file can be deleted. The next file New makes of the app on that host is its home file again (an app without `alto.extension` makes it the next time it opens).
   - A host that refuses (not the owner, offline) leaves the file, with its error under it. A file on a host the shell isn't signed in to says "Sign in to <host> to delete".
 - Remove an app (in Apps) to delete its files on this device and its code. LiveWorkers stay on their hosts, and so do its grants: Settings → App permissions still lists them, to turn off.
 - **Names and folders** belong to the host, like a filesystem's: a name is unique in its folder by name alone (not its app), and a new file takes "Draw", "Draw (2)", …. Folders only organize; sharing is per file, and there are no shared folders. The Alto cloud keeps both; other hosts and this device list files at the top for now ([Cloud backends](04-cloud.md)).
-- **A file's type is its app** (its DID), as a MIME type is: that decides what opens it. `appos.extension` in the manifest (`"md"`, `"board"`: 1 to 16 lowercase letters or digits) is only shown after the name, dimmed. It is never part of the name.
+- **A file's type is its app** (its DID), as a MIME type is: that decides what opens it. `alto.extension` in the manifest (`"md"`, `"board"`: 1 to 16 lowercase letters or digits) is only shown after the name, dimmed. It is never part of the name.
 - **A file's address** is `https://<host>/<owner's handle>/<folders>/<name>`, with the extension or without (`…/simon/notes/plan` and `…/simon/notes/plan.board` are the same file). It opens the file for its owner and the people it is shared with; anyone else finds nothing there, as at an address that names nothing. Rename or move it and its address changes. **Copy link** in Files copies it.
 
 ### Home files
 
 ```json
-{ "name": "Life Board", "appos": { "home": true, "actors": { "Board": { "main": "board.js" } } } }
+{ "name": "Life Board", "alto": { "home": true, "actors": { "Board": { "main": "board.js" } } } }
 ```
 
-- `appos.home: true`: the app has one home file per user, named after the app.
-- A file-based home app opens on its start page, its home file first, one key away (above). An app without `appos.extension`, opened from Apps or an install link, opens on its home file: the default host's, else the one another host has. If no host has one yet, the shell makes it on the default host (`appos.liveWorkers.create` of the first LiveWorker class, marked as home).
+- `alto.home: true`: the app has one home file per user, named after the app.
+- A file-based home app opens on its start page, its home file first, one key away (above). An app without `alto.extension`, opened from Apps or an install link, opens on its home file: the default host's, else the one another host has. If no host has one yet, the shell makes it on the default host (`alto.liveWorkers.create` of the first LiveWorker class, marked as home).
 - **New** makes the app's home file on the host picked there when that host has none of it yet (a file of its first LiveWorker class); on a host that has one, New makes an ordinary file. So a home file can live on any host the user picks: opened from Apps, the default host's comes first, else the one another host has.
 - A home file is an ordinary file. It is in the Files app like any other, and the app can still make more files.
 - Without the flag, an app opens its last-used file, or a new one, as above.
@@ -59,29 +59,29 @@ There is no install step. An app is code; its data is in files. Home shows your 
 ### Open and New
 
 ```js
-const picked = await appos.files.open(); // { ids: [id] } or null
-const many = await appos.files.open({ multiple: true }); // { ids, workspace } with appos.multiple
-const board = await appos.files.open({ kind: "Board" }); // only files of the app's Board class
-const made = await appos.files.create(); // { id } or null: the New dialog
-await appos.newLiveFile(); // the New dialog, then the file opens in its own tab
+const picked = await alto.files.open(); // { ids: [id] } or null
+const many = await alto.files.open({ multiple: true }); // { ids, workspace } with alto.multiple
+const board = await alto.files.open({ kind: "Board" }); // only files of the app's Board class
+const made = await alto.files.create(); // { id } or null: the New dialog
+await alto.newLiveFile(); // the New dialog, then the file opens in its own tab
 ```
 
 - The shell draws both dialogs, never the app, so a sandboxed app never sees the user's file tree: it gets only the file the user picked or made, as a browser's file picker works.
 - Both dialogs browse the same way: your hosts (when there are several), then a host's folders under breadcrumbs, then this app's files there. They start where you last made or picked a file of the app on this device, else at the default host's top. The arrow keys move through the list, Right or Enter goes in, Left goes up.
 - **Open** shows this app's files with the person's role. A file's type is its app, so only this app's files show. `kind` narrows them to one of the app's LiveWorker classes. **New…** turns it into New.
-- **New** takes a name (the app's name to start, selected, with the app's extension after it for show), a folder, and Create. **New folder** makes one there and goes in. The app's files there show dimmed. The cloud names the file uniquely in that folder ("Plan (2)" when "Plan" is taken). A host without folders or names yet lists its files at the top and names new ones after their app. `appos.newLiveFile()` goes through it for apps with LiveWorkers, then opens the file in its own tab; apps without LiveWorkers, or with no host to make one on, get a file on this device as before.
-- `appos.placement: "server"` in the manifest says the app's files work best on an always-on server (a git server, an MCP server); with no placement there's no preference. When New is on a device, it says so (agents reach the file only while that device is awake, and services like ChatGPT can't reach it at all) and offers **Create on server**, the default, which makes the file on your first server host instead, and **Create here anyway**. A server is the Alto cloud or a host that says it's always on in its sign-in metadata (`appos_always_on`). Any other host is a device.
+- **New** takes a name (the app's name to start, selected, with the app's extension after it for show), a folder, and Create. **New folder** makes one there and goes in. The app's files there show dimmed. The cloud names the file uniquely in that folder ("Plan (2)" when "Plan" is taken). A host without folders or names yet lists its files at the top and names new ones after their app. `alto.newLiveFile()` goes through it for apps with LiveWorkers, then opens the file in its own tab; apps without LiveWorkers, or with no host to make one on, get a file on this device as before.
+- `alto.placement: "server"` in the manifest says the app's files work best on an always-on server (a git server, an MCP server); with no placement there's no preference. When New is on a device, it says so (agents reach the file only while that device is awake, and services like ChatGPT can't reach it at all) and offers **Create on server**, the default, which makes the file on your first server host instead, and **Create here anyway**. A server is the Alto cloud or a host that says it's always on in its sign-in metadata (`appos_always_on`). Any other host is a device.
 - The Files app's **New file** uses the same dialog at the folder it shows, with the app to pick too; the file opens in that app.
 - A file's name is its name on its host (the cloud's Drive), else what its LiveWorker's `title()` method answers, else its title in the Files app, else the app's name.
-- The app gets only what the user picked or made there. `appos.liveWorkers.list()` still lists the app's own files.
+- The app gets only what the user picked or made there. `alto.liveWorkers.list()` still lists the app's own files.
 
 ### List and Recent
 
 ```js
-const mine = await appos.files.list(); // [{ name, folder, host, updatedAt?, openedAt?, shared, address }]
-const work = await appos.files.list({ folder: "Work/Plans" }); // "" for the top
-const lately = await appos.files.recent({ limit: 5 }); // opened on this device, newest first
-await appos.files.open(mine[0].address); // opens it in its own tab
+const mine = await alto.files.list(); // [{ name, folder, host, updatedAt?, openedAt?, shared, address }]
+const work = await alto.files.list({ folder: "Work/Plans" }); // "" for the top
+const lately = await alto.files.recent({ limit: 5 }); // opened on this device, newest first
+await alto.files.open(mine[0].address); // opens it in its own tab
 ```
 
 - An app may show its own files in its own UI: a home list, Recent, a sidebar. CodeStorage's Repositories and Draw's Boards do.
@@ -90,14 +90,14 @@ await appos.files.open(mine[0].address); // opens it in its own tab
 - `recent()` is the ones the person opened on this device, newest first (when its tab opens or is selected; made counts). `limit` is 10 unless set, 50 at most.
 - Each file has its `name`, its `folder` (the person's folders on its host, as a path; "" at the top and for a file someone shared with them), its `host` as people read it ("Alto cloud", "This device", a host's name), `updatedAt` (when it last changed, to the minute, where its host keeps that: the Alto cloud does), `openedAt` (when they last opened it here), `shared` (someone besides its owner is in it, it is someone else's, or it is shared by link) and its `address`.
 - Never its data, a LiveWorker's id or a live file's id. `address` is the file's address where it has one (the Alto cloud), which changes when it is renamed or moved; a file without one yet (another host, this device) has a stand-in, `appos:file:…`, made from its app and id but not the id. List again rather than keeping addresses.
-- `open(address)` opens the file in its own tab, as App info does; the app's frame there gets it from `appos.liveFile()`. The shell opens it only after finding that address among this app's files the person can reach now. Any other address (another app's file, one they can't reach, one that names nothing) rejects with `no-file`, the same answer for each.
-- New stays the shell's: `appos.newLiveFile()` or `appos.files.create()`.
+- `open(address)` opens the file in its own tab, as App info does; the app's frame there gets it from `alto.liveFile()`. The shell opens it only after finding that address among this app's files the person can reach now. Any other address (another app's file, one they can't reach, one that names nothing) rejects with `no-file`, the same answer for each.
+- New stays the shell's: `alto.newLiveFile()` or `alto.files.create()`.
 
 ### Workspaces
 
-- `appos.multiple: true` in the manifest: the app opens several files at once. Its picker picks several.
+- `alto.multiple: true` in the manifest: the app opens several files at once. Its picker picks several.
 - Picking several saves a workspace: a small file on this device that names the LiveWorkers, on any hosts. No app code.
-- The Files app shows the workspace instead of its files. Opening it opens the app with them all: `appos.liveFile().actors`. The app merges them.
+- The Files app shows the workspace instead of its files. Opening it opens the app with them all: `alto.liveFile().actors`. The app merges them.
 - Single-file apps are unchanged.
 - Later: workspaces on a host, so they reach your other devices.
 
@@ -108,28 +108,28 @@ Opening the same DID again updates the app and keeps its data. A share link `/a/
 Files is an app in the App Store (`did:web:appos.assistant-ui.workers.dev:apps:files`), not part of the shell. It is a file manager for your hosts: first the hosts (this device, the Alto cloud, then each saved host, empty ones too); double-click one to see its folders and files, as the host keeps them; double-click a folder to go in, a file to open it in its app. Breadcrumbs, icons or a list (kind, size, when opened), sort by name or date.
 
 - **Rename**, **Move to…** (or drag onto a folder or a breadcrumb), **Share…**, **Copy link** and **Delete** on a file's menu (right-click, "…", or F2 and Delete). Only the owner renames, moves, shares and trashes a file; for anyone else Delete removes it from their view, and it stays theirs.
-- **Duplicate** on a file you own in the Alto cloud: a copy beside it, named like "Plan (2)". **Fork into Mail…** for each [fork](02-signing.md#forks) of the file's app that you made on this device: the copy becomes a file of the fork, after Alto asks "Fork Plan into your fork of Mail? You made this fork on this device. It will read everything in Plan." An app that only says it was forked from Mail (its `appos.heritage`) is never offered. Either way the file itself stays as it is, and its sign-ins and the people it is shared with aren't copied ([Forking a file](08-live-workers.md#forking-a-file)).
+- **Duplicate** on a file you own in the Alto cloud: a copy beside it, named like "Plan (2)". **Fork into Mail…** for each [fork](02-signing.md#forks) of the file's app that you made on this device: the copy becomes a file of the fork, after Alto asks "Fork Plan into your fork of Mail? You made this fork on this device. It will read everything in Plan." An app that only says it was forked from Mail (its `alto.heritage`) is never offered. Either way the file itself stays as it is, and its sign-ins and the people it is shared with aren't copied ([Forking a file](08-live-workers.md#forking-a-file)).
 - **New folder**, and rename, move or delete a folder (an empty one), on a host that keeps folders.
 - **Trash** per host (the Alto cloud): Restore, Delete forever, Empty Trash.
 - A people icon marks a file someone besides its owner is in.
 
 ```js
-const { hosts, files, folders } = await appos.files.all(); // the Files app only
-await appos.files.openInApp(files[0].key);                 // opens it in its own app, in a tab
-await appos.files.rename(key, "Plan");                     // "name-taken" when the folder has one
-await appos.files.move(key, folders[0].id);                // "" for the top
-await appos.files.delete(key, { expect: "trash" });       // "trash" | "delete" | "remove"; "changed" if it would now do another
-await appos.files.share(key);                              // the shell's Share sheet
-await appos.files.fork(key);                               // a duplicate; resolves to its name
-await appos.files.fork(key, { into: file.forks[0].did });  // into a fork of its app; appOS asks first ("cancelled" on no)
-const trash = await appos.files.trash();                   // then restore(key), purge(key) or emptyTrash()
-await appos.files.folders.create("cloud", "Work");         // rename, move, delete
+const { hosts, files, folders } = await alto.files.all(); // the Files app only
+await alto.files.openInApp(files[0].key);                 // opens it in its own app, in a tab
+await alto.files.rename(key, "Plan");                     // "name-taken" when the folder has one
+await alto.files.move(key, folders[0].id);                // "" for the top
+await alto.files.delete(key, { expect: "trash" });       // "trash" | "delete" | "remove"; "changed" if it would now do another
+await alto.files.share(key);                              // the shell's Share sheet
+await alto.files.fork(key);                               // a duplicate; resolves to its name
+await alto.files.fork(key, { into: file.forks[0].did });  // into a fork of its app; appOS asks first ("cancelled" on no)
+const trash = await alto.files.trash();                   // then restore(key), purge(key) or emptyTrash()
+await alto.files.folders.create("cloud", "Work");         // rename, move, delete
 ```
 
-- `appos.files.all()` is read-only: each file's key, title, app (DID, name, icon, extension), host, folder, address (`url`), where it is stored, size, when it was opened, the user's role, and whether it is shared; each host's folders. Never its data, link keys or tokens. The Files app's own files are left out.
-- `appos.files.fork(key, { into })` copies a file on its host. Only the owner of a file on the Alto cloud forks it. `into` is the DID of a fork of the file's app that the user made on this device (Alto keeps that record as it makes a fork; `appos.heritage` doesn't count), one of the file's `forks` (`[{ did, name }]` in `appos.files.all()`); any other app is refused with `not-a-fork`. The Files app only asks: Alto shows the question itself and makes the copy.
-- `appos.files.delete(key, { expect })`: `expect` is what the menu showed the person. When the shell would now do something else (the file's app was installed in another tab meanwhile), it does nothing and rejects with `changed`, `details.kind` saying what Delete does now; Files asks again with that. Without `expect` it just does it.
-- `appos.files.openInApp(key)` asks the shell to open the file in its app, as App info does. It gives the caller nothing. The other calls change only where a file is and what it's called, through its host, which enforces who may.
+- `alto.files.all()` is read-only: each file's key, title, app (DID, name, icon, extension), host, folder, address (`url`), where it is stored, size, when it was opened, the user's role, and whether it is shared; each host's folders. Never its data, link keys or tokens. The Files app's own files are left out.
+- `alto.files.fork(key, { into })` copies a file on its host. Only the owner of a file on the Alto cloud forks it. `into` is the DID of a fork of the file's app that the user made on this device (Alto keeps that record as it makes a fork; `alto.heritage` doesn't count), one of the file's `forks` (`[{ did, name }]` in `alto.files.all()`); any other app is refused with `not-a-fork`. The Files app only asks: Alto shows the question itself and makes the copy.
+- `alto.files.delete(key, { expect })`: `expect` is what the menu showed the person. When the shell would now do something else (the file's app was installed in another tab meanwhile), it does nothing and rejects with `changed`, `details.kind` saying what Delete does now; Files asks again with that. Without `expect` it just does it.
+- `alto.files.openInApp(key)` asks the shell to open the file in its app, as App info does. It gives the caller nothing. The other calls change only where a file is and what it's called, through its host, which enforces who may.
 - Only the Files app's DID gets any of these; every other app gets `forbidden`. There is no prompt and no grant in Settings: the shell gives it by DID, and the DID is a did:web on Alto's own domain, so only Alto's key signs a bundle that passes as it.
 - Why an app, not a built-in: it shows the capability model can carry a system view (a signed DID, a scoped read-only API), and it ships and updates through the store like any app.
 
@@ -154,48 +154,48 @@ What works, and the limits:
 Every file of an app runs on the app's one origin, so local files share its storage. Keep them apart by the file's id:
 
 ```js
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 
-const file = await appos.liveFile();        // { id, kind: "local" | "cloud", primary, actor?, title? }
+const file = await alto.liveFile();        // { id, kind: "local" | "cloud", primary, actor?, title? }
 const key = file?.primary ? "notes" : `notes:${file.id}`;
-appos.onLiveFileRemoved((ids) => ids.forEach((id) => localStorage.removeItem(`notes:${id}`)));
-await appos.newLiveFile();                  // a new file of this app, in its own tab
-await appos.openLiveFile(otherId);          // another of its files, in its tab
+alto.onLiveFileRemoved((ids) => ids.forEach((id) => localStorage.removeItem(`notes:${id}`)));
+await alto.newLiveFile();                  // a new file of this app, in its own tab
+await alto.openLiveFile(otherId);          // another of its files, in its tab
 ```
 
 - The app's first file is `primary`. It owns what the origin stored before files existed, so apps keep their data.
-- A cloud file is a LiveWorker someone shared: open it with `appos.liveWorkers.open(file.actor)`. See [LiveWorkers](08-live-workers.md).
-- **Browser storage is a cache.** localStorage and IndexedDB in an app's frame can go at any time: Safari clears them every time it quits, and every browser keeps them apart for each site the app is embedded in. Keep anything that must last in a file on a host: a LiveWorker (`appos.newLiveFile()`, `appos.liveWorkers.open(file.actor)`, [LiveWorkers](08-live-workers.md)) or a file shared by link (`appos.shareFile`, below). Rebuild the cache from there.
+- A cloud file is a LiveWorker someone shared: open it with `alto.liveWorkers.open(file.actor)`. See [LiveWorkers](08-live-workers.md).
+- **Browser storage is a cache.** localStorage and IndexedDB in an app's frame can go at any time: Safari clears them every time it quits, and every browser keeps them apart for each site the app is embedded in. Keep anything that must last in a file on a host: a LiveWorker (`alto.newLiveFile()`, `alto.liveWorkers.open(file.actor)`, [LiveWorkers](08-live-workers.md)) or a file shared by link (`alto.shareFile`, below). Rebuild the cache from there.
 - **Alto moves a file on this device to a host.** In an app with LiveWorkers, a file made while signed out lives on this device.
   - The next time it opens with a host that takes it, Alto makes a LiveWorker of the app's first class on the host where the person's new files go, as New would have. The file is that LiveWorker from then on, under the same `liveFile().id`.
   - The app never asks for the move or picks the host: it opens `file.actor` when there is one. An app that kept something for the file in its frame moves it into the LiveWorker when it finds both, then deletes it there.
   - `actor` is missing while no host can take the file (signed out, offline), and the file stays on this device.
-  - Alto moves only the files of an app whose manifest says it does that, `"appos": { "movesIn": true }`; any other app's file on this device stays there. An app sets it once its build moves in what it kept, or has nothing kept to move. Alto also moves the files of its own apps' older builds that move their data in.
+  - Alto moves only the files of an app whose manifest says it does that, `"alto": { "movesIn": true }`; any other app's file on this device stays there. An app sets it once its build moves in what it kept, or has nothing kept to move. Alto also moves the files of its own apps' older builds that move their data in.
 - Deleting an app's last local file erases its origin's storage. Deleting one of several tells the app at its next launch (`onLiveFileRemoved`), since only it knows where that file's data is.
-- An app that lists its own files uses `appos.files.list()` and opens one with `appos.files.open(address)` ([List and Recent](#list-and-recent)). `appos.openLiveFile(id)` opens one by the id `liveFile()` gave it, as App info does. An id that isn't one of the app's files gets `no-file`.
+- An app that lists its own files uses `alto.files.list()` and opens one with `alto.files.open(address)` ([List and Recent](#list-and-recent)). `alto.openLiveFile(id)` opens one by the id `liveFile()` gave it, as App info does. An id that isn't one of the app's files gets `no-file`.
 
 ## Files shared by link
 
 An app whose file is one text value in its own format (Markdown, JSON) can share it by link, with no LiveWorker. Markdown's Copy link does.
 
 ```js
-const { url, created } = await appos.shareFile(text); // this file, moved to the appOS cloud: its link
-const file = await appos.liveText();                  // undefined while the file isn't shared by link
+const { url, created } = await alto.shareFile(text); // this file, moved to the appOS cloud: its link
+const file = await alto.liveText();                  // undefined while the file isn't shared by link
 const first = await file.loaded();
 file.onChange((text) => show(text));                  // someone else's write
 file.save(next);                                      // replaces the text for everyone
 file.onStatus((s) => showStatus(s.state));            // "connecting", "live" (with peers), "offline", "error"
 ```
 
-- `appos.shareFile(data)` moves the file this frame runs, a file on this device, to the Alto cloud as a live file holding `data` (text, at most 512 KB), and answers its link: `https://…/f/<id>#k=<key>`. Already shared, it answers the same link with `created: false`. A LiveWorker's file is refused (`bad-request`): share it with `appos.share`.
+- `alto.shareFile(data)` moves the file this frame runs, a file on this device, to the Alto cloud as a live file holding `data` (text, at most 512 KB), and answers its link: `https://…/f/<id>#k=<key>`. Already shared, it answers the same link with `created: false`. A LiveWorker's file is refused (`bad-request`): share it with `alto.share`.
 - Anyone with the link opens the file and edits it, with no sign-in. There is no owner, no roles and no read-only link. The key stays in the link's `#` part, so no server sees it. To stop sharing, delete the file.
-- `appos.liveText()` connects to it and answers a `LiveText`: `loaded()`, `data`, `save(text)`, `saving`, `onChange(fn)`, `onStatus(fn)`, `url` and `close()`. Alto holds the connection and the key. Undefined when the file isn't shared by link.
+- `alto.liveText()` connects to it and answers a `LiveText`: `loaded()`, `data`, `save(text)`, `saving`, `onChange(fn)`, `onStatus(fn)`, `url` and `close()`. Alto holds the connection and the key. Undefined when the file isn't shared by link.
 - A save replaces the text for everyone, and the last one wins: nothing is merged. A save the cloud hasn't confirmed is sent again after a reconnect.
 - 50 people can have one file open. A file nobody opened for 90 days is deleted.
 
 A **file link** carries a small file in the link itself: `/a/<app DID>/<name>#d=<data>`, the data base64url, up to 256 KB of it. Lightbox takes a scene source's URL from one.
 
-- Opening one makes this device's file for `<name>`, or reopens it. `appos.launchData()` answers the link's `<data>` as it is, base64url, the first time it is called: the app decodes it into its own format. After that, or when no file link opened the app, it is undefined. `launchData()` is deprecated, and file links go in the next release: nothing makes them now. Share a live file instead.
+- Opening one makes this device's file for `<name>`, or reopens it. `alto.launchData()` answers the link's `<data>` as it is, base64url, the first time it is called: the app decodes it into its own format. After that, or when no file link opened the app, it is undefined. `launchData()` is deprecated, and file links go in the next release: nothing makes them now. Share a live file instead.
 - Reopening the link reopens the same file, so fill the file only when it is new.
 - The data came from a link: treat it as untrusted input.
 
@@ -205,15 +205,15 @@ An app can show a page of another app inside its own: the Board's composer in Bl
 
 ```js
 // In the app that shows it: a box for it, and what is selected here.
-const composer = appos.embed(slot, "did:web:assistant-ui.com:apps:board", "/composer");
-appos.setSelection({ address, lines: [12, 14], text });   // or null
+const composer = alto.embed(slot, "did:web:assistant-ui.com:apps:board", "/composer");
+alto.setSelection({ address, lines: [12, 14], text });   // or null
 composer.remove();
 
 // In the page that is shown: what is selected in the app that shows it, now and as it changes.
-appos.onSelection((s) => s && quote(s.text, s.address, s.lines, s.app.name));
+alto.onSelection((s) => s && quote(s.text, s.address, s.lines, s.app.name));
 ```
 
-- The app lists the pages it offers in its manifest: `"appos": { "embeddable": ["/composer"] }`. No other page of it shows.
+- The app lists the pages it offers in its manifest: `"alto": { "embeddable": ["/composer"] }`. No other page of it shows.
 - The shell runs the page as a frame of its own app, with its own storage, files and grants (the person's last-opened file of it on this device, never a new one), over the slot. The app that shows it never holds that frame: it can't read it, navigate it or cover it.
 - The slot keeps its width; its height becomes the page's (its body's). A shown page keeps its body as tall as what it shows.
 - A selection is the words (at most 20,000 characters), the address of what they are in, and their first and last line there. The shell adds the app it came from, and gives it only to the pages that app shows.
@@ -221,17 +221,17 @@ appos.onSelection((s) => s && quote(s.text, s.address, s.lines, s.app.name));
 
 ### A file in another app
 
-An app can show a file inside its own, in the app that opens it: a team's calendar in a plan, live. It names the file by its address (its link: `appos.files.list()` and the Files app give it); Alto does the rest.
+An app can show a file inside its own, in the app that opens it: a team's calendar in a plan, live. It names the file by its address (its link: `alto.files.list()` and the Files app give it); Alto does the rest.
 
 ```js
-const week = appos.embedFile(slot, "https://appos.assistant-ui.workers.dev/simon/team.cal");
+const week = alto.embedFile(slot, "https://appos.assistant-ui.workers.dev/simon/team.cal");
 week.remove();
 ```
 
-- The file's app says its files may be shown inside other apps, in its manifest: `"appos": { "embeddableFiles": true }`. A file of an app that doesn't shows "Can't open this file" ("This app doesn't allow its files to be shown in other apps"). An app opts in when its files make sense to see from elsewhere and look right read-only.
+- The file's app says its files may be shown inside other apps, in its manifest: `"alto": { "embeddableFiles": true }`. A file of an app that doesn't shows "Can't open this file" ("This app doesn't allow its files to be shown in other apps"). An app opts in when its files make sense to see from elsewhere and look right read-only.
 - Alto, not the app that shows it, finds the file at the address and the app it opens in, and checks the person here may open it. Then it runs that app's frame on the file over the slot, as `embed` runs a page, with its own storage and grants. It stays live as the file changes.
 - A shown file is read-only: its frame runs as a viewer, whatever the person's role, the owner's too. Its calls are capped at viewer (the app's backend sees `viewer` in its caller's roles, a LiveWorker's `roles` say `viewer`), and it can't rename, share or delete the file, or make a new one. So nothing clicked in the slot changes the file, wherever the app that shows it lays the slot. The person opens the file itself to change it.
 - The app that shows it gets only `{ remove() }`: not the file's data, its app or a token. The file doesn't go to the person's Recent; it was shown, not opened.
 - A file the person can't open (nothing at the address, not shared with them, signed out, its app not to be had or not opted in) shows "Can't open this file" and why, in the slot. Nothing is thrown in the app that shows it.
-- The slot keeps the size the app gives it: unlike a shown page's, the file's height doesn't come back, since it would say whether the file opened. `appos.setSelection` reaches the file's frame as it reaches a shown page.
+- The slot keeps the size the app gives it: unlike a shown page's, the file's height doesn't come back, since it would say whether the file opened. `alto.setSelection` reaches the file's frame as it reaches a shown page.
 - An address is a file in the Alto cloud. A file kept only on another host, or on this device, has none yet.

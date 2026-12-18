@@ -1,10 +1,10 @@
-// The values env.appos's platform calls carry between a boxed LiveWorker and its host (box.ts boxPlatform, box-entry.ts),
+// The values env.alto's platform calls carry between a boxed LiveWorker and its host (box.ts boxPlatform, box-entry.ts),
 // as JSON: bytes, dates, undefined and numbers JSON has no word for as tagged objects. Any view of bytes but a
 // Uint8Array (a DataView, a Float64Array) comes back as a Uint8Array of its bytes. Each side reads the other's as
 // JSON and nothing more, so a box can send its host no value the host didn't expect. Run in the box as it is too.
 
 /**
- * env.appos's platform calls (workers/cloud/runtime.ts RUNTIME), by name: what a box may ask its host. boxPlatform
+ * env.alto's platform calls (workers/cloud/runtime.ts RUNTIME), by name: what a box may ask its host. boxPlatform
  * offers no others and box-entry.ts makes no others; a call RUNTIME makes that this list lacks never reaches a box.
  */
 export const PLATFORM_CALLS: readonly string[] = [

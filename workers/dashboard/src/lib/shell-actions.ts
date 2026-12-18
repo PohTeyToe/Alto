@@ -34,7 +34,7 @@ export function mayAct(appId: string, now = Date.now()): boolean {
 export const RATE_LIMITED = `Too many requests to Alto at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
 /**
- * appos.connections.add after the person cancelled the app's dialog: refused ("rate-limited", no dialog) for
+ * alto.connections.add after the person cancelled the app's dialog: refused ("rate-limited", no dialog) for
  * ADD_PAUSE_MS, so an app can't ask again and again, each dialog cancelled slower than the limit above notices.
  * Kept in this tab's memory: reloading appOS ends it.
  */

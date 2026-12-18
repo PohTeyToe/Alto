@@ -39,7 +39,7 @@
       "TrashedFile",
       "VoiceEvent",
       "aiCall",
-      "appos",
+      "alto",
       "backend",
       "default",
       "explain"
@@ -69,6 +69,7 @@
     ]
   },
   "approvedBy": {
-    "./statewire": "Simon, Dec 15, AUI-1009 step 13: Statewire for appOS apps ships as this entry, not as a package of its own"
+    "./statewire": "Simon, Dec 15, AUI-1009 step 13: Statewire for appOS apps ships as this entry, not as a package of its own",
+    ".": "Simon, Dec 17, AUI-1052 steps 5-6: the app API's object is alto (was appos), with no appos alias"
   }
 }

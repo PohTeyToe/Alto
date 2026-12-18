@@ -3,7 +3,7 @@
 // the deck (every slide, small), Edit (the Markdown beside the slide the caret is in) and Present (one slide filling
 // the frame). Drawn with appos-ui, as the Baseline is: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, cn } from "appos-ui";
 import { Offline, useCanWrite, Waiting } from "appos-ui/live";
@@ -589,7 +589,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
           </div>
         )}
         <footer className={cn("pt-4 pb-8 text-meta text-muted-foreground", !slides.length && "text-center")}>
-          <p>Agents reach this deck with the Alto CLI: appos attach &lt;this file's link, from Share&gt;.</p>
+          <p>Agents reach this deck with the Alto CLI: alto attach &lt;this file's link, from Share&gt;.</p>
         </footer>
       </main>
     </div>
@@ -621,13 +621,13 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Slides" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Slides" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Slides from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a deck from Alto's Home, or make one with New file." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

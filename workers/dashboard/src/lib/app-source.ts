@@ -1,13 +1,13 @@
 // An app's source says where it came from and how it behaves under updates (Simon, Dec 14, AUI-964). It is a DID URL:
 //   did:web:x                      follows the domain: the feed its DID document names (AppOSUpdates). A did:plc is
 //                                  the same.
-//   did:key:z                      a did:key app: the feed in its bundle (appos.update), if it names one.
+//   did:key:z                      a did:key app: the feed in its bundle (alto.update), if it names one.
 //   did:key:z?updateFeed=did:web:x pinned to a key (App info, "Pin to this key"): still the app did:web:x, on the same
 //                                  origin with the same data, but this shell moves it only to builds key z signed.
 //                                  The pin only narrows: x's document still decides whether a build runs at all (a
 //                                  key it stops listing, its minimumBuild floor), on the copy's own origin, which is
 //                                  never told of the pin. A copy that should outlive its domain's say is a fork.
-//   Uploaded file                  an uploaded build with nothing to follow (a did:key bundle without appos.update):
+//   Uploaded file                  an uploaded build with nothing to follow (a did:key bundle without alto.update):
 //                                  it changes only when installed again.
 // An upload is an install like any other: a did:web build uploaded is did:web:x and follows its feed (an update still
 // replaces it only with a higher build). It is stored as AppSource { kind: "did", value: "<DID URL>" }. A push,
@@ -54,7 +54,7 @@ export function sourceDid(app: Sourced): string | undefined {
 
 /**
  * `source` as stored for an app `did` with its bundle's feed `bundleFeed`: a URL becomes the DID, and so does an
- * uploaded file that has a feed to follow (any but a did:key without appos.update). Anything else stays.
+ * uploaded file that has a feed to follow (any but a did:key without alto.update). Anything else stays.
  */
 export function didSource(source: AppSource, did: string, bundleFeed?: string): AppSource {
   const id = parseDid(did);

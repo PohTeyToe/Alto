@@ -6,7 +6,7 @@ Every app runs on its own sandbox origin, served by a service worker from the bu
 
 Apps run at `https://<app-key>.apps.auiusercontent.com`. `auiusercontent.com` is on the Public Suffix List, so each app is its own site: no shared cookies or storage between apps, or with Alto.
 
-An app's companion origin, `https://<app-key>-companion.apps.auiusercontent.com`, is a site of its own too. The sandbox's service worker serves the app's verified bundle there for code the app runs but doesn't trust, such as the Code app's VS Code extensions, on storage apart from the app's. The same wildcard host and certificate cover it. It opens only the pages the app's manifest lists in `appos.companion`, in frames of the app, and serves only the bundle the app vouches for; erasing the app erases it too.
+An app's companion origin, `https://<app-key>-companion.apps.auiusercontent.com`, is a site of its own too. The sandbox's service worker serves the app's verified bundle there for code the app runs but doesn't trust, such as the Code app's VS Code extensions, on storage apart from the app's. The same wildcard host and certificate cover it. It opens only the pages the app's manifest lists in `alto.companion`, in frames of the app, and serves only the bundle the app vouches for; erasing the app erases it too.
 
 Build the dashboard with the sandbox origin template:
 
@@ -33,9 +33,9 @@ Any page may frame an app, and every page gets the same protocol: Alto, any http
 Optional on both sides: an app or a shell that leaves them out works as before.
 
 - A shell can move an app to a route after boot: `{ type: "appos:navigate", path }`. The sandbox's script does it for every app: `history.pushState`, then `popstate`, so the app's router follows. Only paths on the app's own origin. Nothing happens when the app is already there.
-- `appos.setBadge(count)` asks the shell to show a count on the app's tile or tab; `0` clears it. A shell may ignore it. Alto doesn't show it yet.
-- `await appos.markSpace()`: the CSS px of the shell's own chrome over the start of the app's header, to pad it by. 0 in Alto.
-- `appos.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@assistant-ui/appos-host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
+- `alto.setBadge(count)` asks the shell to show a count on the app's tile or tab; `0` clears it. A shell may ignore it. Alto doesn't show it yet.
+- `await alto.markSpace()`: the CSS px of the shell's own chrome over the start of the app's header, to pad it by. 0 in Alto.
+- `alto.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@assistant-ui/appos-host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
 
 ## Development
 

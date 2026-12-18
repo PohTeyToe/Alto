@@ -2,11 +2,11 @@
 // swbn/updates.ts; this file schedules checks and applies updates.
 //
 // An app takes part when its signed manifest names an update manifest
-// (appos.update). Other apps (made here, dev apps, did:key apps without
+// (alto.update). Other apps (made here, dev apps, did:key apps without
 // one) update only by being installed or pushed again, or, opened on a
 // host's file, to the newer build that host names (appForHostFile).
 //
-// Channels: the manifest may name more feeds (appos.channels, like beta).
+// Channels: the manifest may name more feeds (alto.channels, like beta).
 // App info picks one per device, or a custom feed URL; the URL rules and
 // every install check stay the same whichever feed it is.
 //
@@ -21,7 +21,7 @@
 // Recheck at activation, once no other pane or tab is running the app.
 // Explicit installs and "Update to join" still switch builds immediately.
 //
-// A build whose appos.network lists a host the installed one doesn't is never installed on its own, whichever way it
+// A build whose alto.network lists a host the installed one doesn't is never installed on its own, whichever way it
 // came (a feed, a host's file, the cloud's build): it is held (UpdateState.held) and appOS asks as the app next opens,
 // naming the new hosts (askHeld). Allow installs it; Not now keeps the installed build until the app opens again.
 //
@@ -105,7 +105,7 @@ type FeedFields = Pick<AppSummary, "updateUrl" | "channels" | "updates" | "bundl
 
 /**
  * The app's stable feed: its DID document's AppOSUpdates entry, as this shell last read it (its identity check, every
- * KEYS_RECHECK_MS while the app runs), else the bundle's appos.update (identity.ts followedFeed). An app opened by URL
+ * KEYS_RECHECK_MS while the app runs), else the bundle's alto.update (identity.ts followedFeed). An app opened by URL
  * follows the URL, not a feed.
  */
 const withStable = (app: FeedFields) => ({ ...app, updateUrl: app.followsUrl ? undefined : followedFeed(app.bundleId, app.trust?.identity, app.updateUrl) });
@@ -124,7 +124,7 @@ export function feedUrl(app: FeedFields): string | undefined {
 }
 
 /**
- * The channels App info offers: "stable" (withStable: the DID's feed, else appos.update) if the app has one,
+ * The channels App info offers: "stable" (withStable: the DID's feed, else alto.update) if the app has one,
  * then the manifest's channels this dashboard may fetch.
  */
 export function channelOptions(app: FeedFields): { name: string; url: string }[] {
@@ -278,7 +278,7 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
 /**
  * Whether the app's copy may run `bundle`, a signed build of it, asked of the copy's own origin in a hidden boot page
  * (appos:stage, not stored, newer than nothing): the copy keeps which builds it may run (its floor, from each build's
- * appos.minimumBuild, and the build that ran under each number), not the shell. Rejects with the copy's reason.
+ * alto.minimumBuild, and the build that ran under each number), not the shell. Rejects with the copy's reason.
  */
 export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise<void> {
   const { url } = await bootTarget(app);
@@ -292,7 +292,7 @@ export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise
 /**
  * The checks every update makes of a build it found, before its signatures (stage, readHosted): signed as this app,
  * the hash and release its feed entry named (when it came from one), and newer than the installed build. Last, one
- * whose appos.network adds hosts throws NetworkHeld (`via`: where it is installed from once allowed), unless the
+ * whose alto.network adds hosts throws NetworkHeld (`via`: where it is installed from once allowed), unless the
  * person allowed this very build.
  */
 function checkUpdate(
@@ -812,7 +812,7 @@ const UPDATE_NOW_MIN_MS = 15_000;
 const askedAt = new Map<string, number>();
 
 /**
- * The app asks for its newest build now (appos.checkForUpdate: its server
+ * The app asks for its newest build now (alto.checkForUpdate: its server
  * said it is too old, or it came back into view). Its feed is checked and
  * what the feed lists is applied at once, whatever the update setting: the
  * frame relaunches with it. Only the app's own feed counts (the same checks

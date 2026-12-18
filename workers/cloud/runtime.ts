@@ -1,6 +1,6 @@
 // The modules the Worker Loader gets for an app backend: the app's own
 // verified module (app.js), a small platform module (appos.js) that
-// wraps each declared class, and the built-ins it imports (appos-prims.js). The wrapper gives the class `env.appos`, runs
+// wraps each declared class, and the built-ins it imports (appos-prims.js). The wrapper gives the class `env.alto`, runs
 // requests with the caller the supervisor verified, and adds the
 // __appos* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
@@ -78,7 +78,7 @@ const UNATTACHED_HEADER = __UNATTACHED_HEADER__;
 const UNATTACHED_ANSWER = freeze({ [UNATTACHED]: true });
 // A method the class doesn't have, or one that can't be called, is answered so, not thrown (FACET_NO_METHOD in runtime.ts).
 const NO_METHOD = __NO_METHOD__;
-// Host-owned sign-in (oauth-signin.ts), the file's side: env.appos.oauth(def).token() for the backend, and the supervisor's
+// Host-owned sign-in (oauth-signin.ts), the file's side: env.alto.oauth(def).token() for the backend, and the supervisor's
 // __apposOAuth. The PKCE verifier, the tokens and the last outcome are kept here, in the file's own storage, sealed with
 // the host's sealing key for this app; the client is the publisher's (its secrets, under the names def gives) or the one
 // the file's owner gave the host. A flow waits OAUTH_FLOW_MS (oauth-signin.ts) for its code.
@@ -512,7 +512,7 @@ function stampOf(headers) {
   const via = get("x-appos-via");
   const grant = get("x-appos-grant");
   const ticket = get("x-appos-ticket");
-  // The app's own page, on its direct call: the origin the platform checked against the app's token (env.appos.origins).
+  // The app's own page, on its direct call: the origin the platform checked against the app's token (env.alto.origins).
   const origin = get("x-appos-origin");
   return {
     user,
@@ -528,8 +528,8 @@ function stampOf(headers) {
 /** Whether re (no g or y flag) matches s, with RegExp's exec as it was before app code ran. */
 const matches = (re, s) => typeof s === "string" && apply(REGEXP_EXEC, re, [s]) !== null;
 
-// env.appos.connections' ticket for the request being served (x-appos-ticket, or the RPC's caller): the supervisor's
-// handle on the person it runs for, valid while that request runs. The app never needs it: env.appos.connections
+// env.alto.connections' ticket for the request being served (x-appos-ticket, or the RPC's caller): the supervisor's
+// handle on the person it runs for, valid while that request runs. The app never needs it: env.alto.connections
 // sends it.
 const TICKET_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const BLOB_PART_BYTES = __BLOB_PART_BYTES__;
@@ -537,14 +537,14 @@ const GITHUB_API = "https://api.github.com";
 const PERMISSIONS = ["admin", "maintain", "push", "triage", "pull"];
 const LEVELS = { push: "write", pull: "read" };
 
-/** An error with appOS's code, as env.appos.connections throws it. */
+/** An error with appOS's code, as env.alto.connections throws it. */
 function codedError(code, message) {
   const e = new Error(message);
   e.code = code;
   return e;
 }
 
-/** env.appos.connections (apps/examples/gallery/docs/01-spec/10-connections.md), and env.appos.github, which is its "github" connection. */
+/** env.alto.connections (apps/examples/gallery/docs/01-spec/10-connections.md), and env.alto.github, which is its "github" connection. */
 function makeConnections(platform) {
   const ask = async (op, input) => {
     const p = platform();
@@ -618,10 +618,10 @@ function makeConnections(platform) {
 // never gets it.
 function makeAppos(state) {
   const platform = () => {
-    if (!state.platform) throw new Error("env.appos is ready once the first request arrives, not in the constructor.");
+    if (!state.platform) throw new Error("env.alto is ready once the first request arrives, not in the constructor.");
     return state.platform;
   };
-  // In a backend's constructor: every env.appos call that answers with a promise (schedule, cancelSchedule, notify,
+  // In a backend's constructor: every env.alto call that answers with a promise (schedule, cancelSchedule, notify,
   // removeNotification, members, webhookUrl, signUrl, sealKey, profiles, people) waits there until the platform attaches, which the host does
   // before its first call into the backend (worker.ts #withFacet), and then goes on as anywhere. The rest (identity,
   // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
@@ -672,7 +672,7 @@ function makeAppos(state) {
      */
     get identity() {
       const info = state.info;
-      if (!info) throw new Error("env.appos.identity is ready once the first request arrives.");
+      if (!info) throw new Error("env.alto.identity is ready once the first request arrives.");
       const now = current();
       // Code run for a caller answers as that caller. One with no user the platform vouches for (the open web, a signed
       // URL, a WebSocket event with no person behind it, a webhook delivery, an access change) is nobody, never the
@@ -682,7 +682,7 @@ function makeAppos(state) {
     },
     /** { className, name, owner } of this LiveWorker (its key is name). */
     get instance() {
-      if (!state.info) throw new Error("env.appos.instance is ready once the first request arrives.");
+      if (!state.info) throw new Error("env.alto.instance is ready once the first request arrives.");
       return state.info.instance;
     },
     /** The version of this backend now running. */
@@ -703,7 +703,7 @@ function makeAppos(state) {
       const c = current();
       if (!c || !c.user) return c;
       // The grant and the connections ticket are the platform's own handles, not the app's to know; the page's origin
-      // is env.appos.origins's.
+      // is env.alto.origins's.
       const { grant: _g, ticket: _t, origin: _o, ...rest } = c;
       return Object.freeze({ ...rest, role: c.roles?.[0] });
     },
@@ -744,7 +744,7 @@ function makeAppos(state) {
     /**
      * notify({ title, body?, user?, key? }): a notice for a user of this instance (the owner by default) in their appOS
      * Inbox, which opens this file when tapped, and pushed to their devices if they allowed the app notifications (an
-     * app that lists "notifications" in appos.apis). A newer notice with the same key replaces it.
+     * app that lists "notifications" in alto.apis). A newer notice with the same key replaces it.
      */
     notify(message) {
       return later((p) => p.notify(message));
@@ -828,7 +828,7 @@ function makeAppos(state) {
       });
     },
     /**
-     * The person's accounts at other services through appOS, for an app whose manifest declares appos.connections
+     * The person's accounts at other services through appOS, for an app whose manifest declares alto.connections
      * (apps/examples/gallery/docs/01-spec/10-connections.md): list() and fetch(id, url, init), with a token or key the app never sees.
      * Undefined on a host without the service.
      */
@@ -1032,7 +1032,9 @@ function wrap(Base, name) {
       }
       unsealing = { real: ctx, sealed };
       try {
-        this.#app = construct(Base, [sealed, { ...env, appos: makeAppos(state) }]);
+        // env.alto, and the same object as env["appos"] for builds from before the rename (their signed code names it).
+        const alto = makeAppos(state);
+        this.#app = construct(Base, [sealed, { ...env, alto, appos: alto }]);
       } finally {
         unsealing = null;
       }
@@ -1148,15 +1150,15 @@ function wrap(Base, name) {
         return run({ user: undefined, roles: [], webhook: true }, () => app.onWebhook(clean));
       }
       const stamp = stampOf(hs);
-      // The connections ticket is taken off the request handed to the app (env.appos.connections sends it).
+      // The connections ticket is taken off the request handed to the app (env.alto.connections sends it).
       if (header(request, "x-appos-ticket") !== null) {
         const headers = new Headers(request.headers);
         headers.delete("x-appos-ticket");
         request = new Request(request, { headers });
       }
-      // The file's MCP server (appos.mcp): the platform's /mcp reaches onMcp(request), never
+      // The file's MCP server (alto.mcp): the platform's /mcp reaches onMcp(request), never
       // fetch(), and only with a caller the platform verified. The supervisor refuses it for a build that doesn't
-      // declare appos.mcp, and every other spelling of the segment (/MCP, /mcp/x) before it gets here.
+      // declare alto.mcp, and every other spelling of the segment (/MCP, /mcp/x) before it gets here.
       if (new URL(request.url).pathname === "/mcp") {
         if (typeof app.onMcp !== "function") return Response.json({ error: "no-onmcp", message: "This backend has no onMcp(request)." }, { status: 404 });
         if (!stamp) return Response.json({ error: "signed-out", message: "Sign in through Alto." }, { status: 401 });
@@ -1271,7 +1273,7 @@ export const STRING_SPLIT = String.prototype.split;
 export const REGEXP_EXEC = RegExp.prototype.exec;
 
 // WebSockets the app accepts itself (server.accept(), not ctx.acceptWebSocket), each with the context it was accepted
-// in: its listeners run in that context, so env.appos answers as the person whose request accepted it, and the
+// in: its listeners run in that context, so env.alto answers as the person whose request accepted it, and the
 // platform finds it by that person (appos.js #close). Set up before app.js runs, with the built-ins as they were then.
 // What it exports is the app's own sockets and the contexts they were accepted in: nothing the app didn't have.
 const WM = WeakMap;

@@ -8,7 +8,7 @@
 // A viewer of a file on a host only reads it: no Edit, no Import.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
-import { appos, CloudError, type LiveText, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveText, type LiveWorker } from "@assistant-ui/appos";
 import { isRetryable } from "appos-ui/retry";
 import { copyText, Button } from "appos-ui";
 import { beginAt, findAgain } from "appos-ui/find-again";
@@ -84,7 +84,7 @@ function nameFile() {
   document.title = title ?? "Markdown";
   if (title && title !== lastTitle) {
     lastTitle = title;
-    void appos.setTitle(title).catch(() => {});
+    void alto.setTitle(title).catch(() => {});
   }
 }
 
@@ -257,7 +257,7 @@ async function place(incoming: string) {
     return;
   }
   try {
-    const made = await appos.newLiveFile();
+    const made = await alto.newLiveFile();
     // The new file takes it from here: on a host, it moves into the file (moveIn).
     if (made) await saveDoc(made.id, incoming);
   } catch {
@@ -273,7 +273,7 @@ async function importFile(file: File) {
 
 async function newDocument() {
   try {
-    await appos.newLiveFile();
+    await alto.newLiveFile();
   } catch {
     say("Open Markdown from Alto to make new documents.");
   }
@@ -282,14 +282,14 @@ async function newDocument() {
 async function share() {
   await flush();
   // A file on a host is shared in appOS's Share sheet: its people, their roles and its links.
-  if (worker) return appos.share(worker.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
+  if (worker) return alto.share(worker.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
   if (!text.trim()) return say("Nothing to share yet.");
   let url: string;
   try {
     if (live) url = live.url;
     else {
-      url = (await appos.shareFile(text)).url;
-      const file = await appos.liveText();
+      url = (await alto.shareFile(text)).url;
+      const file = await alto.liveText();
       if (file) await adopt(file);
       // This document open in another window joins the live file too, or what it saves stays on this device only.
       channel.postMessage({ type: "shared", id });
@@ -350,7 +350,7 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
 
 /** Another window shared this document: this one edits the live file from now on, as one opened after would. */
 async function join() {
-  const file = await appos.liveText().catch(() => undefined);
+  const file = await alto.liveText().catch(() => undefined);
   if (!file) return;
   if (live) return file.close();
   // Typing not yet saved goes to the live file with its save.
@@ -387,7 +387,7 @@ async function moveIn() {
 
 /** A file on a host: its text is the LiveWorker's. */
 async function startOnHost(actor: string) {
-  worker = await appos.liveWorkers.open(actor);
+  worker = await alto.liveWorkers.open(actor);
   const doc = await worker.call<{ text: string; rev: number }>("read");
   rev = doc.rev;
   text = saved = doc.text;
@@ -401,7 +401,7 @@ async function start() {
   const here = await currentFile();
   id = here.id;
   // A live file: the cloud's copy wins; this device's copy shows meanwhile.
-  const file = await appos.liveText().catch(() => undefined);
+  const file = await alto.liveText().catch(() => undefined);
   // Any other file is on a host: appOS moves one on this device to the person's host as soon as one takes it (signed
   // in), since this origin's storage is only a cache. Signed out, it stays here.
   const actor = file ? undefined : here.actor;
@@ -431,7 +431,7 @@ async function start() {
   } else if (rec) text = rec.text;
   else {
     // A file link (/a/<did>/<name>#d=…) fills a new file once.
-    const data = appos.launchData();
+    const data = alto.launchData();
     if (data) {
       try {
         text = await decodeDoc(data);

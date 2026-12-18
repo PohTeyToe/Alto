@@ -133,7 +133,7 @@ export function liveWorkerHosts(): LiveWorkerHost[] {
 /**
  * Whether a host is an always-on server: the appOS cloud, or a host whose sign-in metadata says so (alwaysOn). Any
  * other is a device: a computer that sleeps, which agents reach only while it's awake. The New dialog warns before
- * an app with appos.placement "server" makes a file on one.
+ * an app with alto.placement "server" makes a file on one.
  */
 export function isServerHost(host: string): boolean {
   return host === CLOUD || hosts.get(host)?.alwaysOn === true;
@@ -166,7 +166,7 @@ export interface CloudSide {
   /** The handle path under /api/cloud/app/v1, as the cloud worker reads it. */
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;
   signedIn(): Promise<boolean>;
-  /** Whether the app's manifest declares appos.actors. The cloud runs only those; an app without them has none there. */
+  /** Whether the app's manifest declares alto.actors. The cloud runs only those; an app without them has none there. */
   declared(): Promise<boolean>;
   /** The link that opens the app on a LiveWorker. */
   link(id: string): Promise<string>;

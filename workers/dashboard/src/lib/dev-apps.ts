@@ -52,6 +52,7 @@ async function templateFiles(name: string, template: Template): Promise<Record<s
 `,
       "/main.js": `import { createElement as h, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { platformFields } from "./swbn/platform-key";
 
 function App() {
   const [count, setCount] = useState(0);
@@ -162,13 +163,14 @@ export async function zipToDraft(file: File): Promise<DevApp> {
   let name: string | undefined;
   try {
     const at = "/manifest.webmanifest" in made.files ? "/manifest.webmanifest" : "/manifest.json";
-    const manifest = JSON.parse(made.files[at] ?? "null") as { name?: unknown; short_name?: unknown; version?: unknown; appos?: { did?: unknown; build?: unknown } } | null;
+    const manifest = JSON.parse(made.files[at] ?? "null") as { name?: unknown; short_name?: unknown; version?: unknown; alto?: unknown; appos?: unknown } | null;
     name = [manifest?.name, manifest?.short_name].find((n): n is string => typeof n === "string" && !!n.trim());
     // A published app's files (an installed app's Download zip) name its DID, which a draft's key can't sign as: the
     // draft is a fork of it, as Fork to Drafts makes one.
-    const did = manifest?.appos?.did;
+    const alto = platformFields(manifest);
+    const did = alto?.did;
     if (manifest && typeof did === "string") {
-      const from = { did, name, ...(typeof manifest.version === "string" && { version: manifest.version }), ...(Number.isInteger(manifest.appos?.build) && { build: manifest.appos!.build as number }) };
+      const from = { did, name, ...(typeof manifest.version === "string" && { version: manifest.version }), ...(Number.isInteger(alto?.build) && { build: alto!.build as number }) };
       made.files[at] = `${JSON.stringify(forkedManifest(manifest, from, new Date().toISOString().slice(0, 10)), null, 2)}\n`;
     }
   } catch {
@@ -179,7 +181,7 @@ export async function zipToDraft(file: File): Promise<DevApp> {
 
 /**
  * A fork of an app as a draft, to edit: the files of its signed build `bytes`, as built, with its manifest as a fork's
- * (fork-bundle.ts: no appos.did or update feed, and `from` in appos.heritage), so the draft is the person's own app
+ * (fork-bundle.ts: no alto.did or update feed, and `from` in alto.heritage), so the draft is the person's own app
  * and never follows the original. The original stays as it is. Not for a build appOS's packer didn't write.
  */
 export async function forkToDraft(bytes: ArrayBuffer, from: ForkedFrom & { name: string }): Promise<DevApp> {

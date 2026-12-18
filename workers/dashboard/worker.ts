@@ -677,7 +677,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
 
 /**
  * POST /api/cloud/hook/<DID>/<LiveWorker id>/<key>: a webhook delivery to a LiveWorker that asked for its URL
- * (env.appos.webhookUrl()). No session, no cookies, and never from a page: a
+ * (env.alto.webhookUrl()). No session, no cookies, and never from a page: a
  * request with an Origin or fetch metadata is refused, so a site can't post to it through someone's browser.
  * The sender's own headers go along (its signature); the LiveWorker checks them.
  */

@@ -1,6 +1,6 @@
-// An app's own CLI (manifest appos.cli): where it is published and the line that
+// An app's own CLI (manifest alto.cli): where it is published and the line that
 // installs it. Apart from index.ts, which needs a page, so a build config on Node (an app's cli/vite.config.ts) can use
-// it too; a page gets the line from appos.cliLine.
+// it too; a page gets the line from alto.cliLine.
 
 /** A CLI's command name, which goes into its URL and, unquoted, into the line that installs it. */
 const COMMAND = /^[a-z][a-z0-9-]{0,31}$/;

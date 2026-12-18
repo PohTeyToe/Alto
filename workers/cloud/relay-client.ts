@@ -38,7 +38,7 @@ export interface RelayDelivery {
 }
 
 /**
- * `register()` once per LiveWorker (keep what it answers: `url` is what env.appos.webhookUrl() gives the app), then
+ * `register()` once per LiveWorker (keep what it answers: `url` is what env.alto.webhookUrl() gives the app), then
  * `run()` for as long as the host is up. `onDelivery` hands the request to the LiveWorker's onWebhook; when it resolves
  * the delivery is acknowledged. When it throws, the cloud keeps the delivery aside and gives it again later, waiting
  * as long as it has waited so far (1 s, 2 s, 4 s, … up to RELAY_LIMITS.retryMaxMs), while the ones behind it come. A

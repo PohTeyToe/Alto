@@ -10,7 +10,7 @@
 //
 // The app's name is manifest.json's (NAME below): the page says nothing else. Its id, bakeoff, stays.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, confirm, ConfirmButton, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
 import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, CircleStop, Clock, Cloud, Cpu, FileCode, FolderGit2, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck, SquareTerminal, Trash2 } from "lucide-react";
@@ -443,7 +443,7 @@ function useDetail(client: Client, id: number | undefined): Detail | undefined {
 
 // --- Play: a finished run's output as an appOS app. A convert run (from: the run) has an agent make it one, and the
 // runner packs and signs it with a key made for that run alone; Play hands its bundle to appOS, which asks, installs
-// and opens it (appos.install).
+// and opens it (alto.install).
 
 /** The convert run that makes `run` playable: the newest that hasn't failed. */
 const conversionOf = (run: Run, runs: Run[]) => runs.find((r) => r.from === run.id && r.status !== "failed");
@@ -452,7 +452,7 @@ const conversionOf = (run: Run, runs: Run[]) => runs.find((r) => r.from === run.
 async function install(worker: LiveWorker, run: Run): Promise<void> {
   const res = await worker.fetch(`/runs/${run.id}/app.swbn`);
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `The app didn't load (${res.status}).`);
-  await appos.install(await res.arrayBuffer());
+  await alto.install(await res.arrayBuffer());
 }
 
 /**
@@ -764,16 +764,16 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Bakeoff" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Bakeoff" }))?.ids[0];
   } catch (e) {
     return { problem: `Open ${NAME} from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: `Open a ${NAME} file from Alto's Home.` };
   fileId = id;
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
-    appos.reportError("file-didnt-open", e);
+    alto.reportError("file-didnt-open", e);
     return { problem: errorText(e) };
   }
 }

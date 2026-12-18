@@ -3,7 +3,7 @@
 // Sign in with Google is the host's (apps/shared/google/SignIn.tsx: liveWorker.oauth(googleCalendar)), as Mail's is. Read-only. Drawn with appos-ui:
 // quiet, nothing moves.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button } from "appos-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
 import { googleCalendar } from "../../shared/google/clients";
@@ -117,7 +117,7 @@ function EventRow({ worker, event, onRead }: { worker: LiveWorker; event: Calend
           {event.description && <p className="whitespace-pre-wrap">{event.description}</p>}
           {problem && <p className="text-destructive">{problem}</p>}
           {event.link && (
-            <button type="button" className="underline" onClick={() => void appos.openExternal(event.link!)}>
+            <button type="button" className="underline" onClick={() => void alto.openExternal(event.link!)}>
               Open in Google Calendar
             </button>
           )}
@@ -322,13 +322,13 @@ function Message({ text, action }: { text: string; action?: { label: string; run
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Calendar" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Calendar" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Calendar from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open Calendar from Alto's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

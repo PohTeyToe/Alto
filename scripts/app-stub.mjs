@@ -2,16 +2,16 @@
 // this process, so a change can be seen and screenshotted live with no appOS shell, cloud or real file.
 //
 //   - The page is served with the app's own Vite config. Its "@assistant-ui/appos" is scripts/app-stub-client.ts: the real
-//     client with the shell's side stood in for (appos.embed and appos.setSelection are kept on window.apposStub; the
-//     Files app's appos.files.* is a small index in memory, scripts/app-stub-files.ts). ?role=editor (or viewer) makes the
+//     client with the shell's side stood in for (alto.embed and alto.setSelection are kept on window.apposStub; the
+//     Files app's alto.files.* is a small index in memory, scripts/app-stub-files.ts). ?role=editor (or viewer) makes the
 //     page and its requests to the LiveWorker someone else's with that role.
-//   - The LiveWorker is the class the manifest's appos.actors names, from the app's backend, wrapped as the platform
+//   - The LiveWorker is the class the manifest's alto.actors names, from the app's backend, wrapped as the platform
 //     wraps it (workers/cloud/runtime.ts), over an in-memory SQLite as a Durable Object's storage (packages/host-kit/durable-sql.ts).
 //     "react" in its src/ is tap's react-shim, as in its build.
 //   - <url>/__appos/actor/stub/<path> reaches it. A request comes in as the owner, as from the page, unless it carries
 //     x-appos-* headers of its own (an agent through its host: x-appos-user simon, x-appos-roles owner,host). Answers
-//     stream, so Statewire's /sw/stream works. <url>/__appos/h is its webhook URL (env.appos.webhookUrl()).
-//   - Its blobs (env.appos.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
+//     stream, so Statewire's /sw/stream works. <url>/__appos/h is its webhook URL (env.alto.webhookUrl()).
+//   - Its blobs (env.alto.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
 //     cloud's do ("<code>: <message>"); they are gone when the stub stops.
 //   - <url>/__appos/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
 //     method, with the same caller.
@@ -21,18 +21,18 @@
 //   - <url>/__appos/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
 //     of its own (startStub's `kept()` answers it): another of the app's files, for a page that reads one (Draw).
 //   - Its schedules never come due, and signUrl() has no address to sign at.
-//   - appOS's connections are one stand-in for the page (appos.connections, appos.github: the client's appos:connections
-//     asks go to <url>/__appos/connections) and the LiveWorker (env.appos.connections, env.appos.github) alike:
+//   - appOS's connections are one stand-in for the page (alto.connections, alto.github: the client's appos:connections
+//     asks go to <url>/__appos/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
 //     startStub's `platform.connections`, else none connected: an empty list, and GitHub or atproto "not-connected".
 //
-// An app with no LiveWorker in its manifest gets its page alone, on a local file (appos.liveFile() has no actor).
+// An app with no LiveWorker in its manifest gets its page alone, on a local file (alto.liveFile() has no actor).
 //
 // <url>/__appos/shell[?<the page's query>] is the page inside a stand-in for appOS's shell: the page framed, and the
-// shell's real embeds.ts and embed-file.ts showing what it embeds (appos.embedFile; appos.embed's pages are none here).
+// shell's real embeds.ts and embed-file.ts showing what it embeds (alto.embedFile; alto.embed's pages are none here).
 // An address is a file when startStub's `files` ({ address: url }, the CLI's address=url after the app) names a page
 // for it, another stub's, as appOS's cloud would find the file for the person; any other address is refused, as one
 // they can't open. The file's app is that stub's (its manifest at <its url>/__appos/manifest): one without
-// appos.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
+// alto.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
 // role. A shown page's hello says it is shown.
 //
 // It listens on the app's dev port, or the next free one, and prints the page's URL. The LiveWorker's env is the app's
@@ -56,8 +56,10 @@ const OWNER = "simon";
 export async function startStub(app, { env = {}, platform: more = {}, files = {} } = {}) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
-  // An app with no LiveWorker (appos.actors) is its page alone, on a local file of its own.
-  const [className] = Object.keys(manifest.appos.actors ?? {});
+  // Alto's fields: "alto", or "appos" in an app not yet moved to the new name (swbn/platform-key.ts).
+  manifest.alto = Object.hasOwn(manifest, "alto") ? manifest.alto : manifest.appos;
+  // An app with no LiveWorker (alto.actors) is its page alone, on a local file of its own.
+  const [className] = Object.keys(manifest.alto.actors ?? {});
   const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));
 
   // The platform's module (appos.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
@@ -140,9 +142,9 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const { op, client, input } = JSON.parse(body.toString("utf8") || "{}");
     const def = oauth.oauthDefinition(client);
     if (typeof def === "string") return sendJson(res, 400, { error: "bad-client", message: def });
-    const refused = oauth.networkRefusal(def, manifest.appos.network);
+    const refused = oauth.networkRefusal(def, manifest.alto.network);
     if (refused) return sendJson(res, 400, { error: "bad-client", message: refused });
-    const redirectUri = oauth.redirectUriFor(url, manifest.appos.did);
+    const redirectUri = oauth.redirectUriFor(url, manifest.alto.did);
     const state = async () => {
       const r = await worker.__apposOAuth("state", def, {});
       return sendJson(res, 200, r.status === "needs-client" ? { status: r.status, redirectUri } : r);
@@ -166,13 +168,13 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const r = await worker.__apposOAuth("start", def, { state: stateValue, redirectUri });
     if (!r.url) return sendJson(res, 409, { error: "needs-client", message: "Give this app an OAuth client first.", redirectUri });
     oauth.keepFlow(flowStore, flowNonce, { owner: OWNER, state: stateValue, url: r.url, at: Date.now() }, stateNonce);
-    sendJson(res, 200, { startUrl: `${url}/dbcr/${manifest.appos.did}/start?${new URLSearchParams({ flow: oauth.fileRef(FILE(), flowNonce) })}` });
+    sendJson(res, 200, { startUrl: `${url}/dbcr/${manifest.alto.did}/start?${new URLSearchParams({ flow: oauth.fileRef(FILE(), flowNonce) })}` });
   }
   async function dbcr(req, res) {
     const u = new URL(req.originalUrl ?? req.url, url);
     const route = oauth.dbcrRoute(u.pathname);
     const ref = oauth.parseFileRef(route?.route === "start" ? u.searchParams.get("flow") : u.searchParams.get("state"));
-    if (!route || route.app !== manifest.appos.did || !ref || ref.file !== FILE()) return sendResponse(res, oauth.callbackPage("not-found"));
+    if (!route || route.app !== manifest.alto.did || !ref || ref.file !== FILE()) return sendResponse(res, oauth.callbackPage("not-found"));
     if (route.route === "start") {
       const r = oauth.startFlow(flowStore, ref.nonce, OWNER, undefined);
       if ("refused" in r) return sendResponse(res, oauth.callbackPage(r.refused));
@@ -202,7 +204,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   };
 
   // appOS's connections, for the page (appos:connections, which the stub client sends to /__appos/connections) and the
-  // LiveWorker (env.appos.connections, env.appos.github) alike: startStub's platform.connections, else none connected.
+  // LiveWorker (env.alto.connections, env.alto.github) alike: startStub's platform.connections, else none connected.
   let connections;
   async function connectionsCall(req, res) {
     if (req.method !== "POST") return sendJson(res, 405, { error: "method" });
@@ -210,7 +212,7 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     sendJson(res, 200, await connections(req.headers["x-appos-ticket"] ?? null, op, input));
   }
   // @assistant-ui/appos's ask(), the one way a page asks appOS's shell, offers each ask to the stub client's stand-ins first
-  // (window.apposStub.ask): appOS's connections, whichever of the client's calls asks (appos.github.fetch, say).
+  // (window.apposStub.ask): appOS's connections, whichever of the client's calls asks (alto.github.fetch, say).
   // Vite's ids are forward-slashed on every OS.
   const clientIndex = normalizePath(join(repo, "packages/appos/src/index.ts"));
   const shellAsks = {
@@ -241,7 +243,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
       s.middlewares.use("/__appos/connections", served(connectionsCall));
       s.middlewares.use("/__appos/shell", (req, res) => {
         const query = new URL(req.originalUrl ?? req.url, "http://stub").search;
-        const by = { did: manifest.appos.did ?? "stub", name: manifest.short_name ?? manifest.name ?? app };
+        const by = { did: manifest.alto.did ?? "stub", name: manifest.short_name ?? manifest.name ?? app };
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
         res.end(stubShell(`/${query}`, by, files));
       });
@@ -311,7 +313,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     ...more,
     connections,
   };
-  const attach = (w, name) => w.__apposAttach(platform, { app: manifest.appos.did, owner: OWNER, version: "0", instance: { className, name, owner: OWNER }, origins: [url] });
+  const attach = (w, name) => w.__apposAttach(platform, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name, owner: OWNER }, origins: [url] });
   attach(worker, "stub");
   let other;
   kept = () => {
@@ -368,7 +370,7 @@ const embeds = serveEmbeds(frame, by, post, {
         if (!url) throw Object.assign(new Error("not-found"), { code: "not-found" });
         return { app: "stub", id: "stub", role: new URL(url).searchParams.get("role") ?? "owner" };
       },
-      app: async () => ({ ...(await (await fetch(new URL("/__appos/manifest", url))).json()).appos }),
+      app: async () => ({ ...(await (await fetch(new URL("/__appos/manifest", url))).json()).alto }),
     });
     if ("refused" in file) {
       refuse(file.refused);

@@ -1,4 +1,4 @@
-// The tracehub CLI as one file, dist/tracehub.mjs, for the app to serve (manifest appos.cli; scripts/app-publish.mjs
+// The tracehub CLI as one file, dist/tracehub.mjs, for the app to serve (manifest alto.cli; scripts/app-publish.mjs
 // publishes it beside the DID document). It is TraceHub's own CLI, assistant-ui/tracehub src/, at the commit
 // apps/tracehub/upstream is copied from (pnpm tracehub:sync; TRACEHUB_REPO is a TraceHub checkout, default
 // ~/code/tracehub), with TRACEHUB_BUNDLE (its src/bundle.ts) naming its version and where the app serves it: its Git
@@ -37,7 +37,7 @@ if (!existsSync(join(source, "src/cli.ts"))) {
   renameSync(partial, source);
 }
 const { version } = JSON.parse(readFileSync(join(source, "package.json"), "utf8")) as { version: string };
-const { did } = (JSON.parse(readFileSync(join(app, "manifest.json"), "utf8")) as { appos: { did: string } }).appos;
+const { did } = (JSON.parse(readFileSync(join(app, "manifest.json"), "utf8")) as { alto: { did: string } }).alto;
 
 export default defineConfig({
   root: source,

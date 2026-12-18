@@ -7,7 +7,7 @@
 // Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so appOS's address bar
 // shows them and a reload or a copied link lands on the same session.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker, type LiveWorkerInfo } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker, type LiveWorkerInfo } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { CommandLine, cn } from "appos-ui";
 import { ChevronLeft, Terminal } from "lucide-react";
@@ -52,7 +52,7 @@ function useRoom(worker: LiveWorker): [(Room & { owner: boolean }) | undefined, 
 }
 
 /**
- * The owner's ask for more room (appos.requestStorage): double it (5 GB at
+ * The owner's ask for more room (alto.requestStorage): double it (5 GB at
  * least), up to the most the host gives. Asked once by itself when the page opens on a file 90% full; after that, on
  * the button. A host that gives no more (the personal host: 1 GB) says so, and imports go on until the file is full.
  */
@@ -62,7 +62,7 @@ function MakeRoom({ room, used, onMost, onGrant }: { room: Room; used: number; o
   const want = Math.min(room.most, Math.max(5 * GB, room.bytes * 2));
   const ask = () => {
     setAsked(true);
-    appos.requestStorage(want).then(
+    alto.requestStorage(want).then(
       (r) => {
         setProblem(r.allowed ? undefined : "Not now: imports stop when the file is full.");
         if (r.allowed) onGrant();
@@ -187,7 +187,7 @@ function Sessions({ state, worker }: { state: State; worker: LiveWorker }) {
 }
 
 /**
- * How sessions get here: the tracelake CLI, which the app publishes beside its DID document (manifest appos.cli), and
+ * How sessions get here: the tracelake CLI, which the app publishes beside its DID document (manifest alto.cli), and
  * the one line that installs it and signs it in to this file by its address. An agent can run that line too: it prints
  * a link for the file's owner to approve, and waits.
  */
@@ -274,13 +274,13 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Tracelake" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Tracelake" }))?.ids[0];
   } catch (e) {
     return { problem: `Open ${NAME} from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: `Open a ${NAME} file from Alto's Home.` };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

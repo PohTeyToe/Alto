@@ -8,7 +8,7 @@ An app can carry LiveWorkers in its signed bundle ([LiveWorkers](08-live-workers
 {
   "name": "Draw",
   "version": "0.0.1",
-  "appos": {
+  "alto": {
     "did": "did:web:simonfarshid.com:apps:draw",
     "build": 5,
     "actors": { "Board": { "main": "backend.js" } },
@@ -20,7 +20,7 @@ An app can carry LiveWorkers in its signed bundle ([LiveWorkers](08-live-workers
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*`.
 - Each name in `actors` is a Durable Object class `main` exports.
 - `network` is a list of hosts the LiveWorkers may reach over https, or `"public"` for any public host (App info tells the person). Without it they reach no host; an older manifest's `"none"` means the same. Private networks and addresses stay out of reach either way.
-- `network` covers the LiveWorkers and the app's server (`appos.server`), not its page. The page runs in the person's browser and reaches any host, as a website does: a file kept on this device is private from other apps, not from the app that opens it.
+- `network` covers the LiveWorkers and the app's server (`alto.server`), not its page. The page runs in the person's browser and reaches any host, as a website does: a file kept on this device is private from other apps, not from the app that opens it.
 
 ## Write it
 
@@ -29,7 +29,7 @@ import { DurableObject } from "cloudflare:workers";
 
 export class Notes extends DurableObject {
   async add(text) {
-    const { user } = this.env.appos.identity;
+    const { user } = this.env.alto.identity;
     const notes = [...(this.ctx.storage.kv.get("notes") ?? []), { text, user }];
     this.ctx.storage.kv.put("notes", notes);
     return notes.length;
@@ -40,27 +40,27 @@ export class Notes extends DurableObject {
 }
 ```
 
-- `env.appos.identity` is `{ app, user, roles }`: the app's DID, the user the cloud verified, and their roles in this LiveWorker (`owner`, `editor` or `viewer`). Apps never handle keys or sign-in tokens.
-- `env.appos.passport` is the same user as a Passport-style auth provider: `await env.appos.passport.validate(request)` answers `{ provider: "appos", sub, scopes, claims: { app, roles, via?, agent? } }` (`scopes` are the roles), or `null` when nobody the platform vouches for sent it. `env.appos.origins` lists the origins whose pages reach the LiveWorker: the shell's, and, while the app's own call from its page is handled, that page's origin, which the platform checked against the app's token.
+- `env.alto.identity` is `{ app, user, roles }`: the app's DID, the user the cloud verified, and their roles in this LiveWorker (`owner`, `editor` or `viewer`). Apps never handle keys or sign-in tokens.
+- `env.alto.passport` is the same user as a Passport-style auth provider: `await env.alto.passport.validate(request)` answers `{ provider: "appos", sub, scopes, claims: { app, roles, via?, agent? } }` (`scopes` are the roles), or `null` when nobody the platform vouches for sent it. `env.alto.origins` lists the origins whose pages reach the LiveWorker: the shell's, and, while the app's own call from its page is handled, that page's origin, which the platform checked against the app's token.
 - Agents reach the same LiveWorker at its file's address, `https://…/<handle>/<file>/…`. They sign in through Alto's own OAuth server, and the person allows each agent for each file. The LiveWorker then sees that person, with `caller().via` set to `"mcp"`, `"cli"` or `"git"`, and never a token.
-- An app's server (`appos.server`: a Next.js app's route handlers, or a Vite app's `server.main`) runs in the cloud, one stateless Worker per build. Inside Alto it runs only there: signed out, its routes answer 401 `{ "error": "sign-in-required" }` and Alto shows "Sign in to use this app"; with the cloud unreachable, 503 `{ "error": "cloud-unavailable" }`. Only with no Alto shell (the page in a tab of its own, or embedded in a site with appos-host) does the page run `/_appos/server.js` itself.
+- An app's server (`alto.server`: a Next.js app's route handlers, or a Vite app's `server.main`) runs in the cloud, one stateless Worker per build. Inside Alto it runs only there: signed out, its routes answer 401 `{ "error": "sign-in-required" }` and Alto shows "Sign in to use this app"; with the cloud unreachable, 503 `{ "error": "cloud-unavailable" }`. Only with no Alto shell (the page in a tab of its own, or embedded in a site with appos-host) does the page run `/_appos/server.js` itself.
 - To make each file an MCP server, declare `"mcp": true` and write `onMcp(request)` ([LiveWorkers](08-live-workers.md#mcp)).
-- `env.appos.schedule(ms, data)` runs `onSchedule(data)` later. `env.appos.notify({ title })` shows a notification in the account menu, and pushes it to the person's devices once they allow the app ([Notifications](08-live-workers.md#notifications)).
-- `await env.appos.sealKey()` (experimental) is the app's own sealing key on this host: 32 bytes, base64url, for sealing what the LiveWorker keeps that must not be readable at rest, like a person's own OAuth client secret (bring your own client). Every host gives one, derived from its own master secret and the app's DID (in the cloud, the file's owner too): the same on every start, never another app's, never in the bundle. An app may still use a key of its publisher's from its server secrets (`appos secrets`) instead; a value opens only with the key that sealed it, so an app that has both tries each. `undefined` on a host that gives none.
+- `env.alto.schedule(ms, data)` runs `onSchedule(data)` later. `env.alto.notify({ title })` shows a notification in the account menu, and pushes it to the person's devices once they allow the app ([Notifications](08-live-workers.md#notifications)).
+- `await env.alto.sealKey()` (experimental) is the app's own sealing key on this host: 32 bytes, base64url, for sealing what the LiveWorker keeps that must not be readable at rest, like a person's own OAuth client secret (bring your own client). Every host gives one, derived from its own master secret and the app's DID (in the cloud, the file's owner too): the same on every start, never another app's, never in the bundle. An app may still use a key of its publisher's from its server secrets (`appos secrets`) instead; a value opens only with the key that sealed it, so an app that has both tries each. `undefined` on a host that gives none.
 - Methods are callable from the app. Names starting with `_`, and `fetch`, `alarm`, the `webSocket*` handlers, `onSchedule`, `onUpgrade`, `onWebhook`, `onAccess` and `onMcp`, are not.
 
 ## Use it from the app
 
 ```js
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 
-const { id } = await appos.liveWorkers.create("Notes"); // on the default host, the cloud unless the user picked another
-const notes = await appos.liveWorkers.open(id);
+const { id } = await alto.liveWorkers.create("Notes"); // on the default host, the cloud unless the user picked another
+const notes = await alto.liveWorkers.open(id);
 await notes.call("add", "milk");
-await appos.share(id); // appOS's Share sheet: invite people, make and copy links
+await alto.share(id); // appOS's Share sheet: invite people, make and copy links
 ```
 
-- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the Alto cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. When the host refuses the owner's decision, a sheet says why in the host's words, with Try again when the app's identity couldn't be checked just then. The sheets name the app as Alto does: its manifest's `short_name` or `name`, else its page's `<title>`, or "this app". (`appos.setName(name)` is deprecated.)
+- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the Alto cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. When the host refuses the owner's decision, a sheet says why in the host's words, with Try again when the app's identity couldn't be checked just then. The sheets name the app as Alto does: its manifest's `short_name` or `name`, else its page's `<title>`, or "this app". (`alto.setName(name)` is deprecated.)
 
 ## The backend has no URL
 
@@ -73,7 +73,7 @@ const res = await backend.fetch(`/actor/${id}/list`); // the class's fetch()
 const ws = await backend.connect(`/actor/${id}/live`);
 ```
 
-- `backend` is also `appos.backend`. `appos.liveWorkers` and `cloudTransport()` use it for you.
+- `backend` is also `alto.backend`. `alto.liveWorkers` and `cloudTransport()` use it for you.
 - `backend.fetch(path, init?)` takes a path, or a `Request` made from one on the page's own origin, and answers the backend's `Response` as it streams. Another site's URL throws a `TypeError`. `/actors` lists the person's LiveWorkers (`POST /actors/<Class>` makes one), and `/actor/<id>/<path>` reaches one. Request bodies are 1 MB at most (CloudError `too-big`). `init.signal` cancels it.
 - `backend.connect(path, protocols?)` answers a `WebSocket` to the backend. Binary messages arrive as `ArrayBuffer`s, and `protocol` is the one your backend chose, or `""`. Live connections reach files in the Alto cloud; another host answers whether it takes them.
 - `backend.token()` answers `{ token, expires_in }`: the app's own token from its file's host, for a backend outside Alto that checks it (DBAT).
@@ -82,7 +82,7 @@ Your app's data goes straight from its page to the host of what the call reaches
 
 Alto's controls go through the shell, which answers or refuses them itself: `/actors` and `/trash`, and a file's `_info`, `_members`, `_profiles`, `_upgrade`, `_invite` and `_join`. So do the calls only Alto makes, like deleting, sharing and room. With nobody signed in, or a host that hands out no tokens, `backend.fetch` rejects with CloudError `no-broker`, and Alto shows its Sign in. It never falls back to the shell. A host that wants the person first (`login_required`, `consent_required`) gets Alto's "Connect <host>" sheet, and the call goes again after it.
 
-LiveWorkers follow the same rule. They reach Alto through `env.appos`, never through a host name. `network` can't list Alto's own hosts.
+LiveWorkers follow the same rule. They reach Alto through `env.alto`, never through a host name. `network` can't list Alto's own hosts.
 
 The exception is a public URL to a file: git at its address, its webhook URL ([LiveWorkers](08-live-workers.md#webhooks)), or a URL it signs. Each works only once the file's owner opened it to the web (below).
 
@@ -101,7 +101,7 @@ export const google = {
 };
 
 const state = await liveWorker.oauth(google); // the page
-const token = await this.env.appos.oauth(google).token(); // the backend; undefined when signed out
+const token = await this.env.alto.oauth(google).token(); // the backend; undefined when signed out
 ```
 
 - `liveWorker.oauth(client)` answers where the sign-in stands, with only what can be done next: `needs-client` (`redirectUri`, `setClient({ id, secret? })`), `signed-out` (`signIn()` from a tap, `error?`, `forgetClient?()`) or `signed-in` (`signOut()`).
@@ -110,7 +110,7 @@ const token = await this.env.appos.oauth(google).token(); // the backend; undefi
 - **The provider sends its code to the host**, at `https://<host>/dbcr/<app DID>/callback`. Registering that URL on an OAuth client allows exactly that app on that host: the provider's redirect list is the trust list, and the host keeps none of its own.
 - **The host only routes the code.** The file's runtime makes the PKCE verifier, redeems the code at the token URL, and keeps the tokens sealed in the file ([`sealKey`](#write-it)). It refreshes them, and revokes them on sign-out when the client names `revoke`. The page and the shell never see a code, a verifier or a token; the backend asks `token()` for an access token.
 - **The client's id and secret** are the publisher's secrets under the names the object gives (`appos secrets`), else a client the file's owner gives this host (`setClient`, bring your own client). No client id is in an app's code.
-- **A client the owner gives is bound** to the token URL and the authorize origin it was given for. A definition with another of either gets `needs-client`, never that secret. The token and revoke URLs must be https on a host in the build's `appos.network`.
+- **A client the owner gives is bound** to the token URL and the authorize origin it was given for. A definition with another of either gets `needs-client`, never that secret. The token and revoke URLs must be https on a host in the build's `alto.network`.
 - **Only the file's owner signs it in**, in the app: not an editor, a CLI or an agent. Anyone who may call the file reads the state. The calls go from the app's own origin with its own token, never through the shell (`direct-only`).
 - **A sign-in is one flow**: 10 minutes, used once, finished in the browser that started it by the person who started it. The shell takes the tab to the host's `/dbcr/<DID>/start`, which goes on to the provider, so the shell never sees the provider's page address.
 - **Sign-ins kept another way end.** Mail and Calendar kept Google sign-ins themselves before this (through a DBCR relay, now removed). On first use after the move each file revokes that refresh token at Google, then deletes it with the client kept beside it. A revoke Google can't take now is tried again next time; the token is deleted only once it is revoked or Google says it is already gone.
@@ -120,36 +120,36 @@ const token = await this.env.appos.oauth(google).token(); // the backend; undefi
 Some apps serve programs that can't sign in to Alto, such as `git`, or services that call a URL, such as GitHub's webhooks. Such an app asks for one of its files to be open to the web. Until its owner says yes, the file has no public URL at all: no git at its address, no webhook URL, no signed URL.
 
 ```json
-{ "appos": { "actors": { "Repo": { "main": "backend.js" } }, "openWeb": { "maxBody": 12582912 } } }
+{ "alto": { "actors": { "Repo": { "main": "backend.js" } }, "openWeb": { "maxBody": 12582912 } } }
 ```
 
 ```js
-const { open, url } = await appos.requestOpenWeb(); // for the file this frame runs
+const { open, url } = await alto.requestOpenWeb(); // for the file this frame runs
 ```
 
-- `appos.openWeb` says the app may ask. Declaring it opens nothing. `maxBody` is the largest request body at the address, in bytes: 1 MB unless set, 100 MB at most. An app that only needs a webhook URL declares `"openWeb": true`.
-- `appos.requestOpenWeb()` makes Alto ask the file's owner: "Allow connections from the open web to <file>?" The app never sets it. Only the owner opens a file, one file at a time. Already open, it answers at once.
+- `alto.openWeb` says the app may ask. Declaring it opens nothing. `maxBody` is the largest request body at the address, in bytes: 1 MB unless set, 100 MB at most. An app that only needs a webhook URL declares `"openWeb": true`.
+- `alto.requestOpenWeb()` makes Alto ask the file's owner: "Allow connections from the open web to <file>?" The app never sets it. Only the owner opens a file, one file at a time. Already open, it answers at once.
 - Open, `url` is the file's address plus `.git` (`https://appos.assistant-ui.workers.dev/simon/new-repository.git`). Git's smart HTTP there (`<url>/info/refs`, `<url>/git-upload-pack`, `<url>/git-receive-pack`) reaches the LiveWorker's `fetch()` at that route, without an Alto sign-in. Rename or move the file and `url` changes with its address.
 - **Nothing to see for anyone else.** An address that names nothing and every refusal at one that does get the same 401 with a Basic challenge: a file not opened, no token, a wrong one, any 4xx your `fetch()` answers. Refuse a member in your protocol's own words with a 200 (git's `ERR` line) so they see why.
-- **No one the platform vouches for.** `env.appos.caller()` is `{ roles: [], web: true }` and `identity.user` is undefined. `Authorization` arrives untouched. The app decides who gets in, for example with access tokens it gives its members and checks against `env.appos.members()`.
+- **No one the platform vouches for.** `env.alto.caller()` is `{ roles: [], web: true }` and `identity.user` is undefined. `Authorization` arrives untouched. The app decides who gets in, for example with access tokens it gives its members and checks against `env.alto.members()`.
 - Never from a page: a request with an `Origin`, fetch metadata or a cookie is refused, and so is an Alto token (a CLI calls its file's CLI URL instead). Only git's three routes are on the open web. At most 600 requests a minute per file.
 - The owner sees it in App info and the Files app, and closes it there. The Files app closes it even when the file's app isn't on this device. Closing ends the webhook URL and every URL the file signed for good, and any event stream open at one of them: opened again, the file gets a new webhook URL, and URLs signed before stay dead. Trash closes it too, so a restored file stays closed until its owner opens it again. `_info` (`liveWorker.info()`) answers `openWeb: { url, since }` while it is open.
-- Closed, or deleted, or a build without `appos.openWeb`: the same 401 as an address that names nothing. Files on other hosts have no address and can't be opened to the web yet.
+- Closed, or deleted, or a build without `alto.openWeb`: the same 401 as an address that names nothing. Files on other hosts have no address and can't be opened to the web yet.
 
 ## More room for files
 
-A file's LiveWorker keeps up to 1 GB of blobs (`env.appos.blobs`), and 10,000 of them. An app that needs more for a file asks its owner, as it asks to open a file to the web.
+A file's LiveWorker keeps up to 1 GB of blobs (`env.alto.blobs`), and 10,000 of them. An app that needs more for a file asks its owner, as it asks to open a file to the web.
 
 ```json
-{ "appos": { "actors": { "Lake": { "main": "backend.js" } }, "storage": true } }
+{ "alto": { "actors": { "Lake": { "main": "backend.js" } }, "storage": true } }
 ```
 
 ```js
-const { allowed, bytes } = await appos.requestStorage(8 * 1024 ** 3); // room for 8 GB in all, for the file this frame runs
+const { allowed, bytes } = await alto.requestStorage(8 * 1024 ** 3); // room for 8 GB in all, for the file this frame runs
 ```
 
-- `appos.storage` says the app may ask. Declaring it gives nothing.
-- `appos.requestStorage(bytes)` asks for room for `bytes` in all. With that much already, it answers `{ allowed: true, bytes }` at once, the room the file has. Otherwise Alto asks the file's owner: "Let <app> keep up to 8 GB of files in <file>?" Allow answers the new room; Don't allow answers `{ allowed: false, bytes }` with the room it still has. Ask for what the file will need for a while, not one put at a time.
+- `alto.storage` says the app may ask. Declaring it gives nothing.
+- `alto.requestStorage(bytes)` asks for room for `bytes` in all. With that much already, it answers `{ allowed: true, bytes }` at once, the room the file has. Otherwise Alto asks the file's owner: "Let <app> keep up to 8 GB of files in <file>?" Allow answers the new room; Don't allow answers `{ allowed: false, bytes }` with the room it still has. Ask for what the file will need for a while, not one put at a time.
 - Each host gives up to its own most: the Alto cloud 20 GB, a personal host what its disk allows (nomOS 100 GB). More than that, or any more on a host that gives none, is refused with CloudError `host-limit` before anyone is asked; its `details.most` says the host's most when it gives any. Someone other than the owner gets `forbidden` when it would need the prompt.
 - The blob count grows with the room: 10,000 a GB. One blob is still at most 1 GB, and the LiveWorker's SQLite keeps its own limit.
 - A connection's `info()` has the room now as `storage`: `{ bytes, blobs, most }` (the bytes, how many blobs, and the host's most), or null on a host that keeps no blobs. Read it again after a grant rather than working it out.
@@ -158,13 +158,13 @@ const { allowed, bytes } = await appos.requestStorage(8 * 1024 ** 3); // room fo
 ## Share
 
 - The owner grants roles by Alto ID (in the account menu), or shares a link ([LiveWorkers](08-live-workers.md#share)).
-- A share link opens the LiveWorker as a file, in a tab, for anyone: no install step. It is in the Files app from then on. Its invite key stays in the `#` part of the link. The app reads it from `appos.liveFile().actor` ([App files](01-app-files.md)).
-- New (in an app's file list, or `appos.newLiveFile()`) makes a LiveWorker on the default host. Signed out, with no other host, it makes a file on this device.
+- A share link opens the LiveWorker as a file, in a tab, for anyone: no install step. It is in the Files app from then on. Its invite key stays in the `#` part of the link. The app reads it from `alto.liveFile().actor` ([App files](01-app-files.md)).
+- New (in an app's file list, or `alto.newLiveFile()`) makes a LiveWorker on the default host. Signed out, with no other host, it makes a file on this device.
 - Only the owner deletes a LiveWorker. It goes to Trash for 30 days, off every member's list, then for good. Members remove it from their Files instead ([App files](01-app-files.md)).
 
 ## Sync with Statewire
 
-For shared state, use Statewire through `@assistant-ui/appos/statewire` (install `statewire` beside it). Each file is one Statewire host: the page gets live state and typed commands, and agents get the same host's MCP server ([MCP](08-live-workers.md#mcp)). The data lives in the LiveWorker's own SQLite, and the host's state is what the page shows. The baseline app (`apps/baseline`) is built this way, and every new app starts as a copy of it (`pnpm app:new <name>`). Who may attach is already wired: the user `env.appos.passport` names, from a page on one of `env.appos.origins` or from no page at all (a CLI or an agent).
+For shared state, use Statewire through `@assistant-ui/appos/statewire` (install `statewire` beside it). Each file is one Statewire host: the page gets live state and typed commands, and agents get the same host's MCP server ([MCP](08-live-workers.md#mcp)). The data lives in the LiveWorker's own SQLite, and the host's state is what the page shows. The baseline app (`apps/baseline`) is built this way, and every new app starts as a copy of it (`pnpm app:new <name>`). Who may attach is already wired: the user `env.alto.passport` names, from a page on one of `env.alto.origins` or from no page at all (a CLI or an agent).
 
 ```js
 // backend.js
@@ -201,7 +201,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) });
 - When a newer build connects, the LiveWorker upgrades by itself if the publisher's stable feed lists that build ([Updates](03-updates.md), or an `AppOSUpdates` service in the DID document), or if it is the owner's. Otherwise the owner approves it.
 - With no client connected, the LiveWorker still follows its feeds: a new build they list reaches it within about a minute.
 - An upgrade must be signed by a key the LiveWorker already trusts, and must be a higher build. Then `onUpgrade(from, to)` runs once.
-- In the app, `appos.onUpgrade((from, to) => …)` runs once, on the first launch after an update. Use it to migrate local data (versioned IndexedDB, or a schema key in localStorage).
+- In the app, `alto.onUpgrade((from, to) => …)` runs once, on the first launch after an update. Use it to migrate local data (versioned IndexedDB, or a schema key in localStorage).
 
 ## Limits
 

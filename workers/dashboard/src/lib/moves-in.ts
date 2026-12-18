@@ -2,9 +2,9 @@
 import type { InstalledApp } from "./apps";
 
 /**
- * Our apps' builds released before appos.movesIn, each with its first build that moves in what its frame kept for a
+ * Our apps' builds released before alto.movesIn, each with its first build that moves in what its frame kept for a
  * file: they move in but don't say so. An older build still installed would open the moved file empty, so its files
- * stay until it updates. This list can go once each app here has released a build with appos.movesIn: a device still
+ * stay until it updates. This list can go once each app here has released a build with alto.movesIn: a device still
  * on an older one then just keeps its files, as any app without the flag does.
  */
 const MOVED_IN_BEFORE_FLAG: ReadonlyMap<string, number> = new Map([
@@ -19,7 +19,7 @@ const MOVED_IN_BEFORE_FLAG: ReadonlyMap<string, number> = new Map([
 
 /**
  * True when the shell moves `app`'s device files: the build installed here says it moves in what its frame kept for
- * them (appos.movesIn). Any other app may keep what a device file is somewhere the move doesn't reach (a home app's
+ * them (alto.movesIn). Any other app may keep what a device file is somewhere the move doesn't reach (a home app's
  * home file), so its files stay on the device.
  */
 export function movesIn(app: Pick<InstalledApp, "bundleId" | "build" | "movesIn">): boolean {

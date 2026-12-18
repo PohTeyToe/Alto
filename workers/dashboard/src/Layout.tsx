@@ -83,7 +83,7 @@ export function Layout() {
     // The app's own params stay as they were (src/lib/app-url.ts).
     navigate({ pathname: location.pathname, search: withParam(location.search, "side", side), hash: location.hash }, { replace: true });
   }, [side, location.pathname, location.search, location.hash, navigate]);
-  // An app opened another file (appos.newLiveFile(), appos.files.openInApp(), a
+  // An app opened another file (alto.newLiveFile(), alto.files.openInApp(), a
   // page's new window): beside it on a wide screen, else in its place, where
   // back returns to the app that asked.
   useEffect(() => {
@@ -94,10 +94,10 @@ export function Layout() {
       openWhenReady(id, () => navigate(`/apps/${id}`));
     };
     window.addEventListener(OPEN_LIVE_FILE, open);
-    // The shell's own ways in (its menu, the "Set up AI" prompt), or an app's appos.openSettings().
+    // The shell's own ways in (its menu, the "Set up AI" prompt), or an app's alto.openSettings().
     const settings = (e: Event) => setSettings((e as CustomEvent<SettingsPane | null>).detail ?? "ai");
     window.addEventListener(OPEN_SETTINGS, settings);
-    // Home's or the Files app's "Share…" (with the file's title), or an app's appos.share(id).
+    // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id).
     const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
     window.addEventListener(OPEN_SHARE, share);
     return () => {

@@ -2,7 +2,7 @@
 
 `apps/riff` is Riff (live conversation map) as an Alto app. Each recording
 is a file, kept in its LiveWorker on the person's host (`backend/index.ts`,
-`appos.actors.Recording`). The LiveWorker stores each transcript line, each run
+`alto.actors.Recording`). The LiveWorker stores each transcript line, each run
 and the map as separate items, plus the words to listen for. A save sends only
 what changed, and is refused once another device or editor saved since the page
 read it; the page then shows that newer copy, with the lines it heard since

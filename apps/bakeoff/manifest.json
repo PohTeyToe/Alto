@@ -11,7 +11,7 @@
       "type": "image/svg+xml"
     }
   ],
-  "appos": {
+  "alto": {
     "apis": ["files", "install"],
     "did": "did:web:appos.assistant-ui.workers.dev:apps:bakeoff",
     "extension": "bakeoff",

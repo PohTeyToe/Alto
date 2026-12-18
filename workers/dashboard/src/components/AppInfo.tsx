@@ -303,18 +303,18 @@ function SchemaFold({ label, schema, none }: { label: string; schema: unknown; n
 
 type Listing = { tools: McpTool[]; events: McpEvent[] } | { error: string };
 
-/** Whether the app's build declares appos.mcp: each of its files serves agents tools and events at /mcp. */
+/** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
 const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
 
 /**
- * What the app offers agents (appos.mcp): each file's MCP server's tools, with their input schemas, and the events it
+ * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
  * emits, with their payloads. Nothing declares them outside the app's code, so they are read from one of its files'
  * servers (tools/list, events/list) once the section opens, which starts that file. Read-only: nothing is called.
  */
 function AppAgentSurface({ app, files }: { app: AppSummary; files: HomeFile[] }) {
   const [shown] = useContext(OpenSection);
   const open = shown === AGENT_SURFACE;
-  // appos.mcp is in the build's manifest, which App info's summary doesn't carry: the app, once it is known to serve.
+  // alto.mcp is in the build's manifest, which App info's summary doesn't carry: the app, once it is known to serve.
   const [full, setFull] = useState<InstalledApp | null>();
   useEffect(() => {
     let gone = false;
@@ -457,14 +457,14 @@ function AppPermissions({ did, name, declared, network }: { did: string; name: s
   );
 }
 
-/** appos.network as App info says it: what the app's backend may reach in the cloud (workers/cloud/egress.ts). */
+/** alto.network as App info says it: what the app's backend may reach in the cloud (workers/cloud/egress.ts). */
 function networkDetail(network: "public" | string[]): string {
   return network === "public"
     ? "Declared by the app. Its backend can reach any public website over https, never a private network or Alto itself."
     : `Declared by the app. Its backend can reach ${network.join(", ")} over https.`;
 }
 
-/** appos.permissions as App info shows them: the app declares them, and the browser asks before the first use, after appOS's own prompt (ASKED_FRAME_PERMISSIONS: the clipboard and the local network). */
+/** alto.permissions as App info shows them: the app declares them, and the browser asks before the first use, after appOS's own prompt (ASKED_FRAME_PERMISSIONS: the clipboard and the local network). */
 const DECLARED: Record<FramePermission, { label: string; detail: string }> = {
   "local-network": { label: "Local network", detail: "Declared by the app. Alto asks you as it first opens, then your browser asks before it first reaches a device on your network." },
   "clipboard-read": { label: "Clipboard", detail: "Declared by the app. Alto asks you when the app first needs it, then your browser asks before it first reads what you copied." },
@@ -553,7 +553,7 @@ const CUSTOM = "custom";
 
 /**
  * The channel picker: the channels the manifest declares (stable is
- * appos.update), plus "Custom feed URL…" for development. Every feed goes
+ * alto.update), plus "Custom feed URL…" for development. Every feed goes
  * through the same URL rules and install checks.
  */
 function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Promise<unknown>) => void; busy: boolean }) {

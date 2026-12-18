@@ -84,7 +84,7 @@ export interface SwitchboardFile {
   store: Store;
   /** The file's events (@assistant-ui/appos/statewire's fileEvents). */
   events: FileEvents;
-  /** The LiveWorker's env.appos.connections, read on each use: ready once the first request arrives. */
+  /** The LiveWorker's env.alto.connections, read on each use: ready once the first request arrives. */
   connections: () => Connections | undefined;
 }
 

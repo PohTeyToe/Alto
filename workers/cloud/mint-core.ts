@@ -6,7 +6,7 @@
 // the author never handles a key. Every deploy is the same app at another build:
 //
 //   deploy    the author's .wbn (or a .swbn they signed themselves: only its contents count) with its manifest
-//             restamped: appos.did the app's, appos.build the store's next, appos.update the app's production feed.
+//             restamped: alto.did the app's, alto.build the store's next, alto.update the app's production feed.
 //             Mint signs it, the cloud's AppStore verifies and keeps it, and it has its own link that opens it in appOS
 //             (an install link to the build by hash: the hash is the secret).
 //   promote   the production feed lists that build; every installed copy takes it on its next update check.
@@ -21,6 +21,7 @@ import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
+import { platformFields, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key";
 
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;
@@ -134,8 +135,8 @@ interface Stamped {
 }
 
 /**
- * The bundle with its manifest restamped as this app's build `build`: appos.did, appos.build and appos.update set,
- * appos.channels dropped (Mint's feed is the app's one channel for now), appos.minimumBuild dropped, version kept (0.0.<build> when it has none).
+ * The bundle with its manifest restamped as this app's build `build`: alto.did, alto.build and alto.update set,
+ * alto.channels dropped (Mint's feed is the app's one channel for now), alto.minimumBuild dropped, version kept (0.0.<build> when it has none).
  * Every other file is copied as it is. Refuses a bundle without a manifest or an index page.
  */
 export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; feed: string }): Stamped {
@@ -168,7 +169,7 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
   if (!manifestAt || !manifest) throw new MintError("no-manifest", 'The bundle has no app manifest: the file its index page links (<link rel="manifest">).');
   const name = typeof manifest.name === "string" && manifest.name.trim() ? manifest.name.trim().slice(0, 60) : undefined;
   if (!name) throw new MintError("no-name", "The app's manifest needs a name.");
-  const appos = manifest.appos && typeof manifest.appos === "object" && !Array.isArray(manifest.appos) ? { ...(manifest.appos as Record<string, unknown>) } : {};
+  const appos = { ...platformFields(manifest) };
   const replacedDid = typeof appos.did === "string" && appos.did !== stamp.did ? appos.did : undefined;
   appos.did = stamp.did;
   appos.build = stamp.build;
@@ -177,7 +178,7 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
   // The author's floor counts in the author's builds, not Mint's: Mint rolls back by restamping (promotion).
   delete appos.minimumBuild;
   const version = typeof manifest.version === "string" && manifest.version.trim() ? manifest.version.trim().slice(0, 40) : `0.0.${stamp.build}`;
-  const out = { ...manifest, version, appos };
+  const out = withPlatformFields({ ...manifest, version }, appos);
   const body = new TextEncoder().encode(`${JSON.stringify(out, null, 2)}\n`);
 
   const builder = new BundleBuilder(bundle.version);

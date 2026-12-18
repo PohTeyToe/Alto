@@ -379,7 +379,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const navigateNow = useRef(navigate);
   navigateNow.current = navigate;
   // The mic, the clipboard and the local network go into the frame only once the app has the grant (frameAllowFor in
-  // src/lib/permissions.ts); appos.voice needs no delegation. The app asks for the clipboard when it needs it; an app
+  // src/lib/permissions.ts); alto.voice needs no delegation. The app asks for the clipboard when it needs it; an app
   // that declares the local network is asked about as it opens, before it launches, and not again once dismissed (requestPermission).
   // The frame launches once they're read: its allow counts only when it navigates. Grants belong to the signer (`did`),
   // so the frame launches only with the grants of the bundle it runs: an update signed by another key reads (and asks)
@@ -397,7 +397,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (inSight && bundleDid) forgetAiNotNow(bundleDid);
   }, [inSight, bundleDid]);
-  // An app that lists "notifications" in appos.apis is asked, as it comes into view, whether its notices may reach the
+  // An app that lists "notifications" in alto.apis is asked, as it comes into view, whether its notices may reach the
   // person's devices (src/lib/push.ts): signed in only, and only while there's no answer (requestPermission). It runs
   // meanwhile.
   const notifies = !!app?.apis?.includes("notifications");
@@ -508,7 +508,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     setIdentity(null);
     setAccess(null);
     // A share link's landing, else the page the URL names (a reload, a copied link), else the page this tab was last on
-    // before hibernating or reloading. After appos.restart(), the page the app was on.
+    // before hibernating or reloading. After alto.restart(), the page the app was on.
     const linked = restartAt.current === undefined ? takeStartPath(id) : undefined;
     const startPath =
       restartAt.current ??

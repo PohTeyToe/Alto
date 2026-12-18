@@ -4,6 +4,7 @@ import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-man
 import { equal } from "./swbn/digest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./swbn/wbn.ts";
 import { writeAppBundle, type Exchange } from "./swbn/sections.ts";
+import { platformFields, withPlatformFields } from "./swbn/platform-key";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote) and the dev relay.
@@ -169,7 +170,7 @@ function layout(files: PackFile[], add: (url: string, headers: Record<string, st
 }
 
 /**
- * The .wbn `wbn` with its manifest's appos.build set to `build`, for a signer that gives each bundle it signs a build
+ * The .wbn `wbn` with its manifest's alto.build set to `build`, for a signer that gives each bundle it signs a build
  * (packages/appos-cli/dev/commands.mjs, the Dev page, an unsigned bundle signed here; swbn/release.ts). Only a bundle packFiles wrote
  * (every file, its chunk table, its directory alias) is rewritten, so nothing else in it changes. undefined for any
  * other, or one without a manifest.
@@ -181,11 +182,8 @@ export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefine
 /** withBuild's check done once: a function that packs `wbn` again under any build, or undefined when it can't. */
 export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) | undefined {
   const rewrite = manifestRewriter(wbn);
-  return rewrite && ((build) => rewrite((manifest) => ({ ...manifest, appos: { ...apposOf(manifest), build } })));
+  return rewrite && ((build) => rewrite((manifest) => withPlatformFields(manifest, { ...platformFields(manifest), build })));
 }
-
-const apposOf = (manifest: Record<string, unknown>): Record<string, unknown> =>
-  manifest.appos && typeof manifest.appos === "object" ? (manifest.appos as Record<string, unknown>) : {};
 
 /**
  * A function that packs `wbn` again with its manifest as `edit` makes it (withBuild's build, a fork's identity:
@@ -220,7 +218,7 @@ export function packedFiles({ responses, byPath }: Pick<ReturnType<typeof readWb
     .map((r) => ({ path: r.path, body: r.body }));
 }
 
-/** The manifest's appos.build in a .wbn, when it has a manifest with one. */
+/** The manifest's alto.build in a .wbn, when it has a manifest with one. */
 export function ownBuild(wbn: Uint8Array): number | undefined {
   return readBootManifest(wbn).build;
 }

@@ -2,10 +2,10 @@
 // file manager shows them. Double-click a host to open it, a folder to go in, a file to open it in its app. Search
 // finds a file by name on every host and in every folder; "/" goes to it.
 // The owner renames, moves, shares and deletes a file; Delete moves it to its host's Trash where it has one.
-// It reads only what appos.files.*() gives, which the shell gives this app alone, and never a file's data.
+// It reads only what alto.files.*() gives, which the shell gives this app alone, and never a file's data.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
-import { appos, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@assistant-ui/appos";
+import { alto, CloudError, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@assistant-ui/appos";
 import {
   copyText,
   Button,
@@ -143,17 +143,17 @@ async function run(fn: () => Promise<unknown>, failing: string) {
 }
 
 function openFile(f: IndexedFile) {
-  appos.files.openInApp(f.key).catch((e: Error) => say(`Couldn't open ${f.title}: ${e.message}`));
+  alto.files.openInApp(f.key).catch((e: Error) => say(`Couldn't open ${f.title}: ${e.message}`));
 }
 
 async function renameFile(f: IndexedFile) {
   const name = await askName(`Rename ${f.title}`, f.title, "Rename");
-  if (name && name !== f.title) await run(() => appos.files.rename(f.key, name, { from: f.title }), `Couldn't rename ${f.title}`);
+  if (name && name !== f.title) await run(() => alto.files.rename(f.key, name, { from: f.title }), `Couldn't rename ${f.title}`);
 }
 
 async function moveFile(f: IndexedFile) {
   const to = await moveDialog(f.host, f.title);
-  if (to !== null && to !== (f.folder ?? "")) await run(() => appos.files.move(f.key, to, { from: f.title }), `Couldn't move ${f.title}`);
+  if (to !== null && to !== (f.folder ?? "")) await run(() => alto.files.move(f.key, to, { from: f.title }), `Couldn't move ${f.title}`);
 }
 
 type DeleteKind = "trash" | "delete" | "remove";
@@ -175,7 +175,7 @@ async function deleteFile(f: IndexedFile, kind = deleteKind(f)) {
         : await confirmIt(`Delete ${f.title}?`, f.host === "device" ? "Its data on this device is deleted. This can't be undone." : `It's deleted from ${host?.label ?? f.hostLabel} for everyone who has access. This can't be undone.`, "Delete");
   if (!ok) return;
   try {
-    await appos.files.delete(f.key, { expect: kind, at: f.at, from: f.title });
+    await alto.files.delete(f.key, { expect: kind, at: f.at, from: f.title });
     say("");
   } catch (e) {
     // What Delete does changed: ask again. A name that changed (renamed elsewhere) is said, and the list read again.
@@ -201,7 +201,7 @@ async function copyLink(listed: IndexedFile) {
 /** Duplicate, or Fork into a fork of the file's app: a copy; the file stays as it is. */
 async function forkFile(f: IndexedFile, into?: string) {
   try {
-    const title = await appos.files.fork(f.key, { from: f.title, ...(into ? { into } : {}) });
+    const title = await alto.files.fork(f.key, { from: f.title, ...(into ? { into } : {}) });
     await load();
     say(into ? `${title} is in your fork of ${f.forks?.find((x) => x.did === into)?.name ?? f.app.name}.` : `Made ${title}.`);
   } catch (e) {
@@ -217,12 +217,12 @@ function fileItems(f: IndexedFile): Item[] {
     { label: `Open in ${f.app.name}`, run: () => openFile(f) },
     ...(owner || (f.host === "device" && !f.workspace) ? [{ label: "Rename…", run: () => void renameFile(f) }] : []),
     ...(owner && index.folders.some((x) => x.host === f.host) ? [{ label: "Move to…", run: () => void moveFile(f) }] : []),
-    ...(f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Share…", run: () => void appos.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
+    ...(f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Share…", run: () => void alto.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
     ...(f.url ? [{ label: "Copy link", run: () => void copyLink(f) }] : []),
     // A copy on its host: a duplicate, or into a fork of its app on this device (appOS asks before that one).
     ...(owner && f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Duplicate", run: () => void forkFile(f) }] : []),
     ...(f.forks ?? []).map((fork) => ({ label: `Fork into ${fork.name}…`, run: () => void forkFile(f, fork.did) })),
-    ...(f.openWeb ? [{ label: "Close to the web", run: () => void run(() => appos.files.closeOpenWeb(f.key), `Couldn't close ${f.title}`) }] : []),
+    ...(f.openWeb ? [{ label: "Close to the web", run: () => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title}`) }] : []),
     {
       label: { remove: "Remove from Files", trash: "Move to Trash", delete: "Delete…" }[deleteKind(f)],
       danger: true,
@@ -238,23 +238,23 @@ function folderItems(host: string, d: IndexedFolder): Item[] {
       label: "Rename…",
       run: async () => {
         const name = await askName(`Rename ${d.name}`, d.name, "Rename");
-        if (name && name !== d.name) await run(() => appos.files.folders.rename(host, d.id, name), `Couldn't rename ${d.name}`);
+        if (name && name !== d.name) await run(() => alto.files.folders.rename(host, d.id, name), `Couldn't rename ${d.name}`);
       },
     },
     {
       label: "Move to…",
       run: async () => {
         const to = await moveDialog(host, d.name, d.id);
-        if (to !== null && to !== d.parent) await run(() => appos.files.folders.move(host, d.id, to), `Couldn't move ${d.name}`);
+        if (to !== null && to !== d.parent) await run(() => alto.files.folders.move(host, d.id, to), `Couldn't move ${d.name}`);
       },
     },
-    { label: "Delete", danger: true, run: () => void run(() => appos.files.folders.delete(host, d.id), `Couldn't delete ${d.name}`) },
+    { label: "Delete", danger: true, run: () => void run(() => alto.files.folders.delete(host, d.id), `Couldn't delete ${d.name}`) },
   ];
 }
 
 async function newFolder(host: string, parent: string) {
   const name = await askName("New folder", "untitled folder", "Create");
-  if (name) await run(() => appos.files.folders.create(host, name, parent), "Couldn't make the folder");
+  if (name) await run(() => alto.files.folders.create(host, name, parent), "Couldn't make the folder");
 }
 
 async function emptyTrash() {
@@ -262,7 +262,7 @@ async function emptyTrash() {
   const shown = trash;
   const n = shown.length;
   if (!(await confirmIt("Empty Trash?", `${n} ${n === 1 ? "file is" : "files are"} deleted for good, for everyone who had access. This can't be undone.`, "Empty Trash"))) return;
-  await run(() => appos.files.emptyTrash(shown), "Couldn't empty Trash");
+  await run(() => alto.files.emptyTrash(shown), "Couldn't empty Trash");
   await loadTrash();
 }
 
@@ -337,8 +337,8 @@ function dropProps(id: string, host: string, folder: string) {
       e.preventDefault();
       e.stopPropagation();
       const { kind, key } = JSON.parse(raw) as { kind: "file" | "folder"; key: string };
-      if (kind === "file") void run(() => appos.files.move(key, folder), "Couldn't move it");
-      else if (key !== folder) void run(() => appos.files.folders.move(host, key, folder), "Couldn't move the folder");
+      if (kind === "file") void run(() => alto.files.move(key, folder), "Couldn't move it");
+      else if (key !== folder) void run(() => alto.files.folders.move(host, key, folder), "Couldn't move the folder");
     },
   };
 }
@@ -549,7 +549,7 @@ function Tools({ v, finding }: { v: typeof shown; finding: boolean }) {
   if (!finding && view.level === "host") {
     const host = hostOf(view.host);
     // New file: the shell's New dialog, here; the user picks the app, and it opens there.
-    if (view.host !== "device") out.push(<Tool key="new" label="New file" icon={<FilePlus />} onClick={() => void run(() => appos.files.newFile(view.host, view.folder), "Couldn't make the file")} />);
+    if (view.host !== "device") out.push(<Tool key="new" label="New file" icon={<FilePlus />} onClick={() => void run(() => alto.files.newFile(view.host, view.folder), "Couldn't make the file")} />);
     if (host?.folders) out.push(<Tool key="folder" label="New folder" icon={<FolderPlus />} onClick={() => void newFolder(view.host, view.folder)} />);
     if (host?.trash)
       out.push(
@@ -764,7 +764,7 @@ function Trash({ v }: { v: typeof shown }) {
           <span className="truncate text-meta text-muted-foreground">{`${t.app.name} · deleted ${ago(t.deleted)} · gone for good in ${left} ${left === 1 ? "day" : "days"}`}</span>
         </span>
         <span className="flex gap-1.5 max-sm:col-start-2">
-          <Button variant="outline" size="sm" onClick={() => void run(() => appos.files.restore(t.key), `Couldn't restore ${t.title}`).then(loadTrash)}>
+          <Button variant="outline" size="sm" onClick={() => void run(() => alto.files.restore(t.key), `Couldn't restore ${t.title}`).then(loadTrash)}>
             Restore
           </Button>
           <Button
@@ -772,7 +772,7 @@ function Trash({ v }: { v: typeof shown }) {
             size="sm"
             onClick={async () => {
               if (!(await confirmIt(`Delete ${t.title} forever?`, "It's deleted for good, for everyone who had access. This can't be undone.", "Delete forever"))) return;
-              await run(() => appos.files.purge(t.key), `Couldn't delete ${t.title}`);
+              await run(() => alto.files.purge(t.key), `Couldn't delete ${t.title}`);
               await loadTrash();
             }}
           >
@@ -969,7 +969,7 @@ async function load() {
   while (loading) await loading;
   loading = (async () => {
     try {
-      index = await appos.files.all();
+      index = await alto.files.all();
       if (status === "Loading…") status = "";
     } catch (e) {
       index = undefined;
@@ -986,7 +986,7 @@ let trashReads = 0;
 async function loadTrash() {
   const n = ++trashReads;
   try {
-    const listed = await appos.files.trash();
+    const listed = await alto.files.trash();
     if (n !== trashReads) return;
     trash = listed;
     // What is in Trash isn't in its folder any more, though the list was read before.

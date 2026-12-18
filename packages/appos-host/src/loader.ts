@@ -11,7 +11,7 @@
 // - the trust this page keeps for its copy (TrustStore), sent with every open, and kept from an answer only as this
 //   page's own read of the DID confirms it (confirmTrust, AUI-888); the DID read again while the app runs (watchKeys)
 // - the boot page's messages taken only from the boot page (sandbox-frame.ts BOOT_STATES)
-// - the frame shown at the page's first paint, once its appos.delayShow() holds are released
+// - the frame shown at the page's first paint, once its alto.delayShow() holds are released
 //
 // Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts appOS's):
 //   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
@@ -29,7 +29,7 @@
 //                 kept in this page (TrustStore), never on the app's origin, and sent with every open. `recheck` once
 //                 this page found the app's DID no longer lists its keys (checkKeys): the boot page reads it and refuses
 //   host -> boot  appos:loaded:reply         the boot page waits for it (up to a second), then navigates to the app
-//   app  -> host  appos:painted, appos:hold { hold }, appos:release { hold }   FCP and appos.delayShow() holds before onPainted
+//   app  -> host  appos:painted, appos:hold { hold }, appos:release { hold }   FCP and alto.delayShow() holds before onPainted
 //   app  -> host  appos:location { path }, appos:restart (it opens again where it was)
 //   app  -> host  anything else: onMessage
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
@@ -103,7 +103,7 @@ export interface LoadOptions {
   /** Light or dark for the app's page (the frame's CSS color-scheme). Default "system". */
   colorScheme?: ColorSchemePreference;
   /**
-   * The frame's `allow` for the features the app's manifest declares (appos.permissions). Default: the frame's own
+   * The frame's `allow` for the features the app's manifest declares (alto.permissions). Default: the frame's own
    * allow, appOS's base features (copying, the wake lock), and the declared ones that ask nobody.
    */
   allow?: string | ((permissions: FramePermission[] | undefined) => string);
@@ -120,7 +120,7 @@ export interface LoadOptions {
   onMessage?: (type: string, data: Record<string, unknown>, event: MessageEvent, post: Post) => void;
   /** The bundle checked out; the frame is booting it. Once per app and origin. */
   onReady?: (app: EmbeddedApp) => void;
-  /** The app's page is ready to show: painted, with its appos.delayShow() holds released. */
+  /** The app's page is ready to show: painted, with its alto.delayShow() holds released. */
   onPainted?: (app: EmbeddedApp) => void;
   onError?: (error: EmbedError) => void;
   /** The app's page moved (its appos:location). */
@@ -131,7 +131,7 @@ export interface LoadOptions {
    */
   onUnload?: () => void;
   /**
-   * Opens a link the app asks for (appos.openExternal): true when it opened. Default: an https page off this page's
+   * Opens a link the app asks for (alto.openExternal): true when it opened. Default: an https page off this page's
    * origin, as a new top-level page.
    */
   openExternal?: (url: unknown) => boolean;
@@ -171,9 +171,9 @@ export interface LoadedBundle {
   signed: boolean;
   name: string;
   icon?: string;
-  /** The release its signed manifest names (appos.version, appos.build): what a copy that runs it ran (Trust.highest). */
+  /** The release its signed manifest names (alto.version, alto.build): what a copy that runs it ran (Trust.highest). */
   release?: Release;
-  /** The manifest's appos.permissions: what the frame is delegated. */
+  /** The manifest's alto.permissions: what the frame is delegated. */
   permissions?: FramePermission[];
 }
 
@@ -433,7 +433,7 @@ function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: F
 const READY_TIMEOUT_MS = 15_000;
 /** After its page's load, how long the frame waits for the page's first paint (appos:painted) before showing anyway. */
 const PAINT_WAIT_MS = 1_500;
-/** After its page's load, how long appos.delayShow() holds keep the frame hidden at most. */
+/** After its page's load, how long alto.delayShow() holds keep the frame hidden at most. */
 const HOLD_MAX_MS = 5_000;
 
 /**

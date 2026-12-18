@@ -20,12 +20,12 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   },
   "04-ai/01-ai": {
     "host/src/host.tsx": ["services={{ ai: echoModel }}"],
-    "app/main.tsx": ["appos.LanguageModel.create()", "session.promptStreaming(", "e instanceof CloudError"],
+    "app/main.tsx": ["alto.LanguageModel.create()", "session.promptStreaming(", "e instanceof CloudError"],
   },
   "04-ai/02-ai-gateway": {
     "host/src/host.tsx": ['aiGateway({ url: "/api/ai" })', "services={{ ai }}"],
     "host/api/ai.ts": ["export async function POST", 'aiErrorResponse(503, "unavailable"', "return aiResponse("],
-    "app/main.tsx": ["appos.LanguageModel.create(", "session.promptStreaming("],
+    "app/main.tsx": ["alto.LanguageModel.create(", "session.promptStreaming("],
   },
   "05-permissions-and-spend/01-permissions": {
     "host/src/host.tsx": [
@@ -46,7 +46,7 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   "02-embedding/03-error-reports": {
     "host/src/host.tsx": ["forwardErrors={REPORTS}", "onLog={"],
     "host/api/reports.ts": ["const reports = readErrorReports(body);", "if (!reports)"],
-    "app/main.tsx": ['appos.reportError("notes-didnt-load", error);'],
+    "app/main.tsx": ['alto.reportError("notes-didnt-load", error);'],
   },
   "02-embedding/01-without-react": {
     "host/src/host.ts": ["let options: LiveOptions = {", "const embed = embedApp(", "embed.update(options);", "embed.destroy();"],

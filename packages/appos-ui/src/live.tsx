@@ -1,6 +1,6 @@
 import * as React from "react"
 import { RotateCcw } from "lucide-react"
-import { appos, type LiveWorker } from "@assistant-ui/appos"
+import { alto, type LiveWorker } from "@assistant-ui/appos"
 
 import { Button } from "./button"
 import { cn } from "./cn"
@@ -18,7 +18,7 @@ const canWrite = (roles: readonly string[]): boolean => roles.includes("owner") 
 function useCanWrite(worker?: Pick<LiveWorker, "id" | "roles">): boolean {
   // The role last heard, and for which worker: a new worker's own roles count from its first render.
   const [heard, setHeard] = React.useState<{ worker: object; can: boolean }>()
-  React.useEffect(() => worker && appos.onAccess(({ actor, role }) => actor === worker.id && setHeard({ worker, can: !!role && canWrite([role]) })), [worker])
+  React.useEffect(() => worker && alto.onAccess(({ actor, role }) => actor === worker.id && setHeard({ worker, can: !!role && canWrite([role]) })), [worker])
   return !worker || (heard?.worker === worker ? heard.can : canWrite(worker.roles))
 }
 
@@ -42,9 +42,9 @@ function Waiting({ connection, worker, loading, failed }: { connection: Connecti
     let live = true
     const stream = connection.message
     worker.info().then(
-      () => appos.reportError("didnt-load", stream),
+      () => alto.reportError("didnt-load", stream),
       (e: unknown) => {
-        appos.reportError("didnt-load", e)
+        alto.reportError("didnt-load", e)
         if (live) setWhy(e instanceof Error ? e.message : String(e))
       },
     )

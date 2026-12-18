@@ -1,7 +1,7 @@
-// appos.LanguageModel: the "ai" capability in the shape of the browser's Prompt API (Chrome's `LanguageModel`,
+// alto.LanguageModel: the "ai" capability in the shape of the browser's Prompt API (Chrome's `LanguageModel`,
 // github.com/webmachinelearning/prompt-api), served by the shell's model instead of one in the browser.
 //
-//   const session = await appos.LanguageModel.create({ initialPrompts: [{ role: "system", content: "Be brief." }] });
+//   const session = await alto.LanguageModel.create({ initialPrompts: [{ role: "system", content: "Be brief." }] });
 //   await session.prompt("What is appOS?");                        // the whole answer
 //   for await (const t of session.promptStreaming("And why?")) …   // each piece of it
 //
@@ -26,7 +26,7 @@
 // "interrupted", its partial answer and tool calls dropped, so the same prompt can be sent again. This never sets the page's global LanguageModel.
 
 // index.ts and this file import each other: each uses the other's exports only when called, never as it loads.
-import { aiCall, appos, CloudError, type StreamPart } from "./index.ts";
+import { aiCall, alto, CloudError, type StreamPart } from "./index.ts";
 import { runToolLoop } from "./tool-loop.ts";
 
 const inShell = () => typeof window !== "undefined" && window.parent !== window;
@@ -187,7 +187,7 @@ function outputTokens(v: unknown): number | undefined {
 
 function checkIO(list: ExpectedIO[] | undefined, allowed: string[], what: string) {
   for (const io of list ?? []) {
-    if (!allowed.includes(io.type)) throw notSupported(`appos.LanguageModel doesn't take ${io.type} ${what}.`);
+    if (!allowed.includes(io.type)) throw notSupported(`alto.LanguageModel doesn't take ${io.type} ${what}.`);
   }
 }
 
@@ -227,7 +227,7 @@ async function toWire(input: Input, images: boolean, first: boolean): Promise<Wi
         if (c.value instanceof Blob) content.push({ type: "file", mediaType: c.value.type || "image/png", data: base64(new Uint8Array(await c.value.arrayBuffer())) });
         else if (c.value instanceof ArrayBuffer || ArrayBuffer.isView(c.value)) content.push({ type: "file", mediaType: "image/png", data: base64(bytesOf(c.value)) });
         else throw notSupported("An image is a Blob, an ArrayBuffer or a typed array here.");
-      } else throw notSupported(`appos.LanguageModel doesn't take ${c.type} input.`);
+      } else throw notSupported(`alto.LanguageModel doesn't take ${c.type} input.`);
     }
     out.push({ role: m.role, content });
   }
@@ -241,15 +241,15 @@ const total = (v: unknown) => (typeof v === "object" && v ? n((v as { total?: un
 function usageOf(finish: StreamPart | undefined, model: string | undefined): CallUsage {
   const u = (finish?.usage ?? {}) as { inputTokens?: { cacheRead?: unknown; cacheWrite?: unknown } | number; outputTokens?: { reasoning?: unknown } | number };
   const input = typeof u.inputTokens === "object" && u.inputTokens ? u.inputTokens : {};
-  const appos = ((finish?.providerMetadata as Record<string, Record<string, unknown>> | undefined)?.appos ?? {}) as { costUsd?: unknown; model?: unknown };
+  const meta = ((finish?.providerMetadata as Record<string, Record<string, unknown>> | undefined)?.appos ?? {}) as { costUsd?: unknown; model?: unknown };
   return {
     inputTokens: total(u.inputTokens),
     cacheReadTokens: n(input.cacheRead),
     cacheWriteTokens: n(input.cacheWrite),
     outputTokens: total(u.outputTokens),
     reasoningTokens: typeof u.outputTokens === "object" && u.outputTokens ? n(u.outputTokens.reasoning) : 0,
-    costUsd: n(appos.costUsd),
-    model: typeof appos.model === "string" ? appos.model : model,
+    costUsd: n(meta.costUsd),
+    model: typeof meta.model === "string" ? meta.model : model,
     finishReason: finishReasonOf(finish),
   };
 }
@@ -278,7 +278,7 @@ export class LanguageModel extends EventTarget {
     }
     if (!inShell()) return "unavailable";
     try {
-      return (await appos.permissions.query("ai")) === "denied" ? "unavailable" : "available";
+      return (await alto.permissions.query("ai")) === "denied" ? "unavailable" : "available";
     } catch {
       return "unavailable";
     }

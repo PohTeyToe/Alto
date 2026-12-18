@@ -3,7 +3,7 @@
 // index in the person's home file (backend/index.ts) and brings it up to date from GitHub (src/sync.ts), through
 // appOS's GitHub service: the person connects GitHub once in appOS Settings, and this app never holds a token.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, Select } from "appos-ui";
 import { ago } from "appos-ui/ago";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,7 +15,7 @@ const REPO = "assistant-ui/appOS";
 const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 async function get<T>(path: string): Promise<T> {
-  const res = await appos.github.fetch(`/repos/${REPO}${path}`);
+  const res = await alto.github.fetch(`/repos/${REPO}${path}`);
   if (res.status === 404 || res.status === 403) throw new Error(`GitHub didn't show ${REPO} to you. If it's private, install Alto's GitHub App on ${REPO.split("/")[0]} (Alto Settings → Connections).`);
   if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
   return (await res.json()) as T;
@@ -49,17 +49,17 @@ function problemText(e: unknown): string {
 
 /** The person's home file (or the file appOS opened the app on): its LiveWorker keeps the index. */
 async function openIndex(): Promise<IndexStore> {
-  const id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Shiplog" }))?.ids[0];
+  const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Shiplog" }))?.ids[0];
   if (!id) throw new Error("Open Shiplog from Alto's Home.");
-  return fileIndex(await appos.liveWorkers.open(id));
+  return fileIndex(await alto.liveWorkers.open(id));
 }
 
-// Links leave the app as new pages: a sandboxed frame's popups can't open sites that send COOP (appos.openExternal).
+// Links leave the app as new pages: a sandboxed frame's popups can't open sites that send COOP (alto.openExternal).
 document.addEventListener("click", (e) => {
   const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
   if (!a || !/^https:\/\//.test(a.href)) return;
   e.preventDefault();
-  void appos.openExternal(a.href).catch(() => window.open(a.href, "_blank", "noopener,noreferrer"));
+  void alto.openExternal(a.href).catch(() => window.open(a.href, "_blank", "noopener,noreferrer"));
 });
 
 function App() {

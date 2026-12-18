@@ -23,7 +23,8 @@ export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
  * can't (a bundle format): a service worker serves the boot page from its cache first, so an origin unopened since the
  * change runs the old page once, which then refuses a good build (the shell opens it again on a fresh page).
  */
-export const BOOT_VERSION = 1;
+// 2: manifests name Alto's fields "alto" (swbn/platform-key.ts); a page from before reads only "appos".
+export const BOOT_VERSION = 2;
 
 /**
  * Erasing a page's copy of an app without its boot page (src/erase-page.ts): the service worker never answers it, so a

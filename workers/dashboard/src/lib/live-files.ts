@@ -5,7 +5,7 @@
 // these, and the LiveWorkers every host lists.
 //
 // Every live file of an app runs on the app's one origin (label(DID)), so local
-// live files share its storage. Apps keep them apart with appos.liveFile().id; the
+// live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { listApps, removeApp, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, req, store } from "./db";
@@ -21,7 +21,7 @@ export interface LiveFile {
   kind: "local" | "cloud";
   /** Cloud live files: the LiveWorker's id. */
   actor?: string;
-  /** A workspace (apps with appos.multiple): the LiveWorkers it names, on any hosts. Home shows it instead of them. */
+  /** A workspace (apps with alto.multiple): the LiveWorkers it names, on any hosts. Home shows it instead of them. */
   actors?: string[];
   /** Local live files made from a file link (/a/<did>/<name>#d=…): the link's name. */
   link?: string;
@@ -166,7 +166,7 @@ export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFil
   return moved;
 }
 
-/** A new file on this device. New (on Home, or appos.newLiveFile()) makes a LiveWorker instead when the app has them (src/lib/files.ts). */
+/** A new file on this device. New (on Home, or alto.newLiveFile()) makes a LiveWorker instead when the app has them (src/lib/files.ts). */
 export function newLiveFile(app: Pick<InstalledApp, "id" | "bundleId" | "name">) {
   return createLiveFile(app, { from: "new" });
 }
@@ -180,7 +180,7 @@ export type Eraser = (app: AppSummary) => Promise<void>;
  * Deletes a live file and its data. Local data: when it was the app's last local
  * live file, the app origin's storage is erased first, and an erase that fails
  * keeps the file and throws, so no one is told data went that didn't; otherwise
- * the app is told at its next launch (appos.onLiveFileRemoved), since live files
+ * the app is told at its next launch (alto.onLiveFileRemoved), since live files
  * share the origin. A cloud live file leaves this device; the LiveWorker stays on
  * its host. `created`: the createdAt of the file the person was asked about; a new file that took its id since (an
  * app's first file takes the app's id) is not it, and stays.

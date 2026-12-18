@@ -19,7 +19,7 @@ agent that signs in at the file's address plus `/mcp` (Alto's OAuth) sees every 
   writes). A tool that's off leaves `tools/list`, and a call to it is refused. The hint only ever takes tools away,
   and viewers still call nothing: `RFC-read-only-hints.md`.
 - **Connections** (`upstream.ts`): every kind answers `tools()` and `call()`. v1 has remote MCP servers, reached with
-  `env.appos.connections.fetch` (`appos.connections: { custom: true }`, no `appos.network`): Alto adds the key or
+  `env.alto.connections.fetch` (`alto.connections: { custom: true }`, no `alto.network`): Alto adds the key or
   sign-in, sends it to that server alone, and follows no redirect. A runner, for tools the cloud can't reach, is the
   next kind behind the same two calls.
 - **A file from before** kept keys in its own SQLite. Opening it with this build deletes them (`store.ts` drops the

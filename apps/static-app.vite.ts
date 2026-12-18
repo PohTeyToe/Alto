@@ -1,8 +1,8 @@
 // The Vite config every app whose vite.config.ts calls staticApp() shares: a static bundle whose
 // manifest.webmanifest is the app's manifest.json with the version and build that scripts/app-publish.mjs sets in
 // APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
-// the app's folder name. `server`: the app's appos.server module (`export default { fetch }`), built after the UI into
-// dist/_appos/server.js, as manifest.json's appos.server names it. `backend`: the app's LiveWorker, built after the UI into
+// the app's folder name. `server`: the app's alto.server module (`export default { fetch }`), built after the UI into
+// dist/_appos/server.js, as manifest.json's alto.server names it. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an appOS
 // LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
 // lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
@@ -48,12 +48,12 @@ export function staticApp(root: string, port: number, { backend, server, startup
   function readManifest() {
     const m = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));
     m.version = env("VERSION") || "0";
-    if (env("BUILD")) m.appos.build = Number(env("BUILD"));
-    if (env("DID")) m.appos.did = env("DID");
-    return m as { version: string; appos: { did: string } };
+    if (env("BUILD")) m.alto.build = Number(env("BUILD"));
+    if (env("DID")) m.alto.did = env("DID");
+    return m as { version: string; alto: { did: string } };
   }
 
-  // manifest.json lists every appOS API the app calls (appos.apis): a build whose code calls one it doesn't list fails.
+  // manifest.json lists every appOS API the app calls (alto.apis): a build whose code calls one it doesn't list fails.
   function manifest(): Plugin {
     const text = () => `${JSON.stringify(readManifest(), null, 2)}\n`;
     let uses = new ApiUses(root);
@@ -76,8 +76,8 @@ export function staticApp(root: string, port: number, { backend, server, startup
         });
       },
       generateBundle() {
-        const missing = uses.missing((readManifest() as { appos: { apis?: string[] } }).appos.apis ?? []);
-        if (missing.length) this.error(`${name}/manifest.json: add ${missing.map((a) => `"${a}"`).join(", ")} to appos.apis (${uses.why(missing)}).`);
+        const missing = uses.missing((readManifest() as { alto: { apis?: string[] } }).alto.apis ?? []);
+        if (missing.length) this.error(`${name}/manifest.json: add ${missing.map((a) => `"${a}"`).join(", ")} to alto.apis (${uses.why(missing)}).`);
         this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: text() });
       },
     };

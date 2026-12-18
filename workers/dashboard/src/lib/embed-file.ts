@@ -1,8 +1,8 @@
-// The file an app shows inside its own (appos.embedFile, embeds.ts), and the app that opens it. The shell, never the
+// The file an app shows inside its own (alto.embedFile, embeds.ts), and the app that opens it. The shell, never the
 // app that shows it, reads the address and asks the cloud for the file as the person here: only its owner and the
 // people it is shared with get an answer, as when they open the address itself (src/pages/PathOpen.tsx). The cloud's
 // answer names the app that opens the file. That app's frame runs it only when the app lets its files be shown inside
-// other apps (its manifest's appos.embeddableFiles: true), and read-only: a viewer's role, whatever the person's, so
+// other apps (its manifest's alto.embeddableFiles: true), and read-only: a viewer's role, whatever the person's, so
 // another app can't lay a file's editor under the person's pointer and have a click change it. The app that shows it
 // learns none of this. A file that won't open is a refusal, in words for the person, shown in the slot.
 import { splitAddress } from "./file-addresses";
@@ -40,7 +40,7 @@ export function addressPath(address: string, origin: string): string | undefined
   return path;
 }
 
-/** The app's say, from its manifest: appos.embeddableFiles. */
+/** The app's say, from its manifest: alto.embeddableFiles. */
 type MayEmbed = { embeddableFiles?: boolean };
 
 /** What fileToEmbed needs of the shell. */
@@ -74,7 +74,7 @@ export async function fileToEmbed<App extends MayEmbed>(address: string, deps: E
     return { refused: e instanceof Error && e.message ? e.message : NOT_NOW };
   }
   if (!app) return { refused: "The app this file opens in couldn't be found." };
-  // The file's app consents, as appos.embeddable's pages do (embeds.ts): a frame of it over another app's is its call.
+  // The file's app consents, as alto.embeddable's pages do (embeds.ts): a frame of it over another app's is its call.
   if (app.embeddableFiles !== true) return { refused: NOT_EMBEDDABLE };
   // Read-only, whatever file.role says: the owner's own file too.
   return { app, actor: file.id, role: "viewer" };

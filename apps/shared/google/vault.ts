@@ -2,7 +2,7 @@
 // with AES-256-GCM. The key is derived (HKDF-SHA-256) from a secret and the
 // file's id, so a sealed value opens only in the file that sealed it. The secret is the app's publisher's when it set one
 // (`appos secrets`, never in the bundle: MAIL_VAULT_KEY, CALENDAR_VAULT_KEY), else the host's sealing key for this app
-// (env.appos.sealKey()). A value opens with either, so a file keeps what it sealed when the publisher sets or drops its
+// (env.alto.sealKey()). A value opens with either, so a file keeps what it sealed when the publisher sets or drops its
 // key later; new values are sealed with the publisher's. No secret at all (a host from before sealKey, with no publisher
 // key): no vault, and the app keeps nothing secret and says so.
 const enc = new TextEncoder();
@@ -15,7 +15,7 @@ const b64 = (bytes: Uint8Array) => {
 };
 const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
-/** What the vault reads of env.appos. */
+/** What the vault reads of env.alto. */
 type Host = { sealKey?: () => Promise<string | undefined> };
 
 export class Vault {
@@ -27,7 +27,7 @@ export class Vault {
 
   /**
    * The vault for this file: sealed with `publisherKey` (the app's own secret, e.g. env.MAIL_VAULT_KEY) when set, else
-   * with the host's sealing key (`appos`: env.appos); undefined when there is neither. `salt` is the app's own
+   * with the host's sealing key (`appos`: env.alto); undefined when there is neither. `salt` is the app's own
    * ("appos-mail-vault-v1").
    */
   static async forApp(publisherKey: unknown, appos: Host | undefined, fileId: string, salt: string): Promise<Vault | undefined> {

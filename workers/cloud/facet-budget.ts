@@ -7,7 +7,7 @@
 // subrequests by single Worker invocation" until the stream ends. Seen on Board in the cloud: exactly 50 calls
 // (the old cap) after a page opened its stream, every schedule and most requests failed until the LiveWorker went idle.
 //
-// So the facet gets the platform's usual cap, and the supervisor counts what the facet calls through env.appos
+// So the facet gets the platform's usual cap, and the supervisor counts what the facet calls through env.alto
 // (every call of that kind is one subrequest) and restarts the facet before the count reaches the cap. A restart
 // ends the facet's open streams, which is what clears their charge; clients reconnect, as after an upgrade.
 // Calls the supervisor can't count (fetch through the network gateway) are covered by the other trigger: the
@@ -16,7 +16,7 @@
 export const FACET_BUDGET = {
   /** The facet's cap (Worker Loader limits.subRequests): the Workers Paid default. */
   subRequests: 10_000,
-  /** Restart once this many env.appos calls were made, at a moment no call into the facet is running. */
+  /** Restart once this many env.alto calls were made, at a moment no call into the facet is running. */
   restartAt: 9_000,
 } as const;
 
@@ -36,7 +36,7 @@ export class FacetBudget {
     return this.#facet;
   }
 
-  /** The facet called env.appos once. */
+  /** The facet called env.alto once. */
   charge(): void {
     this.#calls++;
   }

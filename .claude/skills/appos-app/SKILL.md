@@ -39,7 +39,7 @@ on a page drawn with the kit. Read the four files below before you change them, 
 | `backend/src/host.ts` | `Store` (SQLite), the `State` the page shows, the `Commands`, the MCP tools |
 | `backend/src/index.ts` | the LiveWorker. It rarely changes |
 | `src/main.tsx`, `src/styles.css` | the page, and only the CSS that is this app's own |
-| `manifest.json` | name, description, and the appOS APIs it uses (`appos.apis`) |
+| `manifest.json` | name, description, and the appOS APIs it uses (`alto.apis`) |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
 
 ## 3. Build it right
@@ -65,8 +65,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
 - A change shows at once, before the server answers: `useStatewire`'s `optimistic` (`apps/docs/src/main.tsx`).
 
 **Where an app runs.** It is a sandboxed frame: no full screen, print, `alert`, `confirm`, `prompt` or reading the
-clipboard, and a request is at most 1 MB. A model call is `appos.LanguageModel`, on the person's own key
-(`apps/code/src/language-model.ts`). `appos.openExternal` opens `https` links only. The SDK is `packages/appos/README.md`.
+clipboard, and a request is at most 1 MB. A model call is `alto.LanguageModel`, on the person's own key
+(`apps/code/src/language-model.ts`). `alto.openExternal` opens `https` links only. The SDK is `packages/appos/README.md`.
 
 **Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in
 `apps/baseline`. No tests in the repo: write checks in a temporary folder.

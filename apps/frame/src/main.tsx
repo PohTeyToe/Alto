@@ -3,7 +3,7 @@
 // (SharedFile.tsx). The editor works on a pure document model (model/) whose every change is a batch of ops with its
 // inverse, so undo is a batch and a shared file sends the same batches.
 import "./styles.css";
-import { appos, CloudError } from "@assistant-ui/appos";
+import { alto, CloudError } from "@assistant-ui/appos";
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App, Problem } from "./App";
@@ -28,10 +28,10 @@ async function page(): Promise<ReactNode> {
   const { id, actor } = file;
   try {
     // A share link's LiveWorker is joined with the link's key first (launched()); opening it before that is refused.
-    const launched = await appos.liveWorkers.launched();
+    const launched = await alto.liveWorkers.launched();
     // appOS moves a design on this device to the person's host once one takes it (signed in): this origin's storage
     // is only a cache. Signed out, it stays here.
-    const worker = launched ?? (actor ? await appos.liveWorkers.open(actor) : undefined);
+    const worker = launched ?? (actor ? await alto.liveWorkers.open(actor) : undefined);
     if (!worker) return <App storage={fileStorage(id)} backup={(json) => keepUnreadable(id, json)} />;
     // A design this device kept for the file goes into it (move.ts), then leaves here.
     const kept = launched ? undefined : await fileStorage(id).load().catch(() => undefined);

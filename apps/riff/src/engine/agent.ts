@@ -1,4 +1,4 @@
-// The models come from appOS (appos.LanguageModel): the shell holds the key, picks the provider and caches each
+// The models come from appOS (alto.LanguageModel): the shell holds the key, picks the provider and caches each
 // prompt, so this file names a model only as a hint.
 import { LanguageModel, type LanguageModelCallUsage, type LanguageModelTool } from "@assistant-ui/appos";
 import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "@shared/protocol.ts";

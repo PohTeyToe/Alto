@@ -1,9 +1,9 @@
 // Switchboard's page: the file's connections, the address agents use, and the log of every call, live from the file's
 // Statewire host (backend/src/host.ts) over cloudTransport. No key is typed here: connecting opens appOS's own dialog
-// (appos.connections.add), where the person signs in at the server or gives its key, and the file gets only the
+// (alto.connections.add), where the person signs in at the server or gives its key, and the file gets only the
 // connection's id. Drawn with appos-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { Button, cn, confirm, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Switch } from "appos-ui";
 import { Offline, useCanWrite, Waiting } from "appos-ui/live";
@@ -21,7 +21,7 @@ type Run = (work: () => Promise<unknown>) => Promise<void>;
 /** appOS's dialog for a connection to `url`, for this file: the new connection's id, or undefined when the person cancelled. */
 async function connect(worker: LiveWorker, url: string, label: string): Promise<string | undefined> {
   try {
-    return (await appos.connections.add({ url, label, liveWorker: worker.id })).id;
+    return (await alto.connections.add({ url, label, liveWorker: worker.id })).id;
   } catch (e) {
     if (e instanceof CloudError && e.code === "denied") return undefined;
     throw e;
@@ -29,7 +29,7 @@ async function connect(worker: LiveWorker, url: string, label: string): Promise<
 }
 
 /** Removes a connection in appOS that the file doesn't use (one it replaced or removed, or one it refused to take). The file is already right without it, so a failure shows nothing. */
-const forget = (id: string | undefined) => (id ? appos.connections.remove(id).then(() => {}, () => {}) : Promise.resolve());
+const forget = (id: string | undefined) => (id ? alto.connections.remove(id).then(() => {}, () => {}) : Promise.resolve());
 
 function Switchboard({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
@@ -288,14 +288,14 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    const file = await appos.liveFile();
-    id = file?.actor ?? (await appos.files.open({ kind: "Switchboard" }))?.ids[0];
+    const file = await alto.liveFile();
+    id = file?.actor ?? (await alto.files.open({ kind: "Switchboard" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Switchboard from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a Switchboard file from Alto's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

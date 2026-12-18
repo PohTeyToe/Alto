@@ -5,16 +5,16 @@ that make the app a bundle. A website that runs apps imports the host side,
 [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host).
 
 ```ts
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 
-const model = await appos.LanguageModel.create();
+const model = await alto.LanguageModel.create();
 console.log(await model.prompt("Hello"));
 ```
 
-`appos.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).
+`alto.LanguageModel` is how an app calls a model. The spec says what each capability does (https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples#/ai-and-voice).
 
 appOS shows an app once its page has first painted. An app that paints before
-it looks ready holds it off: `const show = appos.delayShow()` as it starts,
+it looks ready holds it off: `const show = alto.delayShow()` as it starts,
 then `show()` once it's ready (appOS waits a few seconds at most).
 
 ## Keeping data
@@ -22,11 +22,11 @@ then `show()` once it's ready (appOS waits a few seconds at most).
 An app's frame storage (cookies, `localStorage`, IndexedDB, OPFS) is an
 ephemeral cache. Safari and the iPhone app wipe it every time they quit, and
 every browser keeps it apart for each site the app is embedded in. Real data
-goes in files or the app's backend: a LiveWorker (`appos.actors`; open the
-file's with `appos.liveWorkers.open(file.actor)`), on the host appOS picks for
+goes in files or the app's backend: a LiveWorker (`alto.actors`; open the
+file's with `alto.liveWorkers.open(file.actor)`), on the host appOS picks for
 the person. Keep only what can be rebuilt from there (a view setting, a copy
 for speed) in the frame. A secret a person gives the app goes to its backend,
-sealed with `env.appos.sealKey()`.
+sealed with `env.alto.sealKey()`.
 
 ## Shared state with Statewire
 
@@ -44,7 +44,7 @@ onMcp(request) { return this.#serve(request); } // agents
 
 // the page
 import { cloudTransport } from "@assistant-ui/appos/statewire";
-const { state, commands } = useStatewire({ transport: cloudTransport(await appos.liveWorkers.open(id)) });
+const { state, commands } = useStatewire({ transport: cloudTransport(await alto.liveWorkers.open(id)) });
 ```
 
 Callers are the people appOS verified (`this.caller.auth`, their roles in
@@ -90,22 +90,22 @@ build writes and `vite` dev serves. With no icon in it, appOS uses the page's
 ```ts
 // assistant/vite.config.ts
 import react from "@vitejs/plugin-react";
-import { appos } from "@assistant-ui/appos/vite";
+import { alto } from "@assistant-ui/appos/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [react(), appos({ out: "../../public/apps/assistant.wbn" })] });
+export default defineConfig({ plugins: [react(), alto({ out: "../../public/apps/assistant.wbn" })] });
 ```
 
 An app with a LiveWorker names its source in the manifest, and the build bundles it
 into the app (one ES module, `backend/<Class>.js`) and names that instead:
-`"appos": { "actors": { "Game": { "main": "backend/index.ts" } } }`.
+`"alto": { "actors": { "Game": { "main": "backend/index.ts" } } }`.
 
 An app with a server names it, as `withAppOS` finds a Next app's route handlers:
 `appos({ server: { main: "server.ts", routes: ["/api/chat", "/api/items/[id]"] } })`.
 `main`, relative to the Vite root, is a module whose default export is
 `{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);
 `routes` are the paths it answers, Next-style. `vite build` bundles it into
-`_appos/server.js`, declares it as the manifest's `appos.server`, and puts a
+`_appos/server.js`, declares it as the manifest's `alto.server`, and puts a
 small script first in the page. In appOS the app's requests to those paths
 go to its server in the appOS cloud, and only there: signed out they answer
 401 `{ "error": "sign-in-required" }` (appOS shows "Sign in to use this app"),
@@ -118,33 +118,33 @@ app's `.env` or `--env <file>`).
 
 ## The APIs an app uses
 
-An app's manifest lists the appOS APIs it may use in `appos.apis`. The list is
+An app's manifest lists the appOS APIs it may use in `alto.apis`. The list is
 a ceiling, not a grant: a call to an API it doesn't list fails at once with a
 `CloudError` of code `"not-declared"`, whose message names the entry to add,
 and appOS asks the person nothing.
 
 ```json
-{ "name": "Riff", "appos": { "apis": ["ai", "microphone", "files"] } }
+{ "name": "Riff", "alto": { "apis": ["ai", "microphone", "files"] } }
 ```
 
 | Entry | What it covers | The person is asked |
 | --- | --- | --- |
-| `"ai"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |
-| `"microphone"` | `appos.voice.transcribe` | the first time it listens |
-| `"notifications"` | pushing the notices its LiveWorkers send with `env.appos.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.appos.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
-| `"files"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
-| `"install"` | `appos.install` | appOS's install prompt, as before |
+| `"ai"` | `alto.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |
+| `"microphone"` | `alto.voice.transcribe` | the first time it listens |
+| `"notifications"` | pushing the notices its LiveWorkers send with `env.alto.notify` to the person's devices, even with appOS closed (without it they stay in appOS's account menu, and `notify()` still works); the build adds it when the app's code or built LiveWorker calls `env.alto.notify` | as the app opens, signed in only; the app's page can't ask or read the answer |
+| `"files"` | `alto.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
+| `"install"` | `alto.install` | appOS's install prompt, as before |
 | `"sign-in"` | `liveWorker.oauth(client)` (experimental, host-owned sign-in: the provider sends its code to the file's host at `https://<host>/dbcr/<app DID>/callback`, and the file's backend redeems it) | each time `signIn()` takes the tab: appOS asks first, naming the app and the file |
 
-What has a field of its own is declared there, as before: `appos.network`
-(what its server and LiveWorkers may fetch), `appos.actors` (LiveWorkers, and
-sharing their files), `appos.server`, `appos.connections`, `appos.storage`,
-`appos.openWeb`, `appos.mcp`, and `appos.permissions` (`clipboard-read`,
+What has a field of its own is declared there, as before: `alto.network`
+(what its server and LiveWorkers may fetch), `alto.actors` (LiveWorkers, and
+sharing their files), `alto.server`, `alto.connections`, `alto.storage`,
+`alto.openWeb`, `alto.mcp`, and `alto.permissions` (`clipboard-read`,
 `local-network`). What every app has needs no entry: the file it runs
 (`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`,
 `openSettings`, `openExternal`, `embed` and `embedFile`.
 
-A manifest without `appos.apis` is from before it: appOS leaves every API open
+A manifest without `alto.apis` is from before it: appOS leaves every API open
 to it except `"notifications"`, which an app gets only by listing it. `appos()` and `withAppOS` fill the list in the built manifest: they add
 each API the app's code calls (`appos()` reads every module the build reads,
 `withAppOS` the app's own source files), keep what it lists, and say what they
@@ -190,5 +190,5 @@ In the appOS repo, apps import this package's source (`exports`); npm gets
 `pnpm client:build` writes it, and nothing in git holds it. A 0.0.x patch bump
 of its package.json on main publishes it; any other version needs a manual run
 of `.github/workflows/npm-publish.yml` with dry_run unticked.
-`pnpm appos pack ./assistant --out public/apps/assistant.wbn` packs an app
+`pnpm alto pack ./assistant --out public/apps/assistant.wbn` packs an app
 there, after running the folder's `build` script (`--no-build` skips it).

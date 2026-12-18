@@ -1,9 +1,9 @@
 // The shell's Open and New dialogs (apps/examples/gallery/docs/01-spec/01-app-files.md, "Open and New"): an app asks with
-// appos.files.open() or appos.files.create() (and appos.newLiveFile()); the shell shows its own dialog, so a
+// alto.files.open() or alto.files.create() (and alto.newLiveFile()); the shell shows its own dialog, so a
 // sandboxed app never sees the file tree. Open browses a host's folders and this app's files there (of `kind`,
 // one of the app's LiveWorker classes, when given); New picks a host, a folder (or makes one) and a name. Both
 // start where the user last made or picked a file of the app. The app gets only what the user picked or made.
-// Apps with appos.multiple may pick several: the shell saves them as a workspace, a file on this device that
+// Apps with alto.multiple may pick several: the shell saves them as a workspace, a file on this device that
 // names them. The Files app's New uses the same dialog, with the app to pick too.
 // One request at a time; FilePicker (src/components) answers it.
 import { getApp, listApps, type InstalledApp } from "./apps";
@@ -112,7 +112,7 @@ export async function pickTitles(app: InstalledApp, ids: string[], got: (id: str
 
 /**
  * Whether a file New makes of `cls` on `host` is the app's home file there (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files"):
- * for an app with appos.home, a file of its home class (its first) on a host where it has no home file yet, among the
+ * for an app with alto.home, a file of its home class (its first) on a host where it has no home file yet, among the
  * app's files on every host (`files`). So a home app's home file can be on the host the user picks in New, and Home
  * and Apps find it there once the default host has none.
  */
@@ -200,11 +200,11 @@ export async function createAnyFile(at: { host: string; folder: string }): Promi
   return made?.app ? { id: made.ids[0], app: made.app, ...titled(made.app, made.name) } : null;
 }
 
-/** The name typed in New as the file's title on this device, so the app sees it (appos.liveFile()); none when it is the app's own. */
+/** The name typed in New as the file's title on this device, so the app sees it (alto.liveFile()); none when it is the app's own. */
 const titled = (app: Pick<InstalledApp, "name">, name?: string): { title?: string } => (name && name !== app.name ? { title: name } : {});
 
 /**
- * The New dialog for `app` (appos.files.create(), appos.newLiveFile()): the file the user made there, now a file on
+ * The New dialog for `app` (alto.files.create(), alto.newLiveFile()): the file the user made there, now a file on
  * this device too (on Home), or null when they cancelled.
  */
 export async function createFile(app: InstalledApp, { kind }: { kind?: string } = {}): Promise<string | null> {
@@ -216,7 +216,7 @@ export async function createFile(app: InstalledApp, { kind }: { kind?: string } 
 }
 
 /**
- * What appos.files.open() answers: the ids, each now a file on this device
+ * What alto.files.open() answers: the ids, each now a file on this device
  * too (so it is on Home), and with several, the workspace that names them.
  */
 export async function pickFiles(app: InstalledApp, { multiple = false, kind }: { multiple?: boolean; kind?: string } = {}): Promise<{ ids: string[]; workspace?: string } | null> {

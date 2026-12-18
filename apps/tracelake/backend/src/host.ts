@@ -28,7 +28,7 @@ export type Commands = Record<string, never>;
 /** The file as the host reads it. Tracelake (index.ts) gives it. */
 interface TracelakeFile {
   store: Store;
-  /** env.appos.blobs, read when a tool needs it: it throws a Refusal on a host that keeps none. */
+  /** env.alto.blobs, read when a tool needs it: it throws a Refusal on a host that keeps none. */
   blobs(): Blobs;
 }
 

@@ -1,4 +1,4 @@
-// Tracelake's LiveWorker (appos.actors.Tracelake): one file of coding agents' sessions, each kept as its raw files
+// Tracelake's LiveWorker (alto.actors.Tracelake): one file of coding agents' sessions, each kept as its raw files
 // (store.ts: a blob per file, the index in the LiveWorker's SQLite). Its doors, all through appOS, signed in:
 //
 //   The CLI (cli/tracelake.ts), on the file's CLI URL with the appOS CLI's sign-in:
@@ -16,10 +16,10 @@
 //                                                 import never brings it back; answers { files }
 //     GET  /api/raw/<key>                         one file's blob as it is stored: zstd frames, which the page
 //                                                 decompresses and converts to ATIF (packages/atif) (owner, editor)
-//   Agents: the file's address + /mcp, the host's MCP server (appos.mcp), which the platform hands to onMcp(): the
+//   Agents: the file's address + /mcp, the host's MCP server (alto.mcp), which the platform hands to onMcp(): the
 //           sessions, and one session as ATIF (host.ts).
 //
-// Who calls is the person the platform verified, with their role on the file (env.appos.caller()). Anyone on the file
+// Who calls is the person the platform verified, with their role on the file (env.alto.caller()). Anyone on the file
 // reads the session list; only its owner and editors read sessions (raw and unredacted: whatever the agents saw),
 // append or delete (canWrite), an editor only under the machines they import (store.ts).
 import { DurableObject } from "cloudflare:workers";
@@ -33,7 +33,7 @@ const MAX_BODY = 1024 * 1024;
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const refuse = (e: Refusal) => json({ error: e.code, message: e.message, ...e.extra }, e.status);
 
-type Env = { appos?: { blobs?: Blobs; caller(): { user?: string; roles: string[] } | undefined } };
+type Env = { alto?: { blobs?: Blobs; caller(): { user?: string; roles: string[] } | undefined } };
 
 export class Tracelake extends DurableObject<Env> {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
@@ -45,7 +45,7 @@ export class Tracelake extends DurableObject<Env> {
   }
 
   get #blobs(): Blobs {
-    const blobs = this.env.appos?.blobs;
+    const blobs = this.env.alto?.blobs;
     if (!blobs) throw new Refusal("no-blobs", "This host has no file storage, which Tracelake needs.", 501);
     return blobs;
   }
@@ -57,7 +57,7 @@ export class Tracelake extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return this.#serve(request);
-    const caller = this.env.appos?.caller();
+    const caller = this.env.alto?.caller();
     const roles = caller?.roles ?? [];
     if (!roles.length) return json({ error: "forbidden", message: "Only people on this file read it." }, 403);
     const q = (k: string) => url.searchParams.get(k) ?? "";

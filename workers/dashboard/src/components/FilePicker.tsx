@@ -243,7 +243,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     }
   };
 
-  // appos.placement "server" and a device picked: a warning, and Create on server (the default) or Create here anyway.
+  // alto.placement "server" and a device picked: a warning, and Create on server (the default) or Create here anyway.
   const servers = hosts.filter((h) => isServerHost(h) && (h !== CLOUD || !!tree?.signedIn));
   const warn = mode === "new" && app?.placement === "server" && place !== null && !isServerHost(place.host);
   // The cloud counts as a server once its listing says it's signed in. Until then no server is picked (Create on server

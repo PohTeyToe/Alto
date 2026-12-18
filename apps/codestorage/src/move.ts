@@ -7,7 +7,7 @@ import type { RepoFs } from "./fs";
 import type { Repo } from "./git";
 import type { ServerRepo } from "./server";
 
-/** Which step of a move failed: a fixed word, so it can go to appOS (appos.reportError) with nothing people wrote. */
+/** Which step of a move failed: a fixed word, so it can go to appOS (alto.reportError) with nothing people wrote. */
 export type MoveStep = "send" | "read-back" | "mismatch-branch-count" | "mismatch-commit" | "mismatch-default-branch";
 
 export class MoveFailed extends Error {

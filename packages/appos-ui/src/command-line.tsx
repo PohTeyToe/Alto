@@ -4,7 +4,7 @@ import { cn } from "./cn";
 import { copyText } from "./clipboard";
 
 /**
- * A shell line for the person to paste into a terminal (an app's CLI: appos.cliLine), with Copy. The whole line selects
+ * A shell line for the person to paste into a terminal (an app's CLI: alto.cliLine), with Copy. The whole line selects
  * on one click, for a frame where the clipboard is refused.
  */
 function CommandLine({ line, className }: { line: string; className?: string }) {

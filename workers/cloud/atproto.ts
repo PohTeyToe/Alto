@@ -57,7 +57,7 @@ function checkRequest(req: unknown, scopes: readonly string[], who: Who): Checke
   if (!input) throw refusal("bad-request", "body is a JSON object.");
   if (input.repo !== undefined && input.repo !== who.id) throw refusal("bad-request", "Alto publishes to the person's own repo. Leave repo out.");
   const collection = typeof input.collection === "string" ? input.collection : "";
-  if (!scopes.includes(`repo:${collection}`)) throw refusal("scope", `This app may not publish ${collection.slice(0, 120) || "that"}: it doesn't declare repo:${collection.slice(0, 120)} in appos.connections.atproto, or the user allowed it before it did (they allow it again in Alto Settings).`);
+  if (!scopes.includes(`repo:${collection}`)) throw refusal("scope", `This app may not publish ${collection.slice(0, 120) || "that"}: it doesn't declare repo:${collection.slice(0, 120)} in alto.connections.atproto, or the user allowed it before it did (they allow it again in Alto Settings).`);
   return { method: "POST", url, headers: new Headers({ "content-type": "application/json" }), body: JSON.stringify({ ...input, repo: who.id }) };
 }
 

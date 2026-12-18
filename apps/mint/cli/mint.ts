@@ -17,7 +17,7 @@
 //                                      installed copies keep the build they run (its DID document stays)
 //   mint relist <app>                  offer it again, at production
 //   mint sign <file.wbn|dir> [--out <file.swbn>]
-//                                      sign an app you hold a key for here, as it is: the app its manifest's appos.did
+//                                      sign an app you hold a key for here, as it is: the app its manifest's alto.did
 //                                      names. Writes the .swbn and prints the App Store upload's proof for it (5 minutes);
 //                                      Mint doesn't publish it. A build over 30 MB goes in parts (sign-client.ts).
 //   mint key add <did> --key <file.pem>
@@ -39,7 +39,7 @@
 // stands in for the sign-in (a CI job's).
 //
 // Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID
-// document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the line that installs it.
+// document (manifest alto.cli, scripts/app-publish.mjs), and its page shows the line that installs it.
 import { createPrivateKey, sign as cryptoSign } from "node:crypto";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -64,7 +64,7 @@ const USAGE = `usage:
   mint unlist <app>                  off your catalog, its feed empty; installed copies keep their build
   mint relist <app>                  offer it again
   mint sign <file.wbn|dir> [--out <file.swbn>]
-                                     sign an app whose key Mint holds, as it is (its manifest's appos.did)
+                                     sign an app whose key Mint holds, as it is (its manifest's alto.did)
   mint key add <did> --key <file.pem>    Mint holds the app's key; you own it
   mint key create <did> --key <file.pem> Mint makes the app a key (--key, one the DID lists, proves control
                                          here and stays here); list it in the DID document

@@ -2,7 +2,7 @@
 // through appOS's GitHub service (src/github.ts), or a pasted token while appOS has none connected; summaries and the
 // token are kept in the person's file on their host (src/store.ts); Claude runs through appOS (src/agent.ts).
 import "./styles.css";
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 import { isRetryable } from "appos-ui/retry";
 import { confirm } from "appos-ui";
 import { useCanWrite } from "appos-ui/live";
@@ -33,12 +33,12 @@ function githubProblem(e: unknown, ref: PrRef, viaAppos: boolean): string {
 
 routeGithubThroughAppos();
 
-// Links leave the app as new pages: a sandboxed frame's popups can't open sites that send COOP (appos.openExternal).
+// Links leave the app as new pages: a sandboxed frame's popups can't open sites that send COOP (alto.openExternal).
 document.addEventListener("click", (e) => {
   const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
   if (!a || !/^https:\/\//.test(a.href)) return;
   e.preventDefault();
-  void appos.openExternal(a.href).catch(() => window.open(a.href, "_blank", "noopener,noreferrer"));
+  void alto.openExternal(a.href).catch(() => window.open(a.href, "_blank", "noopener,noreferrer"));
 });
 
 const BUTTON = "h-9 shrink-0 rounded-md bg-foreground px-4 text-[13.5px] font-medium text-background hover:opacity-90 disabled:opacity-40";
@@ -164,7 +164,7 @@ function App({ store }: { store: Store }) {
     return store.watch(setSaved);
   }, [store]);
   useEffect(() => {
-    void appos.setTitle(saved.find((s) => s.key === shown)?.ref ?? "PR Summaries").catch(() => {});
+    void alto.setTitle(saved.find((s) => s.key === shown)?.ref ?? "PR Summaries").catch(() => {});
   }, [shown, saved]);
 
   // A summary the file refused or never got is still shown, so the run isn't lost; one that may save later can be sent again.

@@ -3,7 +3,7 @@
 // store is the cloud's (workers/cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is
 // kept here. Deploys come from the mint CLI, whose line the page shows. Drawn with appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { confirm, copyText, Button, CommandLine, Input } from "appos-ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -249,7 +249,7 @@ function Home({ worker }: { worker: LiveWorker }) {
   }, [mint]);
   useEffect(() => void load(), [load]);
   useEffect(() => {
-    void appos.cliLine("mint", ["login"]).then(setLine, () => undefined);
+    void alto.cliLine("mint", ["login"]).then(setLine, () => undefined);
   }, []);
 
   if (problem) return <p className="py-6 text-center text-muted-foreground">{problem}</p>;
@@ -291,13 +291,13 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Mint" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Mint" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Mint from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open Mint from Alto's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

@@ -1,4 +1,4 @@
-// Blueprints' LiveWorker (appos.actors.Blueprints): one file of blueprints, a person's philosophies and the specs of
+// Blueprints' LiveWorker (alto.actors.Blueprints): one file of blueprints, a person's philosophies and the specs of
 // their software written as it is now, each with its constraints, and the changes agents make to them (store.ts). An
 // agent's change to a spec applies at once, and the owner looks at it; to a philosophy or a constraint, or a removal, it
 // waits for him. Only the owner, in person, decides.
@@ -53,7 +53,7 @@
 //     /sw/stream, /sw/frames                  the file's state for the page ({ head }, mcp.ts): Statewire over HTTP
 //   An agent names itself with `by`; without it, how it came ("an agent").
 //   Through appOS, for agents: the file's address + /mcp (mcp.ts, the platform hands it to onMcp), which the manifest
-//   declares (appos.mcp).
+//   declares (alto.mcp).
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "@assistant-ui/appos/statewire";
 import { blueprintsHost, callerNow, eventOf } from "./mcp";
@@ -62,7 +62,7 @@ import { unified } from "./diff";
 import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
 
 interface Env {
-  appos: {
+  alto: {
     /** The verified caller (the runtime reads the platform's x-appos-* stamp): undefined for nobody. */
     caller(): { user?: string; roles: string[]; via?: string } | undefined;
     profiles?(): Promise<{ id: string; role: string; name?: string }[]>;
@@ -84,7 +84,7 @@ export interface Who {
   via: string;
 }
 
-function whoOf(caller: ReturnType<Env["appos"]["caller"]>): Who | undefined {
+function whoOf(caller: ReturnType<Env["alto"]["caller"]>): Who | undefined {
   const user = caller?.user;
   if (!user) return undefined;
   const roles = caller.roles;
@@ -153,7 +153,7 @@ export class Blueprints extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
-    const who = whoOf(this.env.appos.caller());
+    const who = whoOf(this.env.alto.caller());
     if (!who) return fail(401, "signed-out", "Sign in through Alto.");
     if (path.startsWith("/sw/")) return this.#statewire(request);
     try {
@@ -367,7 +367,7 @@ export class Blueprints extends DurableObject<Env> {
   /** The owner's name as their account has it, for history ("acknowledged by …"). */
   async #ownerName(user: string): Promise<string> {
     try {
-      const me = (await this.env.appos.profiles?.())?.find((p) => p.id === user);
+      const me = (await this.env.alto.profiles?.())?.find((p) => p.id === user);
       if (me?.name) return me.name.slice(0, 60);
     } catch {
       // A host without profiles.

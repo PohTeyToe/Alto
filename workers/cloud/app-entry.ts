@@ -207,7 +207,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const version = clientVersion(request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "");
     const build = clientBuild(request.headers.get("x-appos-client-build") ?? url.searchParams.get("appos_b") ?? "");
     const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
-    // A file another app shows (appos.embedFile) runs as a viewer at most: the cap only lowers, so any caller may send it.
+    // A file another app shows (alto.embedFile) runs as a viewer at most: the cap only lowers, so any caller may send it.
     const viewerOnly = (request.headers.get(ROLE_CAP_HEADER) ?? url.searchParams.get(ROLE_CAP_PARAM)) === "viewer";
     // The platform's, as the x-appos-client-* headers are (forwardedHeaders): app code never sees them in its URL.
     url.search = withoutParams(url.search, CLIENT_PARAMS);
@@ -491,7 +491,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (sub.length === 1 && sub[0]!.toLowerCase() === "mcp" && !(raw.length === 1 && raw[0] === "mcp")) return refused();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: `/${raw.join("/")}` };
     // git's push at the repository itself (…/<name>.git/git-receive-pack): its pack may be far over 1 MB. The runner
-    // takes it, streamed, up to the limit the build declares for git (appos.openWeb.maxBody) once it knows the role.
+    // takes it, streamed, up to the limit the build declares for git (alto.openWeb.maxBody) once it knows the role.
     // Every other request's body is read here, up to 1 MB, and goes on whole.
     const gitPush = request.method === "POST" && parseGitAddress(pathname)?.route === "/git-receive-pack" && hit.rest.length === 1;
     const write = request.method !== "GET" && request.method !== "HEAD";
@@ -532,7 +532,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * The app's server Worker: its appos.server module, the build the client runs,
+   * The app's server Worker: its alto.server module, the build the client runs,
    * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
    * secrets as env, the verified user as x-appos-user, and the network its
    * manifest lists plus appOS's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
@@ -546,7 +546,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (stored && "refused" in stored) return fail(stored.refused.error, stored.refused.message, stored.refused.status);
     if (!stored) {
       const known = BUNDLE_HASH.test(hash) && (await store.get(hash));
-      return known ? fail("no-server", "This app declares no appos.server.", 404) : fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
+      return known ? fail("no-server", "This app declares no alto.server.", 404) : fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
     }
     const { record, code } = stored;
     // The shell's call names the build on the person's device, which they allowed: theirs from now on, too.

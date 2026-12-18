@@ -1,6 +1,6 @@
 // Old file links: a document that travels in its link,
 // <appOS>/a/<DID>/<name>#d=<data>, the Markdown deflated and base64url-encoded.
-// Copy link makes live files now (/f/<id>#k=<key>, appos.shareFile()); this
+// Copy link makes live files now (/f/<id>#k=<key>, alto.shareFile()); this
 // only reads the links shared before, so they keep opening.
 
 function fromBase64url(text: string): Uint8Array {

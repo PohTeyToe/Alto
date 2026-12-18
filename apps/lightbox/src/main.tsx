@@ -10,7 +10,7 @@
 // The canvas (frames, their pages and pins) is drawn straight into the DOM:
 // it moves with every pointer event, and its pages load a few at a time.
 import "./styles.css";
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 import { Button, cn, Input, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea } from "appos-ui";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -157,7 +157,7 @@ async function load(src: Source) {
     return;
   }
   title = registry.name;
-  void appos.setTitle(registry.name).catch(() => {});
+  void alto.setTitle(registry.name).catch(() => {});
   say(registry.scenes.length ? "" : "This source has no scenes.");
   draw(true);
   void refreshPins();

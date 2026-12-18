@@ -23,8 +23,8 @@
 // starts (every page has the same cutoff); Harvest's own checks and words answer them.
 //
 // Installed as one file: `pnpm app publish harvest` ships dist/harvest.mjs (vite.config.ts builds it) beside Harvest's DID
-// document (manifest appos.cli), and the page's footer shows the line that downloads it to ~/.local/bin and runs
-// `harvest login <the file's address>` (appos.cliLine). From a checkout: `pnpm exec vite build -c apps/harvest/cli/vite.config.ts`,
+// document (manifest alto.cli), and the page's footer shows the line that downloads it to ~/.local/bin and runs
+// `harvest login <the file's address>` (alto.cliLine). From a checkout: `pnpm exec vite build -c apps/harvest/cli/vite.config.ts`,
 // then run apps/harvest/cli/dist/harvest.mjs.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

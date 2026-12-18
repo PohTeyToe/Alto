@@ -4,8 +4,8 @@
 // looks for it (dist/, build/ or out/, or app/ itself); argv[1] is JSON then, { craft: <the app's name>, work: <the
 // app/ folder> }, and a site without a web app manifest gets one by that name. appOS Cloud's runner signs in its own
 // container, where argv[1] also says where the kit is ({ kit }; /appos unless given). A copy of it gets the manifest's
-// identity cleared (no appos.did, update, channels, build or minimumBuild: the app is signed as build 1 of the did:key
-// of a key made here, for this run alone) and must list no appos.network. Then appOS's own CLI makes the key and signs
+// identity cleared (no alto.did, update, channels, build or minimumBuild: the app is signed as build 1 of the did:key
+// of a key made here, for this run alone) and must list no alto.network. Then appOS's own CLI makes the key and signs
 // the bundle, and the key goes with the container (or, in appOS Cloud's, with its temporary folder). It prints one
 // JSON line, { name, did, bundle } (the bundle base64), or exits 1 with why on stderr: also for a bundle past
 // argv[1]'s `max` bytes, which the runner keeps no larger (LIMITS.app).
@@ -48,16 +48,18 @@ try {
 } catch (e) {
   fail(`The manifest isn't JSON: ${e.message}`);
 }
-const appos = { ...(manifest.appos ?? {}) };
-// An older manifest's "none" lists no host, as no appos.network does.
-if (appos.network !== undefined && appos.network !== "none") fail(`The manifest asks for appos.network ${JSON.stringify(appos.network)}; Bakeoff signs only apps whose backend lists no host (no appos.network).`);
+// Alto's fields: "alto", or "appos" from an agent that wrote the older name; signed as "alto".
+const appos = { ...((Object.hasOwn(manifest, "alto") ? manifest.alto : manifest.appos) ?? {}) };
+// An older manifest's "none" lists no host, as no alto.network does.
+if (appos.network !== undefined && appos.network !== "none") fail(`The manifest asks for alto.network ${JSON.stringify(alto.network)}; Bakeoff signs only apps whose backend lists no host (no alto.network).`);
 delete appos.did;
 delete appos.update;
 delete appos.channels;
 delete appos.build;
 delete appos.minimumBuild;
 delete appos.network;
-manifest.appos = appos;
+delete manifest.appos;
+manifest.alto = appos;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 
 const cli = (args) => execFileSync(process.execPath, [join(kit, "scripts/appos.mjs"), ...args], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

@@ -4,9 +4,9 @@
 App Store app: paste a PR link, Claude explores the PR with bash and writes
 one scannable page, drawn with pr-summary's review blocks. It all runs in
 the app's frame: the PR comes from GitHub through Alto's GitHub service
-(`appos.github.fetch`), with a pasted token only when Alto has no GitHub
+(`alto.github.fetch`), with a pasted token only when Alto has no GitHub
 connected. The summaries and that token are kept in the person's PR Summaries
-file on their host (`backend/index.ts`, appos.actors.Summaries), the token
+file on their host (`backend/index.ts`, alto.actors.Summaries), the token
 sealed with the file's vault; signed out, summaries stay in the browser and a
 token only in memory. What older builds kept in the browser moves into the
 file the first time it opens signed in. just-bash holds the PR's files in

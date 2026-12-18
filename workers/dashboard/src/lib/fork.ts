@@ -4,7 +4,7 @@
 // under its DID comes along: the fork starts with empty storage, signed out, and asks for its permissions again.
 //
 // A file is forked on its host (POST /actor/<id>/_fork, workers/cloud/fork.ts): a copy of its data, into the fork just
-// made once the person says yes to "Also fork your N files?", or from the Files app (appos.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
+// made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
 import { appWithBundleId, getApp, installBundle, type AppSummary, type InstalledApp } from "./apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
 import { appBytes } from "./hosted";

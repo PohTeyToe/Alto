@@ -4,7 +4,7 @@
 // whole list of blocks after every change; the page sends the file what differs (diff), and Statewire lays the edits
 // the file hasn't answered yet over the document it has (optimistic), so typing never waits. Nothing is kept here.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -94,7 +94,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
           status={problem ?? (!canEdit ? "View only" : saving ? "Saving" : "Saved")}
           outlineOpen={outline}
           onOutlineOpenChange={roomy && headings.length ? setOutline : undefined}
-          onShare={() => void appos.share(worker.id).catch((e: unknown) => setProblem(errorText(e)))}
+          onShare={() => void alto.share(worker.id).catch((e: unknown) => setProblem(errorText(e)))}
         />
       }
       aside={
@@ -112,13 +112,13 @@ function Doc({ worker }: { worker: LiveWorker }) {
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Docs" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Docs" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Docs from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open a document from Alto's Home, or make one with New file." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

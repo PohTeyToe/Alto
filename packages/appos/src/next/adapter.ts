@@ -17,7 +17,7 @@
 //   routes become bundle files, and so does public/, as is.
 // - Route handlers are bundled from source into /_appos/server.js, one
 //   `export default { fetch }` module (runtime.ts), declared as the
-//   manifest's appos.server. The appOS cloud runs it as the app's server Worker;
+//   manifest's alto.server. The appOS cloud runs it as the app's server Worker;
 //   the sandbox's service worker sends the page's requests for those routes
 //   there, or to the page (page.ts), which runs it when there is no cloud.
 //   Model strings use the AI SDK's gateway provider, answered by appOS.
@@ -36,7 +36,7 @@
 //   .env name whose value a bundle file but code holds. A .env value is looked
 //   for when it could be a secret: 8 characters or more, with a digit or a
 //   symbol, and not a bare URL origin.
-// - The appOS APIs the app's source calls go in the manifest's appos.apis
+// - The appOS APIs the app's source calls go in the manifest's alto.apis
 //   (../apis.ts): the build reads the app's own files, never node_modules.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns about dynamic pages and middleware, and
@@ -493,7 +493,7 @@ async function writeApp(
     throw new Error(`index.html links its web app manifest at ${linked}, which the build has no file for.`);
   }
   if (routes.length) declareServer(join(out, linked), routes.map((r) => r.pathname));
-  // The appOS APIs the app's source calls, in the manifest's appos.apis: what it adds, said.
+  // The appOS APIs the app's source calls, in the manifest's alto.apis: what it adds, said.
   const uses = new ApiUses(projectDir);
   for (const file of sourceFiles(projectDir, resolve(ctx.distDir))) uses.scan(readFileSync(file, "utf8"), file);
   const said = uses.declare(join(out, linked), out);

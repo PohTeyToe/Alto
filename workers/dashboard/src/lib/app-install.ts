@@ -1,9 +1,9 @@
-// appos.install(bundle): an app hands appOS a signed bundle it made or holds (Bakeoff's Play: an app an agent built), and
+// alto.install(bundle): an app hands appOS a signed bundle it made or holds (Bakeoff's Play: an app an agent built), and
 // appOS asks the person, in its own prompt, whether to install and open it. The bytes come from the frame, so no URL is
 // needed: nothing in a file can be fetched by a browser, so
 // an install link (?install=<url>) can't name a bundle a LiveWorker keeps.
 //
-// The installed app is any other app: its own sandbox origin from its DID, its manifest's appos.network for its
+// The installed app is any other app: its own sandbox origin from its DID, its manifest's alto.network for its
 // backend. Only signed bundles, by a key their DID lists (checked as the sandbox checks it, before anything else): the
 // identity is the publisher's, never one this device makes for it. Any other is refused before the installed apps are
 // read, with the same answer whether its DID is installed or not. A bundle whose DID is installed already updates
@@ -81,7 +81,7 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
 }
 
 /**
- * appos.install(bundle) from `asker`'s frame: appOS's prompt, then the install (or the update of the app installed with
+ * alto.install(bundle) from `asker`'s frame: appOS's prompt, then the install (or the update of the app installed with
  * that DID). Resolves with the app installed, or rejects with describeBundle's errors, or with "declined" once the
  * person says no or closes the notice that there is nothing newer to install: the same answer either way.
  */

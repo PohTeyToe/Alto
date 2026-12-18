@@ -2,17 +2,18 @@
 // Kept separate from manifest.ts so boot.html doesn't bundle dashboard/server/permission schema parsers.
 import { minimumBuildError, parseBuild } from "./release.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
+import { platformFields } from "./platform-key";
 
 export interface BootManifestInfo {
-  /** appos.did; non-strings are stringified so they never match a DID. */
+  /** alto.did; non-strings are stringified so they never match a DID. */
   did?: string;
   /** "version", if present (validated by verify.ts, see release.ts). */
   version?: string;
-  /** appos.build, if present and a positive integer. */
+  /** alto.build, if present and a positive integer. */
   build?: number;
-  /** appos.minimumBuild, if present and valid (release.ts minimumBuildError): the lowest build that may replace this one. */
+  /** alto.minimumBuild, if present and valid (release.ts minimumBuildError): the lowest build that may replace this one. */
   minimumBuild?: number;
-  /** Why appos.build or appos.minimumBuild was refused, when present but malformed. */
+  /** Why alto.build or alto.minimumBuild was refused, when present but malformed. */
   buildError?: string;
 }
 
@@ -100,12 +101,12 @@ export async function findManifestAsync(read: (path: string) => Promise<string |
 export function bootManifestInfo(m: ManifestJson | undefined): BootManifestInfo {
   const out: BootManifestInfo = {};
   if (!m) return out;
-  const appos = m.appos && typeof m.appos === "object" ? (m.appos as Record<string, unknown>) : undefined;
+  const appos = platformFields(m);
   if (appos && "did" in appos) out.did = typeof appos.did === "string" ? appos.did : JSON.stringify(appos.did);
   if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
   if (appos && "build" in appos) {
     const build = parseBuild(appos.build);
-    if (build === undefined) out.buildError = "appos.build must be a whole number from 1 to 2147483647.";
+    if (build === undefined) out.buildError = "alto.build must be a whole number from 1 to 2147483647.";
     else out.build = build;
   }
   if (appos && "minimumBuild" in appos && !out.buildError) {

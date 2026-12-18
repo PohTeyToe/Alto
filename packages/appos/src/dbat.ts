@@ -220,7 +220,7 @@ export interface DirectBackend {
   version: string;
   buildNumber?: number;
   /**
-   * "viewer": this frame is a file another app shows (appos.embedFile), read-only: each call says so, and the host runs
+   * "viewer": this frame is a file another app shows (alto.embedFile), read-only: each call says so, and the host runs
    * it as a viewer at most (x-appos-role-cap, or appos_cap on a socket, which carries no headers).
    */
   cap?: "viewer";

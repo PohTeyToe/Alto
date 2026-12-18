@@ -1,5 +1,5 @@
 // What a box may fetch, as appOS's cloud Gateway allows it (the kit's checkEgress): https on 443 to a host the app's
-// appos.network lists, every address public. apposd then connects to an address the check answered, so a name that
+// alto.network lists, every address public. apposd then connects to an address the check answered, so a name that
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
 import { lookup as dnsLookup } from "node:dns/promises";
 import type { IncomingMessage } from "node:http";

@@ -259,7 +259,7 @@ signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
       <Code>{`{
   "name": "Todo",
   "version": "1.2.0",
-  "appos": {
+  "alto": {
     "did": "did:web:example.com:apps:todo",
     "build": 12,
     "update": "https://example.com/apps/todo/updates.json",

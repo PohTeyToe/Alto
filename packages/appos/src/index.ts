@@ -1,12 +1,12 @@
 // @assistant-ui/appos: what an app's frame uses to reach its LiveWorkers
 // (apps/examples/gallery/docs/01-spec/08-live-workers.md), and to know its own version.
 //
-//   import { appos } from "@assistant-ui/appos";
-//   const { id } = await appos.liveWorkers.create("Board"); // on the user's default host
-//   const board = await appos.liveWorkers.open(id);
+//   import { alto } from "@assistant-ui/appos";
+//   const { id } = await alto.liveWorkers.create("Board"); // on the user's default host
+//   const board = await alto.liveWorkers.open(id);
 //   await board.call("addStroke", stroke);              // RPC to a method of the class
 //   await board.fetch("/hello");                        // the class's fetch()
-//   await appos.share(id);                              // appOS's Share sheet: people and links
+//   await alto.share(id);                              // appOS's Share sheet: people and links
 //
 // The backend has no URL of the app's own: `backend.fetch` and `backend.connect` reach it. The app's data (a file's
 // routes, its server's) goes straight from this frame to the host it reaches (callTarget: the file's host, or the
@@ -19,12 +19,12 @@
 // frame's CSS color-scheme): style with @media or light-dark(), read it with
 // matchMedia. Nothing here for it.
 //
-// Another app's page can live in this one (appos.embed), and so can a file, in the app that opens it
-// (appos.embedFile), and this one tells them what is selected (appos.setSelection):
-//   const composer = appos.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
-//   const week = appos.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, read-only, in Calendar
-//   appos.setSelection({ address, lines: [12, 14], text });               // it quotes what is selected here
-// The shown page reads it with appos.onSelection(fn).
+// Another app's page can live in this one (alto.embed), and so can a file, in the app that opens it
+// (alto.embedFile), and this one tells them what is selected (alto.setSelection):
+//   const composer = alto.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
+//   const week = alto.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, read-only, in Calendar
+//   alto.setSelection({ address, lines: [12, 14], text });               // it quotes what is selected here
+// The shown page reads it with alto.onSelection(fn).
 import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
@@ -150,28 +150,28 @@ interface Hello {
   name?: string;
   /** The manifest's display version. */
   version: string;
-  /** appos.build, when the app has builds: what orders versions. */
+  /** alto.build, when the app has builds: what orders versions. */
   build?: number;
   /** The live file this frame runs (the wire name is still `grain`). Missing when this frame was opened without a file. */
   grain?: LiveFile;
   /** Local live files of this app deleted since it last ran. */
   removed?: string[];
-  /** CSS px of the shell's own chrome over the start of the app's header; absent is 0 (appos.markSpace()). */
+  /** CSS px of the shell's own chrome over the start of the app's header; absent is 0 (alto.markSpace()). */
   markSpace?: number;
   /**
-   * This frame is a page another app shows (appos.embed): which app. `role: "viewer"`: a file it shows
-   * (appos.embedFile), read-only, whatever the person's role; this frame's own calls say so too (DirectBackend.cap).
+   * This frame is a page another app shows (alto.embed): which app. `role: "viewer"`: a file it shows
+   * (alto.embedFile), read-only, whatever the person's role; this frame's own calls say so too (DirectBackend.cap).
    */
   embedded?: { app: { did: string; name: string }; role?: "viewer" };
   /** What is selected in that app now. */
   selection?: EmbeddedSelection | null;
-  /** A site runs this frame (appos-host's embed), not appOS (appos.onSite). */
+  /** A site runs this frame (appos-host's embed), not appOS (alto.onSite). */
   site?: true;
   /** Where the host's DBAT broker is (backend.token()): its frame name in the shell and the host's origin. */
   dbat?: BrokerInfo;
 }
 
-/** What is selected in an app (appos.setSelection): the words, and where they are. */
+/** What is selected in an app (alto.setSelection): the words, and where they are. */
 export interface Selection {
   /** Where the text is: the file's address, or the app's own link to the document in it. No spaces. */
   address: string;
@@ -179,16 +179,16 @@ export interface Selection {
   lines?: [number, number];
   text: string;
 }
-/** What is selected in the app that shows this page, with that app as the shell names it (appos.onSelection). */
+/** What is selected in the app that shows this page, with that app as the shell names it (alto.onSelection). */
 export interface EmbeddedSelection extends Selection {
   app: { did: string; name: string };
 }
 
-/** One file in appos.files.all(): where it is and what it is, never its data. */
+/** One file in alto.files.all(): where it is and what it is, never its data. */
 export interface IndexedFile {
   key: string;
   title: string;
-  /** `ext`: the app's appos.extension, shown after the name; never part of it. */
+  /** `ext`: the app's alto.extension, shown after the name; never part of it. */
   app: { did: string; name: string; icon?: string; ext?: string };
   /** "device", "cloud" or a host's name. */
   host: string;
@@ -203,7 +203,7 @@ export interface IndexedFile {
   workspace?: number;
   /** Its app isn't on this device yet: opening the file gets it. */
   install?: true;
-  /** Open to the web (appos.requestOpenWeb()); the Files app closes it with appos.files.closeOpenWeb(key). */
+  /** Open to the web (alto.requestOpenWeb()); the Files app closes it with alto.files.closeOpenWeb(key). */
   openWeb?: true;
   /** The user's role in it, when its host says. The owner renames, moves, shares and deletes it. */
   role?: "owner" | "editor" | "viewer";
@@ -212,15 +212,15 @@ export interface IndexedFile {
   /** Its address, for whoever may open it: <host>/<owner's handle>/<folders>/<name>.<ext>. */
   url?: string;
   /**
-   * The forks of its app that the user made on this device, which it can be forked into (appos.files.fork(key, { into: did })). Only on a
+   * The forks of its app that the user made on this device, which it can be forked into (alto.files.fork(key, { into: did })). Only on a
    * file its owner can fork. Absent when there is none.
    */
   forks?: { did: string; name: string }[];
 }
 
 /**
- * One of this app's own files (appos.files.list(), appos.files.recent()): what it is and where, never its data. Open
- * it with appos.files.open(file.address).
+ * One of this app's own files (alto.files.list(), alto.files.recent()): what it is and where, never its data. Open
+ * it with alto.files.open(file.address).
  */
 export interface AppFile {
   name: string;
@@ -236,17 +236,17 @@ export interface AppFile {
   shared: boolean;
   /**
    * Its address (https://<host>/<owner's handle>/<folders>/<name>.<ext>), which changes when it is renamed or moved;
-   * or, for a file without one yet (on another host, or on this device), a stand-in only appos.files.open() takes.
+   * or, for a file without one yet (on another host, or on this device), a stand-in only alto.files.open() takes.
    */
   address: string;
   /**
-   * For a file on a host: its LiveWorker's id, for appos.liveWorkers.open(), so the app's own start page
-   * (`"appos": { "startPage": true }`) can show what is in it. Missing for a file on this device.
+   * For a file on a host: its LiveWorker's id, for alto.liveWorkers.open(), so the app's own start page
+   * (`"alto": { "startPage": true }`) can show what is in it. Missing for a file on this device.
    */
   actor?: string;
 }
 
-/** A folder on a host (appos.files.all()). `parent` is "" at the top. */
+/** A folder on a host (alto.files.all()). `parent` is "" at the top. */
 export interface IndexedFolder {
   id: string;
   host: string;
@@ -255,7 +255,7 @@ export interface IndexedFolder {
 }
 
 /**
- * appos.files.all(): every host (this device first), every file and the hosts' folders. A host with `folders`
+ * alto.files.all(): every host (this device first), every file and the hosts' folders. A host with `folders`
  * keeps folders and names; one with `trash` moves a deleted file to Trash.
  */
 export interface FileIndex {
@@ -264,7 +264,7 @@ export interface FileIndex {
   folders: IndexedFolder[];
 }
 
-/** A file in Trash (appos.files.trash()): deleted for good at `purgeAt`. */
+/** A file in Trash (alto.files.trash()): deleted for good at `purgeAt`. */
 export interface TrashedFile {
   key: string;
   title: string;
@@ -279,7 +279,7 @@ export interface TrashedFile {
  * app share its origin's storage, so keep each one's data under its id.
  * The primary live file (the app's first) owns what the origin held before
  * live files existed. A cloud live file is a LiveWorker someone shared: open it with
- * appos.liveWorkers.open(liveFile.actor).
+ * alto.liveWorkers.open(liveFile.actor).
  */
 export interface LiveFile {
   id: string;
@@ -287,19 +287,19 @@ export interface LiveFile {
   primary: boolean;
   /** A cloud live file: its LiveWorker's id (the wire name is still `actor`). */
   actor?: string;
-  /** A workspace (appos.multiple): the LiveWorkers it names, on any hosts. Open each and merge them. */
+  /** A workspace (alto.multiple): the LiveWorkers it names, on any hosts. Open each and merge them. */
   actors?: string[];
   title?: string;
 }
 
 /**
- * appos.files.open(): the shell's file picker. This app's files on every host the user is signed in to, and New (on
+ * alto.files.open(): the shell's file picker. This app's files on every host the user is signed in to, and New (on
  * the host the user picks). Resolves to what the user picked or made, or null when they cancelled. Apps with
- * appos.multiple may ask for several; the shell saves them as a workspace. `kind`: one of the app's LiveWorker
+ * alto.multiple may ask for several; the shell saves them as a workspace. `kind`: one of the app's LiveWorker
  * classes; the sheet lists and makes only files of it. Each file shows the name its LiveWorker's title() method
  * gives, when it has one.
  *
- * appos.files.open(address): opens one of this app's own files (an `address` from appos.files.list() or recent())
+ * alto.files.open(address): opens one of this app's own files (an `address` from alto.files.list() or recent())
  * in its own tab, as App info does, once the shell finds it among this app's files the person can reach. Rejects
  * with CloudError "no-file" for any other address: another app's file, one they can't reach, or nothing.
  */
@@ -367,7 +367,7 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
     throw new CloudError("no-broker", "appOS can't reach this app's data. Sign in and try again.");
   }
   if ("refused" in to) {
-    appos.reportError("dbat-wrong-host");
+    alto.reportError("dbat-wrong-host");
     throw new CloudError("wrong-host", "The shell named a broker on another host than the one this call goes to, so the app doesn't send it there.");
   }
   const st = stateOf(target);
@@ -529,8 +529,8 @@ async function deliverRemoved(fns: readonly ((ids: string[]) => void | Promise<v
 /** "0.0.1 (12)" for apps with builds, else the version. */
 const labelOf = (h: Pick<Hello, "version" | "build">) => (h.build === undefined ? h.version : `${h.version} (${h.build})`);
 
-// --- Another app's page in this one (appos.embed), a file in its own app (appos.embedFile), and the selection they
-// quote (appos.setSelection, onSelection)
+// --- Another app's page in this one (alto.embed), a file in its own app (alto.embedFile), and the selection they
+// quote (alto.setSelection, onSelection)
 
 let embedSeq = 0;
 
@@ -538,17 +538,17 @@ let embedSeq = 0;
  * Shows the page at `path` of the app with DID `app` in `slot`, a box of this page's that is the page's place: as wide
  * as the slot, and as tall as the page's content (the slot's height is set to it). The shell runs the page as a frame of
  * its own app, laid over the slot, so it keeps its own storage, files and grants, and this page never reaches into it.
- * The app has to list `path` in its manifest's appos.embeddable. `remove()` takes it away. Outside a shell, nothing.
+ * The app has to list `path` in its manifest's alto.embeddable. `remove()` takes it away. Outside a shell, nothing.
  */
 function embed(slot: HTMLElement, app: string, path: string): { remove(): void } {
-  if (typeof app !== "string" || !app || typeof path !== "string" || !path.startsWith("/")) throw new TypeError("appos.embed takes an element, an app's DID and a path starting with /.");
+  if (typeof app !== "string" || !app || typeof path !== "string" || !path.startsWith("/")) throw new TypeError("alto.embed takes an element, an app's DID and a path starting with /.");
   return showIn(slot, { app, path });
 }
 
 /**
- * Shows the file at `address` (its link, as appos.files.list() and the Files app give it) in `slot`, in the app that
+ * Shows the file at `address` (its link, as alto.files.list() and the Files app give it) in `slot`, in the app that
  * opens it, read-only: the shell finds the file, checks they may open it and that its app lets its files be shown in
- * other apps (appos.embeddableFiles: true in that app's manifest), and runs that app's frame on it over the slot, with
+ * other apps (alto.embeddableFiles: true in that app's manifest), and runs that app's frame on it over the slot, with
  * its own storage and grants, as a viewer whatever the person's role (the owner too): nothing clicked in the slot
  * changes the file. It stays live as the file changes. This page gets none of it: not the file's data, its app or a
  * token. A file that won't show (nothing there, not shared with them, signed out, an app that doesn't allow it) shows
@@ -556,7 +556,7 @@ function embed(slot: HTMLElement, app: string, path: string): { remove(): void }
  * (the file's height would tell this page whether it opened). Outside a shell, nothing.
  */
 function embedFile(slot: HTMLElement, address: string): { remove(): void } {
-  if (typeof address !== "string" || !address) throw new TypeError("appos.embedFile takes an element and a file's address.");
+  if (typeof address !== "string" || !address) throw new TypeError("alto.embedFile takes an element and a file's address.");
   return showIn(slot, { address });
 }
 
@@ -602,11 +602,11 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
 }
 
 /**
- * Tells the pages this one shows (appos.embed, appos.embedFile) what is selected here, as it changes: the words, the
+ * Tells the pages this one shows (alto.embed, alto.embedFile) what is selected here, as it changes: the words, the
  * address of what they are in, and their lines there. null: nothing is selected. Nothing comes back.
  */
 function setSelection(selection: Selection | null): void {
-  if (selection !== null && (typeof selection?.address !== "string" || typeof selection.text !== "string")) throw new TypeError("appos.setSelection takes { address, lines?, text } or null.");
+  if (selection !== null && (typeof selection?.address !== "string" || typeof selection.text !== "string")) throw new TypeError("alto.setSelection takes { address, lines?, text } or null.");
   tell("appos:selection", { selection: selection && { address: selection.address, ...(selection.lines && { lines: [selection.lines[0], selection.lines[1]] }), text: selection.text } });
 }
 
@@ -649,7 +649,7 @@ function reportHeight() {
 }
 
 /**
- * For a page another app shows (appos.embed): `fn` hears what is selected in that app, now and each time it changes
+ * For a page another app shows (alto.embed): `fn` hears what is selected in that app, now and each time it changes
  * (null for nothing), with the app. Never called in a page no app shows. Returns the unsubscribe.
  */
 function onSelection(fn: (selection: EmbeddedSelection | null) => void): () => void {
@@ -1099,7 +1099,7 @@ function launchLinkOnce(): { actor: string; key: string } | undefined {
 
 // --- LiveWorkers (apps/examples/gallery/docs/01-spec/08-live-workers.md)
 //
-// An actor is one instance of a class the manifest lists in appos.actors,
+// An actor is one instance of a class the manifest lists in alto.actors,
 // with its own state, addressed by an id. The app asks for one; appOS puts
 // it on the user's default host (the appOS cloud, or a backend they signed
 // in to). The id names that host, so the app keeps it and never needs to know.
@@ -1108,7 +1108,7 @@ export type LiveWorkerRole = "owner" | "editor" | "viewer";
 
 export interface LiveWorkerEntry {
   id: string;
-  /** The LiveWorker's class, as appos.actors names it. */
+  /** The LiveWorker's class, as alto.actors names it. */
   name: string;
   /** The signed-in user's role in it. */
   role: LiveWorkerRole;
@@ -1129,18 +1129,18 @@ export interface LiveWorkerInfo {
   /** A newer build a member asked for, waiting for the owner, and the hosts it may reach that the running one may not. */
   pending?: { version: string; build?: number; hash: string; by: string; denied: boolean; reaches?: string[] };
   /**
-   * Open to the web (appos.requestOpenWeb()): since when, and `url`, the file's address plus ".git", where git's smart
+   * Open to the web (alto.requestOpenWeb()): since when, and `url`, the file's address plus ".git", where git's smart
    * HTTP reaches it from anywhere (no url while the file has no address yet); else null.
    */
   openWeb?: { url?: string; since: number } | null;
   /**
    * Its address (https://<host>/<owner's handle>/<folders>/<name>), for whoever may open it: what a CLI or an agent
-   * names the file by (appos.cliLine). It changes when the file is renamed or moved. None while it has none.
+   * names the file by (alto.cliLine). It changes when the file is renamed or moved. None while it has none.
    */
   address?: string;
   /**
    * The room its blobs have (LiveWorker.blobs): `bytes` and `blobs` (how many) now, and `most`, the most bytes its
-   * host gives one file (appos.requestStorage asks for more, up to it). Null on a host that keeps no blobs.
+   * host gives one file (alto.requestStorage asks for more, up to it). Null on a host that keeps no blobs.
    */
   storage?: { bytes: number; blobs: number; most: number } | null;
 }
@@ -1218,7 +1218,7 @@ export class LiveWorker {
    * The owner and members to show: [{ id, role, name?, image? }]. `name` and
    * `image` (an https avatar URL) come from each person's assistant-ui
    * account; someone who never signed in to appOS has only id and role.
-   * The backend reads the same list with env.appos.profiles(). Cloud LiveWorkers only.
+   * The backend reads the same list with env.alto.profiles(). Cloud LiveWorkers only.
    */
   async profiles(): Promise<LiveWorkerProfile[]> {
     return (await liveWorkerJson<{ profiles: LiveWorkerProfile[] }>(`${this.path}/_profiles`)).profiles;
@@ -1363,7 +1363,7 @@ export type LiveTextStatus =
   | { state: "offline"; message: string }
   | { state: "error"; code: string; message: string };
 
-/** The text of the live file this frame runs, when it is shared by link (appos.liveText()). */
+/** The text of the live file this frame runs, when it is shared by link (alto.liveText()). */
 export class LiveText {
   /** The link that opens this file, to copy and send. */
   readonly url: string;
@@ -1499,7 +1499,7 @@ async function liveText(): Promise<LiveText | undefined> {
  * Moves the file this frame runs to the appOS cloud as a live file holding
  * `data` (text, at most 512 KB), and returns its link. Anyone with the link
  * opens the file and edits it live; no sign-in. Already live: its link.
- * Afterwards appos.liveText() connects to it.
+ * Afterwards alto.liveText() connects to it.
  */
 async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
   return ask<{ url: string; created: boolean }>("appos:share-file", { data }, 30_000);
@@ -1512,8 +1512,8 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
 // and the microphone, and asks the user once per app.
 
 /**
- * "clipboard" is reading the clipboard, for an app whose manifest declares "clipboard-read" (appos.permissions): once
- * granted, the app's frame may read it from its next launch, which appos.restart() brings on.
+ * "clipboard" is reading the clipboard, for an app whose manifest declares "clipboard-read" (alto.permissions): once
+ * granted, the app's frame may read it from its next launch, which alto.restart() brings on.
  */
 export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
 export type PermissionState = "granted" | "denied" | "prompt";
@@ -1545,7 +1545,7 @@ export type StreamPart = { type: string; [k: string]: unknown };
  * call options in (prompt, tools, maxOutputTokens…; no headers or signal),
  * its stream parts out. `model` is a hint: the provider the user set up
  * decides. Errors with code "not-configured" mean no AI is set up; offer
- * appos.openSettings().
+ * alto.openSettings().
  */
 export function aiCall(options: Record<string, unknown>, model?: string, signal?: AbortSignal): ReadableStream<StreamPart> {
   const port = shellPort("appos:ai");
@@ -1658,7 +1658,7 @@ const permissions = {
 // records: apps/examples/gallery/docs/01-spec/11-atproto.md), each connected once in appOS Settings, and servers they choose (an MCP server, an
 // API), connected in appOS's own dialog when the app asks. The app sends requests without
 // credentials and appOS adds the token or key on the way out, only to the connection's own server. The app never
-// sees one. Declared in the manifest: appos.connections { github: { scopes }, atproto: { scopes }, custom: true }.
+// sees one. Declared in the manifest: alto.connections { github: { scopes }, atproto: { scopes }, custom: true }.
 
 export interface ConnectionInit {
   method?: string;
@@ -1707,7 +1707,7 @@ const connections = {
    * Asks the person to connect this app to the server at `url`, in appOS's own dialog: they sign in at the server
    * (MCP's OAuth) or type a key there, never into the app's page. Answers the new connection's { id }; throws
    * "denied" when they don't, and "rate-limited", with no dialog, past 5 of what the app asks appOS to show in 10
-   * seconds. `liveWorker`: the file whose LiveWorker is to use it (env.appos.connections), for the file's owner and
+   * seconds. `liveWorker`: the file whose LiveWorker is to use it (env.alto.connections), for the file's owner and
    * editors; by default the file this page runs.
    */
   async add(input: { url: string; label?: string; liveWorker?: string }): Promise<{ id: string }> {
@@ -1761,16 +1761,16 @@ let launchLink = launchLinkOnce();
 let joining: Promise<LiveWorker> | undefined;
 let launchedData = launchDataOnce();
 
-export const appos = {
+export const alto = {
   /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
   backend,
-  /** The app's LiveWorkers: create, open, list, revoke, launched (appos.actors in the manifest). */
+  /** The app's LiveWorkers: create, open, list, revoke, launched (alto.actors in the manifest). */
   liveWorkers,
   /** Shares a LiveWorker: opens appOS's Share sheet for it, its people and links. */
   share,
   /**
    * appOS's Share sheet for a LiveWorker.
-   * @deprecated The same call as appos.share(id), which stays; openShare goes in a later release.
+   * @deprecated The same call as alto.share(id), which stays; openShare goes in a later release.
    */
   openShare: share,
   /** Hears when the person's role in a LiveWorker changed, null once they lost access: onAccess(({ actor, role }) => …). */
@@ -1781,7 +1781,7 @@ export const appos = {
   get version(): string | undefined {
     return current?.version;
   },
-  /** This build's appos.build, if the app has builds (after ready()). */
+  /** This build's alto.build, if the app has builds (after ready()). */
   get build(): number | undefined {
     return current?.build;
   },
@@ -1825,7 +1825,7 @@ export const appos = {
    * the app to decode into its own format. The file is local and the link
    * reopens it, so fill the file only when it is new. It came from a link:
    * treat it as untrusted input.
-   * @deprecated Nothing makes file links any more (a live file's link, appos.shareFile, replaced them). It goes in the
+   * @deprecated Nothing makes file links any more (a live file's link, alto.shareFile, replaced them). It goes in the
    * release after 0.0.24, with the shell's #d= and bare /a/<did> branches (ShareOpen, FILE_LINK_DATA, dataStartPath).
    */
   launchData() {
@@ -1843,9 +1843,9 @@ export const appos = {
   shareFile,
   /**
    * The live file this frame runs; undefined when this frame was opened without a file. In an app with LiveWorkers
-   * (appos.actors) a file is a LiveWorker on the person's host: open `actor` with appos.liveWorkers.open(). appOS
+   * (alto.actors) a file is a LiveWorker on the person's host: open `actor` with alto.liveWorkers.open(). appOS
    * picks the host, and moves a file made on this device (signed out) to it the next time it opens with a host that
-   * takes it, under the same `id` (only for an app whose manifest says `"appos": { "movesIn": true }`; any other
+   * takes it, under the same `id` (only for an app whose manifest says `"alto": { "movesIn": true }`; any other
    * app's file stays on this device). So `actor` is missing while no host can (signed out, offline). A frame's own
    * storage is only a cache (Safari wipes it at every quit): what the app kept there for `id` meanwhile, it moves
    * into the LiveWorker when it finds both, then deletes it there.
@@ -1872,7 +1872,7 @@ export const appos = {
     /**
      * The shell's New dialog: the user picks a host, a folder and a name, and the shell makes a file of this app
      * there (of `kind`, one of the app's LiveWorker classes, when given). Resolves to its LiveWorker id (open it with
-     * appos.liveWorkers.open(id)), or null when the user cancelled. The app never sees the user's other files.
+     * alto.liveWorkers.open(id)), or null when the user cancelled. The app never sees the user's other files.
      */
     async create({ kind }: { kind?: string } = {}): Promise<{ id: string } | null> {
       try {
@@ -2010,7 +2010,7 @@ export const appos = {
   },
   /**
    * Asks appOS to open the file this frame runs (a LiveWorker in the appOS cloud) to the open web, for an app whose
-   * manifest declares appos.openWeb. appOS shows its own prompt to the file's owner; the app never sets it. Answers
+   * manifest declares alto.openWeb. appOS shows its own prompt to the file's owner; the app never sets it. Answers
    * { open: true, url } (already open: no prompt), or { open: false } when the owner said no. `url` is the file's
    * address plus ".git" (none while the file has no address yet): git's smart HTTP there (`<url>/info/refs`,
    * `/git-upload-pack`, `/git-receive-pack`) reaches the LiveWorker's fetch() at that route, with no user the platform
@@ -2021,12 +2021,12 @@ export const appos = {
     return ask("appos:open-web", {}, 24 * 3600_000);
   },
   /**
-   * Asks for room for `bytes` of blobs in all (env.appos.blobs) in the file this frame runs, past the 1 GB every file
-   * has, for an app whose manifest declares appos.storage. Room enough already: { allowed: true, bytes } at once, the
+   * Asks for room for `bytes` of blobs in all (env.alto.blobs) in the file this frame runs, past the 1 GB every file
+   * has, for an app whose manifest declares alto.storage. Room enough already: { allowed: true, bytes } at once, the
    * room it has. Otherwise appOS asks the file's owner in its own prompt: { allowed: true, bytes } with the new room, or
    * { allowed: false, bytes } with the room it still has. Rejects with CloudError "host-limit" (its `most`: the most
    * the file's host gives one, when it gives any) for more than the host gives, "forbidden" for someone other than
-   * the owner when it would need a prompt, "not-declared" without appos.storage. The owner can take it back in App
+   * the owner when it would need a prompt, "not-declared" without alto.storage. The owner can take it back in App
    * info; nothing is deleted then, and puts past the room fail with "full".
    */
   requestStorage(bytes: number): Promise<{ allowed: boolean; bytes: number }> {
@@ -2061,7 +2061,7 @@ export const appos = {
    * Outside a shell it does nothing.
    */
   setBadge(count: number): void {
-    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError("appos.setBadge takes a whole number, 0 or more.");
+    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError("alto.setBadge takes a whole number, 0 or more.");
     tell("appos:badge", { count });
   },
   /**
@@ -2075,9 +2075,9 @@ export const appos = {
     const message = error === undefined ? "" : error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     tell("appos:error-report", { report: { code, message, route: location.pathname } });
   },
-  /** Another app's page in this one: embed(slot, did, path); see appos.embeddable in that app's manifest. */
+  /** Another app's page in this one: embed(slot, did, path); see alto.embeddable in that app's manifest. */
   embed,
-  /** A file in this page, in the app that opens it, read-only: embedFile(slot, address); see appos.embeddableFiles in that app's manifest. */
+  /** A file in this page, in the app that opens it, read-only: embedFile(slot, address); see alto.embeddableFiles in that app's manifest. */
   embedFile,
   /** What is selected here, for the pages this one shows: setSelection({ address, lines?, text }) or null. */
   setSelection,
@@ -2169,7 +2169,7 @@ export const appos = {
   /**
    * Hands appOS a signed app bundle (.swbn bytes) to install: appOS asks the person in its own prompt, then installs
    * the app and opens it in a tab. Rejects with code "declined" when they say no. The app it installs is like any
-   * other: its own sandbox, its own data, and its manifest's appos.network. A bundle of an installed app updates it, and
+   * other: its own sandbox, its own data, and its manifest's alto.network. A bundle of an installed app updates it, and
    * only with a newer release; the very bundle installed only opens it. For one that isn't newer, appOS tells the
    * person, and it rejects with "declined" once they close that, as after a no.
    */
@@ -2187,22 +2187,22 @@ export const appos = {
   permissions,
   /**
    * Language models through the shell (the "ai" capability), in the shape of the browser's Prompt API:
-   * `const s = await appos.LanguageModel.create(); await s.prompt("Hi")`. The one way an app calls a model.
+   * `const s = await alto.LanguageModel.create(); await s.prompt("Hi")`. The one way an app calls a model.
    */
   LanguageModel,
   /** Live transcription through the shell (the "microphone" capability). */
   voice: { transcribe },
-  /** The person's accounts at other services through appOS (appos.connections in the manifest): add, list, fetch, remove. */
+  /** The person's accounts at other services through appOS (alto.connections in the manifest): add, list, fetch, remove. */
   connections,
   /** GitHub through appOS, as the person: the "github" connection's fetch, and permission. */
   github,
 };
 
-// appos.files's calls are what the build tools look for (files-calls.ts): this fails to compile, naming the call,
-// while a call of appos.files isn't listed there, or a listed one isn't a call.
-type FilesCall = keyof typeof appos.files;
+// alto.files's calls are what the build tools look for (files-calls.ts): this fails to compile, naming the call,
+// while a call of alto.files isn't listed there, or a listed one isn't a call.
+type FilesCall = keyof typeof alto.files;
 type ListedFilesCall = (typeof import("./files-calls.ts").FILES_CALLS)[number];
 const filesCallsListed: [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] extends [never, never] ? true : [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] = true;
 void filesCallsListed;
 
-export default appos;
+export default alto;

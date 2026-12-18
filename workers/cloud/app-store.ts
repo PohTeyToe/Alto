@@ -102,7 +102,7 @@ export class AppStore extends DurableObject<Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS chunks (hash TEXT, kind TEXT, idx INTEGER, data BLOB, PRIMARY KEY (hash, kind, idx))`);
     // Each LiveWorker's owner. The table keeps its old name: it holds stored data.
     sql.exec(`CREATE TABLE IF NOT EXISTS rooms (class TEXT, name TEXT, owner TEXT, PRIMARY KEY (class, name))`);
-    // Who else holds a role in each LiveWorker, for appos.liveWorkers.list().
+    // Who else holds a role in each LiveWorker, for alto.liveWorkers.list().
     sql.exec(`CREATE TABLE IF NOT EXISTS grants (class TEXT, name TEXT, user TEXT, role TEXT, PRIMARY KEY (class, name, user))`);
     sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
     // Each user's home file of this app (apps/examples/gallery/docs/01-spec/01-app-files.md, "Home files").
@@ -112,7 +112,7 @@ export class AppStore extends DurableObject<Env> {
     // Trash: when the owner deleted it (null: not deleted) and the title it had on Home.
     // size: its storage in bytes, as its runner last measured it (the Files app shows it).
     // open_web: 1 while its owner has it open to the web (its runner holds the grant; this is for listing it).
-    // updated: when it last changed, to the minute, as its runner saw it (made, then written to; appos.files.list()).
+    // updated: when it last changed, to the minute, as its runner saw it (made, then written to; alto.files.list()).
     // storage: the room for blobs its owner gave it past the 1 GB every file has (its runner holds it; for App info).
     for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER"]) {
       try {
@@ -305,7 +305,7 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET size = ? WHERE class = ? AND name = ?`, size, className, name);
   }
 
-  /** When a LiveWorker last changed, as its runner saw it (appos.files.list() shows it). */
+  /** When a LiveWorker last changed, as its runner saw it (alto.files.list() shows it). */
   setUpdated(className: string, name: string, at: number) {
     this.ctx.storage.sql.exec(`UPDATE rooms SET updated = ? WHERE class = ? AND name = ?`, at, className, name);
   }
@@ -421,8 +421,8 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * A stored bundle's appos.server module and record, or why it doesn't run: `retired`, its build is below the highest
-   * appos.minimumBuild a stored build declares; `refused`, its DID no longer stands behind it (keysHold). The client
+   * A stored bundle's alto.server module and record, or why it doesn't run: `retired`, its build is below the highest
+   * alto.minimumBuild a stored build declares; `refused`, its DID no longer stands behind it (keysHold). The client
    * names the build it runs, and anyone may store an old signed build while its key is listed, so the publisher's floor
    * and keys are what keep an old server from running with today's secrets.
    */
@@ -520,7 +520,7 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * The server floor for a build whose DID last listed `identity.keys`: the highest appos.minimumBuild of a build signed
+   * The server floor for a build whose DID last listed `identity.keys`: the highest alto.minimumBuild of a build signed
    * by a key on that list. A floor set by keys the DID dropped since no longer counts.
    */
   #serverFloor(identity: { keys?: string[]; signers: string[] }): number {
@@ -541,12 +541,12 @@ export class AppStore extends DurableObject<Env> {
     if (minimumBuild > (floors[key] ?? 0)) this.ctx.storage.kv.put("server-floors", { ...floors, [key]: minimumBuild });
   }
 
-  /** The person's shell runs a build with this appos.network: allowed for their server calls from now on (server-network.ts). */
+  /** The person's shell runs a build with this alto.network: allowed for their server calls from now on (server-network.ts). */
   allowServerNetwork(user: string, network: "public" | string[]): void {
     allowNetwork(this.ctx.storage.kv, user, network);
   }
 
-  /** The hosts a build with this appos.network adds to what the person allowed: a direct server call to it is refused (server-network.ts). */
+  /** The hosts a build with this alto.network adds to what the person allowed: a direct server call to it is refused (server-network.ts). */
   unallowedServerHosts(user: string, network: "public" | string[]): string[] {
     return unallowedHosts(this.ctx.storage.kv, user, network);
   }
@@ -876,7 +876,7 @@ export class AppStore extends DurableObject<Env> {
    * After a removal, above the last build it listed: installed copies never go down a build.
    */
   #listable({ build, hash }: { build?: number; hash: string }): number {
-    if (build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
+    if (build === undefined) throw new DeployError("An App Store build needs alto.build in its manifest.", "no-build");
     const head = this.published()[0];
     const live = Math.max(head?.build ?? 0, this.ctx.storage.kv.get<number>("store-floor") ?? 0);
     if (head?.hash !== hash && build <= live) throw new DeployError(`Build ${build} isn't newer than build ${live}, the newest the App Store has listed.`, "not-newer", 409);

@@ -1,6 +1,6 @@
 // Agent sessions (AgentSession, agent-session.ts): the pure parts. A session is one MCP server a person owns, at
 // https://<shell origin>/agents/<id>/mcp. They connect any agent to it with appOS's OAuth (the session is the grant's
-// resource), and open their files in it: each open file's own MCP server (appos.mcp, its /mcp) is relayed, its tools as
+// resource), and open their files in it: each open file's own MCP server (alto.mcp, its /mcp) is relayed, its tools as
 // <alias>.<tool> and its events into the session's one lane, so one cursor orders them all.
 
 /** The `app` an OAuth code, refresh token or access token names for a session (oauth.ts formatSecret, the token's `app`): never a DID. */

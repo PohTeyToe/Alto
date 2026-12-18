@@ -1,5 +1,5 @@
 import { MicOff, Settings, X } from "lucide-react";
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 import { Button } from "appos-ui";
 import type { TranscriptionStatus } from "@/hooks/use-transcription";
 
@@ -28,7 +28,7 @@ export function RecordingAlert({
               Try again
             </Button>
             {needsSettings && (
-              <Button size="sm" variant="ghost" onClick={() => void appos.openSettings().catch(() => {})}>
+              <Button size="sm" variant="ghost" onClick={() => void alto.openSettings().catch(() => {})}>
                 <Settings /> Open Settings
               </Button>
             )}

@@ -1,4 +1,4 @@
-// Riff's LiveWorker (appos.actors.Recording): one recording. Its state (transcript, map, agent runs) is kept as items:
+// Riff's LiveWorker (alto.actors.Recording): one recording. Its state (transcript, map, agent runs) is kept as items:
 // each transcript line by its index, each run by its id, and the rest ("head": the map and settings) as one text, each
 // item cut into parts small enough for a request (a request to the file is at most 1 MB). The page saves only what
 // changed since its last save (src/engine/file-state.ts): a new line, the run that moved, the map when it changed.
@@ -7,7 +7,7 @@
 // one: another device or editor saved since, and its ops (whole items, line and run lists) would undo that save. The
 // words the transcriber listens for are kept here too.
 //
-// Agents read a recording at the file's address + /mcp, which the manifest declares (appos.mcp) and the platform hands
+// Agents read a recording at the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands
 // to onMcp() (apps/shared/mcp.ts). Its tools only read: a write would move the revision under an open page, whose next
 // save is then refused and drops its unsaved lines.
 //
@@ -29,7 +29,7 @@ const PAGE_BYTES = 700_000;
 /** The most characters of lines one get_transcript answers, which an agent reads into its context. */
 const TRANSCRIPT_CHARS = 80_000;
 
-type Env = { appos: { identity: { roles: readonly string[] } } };
+type Env = { alto: { identity: { roles: readonly string[] } } };
 
 const isOp = (op: unknown): op is Op => {
   if (typeof op !== "object" || op === null) return false;
@@ -104,7 +104,7 @@ export class Recording extends DurableObject<Env> {
   }
 
   #writer() {
-    const roles = this.env.appos.identity.roles;
+    const roles = this.env.alto.identity.roles;
     if (!roles.includes("owner") && !roles.includes("editor")) throw new Error("Only the recording's owner and editors change it.");
   }
 

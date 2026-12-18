@@ -11,7 +11,7 @@
 //     "v": 1,
 //     "wbn": bstr,            ; SHA-512 of the .wbn: what the signatures cover
 //     "version": tstr,        ; the manifest's version ("0" if none)
-//     ? "build": uint,        ; appos.build
+//     ? "build": uint,        ; alto.build
 //     "primary": tstr,        ; the path the app opens on
 //     ? "startupEnd": uint,   ; prefetch only files before this offset in the .wbn
 //     "files": { path: [status, headers, offset, length, sha256, ? table] }

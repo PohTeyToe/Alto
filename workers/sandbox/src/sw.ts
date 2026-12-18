@@ -26,6 +26,7 @@ import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { CHUNK_SIZE } from "../../dashboard/src/lib/swbn/chunks";
 import { BundleRangeError, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
+import { platformFields } from "../../dashboard/src/lib/swbn/platform-key";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
@@ -223,18 +224,18 @@ function repin(): Promise<string | undefined> {
 /** A companionPin: an unsigned bundle's SHA-512, hex, or "range:" and a head's SHA-256, hex. */
 const PIN = /^(?:[0-9a-f]{128}|range:[0-9a-f]{64})$/;
 
-/** appos.companion from an unsigned .wbn's manifest. */
+/** alto.companion from an unsigned .wbn's manifest. */
 function wbnCompanionPages(wbn: Uint8Array): string[] {
   return companionOf(findWbnManifest(wbn));
 }
 
-/** appos.companion from a range-loaded bundle's manifest. */
+/** alto.companion from a range-loaded bundle's manifest. */
 async function rangeCompanionPages(bundle: RangeBundle): Promise<string[]> {
   return companionOf(await rangeManifest(bundle));
 }
 
 function companionOf(m: ManifestJson | undefined): string[] {
-  return parseCompanion((m?.appos as { companion?: unknown } | undefined)?.companion) ?? [];
+  return parseCompanion(platformFields(m)?.companion) ?? [];
 }
 
 /**
@@ -338,7 +339,7 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
   if (rechecking || identity.method === "key" || !self.navigator.onLine) return;
   const age = Date.now() - identity.verifiedAt;
   if (age >= 0 && age < KEYS_RECHECK_MS) return;
-  // The build it serves: rangeApp has just set `ranged` to this record's. One without appos.build is build 0.
+  // The build it serves: rangeApp has just set `ranged` to this record's. One without alto.build is build 0.
   const build = ranged?.hash === checked.hash ? (ranged.bundle.head.list.build ?? 0) : undefined;
   const job = (async () => {
     const database = await getDb();
@@ -523,12 +524,12 @@ function text(status: number, body: string) {
   });
 }
 
-// --- appos.server: requests for the app's server go to its page
+// --- alto.server: requests for the app's server go to its page
 
 
 let serverRoutes: { hash: string; match: ((path: string) => unknown)[] } | undefined;
 let pendingRoutes: { hash: string; promise: Promise<((path: string) => unknown)[]> } | undefined;
-/** The verified bundle's appos.server routes, as matchers ([] without a server). */
+/** The verified bundle's alto.server routes, as matchers ([] without a server). */
 async function routesOf(database: IDBDatabase): Promise<((path: string) => unknown)[]> {
   const meta = await servedMeta(database, false);
   const bundle = await rangeApp(database, false, meta);
@@ -570,9 +571,9 @@ async function routesOf(database: IDBDatabase): Promise<((path: string) => unkno
   return promise;
 }
 
-/** appos.server's routes, as matchers ([] without a server). */
+/** alto.server's routes, as matchers ([] without a server). */
 function serverMatchers(m: ManifestJson | undefined): ((path: string) => unknown)[] {
-  const server = parseServer((m?.appos as { server?: unknown } | undefined)?.server);
+  const server = parseServer(platformFields(m)?.server);
   return "error" in server ? [] : server.routes.map(compile);
 }
 
@@ -721,7 +722,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   const same = url.origin === self.location.origin;
   const isGet = request.method === "GET" || request.method === "HEAD";
-  // An app with appos.server: its route handlers (any method) and its model calls go to its page.
+  // An app with alto.server: its route handlers (any method) and its model calls go to its page.
   const maybeServer = request.mode !== "navigate" && (same ? !url.pathname.startsWith(RESERVED_PREFIX) : url.hostname === AI_GATEWAY_HOST);
   if (maybeServer && (!isGet || !same)) {
     event.respondWith(forServer(url).then((yes) => (yes ? relayToPage(event) : fetch(request))));
@@ -879,7 +880,7 @@ async function serveApp(event: FetchEvent, url: URL): Promise<Response> {
 async function companionBundle(url: URL): Promise<Response> {
   try {
     const database = await getDb();
-    const none = () => text(404, "Alto: this app opens no page on its companion origin (appos.companion).");
+    const none = () => text(404, "Alto: this app opens no page on its companion origin (alto.companion).");
     // A range-loaded app hands over its checked head (the integrity block) as the bytes, and the companion reads the
     // files from the bundle's URL as this origin does.
     const meta = await servedMeta(database, false);
@@ -998,7 +999,7 @@ self.addEventListener("message", (event) => {
  * or the app's (its workbench hands its extension host the app's URLs), from
  * this origin's pages and their workers. A navigation is served only when
  * companion.ts let it through, which it does in a frame of the app, and only
- * to a page the app's manifest names (appos.companion); it pins the bundle
+ * to a page the app's manifest names (alto.companion); it pins the bundle
  * hash the app sent. Any other navigation gets companion.ts, from the
  * network, or offline from a copy that still hashes to this build's
  * (companionPage). The sandbox's other paths go to the network, except this
@@ -1029,7 +1030,7 @@ function companionFetch(event: FetchEvent, app: string): void {
       const verified = await verifiedBundle(database, await servedMeta(database, true));
       // Not the app's bundle (now dropped): companion.ts gets it again.
       if (!verified) return fetch(request);
-      if (!verified.companion.includes(url.pathname)) return text(403, `Alto: ${url.pathname} isn't a page this app opens on its companion origin (appos.companion).`);
+      if (!verified.companion.includes(url.pathname)) return text(403, `Alto: ${url.pathname} isn't a page this app opens on its companion origin (alto.companion).`);
       return serveApp(event, url);
     })(),
   );

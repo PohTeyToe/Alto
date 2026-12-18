@@ -1,6 +1,6 @@
-// Web push for the notices apps send (env.appos.notify; workers/cloud/push.ts), the shell's side.
+// Web push for the notices apps send (env.alto.notify; workers/cloud/push.ts), the shell's side.
 //
-// - Each app's grant ("notifications", src/lib/permissions.ts), for an app that lists it in appos.apis, is in the
+// - Each app's grant ("notifications", src/lib/permissions.ts), for an app that lists it in alto.apis, is in the
 //   account, through the grant outbox, so the cloud pushes only for the apps the person allowed.
 // - Each device is turned on in Settings, from a click (Safari and Firefox ask only then): the shell asks the browser,
 //   subscribes its service worker (src/sw.js, production builds only), and gives the account the subscription.

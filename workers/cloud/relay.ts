@@ -2,7 +2,7 @@
 // LiveWorker on a host only its owner's devices reach (a Mac on a tailnet).
 //
 // The personal host, signed in to this cloud as its owner, registers a relay per LiveWorker and answers
-// `env.appos.webhookUrl()` with the relay's public URL. A sender POSTs there; the cloud keeps the delivery and
+// `env.alto.webhookUrl()` with the relay's public URL. A sender POSTs there; the cloud keeps the delivery and
 // answers 202. The host holds an outbound request open (`pull`), gets each delivery, hands it to the LiveWorker's
 // onWebhook, and acknowledges it. A delivery that isn't acknowledged is given again: at least once, like
 // schedules. One the LiveWorker threw on, the host puts aside (`later`): it comes again later while the ones behind it

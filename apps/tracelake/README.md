@@ -6,7 +6,7 @@ Agent Trajectory Interchange Format, the RFC 0004 draft). The raw files are the 
 a session is read, so a better converter needs no re-import.
 
 - **The CLI** (`cli/tracelake.ts`, `pnpm exec vite build -c apps/tracelake/cli/vite.config.ts` builds it into one file): the app carries it (manifest
-  `appos.cli`), published beside its DID document at `https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`.
+  `alto.cli`), published beside its DID document at `https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`.
   The page's Import (top bar, and the empty list) shows one line to paste into a terminal, with nothing installed but
   Node: it puts `tracelake` in `~/.local/bin` and runs `tracelake login <this file's address>`. That signs in to this
   file alone: it prints a link and a code, the file's owner approves on Alto's page
@@ -16,10 +16,10 @@ a session is read, so a better converter needs no re-import.
   safe on a schedule, with no one there. It finds the agents' session files (with Claude Code's sub-agent logs and saved
   tool outputs), newest sessions first, and sends each file's new bytes as zstd frames at the offset the file holds, so
   a rerun sends nothing new and a stopped run resumes.
-- **The file** (`backend/`): one blob per raw file (`env.appos.blobs`, appended frame by frame) and a row per file and
+- **The file** (`backend/`): one blob per raw file (`env.alto.blobs`, appended frame by frame) and a row per file and
   session in its SQLite, summarized as lines arrive (title, folder, model, tokens). The page's Statewire state is the
   session list. A file starts with 1 GB of room for blobs (two weeks of one busy machine's Claude
-  Code sessions is about that, compressed); as it fills, its owner gets Make room on the page (`appos.requestStorage`,
+  Code sessions is about that, compressed); as it fills, its owner gets Make room on the page (`alto.requestStorage`,
   up to 20 GB in the cloud). The CLI stops cleanly when the file is full, and the next run goes on. Delete on a
   session's page (its machine's importer, or the owner) frees its room for good: imports skip it after.
 - **The converters** (`packages/atif`): Claude Code and Antigravity CLI to ATIF, with Harbor's converters' mappings

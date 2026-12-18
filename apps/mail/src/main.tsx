@@ -5,7 +5,7 @@
 // or marks mail read. What was shown is kept on this device too (kept.ts), so it opens offline.
 // Drawn with appos-ui, as nomOS and the Board are.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button, Input } from "appos-ui";
 import { GoogleSetup, type GoogleWords } from "../../shared/google/SignIn";
 import { gmail } from "../../shared/google/clients";
@@ -408,13 +408,13 @@ function Message({ text, action }: { text: string; action?: { label: string; run
 async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   let id: string | undefined;
   try {
-    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Mail" }))?.ids[0];
+    id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Mail" }))?.ids[0];
   } catch (e) {
     return { problem: `Open Mail from Alto. (${errorText(e)})` };
   }
   if (!id) return { problem: "Open Mail from Alto's Home." };
   try {
-    return { worker: await appos.liveWorkers.open(id) };
+    return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     return { problem: errorText(e) };
   }

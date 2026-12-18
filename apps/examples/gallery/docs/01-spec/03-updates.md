@@ -7,13 +7,13 @@ Alto keeps apps up to date itself. An app says where its new builds are listed, 
 Every app has two numbers, as on iOS and Android:
 
 - `version` is what people see in App info, like `2.3.1`. It's free text. You can go from `1.0.0` to `0.0.1` if you like.
-- `appos.build` is a whole number: 1, 2, 3, … It goes up with every build you publish. Alto compares builds, never versions, to decide what is newer.
+- `alto.build` is a whole number: 1, 2, 3, … It goes up with every build you publish. Alto compares builds, never versions, to decide what is newer.
 
 ```json
 {
   "name": "Todo",
   "version": "2.3.1",
-  "appos": {
+  "alto": {
     "did": "did:web:simonfarshid.com:apps:todo",
     "build": 42,
     "update": "https://simonfarshid.com/apps/todo/updates.json"
@@ -25,7 +25,7 @@ App info shows this as `2.3.1 (42)`.
 
 An example: an app first shipped as `1.0.0`, before builds existed. The next release is `0.0.1` with a build number. Installed copies still update to it, because any build counts as newer than an app without one. A lower version number is fine. A lower build is not.
 
-Apps without `appos.build` still work. Their `version` must then be one to four numbers, like `1.0.0`, and orders their updates as before. Once an app has run a build, a bundle without one counts as older and is refused.
+Apps without `alto.build` still work. Their `version` must then be one to four numbers, like `1.0.0`, and orders their updates as before. Once an app has run a build, a bundle without one counts as older and is refused.
 
 ## Say where updates are
 
@@ -39,8 +39,8 @@ The app's feed is the `updates.json` that lists its builds. For a `did:web` or `
 }]
 ```
 
-- The DID document is the publisher's say now: Alto reads it again with every identity check (every 10 minutes while the app runs), so moving the feed there moves every copy. When it differs from `appos.update`, the DID's wins.
-- `appos.update` in the manifest is the feed for a `did:key` app, which has no DID document, and the fallback when the document names none. The URL is inside the signed bundle, so nobody else can change it. `appos publish` warns when the two differ.
+- The DID document is the publisher's say now: Alto reads it again with every identity check (every 10 minutes while the app runs), so moving the feed there moves every copy. When it differs from `alto.update`, the DID's wins.
+- `alto.update` in the manifest is the feed for a `did:key` app, which has no DID document, and the fallback when the document names none. The URL is inside the signed bundle, so nobody else can change it. `appos publish` warns when the two differ.
 - Either way it must be `https` on port 443, on a public host: no IP addresses, `localhost`, `.local` or other special-use names. A custom feed or channel picked in App info still comes first, and every build a feed lists is checked against the DID's keys.
 
 ## Where an app came from
@@ -48,9 +48,9 @@ The app's feed is the `updates.json` that lists its builds. For a `did:web` or `
 An installed app's source says where it came from and how it behaves under updates. App info shows it. It is a DID URL:
 
 - **`did:web:x`** (or a `did:plc`). It follows the domain: the feed its DID document names. An app installed from a URL, an install link, the App Store or an uploaded file gets this source, not the URL its build was read from. Installs from before kept that URL, and read as their DID.
-- **`did:key:z`**. A `did:key` app has no DID document, so it follows the feed in its bundle (`appos.update`), if there is one.
+- **`did:key:z`**. A `did:key` app has no DID document, so it follows the feed in its bundle (`alto.update`), if there is one.
 - **`did:key:z?updateFeed=did:web:x`**. Pinned to a key ([below](#pin-to-a-key)): builds come from `x`'s feed, but Alto installs only ones key `z` signed.
-- **Uploaded file**. An uploaded build with nothing to follow (a `did:key` bundle without `appos.update`). It changes only when installed again.
+- **Uploaded file**. An uploaded build with nothing to follow (a `did:key` bundle without `alto.update`). It changes only when installed again.
 
 An upload is an install like any other: a `did:web` build you upload follows its feed, so a newer published build replaces a local test build. Set "Install updates" to Off to keep one.
 
@@ -68,7 +68,7 @@ App info has "Pin to this key" for a `did:web` or `did:plc` app, once its origin
 
 That entry can also carry `"minimumBuild": 42`. Every copy of the app then refuses any build below 42.
 
-The manifest's `appos.minimumBuild` is a different thing: `{ "build": 50, "minimumBuild": 45 }` lets a copy that ran build 50 go back to any build from 45 up.
+The manifest's `alto.minimumBuild` is a different thing: `{ "build": 50, "minimumBuild": 45 }` lets a copy that ran build 50 go back to any build from 45 up.
 
 - **What it is for.** A build with a security bug stays signed forever. Sign-ins and host tokens are bound to the app's DID, not to a build, so without a floor any page could run the old build in a fresh copy and collect them. Set the floor once the fixed build is published.
 - **Who enforces it.** The copy's own origin. It reads the document from the publisher, never from the page around it, and keeps the floor in its own record, which only goes up. A fresh copy refuses an older build, and a running copy stops at its next read of the document.
@@ -98,16 +98,16 @@ The feed lists builds, as in Chrome's Isolated Web Apps:
 
 ## Channels
 
-A channel is another feed. List them in `appos.channels`:
+A channel is another feed. List them in `alto.channels`:
 
 ```json
-"appos": {
+"alto": {
   "update": "https://simonfarshid.com/apps/todo/updates.json",
   "channels": { "beta": "https://simonfarshid.com/apps/todo/updates-beta.json" }
 }
 ```
 
-- The app's feed (the DID document's, else `appos.update`) is the `stable` channel. Channel names are lowercase, like `beta` or `dev`.
+- The app's feed (the DID document's, else `alto.update`) is the `stable` channel. Channel names are lowercase, like `beta` or `dev`.
 - In App info, "Channel" lists the app's channels and "Custom feed URL…" for development. A custom feed follows the same URL rules.
 - Every channel gets the same checks: the DID's keys, the app's origin, a higher build.
 - Builds only go up. Moving from beta back to stable keeps the beta build until stable has a higher one.
@@ -121,7 +121,7 @@ pnpm appos publish ./my-app --key todo.key --out site/apps/todo --channel beta
 # → listed in site/apps/todo/updates-beta.json
 ```
 
-`appos publish` signs the folder like `appos sign` and adds the build to the channel's feed in `--out`. It refuses a build number that isn't above the feed's highest, or that another feed there already lists. Raise `appos.build` first. Upload the folder so the manifest's URLs point at its feeds.
+`appos publish` signs the folder like `appos sign` and adds the build to the channel's feed in `--out`. It refuses a build number that isn't above the feed's highest, or that another feed there already lists. Raise `alto.build` first. Upload the folder so the manifest's URLs point at its feeds.
 
 ## Promote a build
 
@@ -157,22 +157,22 @@ A build that can be read from its URL by Range requests isn't downloaded: the ap
 
 The update is installed right away, whether the app is open or not. An open app relaunches with it.
 
-An app can also ask for its newest build itself with `appos.checkForUpdate()` (say, when its server says it is too old). Alto checks the app's feed and applies what it lists at once.
+An app can also ask for its newest build itself with `alto.checkForUpdate()` (say, when its server says it is too old). Alto checks the app's feed and applies what it lists at once.
 
 ## Which build runs
 
 ```js
-const { version, build, previousVersion } = await appos.ready();
-appos.version;         // "2.3.1", once ready() resolved
-appos.previousVersion; // "2.3.0 (41)" on the first launch after an update, else undefined
-appos.onUpgrade((from, to) => migrate(from, to));
+const { version, build, previousVersion } = await alto.ready();
+alto.version;         // "2.3.1", once ready() resolved
+alto.previousVersion; // "2.3.0 (41)" on the first launch after an update, else undefined
+alto.onUpgrade((from, to) => migrate(from, to));
 ```
 
-- `appos.ready()` asks Alto which build this frame runs and answers `{ version, build?, previousVersion? }`. Outside Alto it rejects with CloudError `no-shell`.
-- `appos.version` and `appos.build` are the same, undefined until `ready()` resolved.
-- `appos.previousVersion` is what this origin ran before, only on the first launch after an update: the version, or `version (build)` for an app with builds, so a new build with the same version counts. Undefined on every other launch.
+- `alto.ready()` asks Alto which build this frame runs and answers `{ version, build?, previousVersion? }`. Outside Alto it rejects with CloudError `no-shell`.
+- `alto.version` and `alto.build` are the same, undefined until `ready()` resolved.
+- `alto.previousVersion` is what this origin ran before, only on the first launch after an update: the version, or `version (build)` for an app with builds, so a new build with the same version counts. Undefined on every other launch.
 - The SDK keeps the last one in the app origin's `localStorage` (`appos:version`). Where that is blocked or was cleared (Safari clears an app's localStorage every time it quits), the launch sees no previous version, and `onUpgrade` doesn't run.
-- `appos.onUpgrade(fn)` runs once with `from` and `to`, on that first launch: migrate local data there ([Cloud backends](04-cloud.md#versions)).
+- `alto.onUpgrade(fn)` runs once with `from` and `to`, on that first launch: migrate local data there ([Cloud backends](04-cloud.md#versions)).
 
 ## Settings
 
@@ -182,12 +182,12 @@ Each app has a setting in App info:
 - **Ask first**: App info shows "Update available" with a button, and the icon gets a dot.
 - **Off**: Alto never checks. "Check for updates" still works and only offers what it finds.
 
-The setting covers Alto's own checks. The app's `appos.checkForUpdate()` applies its newest build whatever the setting, and so does an app read from its URL whose build is gone from there: it moves to its feed's newest. An app opened by URL from a `.swbn` follows that URL instead, so it doesn't move.
+The setting covers Alto's own checks. The app's `alto.checkForUpdate()` applies its newest build whatever the setting, and so does an app read from its URL whose build is gone from there: it moves to its feed's newest. An app opened by URL from a `.swbn` follows that URL instead, so it doesn't move.
 
 If a check or an update fails, the installed build keeps running and its data stays. App info shows "Last check: failed" and why.
 
 ## Apps without an update URL
 
-Apps made on this device, dev apps, and apps with no feed (none in their DID document, no `appos.update`) aren't checked. They update when you install or push them again.
+Apps made on this device, dev apps, and apps with no feed (none in their DID document, no `alto.update`) aren't checked. They update when you install or push them again.
 
-A [fork](02-signing.md#forks) is one of them. It leaves the original's feed (`appos.update` and `appos.channels` are removed as it is made) and never takes the original's updates: they are signed for another DID. The original keeps updating beside it.
+A [fork](02-signing.md#forks) is one of them. It leaves the original's feed (`alto.update` and `alto.channels` are removed as it is made) and never takes the original's updates: they are signed for another DID. The original keeps updating beside it.

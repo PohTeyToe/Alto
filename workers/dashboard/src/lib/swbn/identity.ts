@@ -403,7 +403,7 @@ export interface VerifiedIdentity {
 
 /**
  * The feed a copy of an app follows as its stable channel: its DID document's (the publisher's say now, re-read with
- * every identity check), else the bundle's own appos.update (a did:key app, which has no document, or a document that
+ * every identity check), else the bundle's own alto.update (a did:key app, which has no document, or a document that
  * names none). `identity` must be the app's own, from a read of the publisher (the shell's, never a page's word).
  */
 export function followedFeed(did: string, identity: Pick<VerifiedIdentity, "id" | "feeds"> | undefined, bundleFeed: string | undefined): string | undefined {

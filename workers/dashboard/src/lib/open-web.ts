@@ -1,9 +1,9 @@
 // Open to the web: a file of an app whose
-// manifest declares appos.openWeb can be reached from the open web, once the
+// manifest declares alto.openWeb can be reached from the open web, once the
 // file's owner says so in appOS's own prompt ("Allow connections from the open
 // web to <file>?"): git at its address plus .git, its webhook URL and the URLs
 // it signs. Every public URL to a file needs this one grant. The app only asks
-// (appos.requestOpenWeb()); the grant lives on the LiveWorker in the cloud,
+// (alto.requestOpenWeb()); the grant lives on the LiveWorker in the cloud,
 // and App info and the Files app show it and close it. Closed by default.
 import { authorLine } from "./publisher";
 import type { InstalledApp } from "./apps";
@@ -20,7 +20,7 @@ interface OpenWebState {
 
 const pending = new Map<string, Promise<{ open: boolean; url?: string }>>();
 
-/** Whether the app's manifest declares appos.openWeb (it may ask; declaring opens nothing). */
+/** Whether the app's manifest declares alto.openWeb (it may ask; declaring opens nothing). */
 function declaresOpenWeb(app: Pick<InstalledApp, "bundle" | "manifest">): boolean {
   try {
     return appManifest(app).openWeb !== undefined;
@@ -35,11 +35,11 @@ export async function setOpenWeb(app: InstalledApp, liveWorker: string, open: bo
 }
 
 /**
- * appos.requestOpenWeb() for the file a frame runs: open already, its address; closed, its owner is asked in appOS's
+ * alto.requestOpenWeb() for the file a frame runs: open already, its address; closed, its owner is asked in appOS's
  * prompt first. Only the owner opens a file; one question per file at a time.
  */
 export function requestOpenWeb(app: InstalledApp, liveWorker: string, fileName: string): Promise<{ open: boolean; url?: string }> {
-  if (!declaresOpenWeb(app)) return Promise.reject(new CloudError("not-declared", `${app.name} doesn't declare appos.openWeb in its manifest.`));
+  if (!declaresOpenWeb(app)) return Promise.reject(new CloudError("not-declared", `${app.name} doesn't declare alto.openWeb in its manifest.`));
   const key = `${app.bundleId} ${liveWorker}`;
   const inflight = pending.get(key);
   if (inflight) return inflight;

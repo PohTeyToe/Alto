@@ -1,7 +1,7 @@
 // Versions and builds, as on iOS and Android.
 //
 //   "version": "2.3.1"          what people see in App info; free-form
-//   "appos": { "build": 42 }    a positive integer that goes up with every
+//   "alto": { "build": 42 }    a positive integer that goes up with every
 //                               published build
 //
 // Ordering (anti-rollback, "is this an update?", the cloud's upgrade
@@ -15,7 +15,7 @@
 export interface Release {
   /** The manifest's "version": display only. */
   version?: string;
-  /** appos.build. */
+  /** alto.build. */
   build?: number;
 }
 
@@ -24,7 +24,7 @@ export const MAX_BUILD = 2 ** 31 - 1;
 /** Longest display version accepted. */
 const MAX_VERSION_LENGTH = 64;
 
-/** appos.build: a positive integer, or undefined. */
+/** alto.build: a positive integer, or undefined. */
 export function parseBuild(v: unknown): number | undefined {
   return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= MAX_BUILD ? v : undefined;
 }
@@ -36,11 +36,11 @@ export function isDisplayVersion(v: unknown): v is string {
 }
 
 /**
- * Why a bundle's release is not acceptable, or undefined. Its version is display text. A bundle without appos.build
+ * Why a bundle's release is not acceptable, or undefined. Its version is display text. A bundle without alto.build
  * (signed before builds) still opens and orders as build 0; publishing stamps one (appos publish, Mint, the Store).
  */
 export function releaseError(r: Release): string | undefined {
-  if (r.build !== undefined && parseBuild(r.build) === undefined) return `appos.build must be a whole number from 1 to ${MAX_BUILD}.`;
+  if (r.build !== undefined && parseBuild(r.build) === undefined) return `alto.build must be a whole number from 1 to ${MAX_BUILD}.`;
   if (r.version !== undefined && !isDisplayVersion(r.version)) {
     return `The manifest version must be 1 to ${MAX_VERSION_LENGTH} characters.`;
   }
@@ -75,28 +75,28 @@ export function maxRelease(a: Release, b: Release): Release {
   return compareReleases(b, a) > 0 ? b : a;
 }
 
-// --- appos.minimumBuild, and the builds a copy ran
+// --- alto.minimumBuild, and the builds a copy ran
 //
-//   "appos": { "build": 50, "minimumBuild": 45 }
+//   "alto": { "build": 50, "minimumBuild": 45 }
 //
 // A copy that has run build 50 may be replaced by any build from 45 up:
 // the publisher's way to roll a bad build back. Without it the floor is
 // the build itself. It is signed with the rest of the manifest. Only
-// builds have it: a bundle without appos.build may not carry one.
+// builds have it: a bundle without alto.build may not carry one.
 
-/** Why a manifest's appos.minimumBuild is refused, or undefined: a whole number from 1 up to its own appos.build. */
+/** Why a manifest's alto.minimumBuild is refused, or undefined: a whole number from 1 up to its own alto.build. */
 export function minimumBuildError(minimumBuild: unknown, build: number | undefined): string | undefined {
   if (minimumBuild === undefined) return undefined;
-  if (build === undefined) return "appos.minimumBuild needs appos.build: only builds have a floor.";
+  if (build === undefined) return "alto.minimumBuild needs alto.build: only builds have a floor.";
   if (parseBuild(minimumBuild) === undefined || (minimumBuild as number) > build) {
-    return `appos.minimumBuild must be a whole number from 1 up to the bundle's own appos.build (${build}).`;
+    return `alto.minimumBuild must be a whole number from 1 up to the bundle's own alto.build (${build}).`;
   }
   return undefined;
 }
 
 /**
  * What a copy's origin keeps of the builds that ran there (workers/sandbox/src/store.ts, boot.ts), which only goes up:
- * `floor`, the lowest build it may run now (the highest of each stored build's appos.minimumBuild, or its build), and
+ * `floor`, the lowest build it may run now (the highest of each stored build's alto.minimumBuild, or its build), and
  * `top`, the highest build that ran; `hashes`, the hash of the .wbn of every build at or above `floor` that ran, so that
  * a build number names one bundle, below `top` too (after a rollback). Entries below `floor` go as it rises.
  */
@@ -145,7 +145,7 @@ export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: s
   return undefined;
 }
 
-/** What the copy keeps once it stores `release` (hash `hash`, appos.minimumBuild `minimumBuild`): every part only goes up. */
+/** What the copy keeps once it stores `release` (hash `hash`, alto.minimumBuild `minimumBuild`): every part only goes up. */
 export function ranAfter(ran: RanBuilds | undefined, release: Release, hash: string, minimumBuild?: number): RanBuilds {
   const build = parseBuild(release.build);
   if (build === undefined) return ran ?? {};

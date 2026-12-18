@@ -3,7 +3,7 @@
 // class's wrapper (workers/cloud/runtime.ts backendModules), `cloudflare:workers` (cloudflare-workers.ts), and
 // box-entry.ts, its main module, which keeps the LiveWorker's storage in one SQLite file in the box's folder.
 // boxedLiveWorker makes the host's calls into it over the box's fetch(request), the box's one door. boxPlatform answers
-// its env.appos calls, through the binding the host gives the box as BOX_PLATFORM: the cloud's InstanceApi.
+// its env.alto calls, through the binding the host gives the box as BOX_PLATFORM: the cloud's InstanceApi.
 import { backendModules, isUnattached, noMethod } from "../../workers/cloud/runtime";
 import entry from "./box-entry.ts?raw";
 import { PLATFORM_CALLS, fromWire, toWire } from "./box-wire";
@@ -24,18 +24,18 @@ export const BOX_PLATFORM = "APPOS_PLATFORM" as const;
 export class NoMethodError extends Error {}
 
 /**
- * The platform a host gives one boxed LiveWorker: env.appos's calls, by name, answered for that LiveWorker alone, as
- * the cloud's InstanceApi answers a facet's. Each takes what env.appos passes and answers JSON, bytes or dates; what it
+ * The platform a host gives one boxed LiveWorker: env.alto's calls, by name, answered for that LiveWorker alone, as
+ * the cloud's InstanceApi answers a facet's. Each takes what env.alto passes and answers JSON, bytes or dates; what it
  * throws reaches the app with its message. A call left out is one the app can't make on this host: blobs, people,
- * sealKey, signUrl, oauthClient, removeNotification, connections and hostCall are then absent, as env.appos documents,
+ * sealKey, signUrl, oauthClient, removeNotification, connections and hostCall are then absent, as env.alto documents,
  * and the others say "unsupported". Bytes come as an ArrayBuffer or a Uint8Array (any other view as a Uint8Array).
  *
- * The box makes these calls itself. env.appos's own checks run in the box beside the app's code, which can skip them,
+ * The box makes these calls itself. env.alto's own checks run in the box beside the app's code, which can skip them,
  * so check every argument as the cloud's InstanceApi does: a blob's key and size, a schedule's time, a notification.
  */
 export type BoxPlatform = { [call: string]: ((...args: never[]) => unknown) | undefined };
 
-/** What a boxed LiveWorker is, as the cloud attaches a facet: env.appos's identity, instance, version and origins. */
+/** What a boxed LiveWorker is, as the cloud attaches a facet: env.alto's identity, instance, version and origins. */
 export type BoxAttach = {
   app: string;
   owner: string;
@@ -43,7 +43,7 @@ export type BoxAttach = {
   instance: { className: string; name: string; owner: string };
   origins: readonly string[];
   /**
-   * Whether env.appos.host is there: true if the platform's hostCall(name, payload, ticket) answers the host's JSON,
+   * Whether env.alto.host is there: true if the platform's hostCall(name, payload, ticket) answers the host's JSON,
    * "answers" if it answers { ok } or { refused: { code, message } }, as the cloud's does.
    */
   hostCalls?: true | "answers";
@@ -51,7 +51,7 @@ export type BoxAttach = {
 
 /**
  * Who an RPC is for, as the host verified them: what a fetch's x-appos-user, x-appos-roles and x-appos-ticket say.
- * `ticket` (16 to 64 of A-Z, a-z, 0-9, _ and -) is the host's handle on the caller, which env.appos hands back with
+ * `ticket` (16 to 64 of A-Z, a-z, 0-9, _ and -) is the host's handle on the caller, which env.alto hands back with
  * their connections and hostCall calls. The app's code can read it, as it can read all the host sends the box, so make
  * one good only for this LiveWorker's platform calls while the caller's call runs.
  */
@@ -73,7 +73,7 @@ export type BoxedLiveWorker = {
  * LiveWorker's storage is kept (liveworker.sqlite).
  */
 export function boxModules(code: string, className: string): { modules: Record<string, string>; mainModule: string } {
-  if (!CLASS_NAME.test(className)) throw new TypeError(`boxModules: ${JSON.stringify(className)} isn't a class name; pass the one the manifest's appos.actors names.`);
+  if (!CLASS_NAME.test(className)) throw new TypeError(`boxModules: ${JSON.stringify(className)} isn't a class name; pass the one the manifest's alto.actors names.`);
   const modules: Record<string, string> = { "box-entry.ts": entry, "box-wire.ts": boxWire, "cloudflare-workers.ts": cloudflareWorkers, "durable-sql.ts": durableSql };
   for (const [path, { js }] of Object.entries(backendModules(code, [className], { attachFirst: true }))) modules[path] = js;
   return { modules, mainModule: "box-entry.ts" };
@@ -127,8 +127,8 @@ export function boxedLiveWorker(fetch: (request: Request) => Promise<Response>, 
 }
 
 /**
- * The binding a host gives a box as BOX_PLATFORM: it answers the box's env.appos calls with `platform`'s. The box is
- * the app's code, so every call is taken as untrusted: only env.appos's calls that `platform` has, with arguments
+ * The binding a host gives a box as BOX_PLATFORM: it answers the box's env.alto calls with `platform`'s. The box is
+ * the app's code, so every call is taken as untrusted: only env.alto's calls that `platform` has, with arguments
  * that are JSON, bytes or dates, at most 4 MiB of them.
  */
 export function boxPlatform(platform: BoxPlatform): (request: Request) => Promise<Response> {

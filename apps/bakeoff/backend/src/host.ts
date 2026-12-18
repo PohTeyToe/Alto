@@ -99,7 +99,7 @@ export type Piece = { run?: Run; commits?: Commit[]; log?: Entry[]; files?: File
 /** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
 export const DETAIL_PROTOCOL = "default";
 
-/** The LiveWorker's blob storage (env.appos.blobs), as far as the host uses it. */
+/** The LiveWorker's blob storage (env.alto.blobs), as far as the host uses it. */
 export interface Blobs {
   put(key: string, bytes: Uint8Array, options?: { type?: string; append?: boolean }): Promise<{ size: number }>;
   head?(key: string): { size: number } | null | Promise<{ size: number } | null>;

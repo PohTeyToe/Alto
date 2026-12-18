@@ -89,7 +89,7 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
 }
 
 /**
- * "Connect Switchboard to mcp.example.com?": an app asked for a connection to a server (appos.connections.add). The
+ * "Connect Switchboard to mcp.example.com?": an app asked for a connection to a server (alto.connections.add). The
  * person signs in at the server (when it offers that), or types a key here, or connects with none. The key goes from
  * this dialog to the appOS cloud; the app's page never gets it. Escape or Cancel: nothing is added.
  */
@@ -395,7 +395,7 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
 /**
  * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?", "Open <name>
  * from <app>?" for the very bundle installed, or "<name> is already on <release> or newer" for one that isn't newer: an
- * app hands appOS a bundle (appos.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
+ * app hands appOS a bundle (alto.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
  * installed.
  */
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
@@ -534,7 +534,7 @@ function ConnectHostDialog({ prompt }: { prompt: ConnectPrompt }) {
 
 /**
  * "Mail's update wants to reach: api.example.com": a newer build of the app whose backend may reach hosts the
- * installed one may not (appos.network). Allow installs it; Not now (or Escape) keeps the installed build, and appOS
+ * installed one may not (alto.network). Allow installs it; Not now (or Escape) keeps the installed build, and appOS
  * asks again the next time the app opens.
  */
 function NetworkUpdateDialog({ prompt }: { prompt: NetworkUpdatePrompt }) {

@@ -1,6 +1,6 @@
-// Turns a dump into one of its three shapes with appOS's AI (appos.LanguageModel: the model the person set up, on
+// Turns a dump into one of its three shapes with appOS's AI (alto.LanguageModel: the model the person set up, on
 // their key). The answer is asked for as JSON, so the page draws it itself: nothing the model writes is shown as HTML.
-import { appos } from "@assistant-ui/appos";
+import { alto } from "@assistant-ui/appos";
 import type { Kind } from "../backend/src/host";
 import { ask, evaluationItems, OPTION_SEP, read, schema, system, tagged } from "./prompt";
 
@@ -45,7 +45,7 @@ function rough(kind: Kind, text: string, note: string): Formatted {
 export async function format(kind: Kind, text: string): Promise<Formatted> {
   let available = false;
   try {
-    available = (await appos.LanguageModel.availability()) === "available";
+    available = (await alto.LanguageModel.availability()) === "available";
   } catch {
     // Outside appOS.
   }
@@ -55,7 +55,7 @@ export async function format(kind: Kind, text: string): Promise<Formatted> {
   }
   // The stronger model for every shape: the small one misread dumps, and getting what they meant is the whole job.
   const model = "claude-sonnet-5-5";
-  const session = await appos.LanguageModel.create({ initialPrompts: [{ role: "system", content: system(kind) }], model });
+  const session = await alto.LanguageModel.create({ initialPrompts: [{ role: "system", content: system(kind) }], model });
   try {
     return read(kind, await session.prompt(ask(kind, text), { responseConstraint: schema(kind) }));
   } finally {

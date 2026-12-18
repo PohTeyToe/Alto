@@ -11,11 +11,11 @@ const dashboard = join(import.meta.dirname, "..");
 const catalog = join(dashboard, "public/apps/catalog.json");
 const ID = "virtual:store-apps";
 
-/** The appOS APIs the app's manifest lists (appos.apis), for an app in this repository (apps/<its feed's folder>/). */
+/** The appOS APIs the app's manifest lists (alto.apis), for an app in this repository (apps/<its feed's folder>/). */
 function apis(feed: string): string[] | undefined {
   const manifest = join(dashboard, "../../apps", feed.split("/")[0]!, "manifest.json");
   if (/^[a-z]+:/i.test(feed) || !existsSync(manifest)) return undefined;
-  return (JSON.parse(readFileSync(manifest, "utf8")) as { appos?: { apis?: string[] } }).appos?.apis;
+  return (JSON.parse(readFileSync(manifest, "utf8")) as { alto?: { apis?: string[] } }).alto?.apis;
 }
 
 /**
@@ -28,7 +28,7 @@ const SOON: Record<string, string> = { baseline: "create" };
 /** Such an app, from its manifest: its publisher is its did:web DID's host. */
 function soon([folder, category]: [string, string]) {
   const file = join(dashboard, "../../apps", folder, "manifest.json");
-  const { name, description, appos } = JSON.parse(readFileSync(file, "utf8")) as { name: string; description: string; appos: { did: string; apis?: string[] } };
+  const { name, description, alto: appos } = JSON.parse(readFileSync(file, "utf8")) as { name: string; description: string; alto: { did: string; apis?: string[] } };
   return { name, category, description, publisher: appos.did.split(":")[2]!, apis: appos.apis, icon: `${folder}/icon.svg`, soon: true };
 }
 

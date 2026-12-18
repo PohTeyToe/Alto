@@ -32,7 +32,7 @@ export default defineConfig({ plugins: [react(), appos()] });
   "name": "Tic-tac-toe",
   "start_url": "/",
   "display": "standalone",
-  "appos": { "actors": { "Game": { "main": "backend/index.ts" } }, "mcp": true }
+  "alto": { "actors": { "Game": { "main": "backend/index.ts" } }, "mcp": true }
 }
 ```
 

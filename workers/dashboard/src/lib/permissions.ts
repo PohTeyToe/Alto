@@ -9,7 +9,7 @@
 // App info. Camera and location slot in as more entries of CAPABILITIES.
 //
 // "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (sandbox.ts). appOS asks
-// as an app that lists it in appos.apis opens, or from its notice in the avatar's menu, and only signed in: the
+// as an app that lists it in alto.apis opens, or from its notice in the avatar's menu, and only signed in: the
 // account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
 //
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
@@ -27,7 +27,7 @@ import { utcDay, type SpendLimit } from "./ai-spend";
 import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
 import type { Capability as AppCapability } from "@assistant-ui/appos";
-/** The SDK's capabilities (appos.permissions), what an app may ask the shell for, and the one appOS asks about itself. */
+/** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the one appOS asks about itself. */
 export type Capability = AppCapability | "notifications";
 import { promptQueue } from "./prompt-queue";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
@@ -58,19 +58,19 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     detail:
       "Alto publishes for it as you: it can add, change and delete records of the kinds it names. Anyone can see what it publishes. It can't read anything in your account, such as your DMs, or change the account itself, and it never sees your sign-in.",
   },
-  // For an app that declares clipboard-read (appos.permissions), asked when the app asks; see frameAllowFor.
+  // For an app that declares clipboard-read (alto.permissions), asked when the app asks; see frameAllowFor.
   clipboard: {
     label: "Clipboard",
     ask: "wants to read your clipboard",
     detail: "It can read what you've copied whenever you're using it. This applies the next time it starts.",
   },
-  // For an app that declares local-network (appos.permissions), asked as it opens; see frameAllowFor.
+  // For an app that declares local-network (alto.permissions), asked as it opens; see frameAllowFor.
   "local-network": {
     label: "Local network",
     ask: "wants to reach devices on your local network",
     detail: "It can connect to devices and servers on your network or tailnet, like a camera, a printer or a home server. Your browser asks too, the first time.",
   },
-  // For an app that lists "notifications" in appos.apis, asked as it opens or from its notice in the avatar's menu.
+  // For an app that lists "notifications" in alto.apis, asked as it opens or from its notice in the avatar's menu.
   notifications: {
     label: "Notifications",
     ask: "wants to send you notifications",
@@ -101,7 +101,7 @@ export const PROVIDERS: Record<ProviderCapability, { name: string; title: string
 /** The Atmosphere prompt's words, naming the kinds of records the app declares ("repo:<collection>" each): all it may publish. */
 export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.replace("of the kinds it names", `of these kinds: ${scopes.map((s) => s.replace(/^repo:/, "")).join(", ")}`);
 
-/** The prompt's words for an app that may also change things on GitHub (appos.connections.github scopes include "write"). */
+/** The prompt's words for an app that may also change things on GitHub (alto.connections.github scopes include "write"). */
 export const GITHUB_WRITE_DETAIL =
   "Alto makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as Alto's GitHub App allows. It never sees your GitHub sign-in.";
 
@@ -365,7 +365,7 @@ export function requestPermission(
   cap: Capability,
   again = false,
 ): Promise<boolean> {
-  // An API the app's manifest doesn't list (appos.apis) is never asked about: the manifest is the ceiling.
+  // An API the app's manifest doesn't list (alto.apis) is never asked about: the manifest is the ceiling.
   if (!mayAsk(app.apis, cap)) return Promise.resolve(false);
   const did = app.bundleId;
   const k = `${did} ${cap}`;
@@ -394,17 +394,17 @@ export function requestPermission(
 }
 
 /**
- * Whether the manifest's appos.apis (undefined: from before it) leaves `cap` to ask about: "ai", "microphone" and
+ * Whether the manifest's alto.apis (undefined: from before it) leaves `cap` to ask about: "ai", "microphone" and
  * "notifications" are among them, and "notifications" only where listed (declares).
  */
 export const mayAsk = (apis: readonly Api[] | undefined, cap: Capability): boolean => !Object.hasOwn(APIS, cap) || declares(apis, cap as Api);
 
 /**
  * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted (and
- * listed in appos.apis, for a manifest that has it), and what
- * the app declared (appos.permissions), those appOS asks about (ASKED_FRAME_PERMISSIONS: the clipboard, the local
+ * listed in alto.apis, for a manifest that has it), and what
+ * the app declared (alto.permissions), those appOS asks about (ASKED_FRAME_PERMISSIONS: the clipboard, the local
  * network) only once granted. An iframe reads allow when it navigates, so a grant applies from the app's next launch: a
- * running app is reloaded for it only when it asks (appos.restart()).
+ * running app is reloaded for it only when it asks (alto.restart()).
  */
 export function frameAllowFor(declared: readonly FramePermission[] | undefined, grants: Grants, apis?: readonly Api[]): string {
   const granted = (cap: Capability) => grants[cap] === "granted";

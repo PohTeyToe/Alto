@@ -1,9 +1,9 @@
-// One app's page inside another's (appos.embed): the Board's composer in Blueprints, say; or a file in its own app inside
-// another app (appos.embedFile): a calendar in a plan, live. The shell runs it, not the
+// One app's page inside another's (alto.embed): the Board's composer in Blueprints, say; or a file in its own app inside
+// another app (alto.embedFile): a calendar in a plan, live. The shell runs it, not the
 // app that shows it: the page is a frame of its own app, booted and served as any of that app's frames are (its own
 // origin, storage, files and grants), laid over the slot the showing app keeps for it. So the showing app never holds
 // the other app's frame (it can't navigate it, read it or cover it), and the other app sees nothing of the showing
-// app's but the selection it hands over (appos.setSelection), stamped with who it came from.
+// app's but the selection it hands over (alto.setSelection), stamped with who it came from.
 //
 // The showing app's side (its frame, `host`), over postMessage:
 //
@@ -17,9 +17,9 @@
 //
 // Every kind of embed keeps the embedded app's consent: the showing app lays another app's UI, with the person's
 // access, wherever it likes in its frame, so only an app that says so is shown, or a click there could be the showing
-// app's trick (clickjacking). A page is shown only where its app lists its path in appos.embeddable: the app decides
+// app's trick (clickjacking). A page is shown only where its app lists its path in alto.embeddable: the app decides
 // which of its pages make sense inside another app's. A file is shown only where its app says its files may be
-// (appos.embeddableFiles: true, checked in embed-file.ts once the shell knows the app), the shell finds it and the
+// (alto.embeddableFiles: true, checked in embed-file.ts once the shell knows the app), the shell finds it and the
 // person may open it (EmbedShell.openFile); and it is read-only (EmbedOf.role), whatever their role, so nothing clicked
 // in the slot changes it. The showing app names an address and gets nothing back, not the file's data, its app or
 // whether it opened. So a file's slot keeps the size the showing app gives it (its height would say whether the file
@@ -31,7 +31,7 @@
 // which passes in what differs (EmbedShell): how it finds an app, how it starts a page's frame, and where a page that
 // didn't show is reported.
 
-/** What is selected in an app, as it hands it over (appos.setSelection). */
+/** What is selected in an app, as it hands it over (alto.setSelection). */
 type Selection = {
   /** Where the text is: the file's address, or the app's own link to the document in it. */
   address: string;
@@ -48,7 +48,7 @@ export type EmbedOf = {
   selection: { get(): EmbeddedSelection | null; subscribe(fn: () => void): () => void };
   onSize(height: number): void;
   /**
-   * "viewer": a file's frame (appos.embedFile), which runs as a viewer at most, whatever the person's role: the shell
+   * "viewer": a file's frame (alto.embedFile), which runs as a viewer at most, whatever the person's role: the shell
    * caps its calls (the cloud's x-appos-role-cap), tells it so in its hello, and changes nothing for it.
    */
   role?: "viewer";
@@ -90,7 +90,7 @@ function readRect(v: unknown): Rect | null {
 }
 
 /**
- * `path` (with a query, maybe) as the URL reads it, when its page is one the app lists in appos.embeddable; else
+ * `path` (with a query, maybe) as the URL reads it, when its page is one the app lists in alto.embeddable; else
  * undefined. What is checked is what is shown: the frame gets this, never `path` as the app spelled it.
  */
 function embeddable(app: { embeddable?: string[] }, path: string): string | undefined {
@@ -111,7 +111,7 @@ function readAddress(v: unknown): string | undefined {
 
 /** What a shell gives serveEmbeds. */
 export type EmbedShell<App extends { embeddable?: string[] }> = {
-  /** The app with this DID, with its appos.embeddable; null when this shell has none to show. */
+  /** The app with this DID, with its alto.embeddable; null when this shell has none to show. */
   find(did: string): Promise<App | null>;
   /**
    * Starts the frame of `app`'s page at `path` in `box`, as a page `embed` shows. `loaded(on)` shows or hides the box;
@@ -121,7 +121,7 @@ export type EmbedShell<App extends { embeddable?: string[] }> = {
   /**
    * Opens the file at `address` in `box`, as a page `embedFile` shows: the shell finds the file and the app that opens
    * it, for the person here, and starts that app's frame on it only when that app lets its files be shown
-   * (appos.embeddableFiles) and they may open it, read-only (`embed.role`) whatever their access to it.
+   * (alto.embeddableFiles) and they may open it, read-only (`embed.role`) whatever their access to it.
    * `refuse(why)` when it won't (nothing there, not shared with them, signed out, an app that doesn't allow it): the
    * box says so, in words for the person. Answers how to stop it. A shell without it shows no files: each one is
    * refused.
@@ -234,7 +234,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
     if (shown.get(id) !== s) return;
     if (!app) return fail("that app isn't here.");
     const path = embeddable(app, s.path);
-    if (!path) return fail("that app doesn't list the page in appos.embeddable.");
+    if (!path) return fail("that app doesn't list the page in alto.embeddable.");
     const stop = await shell.mount(s.box, app, path, { by, selection: selected, onSize }, { loaded, fail });
     if (shown.get(id) !== s) return stop();
     s.stop = stop;

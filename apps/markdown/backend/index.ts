@@ -1,10 +1,10 @@
-// Markdown's LiveWorker (appos.actors.Doc): one document, its text in the file's own storage, with a revision that goes
+// Markdown's LiveWorker (alto.actors.Doc): one document, its text in the file's own storage, with a revision that goes
 // up on every write. Its title is the first H1, as the page names the file.
 //
 //   The page (main.tsx): read() and write(text, rev) through liveWorker.call; it reads the text whole and writes it
 //     whole, over the revision it read: a write over an older one isn't kept, and gets the text there is now, for the
 //     page to lay its typing over.
-//   Agents: the file's address + /mcp, which the manifest declares (appos.mcp) and the platform hands to onMcp()
+//   Agents: the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands to onMcp()
 //     (apps/shared/mcp.ts). `appos attach <link>`, then `appos markdown <tool>`.
 //
 //   Tools   read {}             anyone on the file: { text, rev }
@@ -19,7 +19,7 @@ import { mcpTools, rolesOf } from "../../shared/mcp.ts";
 /** The most a document holds: a request to the file is at most 1 MB, its JSON included. */
 const MAX_BYTES = 900 * 1024;
 
-type Env = { appos: { identity: { roles: readonly string[] } } };
+type Env = { alto: { identity: { roles: readonly string[] } } };
 
 export class Doc extends DurableObject<Env> {
   /** The text, and its revision: 0 until the first write, one more with each. */
@@ -33,7 +33,7 @@ export class Doc extends DurableObject<Env> {
    * `base` (an older page), the write wins as before.
    */
   write(text: unknown, base: unknown): { rev: number; text?: string } {
-    const roles = this.env.appos.identity.roles;
+    const roles = this.env.alto.identity.roles;
     if (!roles.includes("owner") && !roles.includes("editor")) throw new Error("You can view this document but not edit it.");
     if (typeof text !== "string") throw new Error("A document is text.");
     if (base !== undefined && typeof base !== "number") throw new Error("Send the revision the text was written over.");

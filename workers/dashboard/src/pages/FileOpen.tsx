@@ -14,7 +14,7 @@ import { appForLink } from "./ShareOpen";
 // file names its app; this device gets the app like any link (ShareOpen's
 // appForLink: the cloud's build, else the publisher's feed, always
 // verified), keeps one file for the link (in Recent) and opens it in a tab.
-// The app loads and saves the file's data in the cloud (appos.liveText()).
+// The app loads and saves the file's data in the cloud (alto.liveText()).
 export function FileOpen() {
   const { id = "" } = useParams();
   const navigate = useNavigate();

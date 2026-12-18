@@ -3,7 +3,7 @@
 // bundle straight from its publisher.
 //
 // A signed app names its update manifest in its own web app manifest:
-//   "appos": { "did": "did:web:…", "update": "https://…/updates.json" }
+//   "alto": { "did": "did:web:…", "update": "https://…/updates.json" }
 // The update manifest (as in Chrome's Isolated Web Apps, plus builds):
 //   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.swbn" } ] }
 // `src` may be relative to the updates.json URL. appOS picks the highest
@@ -12,7 +12,7 @@
 // from says nothing about trust: the bundle still has to pass the sandbox's
 // install checks (signature, the DID's keys, label, a higher build).
 //
-// Channels are just more feeds: appos.channels { "beta": "…/updates-beta.json" }.
+// Channels are just more feeds: alto.channels { "beta": "…/updates-beta.json" }.
 // Promoting a build means listing the same signed entry in another feed.
 import { isPublicHost } from "./identity.ts";
 import { readCapped } from "./did-fetch.ts";
@@ -23,7 +23,7 @@ import { BUNDLE_HASH } from "./integrity.ts";
 export interface UpdateEntry {
   /** Display version only. */
   version: string;
-  /** appos.build of the bundle; what orders entries. */
+  /** alto.build of the bundle; what orders entries. */
   build?: number;
   /** Absolute https URL of the .swbn. */
   src: string;
@@ -188,7 +188,7 @@ export function pickUpdate(entries: UpdateEntry[], current: Release | undefined)
   return best;
 }
 
-/** The feed a channel reads: "stable" (or none) is appos.update. */
+/** The feed a channel reads: "stable" (or none) is alto.update. */
 export function channelFeed(
   app: { updateUrl?: string; channels?: Record<string, string> },
   channel: string | undefined,

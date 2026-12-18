@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStatewire, type StatewireClient } from "statewire";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { alto, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "@assistant-ui/appos/statewire";
 import { useCanWrite } from "appos-ui/live";
 import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
@@ -19,18 +19,18 @@ type Picked = { board: LiveWorker; kept?: { key: string; id: string } };
 
 /** The board to show: a share link's, this file's, the last one, or a new one. */
 async function pickBoard(): Promise<Picked> {
-  const linked = await appos.liveWorkers.launched();
+  const linked = await alto.liveWorkers.launched();
   if (linked) return { board: linked };
   // A shared file is one board. A local file remembers the board it last
   // showed, under its own id.
   // Outside appOS there is no file; a lookup that failed inside it is asked again, and a second failure shows, rather
   // than opening the primary file's board in its place.
-  const liveFile = await appos.liveFile().catch((e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? undefined : appos.liveFile()));
+  const liveFile = await alto.liveFile().catch((e: unknown) => (e instanceof CloudError && e.code === "no-shell" ? undefined : alto.liveFile()));
   const key = liveFile && !liveFile.primary ? `${BOARD_KEY}:${liveFile.id}` : BOARD_KEY;
   if (liveFile?.actor) {
     // appOS moved a file made on this device to a host: the board Draw made for it before moves into it (move.ts).
     const id = localStorage.getItem(key);
-    return { board: await appos.liveWorkers.open(liveFile.actor), ...(id && id !== liveFile.actor ? { kept: { key, id } } : {}) };
+    return { board: await alto.liveWorkers.open(liveFile.actor), ...(id && id !== liveFile.actor ? { kept: { key, id } } : {}) };
   }
   // Two tabs opening the same file for the first time make one board between them: the second waits, then finds it.
   const once = <T,>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(key, fn) : fn());
@@ -38,15 +38,15 @@ async function pickBoard(): Promise<Picked> {
     const last = localStorage.getItem(key);
     if (last) {
       try {
-        return { board: await appos.liveWorkers.open(last) };
+        return { board: await alto.liveWorkers.open(last) };
       } catch (e) {
         // Gone, or no longer ours: start a new one.
         if (!(e instanceof CloudError) || !["no-actor", "not-member"].includes(e.code)) throw e;
       }
     }
-    const { id } = await appos.liveWorkers.create("Board");
+    const { id } = await alto.liveWorkers.create("Board");
     localStorage.setItem(key, id);
-    return { board: await appos.liveWorkers.open(id) };
+    return { board: await alto.liveWorkers.open(id) };
   });
 }
 
@@ -128,7 +128,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     if (!kept || !loaded || moving.current || !board.roles.includes("owner")) return;
     moving.current = true;
     void (async () => {
-      const old = await appos.liveWorkers.open(kept.id);
+      const old = await alto.liveWorkers.open(kept.id);
       if (await moveBoard((from) => old.call("strokes", from), state!.strokes, (strokes) => commands.takeIn(strokes))) localStorage.removeItem(kept.key);
     })().catch((e: unknown) => {
       if (e instanceof CloudError && ["no-actor", "not-member"].includes(e.code)) localStorage.removeItem(kept.key);
@@ -247,7 +247,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   };
   const share = async () => {
     try {
-      await appos.share(board.id);
+      await alto.share(board.id);
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e));
     }

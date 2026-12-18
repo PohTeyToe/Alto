@@ -18,7 +18,7 @@ Records in a repo are public. Anyone can see what an app publishes.
 ```json
 {
   "name": "Notes",
-  "appos": {
+  "alto": {
     "did": "did:key:z6Mk…",
     "connections": { "atproto": { "scopes": ["repo:com.example.note"] } }
   }
@@ -31,7 +31,7 @@ Records in a repo are public. Anyone can see what an app publishes.
 ## Permission
 
 ```js
-await appos.permissions.request("atproto"); // "granted" | "denied"
+await alto.permissions.request("atproto"); // "granted" | "denied"
 ```
 
 The prompt says "Notes wants to publish to your Atmosphere account", names each collection, and says that anyone can see what it publishes and that it can't read anything in the account. The answer is kept per app DID, in the person's Alto account, with the collections they saw. When a newer build declares another collection, Alto asks again on the next call from the app's page, naming them all. A LiveWorker's calls keep to what the person last allowed.
@@ -39,10 +39,10 @@ The prompt says "Notes wants to publish to your Atmosphere account", names each 
 ## Publish
 
 ```js
-const [account] = (await appos.connections.list()).filter((c) => c.id === "atproto");
+const [account] = (await alto.connections.list()).filter((c) => c.id === "atproto");
 // { id: "atproto", provider: "atproto", label: "alice.bsky.social", scopes: ["repo:com.example.note"], url: "https://pds.example.com" }
 
-const res = await appos.connections.fetch("atproto", `${account.url}/xrpc/com.atproto.repo.createRecord`, {
+const res = await alto.connections.fetch("atproto", `${account.url}/xrpc/com.atproto.repo.createRecord`, {
   method: "POST",
   body: { collection: "com.example.note", record: { $type: "com.example.note", text: "Hello", createdAt: new Date().toISOString() } },
 });
@@ -54,7 +54,7 @@ const { uri } = await res.json();
 - `label` is the person's handle, or their DID when the handle doesn't check out.
 - The server's own refusals (400, 403) come back as its answer. Bodies are JSON, up to 1 MB.
 
-From a LiveWorker it is the same call, `this.env.appos.connections.fetch("atproto", url, init)`, as the person the current request comes from, under their decision for this app ([Connections](10-connections.md#from-a-liveworker)).
+From a LiveWorker it is the same call, `this.env.alto.connections.fetch("atproto", url, init)`, as the person the current request comes from, under their decision for this app ([Connections](10-connections.md#from-a-liveworker)).
 
 ## Errors
 

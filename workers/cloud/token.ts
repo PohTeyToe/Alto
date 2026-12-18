@@ -10,7 +10,7 @@
 //   header  { alg: "EdDSA", typ: "appos-app+jwt", kid }
 //   payload { iss: "appos-cloud", sub: <user id>, aud: <app DID>,
 //             lbl: <origin label of the app DID>, iat, exp (iat + 1 h),
-//             name?, img? (the person's profile, for env.appos.profiles()),
+//             name?, img? (the person's profile, for env.alto.profiles()),
 //             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts) }
 //
 // The cloud checks that lbl is the label of the app the token names (aud),

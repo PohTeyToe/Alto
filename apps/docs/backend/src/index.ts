@@ -1,9 +1,9 @@
-// Docs' LiveWorker (appos.actors.Docs): one document. Its data lives in the LiveWorker's own SQLite, and one Statewire
+// Docs' LiveWorker (alto.actors.Docs): one document. Its data lives in the LiveWorker's own SQLite, and one Statewire
 // host per file (host.ts) serves both doors:
 //
 //   Through appOS, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through appOS, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
-//     (appos.mcp) and the platform hands to onMcp(). The appOS CLI reaches the same tools: `appos attach <link>`,
+//     (alto.mcp) and the platform hands to onMcp(). The appOS CLI reaches the same tools: `appos attach <link>`,
 //     then `appos docs <tool>`.
 //
 // Who calls is the person the platform verified, with their role on the file (@assistant-ui/appos/statewire's checks); nobody gets
@@ -40,7 +40,7 @@ export class Docs extends DurableObject {
       }, wait);
   }
 
-  /** The file's Statewire host, built on its first request (env.appos is ready then). */
+  /** The file's Statewire host, built on its first request (env.alto is ready then). */
   #serve(request: Request): Promise<Response> {
     this.#host ??= docsHost({ doc: this.#doc, events: this.#events, changed: (doc, by) => this.#changed(doc, by) }, this.env, this.ctx.storage.sql);
     return this.#host(request);

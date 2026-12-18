@@ -73,7 +73,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     a signed .swbn at `url`, on any host that answers Range
 //                     requests (workers/dashboard/src/lib/swbn/range.ts): its head is read fresh and
 //                     checked like appos:load (signatures over its signed file
-//                     list, appos.did, label, no older release than ran here,
+//                     list, alto.did, label, no older release than ran here,
 //                     the DID's keys), then the service worker serves each file
 //                     by a range read checked against that list. An unchanged
 //                     head, or a host that can't be reached, opens the stored one.
@@ -363,7 +363,7 @@ const parentOrigin = () => (parent && !("refused" in parent) ? parent.origin : "
 /**
  * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here: id's own label, once this
  * origin's is id's for this parent, labelIn(id, parent) or, salted, labelInChain(id, chainOf(parent, key)). Every check
- * after it (signatures, appos.did, keys, release) then runs as anywhere and accepts nothing but `id`.
+ * after it (signatures, alto.did, keys, release) then runs as anywhere and accepts nothing but `id`.
  */
 async function labelFor(id: string): Promise<string | undefined> {
   if (!id) return label;

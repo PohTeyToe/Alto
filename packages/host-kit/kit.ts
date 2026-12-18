@@ -6,7 +6,7 @@
 //
 //   - bundles: verify a signed bundle and read its LiveWorker module out of it,
 //     with the cloud's own deploy checks (workers/cloud/deploy.ts)
-//   - the LiveWorker wrapper: the platform module that gives a class env.appos
+//   - the LiveWorker wrapper: the platform module that gives a class env.alto
 //     (workers/cloud/runtime.ts), the same one the cloud loads
 //   - a LiveWorker in a box (box.ts): the modules that run the wrapped class in a
 //     process the host walls in, with `cloudflare:workers` and its storage on
@@ -113,7 +113,7 @@ export { BROKER_COOKIE, REFRESH_COOKIE, dbatRoute, endBrokerCookie, isDbatPath, 
 export { appPreflight, directAppOrigin, onSandbox, withAppCors } from "../../workers/dashboard/app-direct";
 export { shellOnlyCall } from "../../workers/dashboard/src/lib/shell-calls";
 // Host-owned sign-in (workers/cloud/oauth-signin.ts; kit 23): the provider sends the code to https://<host>/dbcr/<DID>/callback,
-// and the host hands it to the file's runtime (env.appos.oauth, the runtime's __apposOAuth), as the cloud does.
+// and the host hands it to the file's runtime (env.alto.oauth, the runtime's __apposOAuth), as the cloud does.
 export {
   FLOW_COOKIE,
   OAUTH_FLOW_MS,
@@ -148,14 +148,14 @@ export const KIT_VERSION = 32;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
- * (appos.network "public"). Only the cloud runs one: its Gateway (workers/cloud/egress.ts) and Cloudflare's network keep it off
+ * (alto.network "public"). Only the cloud runs one: its Gateway (workers/cloud/egress.ts) and Cloudflare's network keep it off
  * private addresses, and a host beside a LAN can't promise that, since Node resolves a name again after any check.
  */
 export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
   const result = await verifyCloudDeploy(...args);
   if (result.record.network === "public") {
     throw new DeployError(
-      'This app asks to reach any public host (appos.network "public"), which only appOS\'s cloud runs: a host can\'t keep it off the networks around it. Open it in the appOS cloud.',
+      'This app asks to reach any public host (alto.network "public"), which only appOS\'s cloud runs: a host can\'t keep it off the networks around it. Open it in the appOS cloud.',
       "network-public",
       422,
     );

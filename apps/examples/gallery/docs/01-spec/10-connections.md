@@ -12,7 +12,7 @@ There are two kinds:
 ```json
 {
   "name": "Switchboard",
-  "appos": {
+  "alto": {
     "did": "did:key:z6Mk…",
     "connections": {
       "github": { "scopes": ["read"] },
@@ -32,13 +32,13 @@ There are two kinds:
 A provider is a permission, asked like AI or the microphone:
 
 ```js
-await appos.permissions.request("github"); // "granted" | "denied"
+await alto.permissions.request("github"); // "granted" | "denied"
 ```
 
 A custom connection is added by the person, when the app asks:
 
 ```js
-const { id } = await appos.connections.add({ url: "https://mcp.example.com/mcp", label: "CRM" });
+const { id } = await alto.connections.add({ url: "https://mcp.example.com/mcp", label: "CRM" });
 ```
 
 - Alto shows its own dialog, "Connect Switchboard to mcp.example.com?". When the server signs people in itself (MCP's OAuth), the person signs in there in a window Alto opens. Otherwise they type a key into the dialog, or connect with none.
@@ -52,11 +52,11 @@ const { id } = await appos.connections.add({ url: "https://mcp.example.com/mcp",
 ## Use it
 
 ```js
-const list = await appos.connections.list();
+const list = await alto.connections.list();
 // [{ id: "github", provider: "github", label: "octocat", scopes: ["read"] },
 //  { id: "c_…", provider: "custom", label: "CRM", scopes: [], url: "https://mcp.example.com/mcp" }]
 
-const res = await appos.connections.fetch(id, "https://mcp.example.com/mcp", {
+const res = await alto.connections.fetch(id, "https://mcp.example.com/mcp", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: { jsonrpc: "2.0", id: 1, method: "tools/list" },
@@ -75,17 +75,17 @@ const res = await appos.connections.fetch(id, "https://mcp.example.com/mcp", {
 ```js
 export class Switchboard extends DurableObject {
   async fetch(request) {
-    const res = await this.env.appos.connections.fetch(id, "https://mcp.example.com/mcp", { method: "POST", body });
+    const res = await this.env.alto.connections.fetch(id, "https://mcp.example.com/mcp", { method: "POST", body });
     // …
   }
 }
 ```
 
-- `env.appos.connections` has `list()` and `fetch(id, url, init)`, and nothing that adds a connection: one is only ever added in Alto's own dialog, by the person. A LiveWorker can't ask the person for anything: the app's page does.
+- `env.alto.connections` has `list()` and `fetch(id, url, init)`, and nothing that adds a connection: one is only ever added in Alto's own dialog, by the person. A LiveWorker can't ask the person for anything: the app's page does.
 - `"github"` is the GitHub of the person the current request or RPC comes from, under their decision for this app.
 - A custom connection is one added for this file. Alto itself lets only the file's owner and editors use it: for any other caller (a viewer, someone who joined by a read-only link, an agent of theirs, an agent its person allowed as a viewer even after they became an editor) `fetch` fails with `not-found` and `list` leaves it out, whatever the app's own code checks.
 - Only while a request or RPC runs. With no one calling (`onSchedule`, a webhook, the open web, a URL the LiveWorker signed) it fails with `no-caller`. It fails the same way in `webSocketMessage` and `webSocketClose`, even though a person opened the socket: a message isn't a request, so the page makes such a call as an RPC.
-- `env.appos.connections` is undefined on a host without the service.
+- `env.alto.connections` is undefined on a host without the service.
 
 ## Errors
 

@@ -148,9 +148,9 @@ export function HeaderMenus() {
 }
 
 /**
- * The cloud's notifications to the person: what apps sent them (appos.notify()), and appOS's own, each under the name
+ * The cloud's notifications to the person: what apps sent them (alto.notify()), and appOS's own, each under the name
  * of the app it is from. One with a path (a file filling up, an app's notice) opens it when tapped. An app that lists
- * "notifications" in appos.apis and was never asked is asked from its newest notice here (src/lib/push.ts). None (or
+ * "notifications" in alto.apis and was never asked is asked from its newest notice here (src/lib/push.ts). None (or
  * still loading): no section at all.
  */
 function Notifications({ open, close }: { open: (path: string) => void; close: () => void }) {

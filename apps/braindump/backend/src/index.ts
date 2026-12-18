@@ -1,9 +1,9 @@
-// Brain Dump's LiveWorker (appos.actors.BrainDump): one file, a dump of text and what was made of it. Its data lives
+// Brain Dump's LiveWorker (alto.actors.BrainDump): one file, a dump of text and what was made of it. Its data lives
 // in the LiveWorker's own SQLite, and one Statewire host per file (host.ts) serves both doors:
 //
 //   Through appOS, signed in (the page): /sw/stream and /sw/frames, the file's state over Statewire, and its commands
 //   Through appOS, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
-//     (appos.mcp) and the platform hands to onMcp(). The appOS CLI reaches the same tools: `appos attach <link>`,
+//     (alto.mcp) and the platform hands to onMcp(). The appOS CLI reaches the same tools: `appos attach <link>`,
 //     then `appos braindump <tool>`.
 //
 // Who calls is the person the platform verified, with their role on the file (@assistant-ui/appos/statewire's checks); nobody gets
@@ -18,7 +18,7 @@ export class BrainDump extends DurableObject {
   #events = fileEvents(this.ctx.storage.sql);
   #host: ((request: Request) => Promise<Response>) | undefined;
 
-  /** The file's Statewire host, built on its first request (env.appos is ready then). */
+  /** The file's Statewire host, built on its first request (env.alto is ready then). */
   #serve(request: Request): Promise<Response> {
     this.#host ??= brainDumpHost({ store: this.#store, events: this.#events }, this.env, this.ctx.storage.sql);
     return this.#host(request);

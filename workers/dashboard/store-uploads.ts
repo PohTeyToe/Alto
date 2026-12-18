@@ -63,7 +63,7 @@ export function appFileAt(pathname: string): AppFile | undefined {
   if (own && (name === `${own}.wbn` || name === `${own}.swbn`)) return { did, kind: "bundle", own };
   const build = /-(\d{1,9})\.s?wbn$/.exec(name);
   if (build) return { did, kind: "build", build: Number(build[1]), own };
-  // An app's CLI (manifest appos.cli): in its build, at /<command>.mjs.
+  // An app's CLI (manifest alto.cli): in its build, at /<command>.mjs.
   if (/^[a-z][a-z0-9-]{0,31}\.mjs$/.test(name)) return { did, kind: "cli", file: `/${name}`, own };
   return undefined;
 }

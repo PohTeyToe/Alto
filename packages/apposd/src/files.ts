@@ -37,7 +37,7 @@ export interface FilesOptions {
   onLog?: (file: string, line: string) => void;
   /**
    * The origins an app's own page called it from, with a token of its own this host handed that origin (the door's
-   * check): env.appos.origins has them beside the shells', so the app's page passes an origin check such as Statewire's.
+   * check): env.alto.origins has them beside the shells', so the app's page passes an origin check such as Statewire's.
    * appOS makes a frame's origin from the app and the shell's own salt, so only a token names it.
    */
   appOrigins?: (did: string) => readonly string[];
@@ -143,7 +143,7 @@ interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
   build: string;
-  /** The origins it was attached with: env.appos.origins (the shells', then its app's own), which a box learns once. */
+  /** The origins it was attached with: env.alto.origins (the shells', then its app's own), which a box learns once. */
   origins: string;
   dead: boolean;
 }
