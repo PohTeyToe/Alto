@@ -43,23 +43,7 @@ const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default:
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 
-// Alto Desktop is gone (Dec 12, 2026), but installed copies still open this page and hand it a bridge to the Mac (a
-// shell among it). The page never uses one: in Desktop it says so and starts nothing, no app loads, so a stale
-// Desktop.app gives no page of Alto a way in. Only Desktop's own bridge says so: other Electron apps (nomOS.app, Slack,
-// editors' webviews) run Alto as any browser.
-const isAltoDesktop = () => "altoDesktop" in window;
-
-if (isAltoDesktop()) {
-  createRoot(document.getElementById("root")!).render(
-    <div className="app-message" role="alert">
-      <h2>Alto Desktop is gone</h2>
-      <p>Use Alto in your browser at {location.origin}. You can delete the Desktop app.</p>
-    </div>,
-  );
-  window.altoStarted = true;
-} else {
-  start();
-}
+start();
 
 function start() {
   // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.

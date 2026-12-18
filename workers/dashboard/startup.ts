@@ -28,7 +28,7 @@ export const STARTUP = `{
   } catch {}
   document.documentElement.dataset.theme = theme === "light" || theme === "dark" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
-if (location.pathname === "/" && !("altoDesktop" in window)) {
+if (location.pathname === "/") {
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
   if (changes) changes.onmessage = () => {
     changes.close();
