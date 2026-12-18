@@ -7,8 +7,9 @@
 // Sign-in: /api/auth/* is aui-auth, as the origin client
 // https://appos.assistant-ui.workers.dev (aui.json), or https://alto-os.com on that host (assistant-internal
 // docs/first-party-auth.md, section 9): no registration, the Worker proves
-// each origin with its own key, AUI_ORIGIN_CLIENT_KEY and AUI_ORIGIN_CLIENT_KEY_ALTO, which the monthly worker-key
-// workflow (.github/workflows/worker-key.yml) registers and writes. Tokens live in host-only cookies page scripts
+// each origin with a fresh Cloudflare OIDC token from its ACCOUNTS_OIDC binding (wrangler.jsonc's oidc_tokens), which
+// names the Worker; accounts ties it to each origin by its rule and Cloudflare's routing. Until the old keys go,
+// AUI_ORIGIN_CLIENT_KEY and AUI_ORIGIN_CLIENT_KEY_ALTO (the monthly worker-key workflow) remain the fallback. Tokens live in host-only cookies page scripts
 // never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
 // itself. On a laptop (`pnpm dev`, scripts/dev-backend.ts) it runs with
@@ -62,7 +63,9 @@ interface Env {
   AUI_ENV?: string;
   /** A local accounts for `pnpm dev` (http://localhost:3000); aui-auth refuses it in place of production's. */
   AUI_ISSUER?: string;
-  /** The origin client's key (a secret the worker-key job writes). */
+  /** The oidc_tokens binding for accounts (wrangler.jsonc): each token proves either origin. Has no signer under wrangler dev. */
+  ACCOUNTS_OIDC?: { getToken(): Promise<string> };
+  /** The origin client's key (a secret the worker-key job writes), used only without ACCOUNTS_OIDC. */
   AUI_ORIGIN_CLIENT_KEY?: string;
   /** alto-os.com's origin client's key (the same job writes it, for that origin). */
   AUI_ORIGIN_CLIENT_KEY_ALTO?: string;
@@ -96,9 +99,9 @@ const ALTO_ORIGIN = "https://alto-os.com";
 const clientOriginOf = (request: Request) => (new URL(request.url).origin === ALTO_ORIGIN ? ALTO_ORIGIN : aui.origin);
 const originKey = (env: Env, origin: string) => (origin === ALTO_ORIGIN ? env.AUI_ORIGIN_CLIENT_KEY_ALTO : env.AUI_ORIGIN_CLIENT_KEY);
 
-/** Production signs in only once the origin client's key is in place; a local dev worker (AUI_ENV=dev) needs none. */
+/** Production signs in only once the origin can be proven (the OIDC binding, or its key); a local dev worker (AUI_ENV=dev) needs neither. */
 function signInReady(env: Env, request: Request) {
-  return Boolean(originKey(env, clientOriginOf(request))) || env.AUI_ENV === "dev";
+  return Boolean(env.ACCOUNTS_OIDC) || Boolean(originKey(env, clientOriginOf(request))) || env.AUI_ENV === "dev";
 }
 
 /** Whether the request may change something (it has a body to pass on). */
@@ -159,6 +162,8 @@ function signInOf(env: Env, request: Request): Auth {
     const where = resolveEnvironment({ ...(aui as AuiJson), origin }, {
       AUI_ENV: env.AUI_ENV,
       AUI_ORIGIN_CLIENT_KEY: originKey(env, origin),
+      // aui-auth takes a binding here (resolveEnvironment reads ACCOUNTS_OIDC's getToken) and prefers it to the key.
+      ACCOUNTS_OIDC: env.ACCOUNTS_OIDC as unknown as string | undefined,
       AUI_ISSUER: env.AUI_ISSUER,
     });
     a = { issuer: where.issuer, clientId: where.clientId, auth: createAuth({ ...where, errorPath: "/", afterLogoutPath: "/explore" }) };

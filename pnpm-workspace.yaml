@@ -29,6 +29,8 @@ minimumReleaseAgeExclude:
   - "aui-auth@0.5.1"
   # aui-auth 0.5.2 (Dec 15), assistant-ui's own: a callback that comes again lands signed in, so the dashboard drops its own repair. Can go after Dec 18.
   - "aui-auth@0.5.2"
+  # aui-auth 0.5.3 (Dec 18 UTC), assistant-ui's own: the dashboard proves both origins with its ACCOUNTS_OIDC binding. Can go after Dec 21.
+  - "aui-auth@0.5.3"
   # statewire 0.37.0 and toolport 0.4.1 (Dec 15), assistant-ui's own: cloudTransport's 403/410 grace is statewire's refusalGraceMs. Can go after Dec 18.
   - "statewire@0.37.0"
   - "toolport@0.4.1"

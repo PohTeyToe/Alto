@@ -34,5 +34,7 @@
   // OAuth dynamic client registration and device authorization (POST /oauth/register, /oauth/device_authorization), one
   // count per client IP: before the cloud's own per-hour count.
   "ratelimits": [{ "name": "REGISTER_LIMIT", "namespace_id": "4170201", "simple": { "limit": 20, "period": 60 } }],
+  // Sign-in proves both origins to accounts with this Worker's Cloudflare OIDC token (worker.ts): no key to rotate.
+  "oidc_tokens": [{ "binding": "ACCOUNTS_OIDC", "audience": "https://accounts.assistant-ui.com" }],
   "observability": { "enabled": true }
 }
