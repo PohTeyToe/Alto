@@ -19,7 +19,6 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:files-close-open-web",
   "alto:files-do",
   "alto:set-title",
-  "alto:share-link",
   "alto:share-sheet",
   "alto:share-file",
   "alto:sign-in",

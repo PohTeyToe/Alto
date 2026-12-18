@@ -11,7 +11,6 @@ import {
   driveChange,
   loadAccount,
   resolvePath,
-  shareLink,
 } from "./cloud";
 import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
@@ -342,17 +341,6 @@ async function cloudRequest(
         await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => {});
       }
       return {};
-    }
-    case "alto:share-link": {
-      // alto.share() before SDK 0.0.24 made its own link (the cloud's _invite) and asked for its URL here; 0.0.24's opens
-      // the Share sheet. An app frame's _invite is refused now and opens the Share sheet (backend.ts shareCallOf), so
-      // nothing reaches this but a key an app already had. It goes once no build older than 0.0.24 runs.
-      const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
-      const key = typeof msg.key === "string" ? msg.key : "";
-      if (!parseLiveWorkerId(liveWorker) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
-        throw new CloudError("bad-request", "share-link needs a LiveWorker id and its key.");
-      }
-      return { url: shareLink(did, liveWorker, await appHash(current), key) };
     }
     case "alto:share-sheet": {
       // alto.share(id): the shell's one Share sheet for the file, the same for every app.
