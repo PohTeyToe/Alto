@@ -35,7 +35,7 @@
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../roles.ts";
-import { platformFields } from "./platform-key";
+import { platformFields } from "./platform-key.ts";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
 

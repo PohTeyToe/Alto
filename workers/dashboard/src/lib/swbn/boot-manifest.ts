@@ -2,7 +2,7 @@
 // Kept separate from manifest.ts so boot.html doesn't bundle dashboard/server/permission schema parsers.
 import { minimumBuildError, parseBuild } from "./release.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
-import { platformFields } from "./platform-key";
+import { platformFields } from "./platform-key.ts";
 
 export interface BootManifestInfo {
   /** alto.did; non-strings are stringified so they never match a DID. */

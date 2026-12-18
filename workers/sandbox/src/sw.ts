@@ -26,7 +26,7 @@ import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { CHUNK_SIZE } from "../../dashboard/src/lib/swbn/chunks";
 import { BundleRangeError, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
-import { platformFields } from "../../dashboard/src/lib/swbn/platform-key";
+import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";

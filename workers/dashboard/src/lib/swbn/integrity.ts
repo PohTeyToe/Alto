@@ -27,7 +27,7 @@ import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, signed
 import { sha256Sync } from "./sha256.ts";
 import { bootManifestInfo, findManifestAt, type ManifestJson } from "./boot-manifest.ts";
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
-import { platformFields, withPlatformFields } from "./platform-key";
+import { platformFields, withPlatformFields } from "./platform-key.ts";
 
 export { FormatError };
 

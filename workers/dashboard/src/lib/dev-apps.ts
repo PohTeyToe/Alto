@@ -52,7 +52,7 @@ async function templateFiles(name: string, template: Template): Promise<Record<s
 `,
       "/main.js": `import { createElement as h, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { platformFields } from "./swbn/platform-key";
+import { platformFields } from "./swbn/platform-key.ts";
 
 function App() {
   const [count, setCount] = useState(0);

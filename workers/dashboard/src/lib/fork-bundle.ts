@@ -5,7 +5,7 @@
 // hosts, its sign-ins, what it sealed) is the fork's. Spec: apps/examples/gallery/docs/01-spec/02-signing.md, "Forks".
 import { manifestRewriter } from "./pack.ts";
 import { MAX_HERITAGE, parseHeritage, type Heritage } from "./swbn/manifest.ts";
-import { platformFields, withPlatformFields } from "./swbn/platform-key";
+import { platformFields, withPlatformFields } from "./swbn/platform-key.ts";
 
 /** The app a fork is made from, as its heritage entry says it. */
 export interface ForkedFrom {

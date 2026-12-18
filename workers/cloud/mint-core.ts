@@ -21,7 +21,7 @@ import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
-import { platformFields, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key";
+import { platformFields, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key.ts";
 
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;
