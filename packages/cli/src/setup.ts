@@ -62,8 +62,9 @@ export function migrateConfig(): string | undefined {
  * The folder was ~/.config/appos before the Alto rename: moved to ~/.config/alto, and a link to it put at the old path,
  * which a CLI from before the rename, and its plugin's hooks, still use. Two renames back to back, so a CLI reading the
  * old path between them is unlikely to find nothing; one that fails leaves the old folder in use (config.ts configDir).
- * When both are folders (~/.config/alto made beside an old folder that was still in use), the old one's contents merge
- * in (mergeInto) and the link takes its place; what the new folder has its own copy of stays in ~/.config/appos-left.
+ * When both are folders (~/.config/alto made beside an old folder that was still in use), ~/.config/alto is the truth:
+ * what only the old one has moves in (mergeInto), every file both have stays in ~/.config/appos-left, and the link
+ * takes the old folder's place.
  */
 function moveConfig(): void {
   const from = join(configHome(), "appos");
@@ -118,26 +119,10 @@ const isLink = (path: string) => {
   }
 };
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-/** `old` and `kept` together, `kept`'s value wherever both have one (objects merged member by member). */
-const mergedJson = (old: Record<string, unknown>, kept: Record<string, unknown>): Record<string, unknown> => {
-  const out: Record<string, unknown> = { ...old };
-  for (const [k, v] of Object.entries(kept)) out[k] = isPlainObject(v) && isPlainObject(out[k]) ? mergedJson(out[k], v) : v;
-  return out;
-};
-const jsonObject = (file: string): Record<string, unknown> | undefined => {
-  try {
-    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return isPlainObject(v) ? v : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
 /**
  * Moves into folder `to` what only folder `from` has, entry by entry (each a rename, so another alto doing the same at
- * once finds it gone and goes on), folders both have merged the same way. A JSON object file both have becomes one,
- * `to`'s values kept where both have one; any other file both have stays in `from`, so nothing of either is lost.
+ * once finds it gone and goes on), folders both have the same way. A file both have stays in `from`: `to`'s is the
+ * current one, and an older copy merged in would bring back what was removed since (config.ts: a missing key was).
  */
 function mergeInto(from: string, to: string): void {
   for (const name of readdirSync(from)) {
@@ -150,12 +135,6 @@ function mergeInto(from: string, to: string): void {
       else if (here.isDirectory() && there.isDirectory()) {
         mergeInto(src, dst);
         if (readdirSync(src).length === 0) rmdirSync(src);
-      } else if (here.isFile() && there.isFile() && name.endsWith(".json")) {
-        const old = jsonObject(src);
-        const kept = jsonObject(dst);
-        if (!old || !kept) continue;
-        writeJson(dst, mergedJson(old, kept), there.mode & 0o777);
-        rmSync(src, { force: true });
       }
     } catch {}
   }

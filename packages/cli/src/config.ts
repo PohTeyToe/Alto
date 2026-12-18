@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/config.ts at 0578b77173c69b788e39738710c94fa64c2554cf: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/config.ts at ccade904b6f8e8434cc293c3abb8348134e3fd35: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the Alto CLI's under
  * `~/.config/alto` (`ALTO_CONFIG_DIR`, edition.ts; `~/.config/appos` before the Alto rename), which its first command
@@ -22,6 +22,8 @@
  * - `cwd-sessions.json` (below), `inbox.json` (inbox.ts), `named.json` (join.ts), `posted/` (trust.ts), `streams/`
  *   (listening.ts) and `replay/` (replay.ts): each described where it is read.
  * The Alto CLI keeps its own beside these: `files.json`, `files/` and `setup.json` (its surface.ts, setup.ts).
+ * A key missing from one of these files was removed, never just not yet written: a token or grant dropped at sign-out
+ * or refusal, an opened mark forgotten. So a file is never merged with an older copy of itself (Alto's setup.ts).
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
