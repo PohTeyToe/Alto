@@ -25,7 +25,7 @@ import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { ApiUses } from "./apis.ts";
 import { bundleBackend } from "./backend-build.ts";
-import { SERVER_MAIN, declareServer, defaultManifest } from "./default-manifest.ts";
+import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
 import { startupInput } from "./startup.ts";
 
@@ -235,6 +235,7 @@ async function buildActors(config: ResolvedConfig, outDir: string): Promise<void
   const manifestFile = linkedManifest(outDir);
   if (!manifestFile) return;
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  refuseOldKey(manifest, manifestFile);
   const actors: Record<string, { main?: unknown }> | undefined = manifest.alto?.actors;
   if (!actors || typeof actors !== "object") return;
   const built = new Map<string, string>();

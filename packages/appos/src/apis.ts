@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { APIS, type Api } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { AI_GATEWAY_HOST } from "../../../workers/dashboard/src/lib/ai-gateway.ts";
 import { FILES_CALLS } from "./files-calls.ts";
+import { refuseOldKey } from "./default-manifest.ts";
 
 /** env.alto.notify in a LiveWorker's code, as written or minified (`e.alto.notify(`). */
 const NOTIFY = /\balto\s*\.\s*notify\s*\(/;
@@ -78,6 +79,7 @@ export class ApiUses {
    */
   declare(manifestFile: string, bundleDir: string): string | undefined {
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+    refuseOldKey(manifest, manifestFile);
     const alto: Record<string, unknown> = manifest.alto && typeof manifest.alto === "object" ? manifest.alto : {};
     const main: unknown = alto.server && typeof alto.server === "object" ? (alto.server as { main?: unknown }).main : undefined;
     if (typeof main === "string" && !this.found.has("ai")) {

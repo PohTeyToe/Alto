@@ -56,6 +56,7 @@ const OWNER = "simon";
 export async function startStub(app, { env = {}, platform: more = {}, files = {} } = {}) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
+  if (Object.hasOwn(manifest, "appos")) throw new Error(`apps/${app}/manifest.json: rename the manifest key "appos" to "alto".`);
   // An app with no LiveWorker (alto.actors) is its page alone, on a local file of its own.
   const [className] = Object.keys(manifest.alto.actors ?? {});
   const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));

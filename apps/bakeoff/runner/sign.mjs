@@ -48,6 +48,7 @@ try {
 } catch (e) {
   fail(`The manifest isn't JSON: ${e.message}`);
 }
+if (Object.hasOwn(manifest, "appos")) fail('Rename the manifest key "appos" to "alto": Alto reads only "alto" in a new build.');
 const appos = { ...(manifest.alto ?? {}) };
 // An older manifest's "none" lists no host, as no alto.network does.
 if (appos.network !== undefined && appos.network !== "none") fail(`The manifest asks for alto.network ${JSON.stringify(appos.network)}; Bakeoff signs only apps whose backend lists no host (no alto.network).`);

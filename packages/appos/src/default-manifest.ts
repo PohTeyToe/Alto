@@ -44,9 +44,20 @@ function packageName(projectDir: string): string | undefined {
 /** Where both build tools bundle an app's server, in its build's output (next/page.ts fetches it at /_appos/server.js). */
 export const SERVER_MAIN = "_appos/server.js";
 
+/**
+ * Throws when an app's manifest still keeps Alto's fields under "appos", their name before the rename: a build reads
+ * only "alto", so it would ship without them (no did, no actors, no apis…). Old builds keep loading; a new one renames.
+ */
+export function refuseOldKey(manifest: unknown, manifestFile: string): void {
+  if (manifest && typeof manifest === "object" && Object.hasOwn(manifest, "appos")) {
+    throw new Error(`${manifestFile}: rename the manifest key "appos" to "alto". Alto reads only "alto" in a new build, so its fields would be dropped.`);
+  }
+}
+
 /** Adds alto.server ({ main: SERVER_MAIN, routes }) to the manifest file, keeping what it declares. */
 export function declareServer(manifestFile: string, routes: string[]): void {
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  refuseOldKey(manifest, manifestFile);
   manifest.alto = { ...manifest.alto, server: { main: SERVER_MAIN, routes } };
   writeFileSync(manifestFile, JSON.stringify(manifest));
 }
