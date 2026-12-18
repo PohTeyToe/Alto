@@ -145,7 +145,7 @@ export {
 // Durable Object, over a SessionPlace a host gives it (its own database, alarm, log and connections' egress); its
 // agents' sign-ins (workers/cloud/agents.ts AgentGrants); and the person's custom connections with their MCP sign-in
 // (workers/cloud/custom-connections.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
-// only unless its place has files.
+// only unless its place has files. Kit 40: SessionPlace.pollMs, how often a host polls its connections' events.
 export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/session-core";
 export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX } from "../../workers/cloud/agent-sessions";
 export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/agents";
@@ -156,7 +156,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 39;
+export const KIT_VERSION = 40;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
