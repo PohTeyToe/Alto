@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at dfdf8cb931d6e639ab1b8d23bc95d85e927d0dfa: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The agent inbox (assistant-ui/alto packages/cli, "Handled"; the Alto CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a

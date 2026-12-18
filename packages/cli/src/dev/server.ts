@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/dev/server.ts at b3847ce7d578df106d32c480d0481251d3d1d1b8: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dev/server.ts at dfdf8cb931d6e639ab1b8d23bc95d85e927d0dfa: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board dev-server`: a board on this machine. It is the board app's own engine and HTTP handler (apps/board, loaded
  * as `board-app/node`), served on loopback, in memory or in a SQLite file. Only the caller differs from the cloud:
@@ -138,7 +138,7 @@ export async function startDevServer(options: DevServerOptions = {}): Promise<De
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
       // The caller comes from the bearer alone, never from headers a client sends.
-      if (typeof value === "string" && name !== "authorization" && !name.startsWith("x-alto-")) headers.set(name, value);
+      if (typeof value === "string" && name !== "authorization" && !/^x-(?:alto|appos)-/.test(name)) headers.set(name, value);
     }
     const member = /^Bearer dev:(.+)$/.exec(request.headers.authorization ?? "")?.[1];
     if (member) {
