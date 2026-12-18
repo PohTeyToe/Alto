@@ -84,7 +84,7 @@ export { fileBlobObjects } from "./file-blobs";
 // isPrivateAddress is its address rule alone, for the host's own fetches (a shell's client document, a did:web
 // document), which may reach Alto's hosts as a box may not.
 export { checkEgress, isPrivateAddress, type EgressVerdict, type Network } from "../../workers/cloud/egress";
-// How verifyDeploy's `fetcher` answers a `/__appos/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
+// How verifyDeploy's `fetcher` answers a `/__alto/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
 // document), over the network fetch a host passes: on Node, one that keeps off private addresses.
 export { fetchDidDocument } from "../../workers/dashboard/src/lib/swbn/did-fetch";
 

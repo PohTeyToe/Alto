@@ -11,7 +11,7 @@
 // expectedInputs/expectedOutputs, responseConstraint (a JSON schema: the answer is JSON text), thinkingEffort,
 // signal, and tools ({ name, description, inputSchema, execute }), whose calls the session runs itself, feeding each
 // result back until the model answers. Prompts run one at a time, in order. The conversation is kept here, in the app:
-// each prompt sends it whole over the shell's "appos:ai" port, as aiCall().
+// each prompt sends it whole over the shell's "alto:ai" port, as aiCall().
 //
 // Alto's additions, which change none of the standard fields: `model` on create(), a hint the shell's provider maps
 // or ignores; `maxOutputTokens` on create() and prompt(), how much one model call may write (4,096 unless set, up to
@@ -237,11 +237,11 @@ async function toWire(input: Input, images: boolean, first: boolean): Promise<Wi
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const total = (v: unknown) => (typeof v === "object" && v ? n((v as { total?: unknown }).total) : n(v));
 
-/** A model call's usage from its finish part; the shell adds the cost and model as providerMetadata.appos. */
+/** A model call's usage from its finish part; the shell adds the cost and model as providerMetadata.alto. */
 function usageOf(finish: StreamPart | undefined, model: string | undefined): CallUsage {
   const u = (finish?.usage ?? {}) as { inputTokens?: { cacheRead?: unknown; cacheWrite?: unknown } | number; outputTokens?: { reasoning?: unknown } | number };
   const input = typeof u.inputTokens === "object" && u.inputTokens ? u.inputTokens : {};
-  const meta = ((finish?.providerMetadata as Record<string, Record<string, unknown>> | undefined)?.appos ?? {}) as { costUsd?: unknown; model?: unknown };
+  const meta = ((finish?.providerMetadata as Record<string, Record<string, unknown>> | undefined)?.alto ?? {}) as { costUsd?: unknown; model?: unknown };
   return {
     inputTokens: total(u.inputTokens),
     cacheReadTokens: n(input.cacheRead),

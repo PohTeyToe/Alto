@@ -164,7 +164,7 @@ export async function readTrust(store: TrustStore, copy: string): Promise<Trust>
   }
 }
 
-/** Keeps the record the boot page answered with (appos:loaded, appos:staged), when it is one. */
+/** Keeps the record the boot page answered with (alto:loaded, alto:staged), when it is one. */
 export async function keepTrust(store: TrustStore, copy: string, raw: unknown): Promise<Trust | undefined> {
   const trust = asTrust(raw);
   if (!trust) return undefined;
@@ -176,7 +176,7 @@ const HIDDEN_TIMEOUT_MS = 20_000;
 
 /**
  * Opens a boot page at `url` in a hidden frame, sends what `start` posts once it is ready, and resolves with the first
- * message whose type is in `until` (an appos:error rejects).
+ * message whose type is in `until` (an alto:error rejects).
  */
 const hiddenBoot = (url: string, start: (post: (msg: unknown, transfer?: Transferable[]) => void) => void, until: string[]) =>
   hiddenBootFrame(url, start, until, { timeoutMs: HIDDEN_TIMEOUT_MS, makeError: (code, message) => new EmbedError(code, message) }).done;
@@ -184,7 +184,7 @@ const hiddenBoot = (url: string, start: (post: (msg: unknown, transfer?: Transfe
 /** Erases this page's copy of the app `id`: its data and the sandbox's stored bundle. */
 export async function eraseCopy(id: string, sandbox?: string, salt?: string): Promise<void> {
   const { boot } = await copyOf(id, sandbox, checkSalt(salt));
-  await hiddenBoot(boot, (post) => post({ type: "appos:erase", id }), ["appos:erased"]);
+  await hiddenBoot(boot, (post) => post({ type: "alto:erase", id }), ["alto:erased"]);
 }
 
 export interface KeepSaltOptions {
@@ -201,7 +201,7 @@ export interface KeepSaltOptions {
 export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): Promise<string> {
   const salt = checkSalt(fresh) ?? toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const origin = sandboxOrigin(templateOf(options.sandbox), KEEP_LABEL);
-  const answer = await hiddenBoot(`${origin}${BOOT_PATH}`, (post) => post({ type: "appos:keep-salt", salt }), ["appos:salt"]);
+  const answer = await hiddenBoot(`${origin}${BOOT_PATH}`, (post) => post({ type: "alto:keep-salt", salt }), ["alto:salt"]);
   const kept = answer.salt;
   return typeof kept === "string" && SALT_RE.test(kept) ? kept : salt;
 }
@@ -253,7 +253,7 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   const inner = innerBundle(new Uint8Array(bundle));
   const manifest = readManifest(inner);
   const release = { version: manifest.version ?? "0", ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
-  const answer = await hiddenBoot(boot, (post) => post({ type: "appos:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["appos:staged"]);
+  const answer = await hiddenBoot(boot, (post) => post({ type: "alto:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["alto:staged"]);
   // Only an update stored moves the record on: a build checked but not stored hasn't run. Its identity only as this
   // page's own read of the DID confirms it (confirmTrust).
   if (apply && answer.applied === true) {

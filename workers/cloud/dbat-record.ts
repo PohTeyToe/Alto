@@ -151,7 +151,7 @@ export const DBAT_TABLES = [
 
 /**
  * One person's broker cookies, refresh cookie families and the shells they let use their account, over `sql` (with
- * DBAT_TABLES). A host whose person lets shells in another way (nomOS: a shell connected over appos-host/v1) says so
+ * DBAT_TABLES). A host whose person lets shells in another way (nomOS: a shell connected over alto-host/v1) says so
  * by overriding `approved`.
  */
 export class DbatRecord {

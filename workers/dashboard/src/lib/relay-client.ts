@@ -6,7 +6,7 @@ import { callTool, type ToolImpl } from "./tools";
 // ChatGPT desktop app) can call the same tools the page offers over WebMCP.
 // The relay exists only on the dev server; a production build never connects.
 
-const BASE = "/__appos/relay";
+const BASE = "/__alto/relay";
 
 interface PushEvent {
   id: string;

@@ -13,7 +13,7 @@ const FILES_CACHE = "appos-files";
 /** Where keepOnly last left the cache: the build it kept. */
 const KEPT_KEY = "kept";
 
-const cacheUrl = (key: string) => `${location.origin}/__appos/range-cache/${key}`;
+const cacheUrl = (key: string) => `${location.origin}/__alto/range-cache/${key}`;
 
 /** Checked bytes in Cache Storage (FILES_CACHE). */
 export function cacheStorageBytes(): ByteCache {
@@ -154,7 +154,7 @@ export async function keepOnly(head: RangeHead): Promise<void> {
 
 /** Local feeds and servers a bundle or an app from a URL may come from, on a local sandbox only (*.localhost). */
 export const DEV_ORIGINS: readonly string[] = self.location.hostname.endsWith(".localhost")
-  ? devUpdateOrigins(import.meta.env?.VITE_APPOS_DEV_UPDATE_ORIGINS as string | undefined)
+  ? devUpdateOrigins(import.meta.env?.VITE_ALTO_DEV_UPDATE_ORIGINS as string | undefined)
   : [];
 
 /**

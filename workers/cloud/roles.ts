@@ -60,8 +60,8 @@ export async function toHome(
   if (!home) return undefined;
   const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: opts.serving };
   const headers = new Headers();
-  for (const [k, v] of opts.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
-  headers.set("x-appos-call", JSON.stringify(call));
+  for (const [k, v] of opts.headers) if (!k.toLowerCase().startsWith("x-alto-")) headers.set(k, v);
+  headers.set("x-alto-call", JSON.stringify(call));
   const res: Response = await appRunner(exports, holder, home).fetch(
     new Request(`https://cloud.invalid${opts.path}`, { method: "POST", headers, body: opts.body, signal: opts.signal }),
   );

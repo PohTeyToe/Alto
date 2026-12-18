@@ -9,7 +9,7 @@ import type { AliasOptions, Plugin } from "vite";
  */
 export function reactShim(applies: (importer: string) => boolean): Plugin {
   return {
-    name: "appos-backend-react-shim",
+    name: "alto-backend-react-shim",
     enforce: "pre",
     async resolveId(source, importer, options) {
       if (source !== "react" || !importer || !applies(importer)) return null;

@@ -155,7 +155,7 @@ export default {
     h.set("Referrer-Policy", "no-referrer");
 
     if (pathname === SW_PATH) {
-      // sw.js lives under /__appos/ but controls the whole origin.
+      // sw.js lives under /__alto/ but controls the whole origin.
       h.set("Service-Worker-Allowed", "/");
       h.set("Cache-Control", "no-cache");
     } else if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && res.ok) {

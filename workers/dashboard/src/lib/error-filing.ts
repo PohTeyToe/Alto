@@ -1,5 +1,5 @@
 // The shell's side of error reports (src/lib/error-reports.ts): an app page's go to the host of the file the app has
-// open (POST /appos-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
+// open (POST /alto-host/v1/error-reports through host-client.ts), or to the Alto cloud's log when that's the cloud
 // or there is no file; the shell's own go to the cloud as app "appos-shell". Nothing is sent signed out of the cloud
 // or to a host the shell isn't signed in to; a host without the path (404) or no connection drops the batch.
 import { accountNow, loadAccount, signedInFetch } from "./cloud";
@@ -55,28 +55,28 @@ const reportApp = (app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "vers
   ...(app.version && { version: String(app.version).replace(/[^\w.+-]/g, "-").slice(0, 40) }),
 });
 
-/** An app page's appos:perf-report, filed under the app this shell ran in that frame, never what the page says it is. */
+/** An app page's alto:perf-report, filed under the app this shell ran in that frame, never what the page says it is. */
 export function fileAppPerfReport(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "version">, report: unknown): void {
   perf.file(reportApp(app), report);
 }
 
-/** Files one report: `raw` as an app page's appos:error-report carries it. Its host readies a send for each batch held. */
+/** Files one report: `raw` as an app page's alto:error-report carries it. Its host readies a send for each batch held. */
 function fileErrorReport(dest: ErrorDest, raw: unknown): void {
   filer.file(dest, raw);
   if (dest.host !== CLOUD) hostOf(dest.host)?.prepareErrorReports?.(filer.batches(dest.host));
 }
 
 /**
- * An app page's appos:error-report, filed with the host of `actor`, the file it has open (the cloud with none), under
+ * An app page's alto:error-report, filed with the host of `actor`, the file it has open (the cloud with none), under
  * the app's DID: the one that signed it, also for an app its host serves (read by range). An app from a URL has none:
- * its reports go under its urlAppReportId. Not logged here: the page's own appos:log has the error in the app's log.
+ * its reports go under its urlAppReportId. Not logged here: the page's own alto:log has the error in the app's log.
  */
 export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "version">, actor: string | undefined, report: unknown): void {
   fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, ...reportApp(app) }, report);
 }
 
 /** The deployed shell's commit, from index.html (vite.config.ts), or "dev". */
-const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="appos-build"]')?.content || "dev";
+const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="alto-build"]')?.content || "dev";
 
 /**
  * Why an installed app can't open that no retry fixes: its DID no longer lists the key that signed it ("identity"), its

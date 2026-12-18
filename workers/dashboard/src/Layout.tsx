@@ -118,7 +118,7 @@ export function Layout() {
     const sw = navigator.serviceWorker;
     if (!sw) return;
     const open = (e: MessageEvent<{ type?: unknown; path?: unknown }>) => {
-      if (e.data?.type === "appos:open" && typeof e.data.path === "string" && /^\/(?![/\\])/.test(e.data.path)) navigate(e.data.path);
+      if (e.data?.type === "alto:open" && typeof e.data.path === "string" && /^\/(?![/\\])/.test(e.data.path)) navigate(e.data.path);
     };
     sw.addEventListener("message", open);
     return () => sw.removeEventListener("message", open);
@@ -176,8 +176,8 @@ export function Layout() {
   useEffect(() => {
     setBridgeReady(true);
     const show = () => setVoiceShown(true);
-    window.addEventListener("appos:voice-notice", show, { once: true });
-    return () => window.removeEventListener("appos:voice-notice", show);
+    window.addEventListener("alto:voice-notice", show, { once: true });
+    return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
   return (
     <div className={`shell${inApp ? " in-app" : ""}`}>

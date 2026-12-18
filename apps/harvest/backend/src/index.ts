@@ -37,7 +37,7 @@ type Caller = StatewireHost.Caller;
 
 interface Env {
   alto: {
-    /** The verified caller (the runtime reads the platform's x-appos-* stamp): undefined for nobody. */
+    /** The verified caller (the runtime reads the platform's x-alto-* stamp): undefined for nobody. */
     caller(): { user?: string; roles: string[]; via?: string } | undefined;
     /** Runs onSchedule later; a pending one with the same key is replaced. */
     schedule(when: Date, data: unknown, options: { key: string }): Promise<unknown>;

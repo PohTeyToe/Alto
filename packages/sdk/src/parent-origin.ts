@@ -6,7 +6,7 @@
  * name a parent: it didn't run (a policy or browser that refused it), so nobody checked the page that frames this one.
  * No message's origin is this, and a message posted to it reaches no window.
  */
-export const NO_CHECKED_PARENT = "appos:unchecked";
+export const NO_CHECKED_PARENT = "alto:unchecked";
 
 /**
  * The parent's origin: the one Alto's sandbox checked (workers/sandbox/src/inject.ts names it), never whichever page
@@ -17,9 +17,9 @@ export const NO_CHECKED_PARENT = "appos:unchecked";
  */
 export function parentOrigin(): string | undefined {
   if (window.parent === window) return undefined;
-  const checked = (window as unknown as Record<string, unknown>)["appos:parent"];
+  const checked = (window as unknown as Record<string, unknown>)["alto:parent"];
   if (typeof checked === "string") return checked;
-  if (typeof document !== "undefined" && document.querySelector("script[data-appos-agent]")) {
+  if (typeof document !== "undefined" && document.querySelector("script[data-alto-agent]")) {
     try {
       if (window.parent.location.origin === location.origin) return location.origin;
     } catch {

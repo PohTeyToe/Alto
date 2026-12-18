@@ -3,7 +3,7 @@
 
 :root {
   /* This sheet applied (src/lib/shell-styles.ts checks it as the page starts). */
-  --appos-shell-css: 1;
+  --alto-shell-css: 1;
   /* The Alto design system's tokens (Base, src/styles/tokens.json, its os- set; DESIGN.md): corners, then colours;
      type is in type.css. Every rule takes its corner from this scale, and nothing is heavier than 500. */
   --radius-xs: 5px;

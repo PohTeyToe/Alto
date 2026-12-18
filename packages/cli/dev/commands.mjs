@@ -3,7 +3,7 @@
 // them through src/dev-tool.ts, which says whose copy runs: in an Alto checkout this file from source, with the app's
 // own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
 // code built in and no dependencies (scripts/cli-bundle.ts):
-//   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o alto.mjs && node alto.mjs push .
+//   curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o alto.mjs && node alto.mjs push .
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the Alto repo), then dist/ (or build/, out/,
@@ -45,9 +45,9 @@ import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildEr
  * The Alto repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/alto.mjs's
  * `resolve(here, "..")` did before they moved here. Run from source (an Alto checkout, or the bakeoff kit that has the
  * repo's layout), this file is packages/cli/dev/commands.mjs, and the repo is three folders up. Built into the
- * one-file CLI (the dev server's /__appos/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
+ * one-file CLI (the dev server's /__alto/cli.mjs, an install's dev-tool/alto.mjs), it is the folder above that file's,
  * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
- * there, and the token comes from the flag, $APPOS_TOKEN or the folder the command runs in (findToken).
+ * there, and the token comes from the flag, $ALTO_TOKEN or the folder the command runs in (findToken).
  */
 const repo = (() => {
   const file = fileURLToPath(import.meta.url);
@@ -92,10 +92,10 @@ const USAGE =
   "  alto git-credential --origin <Alto origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
   "  alto --version\n" +
-  "  token: --token, $APPOS_TOKEN, or a .appos-token file in the Alto repo or this folder\n" +
-  "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
-  "  cloud: secrets' --cloud or git-setup's origin, else $APPOS_SITE, else https://appos.assistant-ui.workers.dev\n" +
-  "  APPOS_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
+  "  token: --token, $ALTO_TOKEN, or a .appos-token file in the Alto repo or this folder\n" +
+  "  url:   --url, $ALTO_URL, default http://localhost:10031\n" +
+  "  cloud: secrets' --cloud or git-setup's origin, else $ALTO_SITE, else https://appos.assistant-ui.workers.dev\n" +
+  "  ALTO_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
   "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
   "  build: alto.build in the manifest, one number per bundle. alto.minimumBuild (1 up to the build) is the\n" +
   "         oldest build a copy that ran this one may go back to";
@@ -155,12 +155,12 @@ function parseArgs(argv, cmd) {
 
 function findToken(flag) {
   if (flag) return flag;
-  if (process.env.APPOS_TOKEN) return process.env.APPOS_TOKEN.trim();
+  if (process.env.ALTO_TOKEN) return process.env.ALTO_TOKEN.trim();
   for (const dir of [repo, process.cwd()]) {
     const f = join(dir, ".appos-token");
     if (existsSync(f)) return readFileSync(f, "utf8").trim();
   }
-  die("No token. Pass --token, set APPOS_TOKEN, or put it in .appos-token in this folder (Alto's dev server writes one at its repo's root).");
+  die("No token. Pass --token, set ALTO_TOKEN, or put it in .appos-token in this folder (Alto's dev server writes one at its repo's root).");
 }
 
 function run(cmd, args, cwd, env) {
@@ -212,7 +212,7 @@ function build(dir) {
       const bin = join(dir, "node_modules/.bin/next");
       const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
       // The adapter also packs the build; this CLI packs the folder it wrote itself, so that copy goes beside its note.
-      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), APPOS_OUT: join(dir, "node_modules/.alto/next.wbn") });
+      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(dir), ALTO_OUT: join(dir, "node_modules/.alto/next.wbn") });
       return nextBuilt(dir) ?? die(`next build in ${dir} named no Alto app it wrote (node_modules/.alto/next.json).`);
     }
     if (pkg.scripts?.build) {
@@ -489,7 +489,7 @@ function pack(root, built) {
 }
 
 function appUrl(opts) {
-  return (opts.url ?? process.env.APPOS_URL ?? "http://localhost:10031").replace(/\/+$/, "");
+  return (opts.url ?? process.env.ALTO_URL ?? "http://localhost:10031").replace(/\/+$/, "");
 }
 
 /** Reads a target into a .wbn: a file as it is (signed or not), a folder built and packed. */
@@ -611,7 +611,7 @@ async function publish(target, opts) {
     console.error(`Warning: ${manifest.path} has no alto.update, so installed copies won't look for updates.`);
   }
   for (const [what, url] of [["alto.update", update], ...Object.entries(channels).map(([n, u]) => [`alto.channels.${n}`, u])]) {
-    // http only for local feeds (VITE_APPOS_DEV_UPDATE_ORIGINS in a dev dashboard).
+    // http only for local feeds (VITE_ALTO_DEV_UPDATE_ORIGINS in a dev dashboard).
     if (url !== undefined && (typeof url !== "string" || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url))) {
       die(`${manifest.path}: ${what} must be an https URL.`);
     }
@@ -892,7 +892,7 @@ function checkDidFloor(did, floor, build) {
 
 async function origin(did, opts) {
   if (!parseDid(did)) die(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
-  const template = opts.sandbox ?? process.env.VITE_APPOS_SANDBOX_ORIGIN ?? "https://{key}.apps.auiusercontent.com";
+  const template = opts.sandbox ?? process.env.VITE_ALTO_SANDBOX_ORIGIN ?? "https://{key}.apps.auiusercontent.com";
   let parent;
   try {
     parent = new URL(opts.parent).origin;
@@ -907,7 +907,7 @@ async function origin(did, opts) {
 /** Uploads a bundle to Alto's relay. Returns the HTTP status and its JSON. */
 async function upload(bytes, slot, opts, { dev = false } = {}) {
   const url = appUrl(opts);
-  const res = await fetch(`${url}/__appos/push?slot=${encodeURIComponent(slot)}${dev ? "&dev=1" : ""}`, {
+  const res = await fetch(`${url}/__alto/push?slot=${encodeURIComponent(slot)}${dev ? "&dev=1" : ""}`, {
     method: "POST",
     headers: { authorization: `Bearer ${findToken(opts.token)}`, "content-type": "application/webbundle" },
     body: bytes,
@@ -1008,7 +1008,7 @@ function coalesce(task, ms) {
 
 /** Calls an Alto tool over MCP (it runs in the newest dashboard tab). */
 async function callTool(name, args, opts) {
-  const res = await fetch(`${appUrl(opts)}/__appos/mcp`, {
+  const res = await fetch(`${appUrl(opts)}/__alto/mcp`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${findToken(opts.token)}`,
@@ -1228,15 +1228,15 @@ async function mintSecretsSig(payload, mint) {
 //
 // `git clone <Alto>/<handle>/<folders>/<name>.git` for a file shared with you: Alto answers 401, git asks this
 // helper, and the helper signs in to that one file through Alto's OAuth server: the person allows it on Alto's own
-// page (a browser), PKCE S256, a loopback redirect, `appos_via: "git"`. It keeps each file's tokens in
+// page (a browser), PKCE S256, a loopback redirect, `alto_via: "git"`. It keeps each file's tokens in
 // ~/.config/appos/git/ (0600), refreshes them before they run out, and hands git the access token as the password
 // (git sends Basic; Alto reads a file token there). It never prints a token or puts one in a URL. It is pinned to
 // one Alto (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
 // it sign in or ask for consent anywhere else. `alto git-setup` points git at it for that origin.
 
 const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
-/** Alto's site: APPOS_SITE when set and not empty, as the CLI reads it (packages/cli/src/self-update.ts siteOf). */
-const siteOf = () => process.env.APPOS_SITE || DEFAULT_CLOUD;
+/** Alto's site: ALTO_SITE when set and not empty, as the CLI reads it (packages/cli/src/self-update.ts siteOf). */
+const siteOf = () => process.env.ALTO_SITE || DEFAULT_CLOUD;
 /** The user name git sends with the token; Alto reads only the password. */
 const GIT_USERNAME = "appos";
 /** A token with less than this left is refreshed first, so a clone or push that starts on it finishes on it. */
@@ -1608,7 +1608,7 @@ function pastedRedirect(back) {
 
 /** Whether a browser can open here: not over SSH, not on a Linux without a display, not when told not to. */
 function canOpenBrowser() {
-  if (process.env.APPOS_NO_BROWSER || process.env.SSH_CONNECTION || process.env.SSH_TTY) return false;
+  if (process.env.ALTO_NO_BROWSER || process.env.SSH_CONNECTION || process.env.SSH_TTY) return false;
   return process.platform !== "linux" || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
 }
 

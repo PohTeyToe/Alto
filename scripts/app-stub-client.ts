@@ -1,5 +1,5 @@
 // The @alto-os/sdk of a page that scripts/app-stub.mjs serves: the real one, with what would go through an Alto shell
-// stood in for, since no shell is around the page. The backend is the stub server's /__appos, the file the page runs
+// stood in for, since no shell is around the page. The backend is the stub server's /__alto, the file the page runs
 // is the stub's LiveWorker, and the shell's chrome takes no room. Another app's page (alto.embed) or a file
 // (alto.embedFile), what the page says is selected (alto.setSelection) and each backend call, by the way it would go
 // (`calls`: "shell" for Alto's controls, "direct" for the app's own data: controlCall), are kept on window.altoStub,
@@ -38,7 +38,7 @@ const stub = {
   alto,
   /** What the page asks the shell, offered here first (app-stub.mjs has @alto-os/sdk's ask() do so): an answer, or undefined to ask the shell. */
   ask: (type: string, data: Record<string, unknown>): Promise<unknown> | undefined =>
-    type === "appos:connections" && (data.op === "fetch" || data.op === "list") ? connection(data) : undefined,
+    type === "alto:connections" && (data.op === "fetch" || data.op === "list") ? connection(data) : undefined,
 };
 Object.assign(window, { altoStub: stub });
 
@@ -55,10 +55,10 @@ backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
   stub.calls.push({ via: controlCall(path, method) ? "shell" : "direct", method, path, ...(typeof init.body === "string" ? { body: init.body } : {}) });
   const headers = new Headers(init.headers);
   if (shared) {
-    headers.set("x-appos-user", "guest");
-    headers.set("x-appos-roles", shared);
+    headers.set("x-alto-user", "guest");
+    headers.set("x-alto-roles", shared);
   }
-  return fetch(`/__appos${path}`, { ...init, headers });
+  return fetch(`/__alto${path}`, { ...init, headers });
 };
 alto.liveFile = async () => file;
 alto.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof alto.files.open;
@@ -95,9 +95,9 @@ interface PlatformAnswer {
   ok?: { status: number; headers: Record<string, string>; body: string };
   list?: Connection[];
 }
-/** appos:connections' fetch and list, answered as the shell would from what the stub's platform.connections answers. */
+/** alto:connections' fetch and list, answered as the shell would from what the stub's platform.connections answers. */
 async function connection({ op, connection: id, request }: Record<string, unknown>) {
-  const res = await fetch("/__appos/connections", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, input: op === "fetch" ? { id, request } : undefined }) });
+  const res = await fetch("/__alto/connections", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, input: op === "fetch" ? { id, request } : undefined }) });
   const r = (await res.json()) as PlatformAnswer;
   if (r.refused) throw new CloudError(r.refused, r.message ?? r.refused);
   return op === "fetch" ? { answer: r.ok } : { connections: r.list };

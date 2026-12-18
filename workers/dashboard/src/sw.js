@@ -8,7 +8,7 @@
 // - Navigations: network first (the navigation preload), the precached index.html when offline; sign-in, the
 //   cloud and the broker's pages only from the network.
 // - /assets/* (hashed, immutable): cache first.
-// - /__appos/* and other origins: never touched.
+// - /__alto/* and other origins: never touched.
 // - Pushes: the notices apps send (src/lib/push.ts, workers/cloud/push.ts), shown under the app's name; a tap opens
 //   what the notice opens, else Home.
 //
@@ -101,7 +101,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // Sign-in, the cloud and the token broker always go to the network (offline, the broker's frame must not become the shell).
   const networkOnly =
-    url.pathname.startsWith("/__appos/") || url.pathname.startsWith("/api/") || url.pathname === "/sw.js" ||
+    url.pathname.startsWith("/__alto/") || url.pathname.startsWith("/api/") || url.pathname === "/sw.js" ||
     url.pathname.startsWith("/dbat/") || url.pathname.startsWith("/.well-known/");
 
   // Every navigation is answered here, with its navigation preload. One left to the browser goes to the network a
@@ -179,7 +179,7 @@ self.addEventListener("notificationclick", (event) => {
       const client = open.find((c) => c.focused) ?? open[0];
       if (client) {
         // Told first: it opens even where the window can't be brought forward.
-        client.postMessage({ type: "appos:open", path });
+        client.postMessage({ type: "alto:open", path });
         await client.focus();
         return;
       }

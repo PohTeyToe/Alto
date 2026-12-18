@@ -190,7 +190,7 @@ export async function copyKey(salt: string, id: string): Promise<string> {
 // A salted copy's label used to hash the app's id, the page's origin and the app's key in one step, so only someone
 // who knew the page could check it, and proving to an outside service which app runs on an origin would name the host.
 // It is now split in two (salted labels from before open nowhere):
-//   chain = chainOf(parent, key)        base64url SHA-256 of ["appos:chain", parent origin, the app's key]
+//   chain = chainOf(parent, key)        base64url SHA-256 of ["alto:chain", parent origin, the app's key]
 //   label = labelInChain(id, chain)     base32 SHA-256 of ["appos:chained", chain, id], all 52 characters
 // The app learns (chain, id). Anyone can recompute labelInChain(id, chain) and compare it with the app's origin as the
 // browser reports it (provesOrigin), which proves the code there is id's: the sandbox serves only code signed as id on
@@ -207,7 +207,7 @@ export const isChain = (v: unknown): v is string => typeof v === "string" && CHA
 
 /** The chain of an app's copy in the page `parent` (its origin), from the app's key there (copyKey). */
 export async function chainOf(parent: string, key: string): Promise<string> {
-  return toBase64Url(await sha256(new TextEncoder().encode(JSON.stringify(["appos:chain", parent, key]))));
+  return toBase64Url(await sha256(new TextEncoder().encode(JSON.stringify(["alto:chain", parent, key]))));
 }
 
 /** The origin label of the signed app `id` on the chain `chain` (chainOf). */
@@ -360,13 +360,13 @@ interface PublisherKeys {
 
 /**
  * Which keys may sign for this DID right now. A did:key needs no network: the DID is the key. A did:web or did:plc
- * document is read for a `/__appos/did?id=<did>` request: by default straight from the publisher, in the browser
+ * document is read for a `/__alto/did?id=<did>` request: by default straight from the publisher, in the browser
  * (did-fetch.ts browserDidFetch), so no server of Alto's learns which app runs; the cloud passes its own.
  */
 export async function allowedKeys(identity: AppIdentity, fetcher: (url: string) => Promise<Response> = browserDidFetch): Promise<PublisherKeys> {
   if (identity.method === "key") return { keys: [formatKey(identity.key)], reached: true };
   try {
-    const res = await fetcher(`/__appos/did?id=${encodeURIComponent(identity.id)}`);
+    const res = await fetcher(`/__alto/did?id=${encodeURIComponent(identity.id)}`);
     // 5xx: the publisher could not be asked. 4xx (no document) is an answer.
     if (res.status >= 500) return { keys: [], reached: false };
     if (!res.ok) return { keys: [], reached: true };
@@ -446,7 +446,7 @@ export interface Trust {
   identity?: VerifiedIdentity;
   /**
    * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: @alto-os/host's copies.ts sends
-   * it back as appos:stage's `current`, and the boot page stages only a newer build (boot.ts). It can go only once
+   * it back as alto:stage's `current`, and the boot page stages only a newer build (boot.ts). It can go only once
    * stageApp learns the running build another way.
    */
   highest?: Release;
@@ -607,7 +607,7 @@ export async function verifyMoveProof(from: string, to: string, proof: unknown, 
 /** A DID's document, read as allowedKeys reads it: `reached` false when the publisher couldn't be asked. */
 export async function readDidDocument(id: string, fetcher: (url: string) => Promise<Response> = browserDidFetch): Promise<{ reached: boolean; doc?: unknown }> {
   try {
-    const res = await fetcher(`/__appos/did?id=${encodeURIComponent(id)}`);
+    const res = await fetcher(`/__alto/did?id=${encodeURIComponent(id)}`);
     if (res.status >= 500) return { reached: false };
     return res.ok ? { reached: true, doc: await res.json() } : { reached: true };
   } catch {

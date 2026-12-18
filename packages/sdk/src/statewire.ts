@@ -55,7 +55,7 @@ export interface AltoClaims {
 
 /**
  * Whether a caller may change the file: its owner or an editor. Takes a command's context, or the roles an HTTP
- * request carries (x-appos-roles).
+ * request carries (x-alto-roles).
  */
 export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean => {
   const roles: readonly string[] = Array.isArray(who) ? who : ((who as StatewireHost.Ctx).caller.claims as AltoClaims).roles;
@@ -98,7 +98,7 @@ function altoStatewireOptions(env: unknown): Pick<StatewireHost.ServeOptions, "a
       if (!passport) throw refused();
       let principal: { sub: string; scopes: string[] } | null;
       try {
-        principal = await passport.validate(new Request("https://appos.invalid/", { headers: httpHeaders }));
+        principal = await passport.validate(new Request("https://alto.invalid/", { headers: httpHeaders }));
       } catch {
         throw refused();
       }

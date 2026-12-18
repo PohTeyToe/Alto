@@ -11,7 +11,7 @@ export const EMBED_CACHE_PREFIX = "appos:embed:v1:";
 export interface EmbedCacheEntry extends CachedBundleMeta {
   /** Primary document path once the sandbox has stored this build: lets repeat visits open directly and offline. */
   primaryPath?: string;
-  /** SHA-256 of the bytes, hex, for a bundle this page sent whole: the sandbox stores it under it (appos:open). */
+  /** SHA-256 of the bytes, hex, for a bundle this page sent whole: the sandbox stores it under it (alto:open). */
   stored?: string;
 }
 

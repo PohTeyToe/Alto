@@ -63,7 +63,7 @@ import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
 
 interface Env {
   alto: {
-    /** The verified caller (the runtime reads the platform's x-appos-* stamp): undefined for nobody. */
+    /** The verified caller (the runtime reads the platform's x-alto-* stamp): undefined for nobody. */
     caller(): { user?: string; roles: string[]; via?: string } | undefined;
     profiles?(): Promise<{ id: string; role: string; name?: string }[]>;
   };

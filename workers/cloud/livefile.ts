@@ -7,11 +7,11 @@
 // ShellEntry (worker.ts) reaches it, through the dashboard worker:
 //   POST /api/cloud/files               create { app, data, hash? } → { id, key }; no sign-in,
 //                                       rate-limited per client IP (FileQuota)
-//   GET  /api/cloud/files/<id>          { app, hash, rev, data }; the key in x-appos-file-key
-//   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol appos.file-key.<key>
-//   PUT  /api/cloud/files/<id>          { data, baseRev? } → { rev }; the key in x-appos-file-key.
+//   GET  /api/cloud/files/<id>          { app, hash, rev, data }; the key in x-alto-file-key
+//   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>
+//   PUT  /api/cloud/files/<id>          { data, baseRev? } → { rev }; the key in x-alto-file-key.
 //                                       With baseRev, 409 { rev, data } unless it is the current rev.
-//   DELETE /api/cloud/files/<id>        deletes it; the key in x-appos-file-key (whoever has
+//   DELETE /api/cloud/files/<id>        deletes it; the key in x-alto-file-key (whoever has
 //                                       the link may edit, so may delete)
 //
 // Files nobody opened for GC_DAYS are deleted by their own alarm.

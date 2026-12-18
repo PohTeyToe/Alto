@@ -6,7 +6,7 @@
 // - the bundle: read by range from its https URL when it can be (one streamed GET of its head and startup files, each
 //   checked against its signed head), else whole; the sandbox reads the rest from the same URL
 // - a direct open of the app's page (no boot page) when this page saw its sandbox store this build before
-// - the boot page started beside the bundle read when the DID is known, and its DID read (`appos:prepare`)
+// - the boot page started beside the bundle read when the DID is known, and its DID read (`alto:prepare`)
 // - the build pin (`hash`, `bundleHash`): the sandbox opens no other build
 // - the trust this page keeps for its copy (TrustStore), sent with every open, and kept from an answer only as this
 //   page's own read of the DID confirms it (confirmTrust, AUI-888); the DID read again while the app runs (watchKeys)
@@ -16,21 +16,21 @@
 // Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts Alto's):
 //   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
 //                 path from an earlier visit and the identity needs no fresh read; the service worker serves it
-//   frame -> host appos:empty   the direct open found nothing stored: the boot page below, from the source
-//   boot -> host  appos:ready
-//   host -> boot  appos:prepare { did }   a first visit's early boot page, while the bundle still streams: the DID read starts
-//   host -> boot  appos:remote { url, start }   an app from a URL (`bundle: { remote }`)
-//   host -> boot  appos:load-range { url, did, hash, seed, trust, recheck?, path? }   a signed bundle at a URL, read by range
-//                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
-//   host -> boot  appos:open { hash, bundleHash, trust, recheck?, path? }   the origin may hold it already (that build)
-//   boot -> host  appos:need-bundle
-//   host -> boot  appos:load { bundle, trust, path? }   (unsigned: appos:load-url { bundle, url })
-//   boot -> host  appos:loaded { identity, trust }   `trust` (a signed app's): what the copy is checked against next,
+//   frame -> host alto:empty   the direct open found nothing stored: the boot page below, from the source
+//   boot -> host  alto:ready
+//   host -> boot  alto:prepare { did }   a first visit's early boot page, while the bundle still streams: the DID read starts
+//   host -> boot  alto:remote { url, start }   an app from a URL (`bundle: { remote }`)
+//   host -> boot  alto:load-range { url, did, hash, seed, trust, recheck?, path? }   a signed bundle at a URL, read by range
+//                 on alto:error with no code (the sandbox couldn't read the URL): alto:open, then the whole bundle, as below
+//   host -> boot  alto:open { hash, bundleHash, trust, recheck?, path? }   the origin may hold it already (that build)
+//   boot -> host  alto:need-bundle
+//   host -> boot  alto:load { bundle, trust, path? }   (unsigned: alto:load-url { bundle, url })
+//   boot -> host  alto:loaded { identity, trust }   `trust` (a signed app's): what the copy is checked against next,
 //                 kept in this page (TrustStore), never on the app's origin, and sent with every open. `recheck` once
 //                 this page found the app's DID no longer lists its keys (checkKeys): the boot page reads it and refuses
-//   host -> boot  appos:loaded:reply         the boot page waits for it (up to a second), then navigates to the app
-//   app  -> host  appos:painted, appos:hold { hold }, appos:release { hold }   FCP and alto.delayShow() holds before onPainted
-//   app  -> host  appos:location { path }, appos:restart (it opens again where it was)
+//   host -> boot  alto:loaded:reply         the boot page waits for it (up to a second), then navigates to the app
+//   app  -> host  alto:painted, alto:hold { hold }, alto:release { hold }   FCP and alto.delayShow() holds before onPainted
+//   app  -> host  alto:location { path }, alto:restart (it opens again where it was)
 //   app  -> host  anything else: onMessage
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { browserTrustStore, checkSalt, copyId, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
@@ -114,8 +114,8 @@ export interface LoadOptions {
   /** How often the boot page is loaded before it counts as not answering. Default 1. */
   bootTries?: number;
   /**
-   * The app's requests: everything but the boot's messages and the loader's own (appos:painted, appos:hold,
-   * appos:release, appos:location, appos:restart). `post` answers the app's origin only.
+   * The app's requests: everything but the boot's messages and the loader's own (alto:painted, alto:hold,
+   * alto:release, alto:location, alto:restart). `post` answers the app's origin only.
    */
   onMessage?: (type: string, data: Record<string, unknown>, event: MessageEvent, post: Post) => void;
   /** The bundle checked out; the frame is booting it. Once per app and origin. */
@@ -123,7 +123,7 @@ export interface LoadOptions {
   /** The app's page is ready to show: painted, with its alto.delayShow() holds released. */
   onPainted?: (app: EmbeddedApp) => void;
   onError?: (error: EmbedError) => void;
-  /** The app's page moved (its appos:location). */
+  /** The app's page moved (its alto:location). */
   onLocation?: (path: string) => void;
   /**
    * The app's page went: the loader pointed the frame elsewhere (booted it again, cleared it). What this page held for
@@ -144,7 +144,7 @@ export interface LoadedApp {
   readonly app: EmbeddedApp | undefined;
   /** Posts to the app's origin. */
   post: Post;
-  /** Moves the app's page (appos:navigate). */
+  /** Moves the app's page (alto:navigate). */
   navigate(path: string): void;
   /** Loads the app again, at `path` (default: where it is). */
   reboot(path?: string): void;
@@ -222,7 +222,7 @@ export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, s
 const isRemote = (src: AppSource): src is RemoteSrc => "remote" in src;
 const isUrl = (src: AppSource): src is BundleUrl => "url" in src;
 
-/** An app from a URL (`bundle: { remote }`): what appos:remote sends. */
+/** An app from a URL (`bundle: { remote }`): what alto:remote sends. */
 interface RemoteApp {
   remote: true;
   /** Its normalized URL: its id, and what its origin's label hashes (workers/dashboard/src/lib/remote.ts). */
@@ -296,7 +296,7 @@ function setEmbedPrimaryPath(key: string, primaryPath: string | undefined) {
 }
 
 /**
- * Hosts whose bundles the sandbox couldn't read while this page could (an appos:error with no code, online, and this
+ * Hosts whose bundles the sandbox couldn't read while this page could (an alto:error with no code, online, and this
  * page's own read of the same URL then whole and the same build), as this page saw it: read whole for a week, not by
  * range first. Chrome keeps a public site's frames, the sandbox's, from a host on a private address, and a range read
  * there costs the head's stream and then the whole bundle. A range read that works clears it; it never stands in the
@@ -352,7 +352,7 @@ async function openBundle(
       permissions: cached.manifest.permissions,
       release: releaseOf(cached.manifest),
     };
-    // Sent whole: opened by the hash the sandbox stored it under (appos:open), pinned to its build. No bytes to send if
+    // Sent whole: opened by the hash the sandbox stored it under (alto:open), pinned to its build. No bytes to send if
     // it no longer holds it.
     return cached.stored ? { ...app, bytes: new ArrayBuffer(0), hash: cached.stored } : { ...app, url: url.href, seed: [] };
   };
@@ -431,7 +431,7 @@ function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: F
 
 /** How long the boot page has to say it is ready. */
 const READY_TIMEOUT_MS = 15_000;
-/** After its page's load, how long the frame waits for the page's first paint (appos:painted) before showing anyway. */
+/** After its page's load, how long the frame waits for the page's first paint (alto:painted) before showing anyway. */
 const PAINT_WAIT_MS = 1_500;
 /** After its page's load, how long alto.delayShow() holds keep the frame hidden at most. */
 const HOLD_MAX_MS = 5_000;
@@ -495,7 +495,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     return [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...BASE_FRAME_ALLOW, ...extra])].join("; ");
   };
 
-  // Current app & boot state shared across direct-open, appos:empty fallback, and boot.html opens.
+  // Current app & boot state shared across direct-open, alto:empty fallback, and boot.html opens.
   let bundle: LoadedBundle | RangedBundle | RemoteApp | undefined;
   let app: EmbeddedApp | undefined;
   let bootUrl = "";
@@ -514,7 +514,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   // Set when the app's DID dropped its keys (checkKeys): the next boot has the sandbox read it again, and refuse it.
   let recheckKeys = false;
   const rechecked = () => (recheckKeys ? { recheck: true } : {});
-  // Where the app's page is (appos:location) and where a boot lands: the page's start path, then where a restart was.
+  // Where the app's page is (alto:location) and where a boot lands: the page's start path, then where a restart was.
   let at: unknown = options.path;
   let landAt: unknown = options.path;
   const landing = () => (typeof landAt === "string" ? { path: landAt } : {});
@@ -599,26 +599,26 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
   const sendBundleNow = () => {
     if (!bundle || !("bytes" in bundle)) return;
     const bytes = bundle.bytes.slice(0);
-    if (bundle.signed) frame.post({ type: "appos:load", bundle: bytes, trust, ...landing() }, [bytes]);
-    else frame.post({ type: "appos:load-url", bundle: bytes, url: bundle.id, ...landing() }, [bytes]);
+    if (bundle.signed) frame.post({ type: "alto:load", bundle: bytes, trust, ...landing() }, [bytes]);
+    else frame.post({ type: "alto:load-url", bundle: bytes, url: bundle.id, ...landing() }, [bytes]);
   };
 
   const openInBoot = () => void trustReady().then(openInBootNow);
   const openInBootNow = () => {
     if (!bundle) return;
     if ("remote" in bundle) {
-      frame.post({ type: "appos:remote", url: bundle.id, start: bundle.start, ...landing() });
+      frame.post({ type: "alto:remote", url: bundle.id, start: bundle.start, ...landing() });
       return;
     }
     if ("bytes" in bundle) {
       // `bundleHash` pins the build: `hash` is only the label the copy keeps it under, which the app's code can write.
-      frame.post({ type: "appos:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...rechecked(), ...landing() });
+      frame.post({ type: "alto:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...rechecked(), ...landing() });
       return;
     }
     // As Alto opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
     const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
     frame.post(
-      { type: "appos:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...rechecked(), ...landing() },
+      { type: "alto:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...rechecked(), ...landing() },
       seed.map((p) => p.bytes),
     );
   };
@@ -631,8 +631,8 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       if (bundle) openInBoot();
       else if (earlyState) {
         earlyState.ready = true;
-        // Start the publisher DID lookup while openBundle finishes streaming (the worker registers on appos:open/load).
-        frame.post({ type: "appos:prepare", did: earlyState.did });
+        // Start the publisher DID lookup while openBundle finishes streaming (the worker registers on alto:open/load).
+        frame.post({ type: "alto:prepare", did: earlyState.did });
       }
     },
     onNeedBundle: () => sendBundle(),
@@ -681,7 +681,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
             // This page read it and the sandbox couldn't, online: the host is one the sandbox can't read.
             if (online && navigator.onLine !== false) markUnread(new URL(from.url).origin, true);
             bundle = whole;
-            // appos:open first: the copy the sandbox verified and stored on an earlier visit opens as it is.
+            // alto:open first: the copy the sandbox verified and stored on an earlier visit opens as it is.
             openInBoot();
           })
           .catch((e) => {
@@ -717,25 +717,25 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     onMessage: (type, data, event, post) => {
       if (!app) return;
       switch (type) {
-        case "appos:painted":
+        case "alto:painted":
           clearTimeout(silent);
           painted = true;
           settle();
           return;
-        case "appos:hold":
+        case "alto:hold":
           if (!shown && typeof data.hold === "string") {
             holds.add(data.hold);
             held = true;
           }
           return;
-        case "appos:release":
+        case "alto:release":
           if (typeof data.hold === "string" && holds.delete(data.hold)) settle();
           return;
-        case "appos:location":
+        case "alto:location":
           at = data.path;
           if (typeof data.path === "string" && data.path.startsWith("/")) options.onLocation?.(data.path);
           return;
-        case "appos:restart":
+        case "alto:restart":
           // No reply: the frame goes, and loads again where it was.
           reboot();
           return;
@@ -794,7 +794,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         preconnectSandbox(options.sandbox);
       }
       if (stale()) return;
-      // A late appos:ready opens whatever is in bundle. Keep the candidate private until its DID and origin are checked.
+      // A late alto:ready opens whatever is in bundle. Keep the candidate private until its DID and origin are checked.
       const candidate = await openBundle(src, abort.signal, fetcher, startEarly, cached, cacheKey).finally(() => {
         reading = false;
       });
@@ -891,7 +891,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
     post: (msg, transfer) => frame.post(msg, transfer),
     navigate(path) {
       at = path;
-      frame.post({ type: "appos:navigate", path });
+      frame.post({ type: "alto:navigate", path });
     },
     reboot,
     recheckAllow() {

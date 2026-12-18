@@ -603,7 +603,7 @@ export const LINK_ID = /^[A-Za-z0-9_-]{1,147}$/;
 
 /** The app path a share link lands on: the SDK reads it (alto.liveWorkers.launched()). */
 export function liveWorkerStartPath(liveWorker: string, key: string): string {
-  return `/#appos-actor=${encodeURIComponent(liveWorker)}&k=${key}`;
+  return `/#alto-actor=${encodeURIComponent(liveWorker)}&k=${key}`;
 }
 
 // --- File links: /a/<app DID>/<name>#d=<data>
@@ -619,7 +619,7 @@ export const FILE_LINK_DATA = /^#d=([A-Za-z0-9_-]{1,262144})$/;
 
 /** The app path a file link lands on: the SDK reads it (alto.launchData()). */
 export function dataStartPath(data: string): string {
-  return `/#appos-data=${data}`;
+  return `/#alto-data=${data}`;
 }
 
 // --- Live files: /f/<id>#k=<key> (src/livefile/protocol.ts)

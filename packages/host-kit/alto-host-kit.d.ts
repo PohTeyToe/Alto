@@ -147,7 +147,7 @@ export interface BoxAttach {
   hostCalls?: true | "answers";
 }
 /**
- * Who an RPC is for, as the host verified them: what a fetch's x-appos-user, x-appos-roles and x-appos-ticket say.
+ * Who an RPC is for, as the host verified them: what a fetch's x-alto-user, x-alto-roles and x-alto-ticket say.
  * `ticket` (16 to 64 of A-Z, a-z, 0-9, _ and -) is the host's handle on the caller, which env.alto hands back with
  * their connections and hostCall calls. The app's code can read it, as it can read all the host sends the box, so make
  * one good only for this LiveWorker's platform calls while the caller's call runs.
@@ -163,7 +163,7 @@ export interface BoxCaller {
 export declare class NoMethodError extends Error {}
 /** A boxed LiveWorker as its host calls it. Every answer comes from the box, so it's the app's word. */
 export interface BoxedLiveWorker {
-  /** A request for the LiveWorker's fetch(), with the host's x-appos-* headers on it. An x-appos-call on it is dropped. */
+  /** A request for the LiveWorker's fetch(), with the host's x-alto-* headers on it. An x-alto-call on it is dropped. */
   fetch(request: Request): Promise<Response>;
   /**
    * The class's method, for the caller: liveWorker.call(method, ...args). Throws what the method threw, or NoMethodError
@@ -226,7 +226,7 @@ export declare function checkEgress(url: URL, network: Network, lookup?: (host: 
  */
 export declare function isPrivateAddress(addr: string): boolean;
 /**
- * The answer to a `/__appos/did?id=<did>` request, what verifyDeploy's `fetcher` is asked: the did:web or did:plc
+ * The answer to a `/__alto/did?id=<did>` request, what verifyDeploy's `fetcher` is asked: the did:web or did:plc
  * document, fetched over `fetcher` with no redirects, 64 KB and 5 s at most, served as JSON and for that DID; 200 with
  * it, 404 for none, 422 for another DID's, 400 for an unsupported DID, 502 when the publisher couldn't be asked.
  * A host on Node passes a fetch that keeps off private addresses (isPrivateAddress).
@@ -329,9 +329,9 @@ export declare function createLiveWorker(
 ): Promise<Response>;
 
 // --- The shell's host client (workers/dashboard/src/lib/live-workers/host-client.ts)
-export declare const HOST_API: "/appos-host/v1";
+export declare const HOST_API: "/alto-host/v1";
 export declare const DISCOVERY_PATH: "/.well-known/oauth-authorization-server";
-export declare const APP_HEADER: "x-appos-app";
+export declare const APP_HEADER: "x-alto-app";
 export declare function hostOrigin(raw: unknown): string | undefined;
 export declare function isHostToken(t: unknown): t is string;
 export declare function newAuthorization(): Promise<{ verifier: string; challenge: string; state: string }>;
@@ -339,9 +339,9 @@ export interface HostSignIn {
   origin: string;
   authorizationEndpoint: string;
   iss: boolean;
-  /** It says it's always on (appos_always_on): New counts it as a server. */
+  /** It says it's always on (alto_always_on): New counts it as a server. */
   alwaysOn: boolean;
-  /** It says it's on the person's own network (appos_local_network): its apps' frames get the local network. */
+  /** It says it's on the person's own network (alto_local_network): its apps' frames get the local network. */
   localNetwork: boolean;
 }
 export interface HostAccount {

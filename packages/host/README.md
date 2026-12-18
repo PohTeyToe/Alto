@@ -212,7 +212,7 @@ const app = loadApp(iframe, {
   bundle: { url: "https://example.com/bundles/board.wbn", did: "did:web:example.com:apps:board" },
   path: "/board",
   onMessage(type, data, event, post) {
-    if (type === "appos:hello") post({ type: "appos:hello:reply", id: data.id, did: app.app?.id, version: "0" });
+    if (type === "alto:hello") post({ type: "alto:hello:reply", id: data.id, did: app.app?.id, version: "0" });
   },
   onPainted: () => (iframe.hidden = false),
   onError: (e) => console.error(e.code, e.message),
@@ -226,8 +226,8 @@ confirms it, and the DID read again while the app runs), and the frame shown at 
 `{ url, did?, hash? }`, `{ bytes, did? }` or `{ remote, start? }`. `hash` (the build, SHA-512 of the inner
 `.wbn`) is for a URL that serves one build: only it runs. A host the sandbox couldn't read (Chrome keeps a public
 site's frames, the sandbox's among them, from hosts on a private address) is read whole by this page for the next week. Everything
-the loader doesn't take itself (the boot, `appos:painted`, `appos:hold`, `appos:release`, `appos:location`,
-`appos:restart`) goes to `onMessage`; answer what waits on an answer. Also: `onReady(app)` once the bundle checks out,
+the loader doesn't take itself (the boot, `alto:painted`, `alto:hold`, `alto:release`, `alto:location`,
+`alto:restart`) goes to `onMessage`; answer what waits on an answer. Also: `onReady(app)` once the bundle checks out,
 `onLocation(path)`, `onUnload()` when the frame is pointed elsewhere (end what you held for the page),
 `openExternal(url)`, `allow`, `bootTimeoutMs` and `bootTries`. It returns `{ origin, app, post, navigate(path),
 reboot(path?), recheckAllow(), setColorScheme, erase(), destroy() }`. Call `recheckAllow()` when `allow` takes a
@@ -439,9 +439,9 @@ can't open or erase another's.
 no longer names the app or your page to anyone without the salt, the app included. Alto runs every app this way. Off
 by default. The salt never reaches the app's origin: the boot page's fragment carries the app's key from it (HMAC-SHA-256 of
 the app's id, keyed by the salt), which the app can read. The key tells the app only how to compute its own label; it
-can't get the salt back, or another app's key. The label is two hashes, `chain = SHA-256(["appos:chain", your origin,
+can't get the salt back, or another app's key. The label is two hashes, `chain = SHA-256(["alto:chain", your origin,
 key])` and the label from `["appos:chained", chain, id]`, so the app can show `{ did, chain }` (the sandbox answers
-`/__appos/proof` with them) and anyone can check it against the app's origin without learning your page: how an app
+`/__alto/proof` with them) and anyone can check it against the app's origin without learning your page: how an app
 proves which app it is when it signs in to its developer's service. What still tells an
 app who frames it:
 

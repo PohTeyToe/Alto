@@ -148,7 +148,7 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
 export function promoteDevApp(id: string): Promise<{ installedAppId: string; name: string; size: number; updated: boolean }> {
   // One promotion of a dev app at a time, across tabs: a second first promotion then updates the app the first made.
   const run = () => promoteOnce(id);
-  return navigator.locks ? navigator.locks.request(`appos-dev-promote:${id}`, run) : run();
+  return navigator.locks ? navigator.locks.request(`alto-dev-promote:${id}`, run) : run();
 }
 
 async function promoteOnce(id: string) {

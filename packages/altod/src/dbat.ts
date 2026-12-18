@@ -33,7 +33,7 @@ const MAX_BODY = 16 * 1024;
 
 const loopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 
-/** Shells approved over appos-host/v1 need no second consent (the spec: a connected shell counts as approved). */
+/** Shells approved over alto-host/v1 need no second consent (the spec: a connected shell counts as approved). */
 class HostRecord extends DbatRecord {
   private readonly store: Store;
   constructor(store: Store) {

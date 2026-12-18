@@ -289,7 +289,7 @@ export function fileObject(o: FilesOptions) {
         // Each wrapper attaches lazily. Order just those calls so a slow attach can't undo a later addition.
         let attaching: Promise<unknown> = Promise.resolve();
         const fetch = (r: Request) => {
-          if (r.headers.get("x-appos-call") !== "attach") return send(r);
+          if (r.headers.get("x-alto-call") !== "attach") return send(r);
           const next = () => send(r);
           const response = attaching.then(next, next);
           attaching = response;
@@ -409,9 +409,9 @@ export function fileObject(o: FilesOptions) {
       const url = new URL(c.req.url);
       const path = url.pathname.slice("/app".length) || "/";
       const headers = new Headers(c.req.raw.headers);
-      for (const k of Array.from(headers.keys())) if (k.startsWith("x-appos-")) headers.delete(k);
-      headers.set("x-appos-user", caller.user);
-      headers.set("x-appos-roles", caller.roles.join(","));
+      for (const k of Array.from(headers.keys())) if (k.startsWith("x-alto-")) headers.delete(k);
+      headers.set("x-alto-user", caller.user);
+      headers.set("x-alto-roles", caller.roles.join(","));
       const method = c.req.method;
       const body = method === "GET" || method === "HEAD" ? null : await c.req.arrayBuffer();
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
@@ -439,12 +439,12 @@ function attachOf(record: Deployed, row: FileRow, owner: string, origins: string
   };
 }
 
-/** The app's answer without x-appos-* headers or Pinboard's refusal header: those are the platform's word, never an app's. */
+/** The app's answer without x-alto-* headers or Pinboard's refusal header: those are the platform's word, never an app's. */
 function appAnswer(res: Response): Response {
   const headers = new Headers(res.headers);
   let changed = false;
   for (const k of Array.from(headers.keys())) {
-    if (k.startsWith("x-appos-") || k === REFUSAL_HEADER) {
+    if (k.startsWith("x-alto-") || k === REFUSAL_HEADER) {
       headers.delete(k);
       changed = true;
     }

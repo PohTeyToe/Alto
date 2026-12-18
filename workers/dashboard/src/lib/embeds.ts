@@ -7,13 +7,13 @@
 //
 // The showing app's side (its frame, `host`), over postMessage:
 //
-//   appos:embed { id, app, path, rect }   show the page at `path` of the app with DID `app` over `rect` (CSS px of
+//   alto:embed { id, app, path, rect }   show the page at `path` of the app with DID `app` over `rect` (CSS px of
 //                                         the frame's viewport), or move it there; another app or path starts again
-//   appos:embed { id, address, rect }     the same for the file at `address`, in the app that opens it (embedFile)
-//   appos:embed-end { id }                take it away
-//   appos:selection { selection }         what is selected in it now ({ address, lines?, text }, or null): every page
+//   alto:embed { id, address, rect }     the same for the file at `address`, in the app that opens it (embedFile)
+//   alto:embed-end { id }                take it away
+//   alto:selection { selection }         what is selected in it now ({ address, lines?, text }, or null): every page
 //                                         it shows gets it, with { did, name } of the app
-//   shell -> app: appos:embed-size { id, height }, the shown page's height, which its slot takes (a page's, not a file's)
+//   shell -> app: alto:embed-size { id, height }, the shown page's height, which its slot takes (a page's, not a file's)
 //
 // Every kind of embed keeps the embedded app's consent: the showing app lays another app's UI, with the person's
 // access, wherever it likes in its frame, so only an app that says so is shown, or a click there could be the showing
@@ -49,7 +49,7 @@ export type EmbedOf = {
   onSize(height: number): void;
   /**
    * "viewer": a file's frame (alto.embedFile), which runs as a viewer at most, whatever the person's role: the shell
-   * caps its calls (the cloud's x-appos-role-cap), tells it so in its hello, and changes nothing for it.
+   * caps its calls (the cloud's x-alto-role-cap), tells it so in its hello, and changes nothing for it.
    */
   role?: "viewer";
 };
@@ -137,7 +137,7 @@ export type EmbedShell<App extends { embeddable?: string[] }> = {
 };
 
 /**
- * The pages frame `host` (of app `by`) shows: its appos:embed, appos:embed-end and appos:selection go to `handle`;
+ * The pages frame `host` (of app `by`) shows: its alto:embed, alto:embed-end and alto:selection go to `handle`;
  * `reset` when its document goes; `dispose` with the frame. `post` sends to the frame.
  */
 export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFrameElement, by: { did: string; name: string }, post: (msg: Record<string, unknown>) => void, shell: EmbedShell<App>) {
@@ -217,7 +217,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
   const start = async (id: string, s: Shown) => {
     const fail = (why: string) => failed(id, s, why);
     // A file's slot keeps its size (above).
-    const onSize = (height: number) => void (shown.get(id) === s && s.address === undefined && post({ type: "appos:embed-size", id, height }));
+    const onSize = (height: number) => void (shown.get(id) === s && s.address === undefined && post({ type: "alto:embed-size", id, height }));
     const loaded = (on: boolean) => {
       s.box.style.visibility = on ? "visible" : "hidden";
       s.box.classList.toggle("loaded", on);
@@ -242,7 +242,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
 
   return {
     handle(data: Record<string, unknown>) {
-      if (data.type === "appos:selection") {
+      if (data.type === "alto:selection") {
         const s = readSelection(data.selection);
         selection = s && { ...s, app: by };
         for (const fn of [...heard]) fn();
@@ -250,7 +250,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       }
       const id = typeof data.id === "string" && data.id.length <= 64 ? data.id : undefined;
       if (!id) return;
-      if (data.type === "appos:embed-end") return end(id);
+      if (data.type === "alto:embed-end") return end(id);
       const rect = readRect(data.rect);
       const address = data.address === undefined ? undefined : readAddress(data.address);
       const app = address === undefined ? data.app : "";

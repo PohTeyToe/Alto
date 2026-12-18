@@ -1,11 +1,11 @@
 // Errors in app pages and in the shell, filed where someone can see them.
-// An app's page sends appos:error-report (the sandbox's script does it for every uncaught error, rejection and
+// An app's page sends alto:error-report (the sandbox's script does it for every uncaught error, rejection and
 // resource that failed to load); the shell files each report with the host of the file the app has open, or with
 // the Alto cloud's log for an app with no file there and for the shell's own errors (app "appos-shell").
 //
 // Only what an error is, never what people wrote: a code, the error's message clipped, the route's path.
 //
-// The wire, to a host (POST <host>/appos-host/v1/error-reports, x-appos-app: <DID>) and to the cloud
+// The wire, to a host (POST <host>/alto-host/v1/error-reports, x-alto-app: <DID>) and to the cloud
 // (POST /api/cloud/error-reports, with "app" and the app's "version" the shell ran in the body):
 //   { reports: [{ code, message, route?, count }] }   at most MAX_REPORTS → 202 { kept }
 //

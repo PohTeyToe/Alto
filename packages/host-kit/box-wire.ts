@@ -28,7 +28,7 @@ export const PLATFORM_CALLS: readonly string[] = [
   "blobList",
 ];
 
-const TAG = "$appos";
+const TAG = "$alto";
 const MAX_DEPTH = 64;
 
 /** `value` as JSON can carry it. Throws on what has no form here (a Map, a function, a class's instance, a cycle). */

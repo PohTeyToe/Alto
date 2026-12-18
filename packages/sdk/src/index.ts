@@ -73,9 +73,9 @@ function fromShell(e: MessageEvent, origin = parentOrigin()): boolean {
 
 let seq = 0;
 
-/** This app's origin proof (the sandbox's /__appos/proof): its DID and chain. */
+/** This app's origin proof (the sandbox's /__alto/proof): its DID and chain. */
 async function originProof(): Promise<{ did: string; chain: string }> {
-  const proof = (await fetch("/__appos/proof")
+  const proof = (await fetch("/__alto/proof")
     .then((r) => (r.ok ? r.json() : undefined))
     .catch(() => undefined)) as { did?: string; chain?: string } | undefined;
   if (!proof?.did || !proof.chain) throw new CloudError("no-proof", "This copy of the app isn't on an origin Alto can vouch for, so it can't prove which app it is.");
@@ -92,7 +92,7 @@ async function signInRedirect(url: string): Promise<void> {
     location.assign(url);
     return;
   }
-  await ask("appos:sign-in-redirect", { url }, PERSON_MS);
+  await ask("alto:sign-in-redirect", { url }, PERSON_MS);
 }
 
 /**
@@ -134,7 +134,7 @@ function ask<T>(
   });
 }
 
-/** Tells the shell something it doesn't answer (appos:badge). Outside a shell, nothing. */
+/** Tells the shell something it doesn't answer (alto:badge). Outside a shell, nothing. */
 function tell(type: string, data: Record<string, unknown>) {
   if (window.parent === window) return;
   try {
@@ -307,13 +307,13 @@ function openFiles(address: string): Promise<void>;
 function openFiles(options?: { multiple?: boolean; kind?: string }): Promise<{ ids: string[]; workspace?: string } | null>;
 async function openFiles(arg: string | { multiple?: boolean; kind?: string } = {}): Promise<{ ids: string[]; workspace?: string } | null | void> {
   if (typeof arg === "string") {
-    await ask("appos:files-open-address", { address: arg }, 60_000);
+    await ask("alto:files-open-address", { address: arg }, 60_000);
     return;
   }
   const { multiple = false, kind } = arg;
   try {
     // The user takes their time: no timeout to speak of.
-    return await ask<{ ids: string[]; workspace?: string }>("appos:files-open", { multiple, ...(kind ? { kind } : {}) }, 24 * 3600_000);
+    return await ask<{ ids: string[]; workspace?: string }>("alto:files-open", { multiple, ...(kind ? { kind } : {}) }, 24 * 3600_000);
   } catch (e) {
     if (e instanceof CloudError && e.code === "cancelled") return null;
     throw e;
@@ -376,7 +376,7 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
     token: async (fresh) => (await dbatToken(fresh, target)).token,
     build: (again) => {
       if (again || !st.build) {
-        const asked = ask<{ hash: string }>("appos:dbat-build", { ...targetAsk(target), ...(again ? { again: true } : {}) }, 120_000).then((r) => r.hash);
+        const asked = ask<{ hash: string }>("alto:dbat-build", { ...targetAsk(target), ...(again ? { again: true } : {}) }, 120_000).then((r) => r.hash);
         asked.catch(() => st.build === asked && (st.build = undefined));
         st.build = asked;
       }
@@ -390,14 +390,14 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
 
 /**
  * Where the broker of a target's host is: the hello's for the shell's own host (or a site's), else the shell's
- * answer the first time the app needs it (appos:dbat-broker): a host no call needs is never looked up. Undefined
+ * answer the first time the app needs it (alto:dbat-broker): a host no call needs is never looked up. Undefined
  * when there is none.
  */
 async function brokerOf(h: Hello, target: CallTarget): Promise<BrokerInfo | undefined> {
   if (h.site) return h.dbat;
   if (target.host === hostOrigin(parentOrigin()) && h.dbat) return h.dbat;
   const st = stateOf(target);
-  const asked = (st.broker ??= ask<{ dbat?: BrokerInfo }>("appos:dbat-broker", targetAsk(target), 15_000).then(
+  const asked = (st.broker ??= ask<{ dbat?: BrokerInfo }>("alto:dbat-broker", targetAsk(target), 15_000).then(
     (r) => r.dbat,
     () => undefined,
   ));
@@ -442,7 +442,7 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
 /**
  * Whether the shell is the home of what `path` reaches: a personal host's own page framing the app (nomOS's), which
  * serves the app's files itself and carries their calls on its port, as Alto's shell did before DBAT. Such a shell
- * names no broker and doesn't take appos:dbat-broker at all ("unknown", "unsupported"); Alto's shell always takes it,
+ * names no broker and doesn't take alto:dbat-broker at all ("unknown", "unsupported"); Alto's shell always takes it,
  * answering none while nobody is signed in (its Sign in sheet then). Only for the shell's own host: a call to a file on
  * another host never goes through the shell.
  */
@@ -452,7 +452,7 @@ async function shellIsHome(h: Hello, path: string): Promise<boolean> {
   const framedBy = hostOrigin(parentOrigin());
   const target = callTarget(h, path, parentOrigin());
   if (!framedBy || target?.host !== framedBy) return false;
-  const asked = (shellHome ??= ask("appos:dbat-broker", targetAsk(target), 15_000).then(
+  const asked = (shellHome ??= ask("alto:dbat-broker", targetAsk(target), 15_000).then(
     () => false,
     (e: unknown) => {
       const code = e instanceof CloudError ? e.code : undefined;
@@ -464,11 +464,11 @@ async function shellIsHome(h: Hello, path: string): Promise<boolean> {
   return asked;
 }
 
-/** For a target on another host: the shell's "Connect <host>" (appos:dbat-connect); true once that host hands out tokens. */
+/** For a target on another host: the shell's "Connect <host>" (alto:dbat-connect); true once that host hands out tokens. */
 async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
   if (h.site || target.host === hostOrigin(parentOrigin())) return false;
   const st = stateOf(target);
-  const asked = (st.connect ??= ask<{ connected?: boolean; offline?: boolean }>("appos:dbat-connect", targetAsk(target), PERSON_MS).then(
+  const asked = (st.connect ??= ask<{ connected?: boolean; offline?: boolean }>("alto:dbat-connect", targetAsk(target), PERSON_MS).then(
     (r) => {
       // The host is out of reach (offline, slow), not kept out: the call fails as offline, with no sheet.
       if (r.offline === true) throw new CloudError("unreachable", `${new URL(target.host).host} can't be reached right now.`);
@@ -489,10 +489,10 @@ async function connectedHost(h: Hello, target: CallTarget): Promise<boolean> {
 async function readBootHello(): Promise<Hello | undefined> {
   if (typeof window === "undefined") return undefined;
   const w = window as unknown as Record<string, unknown>;
-  const boot = w["appos:hello"];
+  const boot = w["alto:hello"];
   if (!boot) return undefined;
   try {
-    delete w["appos:hello"];
+    delete w["alto:hello"];
   } catch {
     // Non-configurable.
   }
@@ -503,7 +503,7 @@ async function readBootHello(): Promise<Hello | undefined> {
 }
 
 const getHello = () =>
-  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("appos:hello", removedListeners.length ? { acks: true } : {})))().then(
+  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("alto:hello", removedListeners.length ? { acks: true } : {})))().then(
     (h) => {
       if (h.name && !named) appName = h.name;
       if (h.removed?.length) void deliverRemoved(removedListeners, h.removed);
@@ -519,11 +519,11 @@ let removedSeen: string[] | undefined;
 
 /**
  * Hands removed files to the app's listeners, and once each has finished (its deletes done), tells the shell to forget
- * them (appos:removed-done). Until then the shell keeps them, and hands them over again at the next launch.
+ * them (alto:removed-done). Until then the shell keeps them, and hands them over again at the next launch.
  */
 async function deliverRemoved(fns: readonly ((ids: string[]) => void | Promise<void>)[], ids: string[]) {
   const done = await Promise.allSettled(fns.map(async (fn) => fn(ids)));
-  if (fns.length && done.every((r) => r.status === "fulfilled")) tell("appos:removed-done", { ids });
+  if (fns.length && done.every((r) => r.status === "fulfilled")) tell("alto:removed-done", { ids });
 }
 
 /** "0.0.1 (12)" for apps with builds, else the version. */
@@ -574,7 +574,7 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
     const key = JSON.stringify(rect);
     if (key === sent) return;
     sent = key;
-    tell("appos:embed", { id, ...what, rect });
+    tell("alto:embed", { id, ...what, rect });
   };
   const later = () => void (frame ||= requestAnimationFrame(send));
   const sizes = new ResizeObserver(later);
@@ -584,7 +584,7 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
   addEventListener("resize", later);
   const onSize = (e: MessageEvent) => {
     const d = e.data as { type?: unknown; id?: unknown; height?: unknown } | null;
-    if (!fromShell(e) || d?.type !== "appos:embed-size" || d.id !== id || typeof d.height !== "number") return;
+    if (!fromShell(e) || d?.type !== "alto:embed-size" || d.id !== id || typeof d.height !== "number") return;
     slot.style.height = `${d.height}px`;
   };
   addEventListener("message", onSize);
@@ -596,7 +596,7 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
       removeEventListener("scroll", later, { capture: true });
       removeEventListener("resize", later);
       removeEventListener("message", onSize);
-      tell("appos:embed-end", { id });
+      tell("alto:embed-end", { id });
     },
   };
 }
@@ -607,7 +607,7 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
  */
 function setSelection(selection: Selection | null): void {
   if (selection !== null && (typeof selection?.address !== "string" || typeof selection.text !== "string")) throw new TypeError("alto.setSelection takes { address, lines?, text } or null.");
-  tell("appos:selection", { selection: selection && { address: selection.address, ...(selection.lines && { lines: [selection.lines[0], selection.lines[1]] }), text: selection.text } });
+  tell("alto:selection", { selection: selection && { address: selection.address, ...(selection.lines && { lines: [selection.lines[0], selection.lines[1]] }), text: selection.text } });
 }
 
 let shownSelection: EmbeddedSelection | null = null;
@@ -622,7 +622,7 @@ function shownBy(first: EmbeddedSelection | null) {
   for (const fn of [...selectionListeners]) fn(shownSelection);
   addEventListener("message", (e: MessageEvent) => {
     const d = e.data as { type?: unknown; selection?: EmbeddedSelection | null } | null;
-    if (!fromShell(e) || d?.type !== "appos:selection") return;
+    if (!fromShell(e) || d?.type !== "alto:selection") return;
     shownSelection = d.selection ?? null;
     for (const fn of [...selectionListeners]) fn(shownSelection);
   });
@@ -638,7 +638,7 @@ function reportHeight() {
     const height = Math.ceil(body.getBoundingClientRect().bottom + scrollY + (parseFloat(getComputedStyle(body).marginBottom) || 0));
     if (height === last) return;
     last = height;
-    tell("appos:embed-size", { height });
+    tell("alto:embed-size", { height });
   };
   const watch = () => {
     new ResizeObserver(send).observe(document.body);
@@ -714,7 +714,7 @@ function showSheet(opts: {
 }) {
   closeSheet();
   const host = document.createElement("div");
-  host.setAttribute("data-appos-sheet", "");
+  host.setAttribute("data-alto-sheet", "");
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
     :host { all: initial; }
@@ -798,7 +798,7 @@ export function explain(error: CloudError, liveWorkerPath?: string) {
       showSheet({
         title: "Sign in to continue",
         text: `Sign in to Alto to keep using ${appName}.`,
-        actions: [{ label: "Sign in", primary: true, run: () => void ask("appos:sign-in").catch(() => {}) }],
+        actions: [{ label: "Sign in", primary: true, run: () => void ask("alto:sign-in").catch(() => {}) }],
       });
       break;
     case "upgrade-pending":
@@ -879,7 +879,7 @@ function onWire(e: MessageEvent) {
   }
 }
 
-/** The port to the shell, set up on first use and pipelined so the first call doesn't wait on appos:backend:reply. */
+/** The port to the shell, set up on first use and pipelined so the first call doesn't wait on alto:backend:reply. */
 function bridge(): Promise<MessagePort> {
   if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from Alto."));
   if (!port) {
@@ -887,7 +887,7 @@ function bridge(): Promise<MessagePort> {
     channel.port1.onmessage = onWire;
     const ready = Promise.resolve(channel.port1);
     port = ready;
-    ask("appos:backend", {}, 20_000, [channel.port2]).catch((e: unknown) => {
+    ask("alto:backend", {}, 20_000, [channel.port2]).catch((e: unknown) => {
       if (port === ready) port = undefined;
       channel.port1.close();
       const err = e instanceof CloudError ? e : new CloudError("unavailable", e instanceof Error ? e.message : String(e));
@@ -952,7 +952,7 @@ async function bodyBytes(
  *   /actor/<id>/<path>         one LiveWorker
  */
 /** The platform's headers on a direct answer, which the shell hears and the app's code doesn't (app-direct.ts exposes them). */
-const PLATFORM_HEADERS = ["x-appos-role", "x-appos-ai-refused", "x-appos-ai-since"];
+const PLATFORM_HEADERS = ["x-alto-role", "x-alto-ai-refused", "x-alto-ai-since"];
 
 /**
  * One of the app's own calls (backend.fetch's data): straight to the host it reaches (callTarget) with the app's token from it.
@@ -1082,7 +1082,7 @@ async function errorOf(res: Response): Promise<CloudError | undefined> {
 /** A file link's data (/a/<did>/<name>#d=<data>), as the shell passes it: base64url text. */
 function launchDataOnce(): string | undefined {
   if (typeof location === "undefined") return undefined;
-  const m = /^#appos-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  const m = /^#alto-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
   return m[1];
@@ -1091,7 +1091,7 @@ function launchDataOnce(): string | undefined {
 /** The LiveWorker a share link opened this app on, and the link's key, as the shell passes them. */
 function launchLinkOnce(): { actor: string; key: string } | undefined {
   if (typeof location === "undefined") return undefined;
-  const m = /^#appos-actor=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  const m = /^#alto-actor=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
   return { actor: decodeURIComponent(m[1]), key: m[2] };
@@ -1318,7 +1318,7 @@ const liveWorkers = {
  * within a few seconds of it: without one it rejects with code "needs-user-gesture" and nothing opens.
  */
 async function share(id: string): Promise<void> {
-  await ask("appos:share-sheet", { actor: id });
+  await ask("alto:share-sheet", { actor: id });
 }
 
 /**
@@ -1343,7 +1343,7 @@ function onAccess(fn: (change: AccessChange) => void): () => void {
   const listener = (e: MessageEvent) => {
     if (!fromShell(e, origin)) return;
     const d = e.data as { type?: unknown; actor?: unknown; role?: unknown } | null;
-    if (d?.type !== "appos:access" || typeof d.actor !== "string") return;
+    if (d?.type !== "alto:access" || typeof d.actor !== "string") return;
     fn({ actor: d.actor, role: d.role === "owner" || d.role === "editor" || d.role === "viewer" ? d.role : null });
   };
   addEventListener("message", listener);
@@ -1486,7 +1486,7 @@ export class LiveText {
 async function liveText(): Promise<LiveText | undefined> {
   const channel = new MessageChannel();
   try {
-    const r = await ask<{ url: string }>("appos:live-file", {}, 20_000, [channel.port2]);
+    const r = await ask<{ url: string }>("alto:live-file", {}, 20_000, [channel.port2]);
     return new LiveText(channel.port1, r.url);
   } catch (e) {
     channel.port1.close();
@@ -1502,7 +1502,7 @@ async function liveText(): Promise<LiveText | undefined> {
  * Afterwards alto.liveText() connects to it.
  */
 async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
-  return ask<{ url: string; created: boolean }>("appos:share-file", { data }, 30_000);
+  return ask<{ url: string; created: boolean }>("alto:share-file", { data }, 30_000);
 }
 
 // --- Shell capabilities: permissions, AI, voice (workers/dashboard/src/lib/capabilities)
@@ -1541,14 +1541,14 @@ const capError = (e: { code?: string; message?: string }) => new CloudError(e.co
 export type StreamPart = { type: string; [k: string]: unknown };
 
 /**
- * One AI call to the shell (the "appos:ai" port): AI SDK LanguageModelV4
+ * One AI call to the shell (the "alto:ai" port): AI SDK LanguageModelV4
  * call options in (prompt, tools, maxOutputTokens…; no headers or signal),
  * its stream parts out. `model` is a hint: the provider the user set up
  * decides. Errors with code "not-configured" mean no AI is set up; offer
  * alto.openSettings().
  */
 export function aiCall(options: Record<string, unknown>, model?: string, signal?: AbortSignal): ReadableStream<StreamPart> {
-  const port = shellPort("appos:ai");
+  const port = shellPort("alto:ai");
   let ended = false;
   const stop = () => {
     if (ended) return;
@@ -1618,7 +1618,7 @@ function transcribe(
 ): { stop(): void; ended: Promise<void> } {
   let port: MessagePort;
   try {
-    port = shellPort("appos:voice");
+    port = shellPort("alto:voice");
   } catch (e) {
     const err = e as CloudError;
     queueMicrotask(() => {
@@ -1644,11 +1644,11 @@ function transcribe(
 const permissions = {
   /** The grant now: "prompt" until the user has answered. */
   async query(cap: Capability): Promise<PermissionState> {
-    return (await ask<{ state: PermissionState }>("appos:permission", { cap })).state;
+    return (await ask<{ state: PermissionState }>("alto:permission", { cap })).state;
   },
   /** Asks the user (the shell's prompt) if they never have; the answer is remembered per app. */
   async request(cap: Capability): Promise<PermissionState> {
-    return (await ask<{ state: PermissionState }>("appos:permission", { cap, request: true }, PERSON_MS)).state;
+    return (await ask<{ state: PermissionState }>("alto:permission", { cap, request: true }, PERSON_MS)).state;
   },
 };
 
@@ -1694,7 +1694,7 @@ async function connectionFetch(id: string, url: string, init: ConnectionInit = {
   if (init.headers) new Headers(init.headers).forEach((v, k) => (headers[k] = v));
   const body = init.body === undefined || init.body === null ? null : typeof init.body === "string" ? init.body : JSON.stringify(init.body);
   const { answer } = await ask<{ answer: { status: number; headers: Record<string, string>; body: string } }>(
-    "appos:connections",
+    "alto:connections",
     { op: "fetch", connection: id, request: { method: init.method ?? "GET", url, headers, body } },
     10 * 60_000,
   );
@@ -1711,16 +1711,16 @@ const connections = {
    * editors; by default the file this page runs.
    */
   async add(input: { url: string; label?: string; liveWorker?: string }): Promise<{ id: string }> {
-    return (await ask<{ connection: { id: string } }>("appos:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, PERSON_MS)).connection;
+    return (await ask<{ connection: { id: string } }>("alto:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, PERSON_MS)).connection;
   },
   /** The connections this app may use now: GitHub and atproto once the person connected each and allowed the app, and the ones they added for it. */
   async list(): Promise<Connection[]> {
-    return (await ask<{ connections: Connection[] }>("appos:connections", { op: "list" })).connections;
+    return (await ask<{ connections: Connection[] }>("alto:connections", { op: "list" })).connections;
   },
   fetch: connectionFetch,
   /** Removes a connection the person added for this app: Alto forgets its key or sign-in. False when there was none. */
   async remove(id: string): Promise<boolean> {
-    return (await ask<{ removed: boolean }>("appos:connections", { op: "remove", connection: id })).removed;
+    return (await ask<{ removed: boolean }>("alto:connections", { op: "remove", connection: id })).removed;
   },
 };
 
@@ -1793,7 +1793,7 @@ export const alto = {
    */
   checkForUpdate(): Promise<{ status: string; version?: string; build?: number; error?: string }> {
     // The shell answers a failed check with its `error` field, which ask() rejects on: here it is an answer.
-    return ask<{ status: string; version?: string; build?: number; error?: string }>("appos:check-update", {}, 120_000).catch((e: unknown) => {
+    return ask<{ status: string; version?: string; build?: number; error?: string }>("alto:check-update", {}, 120_000).catch((e: unknown) => {
       if (e instanceof CloudError && e.details.status === "failed") return { status: "failed", error: e.code };
       throw e;
     });
@@ -1863,11 +1863,11 @@ export const alto = {
      * through the shell's Open dialog. `folder`: only those in that folder ("" the top, "Work/Plans" deeper).
      */
     async list({ folder }: { folder?: string } = {}): Promise<AppFile[]> {
-      return (await ask<{ files: AppFile[] }>("appos:files-list", folder === undefined ? {} : { folder }, 60_000)).files;
+      return (await ask<{ files: AppFile[] }>("alto:files-list", folder === undefined ? {} : { folder }, 60_000)).files;
     },
     /** This app's files the person opened on this device lately, newest first: `limit` of them (10; at most 50). */
     async recent({ limit }: { limit?: number } = {}): Promise<AppFile[]> {
-      return (await ask<{ files: AppFile[] }>("appos:files-recent", limit === undefined ? {} : { limit }, 60_000)).files;
+      return (await ask<{ files: AppFile[] }>("alto:files-recent", limit === undefined ? {} : { limit }, 60_000)).files;
     },
     /**
      * The shell's New dialog: the user picks a host, a folder and a name, and the shell makes a file of this app
@@ -1876,7 +1876,7 @@ export const alto = {
      */
     async create({ kind }: { kind?: string } = {}): Promise<{ id: string } | null> {
       try {
-        const { actor } = await ask<{ actor: string }>("appos:files-new", { ...(kind ? { kind } : {}) }, 24 * 3600_000);
+        const { actor } = await ask<{ actor: string }>("alto:files-new", { ...(kind ? { kind } : {}) }, 24 * 3600_000);
         return { id: actor };
       } catch (e) {
         if (e instanceof CloudError && e.code === "cancelled") return null;
@@ -1889,15 +1889,15 @@ export const alto = {
      * where each is, never its data. Other apps get CloudError "forbidden".
      */
     all(): Promise<FileIndex> {
-      return ask<FileIndex>("appos:files-all", {}, 60_000);
+      return ask<FileIndex>("alto:files-all", {}, 60_000);
     },
     /** The Files app only: opens a file all() listed in its own app, in a tab. */
     openInApp(key: string): Promise<void> {
-      return ask<void>("appos:files-open-in", { key }, 60_000);
+      return ask<void>("alto:files-open-in", { key }, 60_000);
     },
     /** The Files app only: closes a file all() listed as openWeb to the web. */
     closeOpenWeb(key: string): Promise<void> {
-      return ask<void>("appos:files-close-open-web", { key }, 60_000);
+      return ask<void>("alto:files-close-open-web", { key }, 60_000);
     },
     /**
      * rename, move, delete and share below are the Files app's, on any file by the `key` all() gave it; and any app's
@@ -1909,11 +1909,11 @@ export const alto = {
      * file is called something else now, nothing changes and it rejects with CloudError "changed".
      */
     async rename(key: string, name: string, { from }: { from?: string } = {}): Promise<string> {
-      return (await ask<{ title: string }>("appos:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
+      return (await ask<{ title: string }>("alto:files-do", { op: "rename", key, name, ...(from !== undefined ? { from } : {}) }, 60_000)).title;
     },
     /** Moves a file into a folder on its host ("" for the top). `from`: as for rename(). */
     async move(key: string, folder: string, { from }: { from?: string } = {}): Promise<void> {
-      await ask("appos:files-do", { op: "move", key, folder, ...(from !== undefined ? { from } : {}) }, 60_000);
+      await ask("alto:files-do", { op: "move", key, folder, ...(from !== undefined ? { from } : {}) }, 60_000);
     },
     /**
      * Deletes a file, once the person says yes: Alto asks them first, in its own dialog, saying what Delete does to
@@ -1924,11 +1924,11 @@ export const alto = {
      */
     async delete(key: string, { from }: { from?: string } = {}): Promise<"trash" | "delete" | "remove"> {
       // The person takes their time over Alto's question: no timeout to speak of.
-      return (await ask<{ kind: "trash" | "delete" | "remove" }>("appos:files-do", { op: "delete", key, ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).kind;
+      return (await ask<{ kind: "trash" | "delete" | "remove" }>("alto:files-do", { op: "delete", key, ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).kind;
     },
     /** Opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {
-      await ask("appos:files-do", { op: "share", key }, 60_000);
+      await ask("alto:files-do", { op: "share", key }, 60_000);
     },
     /**
      * The Files app only: forks a file, which copies it on its host. The copy has the file's data and one member, the
@@ -1939,24 +1939,24 @@ export const alto = {
      * "unsupported"). Resolves to the copy's name. `from`: as for rename().
      */
     async fork(key: string, { into, from }: { into?: string; from?: string } = {}): Promise<string> {
-      return (await ask<{ title: string }>("appos:files-do", { op: "fork", key, ...(into !== undefined ? { into } : {}), ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).title;
+      return (await ask<{ title: string }>("alto:files-do", { op: "fork", key, ...(into !== undefined ? { into } : {}), ...(from !== undefined ? { from } : {}) }, 24 * 3600_000)).title;
     },
     /** The Files app only: the files in Trash, newest first. */
     async trash(): Promise<TrashedFile[]> {
-      return (await ask<{ files: TrashedFile[] }>("appos:files-do", { op: "trash" }, 60_000)).files;
+      return (await ask<{ files: TrashedFile[] }>("alto:files-do", { op: "trash" }, 60_000)).files;
     },
     /** The Files app only: back from Trash, in its folder (or at the top), its name suffixed if it was taken. */
     async restore(key: string): Promise<void> {
-      await ask("appos:files-do", { op: "restore", key }, 60_000);
+      await ask("alto:files-do", { op: "restore", key }, 60_000);
     },
     /** The Files app only: deletes a file in Trash for good, for everyone. */
     async purge(key: string): Promise<void> {
-      await ask("appos:files-do", { op: "purge", key }, 60_000);
+      await ask("alto:files-do", { op: "purge", key }, 60_000);
     },
     /** The Files app only: the shell's New dialog at a host and folder; the user picks the app. The file opens in it. */
     async newFile(host: string, folder = ""): Promise<boolean> {
       try {
-        await ask("appos:files-do", { op: "new", host, folder }, 24 * 3600_000);
+        await ask("alto:files-do", { op: "new", host, folder }, 24 * 3600_000);
         return true;
       } catch (e) {
         if (e instanceof CloudError && e.code === "cancelled") return false;
@@ -1968,22 +1968,22 @@ export const alto = {
      * only those go, and none when one of them changed since (CloudError "changed").
      */
     async emptyTrash(files?: Pick<TrashedFile, "key" | "deleted">[]): Promise<void> {
-      await ask("appos:files-do", { op: "empty", ...(files ? { files: files.map(({ key, deleted }) => ({ key, deleted })) } : {}) }, 300_000);
+      await ask("alto:files-do", { op: "empty", ...(files ? { files: files.map(({ key, deleted }) => ({ key, deleted })) } : {}) }, 300_000);
     },
     /** The Files app only: a host's folders. Folders only organize; sharing is per file. */
     folders: {
       async create(host: string, name: string, parent = ""): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("appos:files-do", { op: "mkdir", host, name, parent }, 60_000)).folder;
+        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "mkdir", host, name, parent }, 60_000)).folder;
       },
       async rename(host: string, id: string, name: string): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("appos:files-do", { op: "folder", host, id, name }, 60_000)).folder;
+        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, name }, 60_000)).folder;
       },
       async move(host: string, id: string, parent: string): Promise<IndexedFolder> {
-        return (await ask<{ folder: IndexedFolder }>("appos:files-do", { op: "folder", host, id, parent }, 60_000)).folder;
+        return (await ask<{ folder: IndexedFolder }>("alto:files-do", { op: "folder", host, id, parent }, 60_000)).folder;
       },
       /** An empty folder only (CloudError "not-empty" otherwise). */
       async delete(host: string, id: string): Promise<void> {
-        await ask("appos:files-do", { op: "rmdir", host, id }, 60_000);
+        await ask("alto:files-do", { op: "rmdir", host, id }, 60_000);
       },
     },
   },
@@ -1994,7 +1994,7 @@ export const alto = {
   async newLiveFile(): Promise<{ id: string; kind: "local" | "cloud" } | null> {
     try {
       // The reply's `id` names the request; the file is `file`.
-      const r = await ask<{ file: string; kind: "local" | "cloud" }>("appos:new-grain", {}, 24 * 3600_000);
+      const r = await ask<{ file: string; kind: "local" | "cloud" }>("alto:new-grain", {}, 24 * 3600_000);
       return { id: r.file, kind: r.kind };
     } catch (e) {
       if (e instanceof CloudError && e.code === "cancelled") return null;
@@ -2006,7 +2006,7 @@ export const alto = {
    * lists its own files opens one this way. Rejects with CloudError "no-file" for an id that isn't this app's.
    */
   async openLiveFile(id: string): Promise<void> {
-    await ask("appos:open-grain", { file: id });
+    await ask("alto:open-grain", { file: id });
   },
   /**
    * Asks Alto to open the file this frame runs (a LiveWorker in the Alto cloud) to the open web, for an app whose
@@ -2018,7 +2018,7 @@ export const alto = {
    * refusal there answers as an address that names nothing. The owner closes it in App info or the Files app.
    */
   requestOpenWeb(): Promise<{ open: boolean; url?: string }> {
-    return ask("appos:open-web", {}, 24 * 3600_000);
+    return ask("alto:open-web", {}, 24 * 3600_000);
   },
   /**
    * Asks for room for `bytes` of blobs in all (env.alto.blobs) in the file this frame runs, past the 1 GB every file
@@ -2030,7 +2030,7 @@ export const alto = {
    * info; nothing is deleted then, and puts past the room fail with "full".
    */
   requestStorage(bytes: number): Promise<{ allowed: boolean; bytes: number }> {
-    return ask("appos:storage", { bytes }, 24 * 3600_000);
+    return ask("alto:storage", { bytes }, 24 * 3600_000);
   },
   /**
    * Local live files the user deleted since the app last ran: delete their data
@@ -2053,7 +2053,7 @@ export const alto = {
   },
   /** Names the file this frame runs, as Home and the tab show it. */
   async setTitle(title: string): Promise<void> {
-    await ask("appos:set-title", { title });
+    await ask("alto:set-title", { title });
   },
   /**
    * A count for the shell to show on this app's tile or tab (unread items, say); 0 clears it. A whole number,
@@ -2062,18 +2062,18 @@ export const alto = {
    */
   setBadge(count: number): void {
     if (!Number.isSafeInteger(count) || count < 0) throw new RangeError("alto.setBadge takes a whole number, 0 or more.");
-    tell("appos:badge", { count });
+    tell("alto:badge", { count });
   },
   /**
    * Reports an error the app caught and showed (a screen that says something failed), as Alto's sandbox reports the
    * page's uncaught errors on its own: Alto files it where the app's errors go (the host of the file it has open, or
    * Alto's log), once per code and message, repeats as a count. `code` names what failed, steadily
    * ("runs-didnt-load"); `error` is what was thrown or shown, of which only its first line goes. Never put what people
-   * wrote in either. Nothing comes back; outside a shell it does nothing (appos:error-report).
+   * wrote in either. Nothing comes back; outside a shell it does nothing (alto:error-report).
    */
   reportError(code: string, error?: unknown): void {
     const message = error === undefined ? "" : error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    tell("appos:error-report", { report: { code, message, route: location.pathname } });
+    tell("alto:error-report", { report: { code, message, route: location.pathname } });
   },
   /** Another app's page in this one: embed(slot, did, path); see alto.embeddable in that app's manifest. */
   embed,
@@ -2112,7 +2112,7 @@ export const alto = {
       location.reload();
       return new Promise<never>(() => {});
     }
-    return ask<never>("appos:restart", {}, 10_000);
+    return ask<never>("alto:restart", {}, 10_000);
   },
   /**
    * Holds the app off the screen while it gets ready: Alto shows the app's frame once its page has painted, and, after
@@ -2123,12 +2123,12 @@ export const alto = {
   delayShow(): () => void {
     if (window.parent === window) return () => {};
     const hold = `${Date.now()}-${++seq}`;
-    tell("appos:hold", { hold });
+    tell("alto:hold", { hold });
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      tell("appos:release", { hold });
+      tell("alto:release", { hold });
     };
   },
   /**
@@ -2142,7 +2142,7 @@ export const alto = {
       window.open(url, "_blank", "noopener,noreferrer");
       return;
     }
-    await ask("appos:open-external", { url });
+    await ask("alto:open-external", { url });
   },
   /**
    * @deprecated backend.fetch, backend.connect and backend.token() do this now: backend.fetch's data goes straight to the
@@ -2174,7 +2174,7 @@ export const alto = {
    * person, and it rejects with "declined" once they close that, as after a no.
    */
   async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
-    return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, PERSON_MS, [bundle])).app;
+    return (await ask<{ app: { name: string; did: string } }>("alto:install", { bundle }, PERSON_MS, [bundle])).app;
   },
   /**
    * Opens Alto Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's
@@ -2182,7 +2182,7 @@ export const alto = {
    * "needs-user-gesture" and nothing opens, so an app can't put Settings in front of the person on its own.
    */
   async openSettings(): Promise<void> {
-    await ask("appos:open-settings");
+    await ask("alto:open-settings");
   },
   permissions,
   /**

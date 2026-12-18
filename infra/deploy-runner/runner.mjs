@@ -710,7 +710,7 @@ const server = createServer((req, res) => {
   }
   // Both POSTs carry the hook's header, which a web page can't send without a CORS preflight this never answers.
   if (req.method === "POST" && req.url === "/kick") {
-    if (req.headers["x-appos-prepush"] !== "1") return reply(403);
+    if (req.headers["x-alto-prepush"] !== "1") return reply(403);
     kick({ why: "kick", force: true });
     return reply(202, { queued: true });
   }
@@ -718,7 +718,7 @@ const server = createServer((req, res) => {
     // A commit, from the Mac's pre-push hook (the port is bound to its loopback). It must carry the hook's header,
     // which a web page can't send without a CORS preflight this never answers. Its commit is only fetched until
     // GitHub's main is it.
-    if (req.headers["x-appos-prepush"] !== "1") return reply(403);
+    if (req.headers["x-alto-prepush"] !== "1") return reply(403);
     let body = "";
     req.on("data", (c) => (body += c).length > 100 && req.destroy());
     req.on("end", () => {

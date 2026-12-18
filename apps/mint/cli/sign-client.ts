@@ -73,7 +73,7 @@ export async function signWithMint(bytes: Uint8Array, host = MINT_HOST): Promise
   if (bytes.length <= WHOLE_MAX) {
     const res = await send(host, "sign", { method: "POST", headers: { "content-type": "application/octet-stream" }, body: innerBundle(bytes) as BodyInit });
     const h = res.headers;
-    return { bundle: new Uint8Array(await res.arrayBuffer()), did: h.get("x-appos-did")!, hash: h.get("x-appos-bundle-hash")!, proof: h.get("x-appos-upload-proof")! };
+    return { bundle: new Uint8Array(await res.arrayBuffer()), did: h.get("x-alto-did")!, hash: h.get("x-alto-bundle-hash")!, proof: h.get("x-alto-upload-proof")! };
   }
   // In parts: the unsigned Alto bundle Mint signs, named in its manifest (Mint can't write it in parts).
   const unsigned = toAppBundle(bytes);

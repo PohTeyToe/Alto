@@ -28,10 +28,10 @@ export { isPlatformHost } from "../dashboard/src/lib/swbn/identity";
 export const API_PREFIX = "/v1/";
 const PLATFORM_CALLS = new Set(["_members", "_profiles", "_people", "_links", "_invite", "_join", "_rpc", "_info", "_upgrade", "_delete", "_restore", "_purge", "_openweb", "_agents", "_storage", "_oauth", "_fork"]);
 /** The WebSocket subprotocol prefix that carries the token (browsers can't set headers on WebSockets). */
-export const BEARER_PROTOCOL = "appos.bearer.";
+export const BEARER_PROTOCOL = "alto.bearer.";
 /** The same for the DPoP proof that goes with a token bound to a key. */
-export const DPOP_PROTOCOL = "appos.dpop.";
-export const APP_PROTOCOL = "appos";
+export const DPOP_PROTOCOL = "alto.dpop.";
+export const APP_PROTOCOL = "alto";
 
 /** One LiveWorker: a Durable Object per class and key. */
 export type InstanceTarget = { kind: "actor"; className: string; name: string; call?: string; path: string };

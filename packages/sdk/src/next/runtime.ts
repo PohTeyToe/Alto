@@ -4,13 +4,13 @@
 // (page.ts). The same file runs in both.
 //
 // Model strings ("openai/gpt-5") go through the AI SDK's stock gateway
-// provider, as on Vercel. AI_GATEWAY_API_KEY is "appos" unless the app sets
+// provider, as on Vercel. AI_GATEWAY_API_KEY is "alto" unless the app sets
 // its own: requests to the Vercel gateway host with that key are answered
 // by Alto's AI gateway (the cloud's outbound gateway, or the page through
 // the service worker).
 import { byPriority, compile } from "./routes.ts";
 import { NextRequest } from "./server.ts";
-import { APPOS_GATEWAY_KEY } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { ALTO_GATEWAY_KEY } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
 
 type Handler = (request: Request, context: { params: Promise<unknown> }) => unknown;
 type RouteModule = Record<string, unknown>;
@@ -35,7 +35,7 @@ export function serve(table: { pathname: string; load: () => Promise<RouteModule
   g.process ??= {};
   // In place: a host's own process.env (Node's, where the app runs on one) stays the object it is.
   g.process.env ??= {};
-  g.process.env.AI_GATEWAY_API_KEY ??= APPOS_GATEWAY_KEY;
+  g.process.env.AI_GATEWAY_API_KEY ??= ALTO_GATEWAY_KEY;
   // The first match answers, so the most specific route goes first, as in Next.
   const routes = [...table].sort((a, b) => byPriority(a.pathname, b.pathname)).map((r) => ({ match: compile(r.pathname), load: r.load, only: r.only && new Set(r.only), mod: undefined as Promise<RouteModule> | undefined }));
 

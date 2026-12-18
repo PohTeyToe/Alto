@@ -10,7 +10,7 @@ export async function writeMcpListing(app, out) {
   const { url, close } = await startStub(app);
   try {
     const list = async (method) => {
-      const res = await fetch(`${url}/__appos/actor/stub/mcp`, {
+      const res = await fetch(`${url}/__alto/actor/stub/mcp`, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {} }),

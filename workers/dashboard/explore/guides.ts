@@ -42,7 +42,7 @@ function pages() {
 
 export function docs(): Plugin {
   return {
-    name: "appos-explore-docs",
+    name: "alto-explore-docs",
     resolveId: (id) => (id === ID ? "\0" + ID : undefined),
     load(id) {
       if (id !== "\0" + ID) return;

@@ -161,11 +161,11 @@ export function openStore(path: string, ifMissing?: Error) {
     endAllSessions() {
       db.exec("DELETE FROM sessions; DELETE FROM brokers; DELETE FROM families; DELETE FROM spent; DELETE FROM shells");
     },
-    /** Whether a shell on `origin` is signed in over appos-host/v1: the owner approved it with their password. */
+    /** Whether a shell on `origin` is signed in over alto-host/v1: the owner approved it with their password. */
     shellSignedIn(origin: string): boolean {
       return db.prepare("SELECT 1 FROM tokens WHERE client_origin = ? LIMIT 1").get(origin) !== undefined;
     },
-    /** The origins of the shells signed in over appos-host/v1, sorted. */
+    /** The origins of the shells signed in over alto-host/v1, sorted. */
     shellOrigins(): string[] {
       return db
         .prepare("SELECT DISTINCT client_origin FROM tokens ORDER BY client_origin")

@@ -244,7 +244,7 @@ export async function prefetchColdSeed(url: string, signal?: AbortSignal): Promi
 }
 
 /**
- * The bytes the shell read of this build as it added the app, for its sandbox's first launch (appos:load-range
+ * The bytes the shell read of this build as it added the app, for its sandbox's first launch (alto:load-range
  * `seed`): the head and small files it would read again. Once; undefined when none are kept.
  */
 export async function takeSeed(hash: string | undefined): Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> {

@@ -12,7 +12,7 @@ import cloudflareWorkers from "./cloudflare-workers.ts?raw";
 import durableSql from "./durable-sql.ts?raw";
 
 /** The header on the host's own calls into the box (box-entry.ts's CALL_HEADER). */
-const CALL_HEADER = "x-appos-call";
+const CALL_HEADER = "x-alto-call";
 const CLASS_NAME = /^[A-Za-z_$][\w$]*$/;
 /** The most a platform call's arguments take, as JSON: a blob's part (1 MB) and then some. */
 const MAX_CALL_BYTES = 4 * 1024 * 1024;
@@ -50,7 +50,7 @@ export type BoxAttach = {
 };
 
 /**
- * Who an RPC is for, as the host verified them: what a fetch's x-appos-user, x-appos-roles and x-appos-ticket say.
+ * Who an RPC is for, as the host verified them: what a fetch's x-alto-user, x-alto-roles and x-alto-ticket say.
  * `ticket` (16 to 64 of A-Z, a-z, 0-9, _ and -) is the host's handle on the caller, which env.alto hands back with
  * their connections and hostCall calls. The app's code can read it, as it can read all the host sends the box, so make
  * one good only for this LiveWorker's platform calls while the caller's call runs.
@@ -59,7 +59,7 @@ export type BoxCaller = { user: string; roles: readonly string[]; via?: string; 
 
 /** A boxed LiveWorker as its host calls it. Every answer comes from the box, so it's the app's word. */
 export type BoxedLiveWorker = {
-  /** A request for the LiveWorker's fetch(), with the host's x-appos-* headers on it. An x-appos-call on it is dropped. */
+  /** A request for the LiveWorker's fetch(), with the host's x-alto-* headers on it. An x-alto-call on it is dropped. */
   fetch(request: Request): Promise<Response>;
   /** The class's method, for the caller: liveWorker.call(method, ...args). Throws what the method threw. */
   rpc(method: string, args: readonly unknown[], caller: BoxCaller): Promise<unknown>;

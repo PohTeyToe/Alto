@@ -12,10 +12,10 @@
 //   straight from the browser, which must send Access-Control-Allow-Origin
 //   (AUI-889; workers/sandbox/src/sw.ts serveRemote), and Alto reads its
 //   manifest the same way (workers/dashboard/src/lib/remote-apps.ts).
-//   /__appos/remote and /__appos/remote-manifest answer 404.
-//   POST /__appos/clear
+//   /__alto/remote and /__alto/remote-manifest answer 404.
+//   POST /__alto/clear
 //       Clear-Site-Data for the origin, to its own pages only (src/erase.ts): erasing an app, or its companion, whole.
-//   GET /__appos/warm
+//   GET /__alto/warm
 //       204 No Content (no document commit, no renderer process): warms the browser's subframe HTTP/2 socket pool on
 //       appos-keep so cross-site app frames coalesce onto it.
 import { CLEAR_PATH, EMBEDDER_SOURCES, RESERVED_PREFIX, WARM_PATH } from "./src/config.ts";

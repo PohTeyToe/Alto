@@ -6,7 +6,7 @@
 export const AI_GATEWAY_HOST = "ai-gateway.vercel.sh";
 
 /** The AI_GATEWAY_API_KEY Alto gives an app's server. It names no account (Alto knows the app), so it is not a secret. */
-export const APPOS_GATEWAY_KEY = "appos";
+export const ALTO_GATEWAY_KEY = "alto";
 
 /** An error as the gateway answers one. */
 export function gatewayError(status: number, type: string, message: string): Response {

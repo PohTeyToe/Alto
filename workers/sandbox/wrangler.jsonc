@@ -12,7 +12,7 @@
     "binding": "ASSETS",
     // Every request goes through worker.ts so it can set headers.
     "run_worker_first": true,
-    // Serve /__appos/boot.html as is, no redirect to /__appos/boot.
+    // Serve /__alto/boot.html as is, no redirect to /__alto/boot.
     "html_handling": "none",
     // Unknown navigations get index.html, the "no app here" page.
     "not_found_handling": "single-page-application"

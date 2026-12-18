@@ -439,7 +439,7 @@ export function currentVoiceNotice(): string | undefined {
 function showVoiceNotice(message: string) {
   if (closed.has(message)) return;
   notice = message;
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("appos:voice-notice"));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("alto:voice-notice"));
   noticeListeners.forEach((fn) => fn());
 }
 

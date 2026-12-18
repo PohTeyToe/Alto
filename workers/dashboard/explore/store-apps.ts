@@ -44,7 +44,7 @@ const iconFile = (icon: string) => {
 
 export function storeApps(): Plugin {
   return {
-    name: "appos-store-apps",
+    name: "alto-store-apps",
     resolveId: (id) => (id === ID ? "\0" + ID : undefined),
     load(id) {
       if (id !== "\0" + ID) return;

@@ -71,8 +71,8 @@ function showNotice() {
 }
 
 /** The build this page runs (the deployed commit in index.html, vite.config.ts), or "dev". */
-const BUILD_META = /<meta name="appos-build" content="([^"]*)"/;
-const thisBuild = () => document.querySelector<HTMLMetaElement>('meta[name="appos-build"]')?.content || "dev";
+const BUILD_META = /<meta name="alto-build" content="([^"]*)"/;
+const thisBuild = () => document.querySelector<HTMLMetaElement>('meta[name="alto-build"]')?.content || "dev";
 
 /**
  * Whether the chunk an error names (a URL, or Vite's path) is gone from this origin: true, false (it answers), or

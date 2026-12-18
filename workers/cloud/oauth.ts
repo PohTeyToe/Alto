@@ -49,7 +49,7 @@ export const OAUTH = {
 /** The device grant's type at the token endpoint (RFC 8628 §3.4). */
 export const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
-/** How an agent reaches a file, as the app sees it in x-appos-via. */
+/** How an agent reaches a file, as the app sees it in x-alto-via. */
 export type Via = "mcp" | "cli" | "git";
 
 /** RFC 8414 metadata for the issuer `origin`. */
@@ -147,11 +147,11 @@ export function underResource(granted: readonly string[], request: readonly stri
 }
 
 /**
- * How `client` says it reaches files: only Alto's own clients (ALTO_CLIENTS) say. Another client's appos_via counts
+ * How `client` says it reaches files: only Alto's own clients (ALTO_CLIENTS) say. Another client's alto_via counts
  * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as Alto's CLI or git.
  */
 export function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefined {
-  return Object.hasOwn(ALTO_CLIENTS, client.client_id) ? ALTO_CLIENTS[client.client_id]!.appos_via : undefined;
+  return Object.hasOwn(ALTO_CLIENTS, client.client_id) ? ALTO_CLIENTS[client.client_id]!.alto_via : undefined;
 }
 
 /**
@@ -198,7 +198,7 @@ export interface ClientInfo {
    */
   native: boolean;
   /** How this client reaches files ("mcp" when absent): Alto's own clients only (viaFor). */
-  appos_via?: Via;
+  alto_via?: Via;
 }
 
 /**
@@ -215,7 +215,7 @@ export const ALTO_CLIENTS: Readonly<Record<string, ClientInfo>> = {
     grant_types: ["authorization_code", "refresh_token"],
     kind: "appos",
     native: true,
-    appos_via: "git",
+    alto_via: "git",
   },
   /**
    * An app's own command-line tool (apps/tracelake/cli/file-grant.ts signInToFile): it signs in to one
@@ -230,7 +230,7 @@ export const ALTO_CLIENTS: Readonly<Record<string, ClientInfo>> = {
     grant_types: [DEVICE_GRANT, "refresh_token"],
     kind: "appos",
     native: true,
-    appos_via: "cli",
+    alto_via: "cli",
   },
 };
 

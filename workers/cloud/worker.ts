@@ -192,7 +192,7 @@ export function log(event: string, fields: Record<string, unknown>) {
 }
 
 /**
- * The DID resolver the shared verification code uses (/__appos/did?id=…). Mint's own DID documents (workers/cloud/mint.ts)
+ * The DID resolver the shared verification code uses (/__alto/did?id=…). Mint's own DID documents (workers/cloud/mint.ts)
  * are read from its store here, not over the internet: the same document the public route serves.
  */
 export function didFetcher(env: Env, exports: any) {
@@ -881,7 +881,7 @@ export interface Call {
   via?: "cli";
   /**
    * The shell's own call (SHELL_CALL_HEADER, workers/dashboard/src/lib/backend.ts actorCall), never an app frame's,
-   * which the shell strips of x-appos-* headers: only these change who a file is shared with or join a link.
+   * which the shell strips of x-alto-* headers: only these change who a file is shared with or join a link.
    */
   shell?: true;
   /** The app's own call from its origin, with its DBAT token (AppEntry): it never passed through a shell. */
@@ -929,26 +929,26 @@ export function safeDecode(s: string): string {
 }
 
 /**
- * A request's headers as app code may see them: no cookie, nothing the platform sets (x-appos-*), and no
+ * A request's headers as app code may see them: no cookie, nothing the platform sets (x-alto-*), and no
  * Authorization unless `authorization` (the open web's own: a caller's credential for the app, not Alto's).
  */
 export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}): Headers {
   const headers = new Headers();
   for (const [k, v] of from) {
     const name = k.toLowerCase();
-    if (name === "cookie" || name.startsWith("x-appos-") || (name === "authorization" && !keep.authorization)) continue;
+    if (name === "cookie" || name.startsWith("x-alto-") || (name === "authorization" && !keep.authorization)) continue;
     headers.set(k, v);
   }
   return headers;
 }
 
 /**
- * An app's answer without the platform's headers (x-appos-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
+ * An app's answer without the platform's headers (x-alto-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
  * on every answer there.
  */
 export function withoutPlatformHeaders(res: Response): Response {
   const out = new Response(res.body, res);
-  for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+  for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-alto-")) out.headers.delete(k);
   return out;
 }
 

@@ -12,7 +12,7 @@ import { chainOf, copyKey, labelInChain } from "./swbn/identity";
 export interface StoreBoot {
   iframe: HTMLIFrameElement;
   frame: SandboxFrame;
-  /** Transfer the same controller, including an in-flight navigation or an already received appos:ready. */
+  /** Transfer the same controller, including an in-flight navigation or an already received alto:ready. */
   attach(options: SandboxFrameOptions, sameOrigin: boolean): boolean;
 }
 
@@ -46,7 +46,7 @@ export function startStoreBoot(did: string): () => void {
     const handlers: SandboxFrameOptions = {
       onBootReady: (post) => {
         ready = true;
-        post({ type: "appos:prepare", did });
+        post({ type: "alto:prepare", did });
       },
       onBootLoaded: fail,
       onBootError: fail,

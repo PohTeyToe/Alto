@@ -49,7 +49,7 @@ export interface SavedHost {
   /** Who signed in there, when the host said. */
   account?: HostAccount;
   addedAt: number;
-  /** Its sign-in metadata said it's on the person's own network (appos_local_network), when last read. */
+  /** Its sign-in metadata said it's on the person's own network (alto_local_network), when last read. */
   localNetwork?: boolean;
 }
 
@@ -224,7 +224,7 @@ export async function endHostLogin(id: string, login: string): Promise<void> {
 
 /**
  * The hosts the Agents page offers for sessions: saved hosts (connected in this shell) whose sign-in metadata, read this
- * session, says appos_agent_sessions. Until it's read, or when it can't be, a host isn't offered: the page never calls
+ * session, says alto_agent_sessions. Until it's read, or when it can't be, a host isn't offered: the page never calls
  * one it doesn't know runs sessions.
  */
 export async function sessionHosts(): Promise<string[]> {

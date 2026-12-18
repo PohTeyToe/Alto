@@ -298,7 +298,7 @@ function setSort(s: SortBy) {
 
 // --- Dragging a file or folder onto a folder (or a crumb, or the open folder's empty space).
 
-const DRAG = "application/x-appos-file";
+const DRAG = "application/x-alto-file";
 
 /** What makes `node` take a dragged file or folder into `folder`; `id` names it while one is over it. */
 function dropProps(id: string, host: string, folder: string) {

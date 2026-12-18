@@ -42,7 +42,7 @@ function wrangler(config: string, port: number, vars: Record<string, string>, mo
 
 export function devBackend(): Plugin {
   return {
-    name: "appos-dev-backend",
+    name: "alto-dev-backend",
     apply: "serve",
     configureServer(server) {
       const issuer = process.env.AUI_ISSUER || STAGING_ISSUER;

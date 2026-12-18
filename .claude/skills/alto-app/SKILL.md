@@ -1,5 +1,5 @@
 ---
-name: appos-app
+name: alto-app
 description: Make an Alto app in this repo, or design, restyle or add to one under apps/. Covers the whole way from a one-line idea to an app that runs (the file and its backend, live state, agent tools, the page, the icon, checking it) and the design system every new app is drawn in (the kit). Use it whenever someone asks for a new app, screen, panel, menu or dialog in apps/, even if they say nothing about how it should look.
 ---
 

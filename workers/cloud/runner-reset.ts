@@ -12,7 +12,7 @@
 // threw), which reaches the new code; anything else may have taken effect already, so it gets 503 with Retry-After.
 
 /** Set by a runner on the 503 it answers when a reset cut a request off; the edge reads it and takes it off. */
-export const RUNNER_RESET = "x-appos-runner-reset";
+export const RUNNER_RESET = "x-alto-runner-reset";
 
 /** Cloudflare's reset of a Durable Object whose code was updated while it ran. An overloaded object's errors never count. */
 export function isCodeReset(e: unknown): boolean {

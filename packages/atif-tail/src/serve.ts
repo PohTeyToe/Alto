@@ -12,7 +12,7 @@
 //
 // Under each, a trace host's own routes (host.ts): the viewer at `/`, the Statewire attach over HTTP (`stream`,
 // `frames`: the viewer uses the HTTP transport so a proxy passes plain requests), `blobs/<digest>`, `assets/…`. Its
-// fonts beyond Latin are its one root-absolute URL (alto-ui's fonts.css: /__appos/fonts/<file>), answered at the root
+// fonts beyond Latin are its one root-absolute URL (alto-ui's fonts.css: /__alto/fonts/<file>), answered at the root
 // here; a server passing it on answers them at its own root (nomOS serves the same files there). The
 // tailer's ingest (`files/…`) is not served: the tailer here reaches its trace's handler in-process.
 //
@@ -179,7 +179,7 @@ export async function serveTraces(o: ServeOptions): Promise<{ url: string; close
     const [, key = "", ...rest] = url.pathname.split("/");
     if (!key) return new Response("Not found", { status: 404 });
     // The viewer's one root-absolute URL: alto-ui's fonts beyond Latin (Cyrillic, Vietnamese, box drawing).
-    if (key === "__appos" && rest[0] === "fonts" && rest.length === 2 && request.method === "GET") return staticFile(rest[1]!, o.fonts);
+    if (key === "__alto" && rest[0] === "fonts" && rest.length === 2 && request.method === "GET") return staticFile(rest[1]!, o.fonts);
     // The page's links are relative to its folder.
     if (rest.length === 0) return new Response(null, { status: 308, headers: { location: `./${key}/` } });
     const sub = `/${rest.join("/")}`;

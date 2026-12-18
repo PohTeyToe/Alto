@@ -7,7 +7,7 @@
 // per scan, resumably (InstalledApp.moving says one is under way):
 //   1. the new DID's newest build, from the feed its document names, checked as signed by the new DID (verifySigned);
 //   2. staged on the new DID's origin for this Alto (newPlacement), which checks it again;
-//   3. the app's data carried there from its old origin (the boot page's appos:carry, workers/sandbox/src/carry.ts):
+//   3. the app's data carried there from its old origin (the boot page's alto:carry, workers/sandbox/src/carry.ts):
 //      copied, then checked all there, while the old copy keeps it;
 //   4. only then the record switches (replaceBundle: its DID, origin and source; its id, place on Home and live files
 //      stay), with this device's grants, scopes and live files moved to the new DID, and `movedFrom` kept so removing
@@ -82,7 +82,7 @@ export function holdsBack(app: InstalledApp, running: readonly string[]): string
 }
 
 /** The Web Lock a follow holds for the app `id`, which its opens wait on. */
-const moveLock = (id: string) => `appos:did-move:${id}`;
+const moveLock = (id: string) => `alto:did-move:${id}`;
 
 /**
  * `app` as it should open: at once when no follow of it is running in any tab; else once that follow is done, read again
@@ -146,13 +146,13 @@ async function follow(id: string, from: string, to: string, proof: string | unde
     const next = { ...app, bundleId: to, ...(await newPlacement({ bundleId: to, remote: undefined })) };
     const { url } = await bootTarget(next);
     const copy = bundle.slice(0);
-    await hiddenBootFrame(url, (post) => post({ type: "appos:stage", bundle: copy, apply: true, trust: {} }, [copy]), ["appos:staged"], { timeoutMs: 90_000 }).done;
+    await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: true, trust: {} }, [copy]), ["alto:staged"], { timeoutMs: 90_000 }).done;
     // 3. The data, from the old copy to the new one: copied, then checked there.
     const fromKey = salts(app) ? await copyKeyOf(from) : undefined;
     await hiddenBootFrame(
       url,
-      (post) => post({ type: "appos:carry", to, from, ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}) }),
-      ["appos:carried"],
+      (post) => post({ type: "alto:carry", to, from, ...(fromKey ? { fromKey } : {}), ...(proof ? { proof } : {}) }),
+      ["alto:carried"],
       { timeoutMs: 180_000 },
     ).done;
     // 4. The switch: the record, then what this device keeps by DID.

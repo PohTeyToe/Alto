@@ -2,7 +2,7 @@
 // verified module (app.js), a small platform module (alto.js) that
 // wraps each declared class, and the built-ins it imports (alto-prims.js). The wrapper gives the class `env.alto`, runs
 // requests with the caller the supervisor verified, and adds the
-// __appos* methods only the supervisor calls (the facet's stub is never
+// __alto* methods only the supervisor calls (the facet's stub is never
 // handed to anyone else).
 import { AGENT_NAME } from "./auth";
 import { BLOB_LIMITS } from "./blobs";
@@ -37,7 +37,7 @@ export const RESERVED_METHODS = [
  * every other call answers { [FACET_UNATTACHED]: true }. An app that answers the same itself is only called again once.
  */
 const FACET_UNATTACHED = "appos: this LiveWorker's facet started again with nothing attached yet.";
-const FACET_UNATTACHED_HEADER = "x-appos-unattached";
+const FACET_UNATTACHED_HEADER = "x-alto-unattached";
 export const isUnattached = (answer: unknown): boolean =>
   answer instanceof Response
     ? answer.headers.get(FACET_UNATTACHED_HEADER) === "1"
@@ -475,15 +475,15 @@ function reparent(Base) {
   }
 }
 
-// How a request reached the app, as the supervisor stamps it in x-appos-via: a CLI's app token, or an agent's file
+// How a request reached the app, as the supervisor stamps it in x-alto-via: a CLI's app token, or an agent's file
 // token for MCP, a CLI or git.
 const VIAS = new Set(["cli", "mcp", "git"]);
-// An agent's grant on this file (x-appos-grant): its WebSockets carry it, so revoking it closes them.
+// An agent's grant on this file (x-alto-grant): its WebSockets carry it, so revoking it closes them.
 const GRANT_RE = /^[A-Za-z0-9_-]{16}$/;
-// The agent a host's login names (x-appos-agent): the caller is that agent of the user's.
+// The agent a host's login names (x-alto-agent): the caller is that agent of the user's.
 const AGENT_RE = __AGENT_NAME__;
 const agentOf = (agent) => (typeof agent === "string" && AGENT_RE.test(agent) ? { agent } : {});
-// The OS role a host's call serves, and the app it serves it for (x-appos-serving, "<role> <app>"): the host's own call
+// The OS role a host's call serves, and the app it serves it for (x-alto-serving, "<role> <app>"): the host's own call
 // to the person's holder of that role (workers/cloud/roles.ts), such as their AI gateway app.
 const SERVING_RE = /^([a-z][a-z0-9-]{0,31}) (\S{1,2048})$/;
 const servingOf = (v) => {
@@ -492,8 +492,8 @@ const servingOf = (v) => {
 };
 
 /**
- * Who the platform says sent a request: { user, roles, via?, agent? } from the x-appos-* headers the supervisor set
- * (it strips every x-appos-* a client sent), or undefined when it set none (the open web).
+ * Who the platform says sent a request: { user, roles, via?, agent? } from the x-alto-* headers the supervisor set
+ * (it strips every x-alto-* a client sent), or undefined when it set none (the open web).
  */
 function stampOf(headers) {
   // The platform's own requests have real Headers; passport.validate may be handed anything with a get.
@@ -504,22 +504,22 @@ function stampOf(headers) {
       return headers.get(name);
     }
   };
-  const user = get("x-appos-user");
+  const user = get("x-alto-user");
   if (!user) return undefined;
   const roles = [];
-  const listed = apply(STRING_SPLIT, get("x-appos-roles") ?? "", [","]);
+  const listed = apply(STRING_SPLIT, get("x-alto-roles") ?? "", [","]);
   for (let i = 0; i < listed.length; i++) if (own(listed, i)) push(roles, own(listed, i));
-  const via = get("x-appos-via");
-  const grant = get("x-appos-grant");
-  const ticket = get("x-appos-ticket");
+  const via = get("x-alto-via");
+  const grant = get("x-alto-grant");
+  const ticket = get("x-alto-ticket");
   // The app's own page, on its direct call: the origin the platform checked against the app's token (env.alto.origins).
-  const origin = get("x-appos-origin");
+  const origin = get("x-alto-origin");
   return {
     user,
     roles,
     ...(VIAS.has(via) ? { via } : {}),
-    ...agentOf(headers.get("x-appos-agent")),
-    ...servingOf(get("x-appos-serving")),
+    ...agentOf(headers.get("x-alto-agent")),
+    ...servingOf(get("x-alto-serving")),
     ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
     ...(ticket && matches(TICKET_RE, ticket) ? { ticket } : {}),
     ...(typeof origin === "string" && origin ? { origin } : {}),
@@ -528,7 +528,7 @@ function stampOf(headers) {
 /** Whether re (no g or y flag) matches s, with RegExp's exec as it was before app code ran. */
 const matches = (re, s) => typeof s === "string" && apply(REGEXP_EXEC, re, [s]) !== null;
 
-// env.alto.connections' ticket for the request being served (x-appos-ticket, or the RPC's caller): the supervisor's
+// env.alto.connections' ticket for the request being served (x-alto-ticket, or the RPC's caller): the supervisor's
 // handle on the person it runs for, valid while that request runs. The app never needs it: env.alto.connections
 // sends it.
 const TICKET_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -651,12 +651,12 @@ function makeAlto(state) {
       const headers = request?.headers;
       if (!headers || typeof headers.get !== "function") return null;
       // A webhook delivery carries no user, whatever else it says.
-      if (headers.get("x-appos-webhook") !== null) return null;
+      if (headers.get("x-alto-webhook") !== null) return null;
       const stamp = stampOf(headers);
       if (!stamp) return null;
       return {
         provider: "appos",
-        credential: { header: "x-appos-user" },
+        credential: { header: "x-alto-user" },
         sub: stamp.user,
         scopes: [...stamp.roles],
         claims: { app: state.info?.app, roles: [...stamp.roles], ...(stamp.via ? { via: stamp.via } : {}), ...(stamp.agent ? { agent: stamp.agent } : {}) },
@@ -724,7 +724,7 @@ function makeAlto(state) {
      * The platform's stamp on a request, as a Passport provider (harness-sdk pinboard/passport): validate(request)
      * answers { provider: "appos", credential, sub, scopes, claims: { app, roles, via?, agent? } }, scopes being the roles,
      * or null when no verified user stands behind the request (the open web, whose caller() says web: true; a
-     * webhook). It reads the x-appos-* headers the supervisor set, never a token: the platform checked that before
+     * webhook). It reads the x-alto-* headers the supervisor set, never a token: the platform checked that before
      * the app ran, and a token never reaches it.
      */
     passport,
@@ -1152,21 +1152,21 @@ function wrap(Base, name) {
     fetch(request) {
       if (this.#unattached()) return new Response(UNATTACHED, { status: 503, headers: { [UNATTACHED_HEADER]: "1" } });
       const app = this.#app;
-      // A webhook delivery (the supervisor's own header; it strips x-appos-* from everything else): no user
+      // A webhook delivery (the supervisor's own header; it strips x-alto-* from everything else): no user
       // stands behind it, so onWebhook runs with no caller and no roles, and checks the sender itself.
       const hs = apply(REQUEST_HEADERS, request, []);
-      if (header(request, "x-appos-webhook") === "1") {
+      if (header(request, "x-alto-webhook") === "1") {
         if (typeof app.onWebhook !== "function") return new Response("This backend takes no webhooks.", { status: 404 });
         const headers = new Headers(request.headers);
-        headers.delete("x-appos-webhook");
+        headers.delete("x-alto-webhook");
         const clean = new Request(request, { headers });
         return run({ user: undefined, roles: [], webhook: true }, () => app.onWebhook(clean));
       }
       const stamp = stampOf(hs);
       // The connections ticket is taken off the request handed to the app (env.alto.connections sends it).
-      if (header(request, "x-appos-ticket") !== null) {
+      if (header(request, "x-alto-ticket") !== null) {
         const headers = new Headers(request.headers);
-        headers.delete("x-appos-ticket");
+        headers.delete("x-alto-ticket");
         request = new Request(request, { headers });
       }
       // The file's MCP server (alto.mcp): the platform's /mcp reaches onMcp(request), never
@@ -1180,12 +1180,12 @@ function wrap(Base, name) {
       const handler = app.fetch;
       if (typeof handler !== "function") return new Response("This backend has no fetch handler.", { status: 501 });
       // A GET or HEAD at a URL this LiveWorker signed (the supervisor's own header): no user.
-      if (header(request, "x-appos-signed") === "1" && !stamp) {
+      if (header(request, "x-alto-signed") === "1" && !stamp) {
         const headers = new Headers(request.headers);
-        headers.delete("x-appos-signed");
+        headers.delete("x-alto-signed");
         return run({ user: undefined, roles: [], signed: true }, () => apply(handler, app, [new Request(request, { headers })]));
       }
-      // No x-appos-user (the supervisor strips every x-appos-* a client sent): a request from the open web, to a file
+      // No x-alto-user (the supervisor strips every x-alto-* a client sent): a request from the open web, to a file
       // its owner opened. Nobody the platform vouches for: the app checks it.
       return run(stamp ?? { user: undefined, roles: [], web: true }, () => apply(handler, app, [request]));
     }

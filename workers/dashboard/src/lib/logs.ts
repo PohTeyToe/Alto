@@ -62,7 +62,7 @@ export function runningApps(): string[] {
 
 const LEVELS = new Set(["log", "info", "warn", "error", "debug"]);
 
-/** Validates an `appos:log` message from the sandbox. */
+/** Validates an `alto:log` message from the sandbox. */
 export function logFromMessage(data: {
   level?: unknown;
   text?: unknown;

@@ -13,5 +13,5 @@ if (app) {
       msg.hidden = false;
     }),
   );
-} else if (window.parent !== window) window.parent.postMessage({ type: "appos:empty" }, "*");
+} else if (window.parent !== window) window.parent.postMessage({ type: "alto:empty" }, "*");
 else msg.hidden = false;

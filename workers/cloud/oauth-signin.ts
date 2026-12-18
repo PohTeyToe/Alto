@@ -32,7 +32,7 @@ export const OAUTH_FLOW_MS = 10 * 60_000;
 /** The flow cookie: which flow this browser started (set at /start, read at /callback). */
 export const FLOW_COOKIE = "__Host-dbcr_flow";
 /** How the dashboard hands the cloud the flow cookie's value (it forwards no cookies). */
-export const DBCR_FLOW_HEADER = "x-appos-dbcr-flow";
+export const DBCR_FLOW_HEADER = "x-alto-dbcr-flow";
 /**
  * The config names a definition may give: the id goes in the provider's authorize URL, which no network list binds, so
  * only a value named as a client id (public) may land there, and only one named as a client secret goes to the token URL.

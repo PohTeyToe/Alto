@@ -122,7 +122,7 @@ export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promis
 export const DID_CORS_HEADER = "Access-Control-Allow-Origin: *";
 
 /**
- * A DID document read straight from its publisher, in a browser: for a `/__appos/did?id=<did>` style request (the
+ * A DID document read straight from its publisher, in a browser: for a `/__alto/did?id=<did>` style request (the
  * fetcher allowedKeys takes, identity.ts). No credentials, no referrer, no cache, no redirects.
  */
 export function browserDidFetch(u: string): Promise<Response> {
@@ -138,7 +138,7 @@ export function browserDidFetch(u: string): Promise<Response> {
 export function prefetchDid(id: unknown): typeof browserDidFetch {
   const did = parseDid(id);
   if (!did || did.method === "key") return browserDidFetch;
-  const url = `/__appos/did?id=${encodeURIComponent(did.id)}`;
+  const url = `/__alto/did?id=${encodeURIComponent(did.id)}`;
   let pending: Promise<Response> | undefined = browserDidFetch(url);
   pending.catch(() => {});
   return (u) => {

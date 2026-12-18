@@ -685,7 +685,7 @@ export class SessionCore {
 
   /** The connection's MCP session: initialize once, and its Mcp-Session-Id ("" when the server keeps none) kept here. */
   async #connInit(f: OpenFile): Promise<string> {
-    const a = await this.#connPost(f, { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "appos-session", version: "1.0.0" } } });
+    const a = await this.#connPost(f, { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "alto-session", version: "1.0.0" } } });
     if (a.status >= 400) throw new UpstreamError(`${f.app} answered ${a.status} to initialize.`);
     const sid = a.headers["mcp-session-id"] ?? "";
     await this.#connPost(f, { jsonrpc: "2.0", method: "notifications/initialized" }, sid || undefined).catch(() => {});
@@ -884,7 +884,7 @@ export class SessionCore {
     return (request.headers.get("user-agent") ?? "").startsWith(`${CLAUDE_CODE}/`);
   }
 
-  /** The session's MCP server, for a caller whose token the place checked (in Cloud, AppEntry: x-appos-session-call). */
+  /** The session's MCP server, for a caller whose token the place checked (in Cloud, AppEntry: x-alto-session-call). */
   async serve(request: Request, caller: SessionCaller): Promise<Response> {
     const m = this.#live();
     const refused = () => json({ error: "invalid_token" }, 401, { [AGENT_REFUSED]: "1" });
@@ -931,7 +931,7 @@ export class SessionCore {
         return {
           protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[1],
           capabilities: { tools: { listChanged: !fixed }, extensions: { [EVENTS_EXTENSION]: {} } },
-          serverInfo: { name: "appos-session", title: `Alto agent session ${this.#meta()!.name}`, version: "1.0.0" },
+          serverInfo: { name: "alto-session", title: `Alto agent session ${this.#meta()!.name}`, version: "1.0.0" },
           instructions:
             `This is an Alto agent session, "${this.#meta()!.name}". Files are open in it; each open file's tools are named <alias>.<tool>, and its events arrive as file.event (and <alias>.<event>). ` +
             (this.#place.files ? "files.list lists what is open and what you may open; files.open and files.close open and close files. " : "files.list lists what is open. ") +

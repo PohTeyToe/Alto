@@ -1,5 +1,5 @@
 // The Agents page's calls to the cloud (workers/cloud/agent-sessions-routes.ts), or to a host that runs agent sessions
-// (host-client.ts, appos_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
+// (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
 // to each.
 import { hostSessionCall } from "./live-workers/saved-hosts";
 

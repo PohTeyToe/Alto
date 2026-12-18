@@ -9,7 +9,7 @@
 // written to the file's LiveWorker (backend/src/index.ts); nothing is kept here. Drawn with alto-ui, as nomOS and the
 // Board are.
 //
-// Routes (the page's own paths, so a shell can open one: appos:navigate):
+// Routes (the page's own paths, so a shell can open one: alto:navigate):
 //   /                    what waits for you, the blueprints, the reviews, what went back to its author, the removed
 //   /b/<id>              a blueprint, read whole; ?p=<n> puts that change in front, as its diff
 //   /b/<id>/history      its versions (who made each, why, when), what wasn't taken, and removing or restoring it

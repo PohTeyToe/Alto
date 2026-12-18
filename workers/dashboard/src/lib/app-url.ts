@@ -3,7 +3,7 @@
 // shows". A cloud file shows its own address instead (src/lib/file-addresses.ts). The query is the app's, except `side`,
 // the shell's own (src/lib/windows.ts).
 //
-// The path comes from the app's page (appos:location) or from a URL anyone can write, so both ways it goes through the
+// The path comes from the app's page (alto:location) or from a URL anyone can write, so both ways it goes through the
 // sandbox's one check (workers/sandbox/src/app-path.ts), and Alto's own launch fragments stay out of the address bar.
 import { appPath } from "../../../sandbox/src/app-path";
 import { fileAddress, tabAt } from "./file-addresses";
@@ -12,7 +12,7 @@ const BASE = "https://app.invalid";
 
 /**
  * A path on the app's own origin ("/a?b#c") as appPath takes it (parsed, normalized, percent-encoded, at most 2,048
- * characters, never /__appos/), without Alto's own launch fragments (#appos-data, #appos-actor with a link's key);
+ * characters, never /__alto/), without Alto's own launch fragments (#appos-data, #appos-actor with a link's key);
  * undefined for anything appPath refuses.
  */
 export function cleanAppPath(raw: unknown): string | undefined {
@@ -55,7 +55,7 @@ export function appPathIn(pathname: string, search: string, hash: string): strin
 
 /**
  * What a step of the shell's history records of the app's page it shows (its state's `appPage`, AppView showInUrl): the file, the
- * app's path and its own history state. The shell owns an app's history (inject.ts appos:own-history), so Back and
+ * app's path and its own history state. The shell owns an app's history (inject.ts alto:own-history), so Back and
  * Forward reach the page from this even after the app's frame is gone (a hibernated tab) and opens again.
  */
 export type PageStep = { id: string; path: string; state: unknown };

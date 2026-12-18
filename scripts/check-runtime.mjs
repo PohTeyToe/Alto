@@ -91,7 +91,7 @@ export class Hostile extends DurableObject {
     super(ctx, env);
     for (let i = 0; i < 8; i++) Object.defineProperty(Array.prototype, i, { configurable: true, set() {}, get() { return undefined; } });
     const get = Headers.prototype.get;
-    Headers.prototype.get = function (n) { return String(n).startsWith("x-appos-") ? null : get.call(this, n); };
+    Headers.prototype.get = function (n) { return String(n).startsWith("x-alto-") ? null : get.call(this, n); };
     Object.defineProperty(Request.prototype, "headers", { configurable: true, get() { return new Headers(); } });
     seen.restore = "onNextSessionRestoreBookmark" in ctx.storage;
   }
@@ -108,7 +108,7 @@ const probe = `export default {
     const failures = [];
     const s = env.D.get(env.D.idFromName("hostile"));
     await s.__altoAttach({}, { app: "did:web:check", owner: "owner-1" });
-    const res = await s.fetch("http://check/", { headers: { Upgrade: "websocket", "x-appos-user": "viewer-1", "x-appos-roles": "viewer" } });
+    const res = await s.fetch("http://check/", { headers: { Upgrade: "websocket", "x-alto-user": "viewer-1", "x-alto-roles": "viewer" } });
     const ws = res.webSocket;
     if (!ws) return Response.json({ failures: ["the hostile app's WebSocket wasn't accepted: " + res.status] });
     ws.accept();

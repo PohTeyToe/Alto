@@ -669,7 +669,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         // Only the signed bundle comes back; publishing it is the App Store upload, which takes the proof.
         const s = await mintSign(this.ctx.exports, user, bytes);
         return new Response(s.bundle as Uint8Array<ArrayBuffer>, {
-          headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-appos-did": s.did, "x-appos-bundle-hash": s.hash, "x-appos-upload-proof": s.proof },
+          headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-alto-did": s.did, "x-alto-bundle-hash": s.hash, "x-alto-upload-proof": s.proof },
         });
       }
       return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
@@ -1013,8 +1013,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const target = parseTarget(`${API_PREFIX}actor/${hook[2]}`);
       if (!parseDid(did) || !target || target.kind !== "actor") return fail("not-found", "No such webhook.", 404);
       const headers = new Headers(request.headers);
-      headers.delete("x-appos-call");
-      headers.set("x-appos-hook", hook[3]);
+      headers.delete("x-alto-call");
+      headers.set("x-alto-hook", hook[3]);
       const kept = await storageDid(this.ctx.exports, did);
       return toRunner(
         () => appRunner(this.ctx.exports, kept, target),

@@ -87,9 +87,9 @@ export interface HostedApp {
 export interface LiveWorkerHost {
   /** Its name in LiveWorker ids: its URL's host, like "home.example.com". Never "cloud". */
   readonly id: string;
-  /** It says it's always on (`appos_always_on` in its sign-in metadata): a server, not a computer that sleeps. */
+  /** It says it's always on (`alto_always_on` in its sign-in metadata): a server, not a computer that sleeps. */
   readonly alwaysOn?: boolean;
-  /** It's on the person's own network (`appos_local_network` in its sign-in metadata). */
+  /** It's on the person's own network (`alto_local_network` in its sign-in metadata). */
   readonly localNetwork?: boolean;
   /**
    * `home`: the user's home file of this app there, made the first time (POST /actors/<Class>?home). "if-free" (New):
@@ -101,7 +101,7 @@ export interface LiveWorkerHost {
   files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
   /**
-   * The build the app's own calls to this host name (backend.fetch(): x-appos-client-hash). `again`: the host said it
+   * The build the app's own calls to this host name (backend.fetch(): x-alto-client-hash). `again`: the host said it
    * lacks it, so it goes up first.
    */
   holdBuild?(app: HostedApp, again: boolean): Promise<string>;
@@ -142,7 +142,7 @@ export function isServerHost(host: string): boolean {
 /**
  * Whether an app opened on a file of `host` gets the local network delegated to its frame (AppView): only a host the
  * person connected in this shell (a saved host, registered here) whose sign-in metadata says it is on their own network
- * (appos_local_network), so the app's own calls reach it (appos.dbat). Never from the file's id alone: anyone can name
+ * (alto_local_network), so the app's own calls reach it (appos.dbat). Never from the file's id alone: anyone can name
  * any host in a link (`localhost-Board-x`). Chrome keys the grant on the shell's origin, not the host: such an app can
  * reach anything on the person's network that the shell may, so no other app gets it this way.
  */

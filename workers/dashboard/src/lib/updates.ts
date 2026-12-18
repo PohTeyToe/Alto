@@ -265,8 +265,8 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
   const copy = bundle.slice(0);
   const answer = await hiddenBootFrame(
     url,
-    (post) => post({ type: "appos:stage", bundle: copy, apply, current: releaseOf(app), trust: sandboxTrust(app) }, [copy]),
-    ["appos:staged"],
+    (post) => post({ type: "alto:stage", bundle: copy, apply, current: releaseOf(app), trust: sandboxTrust(app) }, [copy]),
+    ["alto:staged"],
     {
       timeoutMs: STAGE_TIMEOUT_MS,
       makeError: (code, message) =>
@@ -280,13 +280,13 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
 
 /**
  * Whether the app's copy may run `bundle`, a signed build of it, asked of the copy's own origin in a hidden boot page
- * (appos:stage, not stored, newer than nothing): the copy keeps which builds it may run (its floor, from each build's
+ * (alto:stage, not stored, newer than nothing): the copy keeps which builds it may run (its floor, from each build's
  * alto.minimumBuild, and the build that ran under each number), not the shell. Rejects with the copy's reason.
  */
 export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise<void> {
   const { url } = await bootTarget(app);
   const copy = bundle.slice(0);
-  await hiddenBootFrame(url, (post) => post({ type: "appos:stage", bundle: copy, apply: false, trust: sandboxTrust(app) }, [copy]), ["appos:staged"], {
+  await hiddenBootFrame(url, (post) => post({ type: "alto:stage", bundle: copy, apply: false, trust: sandboxTrust(app) }, [copy]), ["alto:staged"], {
     timeoutMs: STAGE_TIMEOUT_MS,
     makeError: (code, message) => new UpdateError(code === "no-sandbox" ? "The app's sandbox did not answer." : message),
   }).done;
@@ -729,7 +729,7 @@ export async function installUpdate(id: string): Promise<CheckResult> {
 const askIfHeld = (id: string) => async (result: CheckResult): Promise<CheckResult> =>
   result.status === "held" ? ((await askHeld(id)) ?? result) : result;
 
-const sessionLock = (id: string) => "appos:running:" + id;
+const sessionLock = (id: string) => "alto:running:" + id;
 
 /** Other tabs share the sandbox and its backend. Keep their base build stable too. */
 export function holdBuild(id: string, signal: AbortSignal) {
@@ -996,7 +996,7 @@ async function moveFromSwbn(stored: InstalledApp): Promise<InstalledApp> {
       if (fresh && !onSwbn(fresh)) return fresh;
     } catch (error) {
       // Its build can't be had or signed again: it says so below, as any app that can't move.
-      console.warn("[appos] re-signing a .swbn install failed", error);
+      console.warn("[alto] re-signing a .swbn install failed", error);
       why ??= "it couldn't be signed again on this device";
     }
   }

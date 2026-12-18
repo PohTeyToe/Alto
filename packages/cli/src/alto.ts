@@ -177,7 +177,7 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
     }
     const file = files()[command];
     if (file) {
-      if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "appos-cli", version: CLI_VERSION });
+      if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "alto-cli", version: CLI_VERSION });
       io.err(`alto: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
       return 1;
     }

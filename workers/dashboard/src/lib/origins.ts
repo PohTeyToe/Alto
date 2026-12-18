@@ -154,7 +154,7 @@ async function markKept() {
 
 /** Gives the keep origin `value` unless it holds one already; resolves to the one it holds. */
 async function keepSalt(value: string): Promise<string | undefined> {
-  const answer = await hiddenBootFrame(`${sandboxOrigin(KEEP_LABEL)}${BOOT_PATH}`, (post) => post({ type: "appos:keep-salt", salt: value }), ["appos:salt"]).done;
+  const answer = await hiddenBootFrame(`${sandboxOrigin(KEEP_LABEL)}${BOOT_PATH}`, (post) => post({ type: "alto:keep-salt", salt: value }), ["alto:salt"]).done;
   return (answer as { salt?: string }).salt;
 }
 

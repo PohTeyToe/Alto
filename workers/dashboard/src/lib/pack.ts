@@ -60,8 +60,8 @@ export function normalizePath(input: string): string {
   if (parts.length === 0) throw new Error(`Invalid path: "${input}"`);
   if (parts.some((p) => p === "..")) throw new Error(`Path may not contain "..": ${input}`);
   const path = pathOfUrl("/" + parts.map((p) => p.replace(/[?#]/g, encodeURIComponent)).join("/"));
-  if (path.startsWith("/__appos/") || path === "/__appos") {
-    throw new Error("Paths under /__appos/ are reserved");
+  if (path.startsWith("/__alto/") || path === "/__alto") {
+    throw new Error("Paths under /__alto/ are reserved");
   }
   return path;
 }

@@ -123,12 +123,12 @@ export function sealAnswer(out: Response, sandbox = false): Response {
   return out;
 }
 
-/** The app's answer at a signed URL as it goes out: without SIGNED_DROPPED, x-appos-* or CORS; no-store, nosniff, sandboxed. */
+/** The app's answer at a signed URL as it goes out: without SIGNED_DROPPED, x-alto-* or CORS; no-store, nosniff, sandboxed. */
 export function signedAnswer(res: Response): Response {
   const out = new Response(res.body, res);
   for (const k of [...out.headers.keys()]) {
     const name = k.toLowerCase();
-    if (SIGNED_DROPPED.has(name) || name.startsWith("x-appos-") || name.startsWith("access-control-")) out.headers.delete(k);
+    if (SIGNED_DROPPED.has(name) || name.startsWith("x-alto-") || name.startsWith("access-control-")) out.headers.delete(k);
   }
   return sealAnswer(out, true);
 }

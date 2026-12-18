@@ -117,7 +117,7 @@ export function AltoApp({ src, did, sandbox, salt, className, style, title, ...l
       className={className}
       // The loading, error and permission overlays follow the app's scheme too.
       style={{ position: "relative", colorScheme: live.colorScheme && live.colorScheme !== "system" ? live.colorScheme : undefined, ...style }}
-      data-appos-app={app?.id}
+      data-alto-app={app?.id}
     >
       <iframe
         ref={frame}

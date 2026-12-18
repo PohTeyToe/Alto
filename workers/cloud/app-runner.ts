@@ -100,7 +100,7 @@ const SECRETS_RETRY_MAX_MS = 60 * 60_000;
 async function trustedFeeds(env: Env, exports: any, record: Deployed, strict = false): Promise<string[]> {
   const did = parseDid(record.did);
   if (did && did.method !== "key") {
-    const res = await didFetcher(env, exports)(`/__appos/did?id=${encodeURIComponent(did.id)}`);
+    const res = await didFetcher(env, exports)(`/__alto/did?id=${encodeURIComponent(did.id)}`);
     if (res.ok) {
       const feeds = updateFeedsFromDidDocument(await res.json(), did.id);
       if (feeds.length) return feeds;
@@ -152,15 +152,15 @@ function isMcpPath(path: string): boolean {
 }
 
 /**
- * The app's own answer as it leaves its facet: no x-appos-* header of its own. Those are the platform's to set (the
+ * The app's own answer as it leaves its facet: no x-alto-* header of its own. Those are the platform's to set (the
  * role, an agent's refusal, a reset the edge retries, the AI prompt), and the runner sets its own after this. A
  * WebSocket's 101 keeps its socket.
  */
 function appAnswer(res: Response): Response {
-  if (![...res.headers.keys()].some((k) => k.toLowerCase().startsWith("x-appos-"))) return res;
+  if (![...res.headers.keys()].some((k) => k.toLowerCase().startsWith("x-alto-"))) return res;
   if (res.status !== 101) return withoutPlatformHeaders(res);
   const headers = new Headers(res.headers);
-  for (const k of [...headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) headers.delete(k);
+  for (const k of [...headers.keys()]) if (k.toLowerCase().startsWith("x-alto-")) headers.delete(k);
   return new Response(null, { status: 101, headers, webSocket: res.webSocket });
 }
 
@@ -261,7 +261,7 @@ export class AppRunner extends DurableObject<Env> {
    * build that declares alto.connections, kept here only until the facet answers (its headers; never past
    * CALLER_TICKET_MS): what a streamed body or a WebSocket's later messages do runs with no caller (no-caller).
    * The facet names the ticket, never a user, so app code can use a connection only as someone whose request is in
-   * flight here (the app's code can read the ticket: it can replace the wrapper's methods). `role` is the request's: an agent's is the capped one #handle sends as x-appos-roles.
+   * flight here (the app's code can read the ticket: it can replace the wrapper's methods). `role` is the request's: an agent's is the capped one #handle sends as x-alto-roles.
    */
   #callerTickets = new Map<string, { user: string; role: Role; exp: number }>();
   /** Calls into the facet now running (#withFacet). */
@@ -325,11 +325,11 @@ export class AppRunner extends DurableObject<Env> {
 
   async #answer(request: Request): Promise<Response> {
     const started = Date.now();
-    const hook = request.headers.get("x-appos-hook");
+    const hook = request.headers.get("x-alto-hook");
     if (hook !== null) return this.#webhook(request, hook);
     let asked: Call;
     try {
-      asked = JSON.parse(request.headers.get("x-appos-call") ?? "");
+      asked = JSON.parse(request.headers.get("x-alto-call") ?? "");
     } catch {
       return fail("bad-call", "Missing call.", 400);
     }
@@ -544,29 +544,29 @@ export class AppRunner extends DurableObject<Env> {
     const url = new URL(request.url);
     url.pathname = target.path;
     const headers = new Headers(request.headers);
-    headers.delete("x-appos-call");
-    headers.set("x-appos-user", user);
-    headers.set("x-appos-roles", roles.join(","));
+    headers.delete("x-alto-call");
+    headers.set("x-alto-user", user);
+    headers.set("x-alto-roles", roles.join(","));
     // A CLI's or an agent's token: the app may tell it from the person's page.
-    if (via) headers.set("x-appos-via", via);
-    else headers.delete("x-appos-via");
+    if (via) headers.set("x-alto-via", via);
+    else headers.delete("x-alto-via");
     // An agent's grant: its WebSockets are tagged with it, so revoking it closes them (runtime.ts).
-    if (agent) headers.set("x-appos-grant", agent.id);
-    else headers.delete("x-appos-grant");
+    if (agent) headers.set("x-alto-grant", agent.id);
+    else headers.delete("x-alto-grant");
     // The app's own call from its page (Call.direct): AppEntry let it in only from the origin its token was handed to,
     // so env.alto.origins admits that page for this request (runtime.ts), as it does the shell's.
     const page = call.direct ? request.headers.get("origin") : null;
-    if (page) headers.set("x-appos-origin", page);
-    else headers.delete("x-appos-origin");
-    // Only a personal host's sign-in names an agent (x-appos-agent); the cloud's never does.
-    headers.delete("x-appos-agent");
+    if (page) headers.set("x-alto-origin", page);
+    else headers.delete("x-alto-origin");
+    // Only a personal host's sign-in names an agent (x-alto-agent); the cloud's never does.
+    headers.delete("x-alto-agent");
     // The OS role this call serves and the app it serves (Call.serving): env.alto.caller().serving.
-    if (call.serving) headers.set("x-appos-serving", `${call.serving.role} ${call.serving.app}`);
-    else headers.delete("x-appos-serving");
+    if (call.serving) headers.set("x-alto-serving", `${call.serving.role} ${call.serving.app}`);
+    else headers.delete("x-alto-serving");
     // env.alto.connections' ticket for this request (#callerTicket), for a build that declares alto.connections.
     const ticket = this.#callerTicket(user, roles[0]!);
-    if (ticket) headers.set("x-appos-ticket", ticket);
-    else headers.delete("x-appos-ticket");
+    if (ticket) headers.set("x-alto-ticket", ticket);
+    else headers.delete("x-alto-ticket");
     // An agent's git push (AppEntry #asAgent) streams in up to the limit the build declares for git
     // (alto.openWeb.maxBody, as the open web's does), whether or not the file is open to the web, but only when its
     // capped role may write (owner or editor): a viewer's token stays at 1 MB, so it can't stream a large body into an
@@ -787,7 +787,7 @@ export class AppRunner extends DurableObject<Env> {
       return fail("not-started", "Open this file in Alto once; a CLI can't start its LiveWorker.", 409);
     }
     if (!version || !hash) {
-      return fail("client-version", "Send x-appos-client-version and x-appos-client-hash.", 400);
+      return fail("client-version", "Send x-alto-client-version and x-alto-client-hash.", 400);
     }
     let running = this.#running();
     const store = this.#store(call.app);
@@ -1046,7 +1046,7 @@ export class AppRunner extends DurableObject<Env> {
   /** This file's facet as the copier: the platform's own class over the facet's storage, with no app code and no network. */
   #copier(): CopierStub {
     return this.ctx.facets.get("app", async () => {
-      const worker = this.env.LOADER.get(`appos-copier:${configVersion({ COPIER })}`, async () => ({
+      const worker = this.env.LOADER.get(`alto-copier:${configVersion({ COPIER })}`, async () => ({
         compatibilityDate: COMPATIBILITY_DATE,
         mainModule: "copier.js",
         modules: { "copier.js": { js: COPIER } },
@@ -1429,7 +1429,7 @@ export class AppRunner extends DurableObject<Env> {
           version: running.version,
           instance: { className: meta.className, name: meta.name, owner: meta.owner },
           // env.alto.origins: the shell pages whose requests reach this file (the runtime adds an app's own page
-          // while its direct call runs: x-appos-origin).
+          // while its direct call runs: x-alto-origin).
           origins: shellOrigins(this.env),
           // env.alto.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
@@ -1724,7 +1724,7 @@ export class AppRunner extends DurableObject<Env> {
       // Out: the agents they let in go with them.
       if (role === null) this.#agents().revokeUser(user);
       // Out or a new role: their open connections end now, since each was let in under the old one. The page's next
-      // request, a stream's redial too, finds the new role (x-appos-role), and the shell tells the page (alto.onAccess).
+      // request, a stream's redial too, finds the new role (x-alto-role), and the shell tells the page (alto.onAccess).
       if (was) await this.#closeConnections(user);
       this.#queueAccess({ type, user, ...(role ? { role } : {}), ...(was ? { was } : {}), rev, at: Date.now() });
       // Out, whether they left or were removed: each adder of the file's connections now keeps only a count of their
@@ -2675,7 +2675,7 @@ export class AppRunner extends DurableObject<Env> {
    * A GET or HEAD at a signed URL (AppEntry #atAddress checked the signature, the path and the expiry), while the file
    * is open to the web under the grant it was signed under. It reaches the app's fetch() with no user: the runtime's
    * caller() says { roles: [], signed: true }. Headers as the open web's: the client's own, minus cookies and anything
-   * x-appos-*. An event stream it answers ends when the URL expires, or when the file is closed to the web.
+   * x-alto-*. An event stream it answers ends when the URL expires, or when the file is closed to the web.
    */
   async #signedRequest(request: Request, call: Call): Promise<Response> {
     const meta = this.#meta();
@@ -2693,7 +2693,7 @@ export class AppRunner extends DurableObject<Env> {
     url.pathname = call.target.path;
     url.search = "";
     const headers = appHeaders(request.headers);
-    headers.set("x-appos-signed", "1");
+    headers.set("x-alto-signed", "1");
     const res = appAnswer(await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" }))));
     // An event stream ends when the URL does, as an agent's ends with its token, or when the file is closed to the web.
     return this.#webAnswer(res, grant.at, exp * 1000);
@@ -2715,7 +2715,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!body) return fail("too-big", "Webhook bodies are capped at 1 MB.", 413);
     const headers = appHeaders(request.headers);
     headers.delete("content-length");
-    headers.set("x-appos-webhook", "1");
+    headers.set("x-alto-webhook", "1");
     const started = Date.now();
     let res: Response;
     try {
@@ -2833,7 +2833,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The app's answer to an open-web or signed-URL request, without x-appos-* headers (its cookies go in AppEntry's
+   * The app's answer to an open-web or signed-URL request, without x-alto-* headers (its cookies go in AppEntry's
    * withoutCookies), tracked so closing the file to the web ends it; a stream is refused if the grant it came in under
    * is gone or another by then (#track).
    */

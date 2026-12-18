@@ -22,7 +22,7 @@ interface TabsState {
   ids: string[];
   /** Last time each tab was active or used. */
   used: Record<string, number>;
-  /** Last cleaned in-app path (`appos:location`) reported by each tab. */
+  /** Last cleaned in-app path (`alto:location`) reported by each tab. */
   paths: Record<string, string>;
 }
 
@@ -131,7 +131,7 @@ const awakeListeners = new Set<() => void>();
 let visiblePinned = new Set<string>();
 /** Panes currently opening behind the view (`opening.ts`), protected from eviction. */
 let openingPinned = new Set<string>();
-/** In-flight background work (`appos:ai`, `appos:voice`, prompts/pickers) per tab id, one token per hold. */
+/** In-flight background work (`alto:ai`, `alto:voice`, prompts/pickers) per tab id, one token per hold. */
 const awakeHolds = new Map<string, Set<object>>();
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -377,7 +377,7 @@ export function lastUsedTab(except?: string): string | undefined {
     .sort((a, b) => (state.used[b] ?? 0) - (state.used[a] ?? 0))[0];
 }
 
-/** Remembers the cleaned in-app path (`appos:location`) for `id` across hibernation and reloads. */
+/** Remembers the cleaned in-app path (`alto:location`) for `id` across hibernation and reloads. */
 export function setTabPath(id: string, path: string | undefined) {
   if (!state.ids.includes(id)) return;
   const normalized = path && path !== "/" ? path : undefined;

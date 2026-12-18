@@ -13,7 +13,7 @@
  *     itself (update.ts installOf).
  *   - Quiet: the next command says it in one line on stderr, "alto updated to 0.1.1 (built Nov 27, 2:05 PM)", and nothing
  *     is said otherwise. An install that fails is said once for that CLI, and tried again a day later.
- *   - `alto update` does it now and says what it did. APPOS_AUTO_UPDATE=0 turns the background one off.
+ *   - `alto update` does it now and says what it did. ALTO_AUTO_UPDATE=0 turns the background one off.
  *   - Safety: only a signed release (release.ts), with no way around it. The site says the release's build number and
  *     signature, and the signature must verify, by a key pinned in release.ts, over the exact bytes npm is then given
  *     and the name, version, stamp and build the site said: so neither the site nor its host can put code of its own
@@ -42,9 +42,9 @@ type Cli = { version: string; stamp?: number; contract?: number };
 
 /** The package name this installs, and nothing else. */
 const PACKAGE = "appos-cli";
-/** The Alto site this CLI updates from (APPOS_SITE: another, such as a site on this machine). */
+/** The Alto site this CLI updates from (ALTO_SITE: another, such as a site on this machine). */
 export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
-export const siteOf = () => (process.env.APPOS_SITE || DEFAULT_SITE).replace(/\/+$/, "");
+export const siteOf = () => (process.env.ALTO_SITE || DEFAULT_SITE).replace(/\/+$/, "");
 /** How often a command starts a check at most; one that `alto agent` or a refusal forces, at most once a minute. */
 const CHECK_EVERY_MS = 3600_000;
 const FORCED_EVERY_MS = 60_000;
@@ -385,7 +385,7 @@ async function download(offer: Offer, mine: Cli, mark: number, fetcher: typeof f
 
 /** Installs these bytes (download's, verified) where this CLI is, with no install scripts. */
 async function install_(bytes: Uint8Array, to: Cli, prefix: string, cliDir: string): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), "appos-update-"));
+  const dir = mkdtempSync(join(tmpdir(), "alto-update-"));
   try {
     const file = join(dir, "appos-cli.tgz");
     writeFileSync(file, bytes);

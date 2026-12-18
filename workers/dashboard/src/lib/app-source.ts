@@ -139,7 +139,7 @@ type Fetch = (url: string) => Promise<Response>;
 export async function didFeeds(did: string, fetcher: Fetch = browserDidFetch): Promise<string[]> {
   const id = parseDid(did);
   if (!id || id.method === "key") return [];
-  const res = await fetcher(`/__appos/did?id=${encodeURIComponent(did)}`).catch(() => undefined);
+  const res = await fetcher(`/__alto/did?id=${encodeURIComponent(did)}`).catch(() => undefined);
   if (!res?.ok) return [];
   return updateFeedsFromDidDocument(await res.json().catch(() => null), did);
 }

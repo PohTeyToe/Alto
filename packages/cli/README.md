@@ -56,7 +56,7 @@ in Trash too; `--json`). `alto drive rename <file> <new name>` renames one, name
 plan`) or its name; a name taken in its folder is refused, as in Alto. `alto drive rm <file>` moves one to Trash,
 where it is deleted for good after 30 days, and `alto drive restore <file>` takes it back (`alto drive ls --all`
 lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`appos
-login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `APPOS_SITE` names another
+login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `ALTO_SITE` names another
 (`src/drive.ts`).
 
 ## What waits, and when it is handled
@@ -73,13 +73,13 @@ A session's own stream (the plugin's monitor) keeps the lines it prints, timed, 
 stream restarts in a session it prints, in order: up to 10 lines the old stream printed in its last 30 s, marked
 `[replay]`; the events it missed, marked `"missed": true`; then what still waits. Past 20 missed events it prints one
 line and writes a recap file to `~/.cache/appos/recaps/` instead, and moves on to the newest event (`src/replay.ts`).
-`APPOS_REPLAY=0` turns it off.
+`ALTO_REPLAY=0` turns it off.
 
 ## Updates
 
 At most once an hour, and when `alto agent` starts, a command checks the site in the background and installs a newer
 signed release where this CLI is (`src/self-update.ts`); the next command says so in one line. `alto update` does it
-now; `APPOS_AUTO_UPDATE=0` turns the background one off. A release is signed where it is deployed: the deploy
+now; `ALTO_AUTO_UPDATE=0` turns the background one off. A release is signed where it is deployed: the deploy
 (`scripts/deploy.mjs`, run by the deploy runner) packs the CLI into a folder of its own
 (`scripts/site.mjs`), signs it in a step of its own with the `APPOS_CLI_RELEASE_KEY` secret (an Ed25519 private key, PEM), and copies it
 into the built site. The CLI installs only a release one of the public keys
@@ -95,7 +95,7 @@ how this CLI updates), three of its docs (`docs/contract.md`, what it needs from
 integration notes) and its README
 (`docs/board-cli.md`, which says what the module does: where it says `board`, read `alto board`). That manual is the
 Board CLI's, so in the Alto edition read it with these changes: the config folder is `~/.config/appos`
-(`APPOS_CONFIG_DIR`), updates come from the Alto site (above, Install; not npm), a session follows the attached boards
+(`ALTO_CONFIG_DIR`), updates come from the Alto site (above, Install; not npm), a session follows the attached boards
 from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each file names the
 Board commit it was copied at, and `board.json` has the commit and each file's SHA-256. Where the two CLIs differ (the
 config folder, updates, every session following the boards, the agent inbox's Stop hold, the replay), the code asks

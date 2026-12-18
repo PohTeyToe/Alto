@@ -45,7 +45,7 @@ export default defineConfig({
     storeApps(),
     docs(),
     {
-      name: "appos-explore",
+      name: "alto-explore",
       configureServer(server) {
         server.middlewares.use((req, _res, next) => {
           if (req.url?.split("?")[0] === "/explore") req.url = "/explore/index.html";
@@ -55,8 +55,8 @@ export default defineConfig({
     },
     // The deployed commit, for error reports (src/lib/error-filing.ts): in index.html, so no hashed chunk changes with it.
     {
-      name: "appos-build",
-      transformIndexHtml: () => [{ tag: "meta", attrs: { name: "appos-build", content: (process.env.APPOS_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
+      name: "alto-build",
+      transformIndexHtml: () => [{ tag: "meta", attrs: { name: "alto-build", content: (process.env.APPOS_DEPLOY_SHA ?? "dev").slice(0, 12) }, injectTo: "head" }],
     },
   ],
   server: {

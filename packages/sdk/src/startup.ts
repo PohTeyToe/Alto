@@ -27,7 +27,7 @@ export function startupInput(bundle: Rolldown.OutputBundle, extra: string[] = []
 
 export function startupAssets(extra: string[] = []): Plugin {
   return {
-    name: "appos-startup",
+    name: "alto-startup",
     apply: "build",
     generateBundle(_, bundle) {
       const input = startupInput(bundle, extra);

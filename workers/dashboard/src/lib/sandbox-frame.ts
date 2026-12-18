@@ -1,5 +1,5 @@
 // Shared sandbox iframe core for both Alto's shell (sandbox.ts, origins.ts) and @alto-os/host
-// (embed.ts, copies.ts): boot-page document gating (AUI-874), direct-open + appos:empty fallback, hidden boot
+// (embed.ts, copies.ts): boot-page document gating (AUI-874), direct-open + alto:empty fallback, hidden boot
 // frames, color-scheme + pinch forwarding, external links, and offline-first background head checks.
 //
 // Shared by dashboard and @alto-os/host, so it imports only from lightweight local/swbn/ helpers.
@@ -36,7 +36,7 @@ export interface BootLoadedData {
  * The sandbox's verified quick-open URL (workers/sandbox/src/sw.ts quickOpen): opens `path` directly without boot.html
  * only if the sandbox's service worker serves `bundleHash`, signed by one of `keys` (the keys the parent's own record
  * says the app's DID lists: its origin's storage is the app's to write, so the parent's word is the one checked), else
- * answers the empty page (appos:empty) so the host boots.
+ * answers the empty page (alto:empty) so the host boots.
  */
 export function directOpenUrl(origin: string, bundleHash: string, path: string, keys: readonly string[] = []): string {
   const key = keys.map((k) => `&key=${encodeURIComponent(k)}`).join("");
@@ -50,7 +50,7 @@ const warmedOrigins = new Set<string>();
  * Because `*.auiusercontent.com` is on the Public Suffix List, each `<label>.apps.auiusercontent.com` is its own site,
  * cross-site to the host page: a top-level `<link rel="preconnect">` lands in the top-frame socket partition
  * (`is_cross_site = false`) and misses iframe navigations (`is_cross_site = true`). Navigating a hidden subframe to
- * `/__appos/warm` (workers/sandbox/api.ts: 204 No Content, so no document commits and no renderer process spawns)
+ * `/__alto/warm` (workers/sandbox/api.ts: 204 No Content, so no document commits and no renderer process spawns)
  * warms the exact H2 pool app frames coalesce onto.
  */
 export function warmSandboxOrigin(keepOrigin: string): void {
@@ -86,37 +86,37 @@ export interface BootErrorData {
 type DocState = "app" | "navigating" | "boot";
 
 // The boot page's messages, from any other document (the app's own page, on the same origin and window): ignored.
-// Its appos:ready may come before its load (it waits for it), and so may an error (an origin that can't run apps).
+// Its alto:ready may come before its load (it waits for it), and so may an error (an origin that can't run apps).
 const BOOT_STATES: Record<string, readonly DocState[]> = {
-  "appos:ready": ["navigating", "boot"],
-  "appos:error": ["navigating", "boot"],
-  "appos:need-bundle": ["boot"],
-  "appos:loaded": ["boot"],
+  "alto:ready": ["navigating", "boot"],
+  "alto:error": ["navigating", "boot"],
+  "alto:need-bundle": ["boot"],
+  "alto:loaded": ["boot"],
 };
 
 export interface SandboxFrameOptions {
   /** Initial color scheme preference for the frame's CSS color-scheme. Default "system". */
   colorScheme?: ColorSchemePreference;
-  /** Boot page has loaded and announced appos:ready; send the open/load command now. `boot`: its BOOT_VERSION, 0 if none. */
+  /** Boot page has loaded and announced alto:ready; send the open/load command now. `boot`: its BOOT_VERSION, 0 if none. */
   onBootReady: (post: FramePost, boot: number) => void;
-  /** Boot page asked for the whole bundle bytes (appos:need-bundle). */
+  /** Boot page asked for the whole bundle bytes (alto:need-bundle). */
   onNeedBundle?: (post: FramePost) => void;
-  /** Boot page verified the bundle and is navigating to the app (appos:loaded:reply is sent automatically). */
+  /** Boot page verified the bundle and is navigating to the app (alto:loaded:reply is sent automatically). */
   onBootLoaded: (data: BootLoadedData, post: FramePost) => void;
-  /** Boot page reported an error (appos:error). */
+  /** Boot page reported an error (alto:error). */
   onBootError: (data: BootErrorData, post: FramePost) => void;
   /** Direct open found nothing stored (or Firefox without ancestorOrigins); fall back to booting. */
   onEmpty?: () => void;
   /** Fired on every iframe load event (before onAppLoad). */
   onDocumentLoad?: () => void;
-  /** Fired when the app's own document finishes loading (direct open or after appos:loaded). */
+  /** Fired when the app's own document finishes loading (direct open or after alto:loaded). */
   onAppLoad?: () => void;
-  /** Counts an app-triggered shell action (appos:open-external): false refuses it as "rate-limited", with `rateLimited`. */
+  /** Counts an app-triggered shell action (alto:open-external): false refuses it as "rate-limited", with `rateLimited`. */
   mayAct?: () => boolean;
   rateLimited?: string;
-  /** Opens the link an app asks for (appos:open-external): true when it opened. Default openExternal (external-link.ts). */
+  /** Opens the link an app asks for (alto:open-external): true when it opened. Default openExternal (external-link.ts). */
   openExternal?: (url: unknown) => boolean;
-  /** All app-level messages from this frame's origin (after boot messages and appos:open-external). */
+  /** All app-level messages from this frame's origin (after boot messages and alto:open-external). */
   onMessage?: (type: string, data: Record<string, unknown>, event: MessageEvent, post: FramePost) => void;
 }
 
@@ -140,7 +140,7 @@ export interface SandboxFrame {
 
 /**
  * Mounts the shared sandbox iframe lifecycle onto `iframe`: sandbox attributes, color-scheme, pinch forwarding,
- * AUI-874 boot-page gating, direct-open + appos:empty fallback, and appos:open-external.
+ * AUI-874 boot-page gating, direct-open + alto:empty fallback, and alto:open-external.
  */
 export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFrameOptions): SandboxFrame {
   let origin = "";
@@ -211,19 +211,19 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     if (Object.hasOwn(BOOT_STATES, type)) {
       if (!BOOT_STATES[type].includes(doc)) return;
       switch (type) {
-        case "appos:ready":
+        case "alto:ready":
           readyBoot = typeof data.boot === "number" ? data.boot : 0;
           if (doc === "navigating") readyWaits = true;
           else options.onBootReady(post, readyBoot);
           return;
-        case "appos:need-bundle":
+        case "alto:need-bundle":
           options.onNeedBundle?.(post);
           return;
-        case "appos:loaded":
+        case "alto:loaded":
           // The boot page navigates to the app once it hears back: from here on the frame is the app's.
           doc = "app";
           expectAppLoad = true;
-          post({ type: "appos:loaded:reply" });
+          post({ type: "alto:loaded:reply" });
           options.onBootLoaded(
             {
               hash: typeof data.hash === "string" ? data.hash : undefined,
@@ -237,7 +237,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
             post,
           );
           return;
-        case "appos:error":
+        case "alto:error":
           options.onBootError(
             {
               message: typeof data.message === "string" ? data.message : undefined,
@@ -249,19 +249,19 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       }
     }
 
-    if (type === "appos:empty") {
+    if (type === "alto:empty") {
       if (doc !== "app") return;
       expectAppLoad = false;
       options.onEmpty?.();
       return;
     }
 
-    if (type === "appos:open-external") {
+    if (type === "alto:open-external") {
       // Synchronous, so the tap that sent it still counts as a gesture (external-link.ts).
       const id = typeof data.id === "string" ? data.id : "";
-      if (options.mayAct?.() === false) post({ type: "appos:open-external:reply", id, error: "rate-limited", message: options.rateLimited ?? "Too many requests at once." });
-      else if ((options.openExternal ?? openExternal)(data.url)) post({ type: "appos:open-external:reply", id });
-      else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links off this page's own origin can be opened." });
+      if (options.mayAct?.() === false) post({ type: "alto:open-external:reply", id, error: "rate-limited", message: options.rateLimited ?? "Too many requests at once." });
+      else if ((options.openExternal ?? openExternal)(data.url)) post({ type: "alto:open-external:reply", id });
+      else post({ type: "alto:open-external:reply", id, error: "bad-request", message: "Only https links off this page's own origin can be opened." });
       return;
     }
 
@@ -336,7 +336,7 @@ const DEFAULT_HIDDEN_TIMEOUT_MS = 15_000;
 
 /**
  * Opens a sandbox boot page at `url` in a hidden frame, sends what `start` posts once it is ready, and resolves with
- * the first message whose type is in `until` (an appos:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
+ * the first message whose type is in `until` (an alto:error rejects). Shared by dashboard (origins.ts, sandbox.ts)
  * and @alto-os/host (copies.ts).
  */
 export function hiddenBootFrame(
@@ -381,11 +381,11 @@ export function hiddenBootFrame(
       if (event.origin !== origin || event.source !== iframe.contentWindow) return;
       const data = event.data as Record<string, unknown> | null;
       const type = typeof data?.type === "string" ? data.type : "";
-      if (type === "appos:ready") {
+      if (type === "alto:ready") {
         if (loaded) start(post);
         else readyWaits = true;
       } else if (loaded && until.includes(type)) finish(undefined, data!);
-      else if (type === "appos:error") {
+      else if (type === "alto:error") {
         const code = typeof data!.code === "string" ? data!.code : "sandbox";
         finish(makeError(code, String(data!.message ?? "The sandbox refused.")));
       } else if (loaded && data) options.onOther?.(data);

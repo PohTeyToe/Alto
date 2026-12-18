@@ -21,9 +21,9 @@ export const FILE_KEY_BYTES = 16;
 /** The WebSocket subprotocol a live file answers with. */
 export const FILE_PROTOCOL = "appos-file";
 /** The subprotocol prefix that carries the key (browsers can't set headers on WebSockets). */
-export const FILE_KEY_PROTOCOL = "appos.file-key.";
+export const FILE_KEY_PROTOCOL = "alto.file-key.";
 /** The header that carries the key on plain requests. */
-export const FILE_KEY_HEADER = "x-appos-file-key";
+export const FILE_KEY_HEADER = "x-alto-file-key";
 
 // --- Limits
 

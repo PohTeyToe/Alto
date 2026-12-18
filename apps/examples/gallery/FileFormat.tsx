@@ -69,7 +69,7 @@ export default function FileFormat() {
         A response is <code>[headers, body]</code>: a byte string holding a CBOR map of header names to values (both
         byte strings, <code>:status</code> among them), then the body as a byte string. A file's headers come only
         from its response, never from the host that sent the bytes. <code>/</code> is <code>/index.html</code>'s copy,
-        and paths under <code>/__appos/</code> are Alto's own.
+        and paths under <code>/__alto/</code> are Alto's own.
       </p>
       <p>
         A file of any size is hashed whole, as one. A reader downloads a big file whole, once, checks it, and then
@@ -77,7 +77,7 @@ export default function FileFormat() {
       </p>
       <p>
         Writers put the primary page and the manifest first, so the first read holds them with the head, and a Vite
-        build's startup files next, followed by an empty <code>/__appos/startup</code> that marks where they end: a
+        build's startup files next, followed by an empty <code>/__alto/startup</code> that marks where they end: a
         reader fetches what comes before it at once.
       </p>
 

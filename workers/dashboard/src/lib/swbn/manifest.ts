@@ -257,8 +257,8 @@ export function parseConnections(v: unknown): ConnectionsInfo | undefined {
   return out.github || out.atproto || out.custom ? out : undefined;
 }
 
-/** A page's path as alto.embeddable lists it: on the app's origin, never the sandbox's own (/__appos/). */
-const EMBEDDABLE_PATH = /^\/(?!\/|\\|__appos\/)[^?#\s]{0,255}$/;
+/** A page's path as alto.embeddable lists it: on the app's origin, never the sandbox's own (/__alto/). */
+const EMBEDDABLE_PATH = /^\/(?!\/|\\|__alto\/)[^?#\s]{0,255}$/;
 
 /** alto.embeddable: the paths it lists, once each, at most 16; anything else is ignored. */
 function parseEmbeddable(v: unknown): string[] | undefined {

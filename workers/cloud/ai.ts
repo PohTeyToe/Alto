@@ -1,7 +1,7 @@
 // Alto's AI Gateway: the Vercel AI Gateway's wire protocol, served with
 // the calling user's own AI key (workers/cloud/ai-account.ts) and budgets. An app's server code keeps the AI
 // SDK's stock gateway provider (`streamText({ model: "openai/gpt-5" })`, as
-// on Vercel); its runtime sets AI_GATEWAY_API_KEY to APPOS_GATEWAY_KEY, and
+// on Vercel); its runtime sets AI_GATEWAY_API_KEY to ALTO_GATEWAY_KEY, and
 // the app's outbound gateway (worker.ts, Gateway) answers requests to the
 // Vercel gateway host that carry it here.
 //
@@ -15,11 +15,11 @@
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../dashboard/src/lib/ai-call";
-import { AI_GATEWAY_HOST, APPOS_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../dashboard/src/lib/ai-gateway";
+import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../dashboard/src/lib/ai-gateway";
 import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, fitOutput, MAX_OUTPUT_TOKENS, type CallCost } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
-export { APPOS_GATEWAY_KEY };
+export { ALTO_GATEWAY_KEY };
 
 /** "anthropic/claude-…" picks that Claude model (claudeModel); any other id is a hint for the default. */
 function modelFor(id: string | null): string {
@@ -29,7 +29,7 @@ function modelFor(id: string | null): string {
 /** A request for Alto's gateway: the Vercel gateway host with Alto's key. */
 export function isAltoGatewayCall(request: Request): boolean {
   const url = new URL(request.url);
-  return url.hostname === AI_GATEWAY_HOST && request.headers.get("authorization") === `Bearer ${APPOS_GATEWAY_KEY}`;
+  return url.hostname === AI_GATEWAY_HOST && request.headers.get("authorization") === `Bearer ${ALTO_GATEWAY_KEY}`;
 }
 
 type ErrorType =

@@ -55,7 +55,7 @@ export interface Person {
 }
 
 /** On a CLI's request while Alto is for members only: the extra members' emails (the dashboard's STORE_EXTRA_MEMBERS). */
-export const MEMBERS_ONLY = "x-appos-members-only";
+export const MEMBERS_ONLY = "x-alto-members-only";
 
 /** The sign-in is good, but Alto is for members only and this person isn't one (workers/dashboard/members-only.ts): a 403. */
 export class NotAMember extends Error {}

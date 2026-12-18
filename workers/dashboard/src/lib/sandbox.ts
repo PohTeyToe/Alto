@@ -69,19 +69,19 @@ async function keyOwner(): Promise<string | null> {
 export const launchLinks = new Map<string, string>();
 
 /** Asks the shell's router to open a live file (Layout listens). */
-export const OPEN_LIVE_FILE = "appos:open-live-file";
+export const OPEN_LIVE_FILE = "alto:open-live-file";
 /** Asks the shell to open Settings: detail is the pane to show (Layout listens). */
-export const OPEN_SETTINGS = "appos:open-settings";
+export const OPEN_SETTINGS = "alto:open-settings";
 /** Settings' panes (src/components/Settings.tsx). */
 export type SettingsPane = "ai" | "appearance" | "roles" | "connections" | "notifications" | "permissions" | "accounts";
 /** Opens Settings, a dialog over the page that is open, at a pane. */
 export const openSettings = (pane: SettingsPane = "ai") => void window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: pane }));
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
-export const OPEN_QUICK = "appos:quick-open";
+export const OPEN_QUICK = "alto:quick-open";
 /** Opens Quick open over the page that is open, as ⌘K does. */
 export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
-export const OPEN_SHARE = "appos:open-share";
+export const OPEN_SHARE = "alto:open-share";
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app.";
@@ -102,23 +102,23 @@ function clickedIn(iframe: HTMLIFrameElement): boolean {
 
 /**
  * The requests that are an API alto.apis lists (swbn/manifest.ts APIS), by message: refused at once ("not-declared")
- * for an app whose manifest has alto.apis without it. "ai" and "microphone" are their ports' (appos:ai, appos:voice)
+ * for an app whose manifest has alto.apis without it. "ai" and "microphone" are their ports' (alto:ai, alto:voice)
  * and the permission prompt's (requestPermission).
  */
 const API_OF: Record<string, Api> = {
-  "appos:files-list": "files",
-  "appos:files-recent": "files",
-  "appos:files-open": "files",
-  "appos:files-new": "files",
-  "appos:files-open-address": "files",
-  "appos:files-all": "files",
-  "appos:files-open-in": "files",
-  "appos:files-do": "files",
-  "appos:files-close-open-web": "files",
-  "appos:new-grain": "files",
-  "appos:open-grain": "files",
-  "appos:share-file": "files",
-  "appos:install": "install",
+  "alto:files-list": "files",
+  "alto:files-recent": "files",
+  "alto:files-open": "files",
+  "alto:files-new": "files",
+  "alto:files-open-address": "files",
+  "alto:files-all": "files",
+  "alto:files-open-in": "files",
+  "alto:files-do": "files",
+  "alto:files-close-open-web": "files",
+  "alto:new-grain": "files",
+  "alto:open-grain": "files",
+  "alto:share-file": "files",
+  "alto:install": "install",
 };
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
@@ -131,14 +131,14 @@ const MOVE_WAIT_MS = 10_000;
 
 /** What a read-only frame (a file another app shows, alto.embedFile) may ask its shell: to start, its tokens, and reads. */
 const READ_ONLY_ASKS = new Set([
-  "appos:hello",
-  "appos:removed-done",
-  "appos:dbat-broker",
-  "appos:dbat-connect",
-  "appos:dbat-build",
-  "appos:files-list",
-  "appos:files-recent",
-  "appos:check-update",
+  "alto:hello",
+  "alto:removed-done",
+  "alto:dbat-broker",
+  "alto:dbat-connect",
+  "alto:dbat-build",
+  "alto:files-list",
+  "alto:files-recent",
+  "alto:check-update",
 ]);
 const READ_ONLY = "This file is shown inside another app, read-only. Open it to change it.";
 
@@ -155,17 +155,17 @@ async function cloudRequest(
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
   if (embed?.role === "viewer" && !READ_ONLY_ASKS.has(String(msg.type))) {
-    if (msg.type === "appos:set-title") return {};
+    if (msg.type === "alto:set-title") return {};
     throw new CloudError("read-only", READ_ONLY);
   }
   const readCurrent = () => (loadCurrent ? loadCurrent() : getApp(app.id).then((a) => a ?? app));
-  if (msg.type === "appos:hello") {
+  if (msg.type === "alto:hello") {
     const preflight = msg.preflight === true;
-    // An SDK that says when its app deleted their data (`acks`, then appos:removed-done) keeps them here until it does,
+    // An SDK that says when its app deleted their data (`acks`, then alto:removed-done) keeps them here until it does,
     // so a launch closed before the deletes ran hands them over again. An older SDK's hello takes them.
     const keep = preflight || msg.acks === true;
     const [current, removed] = await Promise.all([readCurrent(), keep ? peekRemoved(app.id) : takeRemoved(app.id)]);
-    // Never drain removed files on `<head>` preflight: an app on an older SDK sends its own appos:hello after startup.
+    // Never drain removed files on `<head>` preflight: an app on an older SDK sends its own alto:hello after startup.
     if (preflight && removed.length) return { preflightSkipped: true };
     // A file on this device of an app with LiveWorkers moves to the person's host before the app learns which file it
     // runs (files.ts moveToHost), so the app only ever opens file.actor. No host, or none that answers in time: it
@@ -204,12 +204,12 @@ async function cloudRequest(
       // A file's (alto.embedFile) runs as a viewer at most (`role`): @alto-os/sdk caps its own calls with it too.
       ...(embed ? { embedded: { app: embed.by, ...(embed.role ? { role: embed.role } : {}) }, selection: embed.selection.get() } : {}),
       // DBAT: where this host's broker is (src/lib/dbat.ts), for the app's own token (backend.token()). A file on
-      // another host gets its host's broker only when the app first needs it (appos:dbat-broker): looking it up costs
+      // another host gets its host's broker only when the app first needs it (alto:dbat-broker): looking it up costs
       // that host a request, and most apps never make a direct call.
       ...(onShellHost(liveFile?.actor) && brokerHello() ? { dbat: brokerHello() } : {}),
     };
   }
-  if (msg.type === "appos:removed-done") {
+  if (msg.type === "alto:removed-done") {
     if (Array.isArray(msg.ids)) await ackRemoved(app.id, msg.ids.filter((id): id is string => typeof id === "string"));
     return {};
   }
@@ -219,11 +219,11 @@ async function cloudRequest(
   const did = current.bundleId;
   const here = liveFile?.id ?? app.id;
   // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.
-  if (current.remote && msg.type !== "appos:new-grain" && msg.type !== "appos:open-grain" && msg.type !== "appos:set-title") {
+  if (current.remote && msg.type !== "alto:new-grain" && msg.type !== "alto:open-grain" && msg.type !== "alto:set-title") {
     throw new CloudError("unavailable", "Apps from a URL have no Alto cloud backend.");
   }
   switch (msg.type) {
-    case "appos:new-grain": {
+    case "alto:new-grain": {
       // alto.newLiveFile(): the shell's New dialog (host, folder, name) when the app has LiveWorkers and a host to
       // make one on; else a file on this device, as Home's New makes it. Opens in its own tab.
       const at = window.location.pathname;
@@ -235,59 +235,59 @@ async function cloudRequest(
       // Not `id`: that names the request its reply answers.
       return { file: made.id, kind: made.kind };
     }
-    case "appos:move-file":
+    case "alto:move-file":
       // Builds of Dec 14, 2026 asked for the move the hello now makes (alto.moveLiveFile(), never released): they get
       // where the file is, at once. Remove on Jan 14, 2027, with its line in sdk-requests.ts.
       return liveFile?.actor ? { actor: liveFile.actor } : {};
-    case "appos:files-new": {
+    case "alto:files-new": {
       // alto.files.create(): the shell's New dialog; only the file the user made reaches the app.
       const kind = typeof msg.kind === "string" ? msg.kind : undefined;
       const actor = await createFile(current, kind ? { kind } : {});
       if (!actor) throw new CloudError("cancelled", "No file was made.");
       return { actor };
     }
-    case "appos:open-grain": {
+    case "alto:open-grain": {
       // alto.openLiveFile(id): another of this app's own files, in its tab, as App info opens it.
       const file = typeof msg.file === "string" ? await getLiveFile(msg.file) : undefined;
       if (!file || file.app !== app.id) throw new CloudError("no-file", "That file is gone.");
       open(file.id);
       return {};
     }
-    case "appos:files-open": {
+    case "alto:files-open": {
       // The shell's picker: only what the user picks or makes there reaches the app.
       const kind = typeof msg.kind === "string" ? msg.kind : undefined;
       const picked = await pickFiles(current, { multiple: msg.multiple === true, ...(kind ? { kind } : {}) });
       if (!picked) throw new CloudError("cancelled", "Nothing was picked.");
       return picked;
     }
-    case "appos:files-list":
-    case "appos:files-recent":
-    case "appos:files-open-address": {
+    case "alto:files-list":
+    case "alto:files-recent":
+    case "alto:files-open-address": {
       // alto.files.list(), recent() and open(address): this app's own files the person can reach, what they are and
       // where, never their data, never another app's (src/lib/app-files.ts).
       const own = await loadOwnFiles(current);
-      if (msg.type === "appos:files-list") return { files: listOwn(own, typeof msg.folder === "string" ? msg.folder : undefined) };
-      if (msg.type === "appos:files-recent") return { files: recentOwn(own, msg.limit) };
+      if (msg.type === "alto:files-list") return { files: listOwn(own, typeof msg.folder === "string" ? msg.folder : undefined) };
+      if (msg.type === "alto:files-recent") return { files: recentOwn(own, msg.limit) };
       const file = ownAt(own, msg.address);
       // Another app's, one they can't reach, or nothing: the same answer.
       if (!file) throw new CloudError("no-file", "None of this app's files you can open is at that address.");
       open(await openHomeFile(file));
       return {};
     }
-    case "appos:open-web": {
+    case "alto:open-web": {
       // alto.requestOpenWeb(): Alto's own prompt opens this frame's file to the open web.
       const actor = liveFile?.actor;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud open to the web.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
       return { ...(await requestOpenWeb(current, actor, title)) };
     }
-    case "appos:install": {
+    case "alto:install": {
       // alto.install(bundle): Alto's own prompt, then the app installs and opens in a tab (src/lib/app-install.ts).
       const installed = await requestInstall(current, msg.bundle);
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openApp(installed.id) }));
       return { app: { name: installed.name, did: installed.bundleId } };
     }
-    case "appos:storage": {
+    case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
       // allows it in Alto's own prompt.
       const actor = liveFile?.actor;
@@ -295,13 +295,13 @@ async function cloudRequest(
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
       return { ...(await requestStorage(current, actor, title, msg.bytes)) };
     }
-    case "appos:files-close-open-web": {
+    case "alto:files-close-open-web": {
       // The Files app only: closes a file it listed (alto.files.all(), openWeb) to the web.
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app closes other apps' files.");
       if (typeof msg.key !== "string" || !(await closeOpenWebOf(msg.key))) throw new CloudError("no-file", "That file is gone.");
       return {};
     }
-    case "appos:files-do": {
+    case "alto:files-do": {
       // The Files app: rename, move, delete (the shell asks first), share, fork and Trash, and its hosts' folders (src/lib/files-app.ts). Any
       // other app: rename, move, delete and share on one of its own files, named by its address (alto.files.list()),
       // as its own start page's menu does; a move names the folder by its path, and the shell asks before a delete.
@@ -323,17 +323,17 @@ async function cloudRequest(
         askDelete: (file) => askDelete(file, { appName: current.name, icon: current.icon, appKey: current.key, publisher: authorLine(current) }),
       }, !files);
     }
-    case "appos:files-all":
-    case "appos:files-open-in": {
+    case "alto:files-all":
+    case "alto:files-open-in": {
       // The Files app only: every file's place, never its data (src/lib/files-app.ts).
       if (!mayListFiles(did)) throw new CloudError("forbidden", "Only the Files app lists every file.");
-      if (msg.type === "appos:files-all") return { ...(await allFiles(did)) };
+      if (msg.type === "alto:files-all") return { ...(await allFiles(did)) };
       const id = typeof msg.key === "string" ? await liveFileToOpen(msg.key) : undefined;
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
       return {};
     }
-    case "appos:set-title": {
+    case "alto:set-title": {
       // The app names the file it runs, as a document names itself.
       const title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
       if (liveFile && title) await updateLiveFile(liveFile.id, { title });
@@ -343,7 +343,7 @@ async function cloudRequest(
       }
       return {};
     }
-    case "appos:share-link": {
+    case "alto:share-link": {
       // alto.share() before SDK 0.0.24 made its own link (the cloud's _invite) and asked for its URL here; 0.0.24's opens
       // the Share sheet. An app frame's _invite is refused now and opens the Share sheet (backend.ts shareCallOf), so
       // nothing reaches this but a key an app already had. It goes once no build older than 0.0.24 runs.
@@ -354,7 +354,7 @@ async function cloudRequest(
       }
       return { url: shareLink(did, liveWorker, await appHash(current), key) };
     }
-    case "appos:share-sheet": {
+    case "alto:share-sheet": {
       // alto.share(id): the shell's one Share sheet for the file, the same for every app.
       const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
       if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud are shared here.");
@@ -364,14 +364,14 @@ async function cloudRequest(
       window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker } }));
       return {};
     }
-    case "appos:share-file": {
+    case "alto:share-file": {
       // Moves this file to the cloud as a live file: no owner, the link is
       // the key. Already live: its link.
       if (!liveFile) throw new CloudError("no-file", "This app runs no file to share.");
       const fileId = liveFile.id;
       // One share of a file at a time, in every window of the shell: a second asks after the first made its cloud
       // file, and gets that one's link, not a second cloud copy that edits apart from it.
-      const once = <T>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`appos:share-file:${fileId}`, fn) : fn());
+      const once = <T>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(`alto:share-file:${fileId}`, fn) : fn());
       return once(async () => {
         const now = await getLiveFile(fileId);
         if (!now) throw new CloudError("no-file", "This file is gone.");
@@ -385,24 +385,24 @@ async function cloudRequest(
         return { url: liveFileUrl(location.origin, live.id, live.key), created: true };
       });
     }
-    case "appos:sign-in": {
+    case "alto:sign-in": {
       // Read afresh: a tab open since its sign-in ended still holds "signed-in", and would never go sign in.
       // Only from the signed-out state: a frame can't bounce a signed-in user away. Signed in, the app's next call
       // asks the broker again, which asks the host (and the host renews a stale broker cookie).
       if ((await loadAccount(true)).status === "signed-out") signIn(launchLinks.get(here) ?? `/apps/${here}`);
       return {};
     }
-    case "appos:check-update": {
+    case "alto:check-update": {
       // The app asks for its newest build now (alto.checkForUpdate): its feed, applied at once (updates.ts updateNow).
       const result = await updateNow(app.id);
       return { ...result };
     }
-    case "appos:dbat-broker": {
+    case "alto:dbat-broker": {
       // An app's own call to a file on another host, or to its server: that host's broker, framed here the first time.
       const dbat = await brokerHelloFor(callActor(msg.to, liveFile?.actor));
       return dbat ? { dbat } : {};
     }
-    case "appos:dbat-connect":
+    case "alto:dbat-connect":
       // An app whose target's host refused its token (login_required, consent_required): "Connect <host>", then its
       // broker again. Only the shell's question and the host's own page: the app learns only whether to ask again.
       {
@@ -411,7 +411,7 @@ async function cloudRequest(
         // Out of reach for no reason the person can fix here: the app shows its plain offline state, not a sheet.
         return connected ? { connected } : { connected, ...((await hostOffline(actor)) ? { offline: true } : {}) };
       }
-    case "appos:dbat-build":
+    case "alto:dbat-build":
       // The build the app's own calls to a host name, held by that host first. Only that: the calls themselves go from
       // the app's origin with its own token, never through here.
       {
@@ -428,19 +428,19 @@ async function cloudRequest(
 
 /**
  * The origin an app runs on. Production uses `<key>.<sandbox-domain>`: set
- * VITE_APPOS_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com".
+ * VITE_ALTO_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com".
  * On localhost each app gets `<key>.localhost:10032`. Any other host has no
  * wildcard name for apps, and the sandbox runs no app on a host without one
  * (APP_HOST_SUFFIXES in workers/sandbox/src/config.ts): the origin built there
  * names no app, and launch refuses it (NO_APP_HOST).
- * VITE_APPOS_SANDBOX_PORT moves the dev sandbox to another port.
+ * VITE_ALTO_SANDBOX_PORT moves the dev sandbox to another port.
  */
 export function sandboxOrigin(key: string): string {
-  const template = import.meta.env.VITE_APPOS_SANDBOX_ORIGIN as
+  const template = import.meta.env.VITE_ALTO_SANDBOX_ORIGIN as
     | string
     | undefined;
   if (template) return template.replace("{key}", key);
-  const port = (import.meta.env.VITE_APPOS_SANDBOX_PORT as string | undefined) || "10032";
+  const port = (import.meta.env.VITE_ALTO_SANDBOX_PORT as string | undefined) || "10032";
   const { protocol, hostname } = location;
   if (hostname === "localhost" || hostname === "127.0.0.1") {
     return `http://${key}.localhost:${port}`;
@@ -450,8 +450,8 @@ export function sandboxOrigin(key: string): string {
 
 /** Why apps can't run from this page's host, or undefined when they can (see sandboxOrigin). */
 const NO_APP_HOST =
-  !import.meta.env.VITE_APPOS_SANDBOX_ORIGIN && location.hostname !== "localhost" && location.hostname !== "127.0.0.1"
-    ? `Apps can't run from ${location.hostname}: open Alto on localhost, or build it with VITE_APPOS_SANDBOX_ORIGIN.`
+  !import.meta.env.VITE_ALTO_SANDBOX_ORIGIN && location.hostname !== "localhost" && location.hostname !== "127.0.0.1"
+    ? `Apps can't run from ${location.hostname}: open Alto on localhost, or build it with VITE_ALTO_SANDBOX_ORIGIN.`
     : undefined;
 
 /**
@@ -498,10 +498,10 @@ async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "re
   // report, and with no answer, the step the page last said it was on ("load": it never started erasing).
   let step = "load";
   const onOther = (data: Record<string, unknown>) => {
-    if (data.type === "appos:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
+    if (data.type === "alto:erase-step" && (data.step === "others" || data.step === "origin")) mark?.((step = data.step));
   };
   mark?.("load");
-  await hiddenBootFrame(url, (post) => post({ type: "appos:erase", id: app.bundleId }), ["appos:erased"], { timeoutMs: 60_000, onOther }).done.catch(
+  await hiddenBootFrame(url, (post) => post({ type: "alto:erase", id: app.bundleId }), ["alto:erased"], { timeoutMs: 60_000, onOther }).done.catch(
     (e: unknown) => {
       throw (e as { code?: unknown } | null)?.code === "no-sandbox" ? Object.assign(e as Error, { step }) : e;
     },
@@ -555,7 +555,7 @@ interface LaunchHandlers {
   onHide: () => void;
   /**
    * The app's page moved (load, pushState, hash change). `step`: a step the shell takes into its own history, with the
-   * page's history state, once the shell owns the page's history (appos:own-history). `owned`: whether the page says
+   * page's history state, once the shell owns the page's history (alto:own-history). `owned`: whether the page says
    * the shell owns it now (undefined from an older sandbox).
    */
   onLocation?: (path: string, step: { push: boolean; state: unknown; owned?: boolean }) => void;
@@ -610,11 +610,11 @@ interface LaunchOptions {
 
 /** Show the frame anyway if the app never reports back. */
 const REVEAL_TIMEOUT_MS = 8000;
-/** After its page's load, how long the frame waits for the page's first paint (appos:painted) before it shows anyway. */
+/** After its page's load, how long the frame waits for the page's first paint (alto:painted) before it shows anyway. */
 const PAINT_WAIT_MS = 1500;
 /** After its page's load, how long holds the page took (alto.delayShow()) keep the frame from showing at most. */
 const HOLD_MAX_MS = 5000;
-/** Grace window after iframe removal so cross-process `pagehide` writes (`appos:backend`, `appos:live-file`) finish before ports close. */
+/** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
 const PAGEHIDE_FLUSH_MS = 1500;
 
 let openStart: number | undefined;
@@ -622,7 +622,7 @@ let openStart: number | undefined;
 /** Call when the user asks to open an app; the open is timed from here. */
 export function markOpenStart(startTime = performance.now()) {
   openStart = startTime;
-  performance.mark("appos:open-start", { startTime });
+  performance.mark("alto:open-start", { startTime });
 }
 
 function takeOpenStart() {
@@ -749,8 +749,8 @@ export function launch(
     }
     return move;
   };
-  // Data ports (`appos:backend`, `appos:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
-  // capability ports (`appos:ai`, `appos:voice`) stop immediately.
+  // Data ports (`alto:backend`, `alto:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
+  // capability ports (`alto:ai`, `alto:voice`) stop immediately.
   const dataPorts: (() => void)[] = [];
   // A call leaves the set when it ends (`ended`), so a tab kept open doesn't keep every past call.
   const capPorts = new Set<() => void>();
@@ -778,7 +778,7 @@ export function launch(
     const role = heardRole && embed?.role ? "viewer" : heardRole;
     const was = roles.get(liveWorker);
     roles.set(liveWorker, role);
-    if (role !== was && (role === null || was !== undefined)) iframe.contentWindow?.postMessage({ type: "appos:access", actor: liveWorker, role }, origin);
+    if (role !== was && (role === null || was !== undefined)) iframe.contentWindow?.postMessage({ type: "alto:access", actor: liveWorker, role }, origin);
   };
   let latest: Promise<InstalledApp> | undefined;
   const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
@@ -797,13 +797,13 @@ export function launch(
     clearTimeout(timer);
     clearTimeout(wait);
     const ms = Math.round(performance.now() - start);
-    performance.measure("appos:open", { start, end: performance.now() });
+    performance.measure("alto:open", { start, end: performance.now() });
     appVisible(app.bundleId);
-    console.info(`[appos] ${app.name} ready in ${ms} ms (${path})`);
+    console.info(`[alto] ${app.name} ready in ${ms} ms (${path})`);
     onAppLoaded({ ms, path });
   };
   let timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-  // With `paints`, the app's page shows once it has painted after DOMContentLoaded (appos:painted, inject.ts) and every
+  // With `paints`, the app's page shows once it has painted after DOMContentLoaded (alto:painted, inject.ts) and every
   // hold it took (alto.delayShow()) is released, without waiting on slow subresources at window.load. A page with no
   // paint to report shows PAINT_WAIT_MS after its load; holds last HOLD_MAX_MS from it. A frame out of sight (an
   // inactive tab) doesn't paint, and shows by those waits.
@@ -888,12 +888,12 @@ export function launch(
     );
   };
 
-  // The pages of other apps this frame shows (src/lib/embeds.ts), from its first appos:embed; none for a shown page.
+  // The pages of other apps this frame shows (src/lib/embeds.ts), from its first alto:embed; none for a shown page.
   let embeds: ReturnType<typeof serveEmbeds> | undefined;
   // A shown page hears the selection of the app that shows it as it changes.
-  const offSelection = embed?.selection.subscribe(() => frame.post({ type: "appos:selection", selection: embed.selection.get() }));
+  const offSelection = embed?.selection.subscribe(() => frame.post({ type: "alto:selection", selection: embed.selection.get() }));
 
-  /** The boot page's appos:ready: what it should load. */
+  /** The boot page's alto:ready: what it should load. */
   let bootGen = 0;
   /** The boot page's BOOT_VERSION, and whether a stale one's refusal was opened again already (handleBootError). */
   let bootVersion = BOOT_VERSION;
@@ -903,7 +903,7 @@ export function launch(
     if (disposed || gen !== bootGen) return;
     if (app.remote) {
       // An app from a URL: the boot page checks the origin is its URL's.
-      frame.post({ type: "appos:remote", url: app.remote.url, start: app.remote.start, path: startPath });
+      frame.post({ type: "alto:remote", url: app.remote.url, start: app.remote.start, path: startPath });
     } else if (app.bundleUrl) {
       // An app its host serves (src/lib/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
       // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
@@ -921,7 +921,7 @@ export function launch(
       }
       frame.post(
         {
-          type: "appos:load-range",
+          type: "alto:load-range",
           url: app.bundleUrl,
           did: app.bundleId,
           ...pin,
@@ -936,7 +936,7 @@ export function launch(
       // `bundleHash` pins the build: `hash` is only the label the origin keeps it under, which the app's code can write.
       const bundleHash = await appHash(app);
       if (disposed || gen !== bootGen) return;
-      frame.post({ type: "appos:open", hash, bundleHash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), trust: sandboxTrust(app) });
+      frame.post({ type: "alto:open", hash, bundleHash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), trust: sandboxTrust(app) });
     }
   };
 
@@ -959,7 +959,7 @@ export function launch(
   };
 
   /**
-   * The boot page's appos:loaded. Its origin is the app's, whose code can answer in its place (AUI-888): another window
+   * The boot page's alto:loaded. Its origin is the app's, whose code can answer in its place (AUI-888): another window
    * of the app's origin can script a fresh boot page, and the origin's records are the app's to write. So the shell
    * keeps nothing the answer says: the build must be the one the shell holds (or, for a bundle that follows its URL,
    * the one the shell reads there itself), and the identity is the shell's own read of the DID (confirmTrust). An
@@ -1096,12 +1096,12 @@ export function launch(
       const reply = (body: Record<string, unknown>) =>
         post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
       // The Share sheet, like Settings, opens only from the person's click or key press in the app.
-      if (msg.type === "appos:share-sheet" && !clickedIn(iframe)) {
+      if (msg.type === "alto:share-sheet" && !clickedIn(iframe)) {
         pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
         reply({ error: "needs-user-gesture", message: NEEDS_SHARE_GESTURE });
         return;
       }
-      const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
+      const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
       void (isShellAction(msg) ? seen : Promise.resolve())
         .then(() => cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile))
         .then(reply, (e: unknown) =>
@@ -1115,30 +1115,30 @@ export function launch(
       return;
     }
     switch (type) {
-      case "appos:painted":
+      case "alto:painted":
         painted = true;
         settle();
         break;
-      case "appos:hold":
+      case "alto:hold":
         if (!revealed && typeof data.hold === "string") {
           holds.add(data.hold);
           held = true;
         }
         break;
-      case "appos:release":
+      case "alto:release":
         if (typeof data.hold === "string" && holds.delete(data.hold)) settle();
         break;
-      case "appos:gone":
+      case "alto:gone":
         // From the app's page (inject.ts): a file of its build is gone. An app may say it falsely; it could already ask
-        // for its newest build (appos:check-update), which is all this does.
+        // for its newest build (alto:check-update), which is all this does.
         void moveOn();
         break;
-      case "appos:log": {
+      case "alto:log": {
         const entry = logFromMessage(data as Parameters<typeof logFromMessage>[0]);
         if (entry) pushLog(app.id, entry);
         break;
       }
-      case "appos:location":
+      case "alto:location":
         if (typeof data.path === "string")
           onLocation?.(data.path, {
             push: data.push === true,
@@ -1146,7 +1146,7 @@ export function launch(
             owned: typeof data.owned === "boolean" ? data.owned : undefined,
           });
         break;
-      case "appos:backend": {
+      case "alto:backend": {
         // The backend handle: a port the frame made. Its requests carry the
         // token only from here on (src/lib/backend.ts).
         const port = event.ports[0];
@@ -1155,7 +1155,7 @@ export function launch(
         if (app.remote) {
           port.close();
           post({
-            type: "appos:backend:reply",
+            type: "alto:backend:reply",
             id: typeof id === "string" ? id : "",
             error: "no-cloud",
             message: "Apps from a URL have no Alto cloud backend.",
@@ -1204,23 +1204,23 @@ export function launch(
                 pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
                 return;
               }
-              void cloudRequest(app, liveFile, { type: "appos:share-sheet", actor: liveWorker }, embed, currentApp).catch((e: unknown) =>
+              void cloudRequest(app, liveFile, { type: "alto:share-sheet", actor: liveWorker }, embed, currentApp).catch((e: unknown) =>
                 pushLog(app.id, { level: "warn", text: `The Share sheet didn't open: ${e instanceof Error ? e.message : String(e)}`, time: Date.now() }),
               );
             },
             embed?.role,
           ),
         );
-        post({ type: "appos:backend:reply", id: typeof id === "string" ? id : "" });
+        post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });
         break;
       }
-      case "appos:live-file": {
+      case "alto:live-file": {
         // The live file this frame runs (src/livefile/serve.ts): the shell
         // holds the socket and the key; the frame gets the file's messages.
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
         const reply = (body: Record<string, unknown>) =>
-          post({ type: "appos:live-file:reply", id: typeof id === "string" ? id : "", ...body });
+          post({ type: "alto:live-file:reply", id: typeof id === "string" ? id : "", ...body });
         // A file another app shows (embed.role) holds no key: it is read-only, and a link's key writes.
         const g = liveFile && !app.remote && !embed?.role ? await getLiveFile(liveFile.id) : undefined;
         if (!port || !g?.live) {
@@ -1232,7 +1232,7 @@ export function launch(
         reply({ url: liveFileUrl(location.origin, g.live.id, g.live.key) });
         break;
       }
-      case "appos:ai": {
+      case "alto:ai": {
         // A shell capability (src/lib/capabilities): a port per call. The
         // permission check, and its prompt, run on the first request.
         const port = event.ports[0];
@@ -1256,7 +1256,7 @@ export function launch(
         );
         break;
       }
-      case "appos:voice": {
+      case "alto:voice": {
         const port = event.ports[0];
         if (!port) break;
         const [a, { serveVoice }] = await Promise.all([currentApp(), import("./capabilities/voice")]);
@@ -1278,7 +1278,7 @@ export function launch(
         );
         break;
       }
-      case "appos:connections": {
+      case "alto:connections": {
         // Connections (apps/examples/gallery/docs/01-spec/10-connections.md): the cloud makes each call with the person's token or key, under
         // what the app's signed manifest declares; the frame never sees one. { op, ... } in, the answer or
         // { error } out:
@@ -1354,11 +1354,11 @@ export function launch(
         }
         break;
       }
-      case "appos:permission": {
+      case "alto:permission": {
         // { cap, request }: the grant now, or (request) after asking.
         const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
         const reply = (body: Record<string, unknown>) =>
-          post({ type: "appos:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
+          post({ type: "alto:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
         // Notifications are Alto's to ask about (as the app opens, or from its notice in the avatar's menu): the frame
         // can neither ask nor read them.
         if (!isCapability(msg.cap) || msg.cap === "notifications") {
@@ -1391,60 +1391,60 @@ export function launch(
         }
         break;
       }
-      case "appos:restart":
+      case "alto:restart":
         // No reply: the frame goes. Where nothing relaunches it (a page another app shows), the app hears so.
         if (onRestart) onRestart();
         else {
           const { id } = event.data as { id?: unknown };
-          post({ type: "appos:restart:reply", id: typeof id === "string" ? id : "", error: "unavailable", message: "This frame can't be restarted." });
+          post({ type: "alto:restart:reply", id: typeof id === "string" ? id : "", error: "unavailable", message: "This frame can't be restarted." });
         }
         break;
-      case "appos:error-report":
+      case "alto:error-report":
         // An error the app's page reports, filed with the host
         // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
-      case "appos:perf-report":
+      case "alto:perf-report":
         // The page's slow frames and web vitals (sandbox/src/slow-spots.ts), filed under this frame's app, as its errors.
         fileAppPerfReport(app, (data as { report?: unknown }).report);
         break;
-      case "appos:embed":
-      case "appos:embed-end":
-      case "appos:selection":
+      case "alto:embed":
+      case "alto:embed-end":
+      case "alto:selection":
         // Another app's page shown in this one, and what is selected here (src/lib/embeds.ts). One level only.
         if (embed || app.remote) break;
         (embeds ??= serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app, hold))).handle(data as Record<string, unknown>);
         break;
-      case "appos:embed-size": {
+      case "alto:embed-size": {
         // A shown page's height (its body's), for the slot the app that shows it keeps.
         const height = (data as { height?: unknown }).height;
         if (embed && typeof height === "number" && Number.isFinite(height)) embed.onSize(Math.round(Math.min(100_000, Math.max(0, height))));
         break;
       }
-      case "appos:keep":
+      case "alto:keep":
         // What the app's page keeps on this device, kept here too (src/lib/kept.ts): WebKit keeps the storage of an
         // app's origin, another site than the shell's, only while Safari or the app runs. No reply.
         void keep(app.id, event.data as Record<string, unknown>);
         break;
-      case "appos:keep-ask": {
+      case "alto:keep-ask": {
         // What this shell kept for the app: its strings, or the values of the keys named. Refused when this device's
         // storage can't keep anything, so the page keeps nothing with the shell.
         const msg = event.data as { id?: unknown; keys?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
         askKept(app.id, msg).then(
-          (values) => post({ type: "appos:keep-ask:reply", id, values }),
-          () => post({ type: "appos:keep-ask:reply", id, error: "unavailable", message: "This device's storage can't keep it." }),
+          (values) => post({ type: "alto:keep-ask:reply", id, values }),
+          () => post({ type: "alto:keep-ask:reply", id, error: "unavailable", message: "This device's storage can't keep it." }),
         );
         break;
       }
-      case "appos:keep-key": {
+      case "alto:keep-key": {
         // The page's device key (src/lib/kept.ts keepKey), for this app and the person signed in here: never used,
         // exported or sent anywhere by the shell. No reply.
         const msg = event.data as { key?: unknown };
         void keyOwner().then((user) => (user === null ? undefined : keepKey(app.id, user, msg)));
         break;
       }
-      case "appos:keep-key-ask": {
+      case "alto:keep-key-ask": {
         // That key, to this frame only (post answers the app's own origin), or null; refused while the sign-in
         // can't be read or storage can't be reached, so the page keeps its own and tells the shell nothing.
         const msg = event.data as { id?: unknown };
@@ -1452,12 +1452,12 @@ export function launch(
         keyOwner()
           .then((user) => (user === null ? Promise.reject(new Error("The sign-in can't be read.")) : askKey(app.id, user)))
           .then(
-            (key) => post({ type: "appos:keep-key-ask:reply", id, key }),
-            () => post({ type: "appos:keep-key-ask:reply", id, error: "unavailable", message: "This device's storage can't keep it." }),
+            (key) => post({ type: "alto:keep-key-ask:reply", id, key }),
+            () => post({ type: "alto:keep-key-ask:reply", id, error: "unavailable", message: "This device's storage can't keep it." }),
           );
         break;
       }
-      case "appos:sign-in-redirect": {
+      case "alto:sign-in-redirect": {
         // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/oauth-signin.ts): the whole tab goes to the file's
         // host's /dbcr/<the app's DID>/start, and nowhere else (no relay). From
         // the person's tap in the app only, with the shell's part (src/lib/dbcr.ts): its client metadata, its
@@ -1465,22 +1465,22 @@ export function launch(
         const msg = event.data as { id?: unknown; url?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
         if (!declares(app.apis, "sign-in")) {
-          post({ type: "appos:sign-in-redirect:reply", id, error: "not-declared", message: notDeclared("sign-in") });
+          post({ type: "alto:sign-in-redirect:reply", id, error: "not-declared", message: notDeclared("sign-in") });
           break;
         }
         if (!clickedIn(iframe) && Date.now() - tappedAt > TAP_MS) {
-          post({ type: "appos:sign-in-redirect:reply", id, error: "needs-user-gesture", message: NEEDS_REDIRECT_GESTURE });
+          post({ type: "alto:sign-in-redirect:reply", id, error: "needs-user-gesture", message: NEEDS_REDIRECT_GESTURE });
           break;
         }
         tappedAt = 0;
         if (!mayAct(app.id)) {
-          post({ type: "appos:sign-in-redirect:reply", id, error: "rate-limited", message: RATE_LIMITED });
+          post({ type: "alto:sign-in-redirect:reply", id, error: "rate-limited", message: RATE_LIMITED });
           break;
         }
         // The file's host's start of a sign-in for this app, which goes on to the provider without the shell seeing where.
         const url = hostSignIn(msg.url, app.bundleId, liveFile?.actor, location.origin);
         if (!url) {
-          post({ type: "appos:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts only at the file's own host, at /dbcr/<the app's DID>/start." });
+          post({ type: "alto:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts only at the file's own host, at /dbcr/<the app's DID>/start." });
           break;
         }
         // Alto's own question, in the shell's own dialog (PermissionPrompts), naming the app and the file the sign-in is
@@ -1501,28 +1501,28 @@ export function launch(
           go: () => {
             // Back to this very address: the app's window on the same file.
             addShellPart(url, location.href);
-            post({ type: "appos:sign-in-redirect:reply", id });
+            post({ type: "alto:sign-in-redirect:reply", id });
             location.assign(url.href);
           },
         })).then((went) => {
-          if (!went) post({ type: "appos:sign-in-redirect:reply", id, error: "declined", message: "The person stayed." });
+          if (!went) post({ type: "alto:sign-in-redirect:reply", id, error: "declined", message: "The person stayed." });
         }, () => {});
         break;
       }
-      case "appos:open-settings": {
+      case "alto:open-settings": {
         const msg = event.data as { id?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
         if (!clickedIn(iframe)) {
           pushLog(app.id, { level: "warn", text: `alto.openSettings() was refused: ${NEEDS_GESTURE}`, time: Date.now() });
-          post({ type: "appos:open-settings:reply", id, error: "needs-user-gesture", message: NEEDS_GESTURE });
+          post({ type: "alto:open-settings:reply", id, error: "needs-user-gesture", message: NEEDS_GESTURE });
           break;
         }
         if (!mayAct(app.id)) {
-          post({ type: "appos:open-settings:reply", id, error: "rate-limited", message: RATE_LIMITED });
+          post({ type: "alto:open-settings:reply", id, error: "rate-limited", message: RATE_LIMITED });
           break;
         }
         openSettings();
-        post({ type: "appos:open-settings:reply", id });
+        post({ type: "alto:open-settings:reply", id });
         break;
       }
     }
@@ -1539,7 +1539,7 @@ export function launch(
       path = "boot-transfer";
       // Copy, so the stored bundle is not detached by the transfer.
       const bundle = app.bundle.slice(0);
-      post({ type: "appos:load", bundle, path: startPath, trust: sandboxTrust(app) }, [bundle]);
+      post({ type: "alto:load", bundle, path: startPath, trust: sandboxTrust(app) }, [bundle]);
     },
     onBootLoaded: handleBootLoaded,
     onBootError: (data) => void handleBootError(data),
@@ -1573,7 +1573,7 @@ export function launch(
       return;
     }
     if (!app.remote) {
-      const warmActors = !startPath?.includes("appos-actor=")
+      const warmActors = !startPath?.includes("alto-actor=")
         ? liveFile?.actor
           ? [liveFile.actor]
           : (liveFile?.actors ?? [])

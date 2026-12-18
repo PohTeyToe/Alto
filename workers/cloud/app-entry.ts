@@ -19,7 +19,7 @@ import { parseResource, parseResourcePath, resourceMetadataUrl, underResource } 
 import { COMPATIBILITY_DATE, configVersion } from "./runtime";
 import { toRunner } from "./runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
-import { APPOS_GATEWAY_KEY } from "./ai";
+import { ALTO_GATEWAY_KEY } from "./ai";
 import { ROOT, baseName, fileAt } from "./drive";
 import { parseGitAddress } from "../dashboard/src/lib/address";
 import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./signed-url";
@@ -53,7 +53,7 @@ function nothingAtAddress(origin: string, pathname: string, invalid = false): Re
 /** Requests at an address whose body AppEntry streamed on to a runner, which reads it (workers/cloud/bodies.ts). */
 const streamedOn = new WeakSet<Request>();
 
-/** x-appos-client-version: the display version, percent-encoded by the shell (dot-numbers pass unchanged). */
+/** x-alto-client-version: the display version, percent-encoded by the shell (dot-numbers pass unchanged). */
 function clientVersion(raw: string): string | undefined {
   let v: string;
   try {
@@ -64,7 +64,7 @@ function clientVersion(raw: string): string | undefined {
   return isDisplayVersion(v) ? v : undefined;
 }
 
-/** x-appos-client-build: a positive integer in decimal. */
+/** x-alto-client-build: a positive integer in decimal. */
 function clientBuild(raw: string): number | undefined {
   return /^[1-9][0-9]{0,9}$/.test(raw) ? parseBuild(Number(raw)) : undefined;
 }
@@ -140,8 +140,8 @@ function forwardedHeaders(request: Request): Headers {
   return headers;
 }
 
-/** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-appos-client-* headers. */
-const CLIENT_PARAMS = new Set(["appos_v", "appos_b", "appos_h", ROLE_CAP_PARAM]);
+/** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-alto-client-* headers. */
+const CLIENT_PARAMS = new Set(["alto_v", "alto_b", "alto_h", ROLE_CAP_PARAM]);
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -219,12 +219,12 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) {
       return fail("too-big", "Request bodies are capped at 1 MB.", 413);
     }
-    const version = clientVersion(request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "");
-    const build = clientBuild(request.headers.get("x-appos-client-build") ?? url.searchParams.get("appos_b") ?? "");
-    const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
+    const version = clientVersion(request.headers.get("x-alto-client-version") ?? url.searchParams.get("alto_v") ?? "");
+    const build = clientBuild(request.headers.get("x-alto-client-build") ?? url.searchParams.get("alto_b") ?? "");
+    const hash = request.headers.get("x-alto-client-hash") ?? url.searchParams.get("alto_h") ?? "";
     // A file another app shows (alto.embedFile) runs as a viewer at most: the cap only lowers, so any caller may send it.
     const viewerOnly = (request.headers.get(ROLE_CAP_HEADER) ?? url.searchParams.get(ROLE_CAP_PARAM)) === "viewer";
-    // The platform's, as the x-appos-client-* headers are (forwardedHeaders): app code never sees them in its URL.
+    // The platform's, as the x-alto-client-* headers are (forwardedHeaders): app code never sees them in its URL.
     url.search = withoutParams(url.search, CLIENT_PARAMS);
     if (target.kind === "server") return this.#server(request, url, claims, hash, target.path, !direct && claims.via !== "cli");
     if (target.kind === "network") {
@@ -280,7 +280,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     };
     // Nothing the frame sent about identity reaches the app.
     const headers = forwardedHeaders(request);
-    headers.set("x-appos-call", JSON.stringify(call));
+    headers.set("x-alto-call", JSON.stringify(call));
     // No file after all (the runner wrote no room): its Drive entry goes, so the name is free again.
     const unmake = async () => {
       if (target.kind !== "create") return;
@@ -333,7 +333,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    *     for the app to check (AppRunner #openWebRequest). Any other bearer never goes there;
    *   - anything else: the 401 with Alto's OAuth challenge (nothingAtAddress), the same whether a file is there or
    *     not, and whatever refused it.
-   * Nothing a client sent as x-appos-* goes on.
+   * Nothing a client sent as x-alto-* goes on.
    */
   async #atAddress(request: Request, url: URL): Promise<Response> {
     const h = request.headers;
@@ -357,7 +357,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: address.route };
     const call: Call = { app: hit.app, user: "", target, client: {}, open: true };
     const headers = appHeaders(h, { authorization: true });
-    headers.set("x-appos-call", JSON.stringify(call));
+    headers.set("x-alto-call", JSON.stringify(call));
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) streamedOn.add(request);
     const res: Response = await toRunner(
@@ -416,7 +416,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       const v = h.get(k);
       if (v !== null) headers.set(k, v);
     }
-    headers.set("x-appos-session-call", JSON.stringify({ user: claims.sub, grant: claims.gid, client: claims.client_id, exp: claims.exp }));
+    headers.set("x-alto-session-call", JSON.stringify({ user: claims.sub, grant: claims.gid, client: claims.client_id, exp: claims.exp }));
     const res: Response = await this.ctx.exports.AgentSession.getByName(id).fetch(new Request(`https://appos-cloud.internal${asked}`, { method: request.method, headers, body }));
     if (res.headers.get(AGENT_REFUSED) !== null) {
       await res.body?.cancel().catch(() => {});
@@ -457,7 +457,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const { exp, grant } = signed;
     const call: Call = { app: hit.app, user: "", target, client: {}, signed: { exp, grant } };
     const headers = forwardedHeaders(request);
-    headers.set("x-appos-call", JSON.stringify(call));
+    headers.set("x-alto-call", JSON.stringify(call));
     const res: Response = await toRunner(
       () => appRunner(this.ctx.exports, keptDid(hit.app), target),
       () => new Request(url, { method: request.method, headers, redirect: "manual" }),
@@ -529,7 +529,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     };
     // As the shell's: no credentials, nothing the platform sets.
     const headers = forwardedHeaders(request);
-    headers.set("x-appos-call", JSON.stringify(call));
+    headers.set("x-alto-call", JSON.stringify(call));
     // A body read here goes on with its own length.
     if (body instanceof Uint8Array) for (const k of ["content-length", "transfer-encoding"]) headers.delete(k);
     const res: Response = await toRunner(
@@ -549,7 +549,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   /**
    * The app's server Worker: its alto.server module, the build the client runs,
    * one stateless Worker per build, secrets revision, runtime version and user (the loader's key). It gets the app's
-   * secrets as env, the verified user as x-appos-user, and the network its
+   * secrets as env, the verified user as x-alto-user, and the network its
    * manifest lists plus Alto's AI gateway (Gateway, props.user). A call its person's shell didn't send (`fromShell`)
    * runs only a build whose network adds no host to what they allowed (server-network.ts).
    */
@@ -583,17 +583,17 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const userTag = (await sha256Hex(new TextEncoder().encode(claims.sub))).slice(0, 32);
     // The config but the code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
     const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
-    const worker = this.env.LOADER.get(`appos-server:${configVersion(config)}:${hash}:${secrets.rev}:${userTag}`, async () => ({
+    const worker = this.env.LOADER.get(`alto-server:${configVersion(config)}:${hash}:${secrets.rev}:${userTag}`, async () => ({
       ...config,
       modules: { "server.js": { js: code } },
-      env: { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...secrets.values },
+      env: { AI_GATEWAY_API_KEY: ALTO_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
         props: { allow: record.network, app: record.did, user: claims.sub, ...(record.apis ? { apis: record.apis } : {}) },
       }),
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
     }));
     const headers = forwardedHeaders(request);
-    headers.set("x-appos-user", claims.sub);
+    headers.set("x-alto-user", claims.sub);
     const target = new URL(path + url.search, `https://${claims.lbl}.apps.auiusercontent.com`);
     const write = !["GET", "HEAD"].includes(request.method);
     let res: Response;

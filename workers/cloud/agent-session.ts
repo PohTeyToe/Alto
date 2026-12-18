@@ -7,7 +7,7 @@
 //     their Drive for files.list's available files;
 //   - the Cloud log.
 // Its agents' sign-ins and refreshes are the token endpoint's (oauth-routes.ts runnerOf names this object for a
-// session's grants), and its MCP server is AppEntry's to reach, only with a token it checked (x-appos-session-call).
+// session's grants), and its MCP server is AppEntry's to reach, only with a token it checked (x-alto-session-call).
 import { appRunner, keptDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { AgentView } from "./agents";
@@ -119,11 +119,11 @@ export class AgentSession extends DurableObject<Env> {
     return this.#core.alarm();
   }
 
-  /** The session's MCP server, for a caller AppEntry checked the token of (x-appos-session-call). */
+  /** The session's MCP server, for a caller AppEntry checked the token of (x-alto-session-call). */
   async fetch(request: Request): Promise<Response> {
     let caller: SessionCaller;
     try {
-      caller = JSON.parse(request.headers.get("x-appos-session-call") ?? "") as SessionCaller;
+      caller = JSON.parse(request.headers.get("x-alto-session-call") ?? "") as SessionCaller;
     } catch {
       return new Response(JSON.stringify({ error: "bad-call" }), { status: 400, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
@@ -152,7 +152,7 @@ function upstream(exports: any, f: OpenFile, message: unknown, session: { id: st
     () =>
       new Request(`https://appos-cloud.internal/v1/actor/${f.lw}/mcp`, {
         method: "POST",
-        headers: { "x-appos-call": JSON.stringify(call), "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
+        headers: { "x-alto-call": JSON.stringify(call), "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
         body,
         ...(signal ? { signal } : {}),
       }),

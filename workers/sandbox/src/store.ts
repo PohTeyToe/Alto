@@ -30,9 +30,9 @@ const HIGHEST_KEY = "highest";
 /** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
 const REMOTE_KEY = "remote";
 
-/** An unsigned bundle from the parent's own URL (appos:load-url). Never alongside a signed one. */
+/** An unsigned bundle from the parent's own URL (alto:load-url). Never alongside a signed one. */
 const URL_BUNDLE_KEY = "url-bundle";
-/** A signed bundle read by ranges from its URL (appos:load-range, swbn/range.ts). Never alongside another kind. */
+/** A signed bundle read by ranges from its URL (alto:load-range, swbn/range.ts). Never alongside another kind. */
 const RANGE_KEY = "range";
 
 export interface RangeMeta {
@@ -250,7 +250,7 @@ export async function openStore(): Promise<IDBDatabase> {
  * Erasing the origin takes it with the rest (erase.ts).
  */
 const META_COPY = "appos-meta";
-const metaCopyUrl = () => `${location.origin}/__appos/meta-copy`;
+const metaCopyUrl = () => `${location.origin}/__alto/meta-copy`;
 
 const BYTES = "$bytes";
 function encodeMeta(entries: [string, unknown][]): string {
@@ -475,8 +475,8 @@ export async function raiseFloor(db: IDBDatabase, floor: number | undefined): Pr
 }
 
 /**
- * Makes the stored signed bundle `hash` match no open (appos:open), so the next one asks the parent for the bundle
- * again (appos:need-bundle): for one installed whole whose files went from Cache Storage. The bundle sent again is
+ * Makes the stored signed bundle `hash` match no open (alto:open), so the next one asks the parent for the bundle
+ * again (alto:need-bundle): for one installed whole whose files went from Cache Storage. The bundle sent again is
  * checked against the parent's records (boot.ts `trust`).
  */
 export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<void> {

@@ -1,4 +1,4 @@
-// What an app's page keeps on this device, kept by the shell too (`appos:keep`). An app runs
+// What an app's page keeps on this device, kept by the shell too (`alto:keep`). An app runs
 // on its own sandbox origin, another site than the shell, and WebKit (Safari, every iOS web view) keeps a cross-site
 // frame's localStorage and IndexedDB in memory only: a reload of the page finds them, a restart of Safari or of the app
 // doesn't. The shell's page is first-party, so its IndexedDB lasts; the page tells it what must survive (the Board: its
@@ -16,7 +16,7 @@
 // A private contract with the Board (its apps/board/src/ui/keep-frame.ts is the page's side), so @alto-os/sdk has no
 // call for it, and this header is its description. It becomes an SDK function when a second app needs it.
 //
-// The page's device key (`appos:keep-key`, AUI-512; the Board's key that signs its owner's words for their agent),
+// The page's device key (`alto:keep-key`, AUI-512; the Board's key that signs its owner's words for their agent),
 // apart from the rest:
 //
 // - `keepKey(appId, user, { key })`: the CryptoKey pair itself, as structured clone carries it, so its private key
@@ -114,7 +114,7 @@ function inTurn<T>(appId: string, fn: () => Promise<T>): Promise<T> {
   return p;
 }
 
-/** The page's `appos:keep`: kept, replaced, or dropped. Never rejects. */
+/** The page's `alto:keep`: kept, replaced, or dropped. Never rejects. */
 export function keep(appId: string, d: { key?: unknown; value?: unknown }): Promise<void> {
   const key = keyOf(d.key);
   const v = d.value;
@@ -134,7 +134,7 @@ export function keep(appId: string, d: { key?: unknown; value?: unknown }): Prom
   }).catch(() => {});
 }
 
-/** The page's `appos:keep-ask`: what the app kept. Rejects when the storage can't be reached. */
+/** The page's `alto:keep-ask`: what the app kept. Rejects when the storage can't be reached. */
 export function ask(appId: string, d: { keys?: unknown }): Promise<Record<string, string | Blob>> {
   return inTurn(appId, async () => {
     const out: Record<string, string | Blob> = {};
@@ -182,7 +182,7 @@ function isDeviceKey(v: unknown): v is CryptoKeyPair {
 /** The device key's own turn, so its ask never waits behind a file being kept. */
 const keyTurn = (appId: string) => `${appId}${SEP}key`;
 
-/** The page's `appos:keep-key`: its device key, for this app and `user` (the signed-in person), in place of any before. Never rejects. */
+/** The page's `alto:keep-key`: its device key, for this app and `user` (the signed-in person), in place of any before. Never rejects. */
 export function keepKey(appId: string, user: string, d: { key?: unknown }): Promise<void> {
   const pair = d.key;
   if (!isDeviceKey(pair)) return Promise.resolve();
@@ -190,7 +190,7 @@ export function keepKey(appId: string, user: string, d: { key?: unknown }): Prom
   return inTurn(keyTurn(appId), () => run("readwrite", (s) => (s.put(kept, appId + SEP + user), () => {}), KEYS)).catch(() => {});
 }
 
-/** The page's `appos:keep-key-ask`: the pair kept for this app and `user`, or null. Rejects when the storage can't be reached. */
+/** The page's `alto:keep-key-ask`: the pair kept for this app and `user`, or null. Rejects when the storage can't be reached. */
 export function askKey(appId: string, user: string): Promise<CryptoKeyPair | null> {
   return inTurn(keyTurn(appId), async () => {
     const kept = await run(

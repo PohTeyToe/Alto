@@ -4,7 +4,7 @@
 // labelInSalted(id, origin, salt) with `salt` (the salt never leaves this page), whose boot page checks every
 // signature and the identity before it serves a byte. That origin is this
 // page's copy of the app: no other page, same-site ones included, opens it. The host then answers the app's
-// capability calls (appos:ai, appos:permission) with its own services and
+// capability calls (alto:ai, alto:permission) with its own services and
 // default permissions.
 //
 // A signed bundle at an https URL loads as Alto loads the apps their host
@@ -18,17 +18,17 @@
 //
 // A host page that is itself framed (an Alto app's page, or a site inside
 // another) runs the app the same way (workers/sandbox/src/frame-policy.ts and
-// frame-policy.md), and answers none of its asks: appos:ai and appos:permission go up to this page's
+// frame-policy.md), and answers none of its asks: alto:ai and alto:permission go up to this page's
 // own parent as this page's, so Alto asks the person and meters the spend.
 //
 // Booting it is the loader's (loader.ts: the bundle read, the direct open, trust, the build pin, the reveal at
 // first paint); what is here is the embed's half, its answers to the app:
-//   app  -> host  appos:ai [port], appos:permission { id, cap, request? }, appos:log …
-//   app  -> host  appos:hello   answered with the app and `site: true` (no file, no shell chrome), and where the
+//   app  -> host  alto:ai [port], alto:permission { id, cap, request? }, alto:log …
+//   app  -> host  alto:hello   answered with the app and `site: true` (no file, no shell chrome), and where the
 //                 host's DBAT broker is with `unstable_dbat` (dbat.ts)
-//   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
-//   app  -> host  appos:open-settings, appos:voice
-//   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
+//   app  -> host  alto:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
+//   app  -> host  alto:open-settings, alto:voice
+//   host -> frame alto:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
 import { ownSandbox, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { loadApp, loadBundle, type EmbeddedApp, type RemoteSrc, type AppSource } from "./loader.ts";
@@ -247,13 +247,13 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       };
       const onReply = (e: MessageEvent) => {
         const d = e.data as { type?: unknown; id?: unknown; state?: unknown } | null;
-        if (e.source !== window.parent || d?.type !== "appos:permission:reply" || d.id !== upId) return;
+        if (e.source !== window.parent || d?.type !== "alto:permission:reply" || d.id !== upId) return;
         done(d.state === "granted" || d.state === "prompt" ? d.state : "denied");
       };
       const stop = () => done("denied");
       window.addEventListener("message", onReply);
       abort.signal.addEventListener("abort", stop);
-      window.parent.postMessage({ type: "appos:permission", id: upId, cap: "ai", request }, "*");
+      window.parent.postMessage({ type: "alto:permission", id: upId, cap: "ai", request }, "*");
     });
 
   // What every app's frame gets (copying, the wake lock) and what the app declared (alto.permissions) go in before the
@@ -303,34 +303,34 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       const id = typeof data.id === "string" ? data.id : "";
       const declaresClipboard = !!declared?.includes("clipboard-read");
       switch (type) {
-        case "appos:hello": {
+        case "alto:hello": {
           // A site's frame: no file, no shell chrome (markSpace 0), and the app can tell where it runs (alto.onSite).
-          const reply = { type: "appos:hello:reply", id, did: current.id, ...(current.name !== "This app" && { name: current.name }), version: "0", site: true };
+          const reply = { type: "alto:hello:reply", id, did: current.id, ...(current.name !== "This app" && { name: current.name }), version: "0", site: true };
           // An app on this page's own app (nested) has no broker here: its token is its shell's to give, above.
           const broker = nested ? undefined : live.unstable_dbat;
           if (!broker) post(reply);
           else void brokerHello(broker).then((dbat) => !destroyed && post({ ...reply, ...(dbat && { dbat }) }));
           return;
         }
-        case "appos:error-report": {
+        case "alto:error-report": {
           const to = live.forwardErrors;
           if (to) reports.file({ host: new URL(to, location.href).href, app: current.id }, data.report);
           return;
         }
-        case "appos:log":
+        case "alto:log":
           live.onLog?.({ level: String(data.level ?? "log"), text: String(data.text ?? ""), time: Number(data.time) || Date.now() });
           return;
-        case "appos:ai": {
+        case "alto:ai": {
           const port = event.ports[0];
           if (!port) return;
           // Nested: the call goes up as this page's own, so Alto (or the site on top) asks and meters it.
           // To this page's parent, whichever origin it is: it holds this page's frame for as long as the page lives.
-          if (nested) window.parent.postMessage({ type: "appos:ai" }, "*", [port]);
+          if (nested) window.parent.postMessage({ type: "alto:ai" }, "*", [port]);
           else cleanups.push(serveAiPort(port, live.services?.ai, () => allowed(current, "ai"), budgetOf(current)));
           return;
         }
-        case "appos:permission": {
-          const reply = (body: Record<string, unknown>) => post({ type: "appos:permission:reply", id, ...body });
+        case "alto:permission": {
+          const reply = (body: Record<string, unknown>) => post({ type: "alto:permission:reply", id, ...body });
           if (data.cap === "clipboard") {
             // Only for an app that declares it. Nested, no: the page above can't be asked to let this page's frame read.
             if (!declaresClipboard || nested) reply({ state: "denied" });
@@ -351,10 +351,10 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           else reply({ state: state("ai") });
           return;
         }
-        case "appos:open-settings":
-          post({ type: "appos:open-settings:reply", id });
+        case "alto:open-settings":
+          post({ type: "alto:open-settings:reply", id });
           return;
-        case "appos:voice": {
+        case "alto:voice": {
           // Voice speaks in events (@alto-os/sdk's transcribe).
           const port = event.ports[0];
           port?.postMessage({ event: "error", code: "unavailable", message: "This site doesn't offer voice to embedded apps." });

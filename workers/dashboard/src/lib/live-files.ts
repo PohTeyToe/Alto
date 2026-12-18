@@ -304,13 +304,13 @@ async function noteRemoved(appId: string, liveFileId: string) {
   await req(s.put([...new Set([...list, liveFileId])].slice(-REMOVED_MAX), REMOVED_PREFIX + appId));
 }
 
-/** Live files of this app deleted since it last ran, without clearing them (used by `<head>` `appos:hello` preflight). */
+/** Live files of this app deleted since it last ran, without clearing them (used by `<head>` `alto:hello` preflight). */
 export async function peekRemoved(appId: string): Promise<string[]> {
   const s = await store("readonly", META);
   return ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
 }
 
-/** Forgets removed files the app says it deleted the data of (appos:removed-done, from an SDK that says so). */
+/** Forgets removed files the app says it deleted the data of (alto:removed-done, from an SDK that says so). */
 export async function ackRemoved(appId: string, ids: readonly string[]): Promise<void> {
   const done = new Set(ids);
   const s = await store("readwrite", META);

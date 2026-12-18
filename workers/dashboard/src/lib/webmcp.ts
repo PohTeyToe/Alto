@@ -52,9 +52,9 @@ export function registerWebMcpTools(tools: (ToolDef & { execute: ToolImpl })[]):
     for (const tool of wrapped) {
       try {
         const r = mc.registerTool(tool, { signal: controller.signal });
-        if (r instanceof Promise) r.catch((e) => console.warn(`[appos] WebMCP ${tool.name}:`, e));
+        if (r instanceof Promise) r.catch((e) => console.warn(`[alto] WebMCP ${tool.name}:`, e));
       } catch (e) {
-        console.warn(`[appos] WebMCP ${tool.name}:`, e);
+        console.warn(`[alto] WebMCP ${tool.name}:`, e);
       }
     }
     return () => {

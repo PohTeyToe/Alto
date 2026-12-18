@@ -453,7 +453,7 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
     }
     return (await moveLiveFileTo(id, actor))?.actor;
   };
-  return navigator.locks ? navigator.locks.request(`appos:move-file:${id}`, move) : move();
+  return navigator.locks ? navigator.locks.request(`alto:move-file:${id}`, move) : move();
 }
 
 /**

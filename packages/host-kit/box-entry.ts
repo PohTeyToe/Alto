@@ -11,7 +11,7 @@ import { PLATFORM_CALLS, fromWire, toWire } from "./box-wire.ts";
 import { durableStorage } from "./durable-sql.ts";
 
 /** The header on the host's own calls (box.ts's CALL_HEADER), which a client's request never keeps. */
-const CALL_HEADER = "x-appos-call";
+const CALL_HEADER = "x-alto-call";
 /** The binding in the box's env whose fetch reaches the host's platform (box.ts BOX_PLATFORM). Not in the class's env. */
 const PLATFORM_BINDING = "ALTO_PLATFORM";
 /** The LiveWorker's storage: one SQLite file in the box's folder, its working directory. */
@@ -45,7 +45,7 @@ let host: Binding | undefined;
 async function platformOf(binding: Binding | undefined): Promise<object> {
   const offered = new Set<string>();
   if (binding) {
-    const answer: unknown = await (await binding.fetch("http://appos.invalid/")).json();
+    const answer: unknown = await (await binding.fetch("http://alto.invalid/")).json();
     const methods = typeof answer === "object" && answer !== null && "methods" in answer ? answer.methods : undefined;
     if (!Array.isArray(methods)) throw new Error("The host's platform didn't say which calls it offers.");
     for (const name of methods) if (PLATFORM_CALLS.includes(name)) offered.add(name);
@@ -61,7 +61,7 @@ async function platformOf(binding: Binding | undefined): Promise<object> {
 }
 
 async function ask(binding: Binding, name: string, args: unknown[]): Promise<unknown> {
-  const response = await binding.fetch(`http://appos.invalid/${name}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toWire(args)) });
+  const response = await binding.fetch(`http://alto.invalid/${name}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toWire(args)) });
   const answer: unknown = await response.json();
   if (typeof answer === "object" && answer !== null) {
     if ("error" in answer && typeof answer.error === "string") throw new Error(answer.error);

@@ -114,7 +114,7 @@ function keyPem(app) {
 }
 
 async function readDoc(did) {
-  const res = await fetcher(`/__appos/did?id=${encodeURIComponent(did)}`);
+  const res = await fetcher(`/__alto/did?id=${encodeURIComponent(did)}`);
   return res.ok ? res.json() : undefined;
 }
 

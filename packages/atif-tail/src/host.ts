@@ -18,7 +18,7 @@
 //                                                the tailer's bearer token
 //                    GET  /files/<path>/chunks   { acked }: where the tailer sends from
 //                    GET  /blobs/<digest>        a tool output in full, where a step holds its first 16K characters
-//                    GET  /, /assets/<file>      the viewer (viewer/dist), and /__appos/fonts/<file> its fonts: the
+//                    GET  /, /assets/<file>      the viewer (viewer/dist), and /__alto/fonts/<file> its fonts: the
 //                                                viewer's one root-absolute URL (alto-ui's fonts.css), so under a
 //                                                path (serve.ts) the server's root answers it
 //
@@ -187,7 +187,7 @@ interface HostOptions {
   trace: Trace;
   /** The tailer's bearer token for POST /files. */
   token: string;
-  /** The built viewer (viewer/dist), and alto-ui's fonts folder, which its CSS loads some faces from (/__appos/fonts). */
+  /** The built viewer (viewer/dist), and alto-ui's fonts folder, which its CSS loads some faces from (/__alto/fonts). */
   viewer: string;
   fonts: string;
   /** Whole tool outputs by digest, and the chunk documents mounted: the publisher's, read by the routes and commands. */
@@ -244,7 +244,7 @@ const TraceHost = resource(({ trace, token, viewer, fonts, blobs, mounted }: Hos
     },
     { method: "GET", path: "/", handler: () => file("index.html") },
     { method: "GET", path: "/assets/:file", handler: (_, { params }) => file(join("assets", params.file!)) },
-    { method: "GET", path: "/__appos/fonts/:file", handler: (_, { params }) => file(params.file!, fonts) },
+    { method: "GET", path: "/__alto/fonts/:file", handler: (_, { params }) => file(params.file!, fonts) },
   ];
   return { state, commands, routes };
 });

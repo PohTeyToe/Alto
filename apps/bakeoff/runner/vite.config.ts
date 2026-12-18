@@ -50,7 +50,7 @@ export default defineConfig({
     kitCli(),
     {
       // kit.ts ships Alto's SDK built (packages/sdk/dist), so it's built fresh before kit.ts reads it.
-      name: "appos-build",
+      name: "alto-build",
       buildStart: () => void execFileSync("pnpm", ["client:build"], { cwd: `${import.meta.dirname}/../../..` }),
     },
   ],

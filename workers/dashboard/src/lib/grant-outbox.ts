@@ -55,7 +55,7 @@ export function onOutboxChanged(fn: (did: string, cap: AccountCap) => void): () 
   return () => listeners.delete(fn);
 }
 const tell = (did: string, cap: AccountCap) => listeners.forEach((fn) => fn(did, cap));
-const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("appos-grant-outbox") : undefined;
+const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("alto-grant-outbox") : undefined;
 /** Here and in every other tab: the list changed, read it again. */
 /** What the account took for an op, if it wrote anything: every tab's kept answer takes it before the op goes. */
 type Taken = { policy: Policy | null } | undefined;
@@ -174,7 +174,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
 
 /** Runs fn as the one tab sending (navigator.locks); where there are no locks, as this tab alone. */
-const alone = (fn: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request("appos-grant-outbox", fn) : fn());
+const alone = (fn: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request("alto-grant-outbox", fn) : fn());
 
 /**
  * Sends the signed-in account's ops, oldest first. Order holds within one app and capability: a refused op holds back

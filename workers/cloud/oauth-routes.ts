@@ -88,7 +88,7 @@ interface OAuthDeps {
  * limit. Its /api/cloud proxy builds every request's headers itself and never sets it, so registration, tokens and
  * revocation are served only through that route.
  */
-export const OAUTH_FRONT = "x-appos-oauth-front";
+export const OAUTH_FRONT = "x-alto-oauth-front";
 
 /** OAuth's answers (RFC 6749 §5.1 asks for Pragma too). */
 const ok = (body: unknown, status = 200, extra: Record<string, string> = {}) => json(body, status, { Pragma: "no-cache", ...extra });

@@ -41,7 +41,7 @@ export function reactRuntime(): Plugin {
   let integrity: string;
   let used = false;
   return {
-    name: "appos-react-runtime",
+    name: "alto-react-runtime",
     apply: "build",
     enforce: "pre",
     async config(config) {
@@ -78,7 +78,7 @@ export function reactTemplate(): Plugin {
   let root: string;
   let dev: boolean;
   return {
-    name: "appos-react-template",
+    name: "alto-react-template",
     configResolved(config) {
       root = config.root;
       dev = config.command === "serve";

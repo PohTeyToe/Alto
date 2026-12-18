@@ -49,7 +49,7 @@ async function failure(res: Response): Promise<ConnectionError> {
 
 /**
  * `host`: a saved host that runs agent sessions (saved-hosts.ts sessionHosts), whose own custom connections its
- * sessions open (`/appos-host/v1/connections/custom…`, the same bodies); none: the Alto account's.
+ * sessions open (`/alto-host/v1/connections/custom…`, the same bodies); none: the Alto account's.
  */
 async function post<T>(path: string, body: unknown, host?: string): Promise<T> {
   const res = host ? await hostSessionCall(host, "POST", `/connections${path}`, body) : await call(path, { method: "POST", body: JSON.stringify(body) });

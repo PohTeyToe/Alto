@@ -2,7 +2,7 @@
 import { Cancel01Icon, Layers01Icon, PlayIcon, Route01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { cx, Icon } from "alto-ui/kit";
 import type { ReactNode } from "react";
-import design from "../../../.claude/skills/appos-app/design.md?raw";
+import design from "../../../.claude/skills/alto-app/design.md?raw";
 import { Doc } from "./doc";
 
 const PAIRS: { rule: string; yes: ReactNode; no: ReactNode }[] = [

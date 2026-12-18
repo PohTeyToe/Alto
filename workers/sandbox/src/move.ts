@@ -4,11 +4,11 @@
 // origin:
 //
 //   new origin's boot page (boot.ts)        frames MOVE_PATH on the old origin (config.ts movedFrom: the label's first 26)
-//   old origin (move-page.ts)   -> parent   appos:move-ready
-//   new                         -> old      appos:move-out, or appos:move-drop when the new copy is being erased
-//   old                         -> new      appos:move-out { data? } (data once: none after it moved), appos:move-dropped,
-//                                           appos:move-refused (not that origin's app), appos:move-failed (try again)
-//   new                         -> old      appos:move-done, once the data is stored; old -> new appos:move-noted
+//   old origin (move-page.ts)   -> parent   alto:move-ready
+//   new                         -> old      alto:move-out, or alto:move-drop when the new copy is being erased
+//   old                         -> new      alto:move-out { data? } (data once: none after it moved), alto:move-dropped,
+//                                           alto:move-refused (not that origin's app), alto:move-failed (try again)
+//   new                         -> old      alto:move-done, once the data is stored; old -> new alto:move-noted
 //
 // Both ends check the other by the origin the browser reports. The old origin answers only the origin its own records
 // say its app runs on now: the whole label of the app and parent (labelIn) or chain (labelInChain) it was bound to,
@@ -20,7 +20,7 @@
 // where it is unset, so what the app already wrote on the new origin wins. Not Cache Storage (the sandbox's copies of the
 // app's files, and caches), cookies, sessionStorage, the service worker or the companion origin's storage (the
 // extension host's, which it rebuilds). The old origin keeps its data, marked moved, so it is handed over once; erasing
-// the new copy (appos:erase) erases the old one too. While a move is due (store.ts moveDue: never tried,
+// the new copy (alto:erase) erases the old one too. While a move is due (store.ts moveDue: never tried,
 // or failed long enough ago: 1 minute, x4 each time, then daily), the service worker turns down the parent's quick opens (sw.ts
 // quickOpen), so the open goes through the boot page, which tries it. A boot that fails records it, so the app it then
 // opens (by that same quick open) and the next opens run as they are until the next try is due.
@@ -63,7 +63,7 @@ export function serveMove(): void {
     busy = true;
     void answer(e.origin, (e.data as { type?: unknown } | null)?.type).finally(() => (busy = false));
   });
-  window.parent.postMessage({ type: "appos:move-ready" }, "*");
+  window.parent.postMessage({ type: "alto:move-ready" }, "*");
 }
 
 async function answer(asker: string, type: unknown): Promise<void> {
@@ -71,22 +71,22 @@ async function answer(asker: string, type: unknown): Promise<void> {
   let db: IDBDatabase | undefined;
   try {
     db = await sandboxStore();
-    if (!db || !(await movesTo(db, asker))) return reply({ type: "appos:move-refused" });
-    if (type === "appos:move-drop") {
+    if (!db || !(await movesTo(db, asker))) return reply({ type: "alto:move-refused" });
+    if (type === "alto:move-drop") {
       db.close();
       db = undefined;
       await eraseOrigin();
-      return reply({ type: "appos:move-dropped" });
+      return reply({ type: "alto:move-dropped" });
     }
-    if (type === "appos:move-done") {
+    if (type === "alto:move-done") {
       await writeMoved(db);
-      return reply({ type: "appos:move-noted" });
+      return reply({ type: "alto:move-noted" });
     }
-    if (type !== "appos:move-out") return;
-    if (await readMoved(db)) return reply({ type: "appos:move-out" });
-    reply({ type: "appos:move-out", data: await packOrigin() });
+    if (type !== "alto:move-out") return;
+    if (await readMoved(db)) return reply({ type: "alto:move-out" });
+    reply({ type: "alto:move-out", data: await packOrigin() });
   } catch {
-    reply({ type: "appos:move-failed" });
+    reply({ type: "alto:move-failed" });
   } finally {
     db?.close();
   }
@@ -127,27 +127,27 @@ export function fromOldOrigin(drop: boolean, onData?: () => void): Promise<boole
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || e.origin !== old) return;
       const d = e.data as { type?: unknown; data?: OriginData } | null;
-      if (d?.type === "appos:move-ready") {
+      if (d?.type === "alto:move-ready") {
         clearTimeout(timer);
         // Erasing waits on this with the person watching (the parent gives the whole erase 60 s): an old origin that
         // doesn't say it's gone in time stays as it is, marked moved, so its data never comes over (erase-copy.ts).
         timer = setTimeout(() => finish(false), drop ? DROP_MS : DATA_MS);
-        post(drop ? "appos:move-drop" : "appos:move-out");
-      } else if (d?.type === "appos:move-out" && !drop) {
+        post(drop ? "alto:move-drop" : "alto:move-out");
+      } else if (d?.type === "alto:move-out" && !drop) {
         if (!d.data) return finish(true);
         onData?.();
         unpackOrigin(d.data).then(
           () => {
-            // The data is here: a lost appos:move-noted only means the old origin may offer it again, which adds nothing.
-            post("appos:move-done");
+            // The data is here: a lost alto:move-noted only means the old origin may offer it again, which adds nothing.
+            post("alto:move-done");
             clearTimeout(timer);
             timer = setTimeout(() => finish(true), NOTED_MS);
           },
           () => finish(false),
         );
-      } else if (d?.type === "appos:move-noted" || d?.type === "appos:move-dropped" || d?.type === "appos:move-refused") {
+      } else if (d?.type === "alto:move-noted" || d?.type === "alto:move-dropped" || d?.type === "alto:move-refused") {
         finish(true);
-      } else if (d?.type === "appos:move-failed") {
+      } else if (d?.type === "alto:move-failed") {
         finish(false);
       }
     };

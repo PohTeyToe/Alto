@@ -546,7 +546,7 @@ export function overLimitMessage(limit: SpendLimit): string {
 export const NO_KEY_MESSAGE = "Add your AI key in Alto Settings.";
 
 /**
- * A finish part with what the call cost, for the app (alto.LanguageModel's usage): providerMetadata.appos =
+ * A finish part with what the call cost, for the app (alto.LanguageModel's usage): providerMetadata.alto =
  * { model, costUsd }, the call's meter's cost, so the app is told what its limit is charged (a call cut off upstream
  * too, whose finish part has no counts). Run meter.part(part) first. `called` is the model called, else the app's hint,
  * which prices it until the stream names the one that answered; with neither it is priced as the dearest. Other parts
@@ -556,6 +556,6 @@ export function withCost<P extends { type: string; providerMetadata?: unknown }>
   if (part.type !== "finish") return part;
   const model = meter.answeredBy() ?? called;
   const meta = (part.providerMetadata && typeof part.providerMetadata === "object" ? part.providerMetadata : {}) as Record<string, unknown>;
-  const appos = { ...(model ? { model } : {}), costUsd: meter.cost(model ?? "") / 1e6 };
-  return { ...part, providerMetadata: { ...meta, appos } };
+  const alto = { ...(model ? { model } : {}), costUsd: meter.cost(model ?? "") / 1e6 };
+  return { ...part, providerMetadata: { ...meta, alto } };
 }

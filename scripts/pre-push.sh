@@ -76,7 +76,7 @@ done
 if [ "$status" = 0 ] && [ -n "${main_sha-}" ]; then
   case ${2-} in
   # The repo on GitHub.
-  *assistant-ui/alto | *assistant-ui/alto.git) (curl -s -m 2 -H "x-appos-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
+  *assistant-ui/alto | *assistant-ui/alto.git) (curl -s -m 2 -H "x-alto-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
   esac
 fi
 exit "$status"

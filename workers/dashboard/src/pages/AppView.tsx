@@ -381,11 +381,11 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   }, [showing]);
   // The pane the route names (the main window) shows its app's page in the URL, and
   // follows the URL when back, forward or a link moves it (src/lib/app-url.ts). `at`: the page the app last said it
-  // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
+  // is on (alto:location), cleaned; undefined before it says, or when its path doesn't pass.
   const routed = active && !side;
   const at = useRef<string | undefined>(undefined);
   // The app's own history state on that page, and whether the shell owns the page's history: the pane the route names
-  // does (inject.ts appos:own-history), so each in-app step is a step of the shell's that names its page (showInUrl).
+  // does (inject.ts alto:own-history), so each in-app step is a step of the shell's that names its page (showInUrl).
   const atState = useRef<unknown>(null);
   const ownsHistory = useRef(routed);
   ownsHistory.current = routed;
@@ -564,7 +564,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           showInUrl(id, at.current, navigateNow.current, step);
           // A page that just loaded hasn't heard yet whether the shell owns its history.
           if (step.owned !== undefined && step.owned !== ownsHistory.current)
-            iframe.contentWindow?.postMessage({ type: "appos:own-history", own: ownsHistory.current }, origin);
+            iframe.contentWindow?.postMessage({ type: "alto:own-history", own: ownsHistory.current }, origin);
         },
         // The new frame's allow is read as it loads: the grants first, as they are now.
         onRestart: () =>
@@ -611,20 +611,20 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   }, [app, grants, fileNetwork]);
 
   // The pane the route names owns its app's history; one beside or behind it leaves the frame's history to the frame.
-  // Before the app's page has loaded, its first appos:location is told instead (onLocation).
+  // Before the app's page has loaded, its first alto:location is told instead (onLocation).
   useEffect(() => {
-    if (app && loaded) frame.current?.contentWindow?.postMessage({ type: "appos:own-history", own: routed }, sandboxOrigin(runsOn(app)));
+    if (app && loaded) frame.current?.contentWindow?.postMessage({ type: "alto:own-history", own: routed }, sandboxOrigin(runsOn(app)));
   }, [routed, app, loaded]);
 
   // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back
-  // (appos:navigate, with the step's history state); the file's URL alone shows where the app is.
+  // (alto:navigate, with the step's history state); the file's URL alone shows where the app is.
   useEffect(() => {
     if (!routed || !app || at.current === undefined) return;
     setTabPath(id, at.current);
     const wanted = moveFor(id, location, { path: at.current, state: atState.current });
     if (wanted === undefined) showInUrl(id, at.current, navigate, { push: false, state: atState.current });
     else if (wanted)
-      frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted.path, state: wanted.state }, sandboxOrigin(runsOn(app)));
+      frame.current?.contentWindow?.postMessage({ type: "alto:navigate", path: wanted.path, state: wanted.state }, sandboxOrigin(runsOn(app)));
   }, [routed, app, id, location, navigate]);
 
   // What the header tab shows: name, icon and tooltip. While a queued update activates, the installed

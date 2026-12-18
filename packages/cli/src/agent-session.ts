@@ -17,8 +17,8 @@
  * All take `--host <host>` (the Alto site by default). Nothing here prints a refresh token; `headers` prints the
  * access token, which lasts an hour and reaches that session alone.
  *
- * A personal host that runs agent sessions (its sign-in metadata says `appos_agent_sessions`, like nomOS): the same
- * calls at `/appos-host/v1/cli/agents`, on this machine's sign-in there for sessions (`alto session login --host
+ * A personal host that runs agent sessions (its sign-in metadata says `alto_agent_sessions`, like nomOS): the same
+ * calls at `/alto-host/v1/cli/agents`, on this machine's sign-in there for sessions (`alto session login --host
  * <host>`, the device grant with the sessions scope, approved in person on the host). Its grant answers its own
  * `token_endpoint`, and is kept here per host and session. Such a session opens connections only, never Alto files.
  */
@@ -34,7 +34,7 @@ import { siteOf } from "./self-update.ts";
 
 const ROUTE = "/api/cloud/cli/agents";
 /** On a personal host that runs agent sessions. */
-const HOST_ROUTE = "/appos-host/v1/cli/agents";
+const HOST_ROUTE = "/alto-host/v1/cli/agents";
 /** The host action a sign-in for sessions asks for (the kit's AGENT_SCOPES). */
 const SESSIONS_SCOPE = "sessions:use";
 const ID = /^as_[A-Za-z0-9_-]{22}$/;
@@ -61,8 +61,8 @@ type Place = { host: string; personal: boolean };
 async function placeOf(host: string): Promise<Place> {
   try {
     const res = await fetch(`${host}/.well-known/oauth-authorization-server`, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) });
-    const doc = res.ok ? ((await res.json().catch(() => null)) as { appos_agent_sessions?: unknown } | null) : null;
-    return { host, personal: doc?.appos_agent_sessions === true };
+    const doc = res.ok ? ((await res.json().catch(() => null)) as { alto_agent_sessions?: unknown } | null) : null;
+    return { host, personal: doc?.alto_agent_sessions === true };
   } catch {
     return { host, personal: false };
   }

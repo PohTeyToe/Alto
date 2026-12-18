@@ -13,21 +13,21 @@ Chrome also exposes these tools with `chrome://flags/#enable-webmcp-testing`.
 
 ## MCP server (Codex, Claude Code, ChatGPT desktop)
 
-The dev server offers the same tools at `$APPOS_URL/__appos/mcp` (streamable HTTP, bearer token). `APPOS_URL` is your dev dashboard, such as `http://localhost:10031`. Calls run in the newest open Alto tab, so keep one open. The token is in `.appos-token` in the repo and is printed when the dev server starts.
+The dev server offers the same tools at `$ALTO_URL/__alto/mcp` (streamable HTTP, bearer token). `ALTO_URL` is your dev dashboard, such as `http://localhost:10031`. Calls run in the newest open Alto tab, so keep one open. The token is in `.appos-token` in the repo and is printed when the dev server starts.
 
 Codex, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.appos]
-url = "http://localhost:10031/__appos/mcp"
-bearer_token_env_var = "APPOS_TOKEN"
+url = "http://localhost:10031/__alto/mcp"
+bearer_token_env_var = "ALTO_TOKEN"
 ```
 
 Claude Code:
 
 ```sh
-claude mcp add --transport http appos "$APPOS_URL/__appos/mcp" \
-  --header "Authorization: Bearer $APPOS_TOKEN"
+claude mcp add --transport http appos "$ALTO_URL/__alto/mcp" \
+  --header "Authorization: Bearer $ALTO_TOKEN"
 ```
 
 ## A file over MCP
@@ -64,7 +64,7 @@ pnpm alto dev ./my-app
 Paste this into the agent, with your dashboard's URL:
 
 ```
-You can build and install apps in my Alto at $APPOS_URL.
+You can build and install apps in my Alto at $ALTO_URL.
 
 An Alto app is a static web app: an index.html at the root plus any
 CSS, JS (ES modules), images and JSON. No server code. It runs on its own
@@ -80,9 +80,9 @@ Import alto-ui/styles.css from the app's CSS.
 
 To install or update an app from a folder:
 
-  export APPOS_URL=<your Alto URL>
-  export APPOS_TOKEN=<token from .appos-token in the Alto repo>
-  curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o /tmp/alto.mjs
+  export ALTO_URL=<your Alto URL>
+  export ALTO_TOKEN=<token from .appos-token in the Alto repo>
+  curl -fsSL "$ALTO_URL/__alto/cli.mjs" -o /tmp/alto.mjs
   node /tmp/alto.mjs push ./my-app        # or a .wbn file
 
 Pushing the same folder again updates the app in place: push signs it with
@@ -91,8 +91,8 @@ did:key, origin and data. On the machine with the Alto repo,
 `pnpm --dir <Alto repo> alto push ./my-app` works too. To publish an
 app under a domain, see the Signing and identity page of the Alto docs.
 
-To iterate live instead, use the Alto MCP server ($APPOS_URL/__appos/mcp,
-header Authorization: Bearer $APPOS_TOKEN): create_dev_app, write_file,
+To iterate live instead, use the Alto MCP server ($ALTO_URL/__alto/mcp,
+header Authorization: Bearer $ALTO_TOKEN): create_dev_app, write_file,
 open_app, get_app_logs to check for errors, then promote_dev_app to put it
 on the home screen. The Alto page must be open in a browser for tools to run.
 ```

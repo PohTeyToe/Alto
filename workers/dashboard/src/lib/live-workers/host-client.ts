@@ -20,20 +20,20 @@
 //
 //   GET  <host>/.well-known/oauth-authorization-server   (CORS, no credentials)
 //        → { issuer: <host origin>, authorization_endpoint: <on that origin>,
-//            token_endpoint: <host>/appos-host/v1/token,
+//            token_endpoint: <host>/alto-host/v1/token,
 //            response_types_supported: ["code"],
 //            code_challenge_methods_supported: ["S256"],
 //            dpop_signing_alg_values_supported: ["ES256"],
 //            authorization_response_iss_parameter_supported?: true,
-//            appos_always_on?: true, appos_local_network?: true,
-//            appos_agent_sessions?: true }
+//            alto_always_on?: true, alto_local_network?: true,
+//            alto_agent_sessions?: true }
 //
-// appos_always_on: the host is a server that stays up (a home server, a VPS), not a computer that sleeps; the New
+// alto_always_on: the host is a server that stays up (a home server, a VPS), not a computer that sleeps; the New
 // dialog's server-or-device rule reads it (hosts.ts, isServerHost).
-// appos_local_network: the host is on the person's own network (a LAN, a tailnet), which browsers guard (Chrome's
+// alto_local_network: the host is on the person's own network (a LAN, a tailnet), which browsers guard (Chrome's
 // Local Network Access): once the person connected it here, an app opened on one of its files gets the local network
 // delegated to its frame, so its own calls reach the host (hosts.ts, onLocalNetwork).
-// appos_agent_sessions: the host runs agent sessions (Agents), as Alto Cloud does: the shell's own calls
+// alto_agent_sessions: the host runs agent sessions (Agents), as Alto Cloud does: the shell's own calls
 // /agents… and /connections/custom… below, with the bodies of the cloud's /api/cloud/agents and connections.
 //
 // Then an authorization code flow with PKCE (S256) and DPoP:
@@ -44,27 +44,27 @@
 //        the host fetches the document, signs its user in however it likes,
 //        asks them ("<client_name> (<origin>) wants to run apps here"), and
 //        redirects back with ?code=…&state=… (or ?error=…&state=…)
-//   POST <host>/appos-host/v1/token   (form: grant_type=authorization_code,
+//   POST <host>/alto-host/v1/token   (form: grant_type=authorization_code,
 //        code, code_verifier, client_id, redirect_uri; a DPoP proof)
 //        → { access_token, token_type: "DPoP", account?: { name?, email?,
 //            picture? } }, bound to the proof's key; `account` is who signed
 //            in, for the shell's account list
-//   DELETE <host>/appos-host/v1/token  (with the token) revokes it
+//   DELETE <host>/alto-host/v1/token  (with the token) revokes it
 //
 // The DPoP key is the shell's own (ES256, its private half not extractable,
 // kept with the token), so a token that leaks is no use anywhere else.
 //
-// The LiveWorker API (base = <host>/appos-host/v1). Every request carries:
+// The LiveWorker API (base = <host>/alto-host/v1). Every request carries:
 //   authorization: DPoP <host token>     this shell's, from the flow above
 //   dpop: <proof>                        for this method and URL, with ath
-//   x-appos-app: <app DID>               the app the shell is running (it
+//   x-alto-app: <app DID>               the app the shell is running (it
 //                                        verified the bundle's signature)
 //
 //   GET  /actors                  this app's LiveWorkers there → { actors }
 //   POST /actors/<Class>          a new LiveWorker → 201 { id, name, role }
 //   POST /actors/<Class>?home     the app's home file: 201 when new, 200 after
 //                                 (GET /actors marks it home: true)
-//   GET  /files                   (no x-appos-app) the user's LiveWorkers of every
+//   GET  /files                   (no x-alto-app) the user's LiveWorkers of every
 //                                 app → { files: [{ ...entry, app: { did,
 //                                 name?, src } }] }: src is the app's .wbn or
 //                                 update feed, so a shell without the app can
@@ -75,19 +75,19 @@
 //   POST /error-reports           errors in the app's pages while a file of it
 //                                 here was open: { reports } → 202 { kept }
 //                                 (src/lib/error-reports.ts has the wire)
-//   GET  /logins                  (no x-appos-app) the user's agents signed in to
+//   GET  /logins                  (no x-alto-app) the user's agents signed in to
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
 //   DELETE /logins/<id>           ends one at once
 //   *    /agents…, /connections/custom…
-//                                 (no x-appos-app) agent sessions, on a host whose metadata says
-//                                 appos_agent_sessions: the cloud's Agents calls (agent-sessions.ts)
+//                                 (no x-alto-app) agent sessions, on a host whose metadata says
+//                                 alto_agent_sessions: the cloud's Agents calls (agent-sessions.ts)
 //   PUT  /bundles/<hash>          the signed bundle (.wbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it
 //   *    /actor/<id>/<rest>       one LiveWorker: _rpc, _info, or its fetch handler
 //
-// Requests for an app's LiveWorker code send x-appos-client-hash (the bundle's
+// Requests for an app's LiveWorker code send x-alto-client-hash (the bundle's
 // SHA-512). The host answers 409 bundle-unknown once per new build; this
 // sends the bundle and asks again. The host runs only code the bundle's own
 // signature vouches for, under the DID the shell names, and keeps each app's
@@ -103,7 +103,7 @@ import { bundleHash } from "../swbn/verify";
 import type { ErrorReport } from "../error-reports";
 import { withKeepalive } from "../keepalive";
 
-export const HOST_API = "/appos-host/v1";
+export const HOST_API = "/alto-host/v1";
 /**
  * Proofs signed ahead for error reports are signed again once they're this old, when a report is held: a report waits
  * at most a minute (error-reports.ts REPEAT_MS), so the proof it goes with is at most two minutes old.
@@ -116,7 +116,7 @@ const REPORT_PROOF_FRESH_MS = 60_000;
 const REPORT_PROOF_USE_MS = 180_000;
 /** Where a host says how to sign in to it (RFC 8414). */
 export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
-export const APP_HEADER = "x-appos-app";
+export const APP_HEADER = "x-alto-app";
 
 interface HostConfig {
   /** The host's origin, https (http only for localhost or 127.0.0.1). */
@@ -232,11 +232,11 @@ export interface HostSignIn {
   authorizationEndpoint: string;
   /** The host puts `iss` in its answer, so one without it is refused. */
   iss: boolean;
-  /** It says it's always on (appos_always_on). */
+  /** It says it's always on (alto_always_on). */
   alwaysOn: boolean;
-  /** It says it's on the person's own network (appos_local_network). */
+  /** It says it's on the person's own network (alto_local_network). */
   localNetwork: boolean;
-  /** It runs agent sessions (appos_agent_sessions). */
+  /** It runs agent sessions (alto_agent_sessions). */
   agentSessions: boolean;
 }
 
@@ -247,7 +247,7 @@ const MAX_METADATA = 16 * 1024;
  * <origin>/.well-known/oauth-authorization-server: no credentials, no
  * redirects, 16 KB and 5 s at most. It is an Alto host when its issuer is
  * its own origin, it signs in on that origin, its token endpoint is the
- * Alto host's (<origin>/appos-host/v1/token), and it does codes, PKCE S256
+ * Alto host's (<origin>/alto-host/v1/token), and it does codes, PKCE S256
  * and DPoP ES256. Anything else is refused with a message for the user.
  */
 export async function discoverHost(origin: string, doFetch: typeof fetch = fetch): Promise<HostSignIn> {
@@ -285,7 +285,7 @@ export async function discoverHost(origin: string, doFetch: typeof fetch = fetch
   if (!has(doc.response_types_supported, "code")) throw notHost("it doesn't do the authorization code flow.");
   if (!has(doc.code_challenge_methods_supported, "S256")) throw notHost("it doesn't do PKCE (S256).");
   if (!has(doc.dpop_signing_alg_values_supported, "ES256")) throw notHost("it doesn't do DPoP (ES256).");
-  return { origin, authorizationEndpoint: authorize, iss: doc.authorization_response_iss_parameter_supported === true, alwaysOn: doc.appos_always_on === true, localNetwork: doc.appos_local_network === true, agentSessions: doc.appos_agent_sessions === true };
+  return { origin, authorizationEndpoint: authorize, iss: doc.authorization_response_iss_parameter_supported === true, alwaysOn: doc.alto_always_on === true, localNetwork: doc.alto_local_network === true, agentSessions: doc.alto_agent_sessions === true };
 }
 
 /** `raw` when it is a URL on `origin` with no fragment or credentials, else undefined. */
@@ -640,7 +640,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   /** A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app sent overrides. */
   #headers(app: HostedApp | undefined, proof: string, from?: HeadersInit): Headers {
     const headers = new Headers(from);
-    for (const k of [...headers.keys()]) if (k === "authorization" || k === "dpop" || k.startsWith("x-appos-")) headers.delete(k);
+    for (const k of [...headers.keys()]) if (k === "authorization" || k === "dpop" || k.startsWith("x-alto-")) headers.delete(k);
     headers.set("authorization", `DPoP ${this.#token}`);
     headers.set("dpop", proof);
     if (app) headers.set(APP_HEADER, app.did);
@@ -651,7 +651,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     const doFetch = this.#deps.fetch ?? fetch;
     const url = `${this.#origin}${HOST_API}${path}`;
     const headers = this.#headers(app, await dpopProof(this.#key, method, url, this.#token), req?.headers);
-    if (hash) headers.set("x-appos-client-hash", hash);
+    if (hash) headers.set("x-alto-client-hash", hash);
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
     return doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: req?.signal });
   }

@@ -178,8 +178,8 @@ export function createSignIn(options: SignInOptions) {
         token_endpoint_auth_methods_supported: ["none"],
         authorization_response_iss_parameter_supported: true,
         client_id_metadata_document_supported: true,
-        ...(options.alwaysOn ? { appos_always_on: true } : {}),
-        ...(options.localNetwork ? { appos_local_network: true } : {}),
+        ...(options.alwaysOn ? { alto_always_on: true } : {}),
+        ...(options.localNetwork ? { alto_local_network: true } : {}),
       },
       { headers: { ...cors(), "cache-control": "no-store" } },
     );
@@ -290,7 +290,7 @@ export function createSignIn(options: SignInOptions) {
     return seeOther(`${origin}/`, cookies);
   }
 
-  /** POST /appos-host/v1/token: a code for a token bound to the proof's key. */
+  /** POST /alto-host/v1/token: a code for a token bound to the proof's key. */
   async function token(request: Request): Promise<Response> {
     prune();
     const fail = (error: string, description: string, status = 400) =>

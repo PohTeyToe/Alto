@@ -7,7 +7,7 @@
 //
 // `next dev` is untouched: the adapter only acts in `next build`. `alto
 // pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
-// name where the bundle goes with APPOS_OUT, which wins over `out`. Each build
+// name where the bundle goes with ALTO_OUT, which wins over `out`. Each build
 // names the folder it wrote in node_modules/.alto/next.json, for that CLI. Such a
 // build is only for Alto, so its distDir is <distDir>/cache/alto/, not the
 // app's own: the app's `next build` can run beside it, and `next start` still
@@ -670,7 +670,7 @@ const adapter = {
     // Where the app is, for the alto CLI (`alto pack|sign|push|dev`), which can't tell the distDir Next used.
     mkdirSync(join(ctx.projectDir, "node_modules/.alto"), { recursive: true });
     writeFileSync(join(ctx.projectDir, NEXT_BUILT), `${JSON.stringify({ app: relative(ctx.projectDir, out).split(sep).join("/") })}\n`);
-    const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.APPOS_OUT || appOut || "dist/app.wbn") });
+    const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.ALTO_OUT || appOut || "dist/app.wbn") });
     console.log(`Alto: packed ${where(out)} into ${where(packed.out)} (${packed.files} files, ${Math.round(packed.size / 1024)} KB)`);
   },
 };

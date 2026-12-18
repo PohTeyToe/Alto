@@ -4,9 +4,9 @@ import { decodeCbor, readCbor, type CborItem } from "./cbor.ts";
 
 /**
  * An empty file packFiles puts after the files an app needs to start (a Vite build's), so a reader prefetches only
- * those (range.ts). Under /__appos/, which no app's file may be.
+ * those (range.ts). Under /__alto/, which no app's file may be.
  */
-export const STARTUP_MARKER = "/__appos/startup";
+export const STARTUP_MARKER = "/__alto/startup";
 
 /** A bundle URL's path: what a file is listed and served under. */
 export function pathOfUrl(url: string, base = "/"): string {

@@ -38,7 +38,7 @@ export class UpdateError extends Error {}
 
 /**
  * Local update feeds for development. A dev dashboard (import.meta.env.DEV)
- * reads them, in the browser, from VITE_APPOS_DEV_UPDATE_ORIGINS
+ * reads them, in the browser, from VITE_ALTO_DEV_UPDATE_ORIGINS
  * (comma-separated origins; none when unset), and a sandbox on *.localhost
  * takes the same list for the bundles and apps it may load from a URL
  * (workers/sandbox/src/range.ts); production builds never do. The sandbox

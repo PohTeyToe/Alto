@@ -10,7 +10,7 @@ export const EMBEDDER_SOURCES = ["https:", ...LOCAL_HTTP_HOSTS.map((host) => `ht
 
 // Paths under this prefix belong to the sandbox itself and are never
 // answered from a bundle.
-export const RESERVED_PREFIX = "/__appos/";
+export const RESERVED_PREFIX = "/__alto/";
 
 /** The service worker's script (sw.ts). */
 export const SW_PATH = `${RESERVED_PREFIX}sw.js`;
@@ -19,7 +19,7 @@ export const SW_PATH = `${RESERVED_PREFIX}sw.js`;
 export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
 
 /**
- * What the boot page can read, in its appos:ready. Raise it when the boot page learns to read something an older one
+ * What the boot page can read, in its alto:ready. Raise it when the boot page learns to read something an older one
  * can't (a bundle format): a service worker serves the boot page from its cache first, so an origin unopened since the
  * change runs the old page once, which then refuses a good build (the shell opens it again on a fresh page).
  */
@@ -134,7 +134,7 @@ export const COMPANION_PATH = `${RESERVED_PREFIX}companion`;
 export const COMPANION_RELAY = `${RESERVED_PREFIX}companion-relay.js`;
 
 /** The query parameter on a companion navigation that companion.ts let through (sw.ts). */
-export const COMPANION_PARAM = "appos-companion";
+export const COMPANION_PARAM = "alto-companion";
 
 /**
  * The companion origin of an app's origin, or the app origin of a companion origin (`toApp`), or undefined: a label of

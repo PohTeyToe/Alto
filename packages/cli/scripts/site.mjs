@@ -92,7 +92,7 @@ async function pack() {
     execFileSync(join(cli, "node_modules/.bin/tsc"), ["-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
     importsResolve(dir);
-    // The whole CLI as one file, as Alto's dev server serves it at /__appos/cli.mjs: the install's developer commands run
+    // The whole CLI as one file, as Alto's dev server serves it at /__alto/cli.mjs: the install's developer commands run
     // from it (src/dev-tool.ts), and git credential helpers that alto git-setup set up before name it.
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
     // Imported here, not at the top: it loads vite, and --sign (which holds the release key) must load only node's own

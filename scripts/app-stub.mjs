@@ -8,30 +8,30 @@
 //   - The LiveWorker is the class the manifest's alto.actors names, from the app's backend, wrapped as the platform
 //     wraps it (workers/cloud/runtime.ts), over an in-memory SQLite as a Durable Object's storage (packages/host-kit/durable-sql.ts).
 //     "react" in its src/ is tap's react-shim, as in its build.
-//   - <url>/__appos/actor/stub/<path> reaches it. A request comes in as the owner, as from the page, unless it carries
-//     x-appos-* headers of its own (an agent through its host: x-appos-user simon, x-appos-roles owner,host). Answers
-//     stream, so Statewire's /sw/stream works. <url>/__appos/h is its webhook URL (env.alto.webhookUrl()).
+//   - <url>/__alto/actor/stub/<path> reaches it. A request comes in as the owner, as from the page, unless it carries
+//     x-alto-* headers of its own (an agent through its host: x-alto-user simon, x-alto-roles owner,host). Answers
+//     stream, so Statewire's /sw/stream works. <url>/__alto/h is its webhook URL (env.alto.webhookUrl()).
 //   - Its blobs (env.alto.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
 //     cloud's do ("<code>: <message>"); they are gone when the stub stops.
-//   - <url>/__appos/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
+//   - <url>/__alto/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
 //     method, with the same caller.
-//   - <url>/__appos/actor/stub/_oauth and <url>/dbcr/<DID>/start and /callback are host-owned sign-in
+//   - <url>/__alto/actor/stub/_oauth and <url>/dbcr/<DID>/start and /callback are host-owned sign-in
 //     (workers/cloud/oauth-signin.ts), with this stub as the host and the owner always the one signed in: the clients the
 //     page gives and the flows are kept in memory, and the way back from the callback is the page itself.
-//   - <url>/__appos/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
+//   - <url>/__alto/actor/kept/<path> reaches a second LiveWorker of the class, made when first asked for, with storage
 //     of its own (startStub's `kept()` answers it): another of the app's files, for a page that reads one (Draw).
 //   - Its schedules never come due, and signUrl() has no address to sign at.
-//   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's appos:connections
-//     asks go to <url>/__appos/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
+//   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's alto:connections
+//     asks go to <url>/__alto/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
 //     startStub's `platform.connections`, else none connected: an empty list, and GitHub or atproto "not-connected".
 //
 // An app with no LiveWorker in its manifest gets its page alone, on a local file (alto.liveFile() has no actor).
 //
-// <url>/__appos/shell[?<the page's query>] is the page inside a stand-in for Alto's shell: the page framed, and the
+// <url>/__alto/shell[?<the page's query>] is the page inside a stand-in for Alto's shell: the page framed, and the
 // shell's real embeds.ts and embed-file.ts showing what it embeds (alto.embedFile; alto.embed's pages are none here).
 // An address is a file when startStub's `files` ({ address: url }, the CLI's address=url after the app) names a page
 // for it, another stub's, as Alto's cloud would find the file for the person; any other address is refused, as one
-// they can't open. The file's app is that stub's (its manifest at <its url>/__appos/manifest): one without
+// they can't open. The file's app is that stub's (its manifest at <its url>/__alto/manifest): one without
 // alto.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
 // role. A shown page's hello says it is shown.
 //
@@ -40,7 +40,7 @@
 // GOOGLE_* for a fake Google, say. A check script can import startStub(app, { env }) instead, which
 // answers { url, close }, and `storage`, the LiveWorker's ctx.storage, for an app that has one (`kept()`: the second one's).
 // Its `platform` adds to or replaces what the stub's platform gives the LiveWorker: `connections(ticket, op, input)`, say,
-// for a GitHub that answers as the request's x-appos-ticket names its caller (the page's come with none).
+// for a GitHub that answers as the request's x-alto-ticket names its caller (the page's come with none).
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
@@ -83,18 +83,18 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
     if (webhook) {
-      for (const k of [...headers.keys()]) if (k.startsWith("x-appos-")) headers.delete(k);
-      headers.set("x-appos-webhook", "1");
-    } else if (![...headers.keys()].some((k) => k.startsWith("x-appos-"))) {
-      headers.set("x-appos-user", OWNER);
-      headers.set("x-appos-roles", "owner");
+      for (const k of [...headers.keys()]) if (k.startsWith("x-alto-")) headers.delete(k);
+      headers.set("x-alto-webhook", "1");
+    } else if (![...headers.keys()].some((k) => k.startsWith("x-alto-"))) {
+      headers.set("x-alto-user", OWNER);
+      headers.set("x-alto-roles", "owner");
     }
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(await Array.fromAsync(req));
     if (!webhook && /^\/_oauth(\?|$)/.test(req.url)) return oauthCall(req, res, body);
     // A LiveWorker's call (liveWorker.call), as the runner makes it: the class's method, with the caller, for { result }.
     if (!webhook && req.url === "/_rpc" && req.method === "POST") {
       const { method, args } = JSON.parse(body.toString("utf8") || "{}");
-      const caller = { user: headers.get("x-appos-user"), roles: (headers.get("x-appos-roles") ?? "").split(",").filter(Boolean) };
+      const caller = { user: headers.get("x-alto-user"), roles: (headers.get("x-alto-roles") ?? "").split(",").filter(Boolean) };
       try {
         const result = await to.__altoRpc(method, Array.isArray(args) ? args : [], caller);
         const refused = noMethod(result);
@@ -195,20 +195,20 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   const doors = {
     name: "app-stub-doors",
     configureServer(s) {
-      s.middlewares.use("/__appos/actor/stub", served((req, res) => door(req, res, false)));
-      s.middlewares.use("/__appos/actor/kept", served((req, res) => door(req, res, false, kept().worker)));
-      s.middlewares.use("/__appos/h", served((req, res) => door(req, res, true)));
+      s.middlewares.use("/__alto/actor/stub", served((req, res) => door(req, res, false)));
+      s.middlewares.use("/__alto/actor/kept", served((req, res) => door(req, res, false, kept().worker)));
+      s.middlewares.use("/__alto/h", served((req, res) => door(req, res, true)));
       s.middlewares.use("/dbcr", served(dbcr));
     },
   };
 
-  // Alto's connections, for the page (appos:connections, which the stub client sends to /__appos/connections) and the
+  // Alto's connections, for the page (alto:connections, which the stub client sends to /__alto/connections) and the
   // LiveWorker (env.alto.connections, env.alto.github) alike: startStub's platform.connections, else none connected.
   let connections;
   async function connectionsCall(req, res) {
     if (req.method !== "POST") return sendJson(res, 405, { error: "method" });
     const { op, input } = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString("utf8") || "{}");
-    sendJson(res, 200, await connections(req.headers["x-appos-ticket"] ?? null, op, input));
+    sendJson(res, 200, await connections(req.headers["x-alto-ticket"] ?? null, op, input));
   }
   // @alto-os/sdk's ask(), the one way a page asks Alto's shell, offers each ask to the stub client's stand-ins first
   // (window.altoStub.ask): Alto's connections, whichever of the client's calls asks (alto.github.fetch, say).
@@ -235,12 +235,12 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     name: "app-stub-shell",
     configureServer(s) {
       // The app's manifest, for another stub's shell that shows one of its files (embed-file.ts reads its say).
-      s.middlewares.use("/__appos/manifest", (_req, res) => {
+      s.middlewares.use("/__alto/manifest", (_req, res) => {
         res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" });
         res.end(JSON.stringify(manifest));
       });
-      s.middlewares.use("/__appos/connections", served(connectionsCall));
-      s.middlewares.use("/__appos/shell", (req, res) => {
+      s.middlewares.use("/__alto/connections", served(connectionsCall));
+      s.middlewares.use("/__alto/shell", (req, res) => {
         const query = new URL(req.originalUrl ?? req.url, "http://stub").search;
         const by = { did: manifest.alto.did ?? "stub", name: manifest.short_name ?? manifest.name ?? app };
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
@@ -300,7 +300,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const platform = {
     profiles: async () => [{ id: OWNER, role: "owner", name: "Simon" }],
     members: async () => ({ owner: OWNER, members: [], roles: {} }),
-    webhookUrl: async () => `${url}/__appos/h`,
+    webhookUrl: async () => `${url}/__alto/h`,
     oauthClient: async (name) => oauthClients.get(name),
     sealKey: async () => STUB_SEAL_KEY,
     schedule: async () => `stub-${++schedules}`,
@@ -369,7 +369,7 @@ const embeds = serveEmbeds(frame, by, post, {
         if (!url) throw Object.assign(new Error("not-found"), { code: "not-found" });
         return { app: "stub", id: "stub", role: new URL(url).searchParams.get("role") ?? "owner" };
       },
-      app: async () => ({ ...(await (await fetch(new URL("/__appos/manifest", url))).json()).alto }),
+      app: async () => ({ ...(await (await fetch(new URL("/__alto/manifest", url))).json()).alto }),
     });
     if ("refused" in file) {
       refuse(file.refused);
@@ -384,7 +384,7 @@ const embeds = serveEmbeds(frame, by, post, {
     f.addEventListener("load", () => loaded(true), { once: true });
     const page = { f, embed };
     shown.add(page);
-    const off = embed.selection.subscribe(() => f.contentWindow?.postMessage({ type: "appos:selection", selection: embed.selection.get() }, "*"));
+    const off = embed.selection.subscribe(() => f.contentWindow?.postMessage({ type: "alto:selection", selection: embed.selection.get() }, "*"));
     return () => (off(), shown.delete(page), f.remove());
   },
 });
@@ -393,15 +393,15 @@ addEventListener("message", (e) => {
   const d = e.data;
   if (!d || typeof d.type !== "string") return;
   if (e.source === frame.contentWindow) {
-    if (d.type === "appos:embed" || d.type === "appos:embed-end" || d.type === "appos:selection") return embeds.handle(d);
-    if (d.id !== undefined) answer(e.source, d, d.type === "appos:hello" ? { did: by.did, name: by.name, version: "0" } : refusal);
+    if (d.type === "alto:embed" || d.type === "alto:embed-end" || d.type === "alto:selection") return embeds.handle(d);
+    if (d.id !== undefined) answer(e.source, d, d.type === "alto:hello" ? { did: by.did, name: by.name, version: "0" } : refusal);
     return;
   }
   const page = [...shown].find((p) => p.f.contentWindow === e.source);
   if (!page) return;
-  if (d.type === "appos:embed-size" && typeof d.height === "number") return page.embed.onSize(Math.round(d.height));
+  if (d.type === "alto:embed-size" && typeof d.height === "number") return page.embed.onSize(Math.round(d.height));
   if (d.id === undefined) return;
-  if (d.type !== "appos:hello") return answer(e.source, d, refusal);
+  if (d.type !== "alto:hello") return answer(e.source, d, refusal);
   answer(e.source, d, { did: "stub", name: "", version: "0", embedded: { app: page.embed.by, ...(page.embed.role && { role: page.embed.role }) }, selection: page.embed.selection.get() });
 });
 </script>

@@ -1,6 +1,6 @@
 // Baseline's page: the file's notes, live for everyone on the file. The state and the commands are the file's
 // Statewire host's (backend/src/host.ts), over cloudTransport; an agent's note shows the moment it is added. Nothing
-// is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/appos-app/design.md): the notes on the ground, the
+// is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the notes on the ground, the
 // controls floating over them.
 import "./styles.css";
 import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";

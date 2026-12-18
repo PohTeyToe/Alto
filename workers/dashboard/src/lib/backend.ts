@@ -12,7 +12,7 @@
 //   - Data calls and sockets from an app built on @assistant-ui/appos 0.0.34 or older, before the direct calls, relayed as
 //     before (doSocket, deprecated: removed Jan 14, 2027).
 //
-// The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's appos:dbat-build).
+// The direct calls get only the build they name from the shell (uploadedBuild, sandbox.ts's alto:dbat-build).
 import type { InstalledApp } from "./apps";
 import { CloudError, dropCloudTreeCache, liveWorkerLink, appProof, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
@@ -47,7 +47,7 @@ const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 /** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
-const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-appos-.*|sec-.*|proxy-.*)$/i;
+const DROPPED = /^(authorization|dpop|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-alto-.*|sec-.*|proxy-.*)$/i;
 
 /**
  * The URL a backend path goes to, or undefined if it leaves the app's
@@ -77,7 +77,7 @@ type Message =
   | { op: "ws-send"; id: number; data: string | ArrayBuffer }
   | { op: "ws-close"; id: number; code?: number; reason?: string }
   /** One of the app's own calls, made straight to its host (@alto-os/sdk ownCall): what its answer said. */
-  | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-appos-role"?: string; "x-appos-ai-refused"?: string; "x-appos-ai-since"?: string };
+  | { op: "seen"; id?: undefined; path: string; status: number; error?: string; "x-alto-role"?: string; "x-alto-ai-refused"?: string; "x-alto-ai-since"?: string };
 
 async function checkSignedIn() {
   const acct = await loadAccount();
@@ -103,9 +103,9 @@ const jsonError = (status: number, error: string, message: string) =>
   new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
 
 async function clientHeaders(app: BackendApp, h: Headers) {
-  h.set("x-appos-client-version", encodeURIComponent(app.version ?? "0"));
-  if (app.build !== undefined) h.set("x-appos-client-build", String(app.build));
-  h.set("x-appos-client-hash", await hashOf(app));
+  h.set("x-alto-client-version", encodeURIComponent(app.version ?? "0"));
+  if (app.build !== undefined) h.set("x-alto-client-build", String(app.build));
+  h.set("x-alto-client-hash", await hashOf(app));
 }
 
 /** Sends one handle request to the cloud with the app's token and build. */
@@ -173,7 +173,7 @@ function cloudSide(app: BackendApp): CloudSide {
 }
 
 /**
- * The build an app's own calls to the cloud name (backend.fetch(): x-appos-client-hash), held by the cloud first: the
+ * The build an app's own calls to the cloud name (backend.fetch(): x-alto-client-hash), held by the cloud first: the
  * bundle goes up only if the cloud doesn't have it. `again`: the cloud said it lost it, so it goes up once more.
  */
 export async function uploadedBuild(app: BackendApp, again = false): Promise<string> {
@@ -641,7 +641,7 @@ async function aiRefusedSince(did: string, since: string): Promise<string | null
 /**
  * What a frame's backend call found about the person's access: an answer, signed out, the sign-in not readable just
  * now, or not a member. `liveWorker`: the LiveWorker the call went to. Other refusals say nothing of it. `role`: their
- * role in it now, on an answer that says it (the cloud's x-appos-role; a WebSocket's opening can't).
+ * role in it now, on an answer that says it (the cloud's x-alto-role; a WebSocket's opening can't).
  */
 /** `server`: the call was to the app's server (a route handler), which needs the person signed in. */
 type Access = { state: "ok" | "signed-out" | "unreachable" | "not-member"; liveWorker?: string; role?: Role; server?: true };
@@ -742,7 +742,7 @@ export function serveBackend(
       const access = await accessOf(res, path);
       if (access) onAccess?.(access);
       // For the shell, not the app: the page hears its role through alto.onAccess.
-      const headers = [...res.headers].filter(([k]) => !/^x-appos-(ai-|role$)/i.test(k));
+      const headers = [...res.headers].filter(([k]) => !/^x-alto-(ai-|role$)/i.test(k));
       send({ op: "head", id: m.id, status: res.status, statusText: res.statusText, headers });
       if (res.body) {
         const reader = res.body.getReader();
@@ -792,23 +792,23 @@ export function serveBackend(
       // The proof names the dial as an https request (its htu), so it is signed for the URL as it is here.
       const dialed = new URL(url);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.searchParams.set("appos_v", encodeURIComponent(app.version ?? "0"));
-      if (app.build !== undefined) url.searchParams.set("appos_b", String(app.build));
-      url.searchParams.set("appos_h", hash);
+      url.searchParams.set("alto_v", encodeURIComponent(app.version ?? "0"));
+      if (app.build !== undefined) url.searchParams.set("alto_b", String(app.build));
+      url.searchParams.set("alto_h", hash);
       if (cap) url.searchParams.set(ROLE_CAP_PARAM, cap);
       const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
-        (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
+        (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("alto"),
       );
       // Signed last, after the upload: a proof lives a minute, and a big bundle on a slow link takes longer.
       const { bearer, proof } = await signed(app.did, "GET", dialed);
       if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
-      const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, `appos.dpop.${proof}`, ...own]);
+      const ws = new WebSocket(url, ["alto", `alto.bearer.${bearer}`, `alto.dpop.${proof}`, ...own]);
       ws.binaryType = "arraybuffer";
       sockets.set(m.id, ws);
       ws.onopen = () => {
         const liveWorker = liveWorkerOf(path);
         onAccess?.({ state: "ok", ...(liveWorker && { liveWorker }) });
-        send({ op: "ws-open", id: m.id, protocol: ws.protocol === "appos" ? "" : ws.protocol });
+        send({ op: "ws-open", id: m.id, protocol: ws.protocol === "alto" ? "" : ws.protocol });
       };
       ws.onmessage = (e) => send({ op: "ws-message", id: m.id, data: e.data });
       ws.onclose = (e) => {
@@ -833,13 +833,13 @@ export function serveBackend(
     if (typeof m.path !== "string" || typeof m.status !== "number") return;
     const path = m.path.slice(0, 4096);
     const headers = new Headers();
-    const role = m["x-appos-role"];
+    const role = m["x-alto-role"];
     if (typeof role === "string") headers.set(ROLE_HEADER, role.slice(0, 32));
     const error = typeof m.error === "string" ? m.error.slice(0, 64) : undefined;
     const status = m.status >= 200 && m.status <= 599 ? m.status : 500;
     const access = await accessOf(new Response(error ? JSON.stringify({ error }) : null, { status, headers }), path);
     if (access) onAccess?.(access);
-    const since = m["x-appos-ai-since"] ?? (m["x-appos-ai-refused"] !== undefined ? String(Date.now() - 60_000) : undefined);
+    const since = m["x-alto-ai-since"] ?? (m["x-alto-ai-refused"] !== undefined ? String(Date.now() - 60_000) : undefined);
     if (onAiRefused && typeof since === "string" && /^\d{1,16}$/.test(since)) {
       const app = await current();
       void aiRefusedSince(app.did, since).then((r) => r && onAiRefused(r));

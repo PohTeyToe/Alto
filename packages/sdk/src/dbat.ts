@@ -215,27 +215,27 @@ export interface DirectBackend {
   host: string;
   /** The app's token (`fresh`: not a kept one). */
   token(fresh: boolean): Promise<string>;
-  /** The build the cloud runs for this app (x-appos-client-hash), held by it first; `again`: it lost it. Undefined: none known. */
+  /** The build the cloud runs for this app (x-alto-client-hash), held by it first; `again`: it lost it. Undefined: none known. */
   build(again: boolean): Promise<string | undefined>;
   version: string;
   buildNumber?: number;
   /**
    * "viewer": this frame is a file another app shows (alto.embedFile), read-only: each call says so, and the host runs
-   * it as a viewer at most (x-appos-role-cap, or appos_cap on a socket, which carries no headers).
+   * it as a viewer at most (x-alto-role-cap, or alto_cap on a socket, which carries no headers).
    */
   cap?: "viewer";
 }
 
 /** The subprotocol a socket's token rides in, and the one the host answers when the app named none (routing.ts). */
-const BEARER_PROTOCOL = "appos.bearer.";
-const APP_PROTOCOL = "appos";
+const BEARER_PROTOCOL = "alto.bearer.";
+const APP_PROTOCOL = "alto";
 /** An app's own subprotocol: a token, not the platform's. */
 const OWN_PROTOCOL = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
 
 /**
  * A WebSocket to the app's backend, straight from this origin with the app's token: the token in a subprotocol
- * (appos.bearer.<token>), the build as appos_v/appos_b/appos_h, as the shell dials the cloud. Its `protocol` reads ""
- * when the backend chose none (the host then answers "appos").
+ * (alto.bearer.<token>), the build as alto_v/alto_b/alto_h, as the shell dials the cloud. Its `protocol` reads ""
+ * when the backend chose none (the host then answers "alto").
  */
 export async function directSocket(b: DirectBackend, path: string, protocols: readonly string[]): Promise<WebSocket> {
   const url = backendUrlAt(b.host, path);
@@ -244,10 +244,10 @@ export async function directSocket(b: DirectBackend, path: string, protocols: re
   if (own.length !== protocols.length) throw new TypeError("backend.connect: subprotocols are tokens, and appos… is the platform's.");
   const [token, hash] = await Promise.all([b.token(false), b.build(false).catch(() => undefined)]);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  url.searchParams.set("appos_v", encodeURIComponent(b.version));
-  if (b.buildNumber !== undefined) url.searchParams.set("appos_b", String(b.buildNumber));
-  if (hash) url.searchParams.set("appos_h", hash);
-  if (b.cap) url.searchParams.set("appos_cap", b.cap);
+  url.searchParams.set("alto_v", encodeURIComponent(b.version));
+  if (b.buildNumber !== undefined) url.searchParams.set("alto_b", String(b.buildNumber));
+  if (hash) url.searchParams.set("alto_h", hash);
+  if (b.cap) url.searchParams.set("alto_cap", b.cap);
   const ws = new WebSocket(url, [APP_PROTOCOL, `${BEARER_PROTOCOL}${token}`, ...own]);
   ws.binaryType = "arraybuffer";
   // The platform's subprotocol isn't the app's: it reads as none.
@@ -268,10 +268,10 @@ export async function directFetch(b: DirectBackend, path: string, init: { method
     const [token, hash] = await Promise.all([b.token(fresh), b.build(again).catch(() => undefined)]);
     const h = new Headers(init.headers);
     h.set("authorization", `Bearer ${token}`);
-    h.set("x-appos-client-version", encodeURIComponent(b.version));
-    if (b.buildNumber !== undefined) h.set("x-appos-client-build", String(b.buildNumber));
-    if (hash) h.set("x-appos-client-hash", hash);
-    if (b.cap) h.set("x-appos-role-cap", b.cap);
+    h.set("x-alto-client-version", encodeURIComponent(b.version));
+    if (b.buildNumber !== undefined) h.set("x-alto-client-build", String(b.buildNumber));
+    if (hash) h.set("x-alto-client-hash", hash);
+    if (b.cap) h.set("x-alto-role-cap", b.cap);
     return fetch(url, { method: init.method, headers: h, body: init.body, signal: init.signal ?? null, mode: "cors", credentials: "omit", cache: "no-store", redirect: "manual" });
   };
   const errorOf = async (res: Response) => ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;

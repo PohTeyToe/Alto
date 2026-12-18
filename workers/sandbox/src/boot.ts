@@ -35,44 +35,44 @@ import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
 
 // Protocol with the Alto parent:
-//   boot   -> parent  appos:ready { boot }  to any page around it: it says nothing else but what it can read
+//   boot   -> parent  alto:ready { boot }  to any page around it: it says nothing else but what it can read
 //                     (config.ts BOOT_VERSION; none before Dec 16, 2026). The parent's first message
 //                     names the parent (its origin), and frame-policy.ts says whether it may frame apps.
 //   Every parent may send every message below (AUI-856: no trusted shells). Each acts on the parent's own copy only:
 //   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
 //   labelInChain(id, chainOf(parent's origin, key)) with the app's key from the parent's salt in this page's fragment
 //   (labelFor).
-//   parent -> boot    appos:prepare { did }       optional work during the parent's download, no reply or launch
-//   parent -> boot    appos:open { hash, bundleHash?, path? }  (or appos:load { bundle })
+//   parent -> boot    alto:prepare { did }       optional work during the parent's download, no reply or launch
+//   parent -> boot    alto:open { hash, bundleHash?, path? }  (or alto:load { bundle })
 //                     `bundleHash` pins the build (its build hash, as its signed head says): the stored head
 //                     must be that build, whatever label the origin keeps it under (the app's code writes those).
-//   boot   -> parent  appos:need-bundle           if the stored hash or build differs
-//   parent -> boot    appos:load { bundle, path? }
+//   boot   -> parent  alto:need-bundle           if the stored hash or build differs
+//   parent -> boot    alto:load { bundle, path? }
 //   `path` (optional) is where to land instead of the primary document; dev
 //   reloads use it to stay on the page the app was showing.
-//   boot   -> parent  appos:loaded { hash, primaryPath, identity }, then
+//   boot   -> parent  alto:loaded { hash, primaryPath, identity }, then
 //                     navigates once the parent answers
-//   parent -> boot    appos:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
-//   boot   -> parent  appos:error { message, code }
-//   parent -> boot    appos:stage { bundle, apply, current?, trust? }  an update
+//   parent -> boot    alto:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
+//   boot   -> parent  alto:error { message, code }
+//   parent -> boot    alto:stage { bundle, apply, current?, trust? }  an update
 //                     (workers/dashboard/src/lib/updates.ts, @alto-os/host's stageApp): the same checks as
-//                     appos:load, and the build must be newer than `current` (the release the parent runs,
+//                     alto:load, and the build must be newer than `current` (the release the parent runs,
 //                     { version, build? }) when it sends one; this origin's own record (checkRan) is checked
 //                     apart. With `apply` it is stored; without, only checked (the app is running). No
 //                     navigation.
-//   boot   -> parent  appos:staged { hash, primaryPath, version, build?, identity, applied }
-//   parent -> boot    appos:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
+//   boot   -> parent  alto:staged { hash, primaryPath, version, build?, identity, applied }
+//   parent -> boot    alto:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
 //                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
-//   parent -> boot    appos:load-url { bundle, url, path? }  an unsigned
+//   parent -> boot    alto:load-url { bundle, url, path? }  an unsigned
 //                     .wbn (@alto-os/host embeds): `url` must be on the parent's
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
-//                     URL controls the app. appos:open finds it again by hash.
-//   parent -> boot    appos:load-range { url, hash?, path? }
+//                     URL controls the app. alto:open finds it again by hash.
+//   parent -> boot    alto:load-range { url, hash?, path? }
 //                     a signed bundle at `url`, on any host that answers Range
 //                     requests (workers/dashboard/src/lib/swbn/range.ts): its head is read fresh and
-//                     checked like appos:load (signatures over its build hash,
+//                     checked like alto:load (signatures over its build hash,
 //                     alto.did, label, no older release than ran here,
 //                     the DID's keys), then the service worker serves each file
 //                     by a range read checked against the head's hashes. An unchanged
@@ -82,23 +82,23 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     no read at all. `seed` ([{ start, bytes }]) is what the
 //                     shell read of it as it added the app: reads it holds are
 //                     answered from it, and checked all the same.
-//   parent -> boot    appos:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
+//   parent -> boot    alto:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
 //                     whole (erase.ts), what the sandbox kept there too
-//   boot   -> parent  appos:erased
-//   parent -> boot    appos:carry { to, from, fromKey?, proof? }  an app moved from the DID `from` to `to`, this
+//   boot   -> parent  alto:erased
+//   parent -> boot    alto:carry { to, from, fromKey?, proof? }  an app moved from the DID `from` to `to`, this
 //                     origin's (AUI-1063): the parent's copy of `from` hands its data here (carry.ts says who checks
-//                     what); boot -> parent appos:carried { records, items, files }, or appos:error with code
+//                     what); boot -> parent alto:carried { records, items, files }, or alto:error with code
 //                     "carry-refused" (don't ask again as is) or "carry-failed" (try later)
-//   parent -> boot    appos:keep-salt { salt }, on the keep origin (KEEP_LABEL): the salt kept for the parent's origin
-//                     (the first it gave), or `salt` kept now; boot -> parent appos:salt { salt? }
+//   parent -> boot    alto:keep-salt { salt }, on the keep origin (KEEP_LABEL): the salt kept for the parent's origin
+//                     (the first it gave), or `salt` kept now; boot -> parent alto:salt { salt? }
 //
-// `trust` (on appos:open, appos:load, appos:load-range, appos:stage; identity.ts Trust): what the parent keeps for its
+// `trust` (on alto:open, alto:load, alto:load-range, alto:stage; identity.ts Trust): what the parent keeps for its
 // copy, the identity it trusts (the DID's keys, and when the DID was last read). When a parent sends it, it is all this page
-// checks keys against: the app could put off the next read of its DID for ever. appos:loaded and
-// appos:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
+// checks keys against: the app could put off the next read of its DID for ever. alto:loaded and
+// alto:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
 // open). A parent that sends none gets nothing from this origin's identity record: every bundle is checked as on a
 // first install. Which builds may run is this origin's own record instead (checkRan): the parent can't roll a copy back.
-// `trust.highest` is the build that runs there: @alto-os/host's stageApp sends it back as appos:stage's `current`, so it
+// `trust.highest` is the build that runs there: @alto-os/host's stageApp sends it back as alto:stage's `current`, so it
 // still gates which update stages (copies.ts).
 //
 // `bundle` is a signed bundle (.wbn). It is stored only after its
@@ -119,7 +119,7 @@ if (sent) history.replaceState(history.state, "", `${location.pathname}${locatio
 /** The app's key from the parent's salt (copyKey), when the parent opened this origin as an app's salted copy. */
 const key = sent?.k;
 
-/** How long the boot page waits for appos:loaded:reply before it navigates anyway. */
+/** How long the boot page waits for alto:loaded:reply before it navigates anyway. */
 const LOADED_WAIT_MS = 1000;
 
 function say(text: string) {
@@ -132,7 +132,7 @@ function reply(origin: string, data: unknown) {
 
 /**
  * The service worker, registered once this page is asked to run an app. The hidden pages that only keep a salt, copy
- * an app's data or erase it never register one, nor does appos:prepare: those frames can be removed at any moment, and
+ * an app's data or erase it never register one, nor does alto:prepare: those frames can be removed at any moment, and
  * in Linux WebKit a registration cut off by its frame's removal leaves the origin's next one never ready, so the app
  * opened there next never ran.
  */
@@ -148,12 +148,12 @@ let busy = false;
 // One hint per boot document. A slow install still gets a fresh publisher check.
 let preparing = false;
 let prepared: { did: string; at: number; fetcher: typeof browserDidFetch } | undefined;
-/** appos:prepare's lookup of `did`'s publisher, if it was for that DID and is under 5 seconds old. */
+/** alto:prepare's lookup of `did`'s publisher, if it was for that DID and is under 5 seconds old. */
 const preparedFor = (did: unknown) => (prepared && prepared.did === did && performance.now() - prepared.at < 5000 ? prepared.fetcher : undefined);
-/** Resolves the wait in navigate() when the parent answers appos:loaded. */
+/** Resolves the wait in navigate() when the parent answers alto:loaded. */
 let loadedTaken: (() => void) | undefined;
 
-/** What appos:loaded tells the parent. */
+/** What alto:loaded tells the parent. */
 interface Loaded {
   hash: string;
   primaryPath: string;
@@ -202,7 +202,7 @@ async function warmServiceWorker(reg: ServiceWorkerRegistration, hash: string, w
         port1.close();
         resolve(e.data === true);
       };
-      sw.postMessage({ type: "appos:warm-range", hash, parts: warm.parts }, [port2]);
+      sw.postMessage({ type: "alto:warm-range", hash, parts: warm.parts }, [port2]);
     });
     if (ok) return;
   }
@@ -210,7 +210,7 @@ async function warmServiceWorker(reg: ServiceWorkerRegistration, hash: string, w
 }
 
 /**
- * Says appos:loaded, then goes to the app (`path`, else its primary document).
+ * Says alto:loaded, then goes to the app (`path`, else its primary document).
  * Only once the parent has taken the message (or LOADED_WAIT_MS passed): one
  * that reaches a busy parent after this page is gone comes with no source, and
  * the parent drops it, so the frame would stay hidden and the launch would lose
@@ -236,7 +236,7 @@ async function navigate(
     loadedTaken = r;
     setTimeout(r, LOADED_WAIT_MS);
   });
-  reply(origin, { type: "appos:loaded", ...loaded });
+  reply(origin, { type: "alto:loaded", ...loaded });
   await Promise.all([taken, warm ? warmServiceWorker(reg, loaded.hash, warm) : undefined]);
   // A copy on a new origin (AUI-941): the app's data from its old one, before the app's first page here.
   await moveIn(say).catch(() => {});
@@ -250,7 +250,7 @@ async function navigate(
  * The app's page by the service worker's quick open (sw.ts quickOpen), for the build this page checked: the worker
  * opens it only if this origin still serves that build, and serves the page from the record it checked, so a page of
  * another build on this origin (a popup of the old one) can't write its own records back in between. A record that
- * changed answers appos:empty, and the parent boots again.
+ * changed answers alto:empty, and the parent boots again.
  */
 function checkedOpen(loaded: Loaded, path: string): string {
   if (!loaded.bundleHash) return path;
@@ -270,7 +270,7 @@ function markFrame(parentOrigin: string) {
   try {
     let token = sessionStorage.getItem(FRAME_TOKEN_KEY);
     if (!token) sessionStorage.setItem(FRAME_TOKEN_KEY, (token = crypto.randomUUID()));
-    window.name = `appos-frame:${token} ${parentOrigin}`;
+    window.name = `alto-frame:${token} ${parentOrigin}`;
   } catch {
     // Storage blocked: the app's pages then stop.
   }
@@ -297,7 +297,7 @@ function fail(origin: string, error: unknown) {
     message = PUBLISHER_UNREACHED;
   }
   say(`Could not load app: ${message}`);
-  reply(origin, { type: "appos:error", message, code: typeof code === "string" ? code : undefined });
+  reply(origin, { type: "alto:error", message, code: typeof code === "string" ? code : undefined });
 }
 
 /**
@@ -448,8 +448,8 @@ async function verifyWholeSigned(
   return { head, bundle, verified };
 }
 /**
- * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
- * what appos:loaded says.
+ * Loads the signed bundle at `raw` by range reads (alto:load-range). Returns
+ * what alto:loaded says.
  */
 async function loadRange(
   raw: unknown,
@@ -578,7 +578,7 @@ window.addEventListener("message", (event) => {
     if ("refused" in parent) {
       say(parent.refused);
       // Tell the page why, so it can show it (@alto-os/host does).
-      reply(event.origin, { type: "appos:error", message: parent.refused, code: "refused-parent" });
+      reply(event.origin, { type: "alto:error", message: parent.refused, code: "refused-parent" });
       return;
     }
   }
@@ -588,7 +588,7 @@ window.addEventListener("message", (event) => {
 
 /** One message from the parent, `origin`, already checked: from the frame's parent, which may send it. */
 async function handle(origin: string, message: unknown) {
-  if ((message as { type?: unknown } | null)?.type === "appos:loaded:reply") {
+  if ((message as { type?: unknown } | null)?.type === "alto:loaded:reply") {
     loadedTaken?.();
     return;
   }
@@ -609,17 +609,17 @@ async function handle(origin: string, message: unknown) {
   const forceRecheck = data?.recheck === true;
   if (busy) return;
 
-  if (data?.type === "appos:prepare") {
+  if (data?.type === "alto:prepare") {
     const { did } = message as { did?: unknown };
     if (preparing || typeof did !== "string" || !did) return;
     preparing = true;
     if (!(await owns(did)) || busy) return;
-    // Only the publisher lookup: the worker registers on appos:open/load, since the shell may still drop this frame.
+    // Only the publisher lookup: the worker registers on alto:open/load, since the shell may still drop this frame.
     prepared = { did, at: performance.now(), fetcher: prefetchDid(did) };
     return;
   }
 
-  if (data?.type === "appos:keep-salt") {
+  if (data?.type === "alto:keep-salt") {
     // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/lib/origins.ts). No
     // app runs here.
     try {
@@ -634,7 +634,7 @@ async function handle(origin: string, message: unknown) {
           await writeKeptSalt(db, origin, fresh);
           kept = fresh;
         }
-        reply(origin, { type: "appos:salt", salt: kept });
+        reply(origin, { type: "alto:salt", salt: kept });
       } finally {
         db.close();
       }
@@ -644,13 +644,13 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:erase") {
+  if (data?.type === "alto:erase") {
     // The parent erases its copy: the origin goes whole, the stored bundle with it (it sends it again if it opens it).
     busy = true;
     try {
       if (!(await owns((data as { id?: unknown }).id))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
       await eraseAppData();
-      reply(origin, { type: "appos:erased" });
+      reply(origin, { type: "alto:erased" });
     } catch (error) {
       fail(origin, error);
     }
@@ -658,7 +658,7 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:carry") {
+  if (data?.type === "alto:carry") {
     // A moved app's data, from the parent's copy of its old DID: before the parent switches to this copy.
     busy = true;
     try {
@@ -667,7 +667,7 @@ async function handle(origin: string, message: unknown) {
       say("Bringing over this app's data…");
       const carried = await carryIn(origin, to, key, data as { from?: unknown; fromKey?: unknown; proof?: unknown });
       say("");
-      reply(origin, { type: "appos:carried", ...carried });
+      reply(origin, { type: "alto:carried", ...carried });
     } catch (error) {
       fail(origin, error);
     }
@@ -675,7 +675,7 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:remote") {
+  if (data?.type === "alto:remote") {
     // An app from a URL: this origin's label must be the hash of its URL.
     busy = true;
     workerReady().catch(() => {});
@@ -702,7 +702,7 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:load-range") {
+  if (data?.type === "alto:load-range") {
     busy = true;
     try {
       const { loaded, known, warm, head } = await loadRange(
@@ -721,7 +721,7 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:open" && typeof data.hash === "string") {
+  if (data?.type === "alto:open" && typeof data.hash === "string") {
     busy = true;
     workerReady().catch(() => {});
     try {
@@ -761,7 +761,7 @@ async function handle(origin: string, message: unknown) {
           return;
         }
         busy = false;
-        reply(origin, { type: "appos:need-bundle" });
+        reply(origin, { type: "alto:need-bundle" });
       }
     } catch (error) {
       fail(origin, error);
@@ -769,9 +769,9 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type === "appos:stage") {
+  if (data?.type === "alto:stage") {
     if (!(data.bundle instanceof ArrayBuffer)) {
-      reply(origin, { type: "appos:error", message: "bundle missing" });
+      reply(origin, { type: "alto:error", message: "bundle missing" });
       return;
     }
     busy = true;
@@ -800,7 +800,7 @@ async function handle(origin: string, message: unknown) {
       busy = false;
       say("");
       reply(origin, {
-        type: "appos:staged",
+        type: "alto:staged",
         hash,
         primaryPath: head.list.primary,
         ...verified.release,
@@ -816,11 +816,11 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  // Each branch that runs an app registers its worker as the app loads. (appos:stage, the hidden update page, runs none
+  // Each branch that runs an app registers its worker as the app loads. (alto:stage, the hidden update page, runs none
   // and closes as soon as it answers, so it never does; nor does a message no branch takes.)
-  if (data?.type === "appos:load-url") {
+  if (data?.type === "alto:load-url") {
     if (!(data.bundle instanceof ArrayBuffer)) {
-      reply(origin, { type: "appos:error", message: "bundle missing" });
+      reply(origin, { type: "alto:error", message: "bundle missing" });
       return;
     }
     busy = true;
@@ -828,7 +828,7 @@ async function handle(origin: string, message: unknown) {
     try {
       const url = await urlBundleAllowed((data as { url?: unknown }).url, origin);
       const bytes = new Uint8Array(data.bundle);
-      if (isSigned(bytes)) throw new Error("This bundle is signed: send it with appos:load, so its signature is checked.");
+      if (isSigned(bytes)) throw new Error("This bundle is signed: send it with alto:load, so its signature is checked.");
       if (!isWebBundle(bytes)) throw new Error("Not a Web Bundle (.wbn).");
       say("Installing…");
       const parsed = parseBundle(bytes);
@@ -847,9 +847,9 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  if (data?.type !== "appos:load") return;
+  if (data?.type !== "alto:load") return;
   if (!(data.bundle instanceof ArrayBuffer)) {
-    reply(origin, { type: "appos:error", message: "bundle missing" });
+    reply(origin, { type: "alto:error", message: "bundle missing" });
     return;
   }
   busy = true;
@@ -891,8 +891,8 @@ if (window.parent === window) {
   say("This sandbox only runs apps opened from Alto or embedded in a site.");
 } else if (!label) {
   say("This origin does not belong to an app.");
-  window.parent.postMessage({ type: "appos:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` }, "*");
+  window.parent.postMessage({ type: "alto:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` }, "*");
 } else {
   // Nothing in it but that this page is ready and what it can read, so it may go to whatever page frames it.
-  window.parent.postMessage({ type: "appos:ready", boot: BOOT_VERSION }, "*");
+  window.parent.postMessage({ type: "alto:ready", boot: BOOT_VERSION }, "*");
 }

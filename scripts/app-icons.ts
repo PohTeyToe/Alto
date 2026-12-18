@@ -94,7 +94,7 @@ export function altoAppIcons(): Plugin {
   let publicDir = "";
   let outDir = "";
   return {
-    name: "appos-app-icons",
+    name: "alto-app-icons",
     configResolved(config) {
       publicDir = config.publicDir;
       outDir = resolve(config.root, config.build.outDir);

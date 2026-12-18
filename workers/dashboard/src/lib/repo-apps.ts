@@ -3,7 +3,7 @@
 // repository: there the list is empty.
 import { installOrUpdate, listApps } from "./apps";
 
-const BASE = "/__appos/relay";
+const BASE = "/__alto/relay";
 
 export interface RepoApp {
   /** Its folder in apps/. */

@@ -9,7 +9,7 @@ import { useCanWrite } from "alto-ui/live";
 import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { APPOS_TOKEN, isUnavailable, routeGithubThroughAlto } from "./github";
+import { ALTO_TOKEN, isUnavailable, routeGithubThroughAlto } from "./github";
 import { openStore, sameRef, type Saved, type Store } from "./store";
 import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
@@ -200,7 +200,7 @@ function App({ store }: { store: Store }) {
     let viaAlto = !needToken || !token;
     const read = async () => {
       try {
-        return await fetchPr(ref, viaAlto ? APPOS_TOKEN : token, signal);
+        return await fetchPr(ref, viaAlto ? ALTO_TOKEN : token, signal);
       } catch (e) {
         signal.throwIfAborted();
         if (!viaAlto || !isUnavailable(e)) throw e;

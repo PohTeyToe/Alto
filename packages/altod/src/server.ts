@@ -1,5 +1,5 @@
 // altod: an Alto host (Alto spec 08-live-workers.md, "Other hosts") for one owner's own machine. It answers the
-// shell's appos-host/v1 wire: its own sign-in (signin.ts), the builds it keeps (bundles.ts), and each LiveWorker file,
+// shell's alto-host/v1 wire: its own sign-in (signin.ts), the builds it keeps (bundles.ts), and each LiveWorker file,
 // which runs in a Pinboard instance with a walled box of its own (files.ts).
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -44,9 +44,9 @@ export interface AltodOptions {
   dataDir: string;
   /** The origin shells reach this host at: https://<host> (http only for localhost or 127.0.0.1). */
   origin: string;
-  /** Says it's a server that stays up (appos_always_on): Alto's New counts it as one. */
+  /** Says it's a server that stays up (alto_always_on): Alto's New counts it as one. */
   alwaysOn?: boolean;
-  /** Says it's on the owner's own network (appos_local_network): its apps' frames get the local network. */
+  /** Says it's on the owner's own network (alto_local_network): its apps' frames get the local network. */
   localNetwork?: boolean;
   limits?: Partial<BoxLimits>;
   /** How long a file's box stays up with no requests. */
@@ -189,11 +189,11 @@ export async function createAltod(options: AltodOptions) {
   const hostName = new URL(origin).host;
 
   /**
-   * The build the shell runs (x-appos-client-hash) against the file's: a newer one the host keeps moves the file to it.
+   * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
    * A file never moves to a build older than file.ran, the newest build its data has run.
    */
   async function gate(file: FileRow, hash: string | null): Promise<Response | undefined> {
-    if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
+    if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
     const build = await keptBuild({ store, dataDir }, hash);
     if (!build || build.did !== file.did) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
     if (hash === file.build) return undefined;
@@ -273,7 +273,7 @@ export async function createAltod(options: AltodOptions) {
         case "_rpc": {
           if (method !== "POST") return fail(405, "method", "POST.");
           const refused =
-            (await gate(file, request.headers.get("x-appos-client-hash"))) ?? classGone(id);
+            (await gate(file, request.headers.get("x-alto-client-hash"))) ?? classGone(id);
           if (refused) return refused;
           const bytes = await readBytes(request, RPC_BYTES);
           if (!bytes) return fail(413, "too-big", "Request bodies are capped at 1 MB.");
@@ -302,7 +302,7 @@ export async function createAltod(options: AltodOptions) {
     if ((request.headers.get("upgrade") ?? "").toLowerCase() === "websocket") {
       return fail(501, "no-sockets", "Live sockets to files on this host aren't supported yet.");
     }
-    const refused = (await gate(file, request.headers.get("x-appos-client-hash"))) ?? classGone(id);
+    const refused = (await gate(file, request.headers.get("x-alto-client-hash"))) ?? classGone(id);
     if (refused) return refused;
     const body = method === "GET" || method === "HEAD" ? undefined : await readBytes(request, FETCH_BYTES);
     if (body === undefined && method !== "GET" && method !== "HEAD")
@@ -421,8 +421,8 @@ export async function createAltod(options: AltodOptions) {
     if (head === "actors" && segments.length === 2 && method === "POST") {
       const className = segments[1]!;
       if (!CLASS_RE.test(className)) return fail(400, "bad-class", "Not a class name.");
-      const hash = request.headers.get("x-appos-client-hash");
-      if (!hash) return fail(400, "client-version", "Send x-appos-client-hash: the hash of the build the shell runs.");
+      const hash = request.headers.get("x-alto-client-hash");
+      if (!hash) return fail(400, "client-version", "Send x-alto-client-hash: the hash of the build the shell runs.");
       const build = await keptBuild({ store, dataDir }, hash);
       if (!build || build.did !== app) return fail(409, "bundle-unknown", "Send this build of the app first.", { hash });
       if (!build.record.backend?.classes.includes(className)) return fail(404, "no-class", `This app's backend has no class ${className}.`);

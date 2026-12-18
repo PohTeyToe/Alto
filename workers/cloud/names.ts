@@ -5,4 +5,4 @@
 export const STORE_CATALOG = "store-catalog";
 
 /** Set by the runner on its own refusal of an agent's token (the edge answers it as nothing at the address). */
-export const AGENT_REFUSED = "x-appos-agent-refused";
+export const AGENT_REFUSED = "x-alto-agent-refused";

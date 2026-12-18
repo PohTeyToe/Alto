@@ -14,14 +14,14 @@
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
 //   payloads, so client navigation works between static pages.
 // @alto-os/sdk loads on first use: it reads the document when it starts.
-import { AI_GATEWAY_HOST, APPOS_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+import { AI_GATEWAY_HOST, ALTO_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
 
 const client = () => import("../index.ts");
 
 type Server = { fetch(request: Request): Promise<Response> };
 
 interface Relayed {
-  type: "appos:server-fetch";
+  type: "alto:server-fetch";
   url: string;
   method: string;
   headers: [string, string][];
@@ -72,7 +72,7 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
 
 /** Alto's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai.ts), served by the shell's AI. */
 async function gatewayFetch(request: Request): Promise<Response> {
-  if (request.headers.get("authorization") !== `Bearer ${APPOS_GATEWAY_KEY}`) {
+  if (request.headers.get("authorization") !== `Bearer ${ALTO_GATEWAY_KEY}`) {
     return gatewayError(401, "authentication_error", "Alto answers AI gateway calls made with its own key only.");
   }
   if (request.method !== "POST" || !/\/language-model$/.test(new URL(request.url).pathname)) {
@@ -166,7 +166,7 @@ export function install(): void {
   const sw = navigator.serviceWorker;
   sw?.addEventListener("message", (e: MessageEvent) => {
     const m = e.data as Relayed | null;
-    if (m?.type === "appos:server-fetch" && e.ports[0]) void answer(m, e.ports[0]);
+    if (m?.type === "alto:server-fetch" && e.ports[0]) void answer(m, e.ports[0]);
   });
   // Messages from the service worker wait until the page says it listens.
   sw?.startMessages();

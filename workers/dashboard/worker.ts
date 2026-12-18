@@ -1,7 +1,7 @@
 // Cloudflare Worker for Alto, for members only (ALTO_MEMBERS_ONLY; workers/dashboard/wrangler.jsonc).
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
-// /__appos/ (relay, MCP, push, token) don't exist here: they answer 404
+// /__alto/ (relay, MCP, push, token) don't exist here: they answer 404
 // instead of falling back to index.html.
 //
 // Sign-in: /api/auth/* is aui-auth, as the origin client
@@ -703,7 +703,7 @@ async function hook(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   for (const [k, v] of request.headers) {
     const name = k.toLowerCase();
-    if (name === "cookie" || name === "authorization" || name.startsWith("x-appos-") || name.startsWith("cf-") || name === "host") continue;
+    if (name === "cookie" || name === "authorization" || name.startsWith("x-alto-") || name.startsWith("cf-") || name === "host") continue;
     headers.set(k, v);
   }
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
@@ -816,7 +816,7 @@ async function address(request: Request, env: Env): Promise<Response> {
   }
   const url = new URL(request.url);
   const headers = new Headers();
-  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
+  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-alto-")) headers.set(k, v);
   const target = new URL(`/v1/at${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
@@ -832,7 +832,7 @@ async function sessionMcp(request: Request, env: Env): Promise<Response> {
   }
   const url = new URL(request.url);
   const headers = new Headers();
-  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
+  for (const [k, v] of request.headers) if (!k.toLowerCase().startsWith("x-alto-")) headers.set(k, v);
   const target = new URL(`/v1${url.pathname}${url.search}`, "https://appos-cloud.internal");
   return toCloudApp(env.CLOUD_APP, new Request(target, { method: request.method, headers, body: isWrite(request) ? request.body : undefined, redirect: "manual" }));
 }
@@ -1073,7 +1073,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = appAnswer(await address(request, env));
     if (res.status === 101) return res;
     addressed = true;
-  } else if (pathname.startsWith("/__appos/")) {
+  } else if (pathname.startsWith("/__alto/")) {
     res = new Response("Not found: this is a hosted build without the dev server.\n", {
       status: 404,
       headers: { "Content-Type": "text/plain; charset=utf-8" },

@@ -7,7 +7,7 @@
 // the same origin, can read a boot page's address before the boot page clears it (AUI-874), and the key tells it only
 // how to compute its own label. Later fields (a nonce, a message) fit in the same object.
 //
-// The opening message itself still goes by postMessage after appos:ready: carried here (with the shell's seed of the
+// The opening message itself still goes by postMessage after alto:ready: carried here (with the shell's seed of the
 // bundle's head) it saved nothing measurable, 0 to 3 ms of a 40 to 250 ms open, since that round trip never leaves the
 // browser (AUI-844, step 6).
 

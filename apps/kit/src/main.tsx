@@ -5,7 +5,7 @@ import { Icon, Item, Menu, Toasts, type Toast, useNarrow } from "alto-ui/kit";
 import { ThemeToggle } from "alto-ui/kit/theme";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import skill from "../../../.claude/skills/appos-app/SKILL.md?raw";
+import skill from "../../../.claude/skills/alto-app/SKILL.md?raw";
 import { Charts, Components, Motion } from "./components";
 import { Doc } from "./doc";
 import { Foundations } from "./foundations";

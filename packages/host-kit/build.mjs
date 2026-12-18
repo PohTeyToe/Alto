@@ -4,7 +4,7 @@
 // (alto-host-kit.d.ts), and the shell's embed host for the browser
 // (workers/dashboard/src/lib/embeds.ts, which imports nothing) into dist-host/web/embeds.js with
 // its types. --out copies the kit into <dir> as kit.js and kit.d.ts, and
-// --web-out the embed host as appos-embeds.js and appos-embeds.d.ts, each
+// --web-out the embed host as alto-embeds.js and alto-embeds.d.ts, each
 // headed with the commit it came from (how nomOS vendors them).
 import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,6 +50,6 @@ copy("--out", "the Alto host kit (alto packages/host-kit/kit.ts", [
   [dts, "kit.d.ts"],
 ]);
 copy("--web-out", "Alto's embed host (alto workers/dashboard/src/lib/embeds.ts", [
-  [webJs, "appos-embeds.js"],
-  [join(web, "embeds.d.ts"), "appos-embeds.d.ts"],
+  [webJs, "alto-embeds.js"],
+  [join(web, "embeds.d.ts"), "alto-embeds.d.ts"],
 ]);

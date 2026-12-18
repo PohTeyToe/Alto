@@ -53,7 +53,7 @@ function serviceWorker(bundle: OutputBundle, publicDir: string): string {
 export function altoPwa(): Plugin {
   let publicDir = "";
   return {
-    name: "appos-pwa",
+    name: "alto-pwa",
     apply: "build",
     configResolved(config) {
       publicDir = config.publicDir;

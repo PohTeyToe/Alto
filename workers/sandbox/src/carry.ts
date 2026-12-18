@@ -3,23 +3,23 @@
 // (AltoMovedTo, AltoMovedFrom: identity.ts) runs on another origin, where what it kept is out of its reach. The
 // parent asks once the move is committed (workers/dashboard/src/lib/did-moves.ts), before it switches to the new copy:
 //
-//   parent -> new boot page (boot.ts)   appos:carry { from, fromKey?, proof? }
+//   parent -> new boot page (boot.ts)   alto:carry { from, fromKey?, proof? }
 //   new boot page                       frames CARRY_PATH on the old origin: the parent's copy of `from`
-//   old (carry-page.ts)  -> new         appos:carry-ready
-//   new                  -> old         appos:carry-out { from, to, toKey?, proof? }
-//   old                  -> new         appos:carry-out { data? } (none when no app ever ran there),
-//                                       appos:carry-refused { why }, appos:carry-busy (a page of it is open: later),
-//                                       appos:carry-failed (try again)
+//   old (carry-page.ts)  -> new         alto:carry-ready
+//   new                  -> old         alto:carry-out { from, to, toKey?, proof? }
+//   old                  -> new         alto:carry-out { data? } (none when no app ever ran there),
+//                                       alto:carry-refused { why }, alto:carry-busy (a page of it is open: later),
+//                                       alto:carry-failed (try again)
 //   new: empties itself, stores it, then checks every record, item and file is here (copy, then verify)
-//   new                  -> old         appos:carry-done; old checks again that no page of it opened meanwhile
-//                                       -> appos:carry-noted, or appos:carry-busy
-//   new boot page -> parent             appos:carried { records, items, files }: what the old copy held, all here now
+//   new                  -> old         alto:carry-done; old checks again that no page of it opened meanwhile
+//                                       -> alto:carry-noted, or alto:carry-busy
+//   new boot page -> parent             alto:carried { records, items, files }: what the old copy held, all here now
 //
 // Only then does the parent switch the app to the new copy. Nothing the app writes may be left behind, so the old copy
 // hands its data over only while no other page of its origin is open, the app's own or a boot page (its service
-// worker counts them, sw.ts appos:open-pages), both before it packs and when it is told the data is in: a page that
+// worker counts them, sw.ts alto:open-pages), both before it packs and when it is told the data is in: a page that
 // opened in between fails the carry, to be tried again. Alto keeps its own tabs and windows from opening the app while
-// it follows a move (the appos:did-move:<app id> lock, workers/dashboard/src/lib/did-moves.ts), so that is rare.
+// it follows a move (the alto:did-move:<app id> lock, workers/dashboard/src/lib/did-moves.ts), so that is rare.
 // The new copy has never run (the parent switches to it only after this), so it takes an exact copy: what it held from
 // an earlier try goes first, and asking again brings the old copy's data as it is then. So the old copy keeps no mark
 // of having handed its data over: every try gets all of it, and a try that was given up on (an answer too late, a
@@ -56,7 +56,7 @@ export function serveCarry(): void {
     busy = true;
     void answer(e.origin, e.data).finally(() => (busy = false));
   });
-  window.parent.postMessage({ type: "appos:carry-ready" }, "*");
+  window.parent.postMessage({ type: "alto:carry-ready" }, "*");
 }
 
 interface CarryAsk {
@@ -95,7 +95,7 @@ async function refusal(db: IDBDatabase, asker: string, ask: CarryAsk): Promise<s
 const OPEN_PAGES_MS = 3_000;
 
 /**
- * How many other pages of this origin are open (sw.ts appos:open-pages), or -1 when its service worker doesn't say. No
+ * How many other pages of this origin are open (sw.ts alto:open-pages), or -1 when its service worker doesn't say. No
  * worker: none of the app's pages can be open, as only it serves them.
  */
 async function openPages(): Promise<number> {
@@ -108,28 +108,28 @@ async function openPages(): Promise<number> {
       clearTimeout(timer);
       resolve(typeof e.data === "number" ? e.data : -1);
     };
-    sw.postMessage({ type: "appos:open-pages" }, [port2]);
+    sw.postMessage({ type: "alto:open-pages" }, [port2]);
   });
 }
 
 async function answer(asker: string, raw: unknown): Promise<void> {
   const reply = (message: unknown) => window.parent.postMessage(message, asker);
   const ask = (raw ?? {}) as CarryAsk;
-  if (ask.type !== "appos:carry-out" && ask.type !== "appos:carry-done") return;
+  if (ask.type !== "alto:carry-out" && ask.type !== "alto:carry-done") return;
   let db: IDBDatabase | undefined;
   try {
     db = await sandboxStore();
     // No app ever ran here: nothing to carry.
-    if (!db) return reply({ type: ask.type === "appos:carry-done" ? "appos:carry-noted" : "appos:carry-out" });
+    if (!db) return reply({ type: ask.type === "alto:carry-done" ? "alto:carry-noted" : "alto:carry-out" });
     const why = await refusal(db, asker, ask);
-    if (why) return reply({ type: "appos:carry-refused", why });
+    if (why) return reply({ type: "alto:carry-refused", why });
     // A page of the app open now could write what the carry leaves behind: asked before the data goes, and again once
     // it is in, so one opened in between fails this carry.
-    if ((await openPages()) !== 0) return reply({ type: "appos:carry-busy" });
-    if (ask.type === "appos:carry-done") return reply({ type: "appos:carry-noted" });
-    reply({ type: "appos:carry-out", data: await packOrigin() });
+    if ((await openPages()) !== 0) return reply({ type: "alto:carry-busy" });
+    if (ask.type === "alto:carry-done") return reply({ type: "alto:carry-noted" });
+    reply({ type: "alto:carry-out", data: await packOrigin() });
   } catch {
-    reply({ type: "appos:carry-failed" });
+    reply({ type: "alto:carry-failed" });
   } finally {
     db?.close();
   }
@@ -192,11 +192,11 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || e.origin !== old) return;
       const d = e.data as { type?: unknown; data?: OriginData; why?: unknown } | null;
-      if (d?.type === "appos:carry-ready") {
+      if (d?.type === "alto:carry-ready") {
         clearTimeout(timer);
         timer = setTimeout(() => finish(new CarryError("The app's old copy took too long to hand its data over.", "carry-failed")), DATA_MS);
-        post("appos:carry-out");
-      } else if (d?.type === "appos:carry-out") {
+        post("alto:carry-out");
+      } else if (d?.type === "alto:carry-out") {
         if (!d.data) return finish();
         const data = d.data;
         carried = {
@@ -215,17 +215,17 @@ export async function carryIn(parent: string, to: string, toKey: string | undefi
               // harmless: the next try brings all of it again.
               clearTimeout(timer);
               timer = setTimeout(() => finish(new CarryError("The app's old copy didn't confirm the carry.", "carry-failed")), NOTED_MS);
-              post("appos:carry-done");
+              post("alto:carry-done");
             },
             () => finish(new CarryError("Couldn't store the app's data here.", "carry-failed")),
           );
-      } else if (d?.type === "appos:carry-noted") {
+      } else if (d?.type === "alto:carry-noted") {
         finish();
-      } else if (d?.type === "appos:carry-busy") {
+      } else if (d?.type === "alto:carry-busy") {
         finish(new CarryError("The app is open in another tab or window: it moves once it's closed.", "carry-failed"));
-      } else if (d?.type === "appos:carry-refused") {
+      } else if (d?.type === "alto:carry-refused") {
         finish(new CarryError(`The app's old copy refused: ${typeof d.why === "string" ? d.why : "no reason"}.`, "carry-refused"));
-      } else if (d?.type === "appos:carry-failed") {
+      } else if (d?.type === "alto:carry-failed") {
         finish(new CarryError("The app's old copy couldn't read its data.", "carry-failed"));
       }
     };

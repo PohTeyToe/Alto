@@ -1,4 +1,4 @@
-// Where an app's sign-in may send the tab (sandbox.ts, appos:sign-in-redirect): the start of host-owned sign-in.
+// Where an app's sign-in may send the tab (sandbox.ts, alto:sign-in-redirect): the start of host-owned sign-in.
 import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
 
 /**

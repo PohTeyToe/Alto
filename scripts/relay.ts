@@ -1,20 +1,20 @@
 // The Alto dev relay: a few endpoints on the dashboard's Vite dev server.
 //
-//   POST /__appos/push          `alto push` uploads an app (token required);
+//   POST /__alto/push          `alto push` uploads an app (token required);
 //                               ?dev=1 (`alto dev`) also tells every open
 //                               dashboard, so open views of it reload, and a
 //                               dashboard opened later in another browser gets
 //                               the slot's latest build (once: a reload or a
 //                               new tab is a connect too, and a dev app
 //                               removed there stays removed until a new push)
-//   POST /__appos/mcp           MCP (streamable HTTP) with the Alto tools (token required)
-//   GET  /__appos/cli.mjs       the zero-dependency `appos` CLI, for other machines
-//   GET  /__appos/relay/token   the token, for the dashboard page itself only
-//   GET  /__appos/relay/events  SSE stream the open dashboard listens on
-//   POST /__appos/relay/reply   the dashboard's answers to pushes and tool calls
-//   GET  /__appos/relay/bundles/<id>  uploaded bundles, fetched by the dashboard
-//   GET  /__appos/relay/repo-apps         the apps of the repository's apps/ folder that Developer's sidebar lists
-//   POST /__appos/relay/repo-apps/<dir>   runs one from its source (`alto dev apps/<dir>`, which builds it again on
+//   POST /__alto/mcp           MCP (streamable HTTP) with the Alto tools (token required)
+//   GET  /__alto/cli.mjs       the zero-dependency `appos` CLI, for other machines
+//   GET  /__alto/relay/token   the token, for the dashboard page itself only
+//   GET  /__alto/relay/events  SSE stream the open dashboard listens on
+//   POST /__alto/relay/reply   the dashboard's answers to pushes and tool calls
+//   GET  /__alto/relay/bundles/<id>  uploaded bundles, fetched by the dashboard
+//   GET  /__alto/relay/repo-apps         the apps of the repository's apps/ folder that Developer's sidebar lists
+//   POST /__alto/relay/repo-apps/<dir>   runs one from its source (`alto dev apps/<dir>`, which builds it again on
 //                                         every change) and answers its build, once the first is in
 //
 // Apps live in the browser's IndexedDB, so the relay holds nothing itself: it
@@ -129,7 +129,7 @@ function createRelay(
   {
     cli,
   }: {
-    /** The CLI it serves at /__appos/cli.mjs (bundleCli). */
+    /** The CLI it serves at /__alto/cli.mjs (bundleCli). */
     cli?: () => Promise<string>;
   } = {},
 ) {
@@ -322,7 +322,7 @@ function createRelay(
         return ok({
           protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "appos", title: "Alto", version: "0.0.1" },
+          serverInfo: { name: "alto", title: "Alto", version: "0.0.1" },
           instructions:
             "Tools run inside the open Alto dashboard tab. Build apps as dev apps " +
             "(create_dev_app, write_file), check them with get_app_logs after open_app, " +
@@ -369,17 +369,17 @@ function createRelay(
   async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const url = new URL(req.url ?? "/", "http://relay.invalid");
     const p = url.pathname;
-    if (!p.startsWith("/__appos/")) return next();
+    if (!p.startsWith("/__alto/")) return next();
 
     try {
-      if (p === "/__appos/cli.mjs" && req.method === "GET" && cli) {
+      if (p === "/__alto/cli.mjs" && req.method === "GET" && cli) {
         const text = await cli();
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
         res.end(text);
         return;
       }
 
-      if (p === "/__appos/relay/token" && req.method === "GET") {
+      if (p === "/__alto/relay/token" && req.method === "GET") {
         // Only the dashboard page itself, loaded from this machine (directly
         // or through tailscale serve), may read the token. Sandboxed apps
         // run on other origins and get "same-site" or "cross-site".
@@ -390,11 +390,11 @@ function createRelay(
       }
 
       const isRelay =
-        p.startsWith("/__appos/relay/") || p === "/__appos/push" || p === "/__appos/mcp";
+        p.startsWith("/__alto/relay/") || p === "/__alto/push" || p === "/__alto/mcp";
       if (!isRelay) return next();
       if (!authorized(req, url)) return json(res, 401, { error: "Bad or missing token" });
 
-      if (p === "/__appos/relay/events" && req.method === "GET") {
+      if (p === "/__alto/relay/events" && req.method === "GET") {
         res.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-store",
@@ -423,7 +423,7 @@ function createRelay(
         return;
       }
 
-      if (p === "/__appos/relay/reply" && req.method === "POST") {
+      if (p === "/__alto/relay/reply" && req.method === "POST") {
         const reply = JSON.parse((await readBody(req)).toString("utf8")) as Reply & { id: string };
         const waiter = pending.get(reply.id);
         if (waiter) {
@@ -436,7 +436,7 @@ function createRelay(
         return;
       }
 
-      const bundleMatch = /^\/__appos\/relay\/bundles\/([\w-]+)$/.exec(p);
+      const bundleMatch = /^\/__alto\/relay\/bundles\/([\w-]+)$/.exec(p);
       if (bundleMatch && req.method === "GET") {
         const push = bundles.get(bundleMatch[1]);
         if (!push) return json(res, 404, { error: "No such upload" });
@@ -445,12 +445,12 @@ function createRelay(
         return;
       }
 
-      if (p === "/__appos/relay/repo-apps" && req.method === "GET") return json(res, 200, { apps: repoApps() });
-      const repoApp = /^\/__appos\/relay\/repo-apps\/([a-z0-9-]+)$/.exec(p)?.[1];
+      if (p === "/__alto/relay/repo-apps" && req.method === "GET") return json(res, 200, { apps: repoApps() });
+      const repoApp = /^\/__alto\/relay\/repo-apps\/([a-z0-9-]+)$/.exec(p)?.[1];
       if (repoApp && req.method === "POST") return await handleRepoApp(res, repoApp, `http://localhost:${req.socket.localPort}`);
 
-      if (p === "/__appos/push" && req.method === "POST") return await handlePush(req, res, url);
-      if (p === "/__appos/mcp") return await handleMcp(req, res);
+      if (p === "/__alto/push" && req.method === "POST") return await handlePush(req, res, url);
+      if (p === "/__alto/mcp") return await handleMcp(req, res);
       return json(res, 404, { error: "Not found" });
     } catch (error) {
       if (!res.headersSent) {
@@ -465,7 +465,7 @@ function createRelay(
 /** Vite plugin: mounts the relay on the dev server and prints the token. */
 export function altoRelay(): Plugin {
   return {
-    name: "appos-relay",
+    name: "alto-relay",
     apply: "serve",
     configureServer(server) {
       // At the repo's root, where `pnpm alto` looks for it, whichever folder the dev server serves.
@@ -478,7 +478,7 @@ export function altoRelay(): Plugin {
         server.config.logger.info(
           `\n  Alto relay token: ${token}  (saved in .appos-token)\n` +
             `  push:  pnpm alto push <dir|file.wbn>\n` +
-            `  MCP:   POST /__appos/mcp  with  Authorization: Bearer <token>\n`,
+            `  MCP:   POST /__alto/mcp  with  Authorization: Bearer <token>\n`,
         );
       });
     },

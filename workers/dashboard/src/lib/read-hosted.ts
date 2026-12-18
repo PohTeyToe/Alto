@@ -1,7 +1,7 @@
 // What a shell reads of a signed bundle at a URL before it runs it (AUI-745): its head, manifest, name and icon,
 // each checked against the bundle's signed file list, and the small files its sandbox reads first. The
 // Alto shell (src/lib/hosted.ts) and @alto-os/host's embeds read a bundle this one way, then hand what they
-// read to the app's sandbox (appos:load-range `seed`), which checks it all again and reads the rest itself.
+// read to the app's sandbox (alto:load-range `seed`), which checks it all again and reads the rest itself.
 //
 // Shared by Alto's shell and @alto-os/host, so it imports only from swbn/ and bundle-meta.
 import { bundleMeta, iconDataUrl, MAX_ICON_BYTES } from "./bundle-meta";

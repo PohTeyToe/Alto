@@ -90,7 +90,7 @@ export async function keepBundle(
   const lookup = o.lookup ?? systemLookup;
   const { record, code, bundle: signed } = await verifyDeploy(bytes, previous?.record, {
     now: o.now,
-    // A did:web app's DID document (asked as /__appos/did?id=<did>), fetched from its publisher at a public address only.
+    // A did:web app's DID document (asked as /__alto/did?id=<did>), fetched from its publisher at a public address only.
     fetcher: (url) =>
       fetchDidDocument(new URL(url, "https://did.invalid"), (href, init) =>
         checkedGet(new URL(href), lookup, { signal: init?.signal ?? null, headers: init?.headers ?? {} }),

@@ -11,7 +11,7 @@ An app's companion origin, `https://<app-key>-companion.apps.auiusercontent.com`
 Build the dashboard with the sandbox origin template:
 
 ```sh
-VITE_APPOS_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com" pnpm build
+VITE_ALTO_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com" pnpm build
 ```
 
 Any page may frame an app, and every page gets the same protocol: Alto, any https site or http on `localhost` or `127.0.0.1` (with [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host), "Who may embed"), and any app's page, at any depth.
@@ -32,14 +32,14 @@ Any page may frame an app, and every page gets the same protocol: Alto, any http
 
 Optional on both sides: an app or a shell that leaves them out works as before.
 
-- A shell can move an app to a route after boot: `{ type: "appos:navigate", path }`. The sandbox's script does it for every app: `history.pushState`, then `popstate`, so the app's router follows. Only paths on the app's own origin. Nothing happens when the app is already there.
+- A shell can move an app to a route after boot: `{ type: "alto:navigate", path }`. The sandbox's script does it for every app: `history.pushState`, then `popstate`, so the app's router follows. Only paths on the app's own origin. Nothing happens when the app is already there.
 - `alto.setBadge(count)` asks the shell to show a count on the app's tile or tab; `0` clears it. A shell may ignore it. Alto doesn't show it yet.
 - `await alto.markSpace()`: the CSS px of the shell's own chrome over the start of the app's header, to pad it by. 0 in Alto.
-- `alto.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "appos:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@alto-os/host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
+- `alto.reportError(code, error)` reports an error the app caught and showed (a screen that says something failed). It sends the shell `{ type: "alto:error-report", report: { code, message, route } }`, as the sandbox's script does for uncaught errors: `code` a steady name for what failed (`runs-didnt-load`), `message` the error's first line, `route` the page's path. Alto files it with the host of the file the app has open, or its own log, once per code and message, its repeats as a count. A site that embeds the app with `@alto-os/host` gets it at its `forwardErrors` URL, batched the same way. Never put what people wrote in either. Outside a shell it does nothing.
 
 ## Development
 
 - **Dashboard**: `:10031` (`pnpm dev`), with the dev relay for `alto push` and MCP.
 - **Sandbox**: `:10032` (`pnpm sandbox`). On localhost each app gets `<key>.localhost:10032`; on the tailnet all apps share `:10032`.
-- **Other ports**: `VITE_APPOS_SANDBOX_PORT` for the dashboard.
-- **Local app servers and update feeds**: a dev dashboard and the local sandbox also take apps, bundles and updates from the origins in `VITE_APPOS_DEV_UPDATE_ORIGINS` (comma-separated, http allowed, any port; none when unset). A feed there must send `Access-Control-Allow-Origin: *` like any feed. A production build ignores it, and the deployed sandbox takes only public https hosts. The sandbox fetches no feeds.
+- **Other ports**: `VITE_ALTO_SANDBOX_PORT` for the dashboard.
+- **Local app servers and update feeds**: a dev dashboard and the local sandbox also take apps, bundles and updates from the origins in `VITE_ALTO_DEV_UPDATE_ORIGINS` (comma-separated, http allowed, any port; none when unset). A feed there must send `Access-Control-Allow-Origin: *` like any feed. A production build ignores it, and the deployed sandbox takes only public https hosts. The sandbox fetches no feeds.

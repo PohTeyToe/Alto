@@ -40,7 +40,7 @@ Anything else is refused at `start`, before altod serves.
 
 ## What it does
 
-- **Speaks `appos-host/v1`**, the protocol Alto's shell uses for hosts other than the cloud (Alto's spec,
+- **Speaks `alto-host/v1`**, the protocol Alto's shell uses for hosts other than the cloud (Alto's spec,
   `08-live-workers.md`, "Other hosts"). altod is its own OAuth server: you approve a shell with your password, the
   shell gets a token bound to its own key (DPoP), and only requests signed with that key, from that shell's origin,
   stand.
@@ -97,7 +97,7 @@ Anything else is refused at `start`, before altod serves.
   shell you approved needs no second consent.
 
 ```
-Alto shell ──appos-host/v1 (DPoP)──▶ altod ──▶ Pinboard instance "Doc-…" ──▶ box: the app's Doc class
+Alto shell ──alto-host/v1 (DPoP)──▶ altod ──▶ Pinboard instance "Doc-…" ──▶ box: the app's Doc class
 app's frame ──/api/cloud/app/v1 (its app token)──▶ ┘
                                          │                                       └─ boxes/Doc-…/  (its SQLite)
                                          ├─ altod.sqlite  (owner, sign-ins, app token record and key, builds, files)
@@ -365,7 +365,7 @@ transaction. If either write fails, retrying the batch after fixing the storage 
 | Anyone who can reach the port | See the sign-in page | Approve a shell without the password. One password check runs at a time, and after 5 wrong tries each try waits longer, up to 15 minutes. Send more than 16 KB to a sign-in or app token route, or make altod fetch more than 4 client documents at once. |
 
 The token stays with the host: a file's `fetch()` never sees `authorization` or `dpop`, and an app's answer can't set
-`x-appos-*` headers. What an app writes (its log, its pages' error reports) reaches your terminal with control
+`x-alto-*` headers. What an app writes (its log, its pages' error reports) reaches your terminal with control
 characters shown as escapes, so it can't write your clipboard or forge a log line.
 
 Known limits:

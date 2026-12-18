@@ -78,7 +78,7 @@ interface Held {
 
 /**
  * A source that keeps what it reads, and answers from it: so the shell, which reads an app's head and small files to
- * add it, hands them to the app's sandbox (appos:load-range `seed`), whose same reads then cost nothing. A read takes
+ * add it, hands them to the app's sandbox (alto:load-range `seed`), whose same reads then cost nothing. A read takes
  * what it holds, or is already reading for another read, from there, and asks `inner` only for the gaps: no byte is
  * read twice, though the head read and the prefetches after it (and beside each other) overlap. Kept bytes are
  * trusted no more than read ones: everything read is checked against the signed file list.
@@ -302,7 +302,7 @@ export function truncated(error: unknown) {
   return error instanceof FormatError && error.truncated;
 }
 
-/** The list of a bundle, from its head: every response but the sandbox's own (/__appos/), and the release. */
+/** The list of a bundle, from its head: every response but the sandbox's own (/__alto/), and the release. */
 function appFileList(signed: SignedBundle): FileList {
   const app = signed.app!;
   const manifest = bootManifestInfo(app.manifest);
@@ -312,7 +312,7 @@ function appFileList(signed: SignedBundle): FileList {
   app.index.forEach((e, i) => {
     const path = pathOfUrl(e.url);
     if (path === STARTUP_MARKER) startupEnd = e.offset;
-    if (path.startsWith("/__appos/") || files.has(path)) return;
+    if (path.startsWith("/__alto/") || files.has(path)) return;
     const read = app.read.get(i);
     files.set(path, { path, status: read?.status ?? 200, headers: read?.headers ?? {}, offset: e.offset, length: e.length, sha256: e.sha256 });
   });
@@ -540,7 +540,7 @@ const PREFETCH_BYTES = 4 * 1024 * 1024;
 const BIG_KEPT = 2;
 /** Files closer than this in the bundle are read in one range, gap and all. */
 const PREFETCH_GAP = 64 * 1024;
-/** Untrusted seed parts handed over a postMessage boundary (appos:load-range, appos:warm-range): capped at 16 MiB. */
+/** Untrusted seed parts handed over a postMessage boundary (alto:load-range, alto:warm-range): capped at 16 MiB. */
 export const MAX_SEED = 16 * 1024 * 1024;
 
 /** Sanitizes untrusted `{ start, bytes }` parts received over postMessage into bounded KeptPart slices. */
@@ -850,7 +850,7 @@ export class RangeBundle {
 
   /**
    * Checks and caches every file from a complete signed bundle in memory.
-   * Used when a signed bundle is installed whole (appos:load / appos:stage) so the service worker serves it from ByteCache.
+   * Used when a signed bundle is installed whole (alto:load / alto:stage) so the service worker serves it from ByteCache.
    */
   async storeAll(bundle: Uint8Array, cache: ByteCache): Promise<void> {
     const base = this.#base();

@@ -142,7 +142,7 @@ let pinned: string | undefined;
 let verifying: { bundleHash: string; result: Promise<Verified> } | undefined;
 /**
  * The stored bundle that isn't a signed one's range record (rangeApp serves those), if it checks out. On the app's
- * origin: an unsigned bundle from a URL (boot.ts, appos:load-url), which must be from a URL this origin is for
+ * origin: an unsigned bundle from a URL (boot.ts, alto:load-url), which must be from a URL this origin is for
  * (labelFor) and still match its SHA-512. On a companion origin only the bytes count: they must hash to the pin, or
  * they are dropped and companion.ts gets the bundle from the app again; a range-loaded app's pinned head is then what
  * every file read from its URL is checked against. Checked once per bundle and worker, so nothing unverified is ever
@@ -192,7 +192,7 @@ async function verifiedBundle(database: IDBDatabase, meta: OriginMeta): Promise<
     verifying = { bundleHash, result };
     // A check that failed is tried again on the next request.
     result.catch((error) => {
-      console.error("[appos] stored app failed verification", error);
+      console.error("[alto] stored app failed verification", error);
       if (verifying?.result === result) verifying = undefined;
     });
   }
@@ -211,7 +211,7 @@ function repin(): Promise<string | undefined> {
         const { port1, port2 } = new MessageChannel();
         port1.onmessage = (e) => resolve(e.data);
         setTimeout(() => resolve(undefined), 3000);
-        client.postMessage({ type: "appos:companion-pin" }, [port2]);
+        client.postMessage({ type: "alto:companion-pin" }, [port2]);
       });
       if (typeof hash === "string" && PIN.test(hash)) return (pinned ??= hash);
     }
@@ -262,7 +262,7 @@ async function verifiedLookup(database: IDBDatabase, meta: OriginMeta, path: str
     if (keep) rangedCopy = { verified, path, record };
     return record;
   }
-  console.error(`[appos] ${record.path} doesn't match the app's verified bundle; dropping the stored bundle`);
+  console.error(`[alto] ${record.path} doesn't match the app's verified bundle; dropping the stored bundle`);
   await clearBundle(database);
   verifying = undefined;
   rangedCopy = undefined;
@@ -309,7 +309,7 @@ function tellingGone(source: RangeSource): RangeSource {
     read: (start, end) =>
       source.read(start, end).catch(async (error: unknown) => {
         if (error instanceof BundleRangeError && error.code === "gone") {
-          for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "appos:gone" });
+          for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "alto:gone" });
         }
         throw error;
       }),
@@ -405,7 +405,7 @@ async function rangeApp(
     void keepOnly(head).catch(() => {});
     if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
   } catch (error) {
-    console.error("[appos] stored range head failed verification", error);
+    console.error("[alto] stored range head failed verification", error);
     ranged = null;
   }
   return ranged?.bundle;
@@ -632,7 +632,7 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
       }
     };
     client.postMessage(
-      { type: "appos:server-fetch", url: request.url, method: request.method, headers: [...request.headers], body },
+      { type: "alto:server-fetch", url: request.url, method: request.method, headers: [...request.headers], body },
       body ? [port2, body] : [port2],
     );
   });
@@ -751,7 +751,7 @@ self.addEventListener("fetch", (event) => {
  * boot page last told it this origin serves>&path=<a page>. The page opens only if this origin serves that build, as
  * its signed head says (or an unsigned bundle's bytes, or an app from a URL's address), never as a stored record says:
  * the app writes those, and could keep the build it is running when the parent has moved on, or another app's. Else
- * answer appos:empty here, even offline, so the parent boots the app with its own records (boot.ts).
+ * answer alto:empty here, even offline, so the parent boots the app with its own records (boot.ts).
  */
 /**
  * The META snapshots quick opens checked, by navigation (resultingClientId, which a same-origin redirect keeps), for the
@@ -795,7 +795,7 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
   } catch {
     // Unreadable: the long way.
   }
-  return new Response('<!doctype html><script>if(parent!==window)parent.postMessage({type:"appos:empty"},"*")</script>', {
+  return new Response('<!doctype html><script>if(parent!==window)parent.postMessage({type:"alto:empty"},"*")</script>', {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   });
 }
@@ -872,7 +872,7 @@ async function companionBundle(url: URL): Promise<Response> {
       if (!range.url) return text(404, "Alto: companion pages require a URL-served bundle.");
       const { block, ...meta } = range;
       const record: CompanionBundle = { kind: "range", meta };
-      const headers = { "x-appos-companion": encodeURIComponent(JSON.stringify(record)), "cache-control": "no-store" };
+      const headers = { "x-alto-companion": encodeURIComponent(JSON.stringify(record)), "cache-control": "no-store" };
       if (url.searchParams.get("have") === range.hash || url.searchParams.has("record")) return new Response(null, { status: 204, headers });
       return new Response(block as BodyInit, { headers: { ...headers, "content-type": "application/octet-stream" } });
     }
@@ -880,7 +880,7 @@ async function companionBundle(url: URL): Promise<Response> {
     if (!verified) return text(404, "Alto: this app has no verified bundle to share.");
     // An app that names no companion page hands its bundle to nobody: nothing runs on its companion origin.
     if (!verified.companion.length) return none();
-    const headers = { "x-appos-companion": encodeURIComponent(JSON.stringify(verified.record)), "cache-control": "no-store" };
+    const headers = { "x-alto-companion": encodeURIComponent(JSON.stringify(verified.record)), "cache-control": "no-store" };
     if (url.searchParams.get("have") === verified.bundleHash || url.searchParams.has("record")) return new Response(null, { status: 204, headers });
     const bytes = await readBundleBytes(database, verified.bundleHash);
     if (!bytes) return text(404, "Alto: this app has no verified bundle to share.");
@@ -940,7 +940,7 @@ self.addEventListener("message", (event) => {
   const data = event.data as { type?: unknown; nonce?: unknown; bundleHash?: unknown; hash?: unknown; parts?: unknown } | null;
   // The carry page (carry.ts): how many other pages of this origin are open, the app's own or a boot page about to run
   // it. While any is, the app could write what a carry would leave behind.
-  if (!APP_ORIGIN && data?.type === "appos:open-pages") {
+  if (!APP_ORIGIN && data?.type === "alto:open-pages") {
     const port = event.ports[0];
     const asker = event.source && "id" in event.source ? event.source.id : undefined;
     event.waitUntil(
@@ -951,7 +951,7 @@ self.addEventListener("message", (event) => {
     );
     return;
   }
-  if (!APP_ORIGIN && data?.type === "appos:warm-range" && typeof data.hash === "string") {
+  if (!APP_ORIGIN && data?.type === "alto:warm-range" && typeof data.hash === "string") {
     if (!(event.source && "type" in event.source && event.source.type === "window")) return;
     const hash = data.hash;
     const parts = seedParts(data.parts);
@@ -982,7 +982,7 @@ self.addEventListener("message", (event) => {
     );
     return;
   }
-  if (!APP_ORIGIN || data?.type !== "appos:companion-allow" || typeof data.nonce !== "string" || typeof data.bundleHash !== "string" || !PIN.test(data.bundleHash)) return;
+  if (!APP_ORIGIN || data?.type !== "alto:companion-allow" || typeof data.nonce !== "string" || typeof data.bundleHash !== "string" || !PIN.test(data.bundleHash)) return;
   if (!(event.source && "type" in event.source && event.source.type === "window")) return;
   allowed.set(data.nonce, data.bundleHash);
   event.ports[0]?.postMessage(true);
