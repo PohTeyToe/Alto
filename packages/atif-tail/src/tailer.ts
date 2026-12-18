@@ -31,6 +31,8 @@ export interface TailerOptions {
   /** Also send its sub-agents' logs. */
   subagents: boolean;
   onError?: (error: unknown) => void;
+  /** How it reaches the host: a server of many traces (serve.ts) hands it straight to the trace's handler. */
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
 interface Sending {
@@ -48,6 +50,7 @@ interface Sending {
 
 export function tail(options: TailerOptions): { close(): void } {
   const { root, log } = options;
+  const fetch = options.fetch ?? globalThis.fetch;
   const dir = log.replace(/\.jsonl$/, "");
   const files = new Map<string, Sending>();
   const watchers: FSWatcher[] = [];

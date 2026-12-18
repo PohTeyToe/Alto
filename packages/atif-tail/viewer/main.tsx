@@ -8,14 +8,17 @@ import { AtifTranscript } from "atif-ui/transcript";
 import { Button, cn } from "appos-ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { StatewireWebsocket, useStatewire } from "statewire";
+import { useStatewire } from "statewire";
+import { StatewireHttp } from "statewire/http";
 import type { ChunkRef, Commands, State } from "../src/host.ts";
 
 const CHUNKS_SHOWN = 2;
 /** A trajectory "running" with nothing new for this long was stopped (atif's convert says "interrupted"). */
 const INTERRUPTED_MS = 6 * 3600_000;
 
-const transport = StatewireWebsocket<State, Commands>({ url: location.origin });
+// Over HTTP (SSE and posted frames), relative to the page: served at its host's root or under a path (atif-tail serve's
+// /<name>/), straight or through a server that passes it on (nomOS), which then needs no WebSocket.
+const transport = StatewireHttp<State, Commands>({ url: new URL(".", location.href).href });
 
 /** A step as shown: an output the host cut ends with where the whole is. */
 const marked = new WeakMap<Step, Step>();
@@ -122,7 +125,7 @@ function App() {
   return (
     <div className="flex h-full flex-col">
       <header className="border-border flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm">
-        <span className="font-medium">{header?.title ?? tid ?? "atif-tail"}</span>
+        <span className="min-w-0 max-w-full truncate font-medium">{header?.title ?? tid ?? "atif-tail"}</span>
         <span className={cn("text-muted-foreground", status === "running" && "text-emerald-600 dark:text-emerald-400")}>{status ?? "…"}</span>
         <span className="text-muted-foreground">{`${fm?.total_steps ?? 0} steps · ${tokens(fm?.total_input_tokens)} in · ${tokens(fm?.total_output_tokens)} out${fm?.total_cost_usd !== undefined ? ` · $${fm.total_cost_usd.toFixed(2)}` : ""}`}</span>
         <span className="text-muted-foreground ms-auto">{connected ? `live · ${((state?.ingest.bytes ?? 0) / 1e6).toFixed(1)} MB read` : client.connection.status}</span>

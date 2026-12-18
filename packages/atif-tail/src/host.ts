@@ -244,6 +244,37 @@ const TraceHost = resource(({ trace, token, viewer, fonts, blobs, mounted }: Hos
   return { state, commands, routes };
 });
 
+export interface TraceHandler {
+  /** Serves the trace's routes at the root (`/`, `/stream`, `/frames`, `/files/…`, `/blobs/…`, `/assets/…`). */
+  handler: (request: Request) => Promise<Response>;
+  /** The tailer's bearer token for POST /files. */
+  token: string;
+  close(): Promise<void>;
+}
+
+/** `trace`'s Statewire host as a fetch handler, for a server of one trace (`listen`) or of many (serve.ts). */
+export function traceHandler(trace: Trace, { viewer, fonts, allowedOrigins }: { viewer: string; fonts: string; allowedOrigins: string[] }): TraceHandler {
+  const token = randomBytes(24).toString("hex");
+  const handler = serveHost(TraceHost({ trace, token, viewer, fonts, blobs: new Map(), mounted: new Set() }), { allowedOrigins });
+  return { handler, token, close: () => handler.close() };
+}
+
+/** Only this machine's names for `port` pass (DNS rebinding), and only its own pages' origins. */
+export function localOnly(port: number, handler: (request: Request) => Promise<Response>) {
+  const origins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  return {
+    origins,
+    handler: async (request: Request) => {
+      // Another site's page can name this port under its own hostname (DNS rebinding): only this machine's names pass.
+      if (!hosts.has(request.headers.get("host") ?? "")) return new Response("Wrong host", { status: 421 });
+      const origin = request.headers.get("origin");
+      if (origin && !origins.includes(origin)) return new Response("Wrong origin", { status: 403 });
+      return handler(request);
+    },
+  };
+}
+
 export interface Listening {
   url: string;
   token: string;
@@ -252,26 +283,16 @@ export interface Listening {
 
 /** Serves `trace` on 127.0.0.1:`port`. */
 export async function listen(trace: Trace, { port, viewer, fonts }: { port: number; viewer: string; fonts: string }): Promise<Listening> {
-  const token = randomBytes(24).toString("hex");
-  const origins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
-  const handler = serveHost(TraceHost({ trace, token, viewer, fonts, blobs: new Map(), mounted: new Set() }), { allowedOrigins: origins });
-  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
-  const listening = await serve(
-    async (request) => {
-      // Another site's page can name this port under its own hostname (DNS rebinding): only this machine's names pass.
-      if (!hosts.has(request.headers.get("host") ?? "")) return new Response("Wrong host", { status: 421 });
-      const origin = request.headers.get("origin");
-      if (origin && !origins.includes(origin)) return new Response("Wrong origin", { status: 403 });
-      return handler(request);
-    },
-    { port, hostname: "127.0.0.1" },
-  );
+  let served: TraceHandler | undefined;
+  const local = localOnly(port, (request) => served!.handler(request));
+  served = traceHandler(trace, { viewer, fonts, allowedOrigins: local.origins });
+  const listening = await serve(local.handler, { port, hostname: "127.0.0.1" });
   return {
     url: `http://127.0.0.1:${listening.port}`,
-    token,
+    token: served.token,
     close: async () => {
       await listening.close();
-      await handler.close();
+      await served.close();
     },
   };
 }
