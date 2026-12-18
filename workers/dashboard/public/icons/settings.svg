@@ -1,36 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-label="Settings">
   <defs>
-    <linearGradient id="settings-gear" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#B6C7E2"/>
-      <stop offset="50%" stop-color="#8095B8"/>
-      <stop offset="100%" stop-color="#50658F"/>
+    <linearGradient id="settings-back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D3E0F7"/>
+      <stop offset="1" stop-color="#88A4CE"/>
     </linearGradient>
-    <linearGradient id="settings-seat" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#607BA3"/>
-      <stop offset="100%" stop-color="#42567A"/>
-    </linearGradient>
-    <linearGradient id="settings-rim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#D3E0F4"/>
-      <stop offset="50%" stop-color="#9FB5D5"/>
-      <stop offset="100%" stop-color="#8399BB"/>
-    </linearGradient>
-    <linearGradient id="settings-center" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#879DBD"/>
-      <stop offset="50%" stop-color="#586F94"/>
-      <stop offset="100%" stop-color="#384E70"/>
+    <linearGradient id="settings-front" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#88A4CE"/>
+      <stop offset="1" stop-color="#425B8B"/>
     </linearGradient>
   </defs>
-  <path fill="url(#settings-gear)" d="M119 21
-           L137 21C143.5 21 147.4 24.5 148.5 31L150 39.3C151 44.7 152.2 46.9 157 48.8L163.5 51.49C168.23 53.54 170.64 52.83 175.16 49.72L182.09 44.91C187.47 41.1 192.7 41.38 197.3 45.98
-           L210.02 58.7C214.62 63.3 214.9 68.53 211.09 73.91L206.28 80.84C203.17 85.36 202.46 87.77 204.51 92.5L207.2 99C209.1 103.8 211.3 105 216.7 106L225 107.5C231.5 108.6 235 112.5 235 119
-           L235 137C235 143.5 231.5 147.4 225 148.5L216.7 150C211.3 151 209.1 152.2 207.2 157L204.51 163.5C202.46 168.23 203.17 170.64 206.28 175.16L211.09 182.09C214.9 187.47 214.62 192.7 210.02 197.3
-           L197.3 210.02C192.7 214.62 187.47 214.9 182.09 211.09L175.16 206.28C170.64 203.17 168.23 202.46 163.5 204.51L157 207.2C152.2 209.1 151 211.3 150 216.7L148.5 225C147.4 231.5 143.5 235 137 235
-           L119 235C112.5 235 108.6 231.5 107.5 225L106 216.7C105 211.3 103.8 209.1 99 207.2L92.5 204.51C87.77 202.46 85.36 203.17 80.84 206.28L73.91 211.09C68.53 214.9 63.3 214.62 58.7 210.02
-           L45.98 197.3C41.38 192.7 41.1 187.47 44.91 182.09L49.72 175.16C52.83 170.64 53.54 168.23 51.49 163.5L48.8 157C46.9 152.2 44.7 151 39.3 150L31 148.5C24.5 147.4 21 143.5 21 137
-           L21 119C21 112.5 24.5 108.6 31 107.5L39.3 106C44.7 105 46.9 103.8 48.8 99L51.49 92.5C53.54 87.77 52.83 85.36 49.72 80.84L44.91 73.91C41.1 68.53 41.38 63.3 45.98 58.7
-           L58.7 45.98C63.3 41.38 68.53 41.1 73.91 44.91L80.84 49.72C85.36 52.83 87.77 53.54 92.5 51.49L99 48.8C103.8 46.9 105 44.7 106 39.3L107.5 31C108.6 24.5 112.5 21 119 21Z"/>
-  <circle cx="128" cy="134" r="61" fill="url(#settings-seat)" opacity="0.64"/>
-  <circle cx="128" cy="124" r="61" fill="url(#settings-rim)"/>
-  <circle cx="128" cy="124" r="43" fill="url(#settings-center)"/>
-  <circle cx="128" cy="124" r="38" fill="none" stroke="#FFFFFF" stroke-width="17" opacity="0.97"/>
+  <rect x="29" y="50" width="183" height="144" rx="24" fill="url(#settings-back)" opacity="0.98" transform="rotate(-9 120 122)"/>
+  <rect x="51" y="60" width="171" height="137" rx="26" fill="#D3E0F7" opacity="0.95"/>
+  <rect x="28" y="76" width="200" height="140" rx="30" fill="url(#settings-front)" opacity="0.87"/>
+  <rect x="62" y="115" width="132" height="16" rx="8" fill="#425B8B" opacity="0.56"/>
+  <rect x="62" y="166" width="132" height="16" rx="8" fill="#425B8B" opacity="0.56"/>
+  <circle cx="101" cy="123" r="19" fill="#D3E0F7" opacity="0.99"/>
+  <circle cx="156" cy="174" r="19" fill="#D3E0F7" opacity="0.99"/>
 </svg>
