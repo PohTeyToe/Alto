@@ -268,11 +268,13 @@ export function AppHost({ side }: { side?: string }) {
 
   return (
     <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
-      {mounted.map((id) => (
-        <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
-      ))}
-      {openings.length > 0 && <div className="app-cover" />}
-      {side && <SideWindow id={side} />}
+      <div className="app-host-inner">
+        {mounted.map((id) => (
+          <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
+        ))}
+        {openings.length > 0 && <div className="app-cover" />}
+        {side && <SideWindow id={side} />}
+      </div>
     </div>
   );
 }

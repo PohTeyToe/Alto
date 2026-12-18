@@ -179,7 +179,7 @@ export function Layout() {
     return () => window.removeEventListener("appos:voice-notice", show);
   }, []);
   return (
-    <div className="shell">
+    <div className={`shell${inApp ? " in-app" : ""}`}>
       {/* The shell in panels: the sidebar, and beside it the header and the page. */}
       <WithSidebar sidebar={sidebar}>
         {onHome && <Wallpaper />}
@@ -378,6 +378,30 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
       >
         <Icon name="cancel-01" size={14} />
       </button>
+      {active && (
+        <>
+          <TabFlare side="left" />
+          <TabFlare side="right" />
+        </>
+      )}
     </li>
+  );
+}
+
+/** Concave outer + inner bezel corner that merges the active tab smoothly into the open window frame. */
+function TabFlare({ side }: { side: "left" | "right" }) {
+  return (
+    <svg
+      className={`app-tab-flare app-tab-flare-${side}`}
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      aria-hidden="true"
+    >
+      <path d="M 10.5 1 A 10.5 10.5 0 0 1 0 11.5 L 0 14 L 14 14 L 14 1 Z" fill="var(--bg)" />
+      <path d="M 12.5 1 A 12.5 12.5 0 0 1 0 13.5 L 0 14 L 14 14 L 14 1 Z" fill="var(--tab-surface)" />
+      <path d="M 10.5 0 L 10.5 1 A 10.5 10.5 0 0 1 0 11.5" fill="none" stroke="var(--chrome-border)" strokeWidth="1" />
+      <path d="M 12.5 0 L 12.5 1 A 12.5 12.5 0 0 1 0 13.5" fill="none" stroke="var(--chrome-inner-border)" strokeWidth="1" />
+    </svg>
   );
 }

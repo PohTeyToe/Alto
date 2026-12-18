@@ -163,6 +163,10 @@ body {
    height, with the status bar's inset. */
 .shell {
   --header-h: calc(48px + var(--safe-top));
+  --chrome-border: color-mix(in srgb, var(--border) 60%, var(--bg));
+  --chrome-inner-border: color-mix(in srgb, var(--border) 50%, var(--bg));
+  --chrome-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+  --tab-surface: var(--bg);
 }
 .header {
   position: absolute;
@@ -476,6 +480,109 @@ body {
 
 .app-tab.has-error .app-tab-name {
   color: var(--danger);
+}
+
+.app-tab-flare {
+  display: none;
+}
+
+/* When an app window is open, the active tab merges into the window frame with concave outer + inner bezel flares,
+   sharing the tab bar's double-ring border around the window. */
+.shell.in-app .app-tabs {
+  align-self: flex-end;
+  height: 42px;
+  margin-bottom: -2px;
+  padding: 0 14px;
+  margin-inline: -14px;
+  align-items: flex-start;
+  gap: 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  scroll-padding: 0 14px;
+}
+
+.shell.in-app .app-tab:not(.active) {
+  height: 32px;
+  padding: 1px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+}
+
+.shell.in-app .app-tab:not(.active):hover {
+  border-color: var(--chrome-border);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.shell.in-app .app-tab:not(.active):hover .app-tab-link {
+  background: var(--hover);
+}
+
+.shell.in-app .app-tab:not(.active) .app-tab-close {
+  top: 5px;
+  right: 5px;
+}
+
+.shell.in-app .app-tab.active {
+  z-index: 2;
+  height: 42px;
+  padding: 1px 1px 0;
+  border: 1px solid var(--chrome-border);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--bg);
+}
+
+.shell.in-app .app-tab.active .app-tab-link {
+  padding-bottom: 10px;
+  border: 1px solid var(--chrome-inner-border);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--tab-surface);
+}
+
+.shell.in-app .app-tab.active .app-tab-close {
+  top: 5px;
+  right: 5px;
+}
+
+.shell.in-app .app-tab.active .app-tab-flare {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.shell.in-app .app-tab.active .app-tab-flare-left {
+  left: -11px;
+}
+
+.shell.in-app .app-tab.active .app-tab-flare-right {
+  right: -11px;
+  transform: scaleX(-1);
+}
+
+.shell.in-app .app-tabs.reordering > .app-tab.active.is-dragging,
+.shell.in-app .app-tab.active.is-settling {
+  height: 32px;
+  padding: 1px;
+  border-radius: var(--radius-full);
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.shell.in-app .app-tabs.reordering > .app-tab.active.is-dragging .app-tab-link,
+.shell.in-app .app-tab.active.is-settling .app-tab-link {
+  padding-bottom: 0;
+  border-radius: var(--radius-full);
+  border-bottom: 1px solid var(--chrome-inner-border);
+}
+
+.shell.in-app .app-tabs.reordering > .app-tab.is-dragging .app-tab-flare,
+.shell.in-app .app-tab.is-settling .app-tab-flare {
+  display: none;
 }
 
 /* Over the end of the tab, so it takes no room of its own: it shows while the tab is hovered or it is focused
@@ -2512,12 +2619,24 @@ p.info-row {
    their scroll positions survive too. */
 .app-host {
   position: absolute;
-  /* Below the header: an app isn't under the glass. */
-  inset: var(--header-h) 0 0;
-  /* The app runs to the bottom edge, behind the home indicator, so its own
-     background fills that strip (no band in the dashboard's colour). */
+  /* Below the header, sharing the tab bar's double-ring bezel frame; starts 1px under --header-h so the merged active
+     tab's bottom sits cleanly over the window's top border. */
+  inset: calc(var(--header-h) - 1px) max(8px, var(--safe-right)) max(8px, var(--safe-bottom)) max(8px, var(--safe-left));
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--chrome-shadow);
   visibility: hidden;
   pointer-events: none;
+}
+
+.app-host-inner {
+  position: absolute;
+  inset: 1px;
+  border: 1px solid var(--chrome-inner-border);
+  border-radius: calc(var(--radius-lg) - 2px);
+  overflow: hidden;
+  background: var(--bg);
 }
 
 .app-host.active {
