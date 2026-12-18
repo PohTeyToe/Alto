@@ -1,11 +1,11 @@
 // The viewer: the host's session, live, in atif-ui's AtifTranscript. It shows the session's own trajectory from the
-// last few sealed chunks on (CHUNKS_SHOWN, more with "Show earlier"), plus the live tail, so a session of tens of
+// last few sealed chunks on (CHUNKS_SHOWN, more as the page scrolls near its top), plus the live tail, so a session of tens of
 // thousands of steps draws only what is on the page. A step the host didn't change is the same object from one update
 // to the next (Statewire keeps untouched values), and so is its copy here (marked, a WeakMap).
 import "./styles.css";
 import type { AtifTrajectoriesDocument, Step } from "atif-ui/atif";
 import { AtifTranscript } from "atif-ui/transcript";
-import { Button, cn } from "appos-ui";
+import { cn } from "appos-ui";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -13,6 +13,8 @@ import { StatewireHttp } from "statewire/http";
 import type { ChunkRef, Commands, State } from "../src/host.ts";
 
 const CHUNKS_SHOWN = 2;
+/** How near the top (px) the page loads earlier chunks. */
+const LOAD_EARLIER_AT = 400;
 /** Sealed chunks kept beyond those shown (a chunk of 64 steps is a few hundred KB). */
 const CACHED = 8;
 /** A trajectory "running" with nothing new for this long was stopped (atif's convert says "interrupted"). */
@@ -118,12 +120,31 @@ function App() {
   // Follow the end while the page is at it; keep the place when earlier steps come in above.
   const frame = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
-  const before = useRef<{ height: number; top: number } | undefined>(undefined);
+  /** Where the page was when earlier steps were asked for: its first row on screen and that row's place. */
+  const before = useRef<{ height: number; top: number; row?: Element; rowTop?: number } | undefined>(undefined);
   const scroller = () => frame.current?.querySelector<HTMLDivElement>('[data-slot="atif-transcript"]') ?? null;
+  const showEarlier = () => {
+    const el = scroller();
+    if (el) {
+      // The first call row on screen, else the first turn: a turn's own top can move as the model's header leaves it.
+      const edge = el.getBoundingClientRect().top;
+      const onScreen = (selector: string) => [...el.querySelectorAll(selector)].find((r) => r.getBoundingClientRect().top >= edge);
+      const row = onScreen('[data-slot="atif-transcript-call"]') ?? onScreen("ol > li");
+      before.current = { height: el.scrollHeight, top: el.scrollTop, ...(row && { row, rowTop: row.getBoundingClientRect().top }) };
+    }
+    setShown((n) => n + CHUNKS_SHOWN);
+  };
+  // Near the top, the next earlier chunks load, one batch at a time (not while one is on its way), until the start.
+  const loadEarlier = useRef<(() => void) | undefined>(undefined);
+  loadEarlier.current = hidden > 0 && loaded && !before.current ? showEarlier : undefined;
+  const nearTop = (el: HTMLDivElement) => el.scrollTop < LOAD_EARLIER_AT && !atEnd.current;
   useEffect(() => {
     const el = scroller();
     if (!el) return;
-    const onScroll = () => (atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 80);
+    const onScroll = () => {
+      atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 80;
+      if (nearTop(el)) loadEarlier.current?.();
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, [view !== undefined]);
@@ -131,15 +152,19 @@ function App() {
     const el = scroller();
     if (!el) return;
     if (before.current) {
-      el.scrollTop = before.current.top + (el.scrollHeight - before.current.height);
+      // The same row where it was (atif-ui keeps a turn's row when steps load above it), else by the height added.
+      const { row, rowTop, height, top } = before.current;
+      if (row?.isConnected && rowTop !== undefined) el.scrollTop += row.getBoundingClientRect().top - rowTop;
+      else el.scrollTop = top + (el.scrollHeight - height);
       before.current = undefined;
-    } else if (atEnd.current) el.scrollTop = el.scrollHeight;
+      // Still near the top (a short batch): the next one.
+      if (nearTop(el) && hidden > 0) showEarlier();
+    } else if (atEnd.current) {
+      el.scrollTop = el.scrollHeight;
+      // Too short to scroll up through: the earlier chunks load until it isn't, or until the start.
+      if (el.scrollHeight - el.clientHeight < LOAD_EARLIER_AT) loadEarlier.current?.();
+    }
   }, [view]);
-  const showEarlier = () => {
-    const el = scroller();
-    if (el) before.current = { height: el.scrollHeight, top: el.scrollTop };
-    setShown((n) => n + CHUNKS_SHOWN);
-  };
 
   const header = view?.trajectories[0]?.trajectory;
   const fm = header?.final_metrics;
@@ -154,12 +179,13 @@ function App() {
         <span className="text-muted-foreground">{`${fm?.total_steps ?? 0} steps · ${tokens(fm?.total_input_tokens)} in · ${tokens(fm?.total_output_tokens)} out${fm?.total_cost_usd !== undefined ? ` · $${fm.total_cost_usd.toFixed(2)}` : ""}`}</span>
         <span className="text-muted-foreground ms-auto">{connected && document && loaded ? `live · ${((state?.ingest.bytes ?? 0) / 1e6).toFixed(1)} MB read` : view ? "reconnecting…" : client.connection.status}</span>
       </header>
-      {hidden > 0 && (
-        <div className="flex justify-center py-2">
-          <Button variant="outline" size="sm" onClick={showEarlier}>{`Show earlier (${hidden * 64} more steps)`}</Button>
-        </div>
-      )}
-      <div ref={frame} className="flex min-h-0 flex-1 flex-col">
+      <div ref={frame} className="relative flex min-h-0 flex-1 flex-col">
+        {/* Over the page, not above it: in the flow it would move what's on screen as it comes and goes. */}
+        {connected && view && !loaded && shown > CHUNKS_SHOWN && (
+          <p role="status" className="bg-background/90 text-muted-foreground pointer-events-none absolute inset-x-0 top-0 z-10 py-1.5 text-center text-xs">
+            Loading earlier steps…
+          </p>
+        )}
         {view ? <AtifTranscript document={view} className="flex-1" /> : <p className="text-muted-foreground p-4 text-sm">{connected ? "Reading the session…" : "Connecting…"}</p>}
       </div>
     </div>
