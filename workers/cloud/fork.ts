@@ -9,7 +9,7 @@
 // picked. For a copy into another app, the host's page asks the owner first, naming that app.
 //
 // What a fork gets: the file's database and its blobs, with the room for blobs its owner gave it. What it never gets:
-// the vault (the file's sign-ins, _appos_oauth; what the app sealed is copied as bytes that only the same app's key
+// the vault (the file's sign-ins, _alto_oauth; what the app sealed is copied as bytes that only the same app's key
 // opens), who the file is shared with, its links and invites, its place on the open web and its webhook URL, its
 // schedules, the agents allowed on it and its connections. It has one member, its owner.
 import type { Deployed } from "./deploy";

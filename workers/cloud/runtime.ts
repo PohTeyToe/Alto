@@ -96,9 +96,21 @@ const utf8 = (text) => new TextEncoder().encode(text);
 function makeOAuth(state, later) {
   let key;
   const refreshing = new Map();
+  let ready = false;
   const exec = (q, ...args) => {
     const sql = state.sql();
-    call("exec", sql, "exec", ["CREATE TABLE IF NOT EXISTS _appos_oauth (name TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL)"]);
+    if (!ready) {
+      call("exec", sql, "exec", ["CREATE TABLE IF NOT EXISTS _alto_oauth (name TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL)"]);
+      // The vault's table before the Alto rename, _appos_oauth: its rows move in once, at this start. A row both have
+      // keeps the later write, so a sign-in made by the previous build of the cloud (in a deploy, or after a revert)
+      // is never lost to an older one here; then the old table goes. One synchronous turn: it commits whole or not at all.
+      const old = call("one", call("exec", sql, "exec", ["SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = '_appos_oauth'"]), "one", []);
+      if (own(old, "n") > 0) {
+        call("exec", sql, "exec", ["INSERT INTO _alto_oauth (name, value, at) SELECT name, value, at FROM _appos_oauth WHERE true ON CONFLICT (name) DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.at > _alto_oauth.at"]);
+        call("exec", sql, "exec", ["DROP TABLE _appos_oauth"]);
+      }
+      ready = true;
+    }
     return call("exec", sql, "exec", [q, ...args]);
   };
   const aes = async () => {
@@ -110,12 +122,12 @@ function makeOAuth(state, later) {
   const put = async (name, value) => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: utf8("appos-oauth:" + name) }, await aes(), utf8(JSON_STRINGIFY(value))));
-    exec("INSERT INTO _appos_oauth (name, value, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value, at = excluded.at", name, b64url(iv) + "." + b64url(ct), Date.now());
+    exec("INSERT INTO _alto_oauth (name, value, at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value, at = excluded.at", name, b64url(iv) + "." + b64url(ct), Date.now());
   };
   const get = async (name) => {
     let row;
     try {
-      row = call("one", exec("SELECT value FROM _appos_oauth WHERE name = ?", name), "one", []);
+      row = call("one", exec("SELECT value FROM _alto_oauth WHERE name = ?", name), "one", []);
     } catch {
       return undefined;
     }
@@ -127,7 +139,7 @@ function makeOAuth(state, later) {
       return undefined;
     }
   };
-  const drop = (name) => void exec("DELETE FROM _appos_oauth WHERE name = ?", name);
+  const drop = (name) => void exec("DELETE FROM _alto_oauth WHERE name = ?", name);
   const https = (u) => typeof u === "string" && (apply(STARTS_WITH, u, ["https://"]) || apply(STARTS_WITH, u, ["http://127.0.0.1"]) || apply(STARTS_WITH, u, ["http://localhost"]));
   const checked = (def) => {
     if (!def || typeof def !== "object" || !https(def.authorize) || !https(def.token) || (def.revoke !== undefined && !https(def.revoke))) throw new ERROR("oauth: the client's authorize, token and revoke are https URLs.");
@@ -192,7 +204,7 @@ function makeOAuth(state, later) {
     async start(def, input) {
       const client = await clientOf(def);
       if (!client) return { error: "needs-client" };
-      exec("DELETE FROM _appos_oauth WHERE name LIKE 'flow:%' AND at < ?", Date.now() - OAUTH_FLOW_MS);
+      exec("DELETE FROM _alto_oauth WHERE name LIKE 'flow:%' AND at < ?", Date.now() - OAUTH_FLOW_MS);
       const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
       const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(verifier))));
       const url = new URL(def.authorize);

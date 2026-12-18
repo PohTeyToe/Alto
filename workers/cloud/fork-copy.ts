@@ -7,8 +7,8 @@
 // before its data is there.
 //
 // What is copied: every table, index, trigger and view the app made, every row, and the KV API's entries. Never the
-// vault: _appos_oauth, where the host keeps the file's sign-ins (runtime.ts), stays behind, and so does anything else
-// of the platform's (_cf_*). What the app itself sealed (env.alto.sealKey()) is copied as bytes, and opens only under
+// vault: _alto_oauth (_appos_oauth before the Alto rename), where the host keeps the file's sign-ins (runtime.ts),
+// stays behind, and so does anything else of the platform's (_cf_*). What the app itself sealed (env.alto.sealKey()) is copied as bytes, and opens only under
 // the same app's key.
 //
 // Limits: a virtual table (FTS5) is copied through the table itself, so a contentless one comes out empty; alarms the
@@ -58,7 +58,7 @@ export const COPIER = String.raw`
 import { DurableObject } from "cloudflare:workers";
 
 // The platform's own tables in a facet's storage: never read, never written.
-const skipped = (name) => name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "_appos_oauth";
+const skipped = (name) => name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "_alto_oauth" || name === "_appos_oauth";
 const q = (name) => '"' + name.replaceAll('"', '""') + '"';
 const PAGE_BYTES = 4 * 1024 * 1024;
 const PAGE_ROWS = 5000;
